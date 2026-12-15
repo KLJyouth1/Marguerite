@@ -21,8 +21,8 @@
 | 官网 | 外观证据（`check-website-authority.py --require-evidence`） | 通过，证据已重新采集 |
 | 官网 | 两份 README 事实一致（`check-readme-claims.py`） | 通过 |
 | 官网 | 运行时探针（`capture-website-evidence.cjs`） | **9 项失败**：生态市场页、资产库页、产品页及其 7 种购买状态（见 §4） |
-| APP（`mobile/android/`） | 工程现状 | 包名 `app.marguerite.phone`，版本 1.3.0（第 7 版），最低安卓 8.0；最近一次发布构建日志为 2026-11-28 |
-| APP | Gradle 构建 | **本轮未运行** |
+| APP（`mobile/android/`） | 工程现状 | 包名 `app.marguerite.phone`，版本 1.3.1（第 8 版），最低安卓 8.0；最近一次发布构建为 2026-12-02 |
+| APP | Gradle 构建 | 通过：发布包构建成功，逻辑单元测试 6 个通过，签名校验通过（v2 签名）；装进模拟器后对 Today / 会话 / Mallow 逐页截图核对（浅色与深色） |
 
 ## 2. 本轮已完成的改动
 
@@ -80,8 +80,9 @@
 
 ### 第三档：APP 与官网内容
 
-1. APP：先在 1.3.0 上跑一次 Gradle 构建并留下日志作为证据，再对齐桌面端的四支柱信息架构
-   （今日 / 任务 / 记忆 / 伙伴）。
+1. APP：1.3.0 已落地四支柱信息架构；1.3.1 按 muse 手机端截图做了一轮视觉校准
+   （悬浮胶囊底栏、雾蓝底色与无描边白卡、Today 顶部的头像与简报气泡、顶部渐变柔化并配深色夜景）。
+   下一步：任务、记忆、证据、设置等其余页面还没有按同一视觉语言逐页核对。
 2. 官网：核对下载页的版本号是否与当前引擎版本、APP 版本一致；
    与外部产品的对比表需要重新核实（页面上标注的核实日期是 2026-11-24）。
 
@@ -102,7 +103,7 @@
   前端端到端测试 11 个用例（宠物页 10 个、制片台选择 1 个）。
 - 合并时有 57 个文件的冲突块取了本地版本，远程一侧在这些块上的改动没有逐个复核。
 - 官网运行时探针联网关重采仍未通过，失败项没有逐条读出。
-- 安卓工程在合并前构建成功，合并没有改动 `mobile/` 目录；桌面安装包没有重新打包。
+- 安卓 1.3.1 已重新构建并在模拟器核对；逻辑单元测试只有 6 个，界面改动靠截图人工核对，没有界面自动化测试覆盖。
 - 全工作区代码静态检查此前因桌面壳构建脚本「文件被另一进程占用」未通过，根因未定位。
 
 ## 6. 合并后门禁处置（2026-12-02）
@@ -122,3 +123,51 @@
   以及官网审核页占位示例文字里的耗时样例；释放的 6 条是模式页与 MCP 目录数据里已不再出现的字面量。
 - 全称断言门禁：两份设计文档各补一处，一处写明新面板清单的范围边界，一处把 CSS 尺寸字面量标为代码。
 - 遗留风险：硬编码值基线里有 850 条的到期日是 2026-12-04，到期前若不迁移或续期，这道门禁会重新变红。
+
+### 6.1 动效时长令牌化后的 12 条失效条目 prune（2026-12-02）
+
+宠物伴侣 / 编码工作区 / 模式页 / 制片台四个组件的呼吸·环境动效时长字面量已统一令牌化：
+用法处改引 `webui/src/assets/foundation.css` 的 `--dur-ambient-*` / `--dur-pulse` / `--dur-slow`
+（ DollCompanion 的 bob/breathe 另落局部令牌 `--doll-bob` / `--doll-breathe`，CSS 自定义属性定义行按扫描口径豁免）。
+字面量在工作树已无生产命中，对应 12 条基线挂账成为失效条目，经
+`python scripts/check-hardcoded-values.py --prune-stale` 正规释放（cap 1107 → 1095），
+每条在 `change_log` 登记 `action=prune`，evidence 指回本节。逐条归因如下，全部是令牌化衰减，无一条为变绿而删：
+
+| # | 文件 | 字面量 | 令牌化去向 |
+|---|---|---|---|
+| 1 | `webui/src/components/marguerite/CodingWorkspace.vue` | `2.4s` | `coding-breathe` → `var(--dur-ambient-2400)` |
+| 2 | `webui/src/components/marguerite/DollCompanion.vue` | `0.7s` | `doll-hop` → `var(--dur-ambient-700)` |
+| 3 | `webui/src/components/marguerite/DollCompanion.vue` | `0.9s` | `doll-bounce/twinkle/wave` → `var(--dur-ambient-900)` |
+| 4 | `webui/src/components/marguerite/DollCompanion.vue` | `1.2s` | `doll-petted` → `var(--dur-slow)` |
+| 5 | `webui/src/components/marguerite/DollCompanion.vue` | `1.8s` | `doll-pulse` → `var(--dur-pulse)` |
+| 6 | `webui/src/components/marguerite/DollCompanion.vue` | `2.2s` | `doll-pulse` → `var(--dur-ambient-2200)` |
+| 7 | `webui/src/components/marguerite/DollCompanion.vue` | `2.4s` | `doll-zzz` → `var(--dur-ambient-2400)`；bob/breathe 落局部令牌定义 |
+| 8 | `webui/src/components/marguerite/DollCompanion.vue` | `2.8s` | `doll-bob` → `var(--dur-ambient-2800)` |
+| 9 | `webui/src/components/marguerite/DollCompanion.vue` | `3.2s` | `doll-bob/glance` → `var(--dur-ambient-3200)` |
+| 10 | `webui/src/components/marguerite/DollCompanion.vue` | `4.8s` | `doll-dozing` → `var(--dur-ambient-4800)` |
+| 11 | `webui/src/components/marguerite/ModesView.vue` | `2.4s` | `modes-breathe` → `var(--dur-ambient-2400)` |
+| 12 | `webui/src/components/marguerite/VideoCanvas.vue` | `2.4s` | `vc-breathe/vc-shimmer` → `var(--dur-ambient-2400)` |
+
+### 6.2 接线审计 B 轴：briefProfile.* 三条「有实现无发运消费者」挂账登记（2026-12-02）
+
+`scripts/audit-wiring.py` 的 B 轴（`B_implemented_no_shipped_consumer`）棘轮本轮报红：
+基线 7 条 → 实测 10 条，新增 `briefProfile.list` / `briefProfile.save` / `briefProfile.remove`。
+
+事实核定（只读扫描，非估）：
+
+- 这三个方法在工作树 `core/src/gateway/protocol.rs` 的 `SUPPORTED_METHODS` 新声明（HEAD 无），
+  实现位于 `core/src/gateway/brief_rpc.rs` 的 `profile_list / profile_save / profile_remove`，
+  是简报模板（profile）管理面，与已接通的 `brief.distill/get/update/confirmRun` 同属简报功能批次。
+- 发运侧 `webui/src` 对 `briefProfile` 零字面消费：`useBriefState.ts` 只把 `profileId` 当作
+  `brief.distill` 的可选入参（L456 注释明示「可选参数本期不发」），模板的列/存/删管理 UI 本期未建。
+- 因此三条属「后端管理面已落地、配套 UI 延后批次」的已知挂账，与基线既有的 `pet.*`（宠物动作面，
+  6 条）和 `agent.roles.set` 同一性质——有实现、发运 UI 暂无消费者，而非幽灵声明（A 轴为 0）。
+
+处置（按任务授权的「该轴有基线登记机制则正规定格登记 reason」）：
+
+- 在 `scripts/wiring-baseline.json` 的 `B_implemented_no_shipped_consumer` 列表登记这三条，
+  与 `pet.*` 同列挂账；**不改 `audit-wiring.py` 判据**，棘轮「只准减不准增」对后续新增债务依旧生效。
+- 解锁条件：后续批次建模板管理 UI（webui 消费 `briefProfile.list/save/remove`）后，三条自然退出 B 轴，
+  届时用 `python scripts/audit-wiring.py --update-baseline` 向下重生成基线。
+- 边界说明：`research(1)/serve(2)/vault(2)` 是脚本的 `[INFO] thin_modules`（1-2 处生产引用提示），
+  非 FAIL 轴、不影响退出码，无豁免登记机制，本轮不处置。

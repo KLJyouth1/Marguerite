@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Marguerite 超脑</title>
+    <link rel="stylesheet" href="lib/ui.css" />
+  </head>
+  <body class="popup">
+    <header class="popup__head">
+      <span class="mq-mark" aria-hidden="true"><i class="mq-core"></i></span>
+      <h1 class="popup__title" id="popupTitle" data-i18n="popup.title">超脑值班</h1>
+      <span class="popup__lamp" id="stateLamp"><i class="pulse" id="statePulse"></i><span id="stateText">—</span></span>
+    </header>
+
+    <div class="err-card" id="errBox" hidden></div>
+
+    <section class="popup__alert" id="alertBox" aria-labelledby="alertTitle">
+      <div class="popup__alert-title" id="alertTitle" data-i18n="popup.topAlert">最紧急告警</div>
+      <div class="popup__alert-meta" id="alertBody">—</div>
+    </section>
+
+    <nav class="popup__entries" aria-label="入口">
+      <button type="button" class="btn" id="openSidepanel" data-i18n="popup.openSidepanel">打开侧栏</button>
+      <button type="button" class="btn" id="openDashboard" data-i18n="popup.openDashboard">打开大屏</button>
+      <button type="button" class="btn" id="openAdmin" data-i18n="popup.openAdmin">打开管理台</button>
+      <button type="button" class="btn btn--wide" id="openHub" data-i18n="popup.openHub">打开操控台</button>
+    </nav>
+
+    <section class="popup__action" id="actionBox" aria-labelledby="actionLabel">
+      <div class="popup__action-label" id="actionLabel" data-i18n="popup.action">最高优先级动作</div>
+      <div class="popup__action-note" id="actionNote">—</div>
+      <div class="row-actions" id="actionButtons">
+        <button type="button" class="mini" id="actionStart" data-i18n="popup.run">执行</button>
+      </div>
+      <div class="popup__typed" id="typedBox" hidden>
+        <label for="typedInput" id="typedHint">—</label>
+        <input id="typedInput" type="text" autocomplete="off" spellcheck="false"
+               aria-labelledby="typedHint" />
+        <div class="row-actions">
+          <button type="button" class="mini" id="typedConfirm" data-i18n="popup.confirm">确认执行</button>
+          <button type="button" class="mini" id="typedCancel" data-i18n="popup.cancel">取消</button>
+        </div>
+      </div>
+      <div class="popup__result" id="actionResult"></div>
+    </section>
+
+    <script src="i18n.js"></script>
+    <script type="module" src="popup.js"></script>
+  </body>
+</html>

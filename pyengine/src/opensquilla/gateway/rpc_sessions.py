@@ -6449,6 +6449,16 @@ async def _delete_session_with_lifecycle(
 
         get_approval_queue().expire_pending_for_session(canonical_key)
         await storage.delete_session(canonical_key)
+        # 存储删除成功后立即回收 replay/live 缓冲，避免已删会话的键与事件
+        # 一直靠 TTL/LRU 兜底。失败不得回滚已完成的删除，只记录可见告警。
+        try:
+            get_session_streams().remove_session(canonical_key)
+        except Exception:
+            log.warning(
+                "session_streams.remove_failed",
+                session_key=canonical_key,
+                exc_info=True,
+            )
         keepalive_service = getattr(ctx, "prompt_cache_keepalive_service", None)
         if keepalive_service is not None:
             await keepalive_service.invalidate(canonical_key)

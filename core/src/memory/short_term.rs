@@ -235,12 +235,33 @@ fn rolling_is_low_signal(text: &str) -> bool {
     let trimmed = text.trim();
     if rolling_contains_any(
         trimmed,
-        &["决定", "方案", "下一步", "待办", "失败", "错误", "阻塞", "报错", "failed", "error", "blocked", "TODO"],
+        &[
+            "决定",
+            "方案",
+            "下一步",
+            "待办",
+            "失败",
+            "错误",
+            "阻塞",
+            "报错",
+            "failed",
+            "error",
+            "blocked",
+            "TODO",
+        ],
     ) {
         return false;
     }
     let courtesy = ["好的", "谢谢", "收到", "确认", "ok", "thanks"];
-    let status = ["已完成", "已保存", "已记录", "已更新", "正在运行", "准备执行", "目前"];
+    let status = [
+        "已完成",
+        "已保存",
+        "已记录",
+        "已更新",
+        "正在运行",
+        "准备执行",
+        "目前",
+    ];
     courtesy.iter().any(|word| trimmed.contains(word))
         || status.iter().any(|word| trimmed.contains(word))
         || trimmed.chars().count() <= 3
@@ -350,10 +371,8 @@ fn build_rolling_summary(
             add(&mut items, "目标");
             goal_added = true;
         }
-        if rolling_contains_any(
-            text,
-            &["决定", "方案", "选择", "采用", "decided", "choose"],
-        ) {
+        if rolling_contains_any(text, &["决定", "方案", "选择", "采用", "decided", "choose"])
+        {
             add(&mut items, "关键决策");
         }
         if rolling_contains_any(text, &["接下来", "下一步", "待办", "需要", "Next", "TODO"])
@@ -760,15 +779,13 @@ impl ShortTermMemory {
             None
         };
         let (stored_rolling, message_count) = if self.rolling_summary {
-            let previous_view = previous.as_ref().map(
-                |(original, rolling, _, count)| {
-                    if rolling.is_empty() {
-                        (original.as_str(), 0usize)
-                    } else {
-                        (rolling.as_str(), (*count).max(0) as usize)
-                    }
-                },
-            );
+            let previous_view = previous.as_ref().map(|(original, rolling, _, count)| {
+                if rolling.is_empty() {
+                    (original.as_str(), 0usize)
+                } else {
+                    (rolling.as_str(), (*count).max(0) as usize)
+                }
+            });
             match build_rolling_summary(
                 session_id,
                 previous_view,
@@ -1134,12 +1151,18 @@ mod tests {
 
     fn setup_rolling_memory(name: &str) -> (ShortTermMemory, PathBuf) {
         let (memory, dir) = setup_memory_with_mode(name, true);
-        (memory.with_rolling_summary_budget_chars(ROLLING_SUMMARY_MAX_CHARS), dir)
+        (
+            memory.with_rolling_summary_budget_chars(ROLLING_SUMMARY_MAX_CHARS),
+            dir,
+        )
     }
 
     fn setup_bounded_memory(name: &str) -> (ShortTermMemory, PathBuf) {
         let (memory, dir) = setup_memory_with_mode(name, true);
-        (memory.with_rolling_summary_budget_chars(ROLLING_SUMMARY_BOUNDED_CHARS), dir)
+        (
+            memory.with_rolling_summary_budget_chars(ROLLING_SUMMARY_BOUNDED_CHARS),
+            dir,
+        )
     }
 
     #[test]
@@ -1172,7 +1195,11 @@ mod tests {
             },
         ];
         memory
-            .store_session("sess-rolling-no-fallback", "quasarlegacy summary only", &msgs)
+            .store_session(
+                "sess-rolling-no-fallback",
+                "quasarlegacy summary only",
+                &msgs,
+            )
             .unwrap();
 
         let hits = memory.search("quasarlegacy", 5).unwrap();
@@ -1267,17 +1294,32 @@ mod tests {
             },
         ];
         let snapshot = "进展：已完成窗口索引，准备执行回归";
-        memory.store_session("rolling-window", snapshot, &msgs).unwrap();
+        memory
+            .store_session("rolling-window", snapshot, &msgs)
+            .unwrap();
 
         let rows = memory.get_recent_sessions(1).unwrap();
         let text = &rows[0].summary;
-        assert!(text.contains("短期滚动摘要"), "必须生成滚动摘要而非末条原文: {text}");
+        assert!(
+            text.contains("短期滚动摘要"),
+            "必须生成滚动摘要而非末条原文: {text}"
+        );
         assert!(text.contains("SQLite FTS5"), "窗口中部决策不得丢失: {text}");
         assert!(text.contains("下一步"), "窗口尾部计划不得丢失: {text}");
-        assert!(text.contains("rolling-window#m2"), "决策必须带原消息 ref: {text}");
-        assert!(text.contains("rolling-window#m4"), "进展必须带原消息 ref: {text}");
+        assert!(
+            text.contains("rolling-window#m2"),
+            "决策必须带原消息 ref: {text}"
+        );
+        assert!(
+            text.contains("rolling-window#m4"),
+            "进展必须带原消息 ref: {text}"
+        );
         assert_eq!(rows[0].message_count, 4);
-        assert_eq!(memory.search("SQLite", 5).unwrap().len(), 1, "早期决策必须可检索");
+        assert_eq!(
+            memory.search("SQLite", 5).unwrap().len(),
+            1,
+            "早期决策必须可检索"
+        );
         std::fs::remove_dir_all(&tmp_dir).unwrap_or(());
     }
 
@@ -1296,7 +1338,9 @@ mod tests {
                 thinking: None,
             },
         ];
-        memory.store_session("rolling-twice", "已记录alpha", &first).unwrap();
+        memory
+            .store_session("rolling-twice", "已记录alpha", &first)
+            .unwrap();
         let second = vec![
             Message::User {
                 content: "下一步：验证beta后续进展".to_string(),
@@ -1308,14 +1352,28 @@ mod tests {
                 thinking: None,
             },
         ];
-        memory.store_session("rolling-twice", "beta已完成", &second).unwrap();
+        memory
+            .store_session("rolling-twice", "beta已完成", &second)
+            .unwrap();
 
         let rows = memory.get_recent_sessions(1).unwrap();
         let text = &rows[0].summary;
-        assert!(text.contains("alpha早期决策"), "第二轮不得覆盖第一轮决策: {text}");
-        assert!(text.contains("beta后续进展"), "第二轮新窗口必须进入摘要: {text}");
-        assert!(text.contains("rolling-twice#m1"), "第一轮 ref 必须保留: {text}");
-        assert!(text.contains("rolling-twice#m3"), "第二轮 ref 必须连续编号: {text}");
+        assert!(
+            text.contains("alpha早期决策"),
+            "第二轮不得覆盖第一轮决策: {text}"
+        );
+        assert!(
+            text.contains("beta后续进展"),
+            "第二轮新窗口必须进入摘要: {text}"
+        );
+        assert!(
+            text.contains("rolling-twice#m1"),
+            "第一轮 ref 必须保留: {text}"
+        );
+        assert!(
+            text.contains("rolling-twice#m3"),
+            "第二轮 ref 必须连续编号: {text}"
+        );
         assert_eq!(rows[0].message_count, 4, "滚动模式必须累计两轮消息数");
         std::fs::remove_dir_all(&tmp_dir).unwrap_or(());
     }
@@ -1328,7 +1386,9 @@ mod tests {
             content: "完整窗口内容不应覆盖旧快照".to_string(),
             timestamp: now,
         }];
-        memory.store_session("rolling-off", "LEGACY_SNAPSHOT_EXACT", &msgs).unwrap();
+        memory
+            .store_session("rolling-off", "LEGACY_SNAPSHOT_EXACT", &msgs)
+            .unwrap();
         let (summary, search_text, count): (String, String, i64) = memory
             .db()
             .unwrap()
@@ -1352,7 +1412,9 @@ mod tests {
             content: "   \n\t".to_string(),
             timestamp: now,
         }];
-        memory.store_session("rolling-empty", "LAST-SNAPSHOT-FALLBACK", &msgs).unwrap();
+        memory
+            .store_session("rolling-empty", "LAST-SNAPSHOT-FALLBACK", &msgs)
+            .unwrap();
         let rows = memory.get_recent_sessions(1).unwrap();
         assert_eq!(rows[0].summary, "LAST-SNAPSHOT-FALLBACK");
         std::fs::remove_dir_all(&tmp_dir).unwrap_or(());
@@ -1367,7 +1429,9 @@ mod tests {
             timestamp: now,
         }];
         memory.rolling_summary = false;
-        memory.store_session("rolling-legacy", "旧末条快照：legacy-only", &old).unwrap();
+        memory
+            .store_session("rolling-legacy", "旧末条快照：legacy-only", &old)
+            .unwrap();
         memory.rolling_summary = true;
         let current = vec![
             Message::User {
@@ -1380,16 +1444,27 @@ mod tests {
                 thinking: None,
             },
         ];
-        memory.store_session("rolling-legacy", "新窗口进展已经落盘", &current).unwrap();
+        memory
+            .store_session("rolling-legacy", "新窗口进展已经落盘", &current)
+            .unwrap();
         let rows = memory.get_recent_sessions(1).unwrap();
         let text = &rows[0].summary;
-        assert!(text.contains("[legacy-snapshot]"), "旧快照必须显式标为无法补编号: {text}");
-        assert!(text.contains("legacy-only"), "旧快照正文不得被静默删除: {text}");
+        assert!(
+            text.contains("[legacy-snapshot]"),
+            "旧快照必须显式标为无法补编号: {text}"
+        );
+        assert!(
+            text.contains("legacy-only"),
+            "旧快照正文不得被静默删除: {text}"
+        );
         assert!(
             !text.contains("[rolling-legacy#m1] 旧末条快照"),
             "不得给无法确认位置的旧快照伪造 m1: {text}"
         );
-        assert!(text.contains("rolling-legacy#m1"), "新窗口仍使用真实窗口内 ref: {text}");
+        assert!(
+            text.contains("rolling-legacy#m1"),
+            "新窗口仍使用真实窗口内 ref: {text}"
+        );
         std::fs::remove_dir_all(&tmp_dir).unwrap_or(());
     }
 
@@ -1403,7 +1478,11 @@ mod tests {
         }];
         memory.rolling_summary = false;
         memory
-            .store_session("rolling-invalid", "## 短期滚动摘要 v1\n- 没有来源条目", &old)
+            .store_session(
+                "rolling-invalid",
+                "## 短期滚动摘要 v1\n- 没有来源条目",
+                &old,
+            )
             .unwrap();
         memory.rolling_summary = true;
         let current = vec![Message::Assistant {
@@ -1423,27 +1502,33 @@ mod tests {
     fn rolling_summary_long_multiline_snippet_survives_next_window() {
         let (mut memory, tmp_dir) = setup_rolling_memory("st_rolling_long_multiline");
         let now = Utc::now();
-        let long = format!(
-            "决策：{}\n中段换行\n{}",
-            "头".repeat(450),
-            "尾".repeat(250)
-        );
+        let long = format!("决策：{}\n中段换行\n{}", "头".repeat(450), "尾".repeat(250));
         let first = vec![Message::User {
             content: long,
             timestamp: now,
         }];
-        memory.store_session("rolling-long", "旧快照", &first).unwrap();
+        memory
+            .store_session("rolling-long", "旧快照", &first)
+            .unwrap();
         let second = vec![Message::Assistant {
             content: "第二轮进展".to_string(),
             timestamp: now,
             thinking: None,
         }];
-        memory.store_session("rolling-long", "第二轮进展", &second).unwrap();
+        memory
+            .store_session("rolling-long", "第二轮进展", &second)
+            .unwrap();
         let rows = memory.get_recent_sessions(1).unwrap();
         let text = &rows[0].summary;
-        assert!(text.chars().count() <= ROLLING_SUMMARY_MAX_CHARS, "摘要必须有输出上限");
+        assert!(
+            text.chars().count() <= ROLLING_SUMMARY_MAX_CHARS,
+            "摘要必须有输出上限"
+        );
         assert!(text.contains("省略"), "超长消息必须显式标记截断: {text}");
-        assert!(text.contains(&"尾".repeat(200)), "下一轮不得丢掉上一份摘要的尾部证据");
+        assert!(
+            text.contains(&"尾".repeat(200)),
+            "下一轮不得丢掉上一份摘要的尾部证据"
+        );
         std::fs::remove_dir_all(&tmp_dir).unwrap_or(());
     }
 
@@ -1467,13 +1552,24 @@ mod tests {
             .unwrap();
 
         let original = memory.search("ORIGINAL_ONLY_SNAPSHOT", 5).unwrap();
-        assert_eq!(original.len(), 1, "原文有命中时必须直接返回原文: {original:?}");
+        assert_eq!(
+            original.len(),
+            1,
+            "原文有命中时必须直接返回原文: {original:?}"
+        );
         assert_eq!(original[0].summary, "ORIGINAL_ONLY_SNAPSHOT");
         let fallback = memory.search("ROLLING_ONLY_DECISION", 5).unwrap();
-        assert_eq!(fallback.len(), 1, "原文零命中时才允许摘要补位: {fallback:?}");
+        assert_eq!(
+            fallback.len(),
+            1,
+            "原文零命中时才允许摘要补位: {fallback:?}"
+        );
         assert!(fallback[0].summary.contains(ROLLING_SUMMARY_HEADER));
         assert!(fallback[0].summary.contains("fallback-only#m1"));
-        assert_ne!(original[0].summary, fallback[0].summary, "两个查询不得互相稀释候选");
+        assert_ne!(
+            original[0].summary, fallback[0].summary,
+            "两个查询不得互相稀释候选"
+        );
         std::fs::remove_dir_all(&tmp_dir).unwrap_or(());
     }
 
@@ -1501,14 +1597,29 @@ mod tests {
                 thinking: None,
             },
         ];
-        memory.store_session("bounded-salience", "已完成，已保存", &msgs).unwrap();
+        memory
+            .store_session("bounded-salience", "已完成，已保存", &msgs)
+            .unwrap();
         let rows = memory.get_recent_sessions(1).unwrap();
         let text = &rows[0].summary;
-        assert!(text.chars().count() <= 600, "有界摘要不得超过600字符: {}", text.chars().count());
+        assert!(
+            text.chars().count() <= 600,
+            "有界摘要不得超过600字符: {}",
+            text.chars().count()
+        );
         assert!(!text.contains("好的，谢谢"), "寒暄应在有界模式丢弃: {text}");
-        assert!(!text.contains("已完成，已保存"), "纯状态确认应在有界模式丢弃: {text}");
-        assert!(text.contains("bounded-salience#m2"), "决策 ref 必须保留: {text}");
-        assert!(text.contains("bounded-salience#m3"), "未完成下一步/阻塞 ref 必须保留: {text}");
+        assert!(
+            !text.contains("已完成，已保存"),
+            "纯状态确认应在有界模式丢弃: {text}"
+        );
+        assert!(
+            text.contains("bounded-salience#m2"),
+            "决策 ref 必须保留: {text}"
+        );
+        assert!(
+            text.contains("bounded-salience#m3"),
+            "未完成下一步/阻塞 ref 必须保留: {text}"
+        );
         std::fs::remove_dir_all(&tmp_dir).unwrap_or(());
     }
 
@@ -1522,10 +1633,16 @@ mod tests {
                 timestamp: now,
             })
             .collect::<Vec<_>>();
-        memory.store_session("bounded-cap", "末条快照", &msgs).unwrap();
+        memory
+            .store_session("bounded-cap", "末条快照", &msgs)
+            .unwrap();
         let rows = memory.get_recent_sessions(1).unwrap();
         let text = &rows[0].summary;
-        assert!(text.chars().count() <= 600, "有界摘要硬上限被突破: {}", text.chars().count());
+        assert!(
+            text.chars().count() <= 600,
+            "有界摘要硬上限被突破: {}",
+            text.chars().count()
+        );
         parse_rolling_items("bounded-cap", text).expect("截断后每个保留句子仍须有合法 ref");
         eprintln!(
             "BOUNDED_CAP_EXAMPLE chars={} tokens={} text={}",
@@ -1546,7 +1663,9 @@ mod tests {
                 timestamp: now,
             })
             .collect::<Vec<_>>();
-        memory.store_session("rolling-budget", "末条快照", &msgs).unwrap();
+        memory
+            .store_session("rolling-budget", "末条快照", &msgs)
+            .unwrap();
         let rows = memory.get_recent_sessions(1).unwrap();
         let text = &rows[0].summary;
         assert!(
@@ -1562,18 +1681,31 @@ mod tests {
     fn rolling_summary_retains_plain_middle_messages() {
         let (mut memory, tmp_dir) = setup_rolling_memory("st_rolling_plain_middle");
         let now = Utc::now();
-        let msgs = ["第一条普通背景", "第二条无关键词事实", "第三条普通补充", "第四条最近回复"]
-            .into_iter()
-            .map(|content| Message::User {
-                content: content.to_string(),
-                timestamp: now,
-            })
-            .collect::<Vec<_>>();
-        memory.store_session("rolling-middle", "第四条最近回复", &msgs).unwrap();
+        let msgs = [
+            "第一条普通背景",
+            "第二条无关键词事实",
+            "第三条普通补充",
+            "第四条最近回复",
+        ]
+        .into_iter()
+        .map(|content| Message::User {
+            content: content.to_string(),
+            timestamp: now,
+        })
+        .collect::<Vec<_>>();
+        memory
+            .store_session("rolling-middle", "第四条最近回复", &msgs)
+            .unwrap();
         let rows = memory.get_recent_sessions(1).unwrap();
         let text = &rows[0].summary;
-        assert!(text.contains("第二条无关键词事实"), "普通中间消息不得被首尾策略吞掉: {text}");
-        assert!(text.contains("rolling-middle#m2"), "中间消息必须保留可追溯 ref: {text}");
+        assert!(
+            text.contains("第二条无关键词事实"),
+            "普通中间消息不得被首尾策略吞掉: {text}"
+        );
+        assert!(
+            text.contains("rolling-middle#m2"),
+            "中间消息必须保留可追溯 ref: {text}"
+        );
         std::fs::remove_dir_all(&tmp_dir).unwrap_or(());
     }
 
@@ -1581,7 +1713,10 @@ mod tests {
     fn rolling_summary_default_is_off_after_quality_regression() {
         assert!(!Config::default().memory.short_term_rolling_summary_enabled);
         let legacy: crate::persistence::config::MemoryConfig = serde_json::from_str("{}").unwrap();
-        assert!(!legacy.short_term_rolling_summary_enabled, "旧配置缺字段时必须保持旧行为");
+        assert!(
+            !legacy.short_term_rolling_summary_enabled,
+            "旧配置缺字段时必须保持旧行为"
+        );
         assert!(!ShortTermMemory::new(Path::new("unused.db")).rolling_summary);
     }
 
@@ -1621,7 +1756,10 @@ mod tests {
         }
 
         fn observe(&mut self, rows: &[SessionSummary]) {
-            self.result_chars += rows.iter().map(|row| row.summary.chars().count()).sum::<usize>();
+            self.result_chars += rows
+                .iter()
+                .map(|row| row.summary.chars().count())
+                .sum::<usize>();
             self.result_tokens += rows
                 .iter()
                 .map(|row| crate::context::session::estimate_tokens(&row.summary))
@@ -1649,8 +1787,9 @@ mod tests {
             "怎么做红烧肉",
             "解释光合作用",
         ];
-        let fixture: RollingBenchFixture = serde_json::from_str(crate::memory::recall_probe::FIXTURE)
-            .expect("滚动摘要基准夹具必须可解析");
+        let fixture: RollingBenchFixture =
+            serde_json::from_str(crate::memory::recall_probe::FIXTURE)
+                .expect("滚动摘要基准夹具必须可解析");
         assert_eq!(fixture.families.len(), 15);
         let tmp_dir = crate::tests::test_serialization::unique_temp_path("st_rolling_ab");
         std::fs::create_dir_all(&tmp_dir).unwrap();
@@ -1702,12 +1841,24 @@ mod tests {
         let unbounded_rows = unbounded.get_recent_sessions(20).unwrap();
         let bounded_rows = bounded.get_recent_sessions(20).unwrap();
         let fallback_rows = fallback.get_recent_sessions(20).unwrap();
-        assert!(old_rows.iter().all(|row| !row.summary.contains(ROLLING_SUMMARY_HEADER)));
-        assert!(unbounded_rows.iter().all(|row| row.summary.contains(ROLLING_SUMMARY_HEADER)));
-        assert!(bounded_rows.iter().all(|row| row.summary.contains(ROLLING_SUMMARY_HEADER)));
-        assert!(fallback_rows.iter().all(|row| row.summary.contains(ROLLING_SUMMARY_HEADER)));
-        assert!(bounded_rows.iter().all(|row| row.summary.chars().count() <= ROLLING_SUMMARY_BOUNDED_CHARS));
-        assert!(fallback_rows.iter().all(|row| row.summary.chars().count() <= ROLLING_SUMMARY_BOUNDED_CHARS));
+        assert!(old_rows
+            .iter()
+            .all(|row| !row.summary.contains(ROLLING_SUMMARY_HEADER)));
+        assert!(unbounded_rows
+            .iter()
+            .all(|row| row.summary.contains(ROLLING_SUMMARY_HEADER)));
+        assert!(bounded_rows
+            .iter()
+            .all(|row| row.summary.contains(ROLLING_SUMMARY_HEADER)));
+        assert!(fallback_rows
+            .iter()
+            .all(|row| row.summary.contains(ROLLING_SUMMARY_HEADER)));
+        assert!(bounded_rows
+            .iter()
+            .all(|row| row.summary.chars().count() <= ROLLING_SUMMARY_BOUNDED_CHARS));
+        assert!(fallback_rows
+            .iter()
+            .all(|row| row.summary.chars().count() <= ROLLING_SUMMARY_BOUNDED_CHARS));
         let tokens = |rows: &[SessionSummary]| {
             rows.iter()
                 .map(|row| crate::context::session::estimate_tokens(&row.summary))
@@ -1785,9 +1936,17 @@ mod tests {
             })
         };
         let old_report = report("legacy_last_snapshot", &old_cell, old_tokens);
-        let unbounded_report = report("rolling_unbounded_6000_chars", &unbounded_cell, unbounded_tokens);
+        let unbounded_report = report(
+            "rolling_unbounded_6000_chars",
+            &unbounded_cell,
+            unbounded_tokens,
+        );
         let bounded_report = report("rolling_bounded_600_chars", &bounded_cell, bounded_tokens);
-        let fallback_report = report("rolling_fallback_600_chars", &fallback_cell, fallback_tokens);
+        let fallback_report = report(
+            "rolling_fallback_600_chars",
+            &fallback_cell,
+            fallback_tokens,
+        );
         let default_on_allowed = fallback_cell.precision() >= DEFAULT_ON_MIN_PRECISION
             && fallback_cell.negative_prompts <= DEFAULT_ON_MAX_NEGATIVE
             && fallback_cell.hit > DEFAULT_ON_HIT_EXCLUSIVE;
@@ -1814,8 +1973,8 @@ mod tests {
 
     #[test]
     fn diagnose_bounded_injection_sizes() {
-        let fixture: RollingBenchFixture = serde_json::from_str(crate::memory::recall_probe::FIXTURE)
-            .expect("诊断夹具必须可解析");
+        let fixture: RollingBenchFixture =
+            serde_json::from_str(crate::memory::recall_probe::FIXTURE).expect("诊断夹具必须可解析");
         let tmp_dir = crate::tests::test_serialization::unique_temp_path("st_bounded_size_probe");
         std::fs::create_dir_all(&tmp_dir).unwrap();
         let mut old = ShortTermMemory::new(&tmp_dir.join("old.db")).with_rolling_summary(false);
@@ -2270,7 +2429,10 @@ mod tests {
                 Err(_) => (101, "panic".to_string()),
             };
             eprintln!("FTS_INJECTION query={hostile:?} exit={exit} {detail}");
-            assert_eq!(exit, 0, "查询 {hostile:?} 不得 panic 或抛 SQL 语法错：{detail}");
+            assert_eq!(
+                exit, 0,
+                "查询 {hostile:?} 不得 panic 或抛 SQL 语法错：{detail}"
+            );
         }
 
         let ids = |q: &str| -> Vec<String> {
@@ -2524,8 +2686,12 @@ mod tests {
         let mut memory = ShortTermMemory::new(&db_path).with_max_sessions(2);
         memory.init().unwrap();
         let now = Utc::now();
-        memory.store_session("s0", "会话 0 摘要", &one_msg(now)).unwrap();
-        memory.store_session("s1", "会话 1 摘要", &one_msg(now)).unwrap();
+        memory
+            .store_session("s0", "会话 0 摘要", &one_msg(now))
+            .unwrap();
+        memory
+            .store_session("s1", "会话 1 摘要", &one_msg(now))
+            .unwrap();
 
         {
             let _guard = crate::persistence::fault_inject::arm(
@@ -2557,7 +2723,9 @@ mod tests {
         assert_eq!(fts_rows, 2, "失败的新会话不得留下 FTS 条目");
 
         // 解除注入后同一条写入必须成功 —— 证明失败来自注入而非夹具本身。
-        memory.store_session("s2", "会话 2 摘要", &one_msg(now)).unwrap();
+        memory
+            .store_session("s2", "会话 2 摘要", &one_msg(now))
+            .unwrap();
         assert_eq!(memory.session_count().unwrap(), 2);
         assert!(
             memory
@@ -2845,13 +3013,28 @@ mod tests {
         let (mut memory, tmp_dir) = setup_memory("st_bot_scope");
         let now = Utc::now();
         memory
-            .store_session_scoped("legacy-s", "alpha 旧共享摘要：无 bot 归属", &one_msg(now), None)
+            .store_session_scoped(
+                "legacy-s",
+                "alpha 旧共享摘要：无 bot 归属",
+                &one_msg(now),
+                None,
+            )
             .unwrap();
         memory
-            .store_session_scoped("a-s", "alpha 是 bot-a 的私有摘要", &one_msg(now), Some("bot-a"))
+            .store_session_scoped(
+                "a-s",
+                "alpha 是 bot-a 的私有摘要",
+                &one_msg(now),
+                Some("bot-a"),
+            )
             .unwrap();
         memory
-            .store_session_scoped("b-s", "alpha 是 bot-b 的私有摘要", &one_msg(now), Some("bot-b"))
+            .store_session_scoped(
+                "b-s",
+                "alpha 是 bot-b 的私有摘要",
+                &one_msg(now),
+                Some("bot-b"),
+            )
             .unwrap();
 
         let a_hits = memory
@@ -2863,9 +3046,18 @@ mod tests {
         let legacy = memory.search("alpha", 10).unwrap();
         println!(
             "CROSS_HIT short_term A_HITS={:?} B_HITS={:?} LEGACY_HITS={:?}",
-            a_hits.iter().map(|h| h.session_id.as_str()).collect::<Vec<_>>(),
-            b_hits.iter().map(|h| h.session_id.as_str()).collect::<Vec<_>>(),
-            legacy.iter().map(|h| h.session_id.as_str()).collect::<Vec<_>>()
+            a_hits
+                .iter()
+                .map(|h| h.session_id.as_str())
+                .collect::<Vec<_>>(),
+            b_hits
+                .iter()
+                .map(|h| h.session_id.as_str())
+                .collect::<Vec<_>>(),
+            legacy
+                .iter()
+                .map(|h| h.session_id.as_str())
+                .collect::<Vec<_>>()
         );
         assert!(
             !a_hits.iter().any(|h| h.session_id == "b-s"),
@@ -2924,7 +3116,10 @@ mod tests {
             a.iter().filter(|h| h.session_id.starts_with("a-")).count(),
             b.iter().filter(|h| h.session_id.starts_with("b-")).count()
         );
-        assert_eq!(b.iter().filter(|h| h.session_id.starts_with("b-")).count(), 1);
+        assert_eq!(
+            b.iter().filter(|h| h.session_id.starts_with("b-")).count(),
+            1
+        );
 
         std::fs::remove_dir_all(&tmp_dir).unwrap_or(());
     }

@@ -505,14 +505,14 @@ async function execute(actionId = action.value) {
 .cu-grid {
   display: grid;
   grid-template-columns: 1fr 1fr;
-  gap: 16px;
+  gap: var(--sp-4);
   margin-top: 20px;
 }
 .cu-panel {
   background: var(--card);
   border: 1px solid var(--hairline);
   border-radius: var(--radius-md);
-  padding: 16px;
+  padding: var(--sp-4);
 }
 .cu-panel--output {
   grid-column: 1 / -1;
@@ -520,20 +520,20 @@ async function execute(actionId = action.value) {
 .cu-panel__title {
   font-size: var(--fs-xs);
   font-weight: 600;
-  margin: 0 0 12px;
+  margin: 0 0 var(--sp-3);
   color: var(--text-dim);
 }
 .cu-actions {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(100px, 1fr));
-  gap: 6px;
+  gap: var(--sp-2);
 }
 .cu-btn {
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 5px;
-  padding: 10px 6px;
+  gap: var(--sp-1);
+  padding: var(--sp-3) var(--sp-2);
   border-radius: var(--radius-sm);
   border: 1px solid var(--hairline);
   background: transparent;
@@ -569,12 +569,12 @@ async function execute(actionId = action.value) {
 .cu-params {
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: var(--sp-3);
 }
 .cu-param-row {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: var(--sp-2);
 }
 .cu-param-row__label {
   font-size: var(--fs-2xs);
@@ -586,7 +586,7 @@ async function execute(actionId = action.value) {
   min-width: 0;
   padding: 7px 10px;
   border-radius: var(--radius-sm);
-  border: 1px solid var(--hairline);
+  border: 1px solid var(--border-strong);
   background: var(--bg);
   color: var(--text);
   font-size: var(--fs-xs);
@@ -599,8 +599,8 @@ async function execute(actionId = action.value) {
 .cu-appcli {
   display: flex;
   flex-direction: column;
-  gap: 10px;
-  padding: 12px;
+  gap: var(--sp-3);
+  padding: var(--sp-3);
   border: 1px solid var(--hairline);
   border-radius: var(--radius-sm);
   background: var(--bg);
@@ -608,7 +608,7 @@ async function execute(actionId = action.value) {
 .cu-appcli__row {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: var(--sp-2);
 }
 .cu-appcli__row .cu-input {
   flex: 1;
@@ -632,7 +632,7 @@ async function execute(actionId = action.value) {
   color: var(--warn);
 }
 .cu-execute {
-  margin-top: 8px;
+  margin-top: var(--sp-2);
   justify-content: center;
 }
 .cu-desktop { display: grid; gap: var(--sp-2); margin-top: var(--sp-4); padding: var(--sp-3); border: 1px solid var(--border); border-radius: var(--radius-md); background: var(--bg-surface); }
@@ -640,7 +640,7 @@ async function execute(actionId = action.value) {
 .cu-desktop__actions { display: flex; flex-wrap: wrap; gap: var(--sp-2); }
 .cu-output {
   margin: 0;
-  padding: 12px;
+  padding: var(--sp-3);
   background: var(--bg);
   border-radius: var(--radius-sm);
   font-size: var(--fs-2xs);
@@ -653,8 +653,8 @@ async function execute(actionId = action.value) {
 }
 /* 视觉定位结果：坐标/置信度/目标（结构化呈现，不埋在原始文本里） */
 .cu-grounding {
-  margin-bottom: 10px;
-  padding: 10px 12px;
+  margin-bottom: var(--sp-3);
+  padding: var(--sp-3) var(--sp-3);
   border: 1px solid var(--accent);
   border-radius: var(--radius-sm);
   background: var(--bg);
@@ -662,7 +662,7 @@ async function execute(actionId = action.value) {
 .cu-grounding__head {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: var(--sp-2);
 }
 .cu-grounding__title {
   font-size: var(--fs-xs);
@@ -677,19 +677,19 @@ async function execute(actionId = action.value) {
   border: 1px solid var(--warn);
 }
 .cu-grounding__coords {
-  margin-top: 6px;
+  margin-top: var(--sp-2);
   font-family: var(--font-mono, monospace);
   font-size: var(--fs-xs);
   color: var(--text);
 }
 .cu-grounding__target {
-  margin-top: 4px;
+  margin-top: var(--sp-1);
   font-size: var(--fs-2xs);
   color: var(--text-dim);
 }
 .cu-hint {
-  margin: 0 0 10px;
-  padding: 8px 10px;
+  margin: 0 0 var(--sp-3);
+  padding: var(--sp-2) var(--sp-3);
   border: 1px solid var(--warn);
   border-radius: var(--radius-sm);
   font-size: var(--fs-2xs);
@@ -699,16 +699,16 @@ async function execute(actionId = action.value) {
 .cu-param-row--stack {
   flex-direction: column;
   align-items: stretch;
-  gap: 6px;
+  gap: var(--sp-2);
 }
 .cu-toggles {
   flex-wrap: wrap;
-  gap: 12px;
+  gap: var(--sp-3);
 }
 .cu-toggle {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
+  gap: var(--sp-2);
   font-size: var(--fs-2xs);
   color: var(--text-dim);
   cursor: pointer;

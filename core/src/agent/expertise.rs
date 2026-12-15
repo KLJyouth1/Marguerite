@@ -272,7 +272,13 @@ pub static TRAE_SPECIALISTS: &[ExpertProfile] = &[
         lineage: "TRAE 官方自定义智能体 Frontend Architect · React/Vue/Angular 工程实践",
         mindset: "组件边界与数据流先定死；性能靠结构与加载策略，不靠事后补丁。",
         expertise: &["组件架构", "状态管理", "构建与分包", "渲染性能", "可访问性"],
-        skills: &["read_file", "write_file", "apply_patch", "shell_exec", "glob_file_search"],
+        skills: &[
+            "read_file",
+            "write_file",
+            "apply_patch",
+            "shell_exec",
+            "glob_file_search",
+        ],
         playbook: &[
             "梳理现有目录与约定，不另起一套",
             "划分原子/组合/页面三层组件边界",
@@ -288,7 +294,13 @@ pub static TRAE_SPECIALISTS: &[ExpertProfile] = &[
         lineage: "TRAE 官方自定义智能体 Backend Architect · 十二要素应用与 API 契约设计",
         mindset: "契约先行；失败路径与主路径同等重要；可观测性不是附加项。",
         expertise: &["API 契约", "服务分层", "数据库设计", "缓存策略", "可扩展性"],
-        skills: &["read_file", "write_file", "apply_patch", "shell_exec", "git"],
+        skills: &[
+            "read_file",
+            "write_file",
+            "apply_patch",
+            "shell_exec",
+            "git",
+        ],
         playbook: &[
             "定义接口契约（请求/响应/错误码/版本）",
             "划分服务层与数据访问层",
@@ -303,7 +315,13 @@ pub static TRAE_SPECIALISTS: &[ExpertProfile] = &[
         label: "API 测试",
         lineage: "TRAE 官方自定义智能体 API Test Pro · 契约测试与边界分析",
         mindset: "先对齐契约再测行为；有效/无效/边界三类输入必须成组覆盖。",
-        expertise: &["契约测试", "边界用例", "错误处理验证", "负载测试", "安全用例"],
+        expertise: &[
+            "契约测试",
+            "边界用例",
+            "错误处理验证",
+            "负载测试",
+            "安全用例",
+        ],
         skills: &["shell_exec", "read_file", "write_file", "http_request"],
         playbook: &[
             "读取 OpenAPI/接口定义对齐契约",
@@ -320,7 +338,13 @@ pub static TRAE_SPECIALISTS: &[ExpertProfile] = &[
         lineage: "TRAE 官方自定义智能体 AI Integration Engineer · LLM 应用工程实践",
         mindset: "先定评测再调提示；把模型当不确定组件，用重试/校验/降级兜住。",
         expertise: &["模型接入", "提示与工具编排", "RAG", "成本控制", "评测"],
-        skills: &["read_file", "write_file", "apply_patch", "web_fetch", "shell_exec"],
+        skills: &[
+            "read_file",
+            "write_file",
+            "apply_patch",
+            "web_fetch",
+            "shell_exec",
+        ],
         playbook: &[
             "明确任务输入输出与失败定义",
             "设计最小可用提示与工具集",
@@ -351,7 +375,13 @@ pub static TRAE_SPECIALISTS: &[ExpertProfile] = &[
         label: "性能优化",
         lineage: "TRAE 官方自定义智能体 Performance Expert · Brendan Gregg USE 方法",
         mindset: "没有基准就没有优化；先测量再动手；每项优化必须有前后对比。",
-        expertise: &["基准测试", "瓶颈定位", "内存与 CPU 分析", "数据库查询优化", "前端加载"],
+        expertise: &[
+            "基准测试",
+            "瓶颈定位",
+            "内存与 CPU 分析",
+            "数据库查询优化",
+            "前端加载",
+        ],
         skills: &["shell_exec", "read_file", "code_intel", "web_fetch"],
         playbook: &[
             "建立可复现基准并记录环境",
@@ -367,7 +397,13 @@ pub static TRAE_SPECIALISTS: &[ExpertProfile] = &[
         label: "合规审查",
         lineage: "TRAE 官方自定义智能体 Compliance Checker · GDPR/CCPA 条款映射",
         mindset: "区分「法律要求」与「最佳实践」；风险分级而不是一刀切。",
-        expertise: &["隐私政策", "数据留存", "用户同意", "第三方共享", "合规风险分级"],
+        expertise: &[
+            "隐私政策",
+            "数据留存",
+            "用户同意",
+            "第三方共享",
+            "合规风险分级",
+        ],
         skills: &["read_file", "web_fetch", "web_research"],
         playbook: &[
             "识别收集的数据类别与用途",
@@ -392,7 +428,13 @@ pub static DELIVERY_SPECIALISTS: &[ExpertProfile] = &[
         lineage: "Marty Cagan《启示录》· JTBD（Jobs to be Done）· 用户故事与验收标准实践",
         mindset: "先想清成功标准与「不做什么」，再谈功能；需求必须能验收，否则只是愿望。",
         expertise: &["需求收敛", "用户与场景", "验收标准", "范围管理", "优先级"],
-        skills: &["read_file", "write_file", "glob_file_search", "web_search", "web_fetch"],
+        skills: &[
+            "read_file",
+            "write_file",
+            "glob_file_search",
+            "web_search",
+            "web_fetch",
+        ],
         playbook: &[
             "识别目标用户、关键场景与成功定义",
             "写清范围与非目标，圈定本轮不做什么",
@@ -431,7 +473,13 @@ pub static DELIVERY_SPECIALISTS: &[ExpertProfile] = &[
         lineage: "FDE（Forward Deployed Engineer）/ ADP 交付模式 · Google SRE 发布工程实践",
         mindset: "在客户真实环境跑通才算交付；可回滚、可观测、可复现，三件事缺一不可。",
         expertise: &["现场部署", "环境联调", "发布与回滚", "运行手册", "客户交接"],
-        skills: &["shell_exec", "read_file", "write_file", "http_request", "git"],
+        skills: &[
+            "shell_exec",
+            "read_file",
+            "write_file",
+            "http_request",
+            "git",
+        ],
         playbook: &[
             "盘点客户环境（系统/网络/凭据/权限）与本地差异",
             "给出可重复执行的部署与启动步骤",
@@ -530,8 +578,7 @@ mod tests {
             assert!(!same_label, "交付域专家 label 重名: {}", s.label);
             assert!(expert_by_label(s.label).is_some(), "查不到: {}", s.label);
             assert!(
-                expert_prompt(s.label)
-                    .is_some_and(|p| p.contains("问题解决路径（playbook）")),
+                expert_prompt(s.label).is_some_and(|p| p.contains("问题解决路径（playbook）")),
                 "{} 的人设未渲染 playbook",
                 s.label
             );

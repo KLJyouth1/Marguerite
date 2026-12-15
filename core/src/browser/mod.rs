@@ -449,19 +449,40 @@ pub fn extract_browser_ws_from_version(body: &str) -> Option<String> {
         .filter(|s| s.starts_with("ws://"))
 }
 
-/// 通过 `--remote-debugging-port` HTTP 端点发现浏览器级 CDP WS 地址
-pub async fn discover_browser_ws(port: u16) -> Result<String> {
-    let url = format!("http://127.0.0.1:{port}/json/version");
-    let body = reqwest::get(&url)
+/// Chrome 半死时（端口接受 TCP 但不回 HTTP）不能让 relay 无限等待。
+const BROWSER_DISCOVERY_TIMEOUT: Duration = Duration::from_secs(3);
+
+fn browser_discovery_client(timeout: Duration) -> Result<reqwest::Client> {
+    reqwest::Client::builder()
+        // 调试端点固定在回环；继承 HTTP(S)_PROXY 可能把本地请求送进代理，
+        // 也可能让代理凭据进入错误链。显式不走代理。
+        .no_proxy()
+        .connect_timeout(timeout)
+        .timeout(timeout)
+        .build()
+        .context("构造 Chrome 调试端点 HTTP 客户端失败")
+}
+
+async fn discover_browser_ws_at(client: &reqwest::Client, url: &str) -> Result<String> {
+    let body = client
+        .get(url)
+        .send()
         .await
         .with_context(|| format!("连接真实 Chrome 调试端点失败: {url}"))?
         .error_for_status()
         .with_context(|| format!("真实 Chrome 调试端点返回非 2xx: {url}"))?
         .text()
         .await
-        .context("读取 /json/version 响应失败")?;
+        .with_context(|| format!("读取 /json/version 响应失败: {url}"))?;
     extract_browser_ws_from_version(&body)
         .ok_or_else(|| anyhow!("{url} 响应缺少 webSocketDebuggerUrl: {body}"))
+}
+
+/// 通过 `--remote-debugging-port` HTTP 端点发现浏览器级 CDP WS 地址
+pub async fn discover_browser_ws(port: u16) -> Result<String> {
+    let url = format!("http://127.0.0.1:{port}/json/version");
+    let client = browser_discovery_client(BROWSER_DISCOVERY_TIMEOUT)?;
+    discover_browser_ws_at(&client, &url).await
 }
 
 /// 已打开的页面会话（含可选端点句柄；relay 连接真实 Chrome 时无子进程句柄）
@@ -488,13 +509,17 @@ pub fn find_chrome() -> Option<PathBuf> {
         "msedge.exe",
     ];
     for name in names {
-        if let Ok(out) = std::process::Command::new(name).silent().arg("--version").output() {
+        if let Ok(out) = std::process::Command::new(name)
+            .silent()
+            .arg("--version")
+            .output()
+        {
             if out.status.success() {
                 return Some(PathBuf::from(name));
             }
         }
     }
-    // 2) 标准安装路径探测（绕过 PATH 缺失）
+    // 2) 标准安装路径探测（PATH 缺失时仍可命中）
     candidate_chrome_paths().into_iter().find(|p| p.exists())
 }
 
@@ -645,6 +670,62 @@ mod tests {
             None
         );
         assert_eq!(extract_browser_ws_from_version("not json"), None);
+    }
+
+    #[tokio::test]
+    async fn browser_discovery_times_out_when_tcp_accepts_but_http_is_silent() {
+        let listener = std::net::TcpListener::bind("127.0.0.1:0").expect("绑定本地假端点");
+        let port = listener.local_addr().expect("读取本地端口").port();
+        let _hold = listener; // 保持监听队列：TCP 可连接，但不 accept、不回 HTTP。
+        let url = format!("http://127.0.0.1:{port}/json/version");
+        let client =
+            browser_discovery_client(Duration::from_millis(150)).expect("构造短超时测试客户端");
+
+        let err = discover_browser_ws_at(&client, &url)
+            .await
+            .expect_err("静默 HTTP 端点必须在显式超时后失败");
+        let chain = format!("{err:#}");
+        assert!(
+            chain.contains("连接真实 Chrome 调试端点失败"),
+            "错误缺少 URL 上下文: {chain}"
+        );
+        assert!(
+            chain.contains("timed out"),
+            "错误应保留 reqwest 超时源: {chain}"
+        );
+    }
+
+    #[tokio::test]
+    async fn browser_discovery_reads_valid_version_endpoint() {
+        use tokio::io::{AsyncReadExt, AsyncWriteExt};
+
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0")
+            .await
+            .expect("绑定本地 HTTP 假端点");
+        let port = listener.local_addr().expect("读取本地端口").port();
+        let server = tokio::spawn(async move {
+            let (mut socket, _) = listener.accept().await.expect("接受测试请求");
+            let mut request = [0_u8; 2048];
+            let _ = socket.read(&mut request).await;
+            let body = r#"{"webSocketDebuggerUrl":"ws://127.0.0.1:9333/devtools/browser/test"}"#;
+            let response = format!(
+                "HTTP/1.1 200 OK\r\ncontent-type: application/json\r\ncontent-length: {}\r\nconnection: close\r\n\r\n{}",
+                body.len(),
+                body
+            );
+            socket
+                .write_all(response.as_bytes())
+                .await
+                .expect("写入测试响应");
+        });
+
+        let url = format!("http://127.0.0.1:{port}/json/version");
+        let client = browser_discovery_client(Duration::from_secs(2)).expect("构造测试客户端");
+        let ws = discover_browser_ws_at(&client, &url)
+            .await
+            .expect("有效响应应解析出 WS URL");
+        assert_eq!(ws, "ws://127.0.0.1:9333/devtools/browser/test");
+        server.await.expect("测试 HTTP 服务任务失败");
     }
 
     #[test]

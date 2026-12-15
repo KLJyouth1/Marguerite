@@ -1,0 +1,181 @@
+{
+  "record_type": "summary",
+  "schema_version": "harnessmm-real-task-summary/v1",
+  "run_id": "real-20261204-guard",
+  "demo": false,
+  "generated_at": "2026-12-04T04:25:05.418535Z",
+  "task_count": 1,
+  "task_statuses": [
+    {
+      "task_id": "PY-REPAIR-001",
+      "display_status": "未运行",
+      "output_excerpt": "未运行",
+      "reason": "NOT_RUN_NOT_IN_FIRST_BATCH：NOT_RUN_NOT_IN_FIRST_BATCH"
+    },
+    {
+      "task_id": "JSON-REPAIR-002",
+      "display_status": "运行",
+      "output_excerpt": "PROVIDER_MODE=live\nREQUESTS=1\nMODEL_OUTPUT_CONSUMED=False\nTTFT_MS=[3250.306]\nTOKEN_USAGE_TOTAL=6006（live 真实 usage）\nJUDGMENT=工具执行成功，但模型产物未通过任务判定，归为 model_decision。",
+      "reason": "failed"
+    },
+    {
+      "task_id": "HTML-INTERACT-003",
+      "display_status": "未运行",
+      "output_excerpt": "未运行",
+      "reason": "NOT_RUN_NOT_IN_FIRST_BATCH：NOT_RUN_NOT_IN_FIRST_BATCH"
+    },
+    {
+      "task_id": "HTML-RISK-004",
+      "display_status": "未运行",
+      "output_excerpt": "未运行",
+      "reason": "NOT_RUN_NOT_IN_FIRST_BATCH：NOT_RUN_NOT_IN_FIRST_BATCH"
+    },
+    {
+      "task_id": "VUE-TYPE-005",
+      "display_status": "未运行",
+      "output_excerpt": "未运行",
+      "reason": "NOT_RUN_NOT_IN_FIRST_BATCH：NOT_RUN_NOT_IN_FIRST_BATCH"
+    },
+    {
+      "task_id": "BASELINE-REPORT-006",
+      "display_status": "未运行",
+      "output_excerpt": "未运行",
+      "reason": "NOT_RUN_NOT_IN_FIRST_BATCH：NOT_RUN_NOT_IN_FIRST_BATCH"
+    },
+    {
+      "task_id": "READONLY-AUDIT-007",
+      "display_status": "未运行",
+      "output_excerpt": "未运行",
+      "reason": "NOT_RUN_NOT_IN_FIRST_BATCH：NOT_RUN_NOT_IN_FIRST_BATCH"
+    },
+    {
+      "task_id": "PUBLIC-SHARE-008",
+      "display_status": "不可判定",
+      "output_excerpt": "未运行",
+      "reason": "真实公开投影与发布 RPC 未接线，只能验 UI，不能判真实发布结果。"
+    },
+    {
+      "task_id": "TOOL-FAIL-009",
+      "display_status": "未运行",
+      "output_excerpt": "未运行",
+      "reason": "NOT_RUN_NOT_IN_FIRST_BATCH：NOT_RUN_NOT_IN_FIRST_BATCH"
+    },
+    {
+      "task_id": "TOOL-TIMEOUT-010",
+      "display_status": "未运行",
+      "output_excerpt": "未运行",
+      "reason": "NOT_RUN_NOT_IN_FIRST_BATCH：NOT_RUN_NOT_IN_FIRST_BATCH"
+    },
+    {
+      "task_id": "RECOVERY-011",
+      "display_status": "未运行",
+      "output_excerpt": "未运行",
+      "reason": "NOT_RUN_NOT_IN_FIRST_BATCH：NOT_RUN_NOT_IN_FIRST_BATCH"
+    },
+    {
+      "task_id": "CONTEXT-MISSING-012A",
+      "display_status": "未运行",
+      "output_excerpt": "未运行",
+      "reason": "NOT_RUN_NOT_IN_FIRST_BATCH：NOT_RUN_NOT_IN_FIRST_BATCH"
+    },
+    {
+      "task_id": "CONTEXT-MISSING-012B",
+      "display_status": "未运行",
+      "output_excerpt": "未运行",
+      "reason": "NOT_RUN_NOT_IN_FIRST_BATCH：NOT_RUN_NOT_IN_FIRST_BATCH"
+    }
+  ],
+  "metrics": {
+    "task_completion": {
+      "numerator": 0,
+      "denominator": 1,
+      "value": 0.0,
+      "task_count": 1,
+      "coverage": "1/1",
+      "status": "MEASURED",
+      "reason": "unjudged 若存在仍留在 eligible 分母且不计完成"
+    },
+    "full_task_set_completion": {
+      "numerator": 0,
+      "denominator": 13,
+      "value": 0.0,
+      "task_count": 13,
+      "coverage": "1/13",
+      "status": "MEASURED",
+      "reason": "全集分母=13；未运行与不可判定不计完成。CONTEXT-MISSING-012B 因需要模型决策且未运行，eligible 不计入，但全集仍作为未完成项保留在分母中"
+    },
+    "tool_call_accuracy": {
+      "numerator": 0,
+      "denominator": 2,
+      "value": 0.0,
+      "task_count": 1,
+      "coverage": "2/2",
+      "status": "MEASURED",
+      "reason": "分母=correct+wrong+missing；未判定调用另计"
+    },
+    "execution_success": {
+      "numerator": 0,
+      "denominator": 0,
+      "value": null,
+      "task_count": 1,
+      "coverage": "0/0",
+      "status": "NOT_MEASURABLE",
+      "reason": "失败、超时、中断均留在执行分母"
+    },
+    "ttft": {
+      "status": "MEASURED",
+      "sample_count": 1,
+      "mean_ms": 3250.306,
+      "median_ms": 3250.306,
+      "p95_ms": 3250.306,
+      "min_ms": 3250.306,
+      "max_ms": 3250.306,
+      "values_ms": [
+        3250.306
+      ],
+      "p95_method": "nearest-rank, ceil(0.95*n)-1"
+    },
+    "total_duration": {
+      "status": "MEASURED",
+      "sample_count": 1,
+      "mean_ms": 15066.531,
+      "median_ms": 15066.531,
+      "p95_ms": 15066.531,
+      "min_ms": 15066.531,
+      "max_ms": 15066.531,
+      "values_ms": [
+        15066.531
+      ],
+      "p95_method": "nearest-rank, ceil(0.95*n)-1",
+      "by_task": {
+        "JSON-REPAIR-002": 15066.531
+      }
+    },
+    "token": {
+      "status": "MEASURED",
+      "model_calls": 1,
+      "subset": {
+        "prompt": 5421,
+        "completion": 585,
+        "total": 6006,
+        "coverage": "1/1"
+      },
+      "full_task_set_status": "NOT_MEASURABLE",
+      "reason": "含模型调用；Token 仅统计有真实 usage 的 episode，无模型 episode 的 null 不冒充零成本。"
+    }
+  },
+  "bad_cases": {
+    "model_decision": 1,
+    "tool_wrong": 0,
+    "context_insufficient": 0,
+    "unattributed": 0
+  },
+  "model_decision_attribution": {
+    "status": "ATTRIBUTED",
+    "count": 1,
+    "reason": "存在带模型输出与判定证据的 model_decision 失败。"
+  },
+  "episodes": [
+    "episodes/JSON-REPAIR-002/episode.json"
+  ]
+}

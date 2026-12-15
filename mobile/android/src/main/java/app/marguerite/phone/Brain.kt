@@ -10,6 +10,10 @@ import java.time.format.DateTimeFormatter
 object Brain {
     data class Reply(val text: String, val action: String = "", val payload: String = "")
 
+    /**
+     * 本机规则应答。APP 不恢复桌面工作台模式，因此旧 work_mode 不改变回复文案或建议。
+     * 不联网、不冒充大模型；需要深度推理时如实引导到桌面端。
+     */
     fun respond(model: AppModel, input: String): Reply {
         val q = input.trim()
         val low = q.lowercase()
@@ -60,7 +64,13 @@ object Brain {
         }
         if (Regex("(配对|桌面|连接|网关|电脑)").containsMatchIn(q)) {
             val d = model.desktop
-            return Reply(if (d.paired) "桌面已配对。${d.progressText()}\n上次同步：${fmtTime(d.lastSync)}" else "还没有配对桌面。在桌面工作台的「会话」页签发一个六位配对码，用 USB 连接并做端口转发（adb reverse tcp:18790 tcp:18790），再到「我的 → 桌面配对」输入即可。", "pairing")
+            // 「从未配对」与「配对已失效」必须分开说：失效期不得说成还没有配对，也不得显示已配对 / 在线。
+            val text = when {
+                !d.credentialPresent -> "还没有配对桌面。在桌面工作台的「会话」页签发一个六位配对码，用 USB 连接并做端口转发（adb reverse tcp:18790 tcp:18790），再在首页「本地虚拟机」卡点「去配对」输入即可。"
+                d.pairingInvalid -> "配对已失效，需重新签发配对码。本机令牌原样保留；在桌面工作台的「会话」页重新签发一个六位配对码，用 USB 连接并做端口转发（adb reverse tcp:18790 tcp:18790），再在首页「本地虚拟机」卡点「去配对」输入即可。"
+                else -> "桌面已配对。${d.progressText()}\n上次同步：${if (d.lastSync > 0) fmtTime(d.lastSync) else "未知（还没有成功同步过）"}"
+            }
+            return Reply(text, "pairing")
         }
         if (Regex("(累|难过|不开心|焦虑|烦|压力|崩溃|想哭|孤独|emo|泄气|丧)").containsMatchIn(q)) {
             val hour = java.time.Instant.ofEpochMilli(now()).atZone(ZoneId.systemDefault()).hour
@@ -75,7 +85,7 @@ object Brain {
         }
         if (Regex("(谢谢|感谢|辛苦)").containsMatchIn(q)) return Reply("不客气。下一步想做什么？")
         if (Regex("^(好吧|嗯|哦|行|好的|可以|ok)[。！!？?]?$").containsMatchIn(low)) return Reply("嗯。需要我做什么，直接说就行。")
-        if (Regex("(日历|日程|今天有什么|安排|会议)").containsMatchIn(q)) return Reply(if (model.purposes.contains("日程与提醒") || model.purposes.contains("生活助理")) "去「我的 → 生活渠道」授权日历，我就能把今天的安排读出来；在这里我也会按你的任务截止时间提醒。" else "授权日历后（我的 → 生活渠道），我可以读今天的安排。", "life")
+        if (Regex("(日历|日程|今天有什么|安排|会议)").containsMatchIn(q)) return Reply(if (model.purposes.contains("日程与提醒") || model.purposes.contains("生活助理")) "去首页日程卡或首页快捷区「生活渠道」授权日历，我就能把今天的安排读出来；在这里我也会按你的任务截止时间提醒。" else "授权日历后（首页日程卡或首页快捷区「生活渠道」），我可以读今天的安排。", "life")
         if (Regex("(交接|桌面做|让桌面|发给电脑|交给电脑)").containsMatchIn(q)) {
             return Reply("已生成交接便签。复制后粘贴到桌面端会话，桌面智能体会带着这段上下文继续。\n\n【手机交接 · ${fmtTime(now())}】\n${q.replace(Regex("^(交接|让桌面|发给电脑|交给桌面|交给电脑)"), "").trim()}", "handoff")
         }
@@ -108,15 +118,29 @@ object Brain {
             sb.append("。")
         }
         if (check > 0) sb.append("证据库有 $check 条待核验，核过才算数。")
-        sb.append(if (model.desktop.paired) "桌面端：${model.desktop.progressText()}。" else "桌面还没配对，深度研究要先在电脑上做。")
+        val d = model.desktop
+        sb.append(
+            when {
+                !d.credentialPresent -> "桌面还没配对，深度研究要先在电脑上做。"
+                d.pairingInvalid -> "配对已失效，需重新签发配对码；深度研究要先在电脑上做。"
+                else -> "桌面端：${d.progressText()}。"
+            }
+        )
         if (lastWeek.isNotEmpty()) sb.append("上周这时候你记下过：「${lastWeek.first().text.take(40)}」。")
         sb.append("先做一件小事就好。")
         return sb.toString()
     }
 
-    fun parseDue(text: String): Long {
+    /**
+     * 把口语提醒解析成到期时间戳。
+     *
+     * `nowMillis` 默认取真实时钟；显式传入时「今天」与「是否已过点」都从同一个瞬间推导，
+     * 单测因此可以在任意墙钟时刻得到确定结果（原实现取两次时钟，晚 20:00 后
+     * 「今晚八点」会滚到明天，而旧断言写死今天 20:00 —— 每晚必红的墙钟依赖）。
+     */
+    fun parseDue(text: String, nowMillis: Long = now()): Long {
         val zone = ZoneId.systemDefault()
-        var date = LocalDate.now(zone)
+        var date = Instant.ofEpochMilli(nowMillis).atZone(zone).toLocalDate()
         var hour = 20; var minute = 0
         Regex("后天").find(text)?.let { date = date.plusDays(2) }
         Regex("明天|明早").find(text)?.let { date = date.plusDays(1); if (text.contains("明早")) { hour = 9 } }
@@ -124,6 +148,6 @@ object Brain {
         Regex("(\\d{1,2})月(\\d{1,2})[日号]").find(text)?.let { m -> date = LocalDate.of(date.year, m.groupValues[1].toInt(), m.groupValues[2].toInt()) }
         Regex("(\\d{1,2})[:：点](\\d{1,2})?").find(text)?.let { m -> hour = m.groupValues[1].toInt().coerceIn(0, 23); if (m.groupValues[2].isNotEmpty()) minute = m.groupValues[2].toInt().coerceIn(0, 59) }
         val due = date.atTime(hour, minute).atZone(zone).toInstant().toEpochMilli()
-        return if (due <= now() && !Regex("明天|后天|(\\d{1,2})月").containsMatchIn(text)) due + 24 * 3600_000L else due
+        return if (due <= nowMillis && !Regex("明天|后天|(\\d{1,2})月").containsMatchIn(text)) due + 24 * 3600_000L else due
     }
 }

@@ -4,10 +4,16 @@
 //!
 //! - 直接按 SQL 行导出，而不是把 `Message` 反序列化再序列化：消息表里
 //!   `thinking / tool_name / tool_input / tool_output / elapsed_ms` 是**一等信息**，
-//!   走结构体中转容易丢字段。行级导出天然无损。
+//!   走结构体中转容易丢字段。这里只保证所查询列的原样导出，**不是整库完整备份**：
+//!   `agent_id`、归档/删除时间、`turn_id` 等字段不在导出/导入范围内。
 //! - 导入**不保留原会话 ID**（除非显式 `keepId` 且不冲突）：导入两份同名导出是常态，
 //!   静默覆盖用户已有会话是不可接受的副作用。
-//! - 导入后的会话 `state` 强制为 `Ready`。
+//! - 导入后的会话 `state` 强制为 `Ready`。`notRestoredFields` 是固定的已知子集
+//!   边界；`discardedFields` 逐项列出本包实际出现且未采用的字段，
+//!   `actualUnrestoredFields` 只列其中确有值损失的路径，`partial` 据此为 true。
+//! - 导出默认不改写正文；`redactSecrets:true`（兼容别名 `redact:true`）启用服务端
+//!   递归脱敏：敏感键整体替换，文本复用统一 `scrub_text` 的常见令牌形态规则。
+//!   脱敏不是加密，也不保证识别任意自然语言秘密。
 //! - 项目归属（P2-9 多根）：导出携带 `projectPaths`；导入时**仅当**该主路径在
 //!   本机存在才恢复绑定，否则保持未绑定（导入的是历史记录，不该挂到不存在的目录）。
 //!   恢复情况在结果的 `boundProjects` 字段里如实回报。
@@ -29,6 +35,206 @@ const MAX_IMPORT_SESSIONS: usize = 200;
 const MAX_MARKDOWN_CHARS: usize = 400_000;
 /// 超出上限多取一行，用于探测是否发生截断（cap + 1 探针）。
 const TRUNCATION_PROBE_EXTRA_ROWS: usize = 1;
+const MARKDOWN_NOTICE: &str = "> 分享摘要，不是完整备份，不能用于恢复。\n\
+> 正文、思考、工具输入、工具输出和项目路径可能含秘密；未请求时不做自动脱敏，请谨慎分享。\n\n";
+const REDACTED_MARKDOWN_NOTICE: &str =
+    "> 已启用服务端脱敏：敏感键与常见令牌形态已替换为 `[redacted]`；这不是加密，也不保证覆盖任意秘密。\n\n";
+const SENSITIVE_CONTENT_WARNING: &str =
+    "正文、思考、工具输入、工具输出及项目路径可能包含秘密；导出默认不做自动脱敏，请谨慎分享或留存。";
+const REDACTED_CONTENT_WARNING: &str =
+    "已启用服务端脱敏：敏感键与常见令牌形态已替换为 [redacted]；这不是加密，仍可能有未识别秘密，请谨慎分享。";
+const REDACTION_PLACEHOLDER: &str = crate::observability::redact::REDACTED;
+const STATE_RESTORE_NOTICE: &str = "state 不按导出值恢复，导入后的会话强制为 Ready。";
+const NOT_RESTORED_FIELDS: [&str; 11] = [
+    "agentId",
+    "archivedAt",
+    "deletedAt",
+    "updatedAt",
+    "messageCount",
+    "turnId",
+    "startedAt",
+    "clientMessageId",
+    "attachments",
+    "state",
+    "turnAttempts",
+];
+const SESSION_CONSUMED_FIELDS: &[&str] = &[
+    "sessionId",
+    "title",
+    "createdAt",
+    "tokensUsed",
+    "projectPath",
+    "projectPaths",
+    "reasoningEffort",
+    "contextWindow",
+    "messages",
+];
+const MESSAGE_CONSUMED_FIELDS: &[&str] = &[
+    "role",
+    "content",
+    "timestamp",
+    "thinking",
+    "toolName",
+    "toolInput",
+    "toolOutput",
+    "elapsedMs",
+    "toolOk",
+];
+/// 当前会话表确有其列、但可移植导入刻意不恢复的字段。未知字段单独标为
+/// `knownSubset:false`，不能把外部新字段伪装成早已登记的边界。
+const SESSION_KNOWN_UNRESTORED: &[(&str, &str)] = &[
+    ("state", "导入后强制为 Ready，不采用包内状态"),
+    ("updatedAt", "导入时重写为当前时间"),
+    ("messageCount", "按实际写入的消息数重新计算"),
+    ("agentId", "不恢复 agent 归属"),
+    ("archivedAt", "不恢复归档时间"),
+    ("deletedAt", "不恢复软删除时间"),
+    ("turnAttempts", "不恢复回合尝试、错误与耗时明细"),
+    (
+        "messagesTruncated",
+        "源导出的消息截断标记，不是可写入的消息内容",
+    ),
+];
+const MESSAGE_KNOWN_UNRESTORED: &[(&str, &str)] = &[
+    ("turnId", "不恢复消息的 turn 关联"),
+    ("startedAt", "不恢复消息开始时间，仅采用 timestamp"),
+    ("clientMessageId", "不恢复客户端幂等消息 ID"),
+    ("attachments", "不恢复附件内容或关联"),
+];
+/// 导出响应的外层元数据不是会话数据库内容；导入只消费 schemaVersion/sessions。
+const PACKAGE_KNOWN_METADATA: &[(&str, &str)] = &[
+    ("ok", "RPC 成功标记，不是会话数据"),
+    ("note", "导出说明，不是会话数据"),
+    ("app", "导出应用标记，不写入会话库"),
+    ("generatedAt", "导出时间，不恢复为会话时间"),
+    ("format", "导出格式标记，不写入会话库"),
+    ("truncated", "源包截断标记，不是可恢复的数据"),
+    ("portability", "可移植性声明，不写入会话库"),
+    ("fullFidelity", "可移植性声明，不写入会话库"),
+    ("notRestoredFields", "已知子集边界声明，不写入会话库"),
+    ("stateRestore", "导入策略声明，不写入会话库"),
+    ("stateRestoreNotice", "导入策略说明，不写入会话库"),
+    ("sensitiveContentWarning", "秘密风险提示，不写入会话库"),
+    ("redaction", "导出脱敏状态，不代表导入时再次脱敏"),
+];
+
+/// 给所有成功/失败响应统一附加可移植性边界，避免早退分支静默省略。
+fn with_portability_metadata(mut response: Value) -> Value {
+    let Some(object) = response.as_object_mut() else {
+        return response;
+    };
+    let redaction_applied = object
+        .get("redaction")
+        .and_then(|v| v.get("applied"))
+        .and_then(Value::as_bool)
+        .unwrap_or(false);
+    object.insert("portability".into(), json!("subset"));
+    object.insert("fullFidelity".into(), json!(false));
+    object.insert(
+        "notRestoredFields".into(),
+        serde_json::to_value(NOT_RESTORED_FIELDS).expect("静态字段名数组可序列化"),
+    );
+    object.insert("stateRestore".into(), json!("forcedReady"));
+    object.insert("stateRestoreNotice".into(), json!(STATE_RESTORE_NOTICE));
+    object.insert(
+        "sensitiveContentWarning".into(),
+        json!(if redaction_applied {
+            REDACTED_CONTENT_WARNING
+        } else {
+            SENSITIVE_CONTENT_WARNING
+        }),
+    );
+    response
+}
+
+/// 导出只接受显式 true；缺省/false 均保持用户数据原文。
+fn requested_redaction(params: &Value) -> Result<bool, Value> {
+    let mut requested = None;
+    for key in ["redactSecrets", "redact"] {
+        if let Some(value) = params.get(key) {
+            let Some(flag) = value.as_bool() else {
+                return Err(err(format!("{key} 必须是布尔值"), "INVALID_REQUEST"));
+            };
+            if requested.is_some_and(|previous| previous != flag) {
+                return Err(err("redactSecrets 与 redact 的值冲突", "INVALID_REQUEST"));
+            }
+            requested = Some(flag);
+        }
+    }
+    Ok(requested.unwrap_or(false))
+}
+
+/// 导出场景比诊断日志更保守：除统一规则外，还覆盖驼峰复合键与配对码。
+/// 只匹配凭据语义后缀，避免把 `tokensUsed` / `tokenCount` 等用量统计抹掉。
+fn is_export_sensitive_key(key: &str) -> bool {
+    if crate::observability::redact::is_secret_key(key) {
+        return true;
+    }
+    let compact: String = key
+        .chars()
+        .filter(|c| c.is_ascii_alphanumeric())
+        .collect::<String>()
+        .to_ascii_lowercase();
+    const SUFFIXES: &[&str] = &[
+        "token",
+        "secret",
+        "password",
+        "apikey",
+        "authorization",
+        "cookie",
+        "privatekey",
+        "credential",
+        "credentials",
+        "encryptionkey",
+        "masterkey",
+        "pairingcode",
+    ];
+    SUFFIXES.iter().any(|suffix| compact.ends_with(suffix))
+        || matches!(compact.as_str(), "auth" | "accesskey" | "secretkey")
+}
+
+/// 递归处理导出 JSON：敏感键不论文本形态整体抹除；其它字符串继续过统一令牌规则。
+/// 数组与嵌套对象都遍历，避免秘密藏在 toolInput 解析后的额外 JSON 树里时漏网。
+fn redact_export_value(value: &mut Value) {
+    match value {
+        Value::Object(map) => {
+            for (key, child) in map.iter_mut() {
+                if is_export_sensitive_key(key) {
+                    *child = json!(REDACTION_PLACEHOLDER);
+                } else {
+                    redact_export_value(child);
+                }
+            }
+        }
+        Value::Array(items) => items.iter_mut().for_each(redact_export_value),
+        Value::String(text) => {
+            // toolInput/toolOutput 常是序列化 JSON。先递归处理其内部敏感键，
+            // 再序列化回字符串；普通文本解析失败则只做常见秘密形态 scrub。
+            if matches!(text.trim_start().chars().next(), Some('{' | '[')) {
+                if let Ok(mut nested) = serde_json::from_str::<Value>(text) {
+                    redact_export_value(&mut nested);
+                    if let Ok(encoded) = serde_json::to_string(&nested) {
+                        *text = encoded;
+                        return;
+                    }
+                }
+            }
+            *text = crate::observability::redact::scrub_text(text);
+        }
+        Value::Null | Value::Bool(_) | Value::Number(_) => {}
+    }
+}
+
+fn redact_export_response(response: &mut Value) {
+    if let Some(markdown) = response.get_mut("markdown") {
+        if let Some(text) = markdown.as_str() {
+            *markdown = json!(crate::observability::redact::scrub_text(text));
+        }
+    }
+    if let Some(sessions) = response.get_mut("sessions") {
+        redact_export_value(sessions);
+    }
+}
 
 fn db_path() -> PathBuf {
     Config::config_dir().join("sessions.db")
@@ -130,7 +336,7 @@ fn session_json(s: &SessionRow, msgs: &[MsgRow], messages_truncated: bool) -> Va
 }
 
 fn markdown_for(s: &SessionRow, msgs: &[MsgRow]) -> String {
-    let mut out = String::new();
+    let mut out = MARKDOWN_NOTICE.to_string();
     out.push_str(&format!("# {}\n\n", s.summary.trim()));
     out.push_str(&format!(
         "> 会话 `{}` · {} 条消息 · 更新于 {}\n\n",
@@ -172,7 +378,7 @@ fn markdown_for(s: &SessionRow, msgs: &[MsgRow]) -> String {
         }
     }
     if out.chars().count() > MAX_MARKDOWN_CHARS {
-        const NOTE: &str = "\n> 内容过长，已截断。请使用 JSON 格式导出完整数据。\n";
+        const NOTE: &str = "\n> 内容过长，已截断。JSON 可保留更多所查询字段，但仍不是完整备份。\n";
         let keep = MAX_MARKDOWN_CHARS.saturating_sub(NOTE.chars().count());
         out = out.chars().take(keep).collect();
         out.push_str(NOTE);
@@ -183,9 +389,40 @@ fn markdown_for(s: &SessionRow, msgs: &[MsgRow]) -> String {
 /// `sessions.export`
 ///
 /// - `sessionId`：只导出该会话；缺省 = 最近 [`MAX_SESSIONS_EXPORT`] 个
-/// - `format`：`json`（默认，完整可再用）| `markdown`（分享用）
+/// - `format`：`json`（默认，可移植子集，非完整备份）| `markdown`（分享摘要）
 /// - `includeMessages`：默认 true
 pub fn export(params: &Value) -> Value {
+    let redact = match requested_redaction(params) {
+        Ok(flag) => flag,
+        Err(error) => return with_portability_metadata(error),
+    };
+    let mut response = export_inner(params);
+    let applied = redact && response.get("ok").and_then(Value::as_bool).unwrap_or(false);
+    if applied {
+        redact_export_response(&mut response);
+        let marked = response
+            .get("markdown")
+            .and_then(Value::as_str)
+            .map(|markdown| format!("{REDACTED_MARKDOWN_NOTICE}{markdown}"));
+        if let Some(markdown) = marked {
+            response["markdown"] = json!(markdown);
+        }
+    }
+    if let Some(object) = response.as_object_mut() {
+        object.insert(
+            "redaction".into(),
+            json!({
+                "requested": redact,
+                "applied": applied,
+                "placeholder": REDACTION_PLACEHOLDER,
+                "coverage": "sensitive-keys-recursive-and-common-token-shapes"
+            }),
+        );
+    }
+    with_portability_metadata(response)
+}
+
+fn export_inner(params: &Value) -> Value {
     // 参数校验必须早于「数据库不存在」的早退：否则没有会话库时
     // `format=pdf` 会被当成成功（ok:true, sessions:[]），调用方拿到假成功。
     // 并行测试里会话库时有时无，这个顺序错误会表现成随机失败。
@@ -204,7 +441,7 @@ pub fn export(params: &Value) -> Value {
                 "schemaVersion": SCHEMA_VERSION,
                 "sessions": 0,
                 "format": "markdown",
-                "markdown": "> 尚无会话数据库（首次对话后生成）\n",
+                "markdown": format!("{MARKDOWN_NOTICE}> 尚无会话数据库（首次对话后生成）\n"),
                 "generatedAt": chrono::Utc::now().to_rfc3339(),
                 "note": "尚无会话数据库（首次对话后生成）",
             });
@@ -402,7 +639,137 @@ pub fn export(params: &Value) -> Value {
     })
 }
 
-/// 从导入项读取项目归属：`projectPaths` 数组优先，回退旧单值 `projectPath`。
+/// 导入时实际遇到的未采用字段；与固定的 `notRestoredFields` 已知边界分开。
+#[derive(Default)]
+struct DiscardedFieldReport {
+    entries: Vec<Value>,
+    paths: Vec<String>,
+    actual_value_paths: Vec<String>,
+    source_truncated: bool,
+}
+
+impl DiscardedFieldReport {
+    fn record(
+        &mut self,
+        path: String,
+        field: &str,
+        known_subset: bool,
+        has_value: bool,
+        reason: impl Into<String>,
+    ) {
+        if self.paths.contains(&path) {
+            return;
+        }
+        self.paths.push(path.clone());
+        if has_value {
+            self.actual_value_paths.push(path.clone());
+        }
+        self.entries.push(json!({
+            "path": path,
+            "field": field,
+            "reason": reason.into(),
+            "knownSubset": known_subset,
+            "valueLost": has_value,
+        }));
+    }
+
+    fn inspect_object(
+        &mut self,
+        object: &serde_json::Map<String, Value>,
+        prefix: &str,
+        consumed: &[&str],
+        known: &[(&str, &str)],
+        known_are_metadata: bool,
+    ) {
+        for (field, value) in object {
+            if consumed.contains(&field.as_str()) {
+                continue;
+            }
+            // 显式 null/空集合不构成实际值损失；但未采用字段本身仍逐项可见。
+            let path = format!("{prefix}.{field}");
+            let is_truncation_flag =
+                field == "messagesTruncated" || (prefix == "package" && field == "truncated");
+            if is_truncation_flag && value.as_bool() == Some(true) {
+                self.source_truncated = true;
+            }
+            let has_value = Self::has_value_loss(value);
+            if let Some((_, reason)) = known.iter().find(|(name, _)| *name == field) {
+                self.record(
+                    path,
+                    field,
+                    true,
+                    has_value && !known_are_metadata && !is_truncation_flag,
+                    *reason,
+                );
+            } else {
+                self.record(
+                    path,
+                    field,
+                    false,
+                    has_value,
+                    "导入器不认识或不支持该字段，未写入会话库",
+                );
+            }
+        }
+    }
+
+    fn merge(&mut self, other: &mut Self) {
+        self.entries.append(&mut other.entries);
+        self.paths.append(&mut other.paths);
+        self.actual_value_paths
+            .append(&mut other.actual_value_paths);
+        self.source_truncated |= other.source_truncated;
+    }
+
+    fn restored_field_names(&self) -> Vec<String> {
+        let mut names = Vec::new();
+        for entry in &self.entries {
+            if entry["valueLost"].as_bool() != Some(true) {
+                continue;
+            }
+            let Some(field) = entry["field"].as_str() else {
+                continue;
+            };
+            if !names.iter().any(|name: &String| name == field) {
+                names.push(field.to_string());
+            }
+        }
+        names.sort();
+        names
+    }
+
+    fn has_value_loss(value: &Value) -> bool {
+        match value {
+            Value::Null => false,
+            Value::String(text) => !text.is_empty(),
+            Value::Array(items) => !items.is_empty(),
+            Value::Object(map) => !map.is_empty(),
+            Value::Bool(_) | Value::Number(_) => true,
+        }
+    }
+}
+
+fn with_discard_report(mut response: Value, report: &DiscardedFieldReport) -> Value {
+    let Some(object) = response.as_object_mut() else {
+        return response;
+    };
+    let actual_count = report.actual_value_paths.len();
+    object.insert("discardedFields".into(), json!(report.entries));
+    object.insert(
+        "actualUnrestoredFields".into(),
+        json!(report.actual_value_paths),
+    );
+    object.insert("actualUnrestoredCount".into(), json!(actual_count));
+    object.insert("sourceTruncated".into(), json!(report.source_truncated));
+    let source_truncated = report.source_truncated;
+    if actual_count > 0 || source_truncated {
+        // 不变量：只要本包有非空值未恢复，或源包声明自身被截断，
+        // 就不允许 partial=false（包括 ok:false 的失败信封）。
+        object.insert("partial".into(), json!(true));
+    }
+    response
+}
+
 fn import_projects(obj: &serde_json::Map<String, Value>) -> Vec<String> {
     let mut out: Vec<String> = Vec::new();
     if let Some(arr) = obj.get("projectPaths").and_then(Value::as_array) {
@@ -458,6 +825,12 @@ fn session_exists(conn: &Connection, session_id: &str) -> rusqlite::Result<bool>
 /// `payload`：`sessions.export` 的返回体（对象或 JSON 字符串）。
 /// `keepId`：true 时优先保留原 ID（冲突则改名）。
 pub fn import(params: &Value) -> Value {
+    let mut report = DiscardedFieldReport::default();
+    let response = import_inner(params, &mut report);
+    with_portability_metadata(with_discard_report(response, &report))
+}
+
+fn import_inner(params: &Value, discarded: &mut DiscardedFieldReport) -> Value {
     let payload = match params.get("payload") {
         Some(Value::String(s)) => match serde_json::from_str::<Value>(s) {
             Ok(v) => v,
@@ -506,6 +879,13 @@ pub fn import(params: &Value) -> Value {
 
     let mut imported: Vec<Value> = Vec::new();
     let mut skipped: Vec<Value> = Vec::new();
+    discarded.inspect_object(
+        payload.as_object().expect("payload 已在上方校验为对象"),
+        "package",
+        &["schemaVersion", "sessions"],
+        PACKAGE_KNOWN_METADATA,
+        true,
+    );
     let mut omitted_messages = 0usize;
     let mut seq = 0usize;
     'items: for (item_index, item) in list.iter().enumerate() {
@@ -521,6 +901,29 @@ pub fn import(params: &Value) -> Value {
             skipped.push(json!({ "reason": "not-an-object" }));
             continue;
         };
+        let mut item_discarded = DiscardedFieldReport::default();
+        let session_prefix = format!("sessions[{item_index}]");
+        item_discarded.inspect_object(
+            obj,
+            &session_prefix,
+            SESSION_CONSUMED_FIELDS,
+            SESSION_KNOWN_UNRESTORED,
+            false,
+        );
+        if let Some(messages) = obj.get("messages").and_then(Value::as_array) {
+            for (message_index, message) in messages.iter().enumerate() {
+                if let Some(message) = message.as_object() {
+                    item_discarded.inspect_object(
+                        message,
+                        &format!("{session_prefix}.messages[{message_index}]"),
+                        MESSAGE_CONSUMED_FIELDS,
+                        MESSAGE_KNOWN_UNRESTORED,
+                        false,
+                    );
+                }
+            }
+        }
+        let item_unrestored_fields = item_discarded.restored_field_names();
         let title = obj
             .get("title")
             .and_then(Value::as_str)
@@ -592,6 +995,15 @@ pub fn import(params: &Value) -> Value {
                 serde_json::to_string(&projects).ok(),
             )
         } else {
+            if !projects.is_empty() {
+                item_discarded.record(
+                    format!("{session_prefix}.projectPaths"),
+                    "projectPaths",
+                    true,
+                    true,
+                    "主项目路径在本机不存在，未恢复项目绑定",
+                );
+            }
             (None, None)
         };
         let reasoning_effort = match obj.get("reasoningEffort") {
@@ -716,6 +1128,17 @@ pub fn import(params: &Value) -> Value {
             continue;
         }
         omitted_messages += omitted;
+        if omitted > 0 {
+            item_discarded.record(
+                format!("{session_prefix}.messages"),
+                "messages",
+                true,
+                true,
+                format!("超过单会话上限，{omitted} 条消息未导入"),
+            );
+        }
+        // 只在事务真正提交后计入“已导入会话中未恢复的字段”。
+        discarded.merge(&mut item_discarded);
         imported.push(json!({
             "from": original_id,
             "to": target,
@@ -725,6 +1148,7 @@ pub fn import(params: &Value) -> Value {
             "title": title,
             // 空数组 = 本机没有这些目录，未恢复项目绑定
             "boundProjects": if restore { json!(projects) } else { json!([]) },
+            "unrestoredFields": item_unrestored_fields,
         }));
     }
 
@@ -759,6 +1183,114 @@ pub fn import(params: &Value) -> Value {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::tests::test_serialization::unique_temp_path;
+
+    fn assert_subset_metadata(value: &Value) {
+        assert_eq!(value["portability"], "subset", "{value}");
+        assert_eq!(value["fullFidelity"], false, "{value}");
+        let fields = value["notRestoredFields"]
+            .as_array()
+            .expect("notRestoredFields 必须是数组");
+        for required in [
+            "agentId",
+            "archivedAt",
+            "deletedAt",
+            "updatedAt",
+            "turnId",
+            "startedAt",
+            "clientMessageId",
+            "attachments",
+            "state",
+            "turnAttempts",
+        ] {
+            assert!(
+                fields.iter().any(|field| field.as_str() == Some(required)),
+                "notRestoredFields 缺少 {required}: {value}"
+            );
+        }
+        assert_eq!(value["stateRestore"], "forcedReady", "{value}");
+        let state_notice = value["stateRestoreNotice"]
+            .as_str()
+            .expect("必须说明 state 的导入策略");
+        assert!(state_notice.contains("Ready"), "{state_notice}");
+
+        let warning = value["sensitiveContentWarning"]
+            .as_str()
+            .expect("必须返回 sensitiveContentWarning");
+        assert!(warning.chars().count() <= 500, "警告过长: {warning}");
+        for term in [
+            "正文",
+            "思考",
+            "工具输入",
+            "工具输出",
+            "项目路径",
+            "不做自动脱敏",
+        ] {
+            assert!(warning.contains(term), "警告缺少 {term}: {warning}");
+        }
+    }
+
+    #[test]
+    fn json_export_and_import_report_subset_boundaries() {
+        let dir = crate::tests::test_serialization::unique_temp_path("session-portability-subset");
+        std::fs::create_dir_all(&dir).unwrap();
+        Config::set_config_dir_override(dir.clone());
+
+        let empty_export = export(&json!({ "format": "json" }));
+        assert_eq!(empty_export["ok"], true, "{empty_export}");
+        assert_subset_metadata(&empty_export);
+
+        let imported = import(&json!({
+            "keepId": true,
+            "payload": {
+                "schemaVersion": 1,
+                "sessions": [{
+                    "sessionId": "web.portability-subset",
+                    "title": "subset",
+                    "state": "Archived",
+                    "agentId": "agent-not-restored",
+                    "archivedAt": "2026-01-01T00:00:00Z",
+                    "deletedAt": null,
+                    "messages": [{
+                        "role": "user",
+                        "content": "secret-like test content",
+                        "turnId": "turn-not-restored",
+                        "startedAt": "2026-01-01T00:00:00Z",
+                        "clientMessageId": "client-not-restored",
+                        "attachments": []
+                    }]
+                }]
+            }
+        }));
+        assert_eq!(imported["ok"], true, "{imported}");
+        assert_eq!(imported["total"], 1, "{imported}");
+        assert_subset_metadata(&imported);
+
+        let exported = export(&json!({
+            "format": "json",
+            "sessionId": "web.portability-subset"
+        }));
+        assert_eq!(exported["ok"], true, "{exported}");
+        assert_subset_metadata(&exported);
+        assert_eq!(exported["sessions"].as_array().map(Vec::len), Some(1));
+        assert_eq!(exported["sessions"][0]["state"], "Ready");
+
+        std::fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[test]
+    fn empty_markdown_export_still_has_non_backup_notice() {
+        let dir = crate::tests::test_serialization::unique_temp_path("session-markdown-empty");
+        Config::set_config_dir_override(dir);
+        let result = export(&json!({ "format": "markdown" }));
+        assert_eq!(result["ok"], true, "{result}");
+        assert_subset_metadata(&result);
+        let markdown = result["markdown"].as_str().expect("必须有 Markdown");
+        assert!(
+            markdown.starts_with("> 分享摘要，不是完整备份，不能用于恢复。"),
+            "{markdown}"
+        );
+    }
 
     #[test]
     fn import_rejects_bad_payload_shapes() {
@@ -890,6 +1422,11 @@ mod tests {
             },
         ];
         let md = markdown_for(&s, &msgs);
+        assert!(
+            md.starts_with("> 分享摘要，不是完整备份，不能用于恢复。"),
+            "{md}"
+        );
+        assert!(md.contains("不做自动脱敏"));
         assert!(md.contains("### 用户"));
         assert!(md.contains("思考过程"));
         assert!(md.contains("`web_search`"));
@@ -1072,5 +1609,338 @@ mod tests {
         let markdown = markdown_for(&session, &messages);
         assert!(markdown.chars().count() <= MAX_MARKDOWN_CHARS);
         assert!(markdown.contains("已截断"));
+    }
+
+    fn seed_export_fixture(dir: &std::path::Path, session_id: &str, tool_input: &str) {
+        let mut manager = SessionManager::new(&dir.join("sessions.db"));
+        manager.init().expect("初始化导出夹具库");
+        let conn = Connection::open(dir.join("sessions.db")).unwrap();
+        conn.execute(
+            "INSERT INTO sessions
+             (session_id, summary, state, message_count, tokens_used, created_at, updated_at,
+              project_path, project_paths, reasoning_effort, context_window)
+             VALUES (?1, ?2, 'Ready', 1, 0,
+                     '2026-01-01T00:00:00Z', '2026-01-01T00:00:01Z',
+                     'D:/work/portability-fixture', '[\"D:/work/portability-fixture\"]', NULL, NULL)",
+            params![session_id, "portability fixture"],
+        )
+        .unwrap();
+        conn.execute(
+            "INSERT INTO session_messages
+             (session_id, role, content, thinking, tool_name, tool_input, tool_output,
+              elapsed_ms, tool_ok, timestamp)
+             VALUES (?1, 'tool', ?2, NULL, 'fake_tool', ?2, NULL, NULL, 1,
+                     '2026-01-01T00:00:00Z')",
+            params![session_id, tool_input],
+        )
+        .unwrap();
+    }
+
+    #[test]
+    fn export_redaction_is_opt_in_and_covers_json_and_markdown() {
+        let _serial = crate::tests::test_serialization::lock_blocking();
+        let dir = unique_temp_path("session-export-redaction");
+        std::fs::create_dir_all(&dir).unwrap();
+        Config::set_config_dir_override(dir.clone());
+
+        let api_secret = "sk-FAKEfakeFAKEfakeFAKE1234";
+        let password = "correct-horse-FAKE-password";
+        let bearer = "FAKEbearerTOKENabcdefghijklmnop";
+        let tool_input = format!(
+            r#"{{"apiKey":"{api_secret}","nested":{{"password":"{password}"}},"authorization":"Bearer {bearer}","note":"bare {api_secret} and keep-me"}}"#
+        );
+        seed_export_fixture(&dir, "web.export-redaction", &tool_input);
+
+        let default_export = export(&json!({
+            "format": "json",
+            "sessionId": "web.export-redaction"
+        }));
+        assert_eq!(default_export["ok"], true, "{default_export}");
+        let default_text = default_export.to_string();
+        assert!(
+            default_text.contains(api_secret),
+            "默认不得静默改写用户数据"
+        );
+        assert!(default_text.contains(password), "默认保留密码原文");
+        assert!(default_text.contains(bearer), "默认保留 authorization 原文");
+        assert_eq!(default_export["redaction"]["applied"], false);
+
+        let explicit_false = export(&json!({
+            "format": "json",
+            "sessionId": "web.export-redaction",
+            "redactSecrets": false
+        }));
+        assert!(explicit_false.to_string().contains(api_secret));
+
+        for param in ["redactSecrets", "redact"] {
+            let redacted = export(&json!({
+                "format": "json",
+                "sessionId": "web.export-redaction",
+                param: true
+            }));
+            assert_eq!(redacted["ok"], true, "{redacted}");
+            assert_eq!(redacted["redaction"]["applied"], true, "{redacted}");
+            assert_eq!(redacted["redaction"]["placeholder"], "[redacted]");
+            let text = redacted.to_string();
+            for secret in [api_secret, password, bearer] {
+                assert!(!text.contains(secret), "{param} 泄漏 {secret}: {redacted}");
+            }
+            assert!(text.contains("keep-me"), "非秘密内容应保留: {redacted}");
+            assert!(
+                redacted["sensitiveContentWarning"]
+                    .as_str()
+                    .unwrap_or_default()
+                    .contains("已启用服务端脱敏"),
+                "必须如实说明本次响应已脱敏: {redacted}"
+            );
+        }
+
+        let markdown = export(&json!({
+            "format": "markdown",
+            "sessionId": "web.export-redaction",
+            "redactSecrets": true
+        }));
+        assert_eq!(markdown["ok"], true, "{markdown}");
+        let md = markdown["markdown"].as_str().expect("markdown");
+        for secret in [api_secret, password, bearer] {
+            assert!(!md.contains(secret), "Markdown 泄漏 {secret}: {md}");
+        }
+        assert!(md.contains("已启用服务端脱敏"), "{md}");
+
+        let invalid = export(&json!({ "redactSecrets": "yes" }));
+        assert_eq!(invalid["code"], "INVALID_REQUEST", "{invalid}");
+
+        drop(default_export);
+        std::fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[test]
+    fn import_reports_each_actual_discarded_field_and_sets_partial() {
+        let _serial = crate::tests::test_serialization::lock_blocking();
+        let dir = unique_temp_path("session-actual-discarded-fields");
+        std::fs::create_dir_all(&dir).unwrap();
+        Config::set_config_dir_override(dir.clone());
+
+        let imported = import(&json!({
+            "keepId": true,
+            "payload": {
+                "schemaVersion": 1,
+                "sessions": [{
+                    "sessionId": "web.actual-fields",
+                    "title": "actual fields",
+                    "state": "Archived",
+                    "updatedAt": "2026-01-02T00:00:00Z",
+                    "agentId": "agent-not-restored",
+                    "archivedAt": "2026-01-02T00:00:00Z",
+                    "deletedAt": null,
+                    "messageCount": 99,
+                    "futureSessionFlag": {"x": 1},
+                    "messages": [
+                        {
+                            "role": "user",
+                            "content": "first",
+                            "turnId": "turn-one",
+                            "startedAt": "2026-01-01T00:00:00Z",
+                            "clientMessageId": "client-one",
+                            "attachments": [{"name": "a.txt"}],
+                            "futureMessageFlag": 7
+                        },
+                        {
+                            "role": "assistant",
+                            "content": "second",
+                            "turnId": "turn-two"
+                        }
+                    ]
+                }]
+            }
+        }));
+        assert_eq!(imported["ok"], true, "{imported}");
+        assert_eq!(
+            imported["partial"], true,
+            "实际丢弃时不得报完整恢复: {imported}"
+        );
+        let discarded = imported["discardedFields"]
+            .as_array()
+            .expect("必须返回逐项 discardedFields");
+        for expected_path in [
+            "sessions[0].state",
+            "sessions[0].updatedAt",
+            "sessions[0].agentId",
+            "sessions[0].archivedAt",
+            "sessions[0].deletedAt",
+            "sessions[0].messageCount",
+            "sessions[0].futureSessionFlag",
+            "sessions[0].messages[0].turnId",
+            "sessions[0].messages[0].startedAt",
+            "sessions[0].messages[0].clientMessageId",
+            "sessions[0].messages[0].attachments",
+            "sessions[0].messages[0].futureMessageFlag",
+            "sessions[0].messages[1].turnId",
+        ] {
+            let item = discarded
+                .iter()
+                .find(|item| item["path"] == expected_path)
+                .unwrap_or_else(|| panic!("缺少实际丢弃项 {expected_path}: {imported}"));
+            assert!(item["reason"].as_str().is_some_and(|r| !r.is_empty()));
+            assert_eq!(
+                item["knownSubset"],
+                !expected_path.contains("future"),
+                "必须区分已知子集边界与本包未知字段: {item}"
+            );
+        }
+        let paths = imported["actualUnrestoredFields"]
+            .as_array()
+            .expect("actualUnrestoredFields 必须是路径数组");
+        assert!(paths.iter().any(|p| p == "sessions[0].messages[1].turnId"));
+        assert!(
+            imported["imported"][0]["unrestoredFields"]
+                .as_array()
+                .is_some_and(|fields| fields.iter().any(|f| f == "futureMessageFlag")),
+            "导入项也应给出字段名摘要: {imported}"
+        );
+
+        let clean = import(&json!({
+            "payload": {
+                "schemaVersion": 1,
+                "sessions": [{
+                    "sessionId": "web.minimal-clean",
+                    "title": "clean",
+                    "messages": [{"role": "user", "content": "ok"}]
+                }]
+            }
+        }));
+        assert_eq!(clean["ok"], true, "{clean}");
+        assert_eq!(clean["partial"], false, "无实际丢弃时才可 false: {clean}");
+        assert_eq!(clean["discardedFields"].as_array().map(Vec::len), Some(0));
+
+        std::fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[test]
+    fn standard_export_roundtrip_reports_its_actual_unrestored_fields() {
+        let _serial = crate::tests::test_serialization::lock_blocking();
+        let dir = unique_temp_path("session-standard-roundtrip-report");
+        std::fs::create_dir_all(&dir).unwrap();
+        Config::set_config_dir_override(dir.clone());
+        seed_export_fixture(&dir, "web.standard-roundtrip", "{\"q\":\"ordinary\"}");
+
+        let exported = export(&json!({
+            "format": "json",
+            "sessionId": "web.standard-roundtrip"
+        }));
+        assert_eq!(exported["ok"], true, "{exported}");
+        let imported = import(&json!({ "payload": exported }));
+        assert_eq!(imported["ok"], true, "{imported}");
+        assert_eq!(imported["partial"], true, "{imported}");
+        for path in [
+            "sessions[0].state",
+            "sessions[0].updatedAt",
+            "sessions[0].messageCount",
+            "sessions[0].projectPaths",
+        ] {
+            assert!(
+                imported["actualUnrestoredFields"]
+                    .as_array()
+                    .is_some_and(|items| items.iter().any(|item| item == path)),
+                "标准导出往返漏报 {path}: {imported}"
+            );
+        }
+
+        let truncated = import(&json!({
+            "payload": {
+                "schemaVersion": 1,
+                "truncated": true,
+                "sessions": [{"sessionId": "web.source-truncated", "messages": []}]
+            }
+        }));
+        assert_eq!(truncated["ok"], true, "{truncated}");
+        assert_eq!(truncated["sourceTruncated"], true, "{truncated}");
+        assert_eq!(truncated["partial"], true, "{truncated}");
+
+        std::fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[test]
+    fn ordinary_export_never_collects_credential_store_or_pairing_registry() {
+        let _serial = crate::tests::test_serialization::lock_blocking();
+        let config_dir = unique_temp_path("session-no-credentials-config");
+        let data_dir = unique_temp_path("session-no-credentials-data");
+        std::fs::create_dir_all(&config_dir).unwrap();
+        std::fs::create_dir_all(&data_dir).unwrap();
+        Config::set_config_dir_override(config_dir.clone());
+        let _data_env = crate::tests::test_serialization::EnvVarGuard::set(
+            "MARGUERITE_DATA_DIR",
+            data_dir.clone(),
+        );
+
+        // 合成诱饵，不是真实用户凭据：分别模拟凭据库 grant、未兑换配对码、
+        // 设备明文令牌/摘要以及网关主令牌。明文设备令牌故意放进额外字段，
+        // 比真实 node_registry 只存哈希的形状更严格。
+        let credential_secret = "FAKE-credential-grant-ACCESS-TOKEN-0001";
+        let pairing_code = "FAKE-PAIRING-CODE-0002";
+        let device_token = "FAKE-DEVICE-TOKEN-0003";
+        let gateway_token = "FAKE-GATEWAY-TOKEN-0004";
+        std::fs::write(
+            data_dir.join("credentials.json"),
+            json!({
+                "records": {
+                    "synthetic/grant": {
+                        "kind": "grant",
+                        "payload": {"accessToken": credential_secret}
+                    }
+                },
+                "references": {"SYNTHETIC": "synthetic/grant"}
+            })
+            .to_string(),
+        )
+        .unwrap();
+        std::fs::write(
+            config_dir.join("node_registry.json"),
+            json!({
+                "pairings": [{"code": pairing_code, "redeemed": false}],
+                "devices": [{"id": "node-synthetic", "token": device_token,
+                             "tokenHash": "FAKE-HASH-NOT-A-REAL-TOKEN"}],
+                "events": []
+            })
+            .to_string(),
+        )
+        .unwrap();
+        std::fs::write(data_dir.join("gateway-token"), gateway_token).unwrap();
+        std::fs::write(config_dir.join(".env"), "SYNTHETIC_API_KEY=FAKE-ENV-0005\n").unwrap();
+
+        seed_export_fixture(&config_dir, "web.no-credentials", "ordinary session text");
+
+        for redact in [false, true] {
+            for format in ["json", "markdown"] {
+                let result = export(&json!({
+                    "format": format,
+                    "sessionId": "web.no-credentials",
+                    "redactSecrets": redact
+                }));
+                assert_eq!(result["ok"], true, "{result}");
+                let text = result.to_string();
+                for marker in [
+                    credential_secret,
+                    pairing_code,
+                    device_token,
+                    gateway_token,
+                    "FAKE-ENV-0005",
+                    "tokenHash",
+                    "references",
+                ] {
+                    assert!(
+                        !text.contains(marker),
+                        "{format} redact={redact} 不应包含凭据/配对字段 {marker}: {result}"
+                    );
+                }
+                assert!(result.get("credentials").is_none());
+                assert!(result.get("pairings").is_none());
+                assert!(result.get("devices").is_none());
+            }
+        }
+
+        drop(_data_env);
+        std::fs::remove_dir_all(config_dir).unwrap();
+        std::fs::remove_dir_all(data_dir).unwrap();
     }
 }

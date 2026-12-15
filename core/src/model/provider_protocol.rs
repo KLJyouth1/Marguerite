@@ -118,7 +118,10 @@ mod tests {
     #[test]
     fn non_anthropic_ids_keep_their_previous_mapping() {
         // 存量行为必须逐字不变：这三个 id 各自落到同一分支
-        assert!(matches!(provider_for_id("openai", "x"), LLMProvider::OpenAI));
+        assert!(matches!(
+            provider_for_id("openai", "x"),
+            LLMProvider::OpenAI
+        ));
         assert!(matches!(
             provider_for_id("deepseek", "x"),
             LLMProvider::DeepSeek

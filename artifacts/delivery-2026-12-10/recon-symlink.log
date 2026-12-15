@@ -1,0 +1,11 @@
+SITE_ALL=236
+BK_ALL=236
+BK_LINKS=3
+BK_LATEST_LS=4
+LATEST_LINK_TARGETS:
+total 4
+lrwxrwxrwx 1 root root  34 Dec  4 08:23 Marguerite-Setup-x64.exe -> ../Marguerite_0.2.25_x64-setup.exe
+lrwxrwxrwx 1 root root  34 Dec  4 08:23 Marguerite-x64.msi -> ../Marguerite_0.2.25_x64_en-US.msi
+lrwxrwxrwx 1 root root  30 Dec  4 08:23 MargueritePhone.apk -> ../MargueritePhone-release.apk
+-rw-r--r-- 1 root root 262 Dec  9 06:39 SHA256SUMS.txt
+EXIT=0

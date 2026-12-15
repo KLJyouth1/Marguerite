@@ -109,9 +109,9 @@ impl CheckpointStore {
     /// Upsert 一个 checkpoint（原子写，自动刷新 updated_at）。
     pub fn record(&self, mut checkpoint: TaskCheckpoint) -> std::io::Result<TaskCheckpoint> {
         checkpoint.updated_at = now_ms();
-        let path = self
-            .path_for(&checkpoint.task_id)
-            .ok_or_else(|| std::io::Error::new(std::io::ErrorKind::InvalidInput, "unsafe task_id"))?;
+        let path = self.path_for(&checkpoint.task_id).ok_or_else(|| {
+            std::io::Error::new(std::io::ErrorKind::InvalidInput, "unsafe task_id")
+        })?;
         let tmp = path.with_extension("json.tmp");
         let payload = serde_json::to_vec_pretty(&checkpoint)
             .map_err(|e| std::io::Error::new(std::io::ErrorKind::InvalidData, e))?;
@@ -288,9 +288,11 @@ mod tests {
         assert_eq!(loaded.task_id, "t1");
         assert_eq!(loaded.status, "running");
         // 无残留 tmp
-        assert!(std::fs::read_dir(&dir)
+        assert!(std::fs::read_dir(&dir).unwrap().any(|e| !e
             .unwrap()
-            .any(|e| !e.unwrap().path().to_string_lossy().ends_with(".tmp")));
+            .path()
+            .to_string_lossy()
+            .ends_with(".tmp")));
         let tmp_exists = std::fs::read_dir(&dir)
             .unwrap()
             .any(|e| e.unwrap().path().to_string_lossy().ends_with(".tmp"));
@@ -335,7 +337,9 @@ mod tests {
     fn legacy_queued_for_replay_still_counted_as_interrupted() {
         let dir = unique_dir();
         let store = CheckpointStore::open(&dir).unwrap();
-        store.record(TaskCheckpoint::new("legacy", "s", "L")).unwrap();
+        store
+            .record(TaskCheckpoint::new("legacy", "s", "L"))
+            .unwrap();
         // `mark_for_replay` 已删除，但 Python 侧/历史数据可能仍留下该状态：
         // 读取时必须继续当成「在飞」列出（见本模块文档对 INTERRUPTED_STATUSES 的说明）。
         let legacy = store.finalize("legacy", "queued_for_replay").unwrap();

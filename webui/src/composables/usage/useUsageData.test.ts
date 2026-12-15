@@ -131,4 +131,50 @@ describe('usage CSV native billing compatibility', () => {
     expect(parseCsvLine(exactSummary)[13]).toBe('6.975000000')
     expect(parseCsvLine(exactSession)[13]).toBe('6.975000')
   })
+
+  it('leaves cost cells empty when all prices are unknown instead of exporting zero', () => {
+    const snapshot = normalizeUsageQueryResponse({
+      schemaVersion: 1,
+      range: { preset: 'all', timezone: 'UTC', fromMs: null, toMs: 999 },
+      totals: {
+        inputTokens: 1000,
+        outputTokens: 200,
+        costNanos: 0,
+        costSource: 'unavailable',
+        costSourceCounts: { unavailable: 1 },
+        missingCostEntries: 1,
+      },
+      sessions: [{
+        sessionKey: 'unpriced-session',
+        costSource: 'unavailable',
+        totals: {
+          inputTokens: 1000,
+          outputTokens: 200,
+          costNanos: 0,
+          costSource: 'unavailable',
+          costSourceCounts: { unavailable: 1 },
+          missingCostEntries: 1,
+        },
+      }],
+      coverage: { status: 'partial', pricing: 'partial' },
+    })
+
+    const [headerLine, summaryLine, sessionLine] = buildUsageCsv(
+      snapshot,
+      snapshot.sessions,
+    ).split('\n')
+    const headers = parseCsvLine(headerLine)
+    const summary = parseCsvLine(summaryLine)
+    const session = parseCsvLine(sessionLine)
+    const costIndex = headers.indexOf('cost_usd')
+    const cnyIndex = headers.indexOf('cost_cny')
+    const missingIndex = headers.indexOf('missing_cost_entries')
+
+    expect(summary[costIndex]).toBe('')
+    expect(summary[cnyIndex]).toBe('')
+    expect(summary[missingIndex]).toBe('1')
+    expect(session[costIndex]).toBe('')
+    expect(session[cnyIndex]).toBe('')
+    expect(session[missingIndex]).toBe('1')
+  })
 })

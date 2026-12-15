@@ -11,6 +11,10 @@
 
 use std::collections::BTreeMap;
 
+pub mod dynamic;
+#[cfg(test)]
+mod love_cases;
+
 /// 人设组合的一个段落。
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct PersonaSection {
@@ -230,14 +234,22 @@ mod tests {
         let err = resolve_template_checked("值={{modle}}。", &vars("m", "c"))
             .expect_err("未知变量必须报错，不得静默通过");
         assert_eq!(err.variable, "modle");
-        assert!(err.to_string().contains("{{modle}}"), "错误应点名变量：{err}");
-        assert!(err.to_string().contains("model"), "错误应列出可用变量：{err}");
+        assert!(
+            err.to_string().contains("{{modle}}"),
+            "错误应点名变量：{err}"
+        );
+        assert!(
+            err.to_string().contains("model"),
+            "错误应列出可用变量：{err}"
+        );
     }
 
     /// 写入侧校验：已知变量放行，拼错即拒绝；未闭合 `{{` 不当变量。
     #[test]
     fn validate_template_vars_rejects_typos() {
-        assert!(validate_template_vars("我是 {{model}}，目录 {{cwd}}", PERSONA_TEMPLATE_VARS).is_ok());
+        assert!(
+            validate_template_vars("我是 {{model}}，目录 {{cwd}}", PERSONA_TEMPLATE_VARS).is_ok()
+        );
         let err = validate_template_vars("我是 {{modle}}", PERSONA_TEMPLATE_VARS)
             .expect_err("拼错的变量名必须被拒绝");
         assert_eq!(err.variable, "modle");

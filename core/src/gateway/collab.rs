@@ -40,17 +40,15 @@ fn collab_ssh_load_from(path: &std::path::Path) -> Result<Vec<CollabSshEntry>, S
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(Vec::new()),
         Err(e) => return Err(format!("读取 SSH 主机台账 {} 失败: {e}", path.display())),
     };
-    serde_json::from_str(&raw).map_err(|e| format!("解析 SSH 主机台账 {} 失败: {e}", path.display()))
+    serde_json::from_str(&raw)
+        .map_err(|e| format!("解析 SSH 主机台账 {} 失败: {e}", path.display()))
 }
 
 fn collab_ssh_load() -> Result<Vec<CollabSshEntry>, String> {
     collab_ssh_load_from(&collab_ssh_path())
 }
 
-fn collab_ssh_save_to(
-    path: &std::path::Path,
-    entries: &[CollabSshEntry],
-) -> Result<(), String> {
+fn collab_ssh_save_to(path: &std::path::Path, entries: &[CollabSshEntry]) -> Result<(), String> {
     let raw = serde_json::to_string_pretty(entries)
         .map_err(|e| format!("序列化 SSH 主机台账失败: {e}"))?;
     crate::persistence::write_json_atomic(path, &raw)
@@ -426,9 +424,7 @@ async fn exec_ssh_entry(entry: &CollabSshEntry, command: &str, params: &Value) -
         Some(cwd.as_str())
     }) {
         Ok(prefix) => prefix,
-        Err(error) => {
-            return json!({ "ok": false, "code": "INVALID_PARAMS", "error": error })
-        }
+        Err(error) => return json!({ "ok": false, "code": "INVALID_PARAMS", "error": error }),
     };
     // 审批对象必须是**真正要执行的整条命令**（含 cd 前缀），否则审批看到的
     // 和实际跑的不是一回事。
@@ -606,11 +602,20 @@ mod approval_guard_tests {
             .iter()
             .position(|a| *a == destination)
             .expect("destination 必须在参数里");
-        let key_flag = args.iter().position(|a| a == "-i").expect("-i 必须在参数里");
+        let key_flag = args
+            .iter()
+            .position(|a| a == "-i")
+            .expect("-i 必须在参数里");
         assert_eq!(args[key_flag + 1], "id_ed25519");
-        assert!(key_flag + 1 < dest_pos, "-i 必须在 destination 之前: {args:?}");
+        assert!(
+            key_flag + 1 < dest_pos,
+            "-i 必须在 destination 之前: {args:?}"
+        );
         assert_eq!(args.last().unwrap(), "echo ok");
-        assert!(dest_pos < args.len() - 1, "destination 必须在 command 之前: {args:?}");
+        assert!(
+            dest_pos < args.len() - 1,
+            "destination 必须在 command 之前: {args:?}"
+        );
         let no_key = build_ssh_args(&fake_entry(), "echo ok", 4);
         assert!(!no_key.iter().any(|a| a == "-i"));
     }
@@ -621,7 +626,10 @@ mod approval_guard_tests {
     fn cwd_prefix_is_quoted_and_fails_closed() {
         assert_eq!(cwd_prefix(None).unwrap(), "");
         assert_eq!(cwd_prefix(Some("   ")).unwrap(), "");
-        assert_eq!(cwd_prefix(Some("/srv/app")).unwrap(), "cd -- '/srv/app' && ");
+        assert_eq!(
+            cwd_prefix(Some("/srv/app")).unwrap(),
+            "cd -- '/srv/app' && "
+        );
         assert_eq!(
             cwd_prefix(Some("/srv/it's")).unwrap(),
             "cd -- '/srv/it'\\''s' && "

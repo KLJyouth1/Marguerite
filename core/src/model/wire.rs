@@ -51,10 +51,10 @@ impl WireApi {
     /// 拼写错误变成立即失败，而不是悄悄走 chat 然后 404。
     pub fn from_key(raw: &str) -> Option<Self> {
         match raw.trim().to_ascii_lowercase().as_str() {
-            "chat" | "chat_completions" | "chat-completions" | "completions" => {
-                Some(WireApi::Chat)
+            "chat" | "chat_completions" | "chat-completions" | "completions" => Some(WireApi::Chat),
+            "responses" | "response" | "responses_api" | "responses-api" => {
+                Some(WireApi::Responses)
             }
-            "responses" | "response" | "responses_api" | "responses-api" => Some(WireApi::Responses),
             _ => None,
         }
     }
@@ -128,11 +128,14 @@ mod tests {
             assert_eq!(WireApi::from_key(alias), Some(WireApi::Chat), "{alias}");
         }
         for alias in ["responses", "Responses", "responses_api", "response"] {
-            assert_eq!(WireApi::from_key(alias), Some(WireApi::Responses), "{alias}");
+            assert_eq!(
+                WireApi::from_key(alias),
+                Some(WireApi::Responses),
+                "{alias}"
+            );
         }
         // 拼写错误必须是 None（让调用方报错），不能静默回落到 chat。
-        for typo in ["respones", "respons", "", "gpt", "chat-completion!"]
-        {
+        for typo in ["respones", "respons", "", "gpt", "chat-completion!"] {
             assert_eq!(WireApi::from_key(typo), None, "{typo}");
         }
     }

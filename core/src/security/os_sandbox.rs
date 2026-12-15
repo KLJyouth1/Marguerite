@@ -121,8 +121,8 @@ mod linux {
             // 工作区：读写 + 执行（agent 需在此落地代码并运行）。
             // 这里**不用** `path_beneath_rules`：它会把打不开的路径静默跳过，
             // 而「工作区规则缺失」等于把整个进程锁在自己的工作区之外 —— 必须显式报错。
-            let ws_fd = PathFd::new(workspace)
-                .map_err(|e| anyhow::anyhow!("打开工作区失败: {e}"))?;
+            let ws_fd =
+                PathFd::new(workspace).map_err(|e| anyhow::anyhow!("打开工作区失败: {e}"))?;
             let ruleset = ruleset.add_rule(PathBeneath::new(ws_fd, read_write))?;
             // 系统 / 运行时路径：只读 + 执行，禁止越界写。
             // 这一组**允许**静默跳过：不同发行版的 /lib64、/opt 未必存在。

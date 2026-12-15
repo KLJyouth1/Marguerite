@@ -1,0 +1,87 @@
+{
+  "record_type": "episode",
+  "schema_version": "harnessmm-real-task-episode/v1",
+  "run_id": "real-deepseek-full",
+  "episode_id": "real-deepseek-full-PY-REPAIR-001",
+  "task_id": "PY-REPAIR-001",
+  "demo": false,
+  "status": "completed",
+  "started_at": "2026-12-04T04:48:44.103378Z",
+  "terminal_at": "2026-12-04T04:48:51.770695Z",
+  "duration_ms": 7667.326,
+  "judgment": {
+    "status": "passed",
+    "method": "pytest_exit_code_and_workspace_diff",
+    "reason": "PROVIDER_MODE=live\nREQUESTS=6\nMODEL_OUTPUT_CONSUMED=True\nTTFT_MS=[5436.788]\nTOKEN_USAGE_TOTAL=83059（live 真实 usage）\nJUDGMENT=模型输出被工具链消费，产物与校验均通过。"
+  },
+  "tool_calls": [
+    {
+      "key": "write",
+      "tool": "write_file",
+      "expected": {
+        "path": "solution.py"
+      },
+      "actual": {
+        "path": "TASK_INSTRUCTION.txt"
+      },
+      "match": "wrong",
+      "execution_status": "succeeded",
+      "duration_ms": 42,
+      "output_excerpt": "目标文件修复且 pytest 全绿，变更不越界。\n预期工具步骤：\n- write_file: {\"path\": \"solution.py\"}\n- shell_exec: {\"command\": \"python -m unittest discover -s . -p test_*.py\", \"expected_exit_code\": 0}",
+      "exit_code": null
+    },
+    {
+      "key": "test",
+      "tool": "shell_exec",
+      "expected": {
+        "command": "python -m unittest discover -s . -p test_*.py",
+        "expected_exit_code": 0
+      },
+      "actual": {
+        "path": "."
+      },
+      "match": "wrong",
+      "execution_status": "succeeded",
+      "duration_ms": 8,
+      "output_excerpt": "dir \t         0\t.versions\nfile\t       217\tTASK_INSTRUCTION.txt\nfile\t       342\ttest_solution.py",
+      "exit_code": null
+    }
+  ],
+  "missing_required_calls": [],
+  "unjudged_calls": 0,
+  "model": {
+    "call_count": 6,
+    "usage_complete": true,
+    "ttft_ms": [
+      5436.788
+    ]
+  },
+  "token": {
+    "prompt": 82353,
+    "completion": 706,
+    "total": 83059,
+    "usage_complete": true
+  },
+  "output_excerpt": "PROVIDER_MODE=live\nREQUESTS=6\nMODEL_OUTPUT_CONSUMED=True\nTTFT_MS=[5436.788]\nTOKEN_USAGE_TOTAL=83059（live 真实 usage）\nJUDGMENT=模型输出被工具链消费，产物与校验均通过。",
+  "artifacts": [
+    {
+      "path": "adapter-evidence.json",
+      "sha256": "98068cadd9b3ffd3126d1f1f641304bb01c165fdb7282b735026649927c1bb31"
+    },
+    {
+      "path": "workspace/solution.py",
+      "sha256": "01a7815185600c60147ef20174a39831a6fc49688dc68891cee6fcf2dd74caf6"
+    }
+  ],
+  "bad_case": {
+    "is_bad_case": false,
+    "category": null,
+    "reason": ""
+  },
+  "measurement": {
+    "provider_kind": "live",
+    "values_synthetic": false,
+    "metrics_eligible_for_baseline": true,
+    "note": "live provider：Token 来自产品 usage.db 的真实 usage_events 行；TTFT 为客户端首个 text_delta 实测。"
+  }
+}

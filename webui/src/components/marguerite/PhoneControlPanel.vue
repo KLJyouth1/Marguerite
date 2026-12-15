@@ -231,8 +231,8 @@ defineExpose({ device })
 .phone-panel {
   display: flex;
   flex-direction: column;
-  gap: 16px;
-  padding: 16px;
+  gap: var(--sp-4);
+  padding: var(--sp-4);
   background: var(--mode-surface);
   color: var(--mode-ink);
   border: 1px solid var(--mode-border);
@@ -242,8 +242,8 @@ defineExpose({ device })
 .phone-panel__strip {
   display: flex;
   align-items: center;
-  gap: 8px;
-  padding: 8px 12px;
+  gap: var(--sp-2);
+  padding: var(--sp-2) var(--sp-3);
   border-radius: 999px;
   background: var(--mode-accent-soft);
   border: 1px solid var(--mode-accent);
@@ -268,7 +268,7 @@ defineExpose({ device })
   border-radius: 999px;
   background: var(--mode-surface-raised);
   color: var(--mode-ink);
-  padding: 6px 14px;
+  padding: var(--sp-2) var(--sp-4);
   font: inherit;
   font-size: 13px;
 }
@@ -290,7 +290,7 @@ defineExpose({ device })
 }
 .phone-panel__not-wired {
   margin: 0;
-  padding: 10px 12px;
+  padding: var(--sp-3) var(--sp-3);
   border-radius: var(--radius-sm);
   border: 1px dashed var(--mode-border);
   color: var(--mode-muted);
@@ -299,7 +299,7 @@ defineExpose({ device })
 }
 .phone-panel__header {
   display: flex;
-  gap: 12px;
+  gap: var(--sp-3);
   align-items: center;
 }
 .phone-panel__title {
@@ -307,17 +307,17 @@ defineExpose({ device })
   font-size: 16px;
 }
 .phone-panel__banner {
-  margin: 4px 0 0;
+  margin: var(--sp-1) 0 0;
   color: var(--mode-muted);
   font-size: 13px;
 }
 .phone-panel__controls {
   display: flex;
   flex-wrap: wrap;
-  gap: 8px;
+  gap: var(--sp-2);
 }
 .phone-panel__section-title {
-  margin: 0 0 8px;
+  margin: 0 0 var(--sp-2);
   font-size: 13px;
   color: var(--mode-muted);
 }
@@ -327,12 +327,12 @@ defineExpose({ device })
   padding: 0;
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: var(--sp-3);
 }
 .phone-panel__cap {
   border: 1px solid var(--mode-border);
   border-radius: var(--radius-sm);
-  padding: 12px;
+  padding: var(--sp-3);
   background: var(--mode-bg);
 }
 .phone-panel__cap[data-level='P3'] {
@@ -341,7 +341,7 @@ defineExpose({ device })
 .phone-panel__cap-head {
   display: flex;
   justify-content: space-between;
-  gap: 8px;
+  gap: var(--sp-2);
 }
 .phone-panel__cap-name {
   font-weight: 600;
@@ -355,17 +355,17 @@ defineExpose({ device })
 .phone-panel__cap-meta,
 .phone-panel__cap-desc,
 .phone-panel__cap-note {
-  margin: 6px 0 0;
+  margin: var(--sp-2) 0 0;
   font-size: 13px;
   color: var(--mode-muted);
 }
 .phone-panel__cap-refusal {
-  margin: 6px 0 0;
+  margin: var(--sp-2) 0 0;
   font-size: 13px;
   color: var(--mode-error);
 }
 .phone-panel__cap .phone-panel__btn {
-  margin-top: 10px;
+  margin-top: var(--sp-3);
 }
 .phone-panel__cap-empty {
   color: var(--mode-muted);

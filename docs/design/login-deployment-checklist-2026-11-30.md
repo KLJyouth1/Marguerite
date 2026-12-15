@@ -28,7 +28,7 @@
 | 登录入口 | 表单 `action="/account/"` + `mode=login`（`:115`）；注记 `/account/?mode=login`（`:164`） | `site-auth.js:26` `GUEST` 第一项 `{ href: '/account/?mode=login' }` | 是 |
 | 注册入口 | 表单 `action="/account/"` + `mode=register`（`:134`）；注记 `/account/?mode=register`（`:164`） | `site-auth.js:27` `{ href: '/account/?mode=register' }` | 是 |
 | 会话判定 | “登录态由 `GET /api/v1/auth/session` 判定”（`:164`、`:228`） | `site-auth.js:101` `SESSION_ENDPOINT = '/api/v1/auth/session'`；未登录也返回 200 + `{ authenticated:false, user:null }` | 是 |
-| 反向链接 | `account.html:60` “先去登录”→ `login.html` | `account.html:60` 原文：“未登录时接口返回 401，本页显示登录引导而不是错误堆栈；<a href="login.html">先去登录</a>” | 是（全站唯一一处） |
+| 反向链接 | `account.html:60` “先去登录”→ `login.html` | `account.html:60` 原文：“未登录时接口返回 401，本页显示登录引导而不是错误堆栈；`<a href="login.html">先去登录</a>`” | 是（全站唯一一处） |
 | 首页入口 | 页脚有，主导航无。`index.html:477` 页脚“登录 / 注册”静态链接（A4，`bd1826e3`）；主导航仍无 | `site-auth.js` 头注释：“首页不放账户入口，也不引用本脚本”；`index.html:78` 注释已改为“首页主导航不放账户入口（登录 / 注册 / 个人中心不进主导航）。账户仍可到达：页脚「站内」栏的一条静态链接（login.html）” | 是（主导航没有是约束；页脚有是 A4 落地） |
 
 ## 4. 部署收录确认清单（在完整检出 / 部署机上跑）

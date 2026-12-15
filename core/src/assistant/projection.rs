@@ -149,8 +149,10 @@ pub fn project(input: ProjectionInput) -> ProjectionOutcome {
         let verdict = match layer {
             // 规则 1：只丢「当前 workspace 内文件可推导」的那一类。
             Layer::L1Global => {
-                matches!(origin_of(&fact.source), Origin::WorkspaceFile | Origin::ProjectTagged)
-                    && workspace_says(&fact.source, workspace) == Some(true)
+                matches!(
+                    origin_of(&fact.source),
+                    Origin::WorkspaceFile | Origin::ProjectTagged
+                ) && workspace_says(&fact.source, workspace) == Some(true)
             }
             // 规则 2：只丢「能证明与本 workspace 无关」的那一类。
             Layer::L2Project => workspace_says(&fact.source, workspace) == Some(false),
@@ -186,7 +188,10 @@ fn fact_key(fact: &Fact) -> String {
 /// 文本归一化：去首尾与重复空白、转小写（与 `memory::writeback::normalize_text` 同口径，
 /// 这里自带一份，避免投影规则依赖被别的写者维护的模块）。
 fn normalize_text(text: &str) -> String {
-    text.split_whitespace().collect::<Vec<_>>().join(" ").to_lowercase()
+    text.split_whitespace()
+        .collect::<Vec<_>>()
+        .join(" ")
+        .to_lowercase()
 }
 
 /// 来源分类（判定顺序：user → profile → cross_project → project: → 路径 → 其它）
@@ -216,8 +221,7 @@ fn origin_of(source: &str) -> Origin {
 /// 大小写不敏感地去前缀（只用于 ASCII 标记，不碰非 ASCII 字符边界）。
 fn strip_prefix_ci<'a>(s: &'a str, prefix: &str) -> Option<&'a str> {
     let bytes = s.as_bytes();
-    if bytes.len() >= prefix.len()
-        && bytes[..prefix.len()].eq_ignore_ascii_case(prefix.as_bytes())
+    if bytes.len() >= prefix.len() && bytes[..prefix.len()].eq_ignore_ascii_case(prefix.as_bytes())
     {
         Some(&s[prefix.len()..])
     } else {
@@ -232,8 +236,8 @@ fn looks_like_path(source: &str) -> bool {
     }
     let lower = source.to_ascii_lowercase();
     [
-        ".md", ".jsonl", ".json", ".txt", ".rs", ".ts", ".tsx", ".vue", ".py", ".toml",
-        ".yaml", ".yml",
+        ".md", ".jsonl", ".json", ".txt", ".rs", ".ts", ".tsx", ".vue", ".py", ".toml", ".yaml",
+        ".yml",
     ]
     .iter()
     .any(|ext| lower.ends_with(ext))
@@ -259,8 +263,7 @@ fn path_norm(path: &str) -> String {
 /// 绝对路径判定（归一化后）：`/x` 或 `c:/x`
 fn is_absolute(normalized: &str) -> bool {
     let bytes = normalized.as_bytes();
-    normalized.starts_with('/')
-        || (bytes.len() >= 3 && bytes[1] == b':' && bytes[2] == b'/')
+    normalized.starts_with('/') || (bytes.len() >= 3 && bytes[1] == b':' && bytes[2] == b'/')
 }
 
 /// **与当前 workspace 的关系**：
@@ -289,9 +292,9 @@ fn workspace_says(source: &str, workspace: Option<&str>) -> Option<bool> {
             }
         }
         // 跨项目事实的出处里带项目名：出现本 workspace 全路径或项目名即算相关。
-        Origin::CrossProject => {
-            Some(src_norm.contains(&ws_norm) || (!ws_name.is_empty() && src_norm.contains(&ws_name)))
-        }
+        Origin::CrossProject => Some(
+            src_norm.contains(&ws_norm) || (!ws_name.is_empty() && src_norm.contains(&ws_name)),
+        ),
         Origin::WorkspaceFile => {
             if src_norm.contains(&ws_norm) {
                 Some(true)
@@ -352,7 +355,11 @@ mod tests {
             Layer::L1Global,
             Some(WS),
             vec![
-                fact("src/lib.rs 的主入口是 main()", "D:\\work\\app\\src\\lib.rs", 0.8),
+                fact(
+                    "src/lib.rs 的主入口是 main()",
+                    "D:\\work\\app\\src\\lib.rs",
+                    0.8,
+                ),
                 fact("本项目构建用 cargo", "project:app#project_memory.md", 0.7),
                 fact("别的项目的构建约定", "project:other#project_memory.md", 0.6),
                 fact("跨项目通用约定", "cross_project:shared#notes.md", 0.5),
@@ -361,10 +368,9 @@ mod tests {
         assert_eq!(outcome.facts.len(), 2, "只留下与别的项目/跨项目有关的两条");
         assert_eq!(reasons(&outcome), vec![REASON_WORKSPACE_DERIVABLE; 2]);
         assert_eq!(outcome.policy, POLICY_L1);
-        assert!(outcome
-            .facts
-            .iter()
-            .all(|f| f.source.starts_with("project:other") || f.source.starts_with("cross_project")));
+        assert!(outcome.facts.iter().all(
+            |f| f.source.starts_with("project:other") || f.source.starts_with("cross_project")
+        ));
     }
 
     /// 规则 1 的另一半：L1 保留 `user` / `cross_project` / `profile`（项目文件推导不出来）。
@@ -411,11 +417,19 @@ mod tests {
     /// 规则 3：pinned 在两层都不丢 —— 包括本会被层规则/低分挡下的两个最坏情形。
     #[test]
     fn pinned_facts_survive_both_layers() {
-        let l1_facts = vec![fact("本项目入口是 main()", "D:\\work\\app\\src\\lib.rs", 0.9)];
+        let l1_facts = vec![fact(
+            "本项目入口是 main()",
+            "D:\\work\\app\\src\\lib.rs",
+            0.9,
+        )];
         let mut l1 = input(Layer::L1Global, Some(WS), l1_facts);
         l1.pinned = vec![pinned("本项目入口是 main()")];
         let l1_outcome = project(l1);
-        assert_eq!(l1_outcome.facts.len(), 1, "pinned 事实不得被 L1 的推导规则丢掉");
+        assert_eq!(
+            l1_outcome.facts.len(),
+            1,
+            "pinned 事实不得被 L1 的推导规则丢掉"
+        );
         assert!(l1_outcome.dropped.is_empty());
 
         let l2_facts = vec![
@@ -464,7 +478,10 @@ mod tests {
             key0.starts_with("project:other#project_memory.md::"),
             "fact_key 必须带出处：{key0}"
         );
-        assert!(key0.contains("别的项目的事"), "fact_key 必须能定位内容：{key0}");
+        assert!(
+            key0.contains("别的项目的事"),
+            "fact_key 必须能定位内容：{key0}"
+        );
         let (key1, reason1) = &outcome.dropped[1];
         assert_eq!(*reason1, REASON_LOW_SCORE);
         assert!(

@@ -1,0 +1,15 @@
+{
+  "policy": {
+    "enabled": false,
+    "quiet_start_hour": 22,
+    "quiet_end_hour": 8,
+    "max_per_day": 5,
+    "chat_quiet_minutes": 3,
+    "follow_up_minutes": 720
+  },
+  "items": [],
+  "rules": [],
+  "clues": [],
+  "delivered_log": [],
+  "last_user_message_ms": 1796359888832
+}

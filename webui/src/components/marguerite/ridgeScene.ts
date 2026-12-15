@@ -1,3 +1,4 @@
+import { isMotionReduced } from '@/composables/useMotionPreference'
 import * as THREE from 'three'
 import {
   CLOUD_SEA_Y,
@@ -149,7 +150,7 @@ export class RidgeScene {
 
   constructor(container: HTMLElement) {
     this.container = container
-    this.reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    this.reducedMotion = isMotionReduced()
     this.palette = this.readPalette()
     // 调试/取证钩子：`?ridge-t=60` 直接把天光时钟拨到指定秒（0 夜 / 60 日出 / 120 高日）
     const debugT = Number(new URLSearchParams(window.location.search).get('ridge-t'))

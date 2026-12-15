@@ -2359,6 +2359,15 @@ class GatewayServer:
                         await self._services.close()
                     except Exception:
                         log.debug("gateway.services_close_failed", exc_info=True)
+                # Tasks spawned via create_background_task() are held in a
+                # module-level registry; cancel and await the leftovers here so
+                # no registered task outlives the gateway.
+                try:
+                    from opensquilla.asyncio_utils import shutdown_background_tasks
+
+                    await shutdown_background_tasks()
+                except Exception:
+                    log.debug("gateway.background_tasks_shutdown_failed", exc_info=True)
             finally:
                 self._release_pid_lock()
 

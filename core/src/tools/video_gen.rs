@@ -44,12 +44,7 @@ pub trait VideoTransport: Send + Sync {
     /// 发起生成请求，返回上游 JSON。
     async fn generate(&self, ep: &MediaEndpoint, body: &Value) -> Result<Value, String>;
     /// 查询异步任务状态（GET 或 POST，由 `method` 决定）。
-    async fn status(
-        &self,
-        ep: &MediaEndpoint,
-        url: &str,
-        method: &str,
-    ) -> Result<Value, String>;
+    async fn status(&self, ep: &MediaEndpoint, url: &str, method: &str) -> Result<Value, String>;
     /// 下载视频 URL 的字节（上游只回 URL 时用；视频链接普遍会过期）。
     async fn download(&self, url: &str) -> Result<Vec<u8>, String>;
 }
@@ -87,12 +82,7 @@ impl VideoTransport for HttpVideoTransport {
             .map_err(|e| format!("上游返回非 JSON（{}）：{}", e, truncate(&text, 300)))
     }
 
-    async fn status(
-        &self,
-        ep: &MediaEndpoint,
-        url: &str,
-        method: &str,
-    ) -> Result<Value, String> {
+    async fn status(&self, ep: &MediaEndpoint, url: &str, method: &str) -> Result<Value, String> {
         // 单次查询给 60s：状态接口本身很轻，慢就是上游出问题，不该拖住整个轮询预算。
         let client = reqwest::Client::builder()
             .timeout(std::time::Duration::from_secs(60))
@@ -160,10 +150,22 @@ fn truncate(s: &str, n: usize) -> String {
 /// 的外部依赖。这样模型不会因为一次能力缺失就停住，也不会把本地动画工具冒充成
 /// 文生视频。工具是否真的注册由调用方按工具清单判断；本函数只负责给出稳定的回退建议。
 pub const VIDEO_FALLBACK_TOOLS: &[(&str, &str)] = &[
-    ("code_video", "源码逐字打字动画；纯本地 ffmpeg，不依赖视频模型"),
-    ("web_video", "HTML/CSS/JS 动效逐帧渲染；适合图表、网页动画、数据故事"),
-    ("manim_video", "数学/算法/几何讲解；需要本机 Manim，首次渲染较慢"),
-    ("code2video", "脚本/文档自动讲解片；确定性 Manim，不调用 LLM，无旁白"),
+    (
+        "code_video",
+        "源码逐字打字动画；纯本地 ffmpeg，不依赖视频模型",
+    ),
+    (
+        "web_video",
+        "HTML/CSS/JS 动效逐帧渲染；适合图表、网页动画、数据故事",
+    ),
+    (
+        "manim_video",
+        "数学/算法/几何讲解；需要本机 Manim，首次渲染较慢",
+    ),
+    (
+        "code2video",
+        "脚本/文档自动讲解片；确定性 Manim，不调用 LLM，无旁白",
+    ),
 ];
 
 /// 把「没有视频模型」从一句报错升级成**可执行的下一步**。
@@ -531,8 +533,14 @@ pub fn parse_video_facts(raw: &str) -> Option<VideoFacts> {
     Some(VideoFacts {
         duration_s,
         fps,
-        width: stream.get("width").and_then(Value::as_u64).map(|n| n as u32),
-        height: stream.get("height").and_then(Value::as_u64).map(|n| n as u32),
+        width: stream
+            .get("width")
+            .and_then(Value::as_u64)
+            .map(|n| n as u32),
+        height: stream
+            .get("height")
+            .and_then(Value::as_u64)
+            .map(|n| n as u32),
         frames,
     })
 }
@@ -554,10 +562,7 @@ fn parse_ratio(raw: &str) -> Option<f64> {
 /// - 时长：±1 帧（按实测帧率折算，兜底 24fps）+ 50ms 封装余量；
 /// - 帧率：±0.01；
 /// - 宽高：必须精确相等（`size=1280x720`；`resolution=720p/1080p` 只比高度）。
-pub fn compare_requested(
-    requested: &HashMap<String, String>,
-    facts: &VideoFacts,
-) -> Vec<Value> {
+pub fn compare_requested(requested: &HashMap<String, String>, facts: &VideoFacts) -> Vec<Value> {
     let mut out = Vec::new();
     let pick = |k: &str| {
         requested
@@ -646,7 +651,11 @@ fn probe_video_file(path: &std::path::Path) -> Result<VideoFacts, String> {
         path.display().to_string(),
     ];
     let out = SystemMediaRunner
-        .run("ffprobe", &args, std::time::Duration::from_secs(FFPROBE_TIMEOUT_SECS))
+        .run(
+            "ffprobe",
+            &args,
+            std::time::Duration::from_secs(FFPROBE_TIMEOUT_SECS),
+        )
         .map_err(|e| format!("ffprobe 不可用或超时：{e}"))?;
     if out.exit_code != 0 {
         return Err(format!(
@@ -655,7 +664,8 @@ fn probe_video_file(path: &std::path::Path) -> Result<VideoFacts, String> {
             out.stderr.trim().chars().take(200).collect::<String>()
         ));
     }
-    parse_video_facts(&out.stdout).ok_or_else(|| "ffprobe 输出无法解析（不是含视频流的 JSON）".to_string())
+    parse_video_facts(&out.stdout)
+        .ok_or_else(|| "ffprobe 输出无法解析（不是含视频流的 JSON）".to_string())
 }
 
 /// `video_generate` 工具。
@@ -871,9 +881,7 @@ impl ToolExecutor for VideoGenerateTool {
             Err(sync_err) => {
                 let Some(task_id) = find_task_id(&resp) else {
                     return Ok(ToolResult::Error {
-                        message: format!(
-                            "{sync_err}\n（也没有找到任务 id，无法按异步任务轮询。）"
-                        ),
+                        message: format!("{sync_err}\n（也没有找到任务 id，无法按异步任务轮询。）"),
                         code: "VIDEO_GENERATE_BAD_RESPONSE".to_string(),
                     });
                 };
@@ -979,7 +987,10 @@ impl ToolExecutor for VideoGenerateTool {
         };
 
         let mut capability_warnings: Vec<String> = Vec::new();
-        if args.get("image").map(|s| !s.trim().is_empty()).unwrap_or(false)
+        if args
+            .get("image")
+            .map(|s| !s.trim().is_empty())
+            .unwrap_or(false)
             && !ep.supports_reference_subject
         {
             capability_warnings.push(
@@ -989,8 +1000,10 @@ impl ToolExecutor for VideoGenerateTool {
             );
         }
         if wants_end_frame {
-            capability_warnings
-                .push("已按档案声明发送尾帧（end_image），是否真的锚住末端仍需对产物抽帧核对。".to_string());
+            capability_warnings.push(
+                "已按档案声明发送尾帧（end_image），是否真的锚住末端仍需对产物抽帧核对。"
+                    .to_string(),
+            );
         }
 
         Ok(ToolResult::Success {
@@ -1020,7 +1033,6 @@ impl ToolExecutor for VideoGenerateTool {
         })
     }
 }
-
 
 // MAGIC-NUMBERS: 以下常量替代原先散落在调用点的裸数字。
 /// 视频生成缺省参数：5 秒、480p。
@@ -1126,11 +1138,17 @@ mod tests {
     #[test]
     fn one_frame_drift_is_tolerated_but_a_real_mismatch_is_not() {
         // 请求 10s，实测 9.958s：差 0.042s < 1/24 + 0.05 ≈ 0.092s → 视为生效
-        let near = compare_requested(&args_of(&[("duration", "10")]), &facts(9.958, 24.0, 1280, 720));
+        let near = compare_requested(
+            &args_of(&[("duration", "10")]),
+            &facts(9.958, 24.0, 1280, 720),
+        );
         assert!(near.is_empty(), "1 帧以内的漂移不该报不一致：{near:?}");
 
         // 请求 5s，实测 10s：真的没生效
-        let far = compare_requested(&args_of(&[("duration", "5")]), &facts(10.0, 24.0, 1280, 720));
+        let far = compare_requested(
+            &args_of(&[("duration", "5")]),
+            &facts(10.0, 24.0, 1280, 720),
+        );
         assert_eq!(far.len(), 1);
         assert_eq!(far[0]["field"], "duration");
         assert_eq!(far[0]["requested"], 5.0);
@@ -1288,7 +1306,10 @@ mod tests {
     fn finds_task_ids_in_all_known_shapes() {
         assert_eq!(find_task_id(&json!({"id":"a"})).as_deref(), Some("a"));
         assert_eq!(find_task_id(&json!({"task_id":"b"})).as_deref(), Some("b"));
-        assert_eq!(find_task_id(&json!({"requestId":"c"})).as_deref(), Some("c"));
+        assert_eq!(
+            find_task_id(&json!({"requestId":"c"})).as_deref(),
+            Some("c")
+        );
         assert_eq!(
             find_task_id(&json!({"data":{"id":"d"}})).as_deref(),
             Some("d")
@@ -1339,13 +1360,25 @@ mod tests {
     #[test]
     fn classifies_status_words_and_reasons() {
         for s in ["completed", "succeeded", "SUCCESS", "done", "ready"] {
-            assert_eq!(classify_status(&json!({"status": s})), TaskState::Succeeded, "{s}");
+            assert_eq!(
+                classify_status(&json!({"status": s})),
+                TaskState::Succeeded,
+                "{s}"
+            );
         }
         for s in ["failed", "error", "cancelled", "expired"] {
-            assert_eq!(classify_status(&json!({"status": s})), TaskState::Failed, "{s}");
+            assert_eq!(
+                classify_status(&json!({"status": s})),
+                TaskState::Failed,
+                "{s}"
+            );
         }
         for s in ["queued", "in_progress", "running", "pending"] {
-            assert_eq!(classify_status(&json!({"status": s})), TaskState::Pending, "{s}");
+            assert_eq!(
+                classify_status(&json!({"status": s})),
+                TaskState::Pending,
+                "{s}"
+            );
         }
         // 嵌套 data.status 也要认
         assert_eq!(
@@ -1372,7 +1405,10 @@ mod tests {
         let mut bad = HashMap::new();
         bad.insert("status_method".into(), "DELETE".into());
         assert_eq!(poll_settings(&ep(), &bad).2, "GET");
-        assert_eq!(poll_settings(&ep(), &HashMap::new()), (5000, 480, "GET".to_string()));
+        assert_eq!(
+            poll_settings(&ep(), &HashMap::new()),
+            (5000, 480, "GET".to_string())
+        );
     }
 
     /// 第一次 queued、第二次 completed 的假通道（同时证明「没有提前取片」）。
@@ -1387,9 +1423,7 @@ mod tests {
         }
         async fn status(&self, _ep: &MediaEndpoint, url: &str, _m: &str) -> Result<Value, String> {
             assert!(url.ends_with("/t-1"), "状态地址必须替换任务 id: {url}");
-            let n = self
-                .polls
-                .fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+            let n = self.polls.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
             if n == 0 {
                 Ok(json!({"status":"in_progress"}))
             } else {
@@ -1450,8 +1484,15 @@ mod tests {
         let tool = VideoGenerateTool::new(std::env::temp_dir(), Arc::new(ForeverPending));
         let mut odd = ep();
         odd.url = "https://x/custom/video".into();
-        let err = tool.poll_task(&odd, "t-1", &HashMap::new()).await.unwrap_err();
+        let err = tool
+            .poll_task(&odd, "t-1", &HashMap::new())
+            .await
+            .unwrap_err();
         assert_eq!(err.0, "VIDEO_ASYNC_NO_STATUS_URL");
-        assert!(err.1.contains("status_url"), "必须告诉用户配哪个字段: {}", err.1);
+        assert!(
+            err.1.contains("status_url"),
+            "必须告诉用户配哪个字段: {}",
+            err.1
+        );
     }
 }

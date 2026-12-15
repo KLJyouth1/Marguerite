@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import json
 import queue
+import shlex
 import sys
 import threading
 import uuid
@@ -31,15 +32,37 @@ SERVER_VERSION = "0.1.0"
 # --------------------------------------------------------------------------- #
 
 # baota_exec 高危命令白名单（仅只读命令）
-_EXEC_ALLOWED: tuple[str, ...] = ("df -h", "free -m", "uptime", "pwd")
+_EXEC_ALLOWED: frozenset[str] = frozenset({"df", "free", "uptime", "pwd", "ls"})
+
+# 远端 shell 元字符：即使出现在引号内也拒绝。命令原样发给远端 shell，
+# 不能把 shlex 解析后的 token 当成 shell 不会解释这些字符的证明。
+_SHELL_FORBIDDEN_CHARS = frozenset(";|&$`><\n\r\x00")
 
 
 def _is_exec_allowed(cmd: str) -> bool:
-    """白名单校验：仅放行列出的只读命令与 ls 前缀。"""
+    """白名单校验：单个只读命令，且不得含 shell 控制符/替换/重定向。"""
     c = cmd.strip()
-    if c in _EXEC_ALLOWED:
-        return True
-    return c == "ls" or c.startswith("ls ")
+    if not c or any(ch in _SHELL_FORBIDDEN_CHARS for ch in c):
+        return False
+    try:
+        argv = shlex.split(c, posix=True)
+    except ValueError:
+        return False
+    if not argv or argv[0] not in _EXEC_ALLOWED:
+        return False
+    if argv[0] == "df":
+        return argv[1:] == ["-h"]
+    if argv[0] == "free":
+        return argv[1:] == ["-m"]
+    if argv[0] in ("uptime", "pwd"):
+        return len(argv) == 1
+    return True
+
+
+def _confirm_error() -> str:
+    """与 Rust 主实现一致的显式二次确认错误。"""
+    return ("错误: 高危操作被拒绝。危险操作需 confirm=true 字段确认"
+            "（BAOTA_CONFIRM_EXEC 默认开启）。")
 
 
 def _schema(required: list[str], props: dict[str, Any]) -> dict[str, Any]:
@@ -212,6 +235,12 @@ def _h_file_delete(srv: "BtMCP", args: dict[str, Any]) -> tuple[str, bool]:
     path = str(args.get("path") or "").strip()
     if not path:
         return "错误: path 为必填参数。", True
+    # 破坏性且不可逆：必须显式 confirm=true 才执行（与 _h_exec 的 confirm_exec 门同风格）。
+    # 刻意用 `is not True` 而不是真值判断：字符串 "false"/"0"/"no" 在 Python 里是真值，
+    # 用真值判断会把「显式否认」当成确认。本门不提供环境变量旁路。
+    if args.get("confirm") is not True:
+        return ("错误: 高危操作被拒绝。删除远端文件需 confirm=true 字段确认，"
+                f"已拒绝删除: {path!r}"), True
     r = api.delete_file(path)
     return _json_text(r), not r.get("ok")
 
@@ -389,8 +418,11 @@ _TOOLS: list[_Tool] = [
                   {"path": {"type": "string", "description": "远端文件绝对路径"},
                    "content": {"type": "string", "description": "文件内容"},
                    "encoding": {"type": "string", "description": "编码，默认 utf-8"}}), _h_file_write),
-    _Tool("baota_file_delete", "删除远端文件",
-          _schema(["path"], {"path": {"type": "string", "description": "远端文件绝对路径"}}), _h_file_delete),
+    _Tool("baota_file_delete", "删除远端文件（破坏性不可逆：必须显式传 confirm=true，否则拒绝执行）",
+          _schema(["path"],
+                  {"path": {"type": "string", "description": "远端文件绝对路径"},
+                   "confirm": {"type": "boolean",
+                               "description": "必须为 true 才执行删除；缺失或非 true 一律拒绝"}}), _h_file_delete),
     _Tool("baota_file_upload", "分片上传本地文件到面板目录（每片默认 2MB；文本文件上传前自动做语法与风险校验）",
           _schema(["local_path", "remote_dir"],
                   {"local_path": {"type": "string", "description": "本地文件绝对路径"},

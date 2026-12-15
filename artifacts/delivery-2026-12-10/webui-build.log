@@ -1,0 +1,378 @@
+
+> marguerite-webui@0.2.25 build
+> npm run typecheck && npm run build:artifact
+
+
+> marguerite-webui@0.2.25 typecheck
+> npm run check:architecture && vue-tsc --noEmit
+
+
+> marguerite-webui@0.2.25 check:architecture
+> node scripts/check-architecture.mjs && node scripts/check-chat-security.mjs && node scripts/check-webui-colors.mjs && node scripts/check-webui-motion.mjs && node scripts/check-webui-radius.mjs && node scripts/check-theme-contract.mjs && node scripts/check-theme-differentiation.mjs && node scripts/check-theme-scope.mjs && node scripts/check-cross-surface-tokens.mjs && node scripts/check-i18n.mjs && node scripts/check-channel-catalog-i18n.mjs && node scripts/check-rpc-contract.mjs && node scripts/check-index-injection-contract.mjs && node scripts/check-splash-i18n.mjs && node scripts/check-splash-media.mjs && node scripts/check-status-event-kinds.mjs
+
+Architecture guard passed.
+Chat security guard passed.
+WebUI color guard passed (13 theme(s) contrast-checked).
+WebUI motion guard passed.
+WebUI radius guard passed.
+Theme contract check passed (13 value theme(s) satisfy 29 required roles).
+Theme differentiation check passed (13 themes, 13 distinct signatures).
+
+theme             radius c/card/panel/modal   density       edge    motion   accent-max
+arctic            6/10/14/18                  -1 tight      line    steady   4%
+crt-green         3/6/9/12                    -2 compact    line    snap     5%
+dark              10/14/18/24                 0 standard    line    steady   4%
+ember             0/0/0/0                     +1 roomy      shadow  spring   6%
+ink               2/4/6/8                     +1 roomy      line    glide    3%
+light             8/12/16/20                  -1 tight      line    crisp    4%
+liquid-glass      14/22/24/30                 +2 airy       shadow  soft     4%
+macaron           14/24/28/32                 +2 airy       shadow  soft     4%
+marguerite-night  12/16/22/28                 +1 roomy      shadow  glide    5%
+miami             2/6/10/14                   0 standard    line    crisp    8%
+synthwave         0/0/0/0                     0 standard    shadow  spring   9%
+terminal          0/0/0/0                     -2 compact    line    snap     5%
+vapor             16/20/26/32                 +2 airy       shadow  soft     8%
+Theme scope guard passed.
+Cross-surface accent guard passed.
+[check-i18n] source scan: 8462 literal key(s) referenced, 0 undefined, 3086 en key(s) reached dynamically (informational)
+[check-i18n] hardcoded CJK in <template>: 34 line(s) in 4 file(s), baseline 34 — no growth
+[check-i18n] OK — zh-Hans, ja, fr, de, es at full key parity with en, no English leakage
+[check-channel-catalog-i18n] OK — 8 channel types covered in 6 locales
+[check-rpc-contract] OK — 99 个 supportsMethod 门控方法全部已在 SUPPORTED_METHODS 声明
+[check-rpc-contract] 注：6 个 supportsMethod(非常量标识符) 门控点静态不可判定，未纳入校验：
+  - method   ← src\components\CommandPalette.vue
+  - method   ← src\components\settings\MemoryLayersPanel.vue
+  - method   ← src\components\workbench\RuntimePanel.vue
+  - method   ← src\composables\useProjectWorkspaces.ts
+  - method   ← src\views\ChatView.vue
+  - method   ← src\views\EngineHealthView.vue
+[check-rpc-contract] OK — SUPPORTED_METHODS 606 条声明全部有实现（幽灵声明 0 条）
+[check-rpc-contract] OK — 双实现守卫：14 个在册（基线 46），其中 32 个已消除：artifacts.edit_inline, artifacts.get, artifacts.list, artifacts.open_in_system, artifacts.register, models.gate.check, models.list, models.local.catalog, models.local.deploy, models.local.download, models.local.finetune, models.local.finetune.cancel, models.local.finetune.list, models.local.recommend, models.local.remove, models.local.start, models.local.status, models.local.stop, models.local.system, models.profiles.add, models.profiles.list, models.profiles.remove, models.profiles.set_active, models.profiles.set_copilot, onboarding.catalog, onboarding.ensemble.configure, onboarding.provider.configure, onboarding.router.configure, onboarding.status, providers.status, router.decision, router.selflearning.status
+WebUI index injection contract passed.
+[check-splash-i18n] OK — 6 语言 × 21 key，生成物与 locales 一致（public\splash-i18n.js）
+=== 启动动画素材编解码守卫 ===
+  扫描 2 个视频，H.264 存在=true
+  背景 MV：0 个（music/*.mp4）
+[PASS] 无 HEVC 视频；H.264 保底存在；首选源为 H.264。
+Status kind guard passed: 36 backend kinds == 36 frontend consumers.
+
+> marguerite-webui@0.2.25 build:artifact
+> node scripts/check-splash-i18n.mjs && vite build && node scripts/normalize-dist.mjs && node scripts/check-theme-bundle.mjs && node scripts/check-runtime-bundle.mjs && node scripts/verify-dist.mjs --write
+
+[check-splash-i18n] OK — 6 语言 × 21 key，生成物与 locales 一致（public\splash-i18n.js）
+[33m(!) Your Vite config uses features that are unsupported by `configLoader: 'native'`, which is planned to become the default in a future major version of Vite:
+  - `__dirname` (vite.config.ts:8:35). Use `import.meta.dirname` instead
+Set `VITE_CONFIG_NATIVE_IGNORE_WARNING=true` to suppress this warning.[39m
+[36mvite v8.3.5 [32mbuilding client environment for production...[36m[39m
+transforming...
+<script src="./theme-boot.js"> in "/index.html" can't be bundled without type="module" attribute
+✓ 1936 modules transformed.
+rendering chunks...
+computing gzip size...
+dist/assets/fonts/KaTeX_Size3-Regular-gV2CO0n9.woff2            3.62 kB
+dist/assets/fonts/KaTeX_Size3-Regular-CTq5MqoE.woff             4.42 kB
+dist/assets/fonts/KaTeX_Size4-Regular-Dl5lxZxV.woff2            4.92 kB
+dist/assets/fonts/KaTeX_Size2-Regular-Dy4dx90m.woff2            5.20 kB
+dist/assets/fonts/KaTeX_Size1-Regular-mCD8mA8B.woff2            5.46 kB
+dist/index.html                                                 5.66 kB │ gzip:   1.90 kB
+dist/assets/fonts/KaTeX_Size4-Regular-BF-4gkZK.woff             5.98 kB
+dist/assets/fonts/KaTeX_Size2-Regular-oD1tc_U0.woff             6.18 kB
+dist/assets/fonts/KaTeX_Size1-Regular-C195tn64.woff             6.49 kB
+dist/assets/fonts/KaTeX_Caligraphic-Regular-Di6jR-x-.woff2      6.90 kB
+dist/assets/fonts/KaTeX_Caligraphic-Bold-Dq_IR9rO.woff2         6.91 kB
+dist/assets/fonts/KaTeX_Size3-Regular-DgpXs0kz.ttf              7.58 kB
+dist/assets/fonts/KaTeX_Caligraphic-Regular-CTRA-rTL.woff       7.65 kB
+dist/assets/fonts/KaTeX_Caligraphic-Bold-BEiXGLvX.woff          7.71 kB
+dist/assets/fonts/KaTeX_Script-Regular-D3wIWfF6.woff2           9.64 kB
+dist/assets/fonts/KaTeX_SansSerif-Regular-DDBCnlJ7.woff2       10.34 kB
+dist/assets/fonts/KaTeX_Size4-Regular-DWFBv043.ttf             10.36 kB
+dist/assets/fonts/KaTeX_Script-Regular-D5yQViql.woff           10.58 kB
+dist/assets/fonts/KaTeX_Fraktur-Regular-CTYiF6lA.woff2         11.31 kB
+dist/assets/fonts/KaTeX_Fraktur-Bold-CL6g_b3V.woff2            11.34 kB
+dist/assets/fonts/KaTeX_Size2-Regular-B7gKUWhC.ttf             11.50 kB
+dist/assets/fonts/KaTeX_SansSerif-Italic-C3H0VqGB.woff2        12.02 kB
+dist/assets/fonts/KaTeX_SansSerif-Bold-D1sUS0GD.woff2          12.21 kB
+dist/assets/fonts/KaTeX_Size1-Regular-Dbsnue_I.ttf             12.22 kB
+dist/assets/fonts/KaTeX_SansSerif-Regular-CS6fqUqJ.woff        12.31 kB
+dist/assets/fonts/KaTeX_Caligraphic-Regular-wX97UBjC.ttf       12.34 kB
+dist/assets/fonts/KaTeX_Caligraphic-Bold-ATXxdsX0.ttf          12.36 kB
+dist/assets/fonts/space-grotesk-700-RjhwGPKo.woff2             12.84 kB
+dist/assets/fonts/KaTeX_Fraktur-Regular-Dxdc4cR9.woff          13.20 kB
+dist/assets/fonts/KaTeX_Fraktur-Bold-BsDP51OF.woff             13.29 kB
+dist/assets/fonts/space-grotesk-500-lFbtlQH6.woff2             13.31 kB
+dist/assets/fonts/space-grotesk-400-CJ-V5oYT.woff2             13.38 kB
+dist/assets/fonts/KaTeX_Typewriter-Regular-CO6r4hn1.woff2      13.56 kB
+dist/assets/fonts/KaTeX_SansSerif-Italic-DN2j7dab.woff         14.11 kB
+dist/assets/fonts/KaTeX_SansSerif-Bold-DbIhKOiC.woff           14.40 kB
+dist/assets/fonts/ibm-plex-mono-400-DMJ8VG8y.woff2             14.70 kB
+dist/assets/fonts/ibm-plex-mono-500-DSY6xOcd.woff2             14.88 kB
+dist/assets/fonts/KaTeX_Typewriter-Regular-C0xS9mPB.woff       16.02 kB
+dist/assets/fonts/KaTeX_Math-BoldItalic-CZnvNsCZ.woff2         16.40 kB
+dist/assets/fonts/KaTeX_Math-Italic-t53AETM-.woff2             16.44 kB
+dist/assets/fonts/KaTeX_Script-Regular-C5JkGWo-.ttf            16.64 kB
+dist/assets/fonts/KaTeX_Main-BoldItalic-DxDJ3AOS.woff2         16.78 kB
+dist/assets/fonts/KaTeX_Main-Italic-NWA7e6Wa.woff2             16.98 kB
+dist/assets/fonts/fraunces-400-6IfK1voy.woff2                  17.96 kB
+dist/assets/fonts/fraunces-500-DnGCNyPD.woff2                  18.00 kB
+dist/assets/fonts/fraunces-900-DmBL83SS.woff2                  18.00 kB
+dist/assets/fonts/fraunces-700-CEOla-zY.woff2                  18.21 kB
+dist/assets/fonts/KaTeX_Math-BoldItalic-iY-2wyZ7.woff          18.66 kB
+dist/assets/fonts/KaTeX_Math-Italic-DA0__PXp.woff              18.74 kB
+dist/assets/fonts/KaTeX_Main-BoldItalic-SpSLRI95.woff          19.41 kB
+dist/assets/fonts/KaTeX_SansSerif-Regular-BNo7hRIc.ttf         19.43 kB
+dist/assets/fonts/KaTeX_Fraktur-Regular-CB_wures.ttf           19.57 kB
+dist/assets/fonts/KaTeX_Fraktur-Bold-BdnERNNW.ttf              19.58 kB
+dist/assets/fonts/KaTeX_Main-Italic-BMLOBm91.woff              19.67 kB
+dist/assets/fonts/KaTeX_SansSerif-Italic-YYjJ1zSn.ttf          22.36 kB
+dist/assets/fonts/newsreader-400-BFBkh4jY.woff2                22.48 kB
+dist/assets/fonts/ibm-plex-sans-400-CDDApCn2.woff2             22.58 kB
+dist/assets/fonts/newsreader-500-B66TYsaK.woff2                23.62 kB
+dist/assets/fonts/newsreader-600-30OJ_TG_.woff2                23.87 kB
+dist/assets/fonts/ibm-plex-sans-500-6ng42L7E.woff2             24.18 kB
+dist/assets/fonts/ibm-plex-sans-600-CuJfVYMP.woff2             24.25 kB
+dist/assets/fonts/newsreader-400-italic-CEihAR-f.woff2         24.34 kB
+dist/assets/fonts/KaTeX_SansSerif-Bold-CFMepnvq.ttf            24.50 kB
+dist/assets/fonts/KaTeX_Main-Bold-Cx986IdX.woff2               25.32 kB
+dist/assets/fonts/KaTeX_Main-Regular-B22Nviop.woff2            26.27 kB
+dist/assets/fonts/KaTeX_Typewriter-Regular-D3Ib7_Hf.ttf        27.55 kB
+dist/assets/fonts/KaTeX_AMS-Regular-BQhdFMY1.woff2             28.07 kB
+dist/assets/fonts/KaTeX_Main-Bold-Jm3AIy58.woff                29.91 kB
+dist/assets/fonts/KaTeX_Main-Regular-Dr94JaBh.woff             30.77 kB
+dist/assets/fonts/KaTeX_Math-BoldItalic-B3XSjfu4.ttf           31.19 kB
+dist/assets/fonts/KaTeX_Math-Italic-flOr_0UB.ttf               31.30 kB
+dist/assets/fonts/KaTeX_Main-BoldItalic-DzxPMmG6.ttf           32.96 kB
+dist/assets/fonts/KaTeX_AMS-Regular-DMm9YOAa.woff              33.51 kB
+dist/assets/fonts/KaTeX_Main-Italic-3WenGoN9.ttf               33.58 kB
+dist/assets/fonts/KaTeX_Main-Bold-waoOVXN0.ttf                 51.33 kB
+dist/assets/fonts/KaTeX_Main-Regular-ypZvNtVU.ttf              53.58 kB
+dist/assets/fonts/KaTeX_AMS-Regular-DRggAlZN.ttf               63.63 kB
+dist/assets/Icon-Bc-ml2D8.css                                   0.15 kB │ gzip:   0.13 kB
+dist/assets/MargueriteRidge-D9eJVsmY.css                        0.54 kB │ gzip:   0.28 kB
+dist/assets/fraunces-DIsT42Q2.css                               0.57 kB │ gzip:   0.19 kB
+dist/assets/newsreader-xPjJufAZ.css                             0.60 kB │ gzip:   0.19 kB
+dist/assets/NotFoundView-CTvPmghN.css                           0.75 kB │ gzip:   0.33 kB
+dist/assets/useTurnNotification-DEscVYiL.css                    0.79 kB │ gzip:   0.39 kB
+dist/assets/CacheStrip-vDKDZOR4.css                             0.91 kB │ gzip:   0.38 kB
+dist/assets/SetupCommandBlock-_aPUU6Fb.css                      1.00 kB │ gzip:   0.39 kB
+dist/assets/world-CaWlwQxy.css                                  1.22 kB │ gzip:   0.47 kB
+dist/assets/ChangelogView-CPd03mqK.css                          1.25 kB │ gzip:   0.46 kB
+dist/assets/skin-BBgKzcCd.css                                   1.39 kB │ gzip:   0.62 kB
+dist/assets/skin-DBpkgcL6.css                                   1.43 kB │ gzip:   0.66 kB
+dist/assets/GateReport-CWl3RgCU.css                             1.55 kB │ gzip:   0.46 kB
+dist/assets/skin-DpPyrSuv.css                                   1.80 kB │ gzip:   0.78 kB
+dist/assets/MiniappView-DoL1a606.css                            1.83 kB │ gzip:   0.46 kB
+dist/assets/scrollAnchor-BCA1KxgJ.css                           2.10 kB │ gzip:   0.68 kB
+dist/assets/ArtifactsView-CHLTg5vf.css                          2.31 kB │ gzip:   0.69 kB
+dist/assets/RouteHubShell-CCIE6CEB.css                          2.48 kB │ gzip:   0.77 kB
+dist/assets/RiftStrikeView-CIEj8NdY.css                         2.58 kB │ gzip:   0.83 kB
+dist/assets/WallpaperView-De9fVFIf.css                          2.64 kB │ gzip:   0.82 kB
+dist/assets/TaskWorkspaceView-C5rMp8i0.css                      2.71 kB │ gzip:   0.72 kB
+dist/assets/AdvancedCliSteps-CVe469Nh.css                       2.74 kB │ gzip:   0.78 kB
+dist/assets/KnowledgePagesView-Cko4Em4U.css                     2.77 kB │ gzip:   0.77 kB
+dist/assets/OpsView-CRuakGps.css                                2.83 kB │ gzip:   0.78 kB
+dist/assets/world-mJCZB5vy.css                                  2.84 kB │ gzip:   0.76 kB
+dist/assets/RulesView-31W4YoHr.css                              2.94 kB │ gzip:   0.77 kB
+dist/assets/world-BpYOELvS.css                                  2.98 kB │ gzip:   0.91 kB
+dist/assets/skin-CeS8NIAG.css                                   3.19 kB │ gzip:   1.10 kB
+dist/assets/world-Bvoej2mW.css                                  3.27 kB │ gzip:   0.90 kB
+dist/assets/TaskOverlayView-dLNKAD7A.css                        3.34 kB │ gzip:   0.99 kB
+dist/assets/TerminalView-0VEiapFm.css                           3.38 kB │ gzip:   0.84 kB
+dist/assets/world-Dp7npkI1.css                                  3.42 kB │ gzip:   0.95 kB
+dist/assets/GamesView-BdKnX4Lf.css                              3.53 kB │ gzip:   0.90 kB
+dist/assets/usageCsv-CLUr13no.css                               3.64 kB │ gzip:   0.90 kB
+dist/assets/ConversationFloatView-DXtMP63V.css                  3.94 kB │ gzip:   1.04 kB
+dist/assets/PokerView-hEHw5q4A.css                              3.97 kB │ gzip:   0.88 kB
+dist/assets/EditorPanel-BmlAtK4m.css                            4.23 kB │ gzip:   0.97 kB
+dist/assets/AppControlView-CKrOX2nz.css                         4.35 kB │ gzip:   1.06 kB
+dist/assets/MallowPetView-Bo_fTWVv.css                          4.36 kB │ gzip:   1.16 kB
+dist/assets/DeviceTwinStage-FBh51rsm.css                        4.38 kB │ gzip:   1.09 kB
+dist/assets/BrainView-DG9iDhdo.css                              4.38 kB │ gzip:   0.99 kB
+dist/assets/BrowserCockpitView-DGX3sy9_.css                     4.48 kB │ gzip:   1.02 kB
+dist/assets/BrowserCdpPanel-DBsFVbyw.css                        4.53 kB │ gzip:   1.13 kB
+dist/assets/ComputerUseView-BCdBqk5l.css                        4.73 kB │ gzip:   1.09 kB
+dist/assets/HarnessView-BiqEZmWG.css                            4.76 kB │ gzip:   1.00 kB
+dist/assets/CapabilitiesHubView-BaSOxu04.css                    5.37 kB │ gzip:   1.29 kB
+dist/assets/GraphView-Dyq3yqCO.css                              5.50 kB │ gzip:   1.11 kB
+dist/assets/ContentSearchPanel-C8TJj3Gf.css                     5.51 kB │ gzip:   1.17 kB
+dist/assets/ReviewReportView-DhYO5iTR.css                       5.59 kB │ gzip:   1.03 kB
+dist/assets/TacticsView-CcOAwlJK.css                            5.68 kB │ gzip:   1.14 kB
+dist/assets/EngineHealthView-Cf-oeQx8.css                       5.97 kB │ gzip:   1.19 kB
+dist/assets/EvolveView-DB3u-MLv.css                             5.99 kB │ gzip:   1.18 kB
+dist/assets/SshCollabView-yv_HjIH7.css                          6.30 kB │ gzip:   1.32 kB
+dist/assets/IslandGameView-yGbHiLrp.css                         6.31 kB │ gzip:   1.42 kB
+dist/assets/SupportDiagnosticsMenu-M8iTX4Iy.css                 6.75 kB │ gzip:   1.33 kB
+dist/assets/FleetView-DABERERH.css                              7.00 kB │ gzip:   1.71 kB
+dist/assets/ToolsView-O0Buwqgs.css                              7.58 kB │ gzip:   1.51 kB
+dist/assets/ControlCenterView-HqXUwyZv.css                      7.89 kB │ gzip:   1.57 kB
+dist/assets/WorkspaceEditorView-CWjTFEr1.css                    8.25 kB │ gzip:   1.52 kB
+dist/assets/SplashView-BG_gIXP3.css                             8.30 kB │ gzip:   1.93 kB
+dist/assets/AgentsView-DPQd8eqo.css                             8.36 kB │ gzip:   1.67 kB
+dist/assets/McpView-CR2Oripm.css                                8.91 kB │ gzip:   1.67 kB
+dist/assets/TeamBoardView-BfSSe2Ib.css                          9.09 kB │ gzip:   1.82 kB
+dist/assets/VmConsoleView-Dya7rhL-.css                          9.16 kB │ gzip:   2.02 kB
+dist/assets/ExpertCenterView-Bhlv1yAn.css                       9.29 kB │ gzip:   1.99 kB
+dist/assets/OverviewView-DQkEx01w.css                           9.35 kB │ gzip:   1.94 kB
+dist/assets/LogsView-BIExkd3m.css                               9.63 kB │ gzip:   2.01 kB
+dist/assets/LocalModelsView-BJj73mUL.css                       10.08 kB │ gzip:   1.86 kB
+dist/assets/world-J1mBb6gj.css                                 12.35 kB │ gzip:   2.41 kB
+dist/assets/world-CRBL6y4d.css                                 13.66 kB │ gzip:   2.20 kB
+dist/assets/MarketShell-DeAAJNOD.css                           17.04 kB │ gzip:   2.81 kB
+dist/assets/UsageView-DPET4a-4.css                             17.91 kB │ gzip:   3.57 kB
+dist/assets/world-4fWmgDUw.css                                 19.02 kB │ gzip:   2.99 kB
+dist/assets/RunTrace-BzATkpmm.css                              20.96 kB │ gzip:   3.34 kB
+dist/assets/DesignView-OEv7LYFw.css                            27.43 kB │ gzip:   4.81 kB
+dist/assets/SessionsView-DCR7HcRV.css                          29.21 kB │ gzip:   4.66 kB
+dist/assets/ChannelsView-CliS2ibQ.css                          38.64 kB │ gzip:   6.29 kB
+dist/assets/SkillsView-CXkNlSzO.css                            43.21 kB │ gzip:   6.33 kB
+dist/assets/ModesView-H3aFu2Qn.css                             54.51 kB │ gzip:   8.65 kB
+dist/assets/StudioView-DlnIgVNu.css                           117.67 kB │ gzip:  16.84 kB
+dist/assets/SettingsView-CnppEUpl.css                         168.70 kB │ gzip:  22.54 kB
+dist/assets/ChatView-CRhjIrd9.css                             537.98 kB │ gzip:  71.32 kB
+dist/assets/index-JdOA5Sj8.css                                544.96 kB │ gzip:  82.95 kB
+dist/assets/contextRefs-C3OdRpSe.js                             0.06 kB │ gzip:   0.08 kB
+dist/assets/_plugin-vue_export-helper-BDNMzG2s.js               0.08 kB │ gzip:   0.09 kB
+dist/assets/useDocumentEvent-hW9Z-K00.js                        0.18 kB │ gzip:   0.15 kB
+dist/assets/sandboxProviderCapabilities-BVm6cszF.js             0.19 kB │ gzip:   0.16 kB
+dist/assets/toolPatch-BMYuezQg.js                               0.24 kB │ gzip:   0.17 kB
+dist/assets/useRunTrace-BaPdeqeH.js                             0.26 kB │ gzip:   0.19 kB
+dist/assets/useToolDetailPreference-CeyqQsfh.js                 0.48 kB │ gzip:   0.31 kB
+dist/assets/contentSearch-DFFtck5Z.js                           0.63 kB │ gzip:   0.36 kB
+dist/assets/useToolSources-BEeaFSH6.js                          0.66 kB │ gzip:   0.41 kB
+dist/assets/rolldown-runtime-XKyaHtl9.js                        0.72 kB │ gzip:   0.42 kB
+dist/assets/candidateModels-BbVtUd5I.js                         0.76 kB │ gzip:   0.47 kB
+dist/assets/useCliInvocation-BH93uBYB.js                        0.76 kB │ gzip:   0.46 kB
+dist/assets/sessionBootstrapAdmission-BguF-DU8.js               0.78 kB │ gzip:   0.36 kB
+dist/assets/adapters-CXLRsY6Z.js                                0.89 kB │ gzip:   0.42 kB
+dist/assets/useToasts-CvLA_JUi.js                               0.96 kB │ gzip:   0.51 kB
+dist/assets/SetupCommandBlock-WKhFb-Ld.js                       0.97 kB │ gzip:   0.59 kB
+dist/assets/NotFoundView-DVvpSMU7.js                            1.00 kB │ gzip:   0.55 kB
+dist/assets/GateReport-Djj7f0XG.js                              1.25 kB │ gzip:   0.62 kB
+dist/assets/preload-helper-CRzLMJPS.js                          1.53 kB │ gzip:   0.80 kB
+dist/assets/SkillsChannelsHubView-CRQD0vXT.js                   1.72 kB │ gzip:   0.90 kB
+dist/assets/OverviewHubView-C_3DotZV.js                         1.90 kB │ gzip:   1.00 kB
+dist/assets/RouteHubShell-BJenvnYR.js                           1.93 kB │ gzip:   0.99 kB
+dist/assets/ChangelogView-CG7RiOrc.js                           1.99 kB │ gzip:   0.94 kB
+dist/assets/dist-Ca0hdp2m.js                                    1.99 kB │ gzip:   1.26 kB
+dist/assets/nativeBilling-B16XBPqD.js                           2.17 kB │ gzip:   1.04 kB
+dist/assets/harnessViewModel-BUDBLwPo.js                        3.43 kB │ gzip:   1.37 kB
+dist/assets/AdvancedCliSteps-B-rMuVKl.js                        3.52 kB │ gzip:   1.42 kB
+dist/assets/RiftStrikeView-BO1Yo6nN.js                          3.67 kB │ gzip:   1.62 kB
+dist/assets/model-Bflt-6BM.js                                   3.73 kB │ gzip:   1.43 kB
+dist/assets/useUsageTotals-DkOuEmBP.js                          4.04 kB │ gzip:   1.39 kB
+dist/assets/MiniappView-CMvDAfb8.js                             4.29 kB │ gzip:   1.67 kB
+dist/assets/TaskOverlayView-B8F8FS77.js                         4.34 kB │ gzip:   1.76 kB
+dist/assets/CacheStrip-Dae-uMTy.js                              4.51 kB │ gzip:   1.69 kB
+dist/assets/GamesView-aauIyZwf.js                               4.74 kB │ gzip:   1.81 kB
+dist/assets/overviewDiagnostics-D5y37gVo.js                     5.14 kB │ gzip:   2.22 kB
+dist/assets/useTeamBoard-vbzt-A-J.js                            5.29 kB │ gzip:   2.15 kB
+dist/assets/ArtifactsView-CaskaXBT.js                           5.86 kB │ gzip:   2.34 kB
+dist/assets/WallpaperView-B1dVnzyo.js                           5.88 kB │ gzip:   2.32 kB
+dist/assets/pinia-B8E8Tdq6.js                                   6.08 kB │ gzip:   2.87 kB
+dist/assets/BrainView-sF4dr9R8.js                               6.70 kB │ gzip:   2.35 kB
+dist/assets/SplashView-C2MLD3K2.js                              6.81 kB │ gzip:   3.11 kB
+dist/assets/TaskWorkspaceView-BMSvEJe-.js                       6.92 kB │ gzip:   2.47 kB
+dist/assets/OpsView-DVEeQ0y5.js                                 7.39 kB │ gzip:   2.42 kB
+dist/assets/RulesView-Cl5_29_g.js                               7.49 kB │ gzip:   2.69 kB
+dist/assets/CapabilitiesHubView-BN_jVZqe.js                     7.53 kB │ gzip:   2.41 kB
+dist/assets/ConversationFloatView-DkuLFJRD.js                   7.68 kB │ gzip:   2.84 kB
+dist/assets/ContentSearchPanel-D4g6yNrn.js                      7.74 kB │ gzip:   3.03 kB
+dist/assets/FleetView-j3q5e_cw.js                               8.20 kB │ gzip:   2.91 kB
+dist/assets/BrowserCdpPanel-C1klH89u.js                         8.42 kB │ gzip:   3.04 kB
+dist/assets/PokerView-gm-nVJLI.js                               8.42 kB │ gzip:   2.70 kB
+dist/assets/MallowPetView-sEgRo3jo.js                           8.64 kB │ gzip:   3.23 kB
+dist/assets/GraphView-DuAxlvL2.js                               9.53 kB │ gzip:   3.19 kB
+dist/assets/vm-CBTafqnR.js                                      9.77 kB │ gzip:   3.42 kB
+dist/assets/TerminalView-Cl28ZgjW.js                            9.79 kB │ gzip:   3.64 kB
+dist/assets/useUsageQuery-CkQIALe6.js                          10.73 kB │ gzip:   3.21 kB
+dist/assets/platform-BRVcxLca.js                               10.94 kB │ gzip:   3.19 kB
+dist/assets/SupportDiagnosticsMenu-BC8zBEg3.js                 11.09 kB │ gzip:   3.92 kB
+dist/assets/BrowserCockpitView-DdbEMOPf.js                     11.11 kB │ gzip:   3.80 kB
+dist/assets/usageCsv-BUU5zhy9.js                               11.17 kB │ gzip:   3.59 kB
+dist/assets/AppControlView-DSUrcb1S.js                         11.32 kB │ gzip:   3.39 kB
+dist/assets/dist-YM4KP0YF.js                                   11.56 kB │ gzip:   5.17 kB
+dist/assets/useTurnNotification-CkabAC30.js                    11.83 kB │ gzip:   4.27 kB
+dist/assets/useSkillsCatalog-Btl8BXhD.js                       12.02 kB │ gzip:   3.88 kB
+dist/assets/es-YYQGP5MR.js                                     12.44 kB │ gzip:   4.96 kB
+dist/assets/TeamBoardView-CmeO3wwG.js                          13.26 kB │ gzip:   4.36 kB
+dist/assets/EvolveView-DuDRw2gp.js                             13.97 kB │ gzip:   3.99 kB
+dist/assets/MarketShell-D90-GYQd.js                            14.59 kB │ gzip:   5.07 kB
+dist/assets/ReviewReportView-BSbDdFph.js                       14.71 kB │ gzip:   4.46 kB
+dist/assets/ToolsView-C0FBfHtB.js                              15.25 kB │ gzip:   4.64 kB
+dist/assets/LogsView-BXmcmarH.js                               15.53 kB │ gzip:   5.78 kB
+dist/assets/SshCollabView-l1CBGKZP.js                          15.63 kB │ gzip:   5.09 kB
+dist/assets/TacticsView-CgfqrMC1.js                            15.96 kB │ gzip:   4.17 kB
+dist/assets/ControlCenterView-Df9ANuH4.js                      16.05 kB │ gzip:   4.84 kB
+dist/assets/KnowledgePagesView-otXUa9h_.js                     16.77 kB │ gzip:   5.23 kB
+dist/assets/ComputerUseView-Boa19EkU.js                        17.43 kB │ gzip:   5.14 kB
+dist/assets/VmConsoleView-BN0g4syQ.js                          17.44 kB │ gzip:   5.18 kB
+dist/assets/rpc-964wqUH6.js                                    17.88 kB │ gzip:   6.07 kB
+dist/assets/MargueriteRidge-CriaLg9n.js                        17.94 kB │ gzip:   7.12 kB
+dist/assets/HarnessView-BUspEVCL.js                            18.98 kB │ gzip:   5.16 kB
+dist/assets/OverviewView-DoWSxdIA.js                           19.62 kB │ gzip:   6.66 kB
+dist/assets/AgentsView-B6-9ptRI.js                             19.93 kB │ gzip:   6.13 kB
+dist/assets/Icon-CUSzDFMx.js                                   21.74 kB │ gzip:   5.50 kB
+dist/assets/WorkspaceEditorView-CXQ6Rtgg.js                    22.09 kB │ gzip:   6.66 kB
+dist/assets/LocalModelsView-C0bKoPhr.js                        24.75 kB │ gzip:   7.67 kB
+dist/assets/dist-B4ShIQLA.js                                   26.85 kB │ gzip:  12.78 kB
+dist/assets/dist-DmbbuuP3.js                                   26.89 kB │ gzip:   8.80 kB
+dist/assets/dist-Blq0PcGu.js                                   28.37 kB │ gzip:  11.53 kB
+dist/assets/DeviceTwinStage-uKlE8Mja.js                        35.29 kB │ gzip:  12.10 kB
+dist/assets/ExpertCenterView-BlShPNRs.js                       38.66 kB │ gzip:  17.48 kB
+dist/assets/RunTrace-eh6q_Xyw.js                               41.94 kB │ gzip:  12.80 kB
+dist/assets/dist-B9kz52XV.js                                   44.58 kB │ gzip:  19.34 kB
+dist/assets/dist-Crkij96i.js                                   44.59 kB │ gzip:  15.35 kB
+dist/assets/UsageView-DCC95mKJ.js                              50.31 kB │ gzip:  13.94 kB
+dist/assets/McpView-r6TP1rHz.js                                53.93 kB │ gzip:  13.35 kB
+dist/assets/vue-i18n-B32ezf7X.js                               54.46 kB │ gzip:  19.06 kB
+dist/assets/EngineHealthView-DUceeThb.js                       54.62 kB │ gzip:  14.33 kB
+dist/assets/SessionsView-D3xzvn08.js                           60.90 kB │ gzip:  19.22 kB
+dist/assets/runtime-core.esm-bundler-D876phFR.js               70.00 kB │ gzip:  27.39 kB
+dist/assets/SkillsView-TrLVEEkS.js                             71.73 kB │ gzip:  18.96 kB
+dist/assets/EditorPanel-s19aTAcp.js                            72.09 kB │ gzip:  23.85 kB
+dist/assets/dist-DVP0deQB.js                                   83.68 kB │ gzip:  30.65 kB
+dist/assets/dist-HKnK20sG.js                                   84.67 kB │ gzip:  33.76 kB
+dist/assets/ChannelsView-Dgeo_vzN.js                           93.79 kB │ gzip:  25.53 kB
+dist/assets/DesignView-Dh75ncmA.js                             97.41 kB │ gzip:  31.83 kB
+dist/assets/IslandGameView-sk0WfJlK.js                         99.42 kB │ gzip:  33.19 kB
+dist/assets/ModesView-B5ZO1kjA.js                             143.08 kB │ gzip:  46.12 kB
+dist/assets/dist-BrqHpxLL.js                                  286.83 kB │ gzip:  93.38 kB
+dist/assets/StudioView-Bv-bj6uW.js                            290.72 kB │ gzip:  87.66 kB
+dist/assets/scrollAnchor-wZp5eYwE.js                          420.65 kB │ gzip: 133.23 kB
+dist/assets/zh-Hans-CyBdRMYI.js                               520.73 kB │ gzip: 200.47 kB
+dist/assets/i18n-Cql8oc-n.js                                  538.46 kB │ gzip: 183.24 kB
+dist/assets/SettingsView-slOFF6Qd.js                          560.09 kB │ gzip: 136.24 kB
+dist/assets/es-BnBY0ytF.js                                    610.65 kB │ gzip: 203.66 kB
+dist/assets/de-DjBJC7jf.js                                    610.77 kB │ gzip: 207.23 kB
+dist/assets/fr-Bpld15CP.js                                    628.84 kB │ gzip: 207.61 kB
+dist/assets/ja-C46cqz1c.js                                    695.04 kB │ gzip: 217.69 kB
+dist/assets/ChatView-D9r3AaBF.js                            1,188.12 kB │ gzip: 345.01 kB
+dist/assets/index-CywDbPeJ.js                               1,856.99 kB │ gzip: 525.21 kB
+
+[33m[33m[INEFFECTIVE_DYNAMIC_IMPORT] [0msrc/views/IslandView.vue is dynamically imported by src/router/sharedRoutes.ts but also statically imported by src/components/workbench/IslandPanel.vue?vue&type=script&setup=true&lang.ts, dynamic import will not move module into another chunk.
+[39m
+[33m[plugin builtin:vite-reporter] 
+(!) Some chunks are larger than 500 kB after minification. Consider:
+- Using dynamic import() to code-split the application
+- Use build.rolldownOptions.output.codeSplitting to improve chunking: https://rolldown.rs/reference/OutputOptions.codeSplitting
+- Adjust chunk size limit for this warning via build.chunkSizeWarningLimit.[39m
+[33m[33m[INEFFECTIVE_DYNAMIC_IMPORT] [0msrc/views/PluginsView.vue is dynamically imported by src/router/sharedRoutes.ts but also statically imported by src/components/workbench/ViewPanel.vue?vue&type=script&setup=true&lang.ts, dynamic import will not move module into another chunk.
+[39m
+[33m[33m[INEFFECTIVE_DYNAMIC_IMPORT] [0msrc/views/CronView.vue is dynamically imported by src/router/sharedRoutes.ts but also statically imported by src/components/shell/CompanionPanel.vue?vue&type=script&setup=true&lang.ts, dynamic import will not move module into another chunk.
+[39m
+[33m[33m[INEFFECTIVE_DYNAMIC_IMPORT] [0msrc/views/MemoryView.vue is dynamically imported by src/router/sharedRoutes.ts but also statically imported by src/components/shell/CompanionPanel.vue?vue&type=script&setup=true&lang.ts, dynamic import will not move module into another chunk.
+[39m
+[33m[33m[INEFFECTIVE_DYNAMIC_IMPORT] [0msrc/composables/chat/contextRefs.ts is dynamically imported by src/composables/chat/referenceCatalog.ts but also statically imported by src/components/chat/ChatComposer.vue?vue&type=script&setup=true&lang.ts, src/composables/chat/useChatSend.ts, src/composables/chat/useSessionRefComposer.ts, src/views/ChatView.vue?vue&type=script&setup=true&lang.ts, dynamic import will not move module into another chunk.
+[39m
+[32m✓ built in 7.64s[39m
+[33m[33m[PLUGIN_TIMINGS] [0mJavaScript callbacks ran for 6.9s of this 7.6s build (90%).
+The slowest callbacks, timed inside each callback (the wait before a callback starts is excluded, the time it awaits is included):
+  - plugin vite:prepare-out-dir renderStart (45%, 3.4s, 1 call)
+Additional callback time came from the callbacks below and from callbacks under 1s.
+2 callbacks are listed without a time. Their calls overlapped, so the time inside one call includes work from other calls. To find their cost, profile the build with `node --cpu-prof`:
+  - plugin vite:css transform (428 calls)
+  - plugin vite:vue transform (1216 calls)
+See https://rolldown.rs/reference/InputOptions.checks#bundlertimings for more details.
+[39m
+Theme bundle guard passed — 4 skin(s) + 8 world(s) fully lazy (0 bytes in the entry). skins: editor-mint, out-of-register, studio-amber, task-ink; worlds: ember, liquid-glass, macaron, marguerite-night, miami, synthwave, terminal, vapor.
+Runtime bundle guard passed (1 contract(s), 118 JavaScript file(s)).
+Web UI artifact verified: 488 files in D:\Downloads\Marguerite\webui\dist

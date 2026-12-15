@@ -213,7 +213,8 @@
       headers['x-csrf-token'] = state.csrf;
     }
 
-    var response = await fetch(API + path, {
+    var requestUrl = path.indexOf('/api/') === 0 ? path : API + path;
+    var response = await fetch(requestUrl, {
       method: method,
       credentials: 'same-origin',
       headers: headers,
@@ -317,8 +318,10 @@
     if (links) links.hidden = false;
     var logout = $('logout');
     if (logout) logout.hidden = false;
+    // 只有 /auth/me 对 ADMIN_EMAIL 匹配账户返回 admin_entry 时才显示；
+    // 普通账户的 DOM 里该节点保持 hidden，前台不存在公开后台入口。
     var adminEntry = $('admin-entry');
-    if (adminEntry) adminEntry.hidden = false;
+    if (adminEntry) adminEntry.hidden = !(state.me && state.me.admin_entry);
     document.title = '账户概览 · Marguerite';
   }
   function resetState() {
@@ -355,9 +358,150 @@
     showAccount();
     await refreshOverview({ silent: true });
     void loadEcoAccount();
+    void loadSupportTickets();
+    void loadMcpKeys();
     if (!state.started) {
       state.started = true;
       window.scrollTo(0, 0);
+    }
+  }
+
+  var mcpApplication = null;
+  var mcpLatestSecret = '';
+
+  function showMcpSecret(plaintext) {
+    mcpLatestSecret = String(plaintext || '');
+    var panel = $('mcp-secret-panel');
+    var note = $('mcp-secret-note');
+    var value = $('mcp-secret-value');
+    if (!panel || !note || !value) return;
+    if (!mcpLatestSecret) {
+      panel.hidden = true;
+      note.hidden = true;
+      value.textContent = '';
+      return;
+    }
+    value.textContent = mcpLatestSecret;
+    panel.hidden = false;
+    note.hidden = false;
+  }
+
+  async function copyMcpSecret() {
+    if (!mcpLatestSecret) return;
+    try {
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        await navigator.clipboard.writeText(mcpLatestSecret);
+      } else {
+        var node = $('mcp-secret-value');
+        var range = document.createRange();
+        range.selectNodeContents(node);
+        var selection = window.getSelection();
+        selection.removeAllRanges();
+        selection.addRange(range);
+        document.execCommand('copy');
+      }
+      toast('Key 已复制，请立即保存');
+    } catch (error) {
+      setText('mcp-message', '自动复制失败，请手动选择 Key 文本复制。');
+    }
+  }
+
+  async function issueMcpApplicationKey(button) {
+    if (!mcpApplication || !mcpApplication.id) return;
+    button.disabled = true;
+    try {
+      var result = await api('/api/mcp/v1/applications/' + encodeURIComponent(mcpApplication.id) + '/keys', {
+        method: 'POST', csrf: true, json: {}
+      });
+      if (!result.key) throw new Error('服务端未返回一次性 Key');
+      showMcpSecret(result.key);
+      setText('mcp-message', '新 Key 已签发；旧 Key 不受影响。请立即保存，邮件领取链接会自动发送。');
+      toast('新 Key 已签发');
+      await loadMcpKeys({ preserveSecret: true });
+    } catch (error) {
+      setText('mcp-message', '签发失败：' + error.message);
+      button.disabled = false;
+    }
+  }
+
+  async function loadMcpKeys(options) {
+    var opts = options || {};
+    var list = $('mcp-key-list');
+    if (!list) return;
+    if (!opts.preserveSecret) showMcpSecret('');
+    try {
+      var results = await Promise.all([
+        api('/api/mcp/v1/keys'),
+        api('/api/mcp/v1/applications/me').catch(function (error) {
+          if (error.status === 404) return { application: null };
+          throw error;
+        })
+      ]);
+      var result = results[0];
+      mcpApplication = results[1] && results[1].application ? results[1].application : null;
+      var keys = Array.isArray(result.keys) ? result.keys : [];
+      var app = mcpApplication;
+      var appLabel = !app ? '未申请' : app.status === 'approved' ? '已批准' : app.status === 'pending' ? '人工审核中' : '已拒绝';
+      setText('mcp-app-state', appLabel + (keys.length ? ' · ' + keys.length + ' 个 Key' : ''));
+      if (!app) {
+        setText('mcp-application', '尚未提交开发者申请。请先在申请页确认研究用途与模拟盘边界。');
+      } else if (app.status === 'pending') {
+        setText('mcp-application', '申请正在人工审核，批准并授予权限后会发送邮件；请等待审核结果。');
+      } else if (app.status === 'rejected') {
+        setText('mcp-application', '申请未通过：' + (app.review_reason || '请联系管理员了解原因。'));
+      } else {
+        setText('mcp-application', '申请已批准' + (app.review_reason ? ' · 审核说明：' + app.review_reason : '') + '。额外 scope 由管理员授权；重新签发只继承原权限。');
+      }
+      if (!keys.length) {
+        list.innerHTML = '<p class="empty">还没有可用 Key。'
+          + (app && app.status === 'approved' ? '可在下方重新签发；吊销/暂停状态以服务端审核为准。' : '提交用途并通过审核后即可创建。')
+          + '</p>';
+      } else {
+        list.innerHTML = keys.map(function (key) {
+          var status = key.status || (key.revoked_at_ms ? 'revoked' : 'active');
+          var label = status === 'active' ? '有效' : status === 'suspended' ? '已暂停' : '已吊销';
+          var scopes = Array.isArray(key.scopes) ? key.scopes.join(' · ') : '';
+          return '<div class="session-row" data-mcp-key="' + esc(key.id) + '">'
+            + '<div><b>' + esc(key.prefix || key.id) + '</b><p class="field-note">'
+            + esc(label + ' · ' + scopes + ' · RPM ' + fmtInt(key.rpm))
+            + (key.last_used_at_ms ? ' · 最近使用 ' + esc(dt(key.last_used_at_ms)) : ' · 尚未使用')
+            + '</p></div>'
+            + (status === 'active' ? '<button type="button" class="btn btn--ghost" data-mcp-revoke="' + esc(key.id) + '">吊销</button>' : '')
+            + '</div>';
+        }).join('');
+        list.querySelectorAll('[data-mcp-revoke]').forEach(function (button) {
+          button.addEventListener('click', async function () {
+            if (!confirm('吊销后使用该 Key 的 MCP 客户端会立即失效，确定继续？')) return;
+            button.disabled = true;
+            try {
+              await api('/api/mcp/v1/keys/' + encodeURIComponent(button.dataset.mcpRevoke) + '/revoke', {
+                method: 'POST', csrf: true, json: { reason: '用户在账户中心吊销' }
+              });
+              toast('Key 已吊销');
+              await loadMcpKeys();
+            } catch (error) {
+              setText('mcp-message', '吊销失败：' + error.message);
+              button.disabled = false;
+            }
+          });
+        });
+      }
+      var actions = document.querySelector('#developer .actions');
+      var reissue = $('mcp-reissue-key');
+      if (reissue) reissue.remove();
+      if (app && app.status === 'approved' && actions) {
+        reissue = document.createElement('button');
+        reissue.id = 'mcp-reissue-key';
+        reissue.type = 'button';
+        reissue.className = 'btn btn--ghost';
+        reissue.textContent = keys.some(function (key) { return key.status === 'active'; }) ? '新增 Key' : '重新签发 Key';
+        reissue.addEventListener('click', function () { void issueMcpApplicationKey(reissue); });
+        actions.insertBefore(reissue, $('mcp-refresh-keys'));
+      }
+    } catch (error) {
+      setText('mcp-app-state', '不可用');
+      setText('mcp-application', '申请状态读取失败');
+      list.innerHTML = '<p class="empty">MCP Key 读取失败：' + esc(error.message) + '</p>';
     }
   }
 
@@ -404,6 +548,174 @@
     }
   }
 
+  // 工单：付款页判"小票已用过 / 小票存疑"时用户在那边开的单，回复也在这里看。
+  // 走同域的收款核验服务（/receipt/api/tickets），会话 Cookie 一起带过去，服务端认人。
+  var TICKET_TOPIC = {
+    receipt_used: '小票已用过',
+    receipt_suspect: '小票存疑',
+    not_credited: '没到账',
+    other: '其他'
+  };
+  var TICKET_STATUS = {
+    OPEN: ['待受理', 'open'],
+    REVIEWING: ['处理中', ''],
+    RESOLVED: ['已解决', 'done'],
+    CLOSED: ['已关闭', '']
+  };
+
+  function ticketTime(ts) {
+    try {
+      return new Date(ts * 1000).toLocaleString('zh-CN', { hour12: false });
+    } catch (_) { return ''; }
+  }
+
+  function renderTicket(t) {
+    var st = TICKET_STATUS[t.status] || [t.status, ''];
+    var head = '<div class="eco-ticket__head"><div>'
+      + '<span class="eco-ticket__id">' + escHtml(t.id) + '</span> '
+      + '<span class="chip chip--' + (st[1] || 'plain') + '">' + escHtml(st[0]) + '</span> '
+      + '<span class="chip">' + escHtml(TICKET_TOPIC[t.topic] || t.topic) + '</span>'
+      + '</div><span class="eco-ticket__meta">' + escHtml(ticketTime(t.created_at)) + '</span></div>';
+    var meta = '';
+    if (t.order_id) meta += '订单 ' + escHtml(t.order_id);
+    if (t.contact) meta += (meta ? ' · ' : '') + '联系方式 ' + escHtml(t.contact);
+    var body = t.body ? '<div class="eco-ticket__body">' + escHtml(t.body) + '</div>' : '';
+    var msgs = (t.messages || []).map(function (m) {
+      return '<div class="eco-ticket__msg' + (m.author === 'admin' ? ' is-admin' : '') + '">'
+        + '<small>' + (m.author === 'admin' ? '运营' : '我') + ' · ' + escHtml(ticketTime(m.created_at)) + '</small>'
+        + escHtml(m.body) + '</div>';
+    }).join('');
+    var canReply = t.status === 'OPEN' || t.status === 'REVIEWING';
+    var reply = canReply
+      ? '<div class="eco-ticket__reply"><input placeholder="补充一句说明（运营能看到）" data-ticket-reply="'
+        + escHtml(t.id) + '"><button class="btn btn--quiet" type="button" data-ticket-send="'
+        + escHtml(t.id) + '">发送</button></div>'
+      : '';
+    return '<article class="eco-ticket" data-status="' + escHtml(t.status) + '">'
+      + head
+      + (meta ? '<div class="eco-ticket__meta">' + meta + '</div>' : '')
+      + body
+      + (msgs ? '<div class="eco-ticket__msgs">' + msgs + '</div>' : '')
+      + reply
+      + '</article>';
+  }
+
+  function paintTickets(items) {
+    var host = document.getElementById('eco-ticket-list');
+    if (!host) return;
+    if (!items.length) {
+      host.innerHTML = '<p class="empty">还没有工单。在付款页被判「小票已用过」或「小票存疑」时，点「有疑虑，申请人工核查」就会自动建单。</p>';
+      return;
+    }
+    host.innerHTML = items.map(renderTicket).join('');
+    Array.prototype.forEach.call(host.querySelectorAll('[data-ticket-send]'), function (btn) {
+      btn.addEventListener('click', function () {
+        var id = btn.getAttribute('data-ticket-send');
+        var input = host.querySelector('[data-ticket-reply="' + id + '"]');
+        var text = input ? input.value.trim() : '';
+        if (!text) { input.placeholder = '写一句再发送'; return; }
+        btn.disabled = true;
+        fetch('/receipt/api/tickets/' + encodeURIComponent(id) + '/messages', {
+          method: 'POST',
+          credentials: 'same-origin',
+          headers: { 'content-type': 'application/json', accept: 'application/json' },
+          body: JSON.stringify({ body: text })
+        }).then(function (r) {
+          if (!r.ok) throw new Error('HTTP ' + r.status);
+          return r.json();
+        }).then(function () {
+          setText('eco-ticket-message', '已补充，运营能看到。');
+          return loadSupportTickets();
+        }).catch(function (error) {
+          setText('eco-ticket-message', '补充失败：' + error.message);
+          btn.disabled = false;
+        });
+      });
+    });
+  }
+
+  function localTicketIds() {
+    try {
+      var a = JSON.parse(localStorage.getItem('rv_ticket_ids') || '[]');
+      return Array.isArray(a) ? a.filter(function (v) { return typeof v === 'string' && v; }) : [];
+    } catch (e) { return []; }
+  }
+
+  async function fetchTicketById(id) {
+    try {
+      var res = await fetch('/receipt/api/tickets/' + encodeURIComponent(id), {
+        credentials: 'same-origin', headers: { accept: 'application/json' }
+      });
+      if (!res.ok) return null;
+      var data = await res.json();
+      return (data && data.ticket) || null;
+    } catch (e) { return null; }
+  }
+
+  async function loadSupportTickets() {
+    var section = document.getElementById('tickets');
+    var host = document.getElementById('eco-ticket-list');
+    if (!section || !host) return;
+    var items = [];
+    var seen = {};
+    function push(t) {
+      if (!t || !t.id || seen[t.id]) return;
+      seen[t.id] = 1;
+      items.push(t);
+    }
+    try {
+      var res = await fetch('/receipt/api/tickets/mine?limit=30', {
+        credentials: 'same-origin',
+        headers: { accept: 'application/json' }
+      });
+      if (res.ok) {
+        var data = await res.json();
+        ((data && data.items) || []).forEach(push);
+      }
+    } catch (error) { /* 未登录或服务不可用时退回到本机工单号 */ }
+    var ids = localTicketIds();
+    if (ids.length) {
+      var fetched = await Promise.all(ids.slice(0, 20).map(fetchTicketById));
+      fetched.forEach(push);
+    }
+    items.sort(function (a, b) { return (b.created_at || 0) - (a.created_at || 0); });
+    if (!items.length && !ids.length) {
+      // 既没有登录会话、本机也没提交过工单：保持隐藏，不占版面
+      section.hidden = true;
+      return;
+    }
+    paintTickets(items);
+    section.hidden = false;
+  }
+
+  async function submitTicketLookup(event) {
+    event.preventDefault();
+    var code = (document.getElementById('eco-ticket-code') || {}).value || '';
+    code = code.trim().toUpperCase();
+    if (!code) { setText('eco-ticket-message', '先填工单号'); return; }
+    try {
+      var res = await fetch('/receipt/api/tickets/' + encodeURIComponent(code), {
+        credentials: 'same-origin',
+        headers: { accept: 'application/json' }
+      });
+      var data = await res.json();
+      if (!res.ok) throw new Error(data.error || ('HTTP ' + res.status));
+      paintTickets([{
+        id: data.ticket.id,
+        status: data.ticket.status,
+        topic: data.ticket.topic,
+        order_id: data.ticket.order_id,
+        contact: data.ticket.contact,
+        body: data.ticket.body,
+        created_at: data.ticket.created_at,
+        messages: data.messages || []
+      }]);
+      setText('eco-ticket-message', '已找到 ' + data.ticket.id);
+    } catch (error) {
+      setText('eco-ticket-message', '查不到这张工单：' + error.message);
+    }
+  }
+
   async function submitEcoTopup(event) {
     event.preventDefault();
     var button = $('eco-topup-submit');
@@ -411,8 +723,34 @@
     var method = $('eco-topup-method');
     var message = $('eco-topup-message');
     if (!state.ecoWallet) { setText('eco-topup-message', '钱包尚未读取，请稍后重试。'); return; }
-    if (method && method.value !== 'balance') {
-      setText('eco-topup-message', '第三方直付通道尚未配置；当前不会创建订单，也不会显示虚假成功。');
+    var mins = Number((state.ecoWallet.rates || {}).exchange_min_credits_cents || 100);
+    if (method && method.value === 'receipt') {
+      // 与套餐页同一个付款组件、同一套核验链路：这里只是把金额和备注换成积分购买。
+      var wantCents = Math.round(Number(amountInput && amountInput.value || 0) * 100);
+      if (!wantCents || wantCents < mins) { setText('eco-topup-message', '购买金额不能低于 ¥' + (mins / 100).toFixed(2)); return; }
+      if (!window.ReceiptPay) { setText('eco-topup-message', '付款组件未加载，请刷新页面重试。'); return; }
+      message.textContent = '正在创建收款单…';
+      try {
+        await window.ReceiptPay.open({
+          amountCents: wantCents,
+          label: '积分购买',
+          // 备注要能对上账：组织 + 金额（分）。没有组织就不建单，否则运营不知道给谁入账。
+          note: 'marguerite credits ' + (state.orgId || 'no-org') + ' ' + wantCents,
+          onApproved: function () { message.textContent = '已到账：运营放行后积分写入账本，稍后刷新可见。'; refreshOverview({ silent: true }).catch(function () {}); }
+        });
+        message.textContent = '收款单已创建：扫码付款后在小票页上传「小票单详情」，核验通过由运营放行入账。';
+      } catch (error) {
+        message.textContent = '创建收款单失败：' + (error.message || '未知错误');
+      }
+      return;
+    }
+    if (method && method.value === 'third_party') {
+      setText('eco-topup-message', '第三方直付要商户号，还在审批，这条通道不会创建订单。现在请把支付方式换成「微信扫码 · 收款小票核验」，那条是真能付的。');
+      return;
+    }
+    if (method && method.value !== 'balance' && method.value !== 'receipt') {
+      // 理论上到不了这里；真到了也不能装作成功，直说当前选项不可用。
+      setText('eco-topup-message', '当前支付方式不可用，请重新选择（账户余额 或 微信扫码 · 收款小票核验）。');
       return;
     }
     var cents = Math.round(Number(amountInput && amountInput.value || 0) * 100);
@@ -1052,8 +1390,12 @@
       emailNode.title = email;
     }
     setText('identity-status', STATUS_LABELS[person.status] || person.status || '—');
-    setText('identity-org', org ? shortId(org.org_id) : '未加入组织');
+    setText('identity-org', org ? (org.name || shortId(org.org_id)) : '未加入空间');
     setText('identity-tier', org && org.tier ? (org.tier.name || org.tier.id || '—') : '—');
+    setText('sidebar-name', person.display_name || email || '我的账户');
+    setText('sidebar-plan', org && org.tier ? (org.tier.name || org.tier.id || '暂无套餐') : '暂无套餐');
+    var avatar = $('sidebar-avatar');
+    if (avatar) avatar.textContent = String(person.display_name || email || 'M').trim().charAt(0).toUpperCase();
 
     var wrap = $('org-picker-wrap');
     var picker = $('org-picker');
@@ -1071,6 +1413,31 @@
 
     var identityOrg = $('identity-org');
     if (identityOrg && org) identityOrg.title = org.org_id;
+
+    // 侧栏当前分区：滚动时只更新一个 active，不改变滚动位置或数据请求。
+    if (!window.__accountNavSpy) {
+      var links = Array.prototype.slice.call(document.querySelectorAll('[data-account-nav]'));
+      var targets = links.map(function (link) {
+        return document.getElementById(link.getAttribute('data-account-nav'));
+      }).filter(Boolean);
+      var syncActive = function () {
+        var marker = window.scrollY + 140;
+        var current = targets[0] ? targets[0].id : '';
+        targets.forEach(function (node) {
+          var top = node.getBoundingClientRect().top + window.scrollY;
+          if (top <= marker) current = node.id;
+        });
+        links.forEach(function (link) {
+          var active = link.getAttribute('data-account-nav') === current;
+          link.classList.toggle('is-active', active);
+          if (active) link.setAttribute('aria-current', 'true');
+          else link.removeAttribute('aria-current');
+        });
+      };
+      window.addEventListener('scroll', syncActive, { passive: true });
+      window.__accountNavSpy = true;
+      syncActive();
+    }
   }
 
   function renderKpis() {
@@ -1219,9 +1586,31 @@
     }).join('');
   }
 
+  function renderGrants() {
+    var box = $('grant-list');
+    if (!box) return;
+    var org = currentOrg();
+    var grants = org && Array.isArray(org.grants) ? org.grants : null;
+    if (grants === null) {
+      box.innerHTML = '<span class="chip muted">赠送记录暂不可用</span>';
+      return;
+    }
+    if (!grants.length) {
+      box.innerHTML = '<span class="chip muted">当前没有有效的试用或管理员赠送</span>';
+      return;
+    }
+    box.innerHTML = grants.map(function (grant) {
+      var source = grant.granted_by === 'system:register' ? '注册赠送' : '管理员赠送';
+      var days = grant.days === null || grant.days === undefined ? '—' : fmtInt(grant.days) + ' 天';
+      return '<div class="reward-item"><b>' + esc(source + ' · ' + (grant.plan_code || '—')) + '</b>'
+        + '<span>' + esc(days) + ' · 到期 ' + esc(dt(grant.ends_at_ms)) + '</span></div>';
+    }).join('');
+  }
+
   function renderTier() {
     var org = currentOrg();
     var tier = org && org.tier ? org.tier : {};
+    renderGrants();
     setText('tier-name', tier.name || tier.id || '—');
     setText('tier-plan', tier.plan_code || tier.id ? 'PLAN / ' + (tier.plan_code || tier.id) : '—');
     var badge = $('tier-source');
@@ -1365,8 +1754,8 @@
     setText('session-count', sessions.length + ' 台');
     if (!sessions.length) {
       list.innerHTML = '<p class="empty">没有可用的登录设备</p>';
-      var emptyToggle = $('session-toggle');
-      if (emptyToggle) emptyToggle.hidden = true;
+      var emptyRow = $('session-toggle-row');
+      if (emptyRow) emptyRow.hidden = true;
       return;
     }
     var currentId = state.me && state.me.session_id ? state.me.session_id : '';
@@ -1377,11 +1766,12 @@
     });
     var limit = 4;
     var visible = state.showAllSessions ? sorted : sorted.slice(0, limit);
+    var row = $('session-toggle-row');
     var toggle = $('session-toggle');
-    if (toggle) {
-      toggle.hidden = sorted.length <= limit;
-      toggle.textContent = state.showAllSessions ? '收起设备列表' : '查看其余 ' + (sorted.length - limit) + ' 台设备';
-    }
+    var toggleLabel = $('session-toggle-label');
+    if (row) row.hidden = sorted.length <= limit;
+    if (toggleLabel) toggleLabel.textContent = '显示全部设备（共 ' + sorted.length + ' 台）';
+    if (toggle) toggle.setAttribute('aria-checked', state.showAllSessions ? 'true' : 'false');
     list.innerHTML = visible.map(function (session) {
       var current = session.id === currentId;
       return '<div class="session-row">'
@@ -1444,19 +1834,18 @@
         return;
       }
       var delivery = (result && result.delivery) || {};
+      var sandbox = delivery.mode === 'sandbox' || Boolean(delivery.debug_url);
       if (note) {
         note.hidden = false;
-        if (delivery.debug_url) {
-          var token = '';
-          try { token = new URL(delivery.debug_url, window.location.origin).searchParams.get('token') || ''; } catch (_) {}
-          note.innerHTML = token
-            ? '沙箱模式未真实发信；<a href="?verify=' + encodeURIComponent(token) + '">打开一次性验证链接</a>。验证后页面会自动刷新。'
-            : '沙箱模式未真实发信，请让管理员查看后端返回的调试链接。';
+        if (sandbox) {
+          // 沙箱调试链接里带一次性令牌：渲染到页面会进浏览器历史、截图与转发，
+          // 等于把验证/重置令牌公开。只提示未真实发信，不给链接。
+          note.textContent = '邮件发送未启用（沙箱模式），请联系管理员完成邮箱验证。';
         } else {
           note.textContent = '验证邮件已发送到 ' + (user().email || '账户邮箱') + '，请查收。';
         }
       }
-      toast('验证邮件已发送');
+      toast(sandbox ? '邮件发送未启用（沙箱模式）' : '验证邮件已发送');
     } catch (error) {
       if (note) {
         note.hidden = false;
@@ -1589,15 +1978,37 @@
     } catch (_) { return ''; }
   }
 
+  function syncRegisterKind() {
+    var form = $('register-form');
+    if (!form) return;
+    var selected = form.querySelector('input[name="kind"]:checked');
+    var organization = !!selected && selected.value === 'organization';
+    var orgField = $('register-org-field');
+    if (orgField) {
+      orgField.hidden = !organization;
+      var input = orgField.querySelector('input');
+      if (input) {
+        input.required = organization;
+        // 个人账户不得出现组织输入框：不只是隐藏，而是整段移出表单提交。
+        // disabled 的控件不会进 FormData，值同时清空，切回组织类型时不会带出残留。
+        input.disabled = !organization;
+        if (!organization) input.value = '';
+      }
+    }
+  }
+
   async function submitAuth(form, mode) {
     if (!form || state.busy) return;
     var data = new FormData(form);
     var email = String(data.get('email') || '').trim();
     var password = String(data.get('password') || '');
-    var orgName = String(data.get('org_name') || '').trim();
+    var kind = data.get('kind') === 'organization' ? 'organization' : 'personal';
+    // 个人账户不带组织字段：即使控件被脚本意外启用，也不把 org_name 送进请求体。
+    var orgName = kind === 'organization' ? String(data.get('org_name') || '').trim() : '';
+    var displayName = String(data.get('display_name') || '').trim();
     setAuthError('');
     if (!email || !password) { setAuthError('请填写邮箱与口令'); return; }
-    if (mode === 'register' && !orgName) { setAuthError('请填写组织名称'); return; }
+    if (mode === 'register' && kind === 'organization' && !orgName) { setAuthError('请填写组织名称'); return; }
     if (mode === 'register' && password.length < 12) { setAuthError('口令至少 12 位'); return; }
     if (mode === 'register' && !data.get('agreements_accepted')) {
       setAuthError('请先阅读并同意账户与隐私协议，再创建账户');
@@ -1608,15 +2019,15 @@
     setFormBusy(form, true);
     try {
       var agreements = mode === 'register' ? await loadRegisterAgreements() : [];
+      var registerBody = {
+        email: email, password: password, kind: kind,
+        display_name: displayName, device_name: deviceLabel(),
+        agreements: agreements
+      };
+      // 组织账户才带 org_name；个人账户的请求体里根本不出现这个键。
+      if (kind === 'organization') registerBody.org_name = orgName;
       var payload = mode === 'register'
-        ? await api('/auth/register', {
-            method: 'POST',
-            noRefresh: true,
-            json: {
-              email: email, password: password, org_name: orgName, device_name: deviceLabel(),
-              agreements: agreements
-            }
-          })
+        ? await api('/auth/register', { method: 'POST', noRefresh: true, json: registerBody })
         : await api('/auth/login', {
             method: 'POST',
             noRefresh: true,
@@ -1635,6 +2046,8 @@
     } finally {
       state.busy = false;
       setFormBusy(form, false);
+      // setFormBusy 会重新启用全部控件；组织字段的可用性只由账户类型决定。
+      if (mode === 'register') syncRegisterKind();
     }
   }
 
@@ -1648,15 +2061,11 @@
     try {
       var result = await api('/auth/password/forgot', { method: 'POST', noRefresh: true, json: { email: email } });
       var delivery = result && result.delivery ? result.delivery : {};
-      if (delivery.debug_url) {
-        // 沙箱模式不会真实发信，直接把令牌带进重置表单，保证链路可走通。
-        var token = '';
-        try { token = new URL(delivery.debug_url).searchParams.get('token') || ''; } catch (_) { token = ''; }
-        setText('forgot-delivery', '沙箱模式（未真实发信）：' + delivery.debug_url);
-        setAuthView('reset');
-        var resetForm = $('reset-form');
-        if (resetForm && token) resetForm.elements.token.value = token;
-        setText('reset-message', '已从沙箱链接带入令牌，设置新口令即可。');
+      var sandbox = delivery.mode === 'sandbox' || Boolean(delivery.debug_url);
+      if (sandbox) {
+        // 同发送验证：不把沙箱调试链接（含一次性令牌）打印或预填到页面。
+        setText('forgot-message', '邮件发送未启用（沙箱模式），请联系管理员重置口令。');
+        setText('forgot-delivery', '');
       } else {
         setText('forgot-message', '已受理；如果邮箱已注册，会收到重置链接。');
         setText('forgot-delivery', delivery.warning || '');
@@ -1708,8 +2117,15 @@
 
     // 官网「注册」深链：boot 会重置页签，这里必须与 init 用同一判据，
     // 否则 /account/?mode=register 会被随后的 setAuthTab('login') 覆盖。
-    var initialTab = new URLSearchParams(window.location.search).get('mode') === 'register' ? 'register' : 'login';
-    setAuthTab(initialTab);
+    var initialMode = new URLSearchParams(window.location.search).get('mode');
+    if (initialMode === 'reset') {
+      // 邮件重置链接 302 落地：直接进重置视图并预填 token。
+      setAuthView('reset');
+      var resetTokenInput = document.querySelector('#reset-form input[name="token"]');
+      if (resetTokenInput) resetTokenInput.value = new URLSearchParams(window.location.search).get('token') || '';
+    } else {
+      setAuthTab(initialMode === 'register' ? 'register' : 'login');
+    }
 
     // 公开会话探测：匿名态是 200 + authenticated:false，不再打开页面就吃 /auth/refresh 的 401。
     var session;
@@ -1753,9 +2169,70 @@
     }
   }
 
+  function syncUsageUnitRadios() {
+    var select = $('usage-unit');
+    if (!select) return;
+    $$('input[name="usage-unit-choice"]').forEach(function (radio) {
+      radio.checked = radio.value === select.value;
+    });
+  }
+
+  // 侧栏分组折叠：按钮只控制本组条目的显隐，不改条目顺序，也不影响锚点跳转。
+  function initSideNavGroups() {
+    $$('.side-nav__label').forEach(function (button) {
+      var panelId = button.getAttribute('aria-controls');
+      var panel = panelId ? $(panelId) : null;
+      if (!panel) return;
+      button.addEventListener('click', function () {
+        var expanded = button.getAttribute('aria-expanded') !== 'false';
+        button.setAttribute('aria-expanded', expanded ? 'false' : 'true');
+        panel.hidden = expanded;
+      });
+    });
+  }
+
+  // 窄屏抽屉：打开时焦点进入抽屉，Esc / 点遮罩 / 点条目后收起；宽屏自动复位。
+  function initSideNavDrawer() {
+    var sidebar = $('account-sidebar');
+    var toggle = $('side-nav-toggle');
+    var close = $('side-nav-close');
+    var backdrop = $('side-nav-backdrop');
+    if (!sidebar || !toggle) return;
+    var isOpen = function () { return document.body.classList.contains('is-nav-open'); };
+    var open = function () {
+      document.body.classList.add('is-nav-open');
+      toggle.setAttribute('aria-expanded', 'true');
+      if (backdrop) backdrop.hidden = false;
+      if (close) close.focus();
+    };
+    var shut = function (restoreFocus) {
+      if (!isOpen()) return;
+      document.body.classList.remove('is-nav-open');
+      toggle.setAttribute('aria-expanded', 'false');
+      if (backdrop) backdrop.hidden = true;
+      if (restoreFocus) toggle.focus();
+    };
+    toggle.addEventListener('click', function () { if (isOpen()) shut(true); else open(); });
+    if (close) close.addEventListener('click', function () { shut(true); });
+    if (backdrop) backdrop.addEventListener('click', function () { shut(true); });
+    document.addEventListener('keydown', function (event) {
+      if (event.key === 'Escape') shut(true);
+    });
+    $$('[data-account-nav]', sidebar).forEach(function (link) {
+      link.addEventListener('click', function () { shut(false); });
+    });
+    // 与 account.css 的窄屏断点同源；宽于该值即视为桌面布局，抽屉自动收起。
+    const NAV_DRAWER_DESKTOP_MIN_WIDTH = 860;
+    window.addEventListener('resize', function () {
+      if (window.innerWidth > NAV_DRAWER_DESKTOP_MIN_WIDTH) shut(false);
+    });
+  }
+
   function init() {
     initTheme();
     initRingTicks();
+    initSideNavGroups();
+    initSideNavDrawer();
 
     $$('[data-auth-tab]').forEach(function (button) {
       button.addEventListener('click', function () { setAuthTab(button.dataset.authTab); });
@@ -1767,11 +2244,22 @@
     var registerForm = $('register-form');
     if (loginForm) loginForm.addEventListener('submit', function (event) { event.preventDefault(); submitAuth(loginForm, 'login'); });
     if (registerForm) registerForm.addEventListener('submit', function (event) { event.preventDefault(); submitAuth(registerForm, 'register'); });
+    if (registerForm) {
+      registerForm.querySelectorAll('input[name="kind"]').forEach(function (radio) {
+        radio.addEventListener('change', syncRegisterKind);
+      });
+      syncRegisterKind();
+    }
 
     var logoutButton = $('logout');
     if (logoutButton) logoutButton.addEventListener('click', logout);
     var sendVerificationButton = $('send-verification');
     if (sendVerificationButton) sendVerificationButton.addEventListener('click', function () { sendVerification(sendVerificationButton); });
+
+    var mcpRefresh = $('mcp-refresh-keys');
+    if (mcpRefresh) mcpRefresh.addEventListener('click', function () { loadMcpKeys(); });
+    var mcpCopy = $('mcp-copy-secret');
+    if (mcpCopy) mcpCopy.addEventListener('click', function () { void copyMcpSecret(); });
 
     var refreshButton = $('refresh');
     if (refreshButton) {
@@ -1790,6 +2278,7 @@
     if (sessionToggle) {
       sessionToggle.addEventListener('click', function () {
         state.showAllSessions = !state.showAllSessions;
+        sessionToggle.setAttribute('aria-checked', state.showAllSessions ? 'true' : 'false');
         renderSessions();
       });
     }
@@ -1845,6 +2334,8 @@
     if (rechargeForm) rechargeForm.addEventListener('submit', submitRecharge);
     var ecoTopupForm = $('eco-topup-form');
     if (ecoTopupForm) ecoTopupForm.addEventListener('submit', submitEcoTopup);
+    var ticketLookup = $('eco-ticket-lookup');
+    if (ticketLookup) ticketLookup.addEventListener('submit', submitTicketLookup);
     var referralCopy = $('referral-copy');
     if (referralCopy) referralCopy.addEventListener('click', copyReferral);
     var usageUnit = $('usage-unit');
@@ -1852,9 +2343,20 @@
       usageUnit.value = state.usageUnit;
       usageUnit.addEventListener('change', async function () {
         state.usageUnit = usageUnit.value === 'edg_cache' ? 'edg_cache' : 'token';
+        syncUsageUnitRadios();
         await loadUsage();
       });
+      syncUsageUnitRadios();
     }
+    // 分段控件只是同一份状态的另一种呈现：选中项回写到 #usage-unit，再走它原有的 change 链路。
+    $$('input[name="usage-unit-choice"]').forEach(function (radio) {
+      radio.addEventListener('change', function () {
+        if (!radio.checked || !usageUnit) return;
+        if (usageUnit.value === radio.value) return;
+        usageUnit.value = radio.value;
+        usageUnit.dispatchEvent(new Event('change', { bubbles: true }));
+      });
+    });
     var usageRefresh = $('usage-refresh');
     if (usageRefresh) {
       usageRefresh.addEventListener('click', async function () {

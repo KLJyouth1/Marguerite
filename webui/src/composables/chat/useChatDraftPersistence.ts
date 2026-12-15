@@ -13,17 +13,24 @@ export interface UseChatDraftPersistenceOptions {
   references?: Ref<ContextRefItem[]>
   attachments?: Ref<Attachment[]>
   selectionStart?: Ref<number>
+  selectionEnd?: Ref<number>
   validateReferences?: (refs: ContextRefItem[]) => Promise<ContextRefItem[]>
 }
 
 interface StoredEntities {
+  text?: string
   references: ContextRefItem[]
   attachments: Attachment[]
   selectionStart: number
+  selectionEnd: number
 }
 
 function storageKey(prefix: string, key: string): string {
   return prefix + key
+}
+
+function clampSelectionOffset(value: unknown, textLength: number): number {
+  return Math.min(textLength, Math.max(0, Math.floor(Number(value) || 0)))
 }
 
 function readJson(key: string): Partial<StoredEntities> | null {
@@ -36,7 +43,7 @@ function readJson(key: string): Partial<StoredEntities> | null {
   }
 }
 
-function serializableAttachment(attachment: Attachment): Attachment {
+export function serializableAttachment(attachment: Attachment): Attachment {
   const base = {
     local_id: attachment.local_id,
     name: attachment.name,
@@ -92,18 +99,27 @@ export function useChatDraftPersistence(options: UseChatDraftPersistenceOptions)
 
   function saveEntities(key: string): void {
     if (!key) return
-    const references = options.references?.value || []
+    const references = (options.references?.value || []).filter(ref =>
+      ref.kind !== 'session_ref' || ref.sessionRef?.sessionKey === key,
+    )
     const attachments = options.attachments?.value || []
-    const selectionStart = Math.max(0, Math.floor(options.selectionStart?.value || 0))
+    const textLength = options.inputText.value.length
+    const selectionStart = clampSelectionOffset(options.selectionStart?.value, textLength)
+    const selectionEnd = clampSelectionOffset(
+      options.selectionEnd?.value ?? selectionStart,
+      textLength,
+    )
     try {
       if (!references.length && !attachments.length && !options.inputText.value) {
         localStorage.removeItem(storageKey(ENTITIES_KEY_PREFIX, key))
         return
       }
       const stored: StoredEntities = {
+        text: options.inputText.value.slice(0, MAX_DRAFT_CHARS),
         references: references.map(ref => ({ ...ref })),
         attachments: attachments.map(serializableAttachment),
         selectionStart,
+        selectionEnd,
       }
       localStorage.setItem(storageKey(ENTITIES_KEY_PREFIX, key), JSON.stringify(stored))
     } catch {
@@ -114,6 +130,7 @@ export function useChatDraftPersistence(options: UseChatDraftPersistenceOptions)
   function loadEntities(key: string): StoredEntities {
     const stored = key ? readJson(storageKey(ENTITIES_KEY_PREFIX, key)) : null
     return {
+      ...(typeof stored?.text === 'string' ? { text: stored.text } : {}),
       references: Array.isArray(stored?.references)
         ? stored.references.filter(ref => ref && typeof ref.kind === 'string' && typeof ref.id === 'string')
         : [],
@@ -121,6 +138,9 @@ export function useChatDraftPersistence(options: UseChatDraftPersistenceOptions)
         ? stored.attachments.map(serializableAttachment)
         : [],
       selectionStart: Math.max(0, Math.floor(Number(stored?.selectionStart) || 0)),
+      selectionEnd: Math.max(0, Math.floor(Number(
+        stored?.selectionEnd ?? stored?.selectionStart,
+      ) || 0)),
     }
   }
 
@@ -137,14 +157,30 @@ export function useChatDraftPersistence(options: UseChatDraftPersistenceOptions)
   async function restoreEntities(key: string, replaceExisting: boolean): Promise<void> {
     const revision = ++restoreRevision
     const stored = loadEntities(key)
+    if (
+      typeof stored.text === 'string'
+      && (replaceExisting || !options.inputText.value)
+      && options.sessionKey.value === key
+    ) {
+      options.inputText.value = stored.text
+    }
     if (options.references && (replaceExisting || options.references.value.length === 0)) {
       options.references.value = stored.references
     }
     if (options.attachments && (replaceExisting || options.attachments.value.length === 0)) {
       options.attachments.value = stored.attachments
     }
-    if (options.selectionStart && (replaceExisting || stored.selectionStart > 0)) {
-      options.selectionStart.value = stored.selectionStart
+    const textLength = options.inputText.value.length
+    const selectionStart = clampSelectionOffset(stored.selectionStart, textLength)
+    const selectionEnd = Math.max(
+      selectionStart,
+      clampSelectionOffset(stored.selectionEnd, textLength),
+    )
+    if (options.selectionStart && (replaceExisting || selectionStart > 0)) {
+      options.selectionStart.value = selectionStart
+    }
+    if (options.selectionEnd && (replaceExisting || selectionEnd > 0)) {
+      options.selectionEnd.value = selectionEnd
     }
     if (!options.validateReferences || !options.references?.value.length) return
     const restored = options.references.value.map(ref => ({ ...ref }))
@@ -183,6 +219,9 @@ export function useChatDraftPersistence(options: UseChatDraftPersistenceOptions)
   }
   if (options.selectionStart) {
     watch(options.selectionStart, () => saveEntities(options.sessionKey.value))
+  }
+  if (options.selectionEnd) {
+    watch(options.selectionEnd, () => saveEntities(options.sessionKey.value))
   }
 
   return { saveDraft, loadDraft, clearDraft, saveEntities, loadEntities }

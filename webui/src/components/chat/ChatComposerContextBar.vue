@@ -120,10 +120,95 @@
       </div>
     </div>
 
-    <!-- 运行模式：安全 / 完整。点击在两种允许模式间切换，旁边的工作位置回答
-         「在哪执行」，这枚胶囊回答「以什么权限执行」——两者都是发送前的前提。 -->
+    <!-- 工作位置：单枚胶囊显示当前值，点开才列出 本地 / 云端 / 远程。
+         旧实现常驻三枚按钮，会把上下文条撑成第二行（落地页尤其明显：输入区
+         上方叠了四行控件）。位置是低频选择——本地为默认、云端如实标注未接入——
+         按渐进披露收成一枚，功能与禁用原因一字不减。
+         顺序上放在权限三档**之前**：权限分段控件在窄屏几乎占满一整行，
+         若它排在前面，工作区 + 位置两枚窄胶囊会被挤成两行（390px 实测 3 行）；
+         位置在前则窄屏收敛为「工作区 + 位置」一行 + 权限一行。 -->
+    <div ref="locationAnchorEl" class="ccc-anchor">
+      <button
+        type="button"
+        class="ccc-chip ccc-chip--button"
+        data-testid="ccc-location-trigger"
+        :aria-expanded="locationOpen ? 'true' : 'false'"
+        aria-haspopup="menu"
+        :aria-label="`${t('chat.context.location')}：${t(currentLocation.labelKey)}`"
+        :title="locationTitle(workLocation)"
+        @click="locationOpen = !locationOpen"
+      >
+        <Icon :name="currentLocation.icon" :size="13" aria-hidden="true" />
+        <span class="ccc-chip__text">{{ t(currentLocation.labelKey) }}</span>
+        <!-- host 字符串（127.0.0.1:18791）不再直接示人：远程连接态用一枚状态点表达，
+             完整 host 收进 title（locationTitle 已含）。 -->
+        <span
+          v-if="workLocation === 'remote' && remoteHost"
+          class="ccc-location__dot is-live"
+          aria-hidden="true"
+        />
+        <Icon name="chevronDown" :size="11" aria-hidden="true" />
+      </button>
+      <div
+        v-if="locationOpen"
+        class="ccc-pop"
+        role="menu"
+        :aria-label="t('chat.context.location')"
+      >
+        <div class="ccc-pop__title">{{ t('chat.context.location') }}</div>
+        <ul class="ccc-pop__list">
+          <li v-for="option in LOCATIONS" :key="option.id">
+            <button
+              type="button"
+              class="ccc-pop__row ccc-pop__row--button"
+              :data-testid="`ccc-location-option-${option.id}`"
+              :class="{ 'is-current': option.id === workLocation }"
+              role="menuitem"
+              :disabled="option.id === 'cloud'"
+              :aria-current="option.id === workLocation ? 'true' : undefined"
+              :aria-disabled="option.id === 'cloud' ? 'true' : 'false'"
+              :title="locationTitle(option.id)"
+              @click="chooseLocation(option.id)"
+            >
+              <Icon name="check" class="ccc-pop__check" :size="11" aria-hidden="true" />
+              <Icon :name="option.icon" :size="12" aria-hidden="true" />
+              <span>{{ t(option.labelKey) }}</span>
+              <span v-if="option.id === 'cloud'" class="ccc-location__na">{{ t('chat.context.locationNotConnected') }}</span>
+            </button>
+          </li>
+        </ul>
+      </div>
+    </div>
+
+    <!-- 权限三档（DSH 借鉴）：把「以什么权限执行」显式化成 只读 / 沙箱内可写 /
+         完全访问 的分段控件，取代此前那枚语义模糊的「完全访问」单切换胶囊。
+         切换只 emit setPermission（父级 applyPermissionTier 回落到既有
+         setRunMode / setCollaborationMode），本组件不新增状态；当网关没给出
+         可选档位（permission 为空）时退回旧的运行模式胶囊。 -->
+    <div
+      v-if="permission"
+      class="ccc-permission"
+      role="group"
+      :aria-label="t('chat.permissionTier.label')"
+    >
+      <button
+        v-for="tier in permission.options"
+        :key="tier"
+        type="button"
+        class="ccc-permission__item"
+        :class="{ 'is-active': tier === permission.current }"
+        :disabled="permission.disabled"
+        :aria-pressed="tier === permission.current ? 'true' : 'false'"
+        :title="t(`chat.permissionTier.${tier}`)"
+        @click="emit('setPermission', tier)"
+      >
+        <Icon :name="permissionIcon(tier)" :size="12" aria-hidden="true" />
+        <span>{{ t(`chat.permissionTier.${tier}`) }}</span>
+      </button>
+    </div>
+    <!-- 运行模式：安全 / 完整。仅当没有显式权限档时作为回退胶囊出现。 -->
     <button
-      v-if="runModeLabel"
+      v-else-if="runModeLabel"
       type="button"
       class="ccc-chip ccc-chip--button ccc-chip--run-mode"
       :disabled="runModeLocked"
@@ -134,27 +219,6 @@
       <Icon name="shield" :size="13" aria-hidden="true" />
       <span class="ccc-chip__text">{{ runModeLabel }}</span>
     </button>
-
-    <!-- 工作位置：本地 / 云端 / 远程（远程 = 直连远程网关，不需要第三方 VPN） -->
-    <div class="ccc-location" role="group" :aria-label="t('chat.context.location')">
-      <button
-        v-for="option in LOCATIONS"
-        :key="option.id"
-        type="button"
-        class="ccc-location__item"
-        :class="{ 'is-active': option.id === workLocation, 'is-disabled': option.id === 'cloud' }"
-        :disabled="option.id === 'cloud'"
-        :aria-disabled="option.id === 'cloud' ? 'true' : 'false'"
-        :aria-pressed="option.id === workLocation ? 'true' : 'false'"
-        :aria-label="`${t(option.labelKey)}：${locationTitle(option.id)}`"
-        :title="locationTitle(option.id)"
-        @click="chooseLocation(option.id)"
-      >
-        <Icon :name="option.icon" :size="12" aria-hidden="true" />
-        <span>{{ option.id === 'remote' && remoteHost ? remoteHost : t(option.labelKey) }}</span>
-        <span v-if="option.id === 'cloud'" class="ccc-location__na">{{ t('chat.context.locationNotConnected') }}</span>
-      </button>
-    </div>
 
     <!-- 远程网关配置：直连 ws(s)://host/ws，不依赖任何第三方组网工具 -->
     <Teleport to="body">
@@ -218,6 +282,7 @@ import { useI18n } from 'vue-i18n'
 import Icon from '@/components/Icon.vue'
 import type { IconName } from '@/utils/icons'
 import type { WorkspaceGitSummary } from '@/composables/sessions/useWorkspaceStatus'
+import type { PermissionTier } from '@/composables/chat/permissionTier'
 
 const { t } = useI18n()
 
@@ -236,6 +301,16 @@ const props = withDefaults(defineProps<{
   runModeLabel?: string
   runModeLocked?: boolean
   runModeLockMessage?: string
+  /**
+   * 权限三档（只读 / 沙箱内可写 / 完全访问）：由父级用 permissionTier(runMode, 协作模式)
+   * 推导后传入。为 null 时退回旧的运行模式胶囊。切换只 emit setPermission，
+   * 由父级回落到既有 setRunMode / setCollaborationMode，本组件不新增状态。
+   */
+  permission?: {
+    current: PermissionTier
+    options: PermissionTier[]
+    disabled: boolean
+  } | null
 }>(), {
   workspace: null,
   workspaceStatus: 'none',
@@ -248,6 +323,7 @@ const props = withDefaults(defineProps<{
   runModeLabel: '',
   runModeLocked: false,
   runModeLockMessage: '',
+  permission: null,
 })
 
 const emit = defineEmits<{
@@ -256,7 +332,15 @@ const emit = defineEmits<{
   addProjectRoot: []
   removeProjectRoot: [id: string]
   toggleRunMode: []
+  setPermission: [tier: PermissionTier]
 }>()
+
+/** 权限档图标：只读=眼睛、沙箱内可写=盾牌、完全访问=闪电。 */
+function permissionIcon(tier: PermissionTier): IconName {
+  if (tier === 'readonly') return 'eye'
+  if (tier === 'full') return 'zap'
+  return 'shield'
+}
 
 const branchesOpen = ref(false)
 const branchAnchorEl = ref<HTMLElement | null>(null)
@@ -364,6 +448,13 @@ const remoteHost = computed(() => {
 })
 const workLocation = ref<WorkLocation>(remoteConfigured.value ? 'remote' : 'local')
 
+// 位置披露：胶囊只显示当前值，菜单在点击后展开（渐进披露，见模板注释）。
+const locationAnchorEl = ref<HTMLElement | null>(null)
+const locationOpen = ref(false)
+const currentLocation = computed(
+  () => LOCATIONS.find((option) => option.id === workLocation.value) ?? LOCATIONS[0],
+)
+
 const remoteOpen = ref(false)
 const remoteUrl = ref(remoteUrlSaved.value || defaultWsUrl())
 const remoteToken = ref('')
@@ -379,6 +470,7 @@ function locationTitle(id: WorkLocation): string {
 
 function chooseLocation(next: WorkLocation) {
   if (next === 'cloud') return
+  locationOpen.value = false
   if (next === 'local') {
     workLocation.value = 'local'
     if (remoteConfigured.value) {
@@ -429,14 +521,24 @@ function backToLocal(): void {
 }
 
 function onDocumentPointerDown(event: PointerEvent) {
-  if (!branchesOpen.value) return
-  const anchor = branchAnchorEl.value
-  if (anchor && event.target instanceof Node && anchor.contains(event.target)) return
-  branchesOpen.value = false
+  if (branchesOpen.value) {
+    const anchor = branchAnchorEl.value
+    if (!(anchor && event.target instanceof Node && anchor.contains(event.target))) {
+      branchesOpen.value = false
+    }
+  }
+  if (locationOpen.value) {
+    const anchor = locationAnchorEl.value
+    if (!(anchor && event.target instanceof Node && anchor.contains(event.target))) {
+      locationOpen.value = false
+    }
+  }
 }
 
 function onKeydown(event: KeyboardEvent) {
-  if (event.key === 'Escape' && branchesOpen.value) branchesOpen.value = false
+  if (event.key !== 'Escape') return
+  if (branchesOpen.value) branchesOpen.value = false
+  if (locationOpen.value) locationOpen.value = false
 }
 
 onMounted(() => {
@@ -546,6 +648,24 @@ onBeforeUnmount(() => {
   border-radius: var(--radius-md);
   background: var(--surface-2);
   box-shadow: var(--shadow-lg);
+  /* 入场走全站动效词汇（--dur-fast / --ease-out），不自造时长；
+     4px 上浮 + 淡入，避免弹层「啪」地出现。 */
+  animation: ccc-pop-enter var(--dur-fast) var(--ease-out) both;
+}
+@keyframes ccc-pop-enter {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ccc-pop {
+    animation: none;
+  }
 }
 .ccc-pop__title {
   padding: 0.125rem 0.25rem 0.375rem;
@@ -583,35 +703,23 @@ onBeforeUnmount(() => {
   line-height: 1.45;
 }
 
-.ccc-location {
-  display: inline-flex;
-  align-items: center;
-  gap: 1px;
-  padding: 1px;
-  border: 1px solid var(--border);
-  border-radius: var(--radius-pill);
-}
-.ccc-location__item {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.25rem;
-  /* 12px × 1.5 + 上下 2px 内边距 = 23px，低于 24px 触控下限（390/320 实测）。
-     min-height 锁住 24，横向内边距落到 4px 栅格。 */
-  min-height: 24px;
-  padding: 2px 8px;
+/* 位置披露菜单项：按钮复位 + 图标可见（对勾仅选中态显示）。
+   放在 .ccc-pop__row > svg 之后，覆盖那条「列表行图标默认隐藏」的规则。 */
+.ccc-pop__row--button {
+  width: 100%;
   border: 0;
-  border-radius: var(--radius-pill);
-  background: transparent;
-  color: var(--text-dim);
-  font-size: var(--fs-2xs);
-  line-height: 1.5;
+  background: none;
+  font: inherit;
+  text-align: left;
   cursor: pointer;
 }
-.ccc-location__item.is-active {
-  background: color-mix(in srgb, var(--accent) 16%, transparent);
-  color: var(--text);
-}
-.ccc-location__item.is-disabled { cursor: not-allowed; opacity: 0.55; }
+.ccc-pop__row--button > svg { visibility: visible; flex: 0 0 auto; }
+.ccc-pop__row--button > .ccc-pop__check { visibility: hidden; }
+.ccc-pop__row--button.is-current > .ccc-pop__check { visibility: visible; color: var(--accent); }
+.ccc-pop__row--button:hover:not(:disabled) { background: var(--surface-3); }
+.ccc-pop__row--button:disabled { cursor: not-allowed; opacity: 0.55; }
+.ccc-pop__row--button:focus-visible { outline: 0; box-shadow: var(--focus-ring); }
+
 /* 不可用的档位必须看得出「不能点」：除了 disabled/opacity，再贴一枚「未接入」，
    而不是只靠一个 tooltip 让用户先点一下才知道。 */
 .ccc-location__na {
@@ -622,7 +730,66 @@ onBeforeUnmount(() => {
   padding: 0 0.25rem;
   line-height: 1.3;
 }
-.ccc-location__item:focus-visible { outline: 0; box-shadow: var(--focus-ring); }
+
+/* 权限三档分段控件：一体胶囊，选中档高亮；与相邻 chip 同高（24px 触控下限）。
+   取代此前那枚语义模糊的「完全访问」单切换胶囊（DSH 借鉴的显式三档）。 */
+.ccc-permission {
+  display: inline-flex;
+  align-items: center;
+  gap: 1px;
+  padding: 1px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-pill);
+  background: transparent;
+}
+.ccc-permission__item {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  min-height: 24px;
+  padding: 2px 8px;
+  border: 0;
+  border-radius: var(--radius-pill);
+  background: transparent;
+  color: var(--text-dim);
+  font: inherit;
+  font-size: var(--fs-2xs);
+  line-height: 1.5;
+  white-space: nowrap;
+  cursor: pointer;
+  transition:
+    background var(--dur-fast),
+    color var(--dur-fast);
+}
+.ccc-permission__item.is-active {
+  background: color-mix(in srgb, var(--accent) 16%, transparent);
+  color: var(--text);
+}
+.ccc-permission__item:hover:not(.is-active):not(:disabled) {
+  color: var(--text);
+}
+.ccc-permission__item:focus-visible {
+  outline: 0;
+  box-shadow: var(--focus-ring);
+}
+.ccc-permission__item:disabled {
+  cursor: not-allowed;
+  opacity: var(--state-disabled-opacity);
+}
+
+/* 远程连接状态点：替代裸 host 字符串（127.0.0.1:18791），连接时点亮；
+   完整 host 仍在 title / aria-label 里（locationTitle 已含 {host}）。 */
+.ccc-location__dot {
+  width: 6px;
+  height: 6px;
+  flex: 0 0 auto;
+  border-radius: var(--radius-full);
+  background: var(--text-dim);
+}
+.ccc-location__dot.is-live {
+  background: var(--ok);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--ok) 22%, transparent);
+}
 
 /* 远程网关配置弹层 */
 .ccc-remote-backdrop {
@@ -649,7 +816,7 @@ onBeforeUnmount(() => {
 .ccc-remote__input {
   width: 100%;
   padding: 6px 8px;
-  border: 1px solid var(--border);
+  border: 1px solid var(--border-strong);
   border-radius: var(--radius-sm);
   background: var(--bg);
   color: var(--text);
@@ -696,7 +863,6 @@ onBeforeUnmount(() => {
 }
 
 /* 小屏不再横向滚动：完整胶囊组比“能滑但看不全”更重要。
-   工作位置组内部也允许换行，Cloud / Remote 不会被裁掉。
    断点归口标准档 480px（设计权威守卫 breakpoint_distinct ≤4；原 430px 为非标值）。 */
 @media (max-width: 480px) {
   .ccc {
@@ -707,11 +873,6 @@ onBeforeUnmount(() => {
 
   .ccc > * {
     flex: 0 1 auto;
-  }
-
-  .ccc-location {
-    flex-wrap: wrap;
-    max-width: 100%;
   }
 }
 </style>

@@ -357,10 +357,10 @@ defineExpose({ cancel: rollback })
   white-space: nowrap;
 }
 
-:global(html.is-workbench-resizing),
-:global(html.is-workbench-resizing *) {
-  cursor: col-resize !important;
-  user-select: none !important;
+:global(html.is-workbench-resizing:has(#app)),
+:global(html.is-workbench-resizing:has(#app) body:has(#app) *) {
+  cursor: col-resize;
+  user-select: none;
 }
 
 @media (prefers-reduced-motion: reduce) {

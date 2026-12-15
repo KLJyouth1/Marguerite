@@ -1,0 +1,7 @@
+/* Fixture (negative): a second orange claims the strike role on theme-local
+   token names — no registered role name is bound here, so only the strike-claim
+   detector can catch it. */
+:root {
+  --accent-secondary: #F97316;
+  --accent-secondary-hover: #FB923C;
+}

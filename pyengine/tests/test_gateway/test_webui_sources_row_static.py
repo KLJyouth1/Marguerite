@@ -2,11 +2,11 @@ from pathlib import Path
 
 from spa_source import spa
 
-SOURCES_ROW = spa("src/components/chat/SourcesRow.vue")
+SOURCES_ROW = spa("src/components/chat/turn/tray/SourcesRow.vue")
 CHAT_TYPES = spa("src/types/chat.ts")
 PART_TYPES = spa("src/types/parts.ts")
 RENDERED_MESSAGES = spa("src/composables/chat/useChatRenderedMessages.ts")
-TEXT_PART = spa("src/components/chat/parts/TextPart.vue")
+TEXT_PART = spa("src/components/chat/turn/answer/TextPart.vue")
 CITATIONS = spa("src/utils/chat/citations.ts")
 
 

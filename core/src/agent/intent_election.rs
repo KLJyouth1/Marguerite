@@ -255,10 +255,7 @@ fn score_candidate(
     })
 }
 
-fn capability_haystack(
-    skills: &[SkillDescriptor],
-    tools: &[ToolDescriptor],
-) -> Vec<String> {
+fn capability_haystack(skills: &[SkillDescriptor], tools: &[ToolDescriptor]) -> Vec<String> {
     let mut haystack: Vec<String> = Vec::new();
     for skill in skills {
         haystack.push(skill.name.to_lowercase());
@@ -298,7 +295,14 @@ fn capability_covered(need: &CapabilityNeed, haystack: &[String]) -> bool {
     let shell_ok = !need.needs_shell
         || covers(
             haystack,
-            &["shell_exec", "code_exec", "terminal", "shell", "bash", "powershell"],
+            &[
+                "shell_exec",
+                "code_exec",
+                "terminal",
+                "shell",
+                "bash",
+                "powershell",
+            ],
         );
     let network_ok = !need.needs_network
         || covers(
@@ -312,12 +316,20 @@ fn capability_covered(need: &CapabilityNeed, haystack: &[String]) -> bool {
                 "http",
             ],
         );
-    let three_d_ok = !need.needs_3d
-        || covers(haystack, &["3d", "blender", "gltf", "glb", "mesh", "three"]);
+    let three_d_ok =
+        !need.needs_3d || covers(haystack, &["3d", "blender", "gltf", "glb", "mesh", "three"]);
     let audio_video_ok = !need.needs_audio_video
         || covers(
             haystack,
-            &["transcribe", "audio", "video", "speech", "tts", "asr", "字幕"],
+            &[
+                "transcribe",
+                "audio",
+                "video",
+                "speech",
+                "tts",
+                "asr",
+                "字幕",
+            ],
         );
     image_ok && file_ok && shell_ok && network_ok && three_d_ok && audio_video_ok
 }
@@ -552,10 +564,7 @@ mod tests {
                 }
             }
         }
-        let skills = vec![
-            skill("proven", &["周报"]),
-            skill("unproven", &["周报"]),
-        ];
+        let skills = vec![skill("proven", &["周报"]), skill("unproven", &["周报"])];
         let neutral = elect("写周报", &skills, &[]);
         assert_eq!(
             neutral.candidates[0].name, "proven",

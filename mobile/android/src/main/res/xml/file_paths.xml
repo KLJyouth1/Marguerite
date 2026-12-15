@@ -1,4 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <paths>
     <files-path name="artifacts" path="artifacts/" />
+    <!-- 存单库（A2）：扫描件与导出的日志格式都落在这里，只经 FileProvider 给本机看。 -->
+    <files-path name="receipts" path="receipts/" />
 </paths>

@@ -214,11 +214,27 @@ mod tests {
                 assert!(!s.not_doing.is_empty(), "{} 缺 not_doing", s.role);
                 assert!(!s.tools.is_empty(), "{} 缺 tools", s.role);
                 assert!(!s.deliverables.is_empty(), "{} 缺 deliverables", s.role);
-                assert!(!s.acceptance.judge.trim().is_empty(), "{} 缺验收判定人", s.role);
+                assert!(
+                    !s.acceptance.judge.trim().is_empty(),
+                    "{} 缺验收判定人",
+                    s.role
+                );
                 assert!(!s.acceptance.criteria.is_empty(), "{} 缺验收判据", s.role);
-                assert!(!s.escalation.owner.trim().is_empty(), "{} 缺升级接手人", s.role);
-                assert!(!s.escalation.triggers.is_empty(), "{} 缺升级触发条件", s.role);
-                assert!(!s.escalation.to_human.is_empty(), "{} 缺上报人决策点", s.role);
+                assert!(
+                    !s.escalation.owner.trim().is_empty(),
+                    "{} 缺升级接手人",
+                    s.role
+                );
+                assert!(
+                    !s.escalation.triggers.is_empty(),
+                    "{} 缺升级触发条件",
+                    s.role
+                );
+                assert!(
+                    !s.escalation.to_human.is_empty(),
+                    "{} 缺上报人决策点",
+                    s.role
+                );
             }
         }
     }

@@ -286,7 +286,10 @@ pub fn behavior_list(params: &Value) -> Value {
     let items: Vec<Value> = ledger()
         .lock()
         .unwrap_or_else(|e| e.into_inner())
-        .timeline(session.as_deref(), limit.clamp(MIN_TIMELINE_LIMIT, MAX_TIMELINE_LIMIT))
+        .timeline(
+            session.as_deref(),
+            limit.clamp(MIN_TIMELINE_LIMIT, MAX_TIMELINE_LIMIT),
+        )
         .into_iter()
         .map(|e| {
             json!({
@@ -426,7 +429,6 @@ pub(crate) fn isolate_ledger_for_test(path: PathBuf) -> BehaviorLedgerTestGuard 
         _serial: serial,
     }
 }
-
 
 // MAGIC-NUMBERS: 以下常量替代原先散落在调用点的裸数字。
 /// 行为时间线的返回条数上下界。

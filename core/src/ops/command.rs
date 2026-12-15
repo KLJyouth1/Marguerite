@@ -5,10 +5,10 @@
 //! defence and credential redaction applied. It never performs I/O, so it is
 //! fully unit-testable offline.
 
+use crate::ops::resolver::reject_shell_metachar;
 use crate::ops::{
     limit_files, tail_content, HostRef, HostStatus, OpsError, OpsResponse, ReadOnlyRequest,
 };
-use crate::ops::resolver::reject_shell_metachar;
 
 /// The kind of operation a shell command will service.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -128,7 +128,10 @@ fn parse_ls(output: &str) -> Vec<crate::ops::FileEntry> {
                 return None;
             }
             let size = tokens[4].parse::<u64>().unwrap_or(0);
-            let path = tokens.get(8..).map(|slice| slice.join(" ")).unwrap_or_default();
+            let path = tokens
+                .get(8..)
+                .map(|slice| slice.join(" "))
+                .unwrap_or_default();
             if path.is_empty() {
                 None
             } else {
@@ -148,7 +151,8 @@ fn reject_unsafe_path(path: &str) -> Result<(), OpsError> {
         || p.starts_with("\\\\")
         || p.starts_with('~')
         || p.contains("..")
-        || p.chars().any(|c| [';', '&', '|', '`', '$', '>', '<', '\n', '\r'].contains(&c))
+        || p.chars()
+            .any(|c| [';', '&', '|', '`', '$', '>', '<', '\n', '\r'].contains(&c))
     {
         return Err(OpsError::unsafe_path(path));
     }
@@ -159,7 +163,8 @@ fn reject_unsafe_arg(arg: &str) -> Result<(), OpsError> {
     let a = arg.trim();
     if a.is_empty()
         || a.len() > 128
-        || a.chars().any(|c| [';', '&', '|', '`', '$', '>', '<', '\n', '\r'].contains(&c))
+        || a.chars()
+            .any(|c| [';', '&', '|', '`', '$', '>', '<', '\n', '\r'].contains(&c))
     {
         return Err(OpsError::invalid("unsafe argument"));
     }

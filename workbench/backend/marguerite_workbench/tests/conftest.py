@@ -27,6 +27,14 @@ def _isolated_env(tmp_path, monkeypatch):
     # Ensure no real API keys leak into the deterministic test run.
     for var in ("UNIV_LLM_BASE_URL", "UNIV_LLM_KEY", "SERPER_API_KEY", "UNIV_SEARCH_KEY"):
         monkeypatch.delenv(var, raising=False)
+    # Host/token policy is request-time configuration.  A developer shell must
+    # not silently turn the "loopback default" test into an external-bind case.
+    for var in (
+        "MARGERITE_BIND_HOST", "MARGERITE_HOST", "HOST",
+        "MARGERITE_API_TOKEN", "MARGERITE_WORKBENCH_TOKEN",
+        "MARGERITE_WORKBENCH_API_TOKEN", "MARGERITE_AUTH_TOKEN",
+    ):
+        monkeypatch.delenv(var, raising=False)
     yield  # pytest's tmp_path fixture cleans up the tree automatically.
 
 

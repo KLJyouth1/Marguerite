@@ -180,6 +180,96 @@
           ></textarea>
           <span class="mcp-field__hint">{{ t('mcp.page.envHint') }}</span>
         </label>
+        <!-- 官方托管 MCP（POST <站点>/api/mcp/v1，JSON-RPC 2.0）。
+             链路：浏览器无法直连（服务端无 CORS），一律经本机网关代理由
+             `mcp.servers.probe` 真实握手；Key 由网关写进加密凭证台账。 -->
+        <div class="mcp-official mcp-field--full">
+          <div class="mcp-official__head">
+            <b>{{ t('mcp.official.title') }}</b>
+            <button
+              type="button"
+              class="btn btn--sm btn--ghost"
+              data-testid="mcp-official-preset"
+              @click="applyOfficialPreset"
+            >{{ t('mcp.official.usePreset') }}</button>
+          </div>
+          <p class="mcp-field__hint">{{ t('mcp.official.hint') }}</p>
+          <label class="mcp-field">
+            <span>{{ t('mcp.official.keyLabel') }}</span>
+            <span class="mcp-official__key">
+              <input
+                v-model="officialKey"
+                class="mcp-input"
+                data-testid="mcp-official-key"
+                :type="officialKeyVisible ? 'text' : 'password'"
+                autocomplete="off"
+                :placeholder="t('mcp.official.keyPlaceholder')"
+              />
+              <button
+                type="button"
+                class="btn btn--sm btn--ghost"
+                data-testid="mcp-official-key-toggle"
+                @click="officialKeyVisible = !officialKeyVisible"
+              >{{ officialKeyVisible ? t('mcp.official.keyHide') : t('mcp.official.keyShow') }}</button>
+            </span>
+            <span class="mcp-field__hint">{{ t('mcp.official.keyHint') }}</span>
+          </label>
+          <div class="mcp-official__actions">
+            <button
+              type="button"
+              class="btn btn--sm btn--primary"
+              data-testid="mcp-official-diagnose"
+              :disabled="diagnosing"
+              :aria-busy="diagnosing ? 'true' : undefined"
+              @click="diagnoseOfficial"
+            >{{ diagnosing ? t('mcp.official.diagnosing') : t('mcp.official.diagnose') }}</button>
+          </div>
+          <div
+            v-if="officialNotice"
+            class="mcp-note"
+            :class="{ 'mcp-note--err': !officialNoticeOk }"
+            data-testid="mcp-official-notice"
+          >{{ officialNotice }}</div>
+          <div
+            v-if="officialDiag"
+            class="mcp-official__result"
+            data-testid="mcp-official-result"
+            :data-ok="officialDiag.ok ? 'true' : 'false'"
+          >
+            <div class="mcp-official__status">
+              <span class="mcp-badge" :class="officialDiag.ok ? 'mcp-badge--ok' : 'mcp-badge--err'">
+                {{ officialDiag.ok ? t('mcp.official.resultOk') : t('mcp.official.resultFailed') }}
+              </span>
+              <code class="mcp-code">{{ officialDiag.endpoint }}</code>
+            </div>
+            <p v-if="officialDiag.code" class="mcp-note mcp-note--err" data-testid="mcp-official-code">
+              {{ t('mcp.official.errorCode') }} {{ officialDiag.code }}
+            </p>
+            <p v-if="officialDiag.error" class="mcp-note mcp-note--err" data-testid="mcp-official-error">
+              {{ officialDiag.error }}
+            </p>
+            <p v-if="officialDiag.ok && !officialDiag.callVerified" class="mcp-note" data-testid="mcp-official-unverified">
+              {{ t('mcp.official.callUnverified') }}
+            </p>
+            <p v-if="officialDiag.warning" class="mcp-note mcp-note--err" data-testid="mcp-official-warning">
+              {{ officialDiag.warning }}
+            </p>
+            <template v-if="officialDiag.ok">
+              <p class="mcp-note">{{ t('mcp.official.toolsLabel', { n: officialDiag.tools.length }) }}</p>
+              <ul v-if="officialDiag.tools.length" class="mcp-tools__list">
+                <li v-for="tool in officialDiag.tools" :key="tool.name" class="mcp-tools__row">
+                  <code class="mcp-code">{{ tool.name }}</code>
+                  <span class="mcp-kind">{{ tool.scope }}</span>
+                  <span class="mcp-tools__desc">{{ tool.description || '—' }}</span>
+                </li>
+              </ul>
+              <p v-else class="mcp-note">{{ t('mcp.official.toolsNone') }}</p>
+              <p class="mcp-note">{{ t('mcp.official.defaultScopes') }}</p>
+            </template>
+            <p v-if="officialDiag.note" class="mcp-note">{{ officialDiag.note }}</p>
+            <p class="mcp-note">{{ t('mcp.official.disclaimer') }}</p>
+          </div>
+        </div>
         <div class="mcp-form__actions">
           <button class="btn btn--ghost" @click="formOpen = false">{{ t('mcp.page.cancel') }}</button>
           <button class="btn btn--primary" :disabled="saving" :aria-busy="saving ? 'true' : undefined" @click="saveServer">
@@ -407,6 +497,7 @@ import { DEFAULT_ITEMS } from '@/components/marguerite/mcpCatalogData'
 import { MCP_SANDBOX_GUIDES, useMcpAuthorization } from '@/composables/useMcpAuthorization'
 import { useRpcStore } from '@/stores/rpc'
 import { useConfirm } from '@/composables/useConfirm'
+import { usePlatform } from '@/platform'
 
 interface McpServer {
   name: string
@@ -546,6 +637,212 @@ watch([formOpen, editing, form, serverSearch, serverFilter], () => {
 
 const { confirm } = useConfirm()
 
+/* ── 官方托管 MCP：预设 + Bearer Key（仅内存）+ 真实握手诊断 ─────────────
+   链路结论（读代码核实，非猜测）：浏览器**不能**直连官方端点 —— `server/app`
+   没有任何 CORSMiddleware，而 `Authorization` 头必然触发预检，所以跨源 POST
+   会被浏览器拦掉。真实链路是 webui → 本机 Rust 网关（WS RPC）→ `McpClient`
+   （HTTP + `Authorization: Bearer`）→ `https://<站点>/api/mcp/v1`。
+   因此诊断必须走 `mcp.servers.probe`（它真发 initialize + tools/list），
+   Key 必须经 `mcp.servers.add/update` 的 `bearerToken` 交给网关写进加密凭证
+   台账 —— 这是网关既有的持久化，不是新设计的方案。 */
+const OFFICIAL_SERVER_NAME = 'marguerite-official'
+
+/**
+ * 官方契约的 tool → scope 静态映射。网关 probe 只下发 name/description
+ * （`core/src/gateway/mcp.rs` 裁掉了 `_meta.required_scope`），所以 scope
+ * 只能按契约文档在此声明；未登记的工具如实显示「未知」，不猜。
+ */
+const OFFICIAL_TOOL_SCOPES: Record<string, string> = {
+  'market.daily_bars': 'market.read',
+  'market.indicators': 'market.read',
+  'market.ping': 'market.read',
+  'account.whoami': 'account.read',
+  'backtest.sma': 'backtest.run',
+  'paper.account.create': 'paper.trade',
+  'paper.account.snapshot': 'paper.trade',
+  'paper.order.place': 'paper.trade',
+  'paper.order.fill': 'paper.trade',
+  'paper.order.cancel': 'paper.trade',
+}
+
+interface OfficialDiagTool {
+  name: string
+  description?: string
+  scope: string
+}
+
+interface OfficialDiag {
+  ok: boolean
+  endpoint: string
+  /** 真实错误码：优先取网关/RPC 错误码，其次取真实错误文本里出现的官方码。 */
+  code: string
+  error: string
+  warning: string
+  note: string
+  callVerified: boolean
+  tools: OfficialDiagTool[]
+}
+
+const platform = usePlatform()
+const siteBaseUrl = ref('')
+/** Key 只驻留内存：绝不进 `form`（`form` 会被 watch 写进 sessionStorage）。 */
+const officialKey = ref('')
+const officialKeyVisible = ref(false)
+const officialNotice = ref('')
+const officialNoticeOk = ref(true)
+const diagnosing = ref(false)
+const officialDiag = ref<OfficialDiag | null>(null)
+
+/** 站点 base 的唯一来源是 license status 的 `siteBaseUrl`；不硬编码任何域名。 */
+const officialEndpoint = computed(() => (
+  siteBaseUrl.value ? `${siteBaseUrl.value}/api/mcp/v1` : ''
+))
+
+async function loadSiteBase() {
+  try {
+    const status = await platform.license.getStatus()
+    siteBaseUrl.value = String(status?.siteBaseUrl || '').replace(/\/+$/, '')
+  } catch {
+    siteBaseUrl.value = ''
+  }
+}
+
+function officialScopeFor(tool: string): string {
+  return OFFICIAL_TOOL_SCOPES[tool] || t('mcp.official.scopeUnknown')
+}
+
+/** 只从**真实**错误文本里提取官方错误码；文本里没有就留空，不编造。 */
+function extractOfficialCode(text: string): string {
+  const raw = text || ''
+  // 契约里 scope 不足的错误码优先：网关可能把它折进错误文本而非独立字段。
+  if (raw.includes('INSUFFICIENT_SCOPE')) return 'INSUFFICIENT_SCOPE'
+  const match = /\b[A-Z][A-Z0-9_]{3,}\b/.exec(raw)
+  return match ? match[0] : ''
+}
+
+function applyOfficialPreset() {
+  officialDiag.value = null
+  if (!officialEndpoint.value) {
+    officialNoticeOk.value = false
+    officialNotice.value = t('mcp.official.siteBaseMissing')
+    return
+  }
+  if (!editing.value) form.name = OFFICIAL_SERVER_NAME
+  form.url = officialEndpoint.value
+  form.command = ''
+  form.args = ''
+  officialNoticeOk.value = true
+  officialNotice.value = t('mcp.official.presetApplied', { url: officialEndpoint.value })
+}
+
+function resetOfficialState() {
+  officialKey.value = ''
+  officialKeyVisible.value = false
+  officialNotice.value = ''
+  officialNoticeOk.value = true
+  officialDiag.value = null
+}
+
+/**
+ * 诊断 = 先把配置（连同 Bearer Key）落到网关，再由网关真实握手。
+ * probe 读的是网关已存配置 + 台账里的凭证，不先落配置就没有可握手的对象。
+ */
+async function diagnoseOfficial() {
+  if (diagnosing.value) return
+  const name = form.name.trim()
+  const url = form.url.trim()
+  if (!name || !url) {
+    officialNoticeOk.value = false
+    officialNotice.value = t('mcp.official.requiredFields')
+    officialDiag.value = null
+    return
+  }
+  diagnosing.value = true
+  officialNotice.value = ''
+  officialDiag.value = null
+  try {
+    const params: Record<string, unknown> = {
+      name,
+      url,
+      command: form.command.trim(),
+      args: parseArgs(form.args),
+    }
+    const key = officialKey.value.trim()
+    if (key) params.bearerToken = key
+    const method = editing.value ? 'mcp.servers.update' : 'mcp.servers.add'
+    const saved = await rpc.call<{ ok?: boolean; error?: string; code?: string }>(method, params)
+    if (saved?.ok === false) {
+      const error = saved.error || t('mcp.official.saveFailed')
+      officialDiag.value = {
+        ok: false,
+        endpoint: url,
+        code: extractOfficialCode(error) || saved.code || '',
+        error,
+        warning: '',
+        note: '',
+        callVerified: false,
+        tools: [],
+      }
+      return
+    }
+    // Key 已进网关加密台账：立刻清掉内存里的明文，界面不再留副本。
+    officialKey.value = ''
+    const res = await rpc.call<{
+      ok?: boolean
+      endpoint?: string
+      tools?: ProbeTool[]
+      error?: string
+      code?: string
+      callVerified?: boolean
+      lastError?: string | null
+      note?: string
+    }>('mcp.servers.probe', { name })
+    if (res?.ok === false) {
+      const error = res.error || t('mcp.page.probeFailed')
+      officialDiag.value = {
+        ok: false,
+        endpoint: url,
+        code: extractOfficialCode(error) || res.code || '',
+        error,
+        warning: '',
+        note: '',
+        callVerified: false,
+        tools: [],
+      }
+      return
+    }
+    const lastError = String(res?.lastError || '').trim()
+    officialDiag.value = {
+      ok: true,
+      endpoint: res?.endpoint || url,
+      code: lastError ? extractOfficialCode(lastError) : '',
+      error: '',
+      warning: lastError,
+      note: String(res?.note || ''),
+      callVerified: Boolean(res?.callVerified),
+      tools: (res?.tools || []).map(tool => ({
+        name: tool.name,
+        description: tool.description,
+        scope: officialScopeFor(tool.name),
+      })),
+    }
+  } catch (e) {
+    const error = errText(e)
+    officialDiag.value = {
+      ok: false,
+      endpoint: url,
+      code: extractOfficialCode(error) || errCode(e) || '',
+      error,
+      warning: '',
+      note: '',
+      callVerified: false,
+      tools: [],
+    }
+  } finally {
+    diagnosing.value = false
+  }
+}
+
 const filteredServers = computed(() => {
   const q = serverSearch.value.trim().toLowerCase()
   return servers.value.filter(server => {
@@ -637,6 +934,7 @@ function openAdd() {
   form.args = ''
   form.env = ''
   formResult.value = ''
+  resetOfficialState()
   formOpen.value = true
 }
 
@@ -649,6 +947,7 @@ function openEdit(server: McpServer) {
   // env 值只写不回显：编辑时留空 = 不改；已设置的键在列表的 env 列可见。
   form.env = ''
   formResult.value = ''
+  resetOfficialState()
   formOpen.value = true
 }
 
@@ -662,6 +961,7 @@ function duplicateServer(server: McpServer) {
   form.env = ''
   formResult.value = ''
   formOk.value = true
+  resetOfficialState()
   formOpen.value = true
 }
 
@@ -755,6 +1055,9 @@ async function saveServer() {
     }
     // 编辑时 env 留空 = 保留原值（不回显、不覆盖）；新增时留空 = 空环境。
     if (env) params.env = env
+    // Key 只从内存里的输入框取，交给网关写加密台账；绝不进 URL / 日志 / 提示。
+    const officialToken = officialKey.value.trim()
+    if (officialToken) params.bearerToken = officialToken
     const method = editing.value ? 'mcp.servers.update' : 'mcp.servers.add'
     const res = await rpc.call<{ ok?: boolean; error?: string; code?: string }>(method, params)
     if (res?.ok === false) {
@@ -762,6 +1065,7 @@ async function saveServer() {
       formResult.value = res.code ? `${res.code}: ${res.error || ''}` : (res.error || t('mcp.page.saveFailed'))
       return
     }
+    officialKey.value = ''
     formOk.value = true
     formResult.value = t('mcp.page.saved', { name: form.name.trim() })
     formOpen.value = false
@@ -1089,7 +1393,7 @@ function revokeAuth(serviceId: string): void {
 async function loadAll() {
   busy.value = true
   try {
-    await Promise.all([loadServers(), loadPlugins()])
+    await Promise.all([loadServers(), loadPlugins(), loadSiteBase()])
   } finally {
     busy.value = false
   }
@@ -1103,8 +1407,8 @@ onMounted(() => {
 <style scoped>
 .mcp-stage { padding: 24px 28px; max-width: 1200px; margin: 0 auto; }
 .mcp-error {
-  margin-top: 14px;
-  padding: 10px 14px;
+  margin-top: var(--sp-4);
+  padding: var(--sp-3) var(--sp-4);
   border-radius: var(--radius-sm);
   border: 1px solid color-mix(in srgb, var(--danger) 30%, transparent);
   background: color-mix(in srgb, var(--danger) 10%, var(--card));
@@ -1112,8 +1416,8 @@ onMounted(() => {
   font-size: var(--fs-xs);
 }
 .mcp-card {
-  margin-top: 16px;
-  padding: 16px;
+  margin-top: var(--sp-4);
+  padding: var(--sp-4);
   border: 1px solid var(--hairline);
   border-radius: var(--radius-md);
   background: var(--card);
@@ -1122,17 +1426,17 @@ onMounted(() => {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 10px;
+  gap: var(--sp-3);
   flex-wrap: wrap;
 }
 .mcp-card__title { font-size: var(--fs-sm); font-weight: 700; color: var(--text); }
-.mcp-note { margin-top: 8px; font-size: var(--fs-xs); color: var(--text-dim); word-break: break-word; }
+.mcp-note { margin-top: var(--sp-2); font-size: var(--fs-xs); color: var(--text-dim); word-break: break-word; }
 .mcp-note--err { color: var(--danger); }
-.mcp-auth { margin-top: 12px; display: grid; gap: 10px; }
-.mcp-auth__row { padding: 10px 12px; border: 1px solid var(--hairline); border-radius: var(--radius-sm); background: var(--bg-hover); }
-.mcp-auth__main { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-size: var(--fs-xs); }
-.mcp-auth__actions { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin-top: 8px; font-size: var(--fs-xs); }
-.mcp-table { width: 100%; border-collapse: collapse; margin-top: 10px; font-size: var(--fs-xs); }
+.mcp-auth { margin-top: var(--sp-3); display: grid; gap: var(--sp-3); }
+.mcp-auth__row { padding: var(--sp-3) var(--sp-3); border: 1px solid var(--hairline); border-radius: var(--radius-sm); background: var(--bg-hover); }
+.mcp-auth__main { display: flex; align-items: center; gap: var(--sp-2); flex-wrap: wrap; font-size: var(--fs-xs); }
+.mcp-auth__actions { display: flex; align-items: center; gap: var(--sp-3); flex-wrap: wrap; margin-top: var(--sp-2); font-size: var(--fs-xs); }
+.mcp-table { width: 100%; border-collapse: collapse; margin-top: var(--sp-3); font-size: var(--fs-xs); }
 .mcp-table th,
 .mcp-table td {
   text-align: left;
@@ -1146,7 +1450,7 @@ onMounted(() => {
 .mcp-dim { color: var(--text-dim); }
 .mcp-kind {
   display: inline-block;
-  margin-right: 6px;
+  margin-right: var(--sp-2);
   padding: 1px 7px;
   border-radius: var(--radius-pill);
   background: var(--bg-hover);
@@ -1179,8 +1483,8 @@ onMounted(() => {
   color: var(--warn);
 }
 .mcp-summary {
-  margin-top: 10px;
-  padding: 8px 12px;
+  margin-top: var(--sp-3);
+  padding: var(--sp-2) var(--sp-3);
   border: 1px solid var(--hairline);
   border-radius: var(--radius-sm);
   background: var(--bg-hover);
@@ -1188,20 +1492,20 @@ onMounted(() => {
   font-size: var(--fs-xs);
 }
 .mcp-dsn-note { display: block; margin-top: 2px; }
-.mcp-tools__more { margin-top: 8px; }
+.mcp-tools__more { margin-top: var(--sp-2); }
 .mcp-call { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2); margin-top: var(--sp-2); }
-.mcp-call__input { flex: 1 1 180px; min-height: 34px; padding: 0 var(--sp-2); border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--bg-elevated); color: var(--text); }
-.mcp-actions { display: flex; gap: 6px; flex-wrap: wrap; }
+.mcp-call__input { flex: 1 1 180px; min-height: 34px; padding: 0 var(--sp-2); border: 1px solid var(--border-strong); border-radius: var(--radius-sm); background: var(--bg-elevated); color: var(--text); }
+.mcp-actions { display: flex; gap: var(--sp-2); flex-wrap: wrap; }
 .mcp-danger { color: var(--danger); }
-.mcp-form { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin-top: 12px; }
-.mcp-field { display: flex; flex-direction: column; gap: 4px; font-size: var(--fs-2xs); color: var(--text-dim); }
+.mcp-form { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--sp-3); margin-top: var(--sp-3); }
+.mcp-field { display: flex; flex-direction: column; gap: var(--sp-1); font-size: var(--fs-2xs); color: var(--text-dim); }
 .mcp-field--full { grid-column: 1 / -1; }
 .mcp-field__hint { color: var(--text-dim); font-size: var(--fs-2xs); line-height: 1.5; }
 .mcp-input,
 .mcp-textarea {
   padding: 7px 10px;
   border-radius: var(--radius-sm);
-  border: 1px solid var(--hairline);
+  border: 1px solid var(--border-strong);
   background: var(--bg);
   color: var(--text);
   font-size: var(--fs-xs);
@@ -1215,12 +1519,12 @@ onMounted(() => {
   grid-column: 1 / -1;
   display: flex;
   justify-content: flex-end;
-  gap: 8px;
-  margin-top: 4px;
+  gap: var(--sp-2);
+  margin-top: var(--sp-1);
 }
 .mcp-form__result {
   grid-column: 1 / -1;
-  padding: 8px 12px;
+  padding: var(--sp-2) var(--sp-3);
   border-radius: var(--radius-sm);
   font-size: var(--fs-xs);
   background: color-mix(in srgb, var(--ok) 10%, var(--card));
@@ -1230,20 +1534,43 @@ onMounted(() => {
   background: color-mix(in srgb, var(--danger) 10%, var(--card));
   color: var(--danger);
 }
-.mcp-tools { margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--hairline); }
-.mcp-tools__head { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-size: var(--fs-xs); }
-.mcp-tools__list { list-style: none; margin: 8px 0 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
-.mcp-tools__row { display: flex; gap: 10px; align-items: baseline; font-size: var(--fs-xs); }
+.mcp-official {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-2);
+  padding: var(--sp-3);
+  border: 1px solid var(--hairline);
+  border-radius: var(--radius-sm);
+  background: var(--bg-hover);
+}
+.mcp-official__head { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-2); flex-wrap: wrap; font-size: var(--fs-xs); }
+.mcp-official__key { display: flex; align-items: center; gap: var(--sp-2); }
+.mcp-official__key .mcp-input { flex: 1 1 auto; min-width: 0; }
+.mcp-official__actions { display: flex; justify-content: flex-end; gap: var(--sp-2); }
+.mcp-official__result {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-1);
+  padding: var(--sp-2) var(--sp-3);
+  border: 1px solid var(--hairline);
+  border-radius: var(--radius-sm);
+  background: var(--card);
+}
+.mcp-official__status { display: flex; align-items: center; gap: var(--sp-2); flex-wrap: wrap; }
+.mcp-tools { margin-top: var(--sp-3); padding-top: var(--sp-3); border-top: 1px solid var(--hairline); }
+.mcp-tools__head { display: flex; align-items: center; gap: var(--sp-2); flex-wrap: wrap; font-size: var(--fs-xs); }
+.mcp-tools__list { list-style: none; margin: var(--sp-2) 0 0; padding: 0; display: flex; flex-direction: column; gap: var(--sp-1); }
+.mcp-tools__row { display: flex; gap: var(--sp-3); align-items: baseline; font-size: var(--fs-xs); }
 .mcp-tools__desc { color: var(--text-muted); font-size: var(--fs-2xs); word-break: break-word; }
 @media (max-width: 767.98px) {
   .mcp-form { grid-template-columns: minmax(0, 1fr); }
-  .mcp-stage { padding: var(--sp-4) 14px; }
+  .mcp-stage { padding: var(--sp-4) var(--sp-4); }
 }
-.mcp-toolbar { align-items: center; display: flex; flex-wrap: wrap; gap: 10px; margin-top: 14px; }
-.mcp-search { align-items: center; background: var(--bg); border: 1px solid var(--hairline); border-radius: var(--radius-md); display: flex; gap: 8px; min-width: 260px; padding: 7px 11px; }
+.mcp-toolbar { align-items: center; display: flex; flex-wrap: wrap; gap: var(--sp-3); margin-top: var(--sp-4); }
+.mcp-search { align-items: center; background: var(--bg); border: 1px solid var(--hairline); border-radius: var(--radius-md); display: flex; gap: var(--sp-2); min-width: 260px; padding: 7px 11px; }
 .mcp-search input { background: transparent; border: 0; color: var(--text); font-family: inherit; font-size: var(--fs-xs); outline: none; width: 100%; }
-.mcp-chips { display: flex; flex-wrap: wrap; gap: 6px; }
-.mcp-chip { background: var(--bg); border: 1px solid var(--hairline); border-radius: var(--radius-pill); color: var(--text-dim); cursor: pointer; font: inherit; font-size: var(--fs-xs); padding: 5px 12px; }
+.mcp-chips { display: flex; flex-wrap: wrap; gap: var(--sp-2); }
+.mcp-chip { background: var(--bg); border: 1px solid var(--hairline); border-radius: var(--radius-pill); color: var(--text-dim); cursor: pointer; font: inherit; font-size: var(--fs-xs); padding: var(--sp-1) var(--sp-3); }
 .mcp-chip:hover { color: var(--text); }
 .mcp-chip.is-active { background: color-mix(in srgb, var(--accent) 12%, var(--card)); border-color: var(--accent); color: var(--accent); }
 .mcp-count { color: var(--text-dim); font-size: var(--fs-2xs); }

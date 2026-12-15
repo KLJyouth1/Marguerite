@@ -326,8 +326,9 @@ impl DshPluginHost {
                     String::from_utf8_lossy(&stderr).trim()
                 ))
             })?;
-        let response: Value = serde_json::from_str(line)
-            .map_err(|error| DshHostError::BadResponse(format!("JSON 解析失败: {error}: {line}")))?;
+        let response: Value = serde_json::from_str(line).map_err(|error| {
+            DshHostError::BadResponse(format!("JSON 解析失败: {error}: {line}"))
+        })?;
 
         if response.get("ok").and_then(Value::as_bool) == Some(true) {
             return Ok(response.get("value").cloned().unwrap_or(Value::Null));
@@ -393,13 +394,21 @@ mod tests {
     #[tokio::test]
     async fn method_that_throws_is_reported_not_swallowed() {
         let error = host()
-            .call("dsh-fixture-service", "boom", json!([]), DEFAULT_CALL_TIMEOUT)
+            .call(
+                "dsh-fixture-service",
+                "boom",
+                json!([]),
+                DEFAULT_CALL_TIMEOUT,
+            )
             .await
             .expect_err("抛错必须变成 Err");
         match error {
             DshHostError::Plugin { kind, message } => {
                 assert_eq!(kind, "runtime");
-                assert!(message.contains("fixture boom"), "原始信息必须保留: {message}");
+                assert!(
+                    message.contains("fixture boom"),
+                    "原始信息必须保留: {message}"
+                );
             }
             other => panic!("期望 Plugin 错误，实际 {other:?}"),
         }
@@ -408,7 +417,12 @@ mod tests {
     #[tokio::test]
     async fn unknown_method_fails_closed() {
         let error = host()
-            .call("dsh-fixture-service", "no_such_method", json!([]), DEFAULT_CALL_TIMEOUT)
+            .call(
+                "dsh-fixture-service",
+                "no_such_method",
+                json!([]),
+                DEFAULT_CALL_TIMEOUT,
+            )
             .await
             .expect_err("未知方法必须失败");
         assert_eq!(error.code(), "DSH_PLUGIN_ERROR");
@@ -418,7 +432,12 @@ mod tests {
     #[tokio::test]
     async fn unknown_plugin_fails_closed() {
         let error = host()
-            .call("dsh-plugin-that-does-not-exist", "x", json!([]), DEFAULT_CALL_TIMEOUT)
+            .call(
+                "dsh-plugin-that-does-not-exist",
+                "x",
+                json!([]),
+                DEFAULT_CALL_TIMEOUT,
+            )
             .await
             .expect_err("未知插件必须失败");
         assert_eq!(error.code(), "DSH_PLUGIN_ERROR");

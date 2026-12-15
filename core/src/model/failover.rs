@@ -73,7 +73,8 @@ pub fn attempt_cap(class: Option<ProviderErrorClass>) -> usize {
         }
         None => {
             let retries = crate::agent::budget_policy::default_max_retries() as usize;
-            (retries + FIRST_ATTEMPT).min(crate::agent::budget_policy::MAX_RETRIES as usize + FIRST_ATTEMPT)
+            (retries + FIRST_ATTEMPT)
+                .min(crate::agent::budget_policy::MAX_RETRIES as usize + FIRST_ATTEMPT)
         }
     }
 }
@@ -158,10 +159,7 @@ tokio::task_local! {
 /// 2 MB 的 libtest 线程栈会直接 STATUS_STACK_OVERFLOW（实测
 /// `test_chat_retry_*` 会挂；去掉这一层嵌套即恢复，见控制组）。
 /// 装箱放在封装里做，调用方不需要记得加。
-pub fn scope<F>(
-    sink: Arc<FailoverSink>,
-    fut: F,
-) -> impl std::future::Future<Output = F::Output>
+pub fn scope<F>(sink: Arc<FailoverSink>, fut: F) -> impl std::future::Future<Output = F::Output>
 where
     F: std::future::Future,
 {
@@ -172,7 +170,6 @@ where
 pub fn record(record: FailoverRecord) {
     let _ = FAILOVER_SINK.try_with(|sink| sink.record(record));
 }
-
 
 // MAGIC-NUMBERS: 以下常量替代原先散落在调用点的裸数字。
 /// 首轮尝试数：零重试也至少跑 1 次。

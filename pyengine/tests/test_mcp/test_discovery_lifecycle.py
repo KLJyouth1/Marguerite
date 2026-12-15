@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import asyncio
 from typing import Any
 
 import pytest
@@ -101,6 +102,35 @@ async def test_failed_mcp_discovery_closes_client_without_leaking(
 
     with pytest.raises(RuntimeError, match="list failed"):
         await discovery.discover_and_register(config, ToolRegistry())
+
+    assert client.closed is True
+    assert discovery.active_clients_snapshot() == ()
+
+
+@pytest.mark.asyncio
+async def test_cancelled_mcp_discovery_closes_client_without_leaking(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from opensquilla.mcp import discovery
+
+    config = MCPServerConfig(name="cancelled", transport="stdio", command="mock-mcp")
+    client = FakeMCPClient(config)
+    list_started = asyncio.Event()
+
+    async def wait_for_list_tools() -> list[MCPToolDef]:
+        list_started.set()
+        await asyncio.Event().wait()
+        return []
+
+    monkeypatch.setattr(client, "list_tools", wait_for_list_tools)
+    monkeypatch.setattr(discovery, "create_client", lambda _config: client)
+
+    task = asyncio.create_task(discovery.discover_and_register(config, ToolRegistry()))
+    await asyncio.wait_for(list_started.wait(), timeout=5)
+    task.cancel()
+
+    with pytest.raises(asyncio.CancelledError):
+        await task
 
     assert client.closed is True
     assert discovery.active_clients_snapshot() == ()

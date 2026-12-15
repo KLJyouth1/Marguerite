@@ -1,0 +1,28 @@
+schema_version: 1
+module_path: platform_web_runtime/qa_scripts_and_shots
+title: 平台 QA 自动化脚本与截图输出
+scope:
+    - platform/scripts/
+    - platform/shots/
+    - platform/tmpdata/
+source_files: []
+depends_on: []
+related_to: []
+kk_module_id: 71b1e358-0fe1-4cfd-a079-33ae37806194
+kk_ordinal: 4
+kk_cards:
+    architecture_design:
+        id: 8b1162f4-fb0c-4202-a71f-a2e61496d381
+        title: 平台 QA 自动化脚本与截图输出
+    coding_conventions:
+        id: 4722fb5e-3257-4aff-bc5c-168ce0058ffb
+        title: 平台 QA 自动化脚本与截图输出
+    overview:
+        id: 97857e0f-2c8c-4cd8-b6b8-826148f5b945
+        title: 平台 QA 自动化脚本与截图输出
+    tech_stack:
+        id: 8b0fad09-a1e7-4832-89f8-805c881194f7
+        title: 平台 QA 自动化脚本与截图输出
+    unique_setup_and_commands:
+        id: 23f24632-514c-4899-96cd-bcc1808ddb33
+        title: 平台 QA 自动化脚本与截图输出

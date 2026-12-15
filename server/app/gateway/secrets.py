@@ -27,6 +27,16 @@ def _key() -> bytes:
     return hashlib.sha256(raw.encode("utf-8")).digest()
 
 
+def vault_ready() -> bool:
+    """密钥库是否真正可用：与 ``_key()`` 用同一口径（至少 16 字符）。
+
+    只判「变量非空」会撒谎：密钥已配但短于 16 字符时，管理台仍会显示
+    「密钥库已启用」，而 ``seal()`` 实际仍抛 500。所有对外展示密钥库
+    启用状态的地方（管理台模型页、启动自检）都应以本函数为准。
+    """
+    return len(os.environ.get("GW_SECRET_KEY", "").strip()) >= 16
+
+
 def seal(plaintext: str) -> str:
     if not plaintext:
         raise ApiError(422, "SECRET_EMPTY", "凭证不能为空")

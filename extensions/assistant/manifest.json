@@ -1,0 +1,17 @@
+{
+  "manifest_version": 3,
+  "name": "Marguerite 助手",
+  "description": "Marguerite 助手：帮你在官网与个人中心里看懂套餐、下载、设备授权与 MCP 接入，并给出下一步可做的操作。",
+  "version": "0.1.2",
+  "icons": { "16": "icon/16.png", "32": "icon/32.png", "48": "icon/48.png", "96": "icon/96.png", "128": "icon/128.png" },
+  "permissions": ["sidePanel"],
+  "host_permissions": ["https://marguerite.gxggm.com/*"],
+  "action": { "default_title": "Marguerite 助手" },
+  "side_panel": { "default_path": "sidepanel.html" },
+  "options_page": "options.html",
+  "minimum_chrome_version": "116",
+  "background": { "service_worker": "background.js" },
+  "content_scripts": [
+    { "matches": ["https://marguerite.gxggm.com/*"], "js": ["content-scripts/content.js"] }
+  ]
+}

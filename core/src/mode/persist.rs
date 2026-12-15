@@ -64,10 +64,7 @@ pub fn restore_runtime_mode_from_disk() -> ModeKind {
     match Config::load() {
         Ok(cfg) => {
             let kind = resolve_mode_from_config(&cfg);
-            tracing::info!(
-                mode = kind.as_str(),
-                "[mode] 已恢复上次选择的运行时模式"
-            );
+            tracing::info!(mode = kind.as_str(), "[mode] 已恢复上次选择的运行时模式");
             kind
         }
         Err(error) => {
@@ -113,12 +110,22 @@ mod tests {
 
         // 真源（文件）：整份 mode 状态已写入，且旧布尔镜像一致。
         let on_disk = Config::load().expect("落盘后应可读回");
-        assert_eq!(on_disk.mode.current, "plan", "模式名必须持久化到 mode.current");
-        assert!(!on_disk.bloom.parallel_enabled, "Plan 不是 Bloom，镜像位应为 false");
+        assert_eq!(
+            on_disk.mode.current, "plan",
+            "模式名必须持久化到 mode.current"
+        );
+        assert!(
+            !on_disk.bloom.parallel_enabled,
+            "Plan 不是 Bloom，镜像位应为 false"
+        );
 
         // 重新构造状态：等价于重启后首次 runtime_mode() 的恢复路径。
         let restored = restore_runtime_mode_from_disk();
-        assert_eq!(restored, ModeKind::Plan, "重启后必须仍是 Plan，而不是静默回落 Agent");
+        assert_eq!(
+            restored,
+            ModeKind::Plan,
+            "重启后必须仍是 Plan，而不是静默回落 Agent"
+        );
 
         restore_config_dir(&tmp, old);
     }
@@ -159,7 +166,10 @@ mod tests {
         let legacy_plain: Config =
             serde_yaml::from_str("model:\n  provider: deepseek\n").expect("旧配置必须可读");
         assert_eq!(resolve_mode_from_config(&legacy_plain), ModeKind::Agent);
-        assert_eq!(legacy_plain.mode.current, "", "缺 mode 段时 current 应为空（未选择）");
+        assert_eq!(
+            legacy_plain.mode.current, "",
+            "缺 mode 段时 current 应为空（未选择）"
+        );
     }
 
     /// 逐一确认：`modes/*.yaml` 的每一个真实模式都能写入并原样恢复。

@@ -65,6 +65,23 @@ def _register(client, email: str, org_name: str) -> dict:
     )
 
 
+def _expire_trial_balances(client, org_id: str) -> None:
+    """把注册试用（bec1cb7f）写出的当期账面行置为过期，构造「无当期账面行」状态。
+
+    账面行被 mt_quota_ledger 外键锚定（ON DELETE RESTRICT），而 ledger 是
+    append-only 不可删改，所以不能 DELETE；schema CHECK 要求 period_end_ms >
+    period_start_ms（001_init.sql），零长度周期非法——把 period_end_ms 收到
+    period_start_ms + 1（1ms 周期，早已过去，永远不满足 period_start<=now<period_end）
+    即可让 usage 端点如实走空账面分支。period_start_ms 不动，外键与唯一键都不受影响。
+    """
+    with _conn(client) as connection:
+        connection.execute(
+            "UPDATE mt_quota_balances SET period_end_ms=period_start_ms+1 WHERE org_id=?",
+            (org_id,),
+        )
+        connection.commit()
+
+
 def _session(result: dict) -> dict:
     return {"marguerite_mt_access": result["session"]["access_token"]}
 
@@ -84,12 +101,20 @@ def _insert_balance(
     end_ms: int,
     updated_at_ms: int,
 ) -> None:
+    # 注册试用可能已在同一 (org_id,unit,period_start_ms) 写过账面行（唯一键），
+    # 且该行被 append-only ledger 外键锚定不可删：用 UPSERT 把账面改写成用例
+    # 需要的状态（含周期止点），而不是撞 IntegrityError。
     with _conn(client) as connection:
         connection.execute(
             """INSERT INTO mt_quota_balances
             (org_id,unit,period_start_ms,period_end_ms,granted,consumed,
              soft_limit,hard_limit,overage_policy,updated_at_ms)
-            VALUES(?,?,?,?,?,?,?,?,?,?)""",
+            VALUES(?,?,?,?,?,?,?,?,?,?)
+            ON CONFLICT(org_id,unit,period_start_ms) DO UPDATE SET
+             period_end_ms=excluded.period_end_ms,granted=excluded.granted,
+             consumed=excluded.consumed,soft_limit=excluded.soft_limit,
+             hard_limit=excluded.hard_limit,overage_policy=excluded.overage_policy,
+             updated_at_ms=excluded.updated_at_ms""",
             (org_id, unit, start_ms, end_ms, granted, consumed,
              granted, granted, "reject", updated_at_ms),
         )
@@ -110,6 +135,7 @@ def test_usage_requires_session(client):
 
 def test_usage_empty_without_balances(client):
     account = _register(client, "usage-empty@example.invalid", "Usage Empty Org")
+    _expire_trial_balances(client, account["org"]["id"])
     response = client.get(USAGE_PATH, cookies=_session(account))
     assert response.status_code == 200, response.text
     payload = response.json()
@@ -167,6 +193,7 @@ def test_usage_returns_token_totals_and_items(client):
 
 def test_usage_without_token_rows_has_no_totals(client):
     account = _register(client, "usage-edg@example.invalid", "Usage Edg Org")
+    _expire_trial_balances(client, account["org"]["id"])
     start_ms, end_ms = _current_period()
     _insert_balance(client, account["org"]["id"], "edg_cache", 5_000, 100, start_ms, end_ms, now_ms())
 
@@ -180,6 +207,7 @@ def test_usage_without_token_rows_has_no_totals(client):
 
 def test_usage_ignores_expired_period_rows(client):
     account = _register(client, "usage-old@example.invalid", "Usage Old Org")
+    _expire_trial_balances(client, account["org"]["id"])
     at = now_ms()
     old_start, old_end = period_bounds("month", at - 40 * 86_400_000)
     _insert_balance(client, account["org"]["id"], "token", 1_000_000, 999_999, old_start, old_end, at)

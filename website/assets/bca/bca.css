@@ -1,0 +1,135 @@
+/* ── BCA 文档级表面（Task 3.2）──────────────────────────────────────────────
+   基线：business-plan.pdf 实测 → brand/spec/visual-baseline.json
+   色值真源：brand/spec/palette.json#documentPalette；角色名真源：brand/spec/surface-tokens.json。
+   本文件只做两件事：① 逐字复刻已登记的 --vb-* 令牌（值漂移 / 未登记变量名由
+   scripts/check-cross-surface-brand.py 判红）；② 用这些令牌实现 PDF 的版式纪律 ——
+   字号只用 7 级、表格统一（#5C3A1A 表头 + 白字 10pt Bold、斑马纹 #FFFFFF / #FFF9EF、
+   全网格 0.5pt #E8D9BE、单元格左内边距 7pt、行高 24pt / 38pt、全左对齐）、
+   文档层零圆角 / 零阴影 / 零渐变 / 零图标。
+   本页不加载站内 nav.css / styles.css：站内 nav.js 会把本页导航换成站内大菜单。 */
+:root{
+  --vb-brand-brown:#5C3A1A; --vb-ink:#2B2118; --vb-muted:#7A6A58;
+  --vb-surface-white:#FFFFFF; --vb-cream:#FFF9EF; --vb-hairline:#E8D9BE;
+  --vb-fs-38pt:50.67px; --vb-fs-17pt:22.67px; --vb-fs-13pt:17.33px;
+  --vb-fs-10p5pt:14px; --vb-fs-10pt:13.33px; --vb-fs-9pt:12px; --vb-fs-8p5pt:11.33px;
+  --vb-lh-body:20.67px; --vb-space-para-after:9.33px; --vb-space-list-after:5.33px;
+  --vb-space-h2-before:37.33px; --vb-space-h1-before:48px;
+  --vb-page-margin:75.59px; --vb-measure:626.65px;
+  --vb-table-row-h:32px; --vb-table-row-h-2:50.67px; --vb-table-cell-pad-left:9.33px;
+  --vb-table-grid-w:0.67px; --vb-table-grid-color:var(--vb-hairline);
+  --vb-table-zebra-odd:var(--vb-surface-white); --vb-table-zebra-even:var(--vb-cream);
+  --vb-table-header-bg:var(--vb-brand-brown); --vb-table-header-fg:var(--vb-surface-white);
+}
+*,*::before,*::after{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body.bca{
+  margin:0;
+  background:var(--vb-surface-white);
+  color:var(--vb-ink);
+  font-family:"PingFang SC","HarmonyOS Sans SC","Microsoft YaHei","Noto Sans SC",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+  font-size:var(--vb-fs-10p5pt);
+  line-height:var(--vb-lh-body);
+  -webkit-font-smoothing:antialiased;
+}
+.bca a{color:var(--vb-brand-brown);text-underline-offset:3px}
+.bca a:focus-visible{outline:2px solid var(--vb-brand-brown);outline-offset:2px}
+.bca .wrap{width:100%;max-width:var(--vb-measure);margin-inline:auto;padding-inline:min(var(--vb-page-margin),6vw)}
+.bca .skip{position:absolute;left:0;top:-4rem;z-index:100;padding:var(--vb-space-list-after) var(--vb-space-para-after);background:var(--vb-brand-brown);color:var(--vb-surface-white)}
+.bca .skip:focus-visible{top:0}
+
+/* 顶部导航：静态链接，不加载站内 nav.js */
+.bca .nav{border-bottom:var(--vb-table-grid-w) solid var(--vb-hairline);background:var(--vb-surface-white)}
+.bca .nav__inner{max-width:var(--vb-measure);margin-inline:auto;padding:var(--vb-space-para-after) min(var(--vb-page-margin),6vw);display:flex;flex-wrap:wrap;align-items:baseline;gap:var(--vb-space-para-after) var(--vb-space-h2-before)}
+.bca .brand{font-size:var(--vb-fs-9pt);font-weight:700;letter-spacing:.2em;text-decoration:none;color:var(--vb-brand-brown)}
+.bca .nav__links{display:flex;flex-wrap:wrap;gap:var(--vb-space-para-after) var(--vb-space-h2-before);margin-left:auto;font-size:var(--vb-fs-9pt);color:var(--vb-muted)}
+.bca .nav__links a{text-decoration:none;color:var(--vb-muted)}
+.bca .nav__links a:hover{color:var(--vb-brand-brown)}
+.bca .nav__links a.is-current{color:var(--vb-brand-brown);border-bottom:var(--vb-table-grid-w) solid var(--vb-brand-brown)}
+
+/* 面包屑：列表 ↔ 项目 ↔ 条目 的双向可达 */
+.bca .crumbs{border-bottom:var(--vb-table-grid-w) solid var(--vb-hairline);background:var(--vb-cream)}
+.bca .crumbs ol{max-width:var(--vb-measure);margin-inline:auto;padding:var(--vb-space-list-after) min(var(--vb-page-margin),6vw);display:flex;flex-wrap:wrap;gap:var(--vb-space-list-after);list-style:none;font-size:var(--vb-fs-9pt);color:var(--vb-muted)}
+.bca .crumbs li+li::before{content:"/";margin-right:var(--vb-space-list-after);color:var(--vb-hairline)}
+.bca .crumbs [aria-current]{color:var(--vb-ink)}
+
+/* 封面：PDF 封面结构 = 主标题 / 副标题 / 引言 / 主视觉 / 信息表 / 免责声明 */
+.bca .cover{padding:var(--vb-space-h1-before) 0 var(--vb-space-h2-before)}
+.bca .cover__kicker{margin:0 0 var(--vb-space-para-after);font-size:var(--vb-fs-9pt);letter-spacing:.16em;color:var(--vb-muted)}
+.bca h1{margin:0 0 var(--vb-space-para-after);font-size:var(--vb-fs-38pt);line-height:1.18;font-weight:700;color:var(--vb-brand-brown)}
+.bca .cover__sub{margin:0 0 var(--vb-space-h2-before);font-size:var(--vb-fs-17pt);line-height:1.35;font-weight:700;color:var(--vb-ink)}
+.bca .cover__lede{margin:0 0 var(--vb-space-h2-before);font-size:var(--vb-fs-10p5pt);color:var(--vb-ink)}
+.bca .cover__fig{margin:0 0 var(--vb-space-h2-before)}
+.bca .cover__fig img,.bca figure img{display:block;width:100%;height:auto;border:var(--vb-table-grid-w) solid var(--vb-hairline)}
+.bca figcaption{margin-top:var(--vb-space-list-after);font-size:var(--vb-fs-9pt);color:var(--vb-muted);text-align:left}
+
+/* 封面版式（PDF 第 1 页）：标题块居中，信息表无表头、无竖线，仅行间发丝线 */
+.bca .cover__kicker,.bca .cover h1,.bca .cover__sub{text-align:center}
+.bca .cover h1{text-wrap:balance}
+.bca .cover__sub{text-wrap:balance}
+.bca .cover__meta table{border:0}
+.bca .cover__meta tbody tr{background:var(--vb-surface-white);border-bottom:var(--vb-table-grid-w) solid var(--vb-table-grid-color)}
+.bca .cover__meta tbody tr:last-child{border-bottom:0}
+.bca .cover__meta th,.bca .cover__meta td{border:0;height:var(--vb-table-row-h);vertical-align:top}
+.bca .cover__meta tbody th{width:24%;padding-left:0;white-space:nowrap}
+.bca .cover__meta tbody td{padding-left:var(--vb-table-cell-pad-left)}
+
+/* 条目页标题（列表页用 H1 级 17pt；封面级页面用 38pt） */
+.bca .doc-title{margin:0 0 var(--vb-space-para-after);font-size:var(--vb-fs-17pt);line-height:1.35;font-weight:700;color:var(--vb-brand-brown)}
+.bca .doc-group{margin:0 0 var(--vb-space-para-after);font-size:var(--vb-fs-9pt);color:var(--vb-muted)}
+
+/* 章节 */
+.bca .band{padding:var(--vb-space-h2-before) 0;border-top:var(--vb-table-grid-w) solid var(--vb-hairline)}
+.bca .band--alt{background:var(--vb-cream)}
+.bca .sec-kicker{margin:0 0 var(--vb-space-list-after);font-size:var(--vb-fs-9pt);letter-spacing:.14em;color:var(--vb-muted)}
+.bca h2{margin:0 0 var(--vb-space-para-after);font-size:var(--vb-fs-13pt);line-height:1.35;font-weight:700;color:var(--vb-brand-brown)}
+.bca h3{margin:var(--vb-space-h2-before) 0 var(--vb-space-para-after);font-size:var(--vb-fs-10p5pt);font-weight:700;color:var(--vb-brand-brown)}
+.bca p{margin:0 0 var(--vb-space-para-after)}
+.bca ul,.bca ol{margin:0 0 var(--vb-space-para-after);padding-left:var(--vb-space-h2-before)}
+.bca li{margin:0 0 var(--vb-space-list-after)}
+.bca .muted{color:var(--vb-muted);font-size:var(--vb-fs-9pt)}
+.bca code{font-family:"SF Mono","JetBrains Mono",Consolas,Menlo,monospace;font-size:var(--vb-fs-9pt);color:var(--vb-brand-brown)}
+.bca pre{margin:0 0 var(--vb-space-para-after);padding:var(--vb-space-para-after);border:var(--vb-table-grid-w) solid var(--vb-hairline);background:var(--vb-cream);font-family:"SF Mono","JetBrains Mono",Consolas,Menlo,monospace;font-size:var(--vb-fs-9pt);line-height:var(--vb-lh-body);white-space:pre-wrap;overflow-wrap:anywhere;color:var(--vb-ink)}
+.bca blockquote{margin:0 0 var(--vb-space-para-after);padding:var(--vb-space-para-after);border-left:var(--vb-table-grid-w) solid var(--vb-brand-brown);background:var(--vb-cream);color:var(--vb-ink)}
+.bca blockquote footer{margin-top:var(--vb-space-list-after);font-size:var(--vb-fs-9pt);color:var(--vb-muted)}
+
+/* 统一列表组件：表头 #5C3A1A + 白字 10pt Bold、斑马纹、全网格 0.5pt、单元格左内边距 7pt、行高 24pt / 38pt、全左对齐 */
+.bca .tablewrap{overflow-x:auto;margin:0 0 var(--vb-space-para-after)}
+.bca table{width:100%;border-collapse:collapse;border:var(--vb-table-grid-w) solid var(--vb-table-grid-color);font-size:var(--vb-fs-10pt);line-height:var(--vb-lh-body);text-align:left}
+.bca caption{caption-side:top;padding:0 0 var(--vb-space-list-after);font-size:var(--vb-fs-9pt);color:var(--vb-muted);text-align:left}
+.bca th,.bca td{height:var(--vb-table-row-h);padding:0 var(--vb-table-cell-pad-left);border:var(--vb-table-grid-w) solid var(--vb-table-grid-color);text-align:left;vertical-align:top;font-weight:400;color:var(--vb-ink)}
+.bca thead th{background:var(--vb-table-header-bg);color:var(--vb-table-header-fg);font-size:var(--vb-fs-10pt);font-weight:700}
+.bca tbody th{font-weight:700;color:var(--vb-brand-brown)}
+.bca tbody tr:nth-child(odd){background:var(--vb-table-zebra-odd)}
+.bca tbody tr:nth-child(even){background:var(--vb-table-zebra-even)}
+.bca tr.row-2 th,.bca tr.row-2 td{height:var(--vb-table-row-h-2)}
+
+/* 「没有」：缺数据如实写没有，不编造数据、奖项与按钮 */
+.bca .none{margin:0 0 var(--vb-space-para-after);padding:var(--vb-space-para-after);border:var(--vb-table-grid-w) solid var(--vb-hairline);background:var(--vb-cream);color:var(--vb-muted);font-size:var(--vb-fs-10pt)}
+.bca .none strong{display:block;color:var(--vb-brand-brown);font-weight:700}
+
+/* 演示素材 */
+.bca .video{display:block;width:100%;border:var(--vb-table-grid-w) solid var(--vb-hairline);background:var(--vb-surface-white)}
+.bca .states-preview{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:var(--vb-space-para-after);margin:0 0 var(--vb-space-para-after)}
+.bca .states-preview video{display:block;width:100%;aspect-ratio:1/1;object-fit:cover;border:var(--vb-table-grid-w) solid var(--vb-hairline);background:var(--vb-surface-white)}
+.bca .states-preview figcaption{text-align:left}
+.bca details{margin:0 0 var(--vb-space-para-after);border:var(--vb-table-grid-w) solid var(--vb-hairline);padding:var(--vb-space-para-after)}
+.bca summary{cursor:pointer;font-size:var(--vb-fs-10pt);font-weight:700;color:var(--vb-brand-brown)}
+
+/* 页脚与免责声明 */
+.bca .foot{border-top:var(--vb-table-grid-w) solid var(--vb-hairline);background:var(--vb-cream);padding:var(--vb-space-h2-before) 0}
+.bca .foot h2{margin:0 0 var(--vb-space-list-after);font-size:var(--vb-fs-9pt);color:var(--vb-muted)}
+.bca .foot ul{list-style:none;padding:0}
+.bca .foot a{color:var(--vb-brand-brown)}
+.bca .disclaimer{margin:var(--vb-space-h2-before) 0 0;font-size:var(--vb-fs-8p5pt);color:var(--vb-muted)}
+.bca .pager{margin:var(--vb-space-h2-before) 0 0;padding-top:var(--vb-space-para-after);border-top:var(--vb-table-grid-w) solid var(--vb-hairline);font-size:var(--vb-fs-9pt);color:var(--vb-muted)}
+.bca .pager a{color:var(--vb-brand-brown)}
+
+@media (max-width:640px){
+  .bca h1{font-size:var(--vb-fs-17pt)}
+  .bca .cover__sub{font-size:var(--vb-fs-13pt)}
+  .bca .states-preview{grid-template-columns:minmax(0,1fr)}
+  .bca .nav__links{margin-left:0}
+}
+@media (prefers-reduced-motion:reduce){
+  html{scroll-behavior:auto}
+}

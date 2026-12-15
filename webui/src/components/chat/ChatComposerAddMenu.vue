@@ -210,7 +210,7 @@ onMounted(() => rootRef.value?.focus())
 
 .composer-add-menu__divider {
   height: 1px;
-  margin: 4px var(--sp-2);
+  margin: var(--sp-1) var(--sp-2);
   background: var(--border);
 }
 

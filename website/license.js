@@ -137,15 +137,10 @@
     } else {
       cta = '<a class="btn btn--solid" href="' + esc(loginURL()) + '">登录后购买</a>';
     }
-    var note = buy
-      ? "可自助下单：微信扫码支付，支付成功后才发放权益。"
-      : "该档不开放自助下单，只能登记候补或与运营签合同。";
     return '<article class="license-buy__card" data-tier="' + esc(tier.id) + '">' +
       '<h3>' + esc(tier.name || "未命名档位") + '</h3>' +
       '<p class="license-buy__meta">' + esc(scopeText(tier.scope)) + ' · ' + esc(quotaText(tier)) + '</p>' +
       '<div class="license-buy__price">' + esc(priceText(tier)) + '</div>' +
-      (tier.note ? '<p class="license-buy__meta">' + esc(tier.note) + '</p>' : "") +
-      '<p class="license-buy__meta">' + esc(note) + '</p>' +
       '<div>' + cta + '</div>' +
       '</article>';
   }
@@ -385,12 +380,12 @@
       }
       render();
       if (!state.tiers.length) {
-        setStatus("后台已连接，但 /api/license-tiers 返回空数组：当前没有可购买档位。本页不补默认档位或示例价格。", "empty");
+        setStatus("暂无可购买档位。档位上架后按实时目录展示，未上架期间不显示任何价格。", "empty");
         return;
       }
       if (!state.sessionKnown) {
         setStatus("会话接口不可用（" + failureDetail(session.__error) +
-          "）：现在无法确认登录状态，购买按钮按未登录处理。价格仍来自 /api/license-tiers。", "error");
+          "）：现在无法确认登录状态，购买按钮按未登录处理。价格仍按实时目录展示。", "error");
         return;
       }
       if (state.session && state.session.authenticated === true) {

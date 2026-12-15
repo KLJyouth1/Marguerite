@@ -1,0 +1,52 @@
+{
+  "record_type": "episode",
+  "schema_version": "harnessmm-real-task-episode/v1",
+  "run_id": "real-20261204-llama1b",
+  "episode_id": "real-20261204-llama1b-JSON-REPAIR-002",
+  "task_id": "JSON-REPAIR-002",
+  "demo": false,
+  "status": "failed",
+  "started_at": "2026-12-04T04:20:34.909017Z",
+  "terminal_at": "2026-12-04T04:20:48.312297Z",
+  "duration_ms": 13403.292,
+  "judgment": {
+    "status": "failed",
+    "method": "json_schema_and_hash_validation",
+    "reason": "PROVIDER_MODE=live\nREQUESTS=0\nMODEL_OUTPUT_CONSUMED=False\nTTFT_MS=[]\nTOKEN_USAGE_TOTAL=5519（fake 数值，不进基线）\nJUDGMENT=工具执行成功，但模型产物未通过任务判定，归为 model_decision。"
+  },
+  "tool_calls": [],
+  "missing_required_calls": [
+    "write",
+    "validate"
+  ],
+  "unjudged_calls": 0,
+  "model": {
+    "call_count": 0,
+    "usage_complete": false,
+    "ttft_ms": []
+  },
+  "token": {
+    "prompt": 5425,
+    "completion": 94,
+    "total": 5519,
+    "usage_complete": false
+  },
+  "output_excerpt": "PROVIDER_MODE=live\nREQUESTS=0\nMODEL_OUTPUT_CONSUMED=False\nTTFT_MS=[]\nTOKEN_USAGE_TOTAL=5519（fake 数值，不进基线）\nJUDGMENT=工具执行成功，但模型产物未通过任务判定，归为 model_decision。",
+  "artifacts": [
+    {
+      "path": "adapter-evidence.json",
+      "sha256": "575e6f13688ab9b76531b920c8a31c2610d56d450484ae6dd15d8380854877db"
+    }
+  ],
+  "bad_case": {
+    "is_bad_case": true,
+    "category": "model_decision",
+    "reason": "PROVIDER_MODE=live\nREQUESTS=0\nMODEL_OUTPUT_CONSUMED=False\nTTFT_MS=[]\nTOKEN_USAGE_TOTAL=5519（fake 数值，不进基线）\nJUDGMENT=工具执行成功，但模型产物未通过任务判定，归为 model_decision。"
+  },
+  "measurement": {
+    "provider_kind": "live",
+    "values_synthetic": false,
+    "metrics_eligible_for_baseline": false,
+    "note": "fake provider 仅验证适配器；TTFT/Token 不进入真实模型基线。"
+  }
+}

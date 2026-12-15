@@ -586,16 +586,16 @@ onBeforeUnmount(() => {
 .stl__head {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: var(--sp-2);
   min-width: 0;
-  padding: 6px 10px;
+  padding: var(--sp-2) var(--sp-3);
 }
 
 .stl__toggle {
   display: flex;
   flex: 1 1 auto;
   align-items: center;
-  gap: 6px;
+  gap: var(--sp-2);
   min-width: 0;
   padding: 0;
   border: 0;
@@ -628,12 +628,12 @@ onBeforeUnmount(() => {
 .stl__kinds {
   display: inline-flex;
   flex-wrap: wrap;
-  gap: 4px;
+  gap: var(--sp-1);
   min-width: 0;
 }
 
 .stl__kind {
-  padding: 0 5px;
+  padding: 0 var(--sp-1);
   border-radius: var(--radius-pill);
   background: var(--bg-hover);
   color: var(--text-muted);
@@ -652,7 +652,7 @@ onBeforeUnmount(() => {
   display: inline-flex;
   flex: 0 0 auto;
   align-items: center;
-  gap: 4px;
+  gap: var(--sp-1);
 }
 
 .stl__tool {
@@ -661,7 +661,7 @@ onBeforeUnmount(() => {
   justify-content: center;
   min-width: 1.5rem;
   height: 1.5rem;
-  padding: 0 5px;
+  padding: 0 var(--sp-1);
   border: 1px solid var(--border);
   border-radius: var(--radius-sm);
   background: transparent;
@@ -690,7 +690,7 @@ onBeforeUnmount(() => {
 
 .stl__note {
   margin: 0;
-  padding: 0 10px 8px;
+  padding: 0 var(--sp-3) var(--sp-2);
   color: var(--text-muted);
   line-height: 1.55;
 }
@@ -699,7 +699,7 @@ onBeforeUnmount(() => {
 .stl__note--warn { color: var(--warn); }
 
 .stl__body {
-  padding: 0 10px 10px;
+  padding: 0 var(--sp-3) var(--sp-3);
 }
 
 .stl__grid {
@@ -781,7 +781,7 @@ onBeforeUnmount(() => {
   align-items: center;
   gap: 3px;
   max-width: 11rem;
-  padding: 0 4px;
+  padding: 0 var(--sp-1);
   border: 1px solid transparent;
   border-radius: var(--radius-sm);
   background: transparent;
@@ -853,8 +853,8 @@ onBeforeUnmount(() => {
 }
 
 .stl__scope {
-  margin-top: 6px;
-  padding: 6px 8px;
+  margin-top: var(--sp-2);
+  padding: var(--sp-2) var(--sp-2);
   border: 1px solid color-mix(in srgb, var(--accent) 28%, var(--border));
   border-radius: var(--radius-sm);
   background: color-mix(in srgb, var(--accent) 5%, var(--bg-surface));
@@ -864,7 +864,7 @@ onBeforeUnmount(() => {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 6px;
+  gap: var(--sp-2);
 }
 
 .stl__scope-range {
@@ -883,8 +883,8 @@ onBeforeUnmount(() => {
 .stl__scope-actions {
   display: flex;
   flex-wrap: wrap;
-  gap: 4px;
-  margin-top: 4px;
+  gap: var(--sp-1);
+  margin-top: var(--sp-1);
 }
 
 .stl__action {
@@ -920,11 +920,11 @@ onBeforeUnmount(() => {
 }
 
 .stl__scope .stl__note {
-  padding: 4px 0 0;
+  padding: var(--sp-1) 0 0;
 }
 
 .stl__list-wrap {
-  margin-top: 8px;
+  margin-top: var(--sp-2);
   border-top: 1px solid var(--hairline);
 }
 
@@ -932,8 +932,8 @@ onBeforeUnmount(() => {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 8px;
-  padding: 4px 0;
+  gap: var(--sp-2);
+  padding: var(--sp-1) 0;
   color: var(--text-dim);
   font-size: var(--fs-2xs);
 }
@@ -956,7 +956,7 @@ onBeforeUnmount(() => {
 .stl__row {
   display: flex;
   align-items: baseline;
-  gap: 6px;
+  gap: var(--sp-2);
   min-width: 0;
   padding: 1px 0;
 }
@@ -971,7 +971,7 @@ onBeforeUnmount(() => {
 
 .stl__row-kind {
   flex: 0 0 auto;
-  padding: 0 4px;
+  padding: 0 var(--sp-1);
   border-radius: var(--radius-xs);
   background: var(--bg-hover);
   color: var(--text-muted);

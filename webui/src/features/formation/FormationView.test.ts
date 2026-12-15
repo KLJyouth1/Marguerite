@@ -2,6 +2,8 @@
 // 编队页的真实数据路径：compile → run → 节点/会话/预算/时间线，以及空态与审批。
 import { createApp, nextTick, type App } from 'vue'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import i18n from '@/i18n'
+import zhHans from '@/locales/zh-Hans.json'
 import { C } from './copy'
 import FormationView from './FormationView.vue'
 
@@ -191,6 +193,7 @@ afterEach(() => {
   app = null
   document.body.innerHTML = ''
   vi.unstubAllGlobals()
+  i18n.global.locale.value = 'en'
 })
 
 describe('FormationView: 编译', () => {
@@ -202,7 +205,7 @@ describe('FormationView: 编译', () => {
     expect(element('[data-testid="formation-width"]').textContent).toContain('3')
     expect(element('[data-testid="formation-compile"]').textContent).toContain('10,000')
     expect(element('[data-testid="formation-dag-missing"]').textContent).toContain('DAG')
-    expect(element('[data-testid="formation-unsupported"]').textContent).toContain('experience')
+    expect(element('[data-testid="formation-unsupported"]').textContent).toContain('Experience')
     expect(element('[data-testid="formation-org-empty"]').textContent).toContain('DAG')
   })
 
@@ -255,7 +258,7 @@ describe('FormationView: 运行与四个面板', () => {
     expect(element('[data-testid="formation-node-output"]').textContent).toContain('完成实现')
 
     await click(element('[data-testid="formation-tab-session"]'))
-    expect(element('[data-testid="formation-conclusion"]').textContent).toContain('通过')
+    expect(element('[data-testid="formation-conclusion"]').textContent).toContain('Pass')
     expect(element('[data-testid="formation-lead-reply"]').textContent).toContain('主控已收敛')
     expect(element('[data-testid="formation-agent-count"]').textContent?.trim()).toBe('2')
     const sessionCard = element('[data-testid="formation-session-worker-1"]')
@@ -370,7 +373,7 @@ describe('FormationView: 审批', () => {
 
     expect(element('[data-testid="formation-approvals"]').textContent).toContain('ap_pending_1')
     await click(element('[data-testid="formation-tab-org"]'))
-    expect(element('[data-testid="formation-node-worker-1"]').textContent).toContain('等待审批')
+    expect(element('[data-testid="formation-node-worker-1"]').textContent).toContain('Awaiting approval')
 
     await click(element('[data-testid="formation-approvals"] .btn--primary'))
     expect(fetch).toHaveBeenCalledWith('/api/approvals/resolve', expect.objectContaining({ method: 'POST' }))
@@ -402,5 +405,49 @@ describe('FormationView: 文案与空态', () => {
     h.state.value = 'disconnected'
     await flush()
     expect(element('[data-testid="formation-gateway"]').textContent).toContain(C.page.gatewayOffline)
+  })
+})
+
+describe('FormationView: 六语文案与 locale 切换', () => {
+  it('EN 界面编队 UI 无中文泄漏（tab/预设/角色/状态）', async () => {
+    const input = element<HTMLInputElement>('[data-testid="formation-goal"]')
+    input.value = 'demo goal'
+    input.dispatchEvent(new Event('input', { bubbles: true }))
+    await flush()
+    await click(element('[data-testid="formation-run"]'))
+
+    // 只查 UI chrome；后端快照数据（widthReason/leadReply 等）本就是后端语言，不在此列。
+    const chrome = [
+      element('[data-testid="formation-tab-org"]'),
+      element('[data-testid="formation-tab-session"]'),
+      element('[data-testid="formation-tab-budget"]'),
+      element('[data-testid="formation-tab-timeline"]'),
+      element('[data-testid="formation-preset-solo"]'),
+      element('[data-testid="formation-preset-trio"]'),
+      element('[data-testid="formation-preset-expert-swarm"]'),
+      element('[data-testid="formation-roles"]'),
+      element('[data-testid="formation-node-worker-1"] [data-node-head]'),
+    ]
+    for (const el of chrome) {
+      expect(el.textContent ?? '').not.toMatch(/[\u4e00-\u9fff]/)
+    }
+    expect(element('[data-testid="formation-tab-org"]').textContent).toContain('Org graph')
+    expect(element('[data-testid="formation-preset-solo"]').textContent).toContain('Solo lead')
+    expect(element('[data-testid="formation-node-worker-1"]').textContent).toContain('Done')
+  })
+
+  it('locale 切换即时生效：zh-Hans 全中文，切回 EN 复原', async () => {
+    i18n.global.setLocaleMessage('zh-Hans', zhHans)
+    i18n.global.locale.value = 'zh-Hans'
+    await flush()
+    expect(element('[data-testid="formation-tab-org"]').textContent).toContain('组织图')
+    expect(element('[data-testid="formation-preset-solo"]').textContent).toContain('单主控')
+    expect(element('[data-testid="formation-run"]').textContent).toContain('运行编队')
+
+    i18n.global.locale.value = 'en'
+    await flush()
+    expect(element('[data-testid="formation-tab-org"]').textContent).toContain('Org graph')
+    expect(element('[data-testid="formation-preset-solo"]').textContent).toContain('Solo lead')
+    expect(element('[data-testid="formation-run"]').textContent).toContain('Run formation')
   })
 })

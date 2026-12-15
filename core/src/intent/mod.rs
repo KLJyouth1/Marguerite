@@ -12,9 +12,7 @@ pub mod router;
 pub mod rules;
 
 pub use classifier::{ClassificationResult, ClassificationRule, Classifier, IntentType};
-pub use need::{
-    ambiguous_targets, derive_capability_need, explicit_targets, CapabilityNeed,
-};
+pub use need::{ambiguous_targets, derive_capability_need, explicit_targets, CapabilityNeed};
 pub use router::{IntentContext, IntentOutput};
 #[cfg(test)]
 pub use router::{IntentHandler, IntentRouter};

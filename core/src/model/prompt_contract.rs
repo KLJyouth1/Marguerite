@@ -46,9 +46,7 @@ use std::collections::HashSet;
 use serde::{Deserialize, Serialize};
 
 use crate::context::session::estimate_tokens;
-use crate::model::prompt_cache_audit::{
-    audit, is_cache_stable, CacheVerdict, SegmentSnapshot,
-};
+use crate::model::prompt_cache_audit::{audit, is_cache_stable, CacheVerdict, SegmentSnapshot};
 use crate::model::prompt_layout::{fingerprint, PromptSegmentKind};
 
 /// 灰度开关：由 `gateway/chat.rs` 真实读取。
@@ -514,12 +512,9 @@ impl PromptContract {
             let enabled = self.toggles.is_enabled(kind);
             let content = self.section_content(kind).trim();
             // 关闭的段不渲染、不计 token：它在物理前缀里不存在。
-            let rendered = (enabled && !content.is_empty())
-                .then(|| format!("{}\n{}", kind.header(), content));
-            let tokens = rendered
-                .as_deref()
-                .map(estimate_non_empty)
-                .unwrap_or(0);
+            let rendered =
+                (enabled && !content.is_empty()).then(|| format!("{}\n{}", kind.header(), content));
+            let tokens = rendered.as_deref().map(estimate_non_empty).unwrap_or(0);
             let omission = if !enabled {
                 prefix_operations.push(PrefixOperation::StableSectionDisabled { kind });
                 Some(SectionOmission::Disabled)
@@ -589,29 +584,29 @@ impl PromptContract {
         match mode {
             RenderMode::LegacyLogicalOrder => {
                 // 逻辑顺序：Role → Constraints → Slices → OutputContract → Acceptance。
-                for kind in [
-                    SectionKind::Role,
-                    SectionKind::Constraints,
-                ] {
+                for kind in [SectionKind::Role, SectionKind::Constraints] {
                     if let Some(text) = stable_map(kind) {
-                        segments.push(SegmentRecord::stable(kind, text.clone(), estimate_non_empty(text)));
+                        segments.push(SegmentRecord::stable(
+                            kind,
+                            text.clone(),
+                            estimate_non_empty(text),
+                        ));
                         stable_prefix_parts.push(text.clone());
                     }
                 }
-                if self.toggles.is_enabled(SectionKind::ContextSlices) && !arbitration.admitted_lines.is_empty() {
+                if self.toggles.is_enabled(SectionKind::ContextSlices)
+                    && !arbitration.admitted_lines.is_empty()
+                {
                     stable_prefix_parts.push(slice_block.clone());
                 }
-                append_slice_segments(
-                    &mut segments,
-                    &arbitration.admitted,
-                    mode,
-                );
-                for kind in [
-                    SectionKind::OutputContract,
-                    SectionKind::Acceptance,
-                ] {
+                append_slice_segments(&mut segments, &arbitration.admitted, mode);
+                for kind in [SectionKind::OutputContract, SectionKind::Acceptance] {
                     if let Some(text) = stable_map(kind) {
-                        segments.push(SegmentRecord::stable(kind, text.clone(), estimate_non_empty(text)));
+                        segments.push(SegmentRecord::stable(
+                            kind,
+                            text.clone(),
+                            estimate_non_empty(text),
+                        ));
                         stable_prefix_parts.push(text.clone());
                     }
                 }
@@ -625,7 +620,11 @@ impl PromptContract {
                     SectionKind::Acceptance,
                 ] {
                     if let Some(text) = stable_map(kind) {
-                        segments.push(SegmentRecord::stable(kind, text.clone(), estimate_non_empty(text)));
+                        segments.push(SegmentRecord::stable(
+                            kind,
+                            text.clone(),
+                            estimate_non_empty(text),
+                        ));
                         stable_prefix_parts.push(text.clone());
                     }
                 }
@@ -668,8 +667,8 @@ impl PromptContract {
         } else {
             self.token_budget.saturating_sub(used_tokens)
         };
-        let over_budget = (!unlimited && used_tokens > self.token_budget)
-            || arbitration.required_rejected;
+        let over_budget =
+            (!unlimited && used_tokens > self.token_budget) || arbitration.required_rejected;
         let estimated_total_tokens = if text.is_empty() {
             0
         } else {
@@ -971,10 +970,7 @@ fn arbitrate_slices(
                     by_source: slice.source,
                     by_priority: slice.priority,
                 });
-                if let Some(admission) = out
-                    .admissions
-                    .iter_mut()
-                    .find(|a| a.id == victim.slice.id)
+                if let Some(admission) = out.admissions.iter_mut().find(|a| a.id == victim.slice.id)
                 {
                     admission.admitted = false;
                     admission.reason = AdmissionReason::EvictedByHigherPriority;
@@ -1065,7 +1061,11 @@ fn render_slice_block(lines: &[String]) -> String {
     if lines.is_empty() {
         return String::new();
     }
-    format!("{}\n{}", SectionKind::ContextSlices.header(), lines.join("\n"))
+    format!(
+        "{}\n{}",
+        SectionKind::ContextSlices.header(),
+        lines.join("\n")
+    )
 }
 
 fn slice_line(slice: &ContextSlice, content: &str) -> String {
@@ -1073,12 +1073,9 @@ fn slice_line(slice: &ContextSlice, content: &str) -> String {
 }
 
 fn first_diff_index(a: &[SegmentRecord], b: &[SegmentRecord]) -> Option<usize> {
-    let first = a
-        .iter()
-        .zip(b.iter())
-        .position(|(left, right)| {
-            left.cache_kind != right.cache_kind || left.content != right.content
-        });
+    let first = a.iter().zip(b.iter()).position(|(left, right)| {
+        left.cache_kind != right.cache_kind || left.content != right.content
+    });
     if first.is_none() && a.len() != b.len() {
         Some(a.len().min(b.len()))
     } else {
@@ -1190,13 +1187,19 @@ mod tests {
     fn dynamic_content_never_enters_stable_prefix() {
         let a = contract().render();
         let b = changed_slices(contract()).render();
-        assert_eq!(a.stable_prefix, b.stable_prefix, "切片/用户输入变化不得改动前缀");
+        assert_eq!(
+            a.stable_prefix, b.stable_prefix,
+            "切片/用户输入变化不得改动前缀"
+        );
         assert_eq!(a.stable_fingerprint, b.stable_fingerprint);
         assert_ne!(a.volatile_tail, b.volatile_tail);
         assert_ne!(a.text, b.text);
         assert!(a.stable_prefix.contains("## 角色"));
         assert!(a.stable_prefix.contains("## 输出契约"));
-        assert!(!a.stable_prefix.contains("检索到："), "切片不得出现在稳定前缀");
+        assert!(
+            !a.stable_prefix.contains("检索到："),
+            "切片不得出现在稳定前缀"
+        );
         assert!(a.volatile_tail.contains("检索到："));
     }
 
@@ -1228,12 +1231,26 @@ mod tests {
         let mut c = PromptContract::new();
         c.role = "角色".repeat(20);
         c.slices = vec![
-            ContextSlice::new("low", SliceSource::Other, SlicePriority::Low, "低".repeat(60)),
-            ContextSlice::new("high", SliceSource::Other, SlicePriority::High, "高".repeat(60)),
-            ContextSlice::new("normal", SliceSource::Other, SlicePriority::Normal, "普".repeat(60)),
+            ContextSlice::new(
+                "low",
+                SliceSource::Other,
+                SlicePriority::Low,
+                "低".repeat(60),
+            ),
+            ContextSlice::new(
+                "high",
+                SliceSource::Other,
+                SlicePriority::High,
+                "高".repeat(60),
+            ),
+            ContextSlice::new(
+                "normal",
+                SliceSource::Other,
+                SlicePriority::Normal,
+                "普".repeat(60),
+            ),
         ];
-        let slice_tokens =
-            estimate_tokens(&slice_line(&c.slices[0], &c.slices[0].content));
+        let slice_tokens = estimate_tokens(&slice_line(&c.slices[0], &c.slices[0].content));
         let stable = PromptContract {
             slices: vec![],
             ..c.clone()
@@ -1279,8 +1296,18 @@ mod tests {
     fn higher_priority_too_large_does_not_evict_lower_slice() {
         let mut c = PromptContract::new();
         c.slices = vec![
-            ContextSlice::new("low-small", SliceSource::Retrieval, SlicePriority::Low, "低".repeat(20)),
-            ContextSlice::new("high-huge", SliceSource::ToolResult, SlicePriority::High, "高".repeat(200)),
+            ContextSlice::new(
+                "low-small",
+                SliceSource::Retrieval,
+                SlicePriority::Low,
+                "低".repeat(20),
+            ),
+            ContextSlice::new(
+                "high-huge",
+                SliceSource::ToolResult,
+                SlicePriority::High,
+                "高".repeat(200),
+            ),
         ];
         let low_tokens = estimate_tokens(&slice_line(&c.slices[0], &c.slices[0].content));
         let stable = PromptContract {
@@ -1293,14 +1320,23 @@ mod tests {
         .stable_section_tokens;
         c.token_budget = stable.saturating_add(low_tokens);
         let r = c.render();
-        let high = r.report.slices.iter().find(|s| s.id == "high-huge").unwrap();
+        let high = r
+            .report
+            .slices
+            .iter()
+            .find(|s| s.id == "high-huge")
+            .unwrap();
         assert!(!high.admitted);
         assert_eq!(high.reason, AdmissionReason::ExceedsRemainingBudget);
         assert!(
             r.report.evictions.is_empty(),
             "挤掉低优先级也放不下时，不得先驱逐再拒绝"
         );
-        assert!(r.report.slices.iter().any(|s| s.id == "low-small" && s.admitted));
+        assert!(r
+            .report
+            .slices
+            .iter()
+            .any(|s| s.id == "low-small" && s.admitted));
     }
 
     #[test]
@@ -1314,7 +1350,12 @@ mod tests {
         )];
         c.token_budget = c.render().report.budget.stable_section_tokens + 10;
         let r = c.render();
-        let required = r.report.slices.iter().find(|s| s.id == "required-huge").unwrap();
+        let required = r
+            .report
+            .slices
+            .iter()
+            .find(|s| s.id == "required-huge")
+            .unwrap();
         assert!(!required.admitted);
         assert_eq!(required.reason, AdmissionReason::RequiredOverBudget);
         assert!(r.report.budget.over_budget);
@@ -1324,8 +1365,18 @@ mod tests {
     fn duplicate_id_is_rejected_deterministically() {
         let mut c = PromptContract::new();
         c.slices = vec![
-            ContextSlice::new("dup", SliceSource::Other, SlicePriority::High, "第一份".to_string()),
-            ContextSlice::new("dup", SliceSource::Memory, SlicePriority::Low, "第二份".to_string()),
+            ContextSlice::new(
+                "dup",
+                SliceSource::Other,
+                SlicePriority::High,
+                "第一份".to_string(),
+            ),
+            ContextSlice::new(
+                "dup",
+                SliceSource::Memory,
+                SlicePriority::Low,
+                "第二份".to_string(),
+            ),
         ];
         let r = c.render();
         let first = r.report.slices.iter().find(|s| s.id == "dup").unwrap();
@@ -1398,7 +1449,11 @@ mod tests {
         let r = c.render();
         assert!(r.report.budget.budget_unlimited);
         assert!(r.report.slices.iter().all(|s| s.admitted));
-        assert!(r.report.slices.iter().any(|s| s.reason == AdmissionReason::UnlimitedBudget));
+        assert!(r
+            .report
+            .slices
+            .iter()
+            .any(|s| s.reason == AdmissionReason::UnlimitedBudget));
         assert!(r.report.evictions.is_empty());
         assert_eq!(r.report.budget.remaining_tokens, 0);
     }
@@ -1468,7 +1523,10 @@ mod tests {
         assert!(delta > 0, "新模板必须保住更多稳定前缀 token");
         assert_eq!(new.lost_stable_tokens, 0);
         assert!(legacy.lost_stable_tokens > 0);
-        assert!(new.stable_prefix_tokens < legacy.stable_prefix_tokens, "新布局不再把切片算进前缀");
+        assert!(
+            new.stable_prefix_tokens < legacy.stable_prefix_tokens,
+            "新布局不再把切片算进前缀"
+        );
 
         // 输出一份可供人工/前端核对的结构化审计（`--nocapture` 时可见）。
         let report = serde_json::json!({
@@ -1477,6 +1535,9 @@ mod tests {
             "new": new,
             "delta_reusable_stable_tokens": delta,
         });
-        println!("M2-AUDIT {}", serde_json::to_string_pretty(&report).unwrap());
+        println!(
+            "M2-AUDIT {}",
+            serde_json::to_string_pretty(&report).unwrap()
+        );
     }
 }

@@ -21,6 +21,7 @@
 <link rel="stylesheet" href="../assets/nav/nav.css">
 <link rel="stylesheet" href="../assets/atlas/atlas.css">
 <link rel="stylesheet" href="admin.css">
+<link rel="stylesheet" href="admin-viz.css">
 </head>
 <body>
 
@@ -91,6 +92,19 @@
   <h3>记账主体与结算账户（已定事实）</h3>
   <p>记账主体是<strong>公司</strong>（Noah 2026-11-30 已定，不是个体户），公司有<strong>对公账户</strong>。四组界面按此设计：用户付款经支付渠道 T+1 结算到<strong>公司对公账户</strong>；创作者提现由公司对公账户打款到创作者个人账户（提现打款到创作者个人账户仍需实名与银行卡，这点不变）。</p>
 </section>
+<section class="viz-card" aria-labelledby="vizFinanceTitle">
+  <div class="viz-card__head">
+    <h2 class="viz-card__title" id="vizFinanceTitle">结算渠道 · 接通状态</h2>
+    <em class="admin-badge">未接通</em>
+  </div>
+  <div class="viz-bar" role="img" aria-label="对公结算、渠道收款、创作者提现三条路径均未接通，无真实数据">
+    <div class="viz-bar__row"><span class="viz-bar__label">对公结算</span><span class="viz-bar__track"><span class="viz-bar__fill viz-bar__fill--off"></span></span><span class="viz-bar__state">未接通</span></div>
+    <div class="viz-bar__row"><span class="viz-bar__label">渠道收款</span><span class="viz-bar__track"><span class="viz-bar__fill viz-bar__fill--off"></span></span><span class="viz-bar__state">未接通</span></div>
+    <div class="viz-bar__row"><span class="viz-bar__label">创作者提现</span><span class="viz-bar__track"><span class="viz-bar__fill viz-bar__fill--off"></span></span><span class="viz-bar__state">未接通</span></div>
+  </div>
+  <p class="viz-card__note">灰轨表示无真实数据源；本卡只表达“是否接通”，<strong>不显示金额、费率与到账日期</strong>。接口：<code>/api/v1/admin/finance</code>。</p>
+</section>
+
 <h2>三层分离</h2>
 <p class="admin-note">不要混在一页——① 交易流水（每一笔：原币种 + 手续费 + 净额）；② 订阅与发票（按人按周期：计划、周期、续费日、状态、发票下载入口）；③ 报表与对账（汇总与导出：抽成 10–15% 的结算、创作者分成待结算 / 已结算、对账导出 CSV）。订阅与积分是两条分开记的收入线，绝不混记；收到的钱先是负债（积分充值记预收账款、订阅费记递延收入），消耗时才确认为收入。</p>
 <p class="admin-note">已定结论（引用财务系统设计稿，不重复写账本）：分成按次成交立即拆分，模板类建议抽 10%、Skill 类抽 15%，<strong>Pro 订阅收入不分给创作者</strong>；月度汇总（每月 5 日前出汇总单）、月结 + 账期 T+15、提现门槛建议 100 元；对账每日 09:00 对上一日账，订单—渠道账单—银行到账三方勾稽；成本熔断黄线 70%、红线 85%、100% 熔断后降级为 BYOK 而不是停服务。税目与代开口径待会计 / 法务确认，本页不得写死。</p>
@@ -103,7 +117,7 @@
     <p>接入状态：<em class="admin-badge">未接通 / 待接入</em></p>
     <p class="admin-note">费率：待接通后按渠道协议显示，接通前不写死数字。结算周期：T+1（待接通后按渠道协议确认）。</p>
     <p><label>商户号配置 <input type="text" autocomplete="off" placeholder="商户号（提交后只存后端配置，不回显）" disabled></label></p>
-    <p><button class="btn btn--sm" type="button" disabled>保存商户号配置</button> <span class="admin-note">未接通：需要 <code>/api/v1/admin/settings（支付渠道配置）</code></span></p>
+    <p><button class="btn btn--sm" type="button" disabled>保存商户号配置</button> <span class="admin-note">配置入口在运营后台“站点与支付”：<code>GET/PUT /api/admin/payment</code>（必填 6 项：商户号、AppID、APIv3 密钥、商户证书路径、证书序列号、回调地址；保存后重启生效）。本静态页不重复做一份保存表单。</span></p>
     <p class="admin-note">商户号、密钥、证书等敏感信息绝不写进前端代码、文档与页面源码；配置接口未接通前输入框与保存按钮均禁用。</p>
   </section>
   <section class="admin-card" aria-label="支付宝">
@@ -175,7 +189,7 @@
 <img class="foot__cabin" src="../assets/brand/svg/cabin-silhouette.svg" alt="" aria-hidden="true" loading="lazy" decoding="async">
 </footer>
 <script src="../login-host-guard.js" defer></script>
-<script src="admin.js" defer></script>
+<script src="legacy-admin.js" defer></script>
 <script src="../site-auth.js" defer></script>
 <script src="../assets/brand-bloom.js" defer></script>
 <script src="../assets/nav/nav.js" defer></script>

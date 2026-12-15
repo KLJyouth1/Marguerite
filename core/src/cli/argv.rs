@@ -246,25 +246,25 @@ fn parse_args_from(raw: &[String]) -> Args {
                     }
                 }
             }
-            "-p" | "--prompt" => {
-                match raw.get(i + 1) {
-                    Some(value) if !value.starts_with('-') => {
-                        args.mode = CliMode::Direct;
-                        args.prompt = Some(value.clone());
-                        i += 1;
-                    }
-                    _ => args.usage_errors.push(format!("{} 需要 <指令> 参数", raw[i])),
+            "-p" | "--prompt" => match raw.get(i + 1) {
+                Some(value) if !value.starts_with('-') => {
+                    args.mode = CliMode::Direct;
+                    args.prompt = Some(value.clone());
+                    i += 1;
                 }
-            }
-            "-f" | "--file" => {
-                match raw.get(i + 1) {
-                    Some(value) if !value.starts_with('-') => {
-                        args.file = Some(PathBuf::from(value));
-                        i += 1;
-                    }
-                    _ => args.usage_errors.push(format!("{} 需要 <文件> 参数", raw[i])),
+                _ => args
+                    .usage_errors
+                    .push(format!("{} 需要 <指令> 参数", raw[i])),
+            },
+            "-f" | "--file" => match raw.get(i + 1) {
+                Some(value) if !value.starts_with('-') => {
+                    args.file = Some(PathBuf::from(value));
+                    i += 1;
                 }
-            }
+                _ => args
+                    .usage_errors
+                    .push(format!("{} 需要 <文件> 参数", raw[i])),
+            },
             "--pipe" => {
                 // 根因修复（P0-F `--pipe` 永不返回）：`--pipe` 此前只置位 `args.pipe`，
                 // 却把 `mode` 留在默认的 `CliMode::Interactive` → `Program::run()` 走
@@ -316,9 +316,8 @@ fn parse_args_from(raw: &[String]) -> Args {
                     if super::approval_host::ApproveMode::parse(value).is_some() {
                         args.approve = Some(value.clone());
                     } else {
-                        args.usage_errors.push(format!(
-                            "--approve 只接受 ask|auto|never，实际为 '{value}'"
-                        ));
+                        args.usage_errors
+                            .push(format!("--approve 只接受 ask|auto|never，实际为 '{value}'"));
                     }
                     i += 1;
                 }
@@ -864,7 +863,15 @@ mod tests {
         ]);
         assert_eq!(
             l.sub_args,
-            vec!["list", "--state", "unknown", "--session", "s1", "--limit", "5"]
+            vec![
+                "list",
+                "--state",
+                "unknown",
+                "--session",
+                "s1",
+                "--limit",
+                "5"
+            ]
         );
         assert!(l.json, "--json 必须被顶层消费");
         assert!(l.unknown_flags.is_empty());
@@ -881,7 +888,14 @@ mod tests {
         ]);
         assert_eq!(
             r.sub_args,
-            vec!["resolve", "abc", "--as", "abandoned", "--reason", "人工确认"]
+            vec![
+                "resolve",
+                "abc",
+                "--as",
+                "abandoned",
+                "--reason",
+                "人工确认"
+            ]
         );
         assert!(r.unknown_flags.is_empty());
     }
@@ -994,13 +1008,7 @@ mod tests {
 
     #[test]
     fn test_chat_invalid_approve_value_is_usage_error_without_eating_prompt() {
-        let args = parse_args_with(&[
-            "marguerite",
-            "chat",
-            "--approve",
-            "sometimes",
-            "解释 tokio",
-        ]);
+        let args = parse_args_with(&["marguerite", "chat", "--approve", "sometimes", "解释 tokio"]);
         assert_eq!(args.sub_args, vec!["解释 tokio".to_string()]);
         assert!(
             args.usage_errors.iter().any(|e| e.contains("--approve")),

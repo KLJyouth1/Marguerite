@@ -11,6 +11,21 @@
     { "name": "Blue / Dark UI", "hex": "#60A5FA", "role": "dark-UI accent", "area": "10%" },
     { "name": "The Strike", "hex": "#F56600", "role": "core / i-dot / action / focus", "area": "<=4%" }
   ],
+  "documentPalette": {
+    "_policy": "文档级调色板（business-plan.pdf 实测）。它**不是品牌色**：品牌色只有上面 colors 的 6 个，LOGO.md 的橙色保留规则对 documentPalette 一律生效。每条必须写 source（= PDF 里的哪个角色）与 scope；缺 source 的条目由 scripts/check-cross-surface-brand.py 判红。颜色只允许出现在 brand/spec/visual-baseline.json 登记的令牌文件的自定义属性定义行上，裸用即红。**纯白 #FFFFFF 不在这里**：它是全仓通用中性色（webui 主题层与官网已有数百处合法使用），登记成文档色会让判据在所有既有白色上误红；它登记在 brand/spec/visual-baseline.json 的 neutrals 段，同样带来源，但不受 doc-hex 判据约束。",
+    "source": "D:/Downloads/business-plan.pdf",
+    "measuredAt": "2026-12-13",
+    "measuredBy": ".trae/specs/redesign-desktop-app-web-2026-12-13/spec.md §视觉基线",
+    "entries": [
+      { "name": "Doc Brand Brown", "hex": "#5C3A1A", "role": "标题 / 表头填充 / 强调文字", "source": "business-plan.pdf · 品牌棕", "scope": "document" },
+      { "name": "Doc Ink", "hex": "#2B2118", "role": "正文", "source": "business-plan.pdf · 正文墨", "scope": "document" },
+      { "name": "Doc Muted", "hex": "#7A6A58", "role": "副标题 / 图注 / 页脚 / 免责声明", "source": "business-plan.pdf · 次要灰棕", "scope": "document" },
+      { "name": "Doc Cream", "hex": "#FFF9EF", "role": "表格偶数行 / 画布底", "source": "business-plan.pdf · 奶油", "scope": "document" },
+      { "name": "Doc Hairline", "hex": "#E8D9BE", "role": "全部 0.5/0.6 pt 细线", "source": "business-plan.pdf · 发丝线", "scope": "document" },
+      { "name": "Doc Figure Orange", "hex": "#D98E32", "role": "节点描边 / 箭头（仅图内）", "source": "business-plan.pdf · 强调橙（仅图内）", "scope": "figure-only" },
+      { "name": "Doc Figure Rose", "hex": "#F22F46", "role": "第三方节点（仅图内）", "source": "business-plan.pdf · 强调玫红（仅图内）", "scope": "figure-only" }
+    ]
+  },
   "type": {
     "wordmark": "Space Grotesk 500",
     "tracking": "+0.04em",

@@ -1,0 +1,56 @@
+/* Marguerite Web UI — 视觉基线令牌层（Task 0.3 · definition-only）
+   ---------------------------------------------------------------------------
+   唯一真源：brand/spec/visual-baseline.json（字号 / 间距 / 版心 / 表格 / 网页增量）
+             brand/spec/palette.json#documentPalette（色值）
+             brand/spec/surface-tokens.json（角色 → 各端变量名）
+   来源：D:/Downloads/business-plan.pdf 实测（2026-12-13），pt → px 按 96dpi。
+
+   纪律（由 scripts/check-cross-surface-brand.py 与 webui/scripts/check-webui-colors.mjs 机械判定）：
+     1. 本文件只允许**自定义属性定义行**；任何选择器规则都不得出现在这里。
+     2. 每个 --vb-* 令牌都必须在 visual-baseline.json / surface-tokens.json 登记，
+        取值必须与登记逐字相等；未登记的变量名、值漂移、裸用文档色一律判红。
+     3. 本轮**不改任何消费点**：控制台界面继续用既有 --fs-* / --sp-* / --radius-* 阶梯，
+        文档级表面（BCA / 表格 / 封面）由 Task 3.2 接入。
+     4. 已由 main.ts 引入（Task 1.1）：位置在 layers.css 之后、base.css 之前 —— 见
+        visual-baseline.json 的 scope.consumption。 */
+
+:root {
+  /* ── 文档级调色板（business-plan.pdf；品牌色仍是 --brand-*，不在此处）──── */
+  --vb-brand-brown: #5C3A1A;      /* 标题 / 表头填充 / 强调文字 */
+  --vb-ink: #2B2118;               /* 正文 */
+  --vb-muted: #7A6A58;             /* 副标题 / 图注 / 页脚 / 免责声明 */
+  --vb-surface-white: #FFFFFF;     /* 页面底 / 表格奇数行 */
+  --vb-cream: #FFF9EF;             /* 表格偶数行 / 画布底 */
+  --vb-hairline: #E8D9BE;          /* 全部细线与表格全网格 */
+
+  /* ── 字号 7 级（pt → px@96）────────────────────────────────────────────── */
+  --vb-fs-38pt: 50.67px;           /* 封面主标题级 */
+  --vb-fs-17pt: 22.67px;           /* H1 级 */
+  --vb-fs-13pt: 17.33px;           /* H2 级 */
+  --vb-fs-10p5pt: 14px;            /* 正文级 */
+  --vb-fs-10pt: 13.33px;           /* 次级正文 / 表格正文 */
+  --vb-fs-9pt: 12px;               /* 图注 / 页脚级 */
+  --vb-fs-8p5pt: 11.33px;          /* 免责声明级（文档最小字号） */
+
+  /* ── 间距节奏 ─────────────────────────────────────────────────────────── */
+  --vb-lh-body: 20.67px;           /* 正文行距（15.5pt，≈1.476） */
+  --vb-space-para-after: 9.33px;   /* 段后 7pt */
+  --vb-space-list-after: 5.33px;   /* 列表项后 4pt */
+  --vb-space-h2-before: 37.33px;   /* H2 前 28pt */
+  --vb-space-h1-before: 48px;      /* H1 前 36pt */
+
+  /* ── 版心 ─────────────────────────────────────────────────────────────── */
+  --vb-page-margin: 75.59px;       /* 页边距 20mm */
+  --vb-measure: 626.65px;          /* 正文行宽 165.8mm */
+
+  /* ── 表格 ─────────────────────────────────────────────────────────────── */
+  --vb-table-row-h: 32px;          /* 单行行高 24pt */
+  --vb-table-row-h-2: 50.67px;     /* 双行行高 38pt */
+  --vb-table-cell-pad-left: 9.33px;/* 单元格左内边距 7pt */
+  --vb-table-grid-w: 0.67px;       /* 全网格线宽 0.5pt */
+  --vb-table-grid-color: var(--vb-hairline);
+  --vb-table-zebra-odd: var(--vb-surface-white);
+  --vb-table-zebra-even: var(--vb-cream);
+  --vb-table-header-bg: var(--vb-brand-brown);
+  --vb-table-header-fg: var(--vb-surface-white);
+}

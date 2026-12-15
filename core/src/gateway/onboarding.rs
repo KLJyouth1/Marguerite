@@ -617,9 +617,14 @@ fn router_configure_value(_ctx: &GatewayContext, params: &Value, offline: bool) 
         .into_iter()
         .filter(|key| params.get(*key).is_some())
         .collect();
-    let has_supported_fields = ["mode", "fusionModel", "candidateModels", "crossProviderTiers"]
-        .into_iter()
-        .any(|key| params.get(key).is_some());
+    let has_supported_fields = [
+        "mode",
+        "fusionModel",
+        "candidateModels",
+        "crossProviderTiers",
+    ]
+    .into_iter()
+    .any(|key| params.get(key).is_some());
     if offline && !unsupported_fields.is_empty() && !has_supported_fields {
         return json!({
             "ok": false,
@@ -633,7 +638,9 @@ fn router_configure_value(_ctx: &GatewayContext, params: &Value, offline: bool) 
     }
     let mut cfg = match Config::load() {
         Ok(cfg) => cfg,
-        Err(error) => return json!({ "ok": false, "error": format!("路由配置读取失败，未保存: {error}") }),
+        Err(error) => {
+            return json!({ "ok": false, "error": format!("路由配置读取失败，未保存: {error}") })
+        }
     };
     if let Some(mode) = params.get("mode").and_then(Value::as_str) {
         cfg.model_routing.mode = match mode {
@@ -675,7 +682,8 @@ fn router_configure_value(_ctx: &GatewayContext, params: &Value, offline: bool) 
             if offline && !unsupported_fields.is_empty() {
                 out["partial"] = json!(true);
                 out["unsupportedFields"] = json!(unsupported_fields);
-                out["warning"] = json!("侧车离线：unsupportedFields 中的字段未保存也未生效；其余路由字段已保存");
+                out["warning"] =
+                    json!("侧车离线：unsupportedFields 中的字段未保存也未生效；其余路由字段已保存");
             }
             out
         }
@@ -704,7 +712,9 @@ fn ensemble_configure_value(_ctx: &GatewayContext, params: &Value, offline: bool
     // 不能把整个旧快照写回去。
     let mut cfg = match Config::load() {
         Ok(cfg) => cfg,
-        Err(error) => return json!({ "ok": false, "error": format!("集成配置读取失败，未保存: {error}") }),
+        Err(error) => {
+            return json!({ "ok": false, "error": format!("集成配置读取失败，未保存: {error}") })
+        }
     };
     let mut mirror_only = Vec::new();
     if let Some(v) = params.get("enabled").and_then(Value::as_bool) {
@@ -1007,7 +1017,6 @@ pub(crate) async fn onboarding_provider_probe(params: &Value) -> Value {
     }
 }
 
-
 // MAGIC-NUMBERS: 以下常量替代原先散落在调用点的裸数字。
 /// 引导巡检的上游超时（秒）。
 use crate::timeouts::ONBOARDING_TIMEOUT_SECS;
@@ -1230,9 +1239,15 @@ mod tests {
         assert!(probe_response_has_model_payload(&json!({ "choices": [] })));
         assert!(probe_response_has_model_payload(&json!({ "content": [] })));
         assert!(probe_response_has_model_payload(&json!({ "output": [] })));
-        assert!(!probe_response_has_model_payload(&json!({ "error": "bad gateway" })));
-        assert!(!probe_response_has_model_payload(&json!({ "error": "bad gateway", "choices": null })));
-        assert!(!probe_response_has_model_payload(&json!({ "output_text": null })));
+        assert!(!probe_response_has_model_payload(
+            &json!({ "error": "bad gateway" })
+        ));
+        assert!(!probe_response_has_model_payload(
+            &json!({ "error": "bad gateway", "choices": null })
+        ));
+        assert!(!probe_response_has_model_payload(
+            &json!({ "output_text": null })
+        ));
         assert!(!probe_response_has_model_payload(&json!({})));
         assert!(!probe_response_has_model_payload(&serde_json::Value::Null));
     }

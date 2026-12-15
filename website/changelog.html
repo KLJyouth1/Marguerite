@@ -25,6 +25,7 @@
 <script>document.documentElement.classList.add('js');</script>
   <link rel="stylesheet" href="assets/nav/nav.css">
 <link rel="stylesheet" href="assets/atlas/atlas.css">
+<link rel="stylesheet" href="site-ds.css">
 <style>
   /* 2026-12-02 三组式重构（Trae Top 4 通用模式，自研表达）：每个版本分「新功能 / 改进 / 修复」
      三组固定写法 + 条目级灰度标注 + 客户端预览诚实占位。样式全部复用 styles.css 现行令牌，
@@ -55,11 +56,12 @@
     letter-spacing:.06em;color:var(--text-3);}
   .chg__preview p{margin:0;font-size:.82rem;color:var(--text-2);line-height:1.7;}
 </style>
+<link rel="stylesheet" href="assets/css/site-v2.css">
 </head>
-<body>
+<body class="site v2">
 <a class="skip" href="#main">跳到正文</a>
 <header class="nav">
-  <div class="notice" data-notice data-campaign-mount><p class="notice__text">这里按版本记录改了什么、修了哪些问题；版本号与日期以仓库发布为准。</p><button class="notice__close" type="button" data-notice-close aria-label="关闭公告"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true" focusable="false"><path d="M6 6 18 18M18 6 6 18"/></svg></button></div>
+  <div class="notice" data-notice data-campaign-mount><p class="notice__text">按版本记录改了什么、修了哪些问题。</p><button class="notice__close" type="button" data-notice-close aria-label="关闭公告"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true" focusable="false"><path d="M6 6 18 18M18 6 6 18"/></svg></button></div>
   <div class="nav__inner">
     <a class="brand" href="index.html" aria-label="Marguerite 首页"><img class="brand__lockup" src="assets/brand/svg/marguerite-logo-horizontal-dark.svg" alt="Marguerite" width="240" height="56" loading="eager" decoding="async"></a>
     <nav class="nav__links" aria-label="主导航"><a href="index.html">首页</a><a href="ecosystem.html" title="生态市场：技能 / 游戏 / 作品">生态市场</a>
@@ -75,56 +77,55 @@
     <div class="wrap">
       <div class="cta">
         <h1 class="cta__title" id="changelogTitle">更新日志</h1>
-        <p class="sec-take cta__take">改了什么就写什么，不写「若干优化」。</p>
-        <p class="cta__dek">每个版本固定按「新功能 / 改进 / 修复」三组记录：条目一句话写清场景与结果，修复类点名具体问题；未全量开放的能力带灰度标注，不把灰度写成全量。版本号与日期以仓库发布为准。</p>
+        <p class="cta__dek">每个版本按「新功能 / 改进 / 修复」三组记录；未全量开放的能力带标注。</p>
       </div>
 
       <div class="chg">
-        <p class="chg__legend">分组与标注规则：三组固定写法，某版本没有某类改动时省略该组、不虚构条目；条目后的 <code>〔默认关闭〕</code>、<code>〔灰度中〕</code>、<code>〔分批开放〕</code> 表示该能力未对全部用户开放——当前实际使用的只有「默认关闭」，后两种预留给分批放量功能，出现即如实标注。</p>
+        <p class="chg__legend">某版本没有某类改动就省略该组；<code>〔默认关闭〕</code> 等标注表示未对全部用户开放。</p>
 
         <!-- 当前版本 -->
         <article class="chg__current">
           <p class="chg__k">当前版本</p>
-          <h3 class="chg__ver" data-current-version data-ver>0.2.25</h3>
-          <p class="chg__date">当前下载包为 0.2.25（2026-11-19 构建）。最近一条带完整明细的记录仍是 0.2.22（2026-11-06）；0.2.23–0.2.25 的逐条明细尚未整理，本页不代填。</p>
+          <h2 class="chg__ver" data-current-version data-ver>0.2.25</h3>
+          <p class="chg__date">当前下载包为 0.2.25（2026-11-19 构建）；最近一条带完整明细的记录是 0.2.22。</p>
           <div class="chg__groups">
             <section class="chg__group chg__group--imp" aria-label="改进">
-              <h4 class="chg__group-k">改进</h4>
+              <h3 class="chg__group-k">改进</h4>
               <ul class="chg__notes">
-                <li><b>启动预检</b>：预检移到工作线程，不再同步阻塞窗口创建；<code>AppState</code>、<code>LicenseManager</code> 与网关延后到预检通过后初始化。记录的首窗测量由 <b>247.769 秒</b> 降至 <b>510.6 毫秒</b>。</li>
-                <li><b>内存与测试隔离</b>：内存 hooks 接线且默认关闭；测试隔离验收将 <code>SINGLETON_DIRTY_ON_ACQUIRE</code> 从 <b>98</b> 降至 <b>0</b>，其中两个测试基础设施文件按批次另行提交。<span class="chg__flag">默认关闭</span></li>
+                <li><b>启动预检</b>：移到工作线程，不再阻塞开窗；首窗测量由 <b>247.769 秒</b> 降至 <b>510.6 毫秒</b>。</li>
+                <li><b>内存与测试隔离</b>：<code>SINGLETON_DIRTY_ON_ACQUIRE</code> 从 <b>98</b> 降至 <b>0</b>。<span class="chg__flag">默认关闭</span></li>
               </ul>
             </section>
             <section class="chg__group chg__group--fix" aria-label="修复">
-              <h4 class="chg__group-k">修复</h4>
+              <h3 class="chg__group-k">修复</h4>
               <ul class="chg__notes">
-                <li><b>升级恢复</b>：<code>-shm</code> 可重建、不是必需备份项，<code>-wal</code> 缺失仍失败；备份后重算源指纹以识别跨文件写入，避免健康数据库被误判为损坏。</li>
-                <li><b>诚实终态</b>：研究工具不再用占位文本冒充 <code>done</code>，改为 <code>failed</code> / <code>degraded</code> / <code>not_configured</code>；设置、团队、工作区、本地模型等入口保存失败不再返回 <code>ok:true</code>。</li>
+                <li><b>升级恢复</b>：<code>-shm</code> 可重建；备份后重算源指纹，避免健康库被误判损坏。</li>
+                <li><b>诚实终态</b>：研究工具不再用占位文本冒充 <code>done</code>；保存失败不再返回 <code>ok:true</code>。</li>
               </ul>
             </section>
             <section class="chg__group chg__group--known" aria-label="已知问题与边界">
-              <h4 class="chg__group-k">已知问题与边界</h4>
+              <h3 class="chg__group-k">已知问题与边界</h4>
               <ul class="chg__notes">
-                <li><b>已知问题</b>：仍有 <b>8 条</b>保存失败假成功残留与 <b>2 处</b>生产接线缺口，不宣称全部修复完成。</li>
-                <li><b>安装器边界</b>：<code>ExpectedSha256</code> 在 0.2.22 载荷构建前保持原值，本页不宣称已生成或签名 0.2.22 安装包。</li>
+                <li><b>已知问题</b>：仍有 <b>8 条</b>保存失败假成功残留与 <b>2 处</b>生产接线缺口。</li>
+                <li><b>安装器边界</b>：不宣称已生成或签名 0.2.22 安装包。</li>
               </ul>
             </section>
           </div>
           <aside class="chg__preview" role="note" aria-label="客户端更新提示预览状态">
             <p class="chg__preview-k">客户端更新提示预览：未部署</p>
-            <p>桌面端 0.2.x 的更新提示只含版本号、下载进度与重启引导，不含本页日志预览；「不打开网页就能看到新版本亮点」的交互尚未实现。此能力上线后，将在对应版本条目如实标注，不用占位文案冒充已上线。</p>
+            <p>桌面端更新提示只含版本号、进度与重启引导，不含本页日志预览。</p>
           </aside>
           <div class="chg__actions">
             <a class="btn btn--solid"
-               href="https://github.com/KLJyouth1/Marguerite-Releases/releases/latest/download/MargueriteDownloader.exe"
+               href="https://marguerite.gxggm.com/downloads/latest/Marguerite-Setup-x64.exe"
                rel="noopener">
               下载最新版
               <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m7 10 5 5 5-5"/><path d="M12 15V3"/></svg>
             </a>
             <a class="btn btn--ghost"
-               href="https://github.com/KLJyouth1/Marguerite-Releases/releases"
+               href="https://marguerite.gxggm.com/downloads/latest/SHA256SUMS.txt"
                target="_blank" rel="noopener noreferrer">
-              查看全部发布历史
+              查看校验文件 SHA256SUMS.txt
             </a>
           </div>
         </article>
@@ -134,76 +135,76 @@
           <summary>更早版本</summary>
           <div class="chg__history-body">
             <article class="chg__item">
-              <h4 class="chg__ver chg__ver--sm">0.2.20</h4>
+              <h2 class="chg__ver chg__ver--sm">0.2.20</h4>
               <p class="chg__date">2026-11-01</p>
               <div class="chg__groups">
                 <section class="chg__group chg__group--feat" aria-label="新功能">
-                  <h4 class="chg__group-k">新功能</h4>
+                  <h3 class="chg__group-k">新功能</h4>
                   <ul class="chg__notes">
-                    <li><b>代码审查插件（线 A）</b>：审查引擎与一键修复落地，RPC 新增 <code>review.diff</code> / <code>review.applyFix</code>，控制台新增 <code>/review</code> 视图。</li>
-                    <li><b>小程序插件（线 B）</b>：提供微信 / 抖音 / 支付宝三平台脚手架与诊断修复，重跑不覆盖已有工程。</li>
-                    <li><b>任务悬浮球（线 C）</b>：桌面壳注入真实 TaskBallHost，缺宿主时明确返回 <code>HOST_UNAVAILABLE</code>，不伪造窗口。</li>
+                    <li><b>代码审查插件</b>：审查引擎与一键修复，RPC <code>review.diff</code> / <code>review.applyFix</code>，控制台 <code>/review</code> 视图。</li>
+                    <li><b>小程序插件</b>：微信 / 抖音 / 支付宝三平台脚手架与诊断修复。</li>
+                    <li><b>任务悬浮球</b>：缺宿主时返回 <code>HOST_UNAVAILABLE</code>，不伪造窗口。</li>
                   </ul>
                 </section>
                 <section class="chg__group chg__group--imp" aria-label="改进">
-                  <h4 class="chg__group-k">改进</h4>
+                  <h3 class="chg__group-k">改进</h4>
                   <ul class="chg__notes">
-                    <li><b>测试与发布链路</b>：补齐 ReviewReportView 与三视图测试；0.2.20 安装包（MSI + NSIS）带更新器签名重建，官网与版本门禁同步升版。</li>
+                    <li><b>测试与发布链路</b>：三视图测试补齐；安装包带更新器签名重建。</li>
                   </ul>
                 </section>
               </div>
-              <p class="chg__vernote">当时验证范围仅为 <b>Windows x64</b>，其他平台没有运行证据。</p>
+              <p class="chg__vernote">当时验证范围仅为 <b>Windows x64</b>。</p>
             </article>
             <article class="chg__item">
-              <h4 class="chg__ver chg__ver--sm">0.2.19</h4>
+              <h2 class="chg__ver chg__ver--sm">0.2.19</h4>
               <p class="chg__date">2026-10-31</p>
               <div class="chg__groups">
                 <section class="chg__group chg__group--feat" aria-label="新功能">
-                  <h4 class="chg__group-k">新功能</h4>
+                  <h3 class="chg__group-k">新功能</h4>
                   <ul class="chg__notes">
-                    <li><b>战术推演</b>：<code>core/src/tactics/</code> 五种拓扑、七条战术、失败概率预检（超 0.15 判不合格并给理由）、真实台账反事实回放；RPC <code>tactics.catalog / simulate / replay</code> 与控制台 <code>/tactics</code>。</li>
-                    <li><b>会话分支与助理记忆</b>：<code>sessions.fork / resume / replay / forkThroughTurn</code> 把分支点换算到具体 turn；记忆写回过 <code>promote::decide</code>，聊天提示词注入 pinned / preferences / facts；长任务熔断落回滚点并发 <code>CIRCUIT_TRIPPED</code>。</li>
+                    <li><b>战术推演</b>：五种拓扑、七条战术、失败概率预检，RPC <code>tactics.catalog / simulate / replay</code>。</li>
+                    <li><b>会话分支与助理记忆</b>：分支点换算到 turn；记忆写回过 <code>promote::decide</code>；长任务熔断落回滚点。</li>
                   </ul>
                 </section>
                 <section class="chg__group chg__group--imp" aria-label="改进">
-                  <h4 class="chg__group-k">改进</h4>
+                  <h3 class="chg__group-k">改进</h4>
                   <ul class="chg__notes">
-                    <li><b>写入放大治理（W1–W7）</b>：单轮会话持久化从 202 次写 / 953KB 降到 3 次 / 27KB，WAL 与 <code>io_report</code> 让读写来源可查。</li>
-                    <li><b>模型接入补齐</b>：第三方兼容协议的流式 usage / finish_reason 补全，自定义端点支持 <code>base_url</code> 与 <code>wire_api</code>，本地模型中心统一入口。</li>
-                    <li><b>安装包防反编译</b>：1,018 个侧车模块中 858 个经 Cython 编译为原生扩展，资源闸门拒绝明文残留；另落地注意力优先工作台、指挥台工作相位与桌面标题栏。</li>
+                    <li><b>写入放大治理</b>：单轮持久化从 202 次写 / 953KB 降到 3 次 / 27KB。</li>
+                    <li><b>模型接入补齐</b>：流式 usage 补全，自定义端点支持 <code>base_url</code> 与 <code>wire_api</code>。</li>
+                    <li><b>安装包防反编译</b>：1,018 个侧车模块中 858 个编译为原生扩展。</li>
                   </ul>
                 </section>
                 <section class="chg__group chg__group--fix" aria-label="修复">
-                  <h4 class="chg__group-k">修复</h4>
+                  <h3 class="chg__group-k">修复</h4>
                   <ul class="chg__notes">
-                    <li>修安装后打不开：updater 插件缺 <code>pubkey</code> 导致启动即 panic（<code>lib.rs:3689</code>），补公钥后恢复正常。</li>
+                    <li>修安装后打不开：updater 缺 <code>pubkey</code> 导致启动 panic。</li>
                   </ul>
                 </section>
               </div>
             </article>
             <article class="chg__item">
-              <h4 class="chg__ver chg__ver--sm">0.2.18</h4>
+              <h2 class="chg__ver chg__ver--sm">0.2.18</h4>
               <p class="chg__date">2026-10-29</p>
               <div class="chg__groups">
                 <section class="chg__group chg__group--feat" aria-label="新功能">
-                  <h4 class="chg__group-k">新功能</h4>
+                  <h3 class="chg__group-k">新功能</h4>
                   <ul class="chg__notes">
-                    <li><b>上下文层 M1 落地</b>：压力芯片在<b>纯 Rust 部署</b>（没装 Python 侧车）下也能亮起来；60/75/85 三档压力阶梯；工具输出进上下文前<b>中间截断</b>（保头 20k + 尾 4k 字符），被砍掉的原文按指纹落盘，模型可用 <code>tool_output_retrieve</code> 逐字节取回。</li>
-                    <li>压缩后会生成一份<b>结构化交接状态</b>（分支/提交/脏文件/测试结论），导不出的字段如实写「未知 + 原因」，不拿 0 或空值冒充答案。</li>
-                    <li>输入框上方新增<b>上下文用量表</b>：已用 / 窗口 / 百分比 / 工具占比 / 压力档位；拿不到窗口时整块不显示，不编一个百分比。</li>
+                    <li><b>上下文层 M1</b>：压力芯片在纯 Rust 部署下也能亮；工具输出中间截断，被砍原文按指纹落盘，可用 <code>tool_output_retrieve</code> 取回。</li>
+                    <li>压缩后生成<b>结构化交接状态</b>；导不出的字段如实写「未知 + 原因」。</li>
+                    <li>输入框上方新增<b>上下文用量表</b>；拿不到窗口时整块不显示。</li>
                   </ul>
                 </section>
                 <section class="chg__group chg__group--imp" aria-label="改进">
-                  <h4 class="chg__group-k">改进</h4>
+                  <h3 class="chg__group-k">改进</h4>
                   <ul class="chg__notes">
-                    <li>桌面端：<b>关窗不再退出</b>——窗口收进托盘，正在跑的任务继续（托盘菜单才是真退出）；首次关窗会弹一次说明，不至于让人以为「关不掉」。</li>
-                    <li>桌面端：Ollama 探测加了 6 秒上限（不再无限转圈）；长等待时明确告诉你「模型调用是串行的、切 Bloom 可并行」；缓存命中率改名为「服务商缓存命中」，与智能中枢的本地三层缓存不再被误读成同一个数。</li>
-                    <li>桌面端：侧车启动前做<b>依赖预检</b>，缺 numpy 时在「引擎健康」页直接写清「本地 ML 路由已停用、聊天仍可用」，而不是日志刷 22 条而界面一片正常。</li>
-                    <li>启动动画改为 <b>6–30 秒随机</b>（品牌素材展示优先，这是有意为之）。</li>
+                    <li>桌面端<b>关窗不再退出</b>：窗口收进托盘，任务继续；首次关窗弹一次说明。</li>
+                    <li>Ollama 探测加 6 秒上限；缓存命中率改名为「服务商缓存命中」。</li>
+                    <li>侧车启动前做<b>依赖预检</b>，缺 numpy 时写清影响。</li>
+                    <li>启动动画改为 <b>6–30 秒随机</b>。</li>
                   </ul>
                 </section>
                 <section class="chg__group chg__group--fix" aria-label="修复">
-                  <h4 class="chg__group-k">修复</h4>
+                  <h3 class="chg__group-k">修复</h4>
                   <ul class="chg__notes">
                     <li>会话分支在纯 Rust 模式下给出可行动提示，不再抛 RPC 裸错。</li>
                   </ul>
@@ -211,48 +212,48 @@
               </div>
             </article>
             <article class="chg__item">
-              <h4 class="chg__ver chg__ver--sm">0.2.17</h4>
+              <h2 class="chg__ver chg__ver--sm">0.2.17</h4>
               <p class="chg__date">2026-10-22</p>
               <div class="chg__groups">
                 <section class="chg__group chg__group--feat" aria-label="新功能">
-                  <h4 class="chg__group-k">新功能</h4>
+                  <h3 class="chg__group-k">新功能</h4>
                   <ul class="chg__notes">
-                    <li>桌面壳新增 tauri-plugin-updater：启动后自动检查新版本，下载进度条 + 重启引导，不再靠手动去 Releases 页面下。</li>
-                    <li>官网加了这个更新日志板块，以后每次发版直接在下面追加。</li>
+                    <li>桌面壳接入 tauri-plugin-updater：自动检查、进度条与重启引导。</li>
+                    <li>官网加了这个更新日志板块。</li>
                   </ul>
                 </section>
                 <section class="chg__group chg__group--fix" aria-label="修复">
-                  <h4 class="chg__group-k">修复</h4>
+                  <h3 class="chg__group-k">修复</h4>
                   <ul class="chg__notes">
-                    <li>修了终端首屏在 Windows ConPTY 下偶发的 <code>□[6n</code> 乱码——光栅状态序列被当成数据吐到了 UI。</li>
-                    <li>Python 侧车 migration 在首次启动失败时不再导致概览页空白：错误被捕获并回退到只读模式，侧车日志入口可用。</li>
-                    <li>双会话并行时指标计数器串台的问题：EngineRunner 的 Arc 引用计数在第二个会话 spawn 时被误共享，已改为每会话独立实例。</li>
+                    <li>修终端首屏在 Windows ConPTY 下偶发的 <code>□[6n</code> 乱码。</li>
+                    <li>侧车 migration 首次启动失败不再导致概览页空白。</li>
+                    <li>修双会话并行时指标计数器串台。</li>
                   </ul>
                 </section>
               </div>
             </article>
             <article class="chg__item">
-              <h4 class="chg__ver chg__ver--sm">0.2.16</h4>
+              <h2 class="chg__ver chg__ver--sm">0.2.16</h4>
               <p class="chg__date">2026-10-22</p>
               <div class="chg__groups">
                 <section class="chg__group chg__group--fix" aria-label="修复">
-                  <h4 class="chg__group-k">修复</h4>
+                  <h3 class="chg__group-k">修复</h4>
                   <ul class="chg__notes">
-                    <li>修了托盘菜单在 Windows 11 上点击后不消失的问题。</li>
-                    <li>幻觉护栏对 Python 代码的 tree-sitter 解析加了超时保护，避免超长文件卡死。</li>
+                    <li>修托盘菜单在 Windows 11 上点击后不消失。</li>
+                    <li>幻觉护栏对 tree-sitter 解析加超时保护。</li>
                   </ul>
                 </section>
               </div>
             </article>
             <article class="chg__item">
-              <h4 class="chg__ver chg__ver--sm">0.2.15</h4>
+              <h2 class="chg__ver chg__ver--sm">0.2.15</h4>
               <p class="chg__date">2026-10-15</p>
               <div class="chg__groups">
                 <section class="chg__group chg__group--imp" aria-label="改进">
-                  <h4 class="chg__group-k">改进</h4>
+                  <h3 class="chg__group-k">改进</h4>
                   <ul class="chg__notes">
-                    <li>WebUI 控制台从 opensquilla-webui 全量迁入并品牌化为 Marguerite。</li>
-                    <li>egui 桌面入口删除，前端统一由 webui/ Vue3 控制台承担。</li>
+                    <li>WebUI 控制台全量迁入并品牌化为 Marguerite。</li>
+                    <li>egui 桌面入口删除，前端统一由 webui/ 承担。</li>
                   </ul>
                 </section>
               </div>

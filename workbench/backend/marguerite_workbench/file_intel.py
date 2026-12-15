@@ -24,7 +24,9 @@ import hashlib
 import html
 import json
 import logging
+import os
 import re
+import tempfile
 import uuid
 from pathlib import Path
 from typing import Optional
@@ -317,6 +319,82 @@ class FileIntel:
             raise KeyError(f"unknown file_id: {file_id!r} — load it first via /api/files/load")
         return self.cards[file_id]
 
+    def _resolve_card_path(self, card: FileCard, require_file: bool = True) -> Path:
+        """Re-authorize a persisted card immediately before each file access.
+
+        ``card.path`` is informational output only.  ``file_id`` is the relative
+        identity assigned at load time; re-running canonicalization catches a
+        tampered ``files.json`` as well as a file/directory replaced by a
+        symlink/junction after the original load (check-time/use-time gap).
+        """
+        file_id = str(card.file_id or "").replace("\\", "/")
+        if not file_id:
+            raise ValueError("persisted file card has an empty file_id")
+        resolved = safe_resolve(self.workspace, file_id)
+        if require_file and not resolved.is_file():
+            raise ValueError(f"file is missing or not a regular file: {card.file_id!r}")
+        return resolved
+
+    def _read_card_text(self, card: FileCard) -> tuple[Path, str]:
+        resolved = self._resolve_card_path(card)
+        # Keep canonicalization and open close together.  On Linux/macOS the
+        # descriptor's /proc path is checked as a second identity guard; other
+        # platforms rely on the preceding realpath check.  This is not a
+        # claim to defeat every concurrent attacker with write access to both
+        # the workspace and its parent directories.
+        with resolved.open("r", encoding="utf-8", errors="replace") as fh:
+            raw_fd = fh.fileno()
+            proc_fd = f"/proc/self/fd/{raw_fd}"
+            if os.path.exists(proc_fd):
+                fd_path = Path(os.readlink(proc_fd)).resolve()
+                fd_path.relative_to(self.workspace)
+            text = fh.read()
+        return resolved, text
+
+    def _write_card_text(self, resolved: Path, new_content: str) -> None:
+        """Atomically replace an already re-authorized regular file.
+
+        A same-directory temporary file + ``os.replace`` avoids following a
+        symlink planted at the original path during editing.  The destination
+        parent is canonicalized again immediately before the replace; any
+        swap to an outside directory is rejected before the temp is created.
+        """
+        parent = safe_resolve(self.workspace, resolved.parent)
+        if parent != resolved.parent:
+            raise ValueError(f"file path changed during edit: {resolved.name!r}")
+        if resolved.is_symlink():
+            raise ValueError(f"refusing to replace a symlink: {resolved.name!r}")
+
+        try:
+            original_mode = resolved.stat().st_mode & 0o7777
+        except OSError:
+            original_mode = 0o600
+        fd, tmp_name = tempfile.mkstemp(
+            prefix=f".{resolved.name}.", suffix=".tmp", dir=str(parent)
+        )
+        tmp_path = Path(tmp_name)
+        try:
+            os.chmod(tmp_path, original_mode)
+        except OSError:
+            # Windows has limited POSIX mode semantics; the ACL inherited from
+            # the containing directory remains the authoritative control.
+            logger.debug("could not preserve file mode for %s", resolved.name)
+        try:
+            with os.fdopen(fd, "w", encoding="utf-8") as fh:
+                fh.write(new_content)
+                fh.flush()
+                os.fsync(fh.fileno())
+            # Final canonical check before the directory entry is replaced.
+            final_target = safe_resolve(self.workspace, resolved)
+            if final_target != resolved or final_target.is_symlink():
+                raise ValueError(f"file escaped workspace during edit: {resolved.name!r}")
+            os.replace(tmp_path, resolved)
+        finally:
+            try:
+                tmp_path.unlink(missing_ok=True)
+            except OSError:
+                logger.warning("could not remove temporary edit file %s", tmp_path)
+
     # -- load ---------------------------------------------------------------
     def load(self, path: str) -> FileCard:
         resolved = safe_resolve(self.workspace, path)
@@ -356,21 +434,23 @@ class FileIntel:
     # -- display ------------------------------------------------------------
     def display(self, file_id: str) -> DisplayResult:
         card = self._get_card(file_id)
-        resolved = Path(card.path)
-        text = resolved.read_text(encoding="utf-8", errors="replace")
+        _resolved, text = self._read_card_text(card)
         return DisplayResult(html=highlight(text, card.language), language=card.language or "text")
 
     # -- modify -------------------------------------------------------------
     def modify(self, file_id: str, instruction: str) -> ModifyResult:
         card = self._get_card(file_id)
-        resolved = Path(card.path)
-        orig = resolved.read_text(encoding="utf-8", errors="replace")
+        resolved, orig = self._read_card_text(card)
         new_content, applied, _note = self._edit(orig, instruction, card.language)
         diff = unified_diff(orig, new_content)
         backup_ref: Optional[str] = None
         if applied:
+            # The edit may have taken seconds (optional LLM).  Re-authorize
+            # before backing up or mutating so a swap after load/read cannot
+            # redirect either operation outside the workspace.
+            resolved = self._resolve_card_path(card)
             backup_ref = write_backup(self.backups_dir, resolved, orig)
-            resolved.write_text(new_content, encoding="utf-8")
+            self._write_card_text(resolved, new_content)
             self._reload_card(card, new_content)
         return ModifyResult(
             new_content=new_content, diff=diff, backup_ref=backup_ref, applied=applied,
@@ -407,6 +487,9 @@ class FileIntel:
     # -- collapse ------------------------------------------------------------
     def collapse(self, file_id: str, section_ids: Optional[list[str]]) -> FileCard:
         card = self._get_card(file_id)
+        # Collapse persists card state, so it must not act on a tampered id
+        # whose target now escapes the workspace.
+        self._resolve_card_path(card, require_file=False)
         if section_ids is None:
             target = {
                 s.id for s in card.sections
@@ -452,6 +535,7 @@ class FileIntel:
     # -- ask (RAG) ----------------------------------------------------------
     def ask(self, file_id: str, question: str) -> AskResult:
         card = self._get_card(file_id)
+        self._resolve_card_path(card)
         section_hits = self._retrieve_sections(card, question, top_k=3)
         kb_hits = self.kb.search(question, k=3)
         citations: list[dict] = []
@@ -489,6 +573,7 @@ class FileIntel:
     # -- interact (multi-turn, L2/L3 backed) -------------------------------
     def interact(self, file_id: str, message: str, session_id: Optional[str]) -> InteractResult:
         card = self._get_card(file_id)
+        self._resolve_card_path(card)
         session_id = session_id or uuid.uuid4().hex
         history = self._load_session(session_id)
         section_hits = self._retrieve_sections(card, message, top_k=2)

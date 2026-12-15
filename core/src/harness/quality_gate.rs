@@ -135,7 +135,11 @@ pub struct Policy {
 
 impl Default for Policy {
     fn default() -> Self {
-        Self { rho_bp: 3_000, min_conf_bp: 9_000, require_smoke: true }
+        Self {
+            rho_bp: 3_000,
+            min_conf_bp: 9_000,
+            require_smoke: true,
+        }
     }
 }
 
@@ -149,7 +153,10 @@ impl Default for Policy {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum CalibrationState {
     Uncalibrated,
-    Calibrated { quality_floor_bp: i32, baseline_receipt_id: String },
+    Calibrated {
+        quality_floor_bp: i32,
+        baseline_receipt_id: String,
+    },
 }
 
 pub fn auto_reuse_enabled(state: &CalibrationState) -> bool {
@@ -163,7 +170,9 @@ pub fn evaluate_with_calibration(
     policy: &Policy,
 ) -> ReuseVerdict {
     if !auto_reuse_enabled(state) {
-        return ReuseVerdict::RecommendOnly { reason: RejectReason::CalibrationPending };
+        return ReuseVerdict::RecommendOnly {
+            reason: RejectReason::CalibrationPending,
+        };
     }
     evaluate_reuse(ev, policy)
 }
@@ -291,7 +300,9 @@ pub fn naive_weighted_score_accepts(ev: &QualityEvidence) -> bool {
 mod tests {
     use super::*;
 
-    fn p() -> Policy { Policy::default() }
+    fn p() -> Policy {
+        Policy::default()
+    }
 
     fn reason(v: ReuseVerdict) -> RejectReason {
         match v {
@@ -316,7 +327,11 @@ mod tests {
     fn healthy_evidence_passes_with_quality_gain() {
         let ev = QualityEvidence::healthy();
         match evaluate_reuse(&ev, &p()) {
-            ReuseVerdict::VerifiedReuse { saved_tokens, delta_q_bp, verification_budget } => {
+            ReuseVerdict::VerifiedReuse {
+                saved_tokens,
+                delta_q_bp,
+                verification_budget,
+            } => {
                 assert_eq!(saved_tokens, 1_800);
                 assert_eq!(delta_q_bp, 250);
                 assert_eq!(verification_budget, 540);
@@ -342,7 +357,10 @@ mod tests {
         let mut ev = QualityEvidence::healthy();
         ev.saved_tokens = 100_000;
         ev.reuse_q_bp = ev.actor_q_bp - 1;
-        assert_eq!(reason(evaluate_reuse(&ev, &p())), RejectReason::QualityRegression);
+        assert_eq!(
+            reason(evaluate_reuse(&ev, &p())),
+            RejectReason::QualityRegression
+        );
     }
 
     #[test]
@@ -351,8 +369,14 @@ mod tests {
         let mut ev = QualityEvidence::healthy();
         ev.saved_tokens = 100_000;
         ev.reuse_q_bp = ev.actor_q_bp - 1;
-        assert!(naive_weighted_score_accepts(&ev), "naive objective should accept");
-        assert!(!is_verified(&evaluate_reuse(&ev, &p())), "hard constraint must reject");
+        assert!(
+            naive_weighted_score_accepts(&ev),
+            "naive objective should accept"
+        );
+        assert!(
+            !is_verified(&evaluate_reuse(&ev, &p())),
+            "hard constraint must reject"
+        );
     }
 
     #[test]
@@ -362,14 +386,20 @@ mod tests {
         ev.reused_marker = true;
         ev.reuse_q_bp = 10_000;
         ev.saved_tokens = 1_000_000;
-        assert_eq!(reason(evaluate_reuse(&ev, &p())), RejectReason::ProvisioningReuseAttempt);
+        assert_eq!(
+            reason(evaluate_reuse(&ev, &p())),
+            RejectReason::ProvisioningReuseAttempt
+        );
     }
 
     #[test]
     fn deployment_not_executed_is_rejected() {
         let mut ev = QualityEvidence::healthy();
         ev.deployment_executed = false;
-        assert_eq!(reason(evaluate_reuse(&ev, &p())), RejectReason::DeploymentNotExecuted);
+        assert_eq!(
+            reason(evaluate_reuse(&ev, &p())),
+            RejectReason::DeploymentNotExecuted
+        );
     }
 
     #[test]
@@ -383,21 +413,30 @@ mod tests {
     fn guard_not_passed_is_rejected() {
         let mut ev = QualityEvidence::healthy();
         ev.guard_passed = false;
-        assert_eq!(reason(evaluate_reuse(&ev, &p())), RejectReason::GuardNotPassed);
+        assert_eq!(
+            reason(evaluate_reuse(&ev, &p())),
+            RejectReason::GuardNotPassed
+        );
     }
 
     #[test]
     fn version_drift_is_rejected() {
         let mut ev = QualityEvidence::healthy();
         ev.version_drift = true;
-        assert_eq!(reason(evaluate_reuse(&ev, &p())), RejectReason::VersionDrift);
+        assert_eq!(
+            reason(evaluate_reuse(&ev, &p())),
+            RejectReason::VersionDrift
+        );
     }
 
     #[test]
     fn forbidden_hazard_is_rejected() {
         let mut ev = QualityEvidence::healthy();
         ev.hazard_allowed = false;
-        assert_eq!(reason(evaluate_reuse(&ev, &p())), RejectReason::HazardForbidden);
+        assert_eq!(
+            reason(evaluate_reuse(&ev, &p())),
+            RejectReason::HazardForbidden
+        );
     }
 
     #[test]
@@ -411,14 +450,20 @@ mod tests {
     fn low_verifier_confidence_is_rejected() {
         let mut ev = QualityEvidence::healthy();
         ev.verifier_conf_bp = 8_999;
-        assert_eq!(reason(evaluate_reuse(&ev, &p())), RejectReason::LowConfidence);
+        assert_eq!(
+            reason(evaluate_reuse(&ev, &p())),
+            RejectReason::LowConfidence
+        );
     }
 
     #[test]
     fn verification_over_budget_is_rejected() {
         let mut ev = QualityEvidence::healthy();
         ev.verification_spent = 541; // budget = 1800 * 0.30 = 540
-        assert_eq!(reason(evaluate_reuse(&ev, &p())), RejectReason::VerificationOverBudget);
+        assert_eq!(
+            reason(evaluate_reuse(&ev, &p())),
+            RejectReason::VerificationOverBudget
+        );
     }
 
     #[test]
@@ -451,7 +496,11 @@ mod tests {
         // D9：命中口径三分是观测，不是判定；换 hit_kind 不改变质量裁决。
         let mut ev = QualityEvidence::healthy();
         let baseline = evaluate_reuse(&ev, &p());
-        for kind in [HitKind::ExactHit, HitKind::SemanticHit, HitKind::CallbackBypass] {
+        for kind in [
+            HitKind::ExactHit,
+            HitKind::SemanticHit,
+            HitKind::CallbackBypass,
+        ] {
             ev.hit_kind = kind;
             assert_eq!(evaluate_reuse(&ev, &p()), baseline);
         }
@@ -477,18 +526,27 @@ mod tests {
         }
         let mut verified = 0;
         for ev in &cases {
-            if let ReuseVerdict::VerifiedReuse { saved_tokens, delta_q_bp, verification_budget } =
-                evaluate_reuse(ev, &p())
+            if let ReuseVerdict::VerifiedReuse {
+                saved_tokens,
+                delta_q_bp,
+                verification_budget,
+            } = evaluate_reuse(ev, &p())
             {
                 verified += 1;
-                assert!(ev.deployment_executed && ev.deployment_smoke_passed, "I1 violated");
+                assert!(
+                    ev.deployment_executed && ev.deployment_smoke_passed,
+                    "I1 violated"
+                );
                 assert!(delta_q_bp >= 0, "I2 violated");
                 assert!(ev.verification_spent <= verification_budget, "I3 violated");
                 assert!(saved_tokens > 0, "savings must be positive");
             }
         }
         // 非降质量的 3 个 delta × 部署真 × 冒烟真 × 置信达标（9500 >= 9000） = 3。
-        assert_eq!(verified, 3, "only non-regressing, deployed, smoked, confident cases pass");
+        assert_eq!(
+            verified, 3,
+            "only non-regressing, deployed, smoked, confident cases pass"
+        );
     }
 
     #[test]

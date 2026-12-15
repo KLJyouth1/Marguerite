@@ -1,6 +1,6 @@
 {
-  "generatedAt": "2026-12-02T08:34:17.166Z",
-  "source": "http://127.0.0.1:63306/product.html?id=<fixture>",
+  "generatedAt": "2026-12-15T05:33:57.144Z",
+  "source": "http://127.0.0.1:53539/product.html?id=<fixture>",
   "fixture": "fixture: artifacts/marketplace-purchase-states-2026-11-14.json + contract §4/§5",
   "screenshots": "product-state-<state>-fixture.png",
   "rows": [
@@ -23,7 +23,7 @@
       "hasRebuy": false,
       "hasUnavailable": false,
       "consoleErrors": [
-        "Failed to load resource: the server responded with a status of 401 (Unauthorized)"
+        "Failed to load resource: the server responded with a status of 404 (Not Found)"
       ],
       "pass": false
     },
@@ -46,7 +46,7 @@
       "hasRebuy": false,
       "hasUnavailable": false,
       "consoleErrors": [
-        "Failed to load resource: the server responded with a status of 401 (Unauthorized)"
+        "Failed to load resource: the server responded with a status of 404 (Not Found)"
       ],
       "pass": false
     },
@@ -69,7 +69,7 @@
       "hasRebuy": false,
       "hasUnavailable": false,
       "consoleErrors": [
-        "Failed to load resource: the server responded with a status of 401 (Unauthorized)"
+        "Failed to load resource: the server responded with a status of 404 (Not Found)"
       ],
       "pass": false
     },
@@ -92,7 +92,7 @@
       "hasRebuy": false,
       "hasUnavailable": false,
       "consoleErrors": [
-        "Failed to load resource: the server responded with a status of 401 (Unauthorized)"
+        "Failed to load resource: the server responded with a status of 404 (Not Found)"
       ],
       "pass": false
     },
@@ -115,7 +115,7 @@
       "hasRebuy": false,
       "hasUnavailable": false,
       "consoleErrors": [
-        "Failed to load resource: the server responded with a status of 401 (Unauthorized)"
+        "Failed to load resource: the server responded with a status of 404 (Not Found)"
       ],
       "pass": false
     },
@@ -139,7 +139,7 @@
       "hasRebuy": true,
       "hasUnavailable": false,
       "consoleErrors": [
-        "Failed to load resource: the server responded with a status of 401 (Unauthorized)"
+        "Failed to load resource: the server responded with a status of 404 (Not Found)"
       ],
       "pass": false
     },
@@ -151,7 +151,7 @@
       "hasLicenseBlock": false,
       "hasTiers": 1,
       "consoleErrors": [
-        "Failed to load resource: the server responded with a status of 401 (Unauthorized)"
+        "Failed to load resource: the server responded with a status of 404 (Not Found)"
       ],
       "pass": false
     }

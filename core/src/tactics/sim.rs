@@ -151,10 +151,7 @@ impl Ctx<'_> {
     }
 
     fn gate_factor(&self) -> f64 {
-        self.tactic
-            .gate
-            .map(|g| g.latency_factor)
-            .unwrap_or(1.0)
+        self.tactic.gate.map(|g| g.latency_factor).unwrap_or(1.0)
     }
 
     fn gate_token_factor(&self) -> f64 {
@@ -209,7 +206,9 @@ impl Ctx<'_> {
         let t = self.tactic;
         match t.topology {
             Topology::Solo => p,
-            Topology::Star => p * (1.0 + 0.10 * (t.width.saturating_sub(1) as f64) / t.width as f64),
+            Topology::Star => {
+                p * (1.0 + 0.10 * (t.width.saturating_sub(1) as f64) / t.width as f64)
+            }
             Topology::Panel => {
                 // 相关性 0.35：三个专家不会真的完全独立，否则 p³ 会把成功率吹到 100%
                 let corr = 0.35;
@@ -239,10 +238,16 @@ pub fn simulate(scenario: &Scenario, tactic: &Tactic) -> TacticResult {
     let ctx = Ctx {
         scenario,
         tactic,
-        order: scenario.topo_order().unwrap_or_else(|_| (0..scenario.tasks.len()).collect()),
+        order: scenario
+            .topo_order()
+            .unwrap_or_else(|_| (0..scenario.tasks.len()).collect()),
         deps: scenario.dep_indices(),
         total_work_k: scenario.total_work_k(),
-        throughput: scenario.model.throughput_k_per_min.value.max(f64::MIN_POSITIVE),
+        throughput: scenario
+            .model
+            .throughput_k_per_min
+            .value
+            .max(f64::MIN_POSITIVE),
         price: scenario.model.price_per_mtok_usd.value.max(0.0),
         retry_backoff: scenario.model.retry_backoff.value.max(MIN_RETRY_BACKOFF),
     };
@@ -306,13 +311,16 @@ fn run_trial(ctx: &Ctx, rng: &mut Lcg) -> TrialOutcome {
 
         loop {
             attempt += 1;
-            service += base_ms * ctx.gate_factor() * ctx.retry_backoff.powi(attempt as i32 - FIRST_ATTEMPT_EXPONENT);
+            service += base_ms
+                * ctx.gate_factor()
+                * ctx
+                    .retry_backoff
+                    .powi(attempt as i32 - FIRST_ATTEMPT_EXPONENT);
             tokens += attempt_tokens;
 
             // 蜂群特有：分片边界把上下文切丢了一截。它与「执行者做错」不是同一类失败，
             // 所以单独抽样、单独归因 —— 否则调参时会把分片问题误判成模型不可靠。
-            let coverage_missed =
-                t.topology == Topology::Swarm && rng.unit() < SWARM_COVERAGE_MISS;
+            let coverage_missed = t.topology == Topology::Swarm && rng.unit() < SWARM_COVERAGE_MISS;
             let failed = coverage_missed || rng.unit() < p_eff;
             if !failed {
                 // 闸门误报：健康产物被打回，付一次半价返工
@@ -511,7 +519,6 @@ fn round3(x: f64) -> f64 {
 fn round4(x: f64) -> f64 {
     (x * 10_000.0).round() / 10_000.0
 }
-
 
 // MAGIC-NUMBERS: 以下常量替代原先散落在调用点的裸数字。
 /// 仿真口径：退避下界 1.0，首次尝试的指数为 0，二次尝试的用量按 50% 计。

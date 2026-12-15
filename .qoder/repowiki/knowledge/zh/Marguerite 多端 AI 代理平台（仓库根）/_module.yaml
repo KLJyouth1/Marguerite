@@ -1,0 +1,57 @@
+schema_version: 1
+module_path: root
+title: Marguerite 多端 AI 代理平台（仓库根）
+scope:
+    - README.md
+    - README.zh-Hans.md
+    - Cargo.toml
+    - Cargo.lock
+    - rust-toolchain.toml
+    - package.json
+    - config.yaml
+    - .gitattributes
+source_files: []
+depends_on: []
+related_to: []
+kk_module_id: 6c83fabf-fc08-4a4e-83ac-43d6d4ffc9c3
+kk_cards:
+    architecture_design:
+        id: 83dce203-89af-4e0e-a386-349688a57ff0
+        title: Marguerite 多端 AI 代理平台（仓库根）
+    coding_conventions:
+        id: e281e1b4-eae2-42b6-abb9-44b2d3869d32
+        title: Marguerite 多端 AI 代理平台（仓库根）
+    overview:
+        id: f045229d-a277-4780-8904-60c631fc2d8e
+        title: Marguerite 多端 AI 代理平台（仓库根）
+    tech_stack:
+        id: 3151ba0f-5363-43bd-8fe0-519bd680905e
+        title: Marguerite 多端 AI 代理平台（仓库根）
+    unique_setup_and_commands:
+        id: 84e68789-61b2-4801-b108-ed3b15c5179f
+        title: Marguerite 多端 AI 代理平台（仓库根）
+    build_system:
+        id: 377bbe84-4f31-41be-8c1b-d0650358a7e7
+        title: 多语言 Monorepo 构建与发布体系（Cargo Workspace + Tauri/NSIS/WiX + GitHub Actions）
+    configuration_system:
+        id: d6b21b55-1cfc-4663-9de8-cace67f3ee7f
+        title: Marguerite 多语言配置系统：YAML + env 文件 + 数据库三源分层
+    dependency_management:
+        id: 03504641-0d03-4834-b1c0-c3def4bc4193
+        title: 多语言依赖声明与版本锁定策略（Rust/Cargo、Python pip、Node/npm）
+    error_handling:
+        id: 343ade23-660d-4707-b51d-27c3f5d6ba1a
+        title: 多语言分层错误处理体系（Rust anyhow/thiserror、Python ApiError、FastAPI 中间件）
+    frontend_style:
+        id: b1c065c5-28c1-4bef-83e7-2724052ab80c
+        title: WebUI CSS + 主题 Token 体系（无构建工具，纯 CSS Variables）
+    logging_system:
+        id: 88165a36-c95f-4973-834a-4721a5d6fd29
+        title: 跨语言日志系统（Rust tracing + Python structlog/stdlib logging）
+kk_repo_cards:
+    - build_system
+    - configuration_system
+    - dependency_management
+    - error_handling
+    - frontend_style
+    - logging_system

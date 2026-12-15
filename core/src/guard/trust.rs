@@ -503,12 +503,22 @@ mod tests {
 
     /// 返回 (临时目录, db 路径, 环境变量守卫)。守卫 Drop 时清除
     /// `MARGUERITE_TRUST_DB` 覆盖，防跨测试污染。
-    fn with_temp_db(tag: &str) -> (std::path::PathBuf, std::path::PathBuf, crate::tests::test_serialization::EnvVarGuard) {
-        let dir = std::env::temp_dir().join(format!("marguerite_trust_t_{}_{}", tag, std::process::id()));
+    fn with_temp_db(
+        tag: &str,
+    ) -> (
+        std::path::PathBuf,
+        std::path::PathBuf,
+        crate::tests::test_serialization::EnvVarGuard,
+    ) {
+        let dir =
+            std::env::temp_dir().join(format!("marguerite_trust_t_{}_{}", tag, std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();
         let path = dir.join("trust.db");
-        let guard = crate::tests::test_serialization::EnvVarGuard::set("MARGUERITE_TRUST_DB", path.as_os_str());
+        let guard = crate::tests::test_serialization::EnvVarGuard::set(
+            "MARGUERITE_TRUST_DB",
+            path.as_os_str(),
+        );
         (dir, path, guard)
     }
 
@@ -517,9 +527,15 @@ mod tests {
         let _g = TRUST_TESTS_LOCK.lock().unwrap();
         let mut s = TrustStore::new();
         s.grant(TrustLevel::Low, "edit_file", None, "sess_a");
-        assert_eq!(s.is_trusted("edit_file", "agent", "sess_a"), Some(TrustLevel::Low));
+        assert_eq!(
+            s.is_trusted("edit_file", "agent", "sess_a"),
+            Some(TrustLevel::Low)
+        );
         // Low：跨会话也生效
-        assert_eq!(s.is_trusted("edit_file", "agent", "sess_b"), Some(TrustLevel::Low));
+        assert_eq!(
+            s.is_trusted("edit_file", "agent", "sess_b"),
+            Some(TrustLevel::Low)
+        );
         // 其它工具不受信任
         assert_eq!(s.is_trusted("rm", "agent", "sess_a"), None);
     }
@@ -531,7 +547,10 @@ mod tests {
         let mut s = TrustStore::new();
         s.grant(TrustLevel::Medium, "exec", Some("agent".into()), "sess_x");
         // 同会话命中
-        assert_eq!(s.is_trusted("exec", "agent", "sess_x"), Some(TrustLevel::Medium));
+        assert_eq!(
+            s.is_trusted("exec", "agent", "sess_x"),
+            Some(TrustLevel::Medium)
+        );
         // 异会话不命中
         assert_eq!(s.is_trusted("exec", "agent", "sess_y"), None);
         // Medium 不落盘
@@ -553,11 +572,13 @@ mod tests {
         let mut s2 = TrustStore::new();
         let n = s2.restore().unwrap();
         assert_eq!(n, 1);
-        assert_eq!(s2.is_trusted("delete_folder", "agent", "other_sess"), Some(TrustLevel::High));
+        assert_eq!(
+            s2.is_trusted("delete_folder", "agent", "other_sess"),
+            Some(TrustLevel::High)
+        );
         let _ = tdb;
         let _ = std::fs::remove_dir_all(path.parent().unwrap());
     }
-
 
     #[test]
     fn revoke_persist_removes_authorization_from_database() {
@@ -570,8 +591,14 @@ mod tests {
         s.persist().unwrap();
 
         let mut restored = TrustStore::new();
-        assert_eq!(restored.restore().unwrap(), 0, "撤销后不得再从数据库恢复授权");
-        assert!(restored.is_trusted("delete", "agent", "sess_revoke").is_none());
+        assert_eq!(
+            restored.restore().unwrap(),
+            0,
+            "撤销后不得再从数据库恢复授权"
+        );
+        assert!(restored
+            .is_trusted("delete", "agent", "sess_revoke")
+            .is_none());
     }
 
     #[test]
@@ -601,7 +628,10 @@ mod tests {
         s.persist().unwrap();
         let mut s2 = TrustStore::new();
         assert_eq!(s2.restore().unwrap(), 1);
-        assert_eq!(s2.is_trusted("edit_file", "plan", "any"), Some(TrustLevel::Low));
+        assert_eq!(
+            s2.is_trusted("edit_file", "plan", "any"),
+            Some(TrustLevel::Low)
+        );
         let _ = tdb;
         let _ = std::fs::remove_dir_all(path.parent().unwrap());
     }
@@ -611,8 +641,14 @@ mod tests {
         let _g = TRUST_TESTS_LOCK.lock().unwrap();
         let mut s = TrustStore::new();
         s.grant(TrustLevel::Medium, "*", None, "sess_w");
-        assert_eq!(s.is_trusted("run_shell", "ensemble", "sess_w"), Some(TrustLevel::Medium));
-        assert_eq!(s.is_trusted("delete", "bloom", "sess_w"), Some(TrustLevel::Medium));
+        assert_eq!(
+            s.is_trusted("run_shell", "ensemble", "sess_w"),
+            Some(TrustLevel::Medium)
+        );
+        assert_eq!(
+            s.is_trusted("delete", "bloom", "sess_w"),
+            Some(TrustLevel::Medium)
+        );
     }
 
     #[test]
@@ -621,7 +657,10 @@ mod tests {
         let mut s = TrustStore::new();
         // Ensemble 专用信任
         s.grant(TrustLevel::Low, "exec", Some("ensemble".into()), "sess_m");
-        assert_eq!(s.is_trusted("exec", "ensemble", "sess_z"), Some(TrustLevel::Low));
+        assert_eq!(
+            s.is_trusted("exec", "ensemble", "sess_z"),
+            Some(TrustLevel::Low)
+        );
         // 其它 Mode 不命中
         assert_eq!(s.is_trusted("exec", "agent", "sess_z"), None);
         assert_eq!(s.is_trusted("exec", "plan", "sess_z"), None);
@@ -637,7 +676,11 @@ mod tests {
             s.grant(TrustLevel::Low, "edit_file", Some(m.into()), "sess_5");
         }
         for m in ["plan", "agent", "ensemble", "bloom", "omnitranscend"] {
-            assert_eq!(s.is_trusted("edit_file", m, "sess_5"), Some(TrustLevel::Low), "mode {m}");
+            assert_eq!(
+                s.is_trusted("edit_file", m, "sess_5"),
+                Some(TrustLevel::Low),
+                "mode {m}"
+            );
         }
     }
 
@@ -705,9 +748,17 @@ mod tests {
         let a = serde_json::json!({"command": "rm -rf build/", "cwd": "/proj"});
         let b = serde_json::json!({"cwd": "/proj", "command": "rm -rf build/"}); // 键序不同
         let c = serde_json::json!({"command": "rm -rf ~/", "cwd": "/proj"});
-        assert_eq!(args_fingerprint(&a), args_fingerprint(&a), "同参数必须同指纹");
+        assert_eq!(
+            args_fingerprint(&a),
+            args_fingerprint(&a),
+            "同参数必须同指纹"
+        );
         assert_eq!(args_fingerprint(&a), args_fingerprint(&b), "键序不影响指纹");
-        assert_ne!(args_fingerprint(&a), args_fingerprint(&c), "不同参数必须不同指纹");
+        assert_ne!(
+            args_fingerprint(&a),
+            args_fingerprint(&c),
+            "不同参数必须不同指纹"
+        );
 
         let secret = serde_json::json!({"api_key": "sk-LEAK-CANARY"});
         let fp = args_fingerprint(&secret);
@@ -744,7 +795,10 @@ mod tests {
             None
         );
         // 查询方拿不出参数 → 不命中（fail-closed）
-        assert_eq!(s.is_trusted_for("shell_exec", "agent", "sess_a", None), None);
+        assert_eq!(
+            s.is_trusted_for("shell_exec", "agent", "sess_a", None),
+            None
+        );
         // 工具级查询也不得把它当成"整个工具已签发"
         assert_eq!(s.is_trusted("shell_exec", "agent", "sess_a"), None);
     }
@@ -760,7 +814,10 @@ mod tests {
             s.is_trusted_for("edit_file", "agent", "sess_u", Some(&fp)),
             Some(TrustLevel::Low)
         );
-        assert_eq!(s.is_trusted("edit_file", "agent", "sess_u"), Some(TrustLevel::Low));
+        assert_eq!(
+            s.is_trusted("edit_file", "agent", "sess_u"),
+            Some(TrustLevel::Low)
+        );
     }
 
     #[test]
@@ -770,7 +827,11 @@ mod tests {
         let mut s = TrustStore::new();
         // ttl=0 → 立即过期
         s.grant_scoped(TrustLevel::High, "delete", None, "sess_e", None, Some(0));
-        assert_eq!(s.is_trusted("delete", "agent", "sess_e"), None, "过期即不命中");
+        assert_eq!(
+            s.is_trusted("delete", "agent", "sess_e"),
+            None,
+            "过期即不命中"
+        );
         s.persist().unwrap();
 
         // 恢复时把过期条目从库里清掉（否则设置界面永远显示一条失效的"永久信任"）
@@ -788,7 +849,10 @@ mod tests {
         s3.persist().unwrap();
         let mut s4 = TrustStore::new();
         assert_eq!(s4.restore().unwrap(), 1);
-        assert_eq!(s4.is_trusted("delete", "agent", "sess_e"), Some(TrustLevel::High));
+        assert_eq!(
+            s4.is_trusted("delete", "agent", "sess_e"),
+            Some(TrustLevel::High)
+        );
 
         let _ = tdb;
         let _ = std::fs::remove_dir_all(path.parent().unwrap());
@@ -825,7 +889,10 @@ mod tests {
         let e = s.list()[0].clone();
         assert_eq!(e.args_fingerprint, None, "老条目视为不绑定参数");
         assert_eq!(e.expires_at_ms, None, "老条目视为不过期");
-        assert_eq!(s.is_trusted("edit_file", "agent", "sess_x"), Some(TrustLevel::High));
+        assert_eq!(
+            s.is_trusted("edit_file", "agent", "sess_x"),
+            Some(TrustLevel::High)
+        );
 
         let _ = tdb;
         let _ = std::fs::remove_dir_all(path.parent().unwrap());

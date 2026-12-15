@@ -1,0 +1,25 @@
+schema_version: 1
+module_path: core_engine/gateway_rpc/gateway_tools_capabilities
+title: Turn Capability References & Skill/Tool Static Scan
+scope:
+    - core/src/gateway/capability_refs.rs
+    - core/src/gateway/capability_refs_tests.rs
+    - core/src/gateway/capability_scan.rs
+source_files: []
+depends_on: []
+related_to: []
+kk_module_id: c8e9b47d-7cbc-4d4f-85dc-da99a7828fea
+kk_ordinal: 9
+kk_cards:
+    architecture_design:
+        id: 0d71081e-c68e-48b7-8efe-fb48def2c841
+        title: Turn Capability References & Skill/Tool Static Scan
+    coding_conventions:
+        id: 32a093f0-2c13-4853-b815-2ceffea96dc0
+        title: Turn Capability References & Skill/Tool Static Scan
+    overview:
+        id: cbebd522-491d-4482-8a82-ffa4ebb4d8c6
+        title: Turn Capability References & Skill/Tool Static Scan
+    tech_stack:
+        id: 55c2b593-b43e-42d2-9ba9-f43df4f93412
+        title: Turn Capability References & Skill/Tool Static Scan

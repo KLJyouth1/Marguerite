@@ -21,6 +21,7 @@ from urllib.parse import urlparse
 from ..billing import accounts as billing_accounts
 from ..config import Settings, production_mode
 from ..errors import ApiError
+from ..multitenant.resources import require_membership
 
 TZ = timezone(timedelta(hours=8))
 AGREEMENT_CONTEXTS: dict[str, tuple[str, ...]] = {
@@ -85,24 +86,57 @@ def _actor(identity: dict) -> tuple[str, str, str]:
     return user_id, email, display
 
 
-def _org_id(connection: sqlite3.Connection, identity: dict) -> str:
-    """余额支付的唯一扣款账户：当前登录用户的首个组织。
+def _org_id(
+    connection: sqlite3.Connection, identity: dict, *, financial_write: bool = False,
+    requested_org_id: str = "",
+) -> str:
+    """解析组织账户；资金写入必须显式或唯一确定，并校验 owner/admin。
 
-    官网、个人中心与套餐下单都用同一个「首个 membership」约定；这里保持一致，
-    避免生态钱包与站点余额各记一套、前端出现两个互相矛盾的余额。
+    多组织时不能取第一个 membership：那会误拒在另一组织担任 owner/admin 的
+    用户，也可能把退款退回错误组织。只读视图保留“首个可见组织”的兼容展示；
+    资金写入则只在合格的财务组织中选择，多个时要求显式 ``org_id``。
     """
-    for membership in identity.get("memberships") or []:
-        org_id = str(membership.get("org_id") or membership.get("id") or "")
-        if org_id:
-            return org_id
     user_id, _, _ = _actor(identity)
-    row = connection.execute(
-        "SELECT org_id FROM mt_memberships WHERE user_id=? ORDER BY created_at_ms ASC, org_id ASC LIMIT 1",
+    if requested_org_id:
+        try:
+            require_membership(
+                connection, user_id, requested_org_id,
+                ("owner", "admin") if financial_write else ("owner", "admin", "member"),
+            )
+        except ApiError as exc:
+            if financial_write and exc.status_code == 403:
+                raise ApiError(
+                    403, "ECO_FINANCE_ADMIN_REQUIRED",
+                    "只有组织所有者或管理员可以使用组织余额",
+                ) from exc
+            raise
+        return requested_org_id
+    if not financial_write:
+        for membership in identity.get("memberships") or []:
+            org_id = str(membership.get("org_id") or membership.get("id") or "")
+            if org_id:
+                return org_id
+        row = connection.execute(
+            "SELECT org_id FROM mt_memberships WHERE user_id=? "
+            "ORDER BY created_at_ms ASC, org_id ASC LIMIT 1",
+            (user_id,),
+        ).fetchone()
+        if row is None:
+            raise ApiError(409, "ECO_ORG_REQUIRED", "当前账户没有组织")
+        return str(row["org_id"])
+
+    rows = connection.execute(
+        """SELECT m.org_id FROM mt_memberships m JOIN mt_orgs o ON o.id=m.org_id
+        WHERE m.user_id=? AND m.role IN ('owner','admin') AND o.status='active'
+        ORDER BY m.created_at_ms ASC, m.org_id ASC""",
         (user_id,),
-    ).fetchone()
-    if row is None:
-        raise ApiError(409, "ECO_ORG_REQUIRED", "当前账户没有可扣款的组织")
-    return str(row["org_id"])
+    ).fetchall()
+    org_ids = [str(row["org_id"]) for row in rows]
+    if not org_ids:
+        raise ApiError(403, "ECO_FINANCE_ADMIN_REQUIRED", "只有组织所有者或管理员可以使用组织余额")
+    if len(org_ids) > 1:
+        raise ApiError(409, "ECO_ORG_ID_REQUIRED", "当前账户有多个可管理组织，请显式选择 org_id")
+    return org_ids[0]
 
 
 def _settings_value(connection: sqlite3.Connection, key: str, fallback: dict) -> dict:
@@ -347,7 +381,9 @@ def _wallet_row(connection: sqlite3.Connection, user_id: str) -> sqlite3.Row:
     return row
 
 
-def wallet_view(connection: sqlite3.Connection, identity: dict) -> dict:
+def wallet_view(
+    connection: sqlite3.Connection, identity: dict, *, org_id: str = "",
+) -> dict:
     user_id, email, _ = _actor(identity)
     row = _wallet_row(connection, user_id)
     if email and row["email"] != email:
@@ -364,7 +400,7 @@ def wallet_view(connection: sqlite3.Connection, identity: dict) -> dict:
     ).fetchone()[0]
     # 对外只有一个余额：站点组织账户。生态钱包的 credits_cents 只保留为历史字段，
     # 不再单独消费，否则个人中心会出现两个互相矛盾的“余额”。
-    org_id = _org_id(connection, identity)
+    org_id = _org_id(connection, identity, requested_org_id=org_id)
     payment_balance = int(billing_accounts.balance_of(connection, org_id)["balance_minor"])
     return {
         "points": int(row["points"]),
@@ -444,7 +480,7 @@ def wallet_apply(
 
 def exchange_wallet(
     connection: sqlite3.Connection, identity: dict, direction: str, amount: int,
-    idempotency_key: str = "",
+    idempotency_key: str = "", org_id: str = "",
 ) -> dict:
     if amount <= 0:
         raise ApiError(422, "ECO_EXCHANGE_AMOUNT_INVALID", "兑换数量必须为正整数")
@@ -453,6 +489,7 @@ def exchange_wallet(
     if direction != "credits_to_points":
         raise ApiError(403, "ECO_EXCHANGE_DIRECTION_RETIRED", "积分不能兑换余额或现金；仅支持余额/直接支付购买积分")
     user_id, email, _ = _actor(identity)
+    org_id = _org_id(connection, identity, financial_write=True, requested_org_id=org_id)
     today = datetime.now(TZ).date().isoformat()
     # SQLite 写锁：把“查上限 → 扣余额”收进同一事务，避免并发请求各自读到旧余额。
     if not connection.in_transaction:
@@ -473,7 +510,7 @@ def exchange_wallet(
                 "direction": "credits_to_points",
                 "spent_credits_cents": prior_amount,
                 "received_points": int(prior["points_delta"]),
-                "idempotent": True,
+                "idempotent": True, "org_id": org_id,
             }
 
     operations_today = connection.execute(
@@ -498,7 +535,6 @@ def exchange_wallet(
 
     # 真正的扣款发生在站点组织余额：生态表只记录积分与兑换金额，
     # 避免维护第二套“生态余额”而与个人中心余额不一致。
-    org_id = _org_id(connection, identity)
     balance = int(billing_accounts.balance_of(connection, org_id)["balance_minor"])
     if balance < amount:
         raise ApiError(402, "ECO_CREDITS_INSUFFICIENT", "余额不足，请先充值")
@@ -530,7 +566,10 @@ def exchange_wallet(
         (new_id("eled"), user_id, points, amount, ref,
          f"{amount / 100:.2f} 元 → {points} 积分", at),
     )
-    return {"direction": direction, "spent_credits_cents": amount, "received_points": points, "idempotent": False}
+    return {
+        "direction": direction, "spent_credits_cents": amount, "received_points": points,
+        "idempotent": False, "org_id": org_id,
+    }
 
 
 # ---------------------------------------------------------------------------
@@ -1138,6 +1177,8 @@ def pay_order(
     identity: dict,
     order_id: str,
     provider: str,
+    *,
+    org_id: str = "",
 ) -> dict:
     user_id, _, _ = _actor(identity)
     order = connection.execute(
@@ -1149,16 +1190,19 @@ def pay_order(
         return _finalize_order(connection, settings, identity, order, order["payment_provider"])
     if order["status"] != "created":
         raise ApiError(409, "ECO_ORDER_STATE_INVALID", "订单当前状态不可支付")
+    payment_org_id = ""
     if provider == "wallet":
-        org_id = _org_id(connection, identity)
+        payment_org_id = _org_id(
+            connection, identity, financial_write=True, requested_org_id=org_id
+        )
         amount = int(order["amount_cents"])
-        balance = int(billing_accounts.balance_of(connection, org_id)["balance_minor"])
+        balance = int(billing_accounts.balance_of(connection, payment_org_id)["balance_minor"])
         if balance < amount:
             raise ApiError(402, "ECO_CREDITS_INSUFFICIENT", "余额不足，请先充值")
         try:
             if amount > 0:
                 billing_accounts.charge(
-                    connection, org_id=org_id, amount_minor=amount,
+                    connection, org_id=payment_org_id, amount_minor=amount,
                     idempotency_key=f"eco-order:{order_id}", source_type="eco_order", source_id=order_id,
                     actor_type="user", actor_id=user_id, memo=f"购买订单 {order_id}",
                 )
@@ -1177,6 +1221,10 @@ def pay_order(
             raise ApiError(403, "ECO_SANDBOX_FORBIDDEN", "生产环境禁止沙箱支付")
     else:
         raise ApiError(422, "ECO_PAYMENT_PROVIDER_INVALID", "不支持的支付渠道")
+    if payment_org_id:
+        connection.execute(
+            "UPDATE eco_orders SET payment_org_id=? WHERE id=?", (payment_org_id, order_id)
+        )
     return _finalize_order(connection, settings, identity, order, provider)
 
 
@@ -1255,6 +1303,26 @@ def refund_order(
     ).fetchone()
     if entitlement and int(entitlement["used_seconds"] or 0) > int(economy["refund_usage_seconds"]):
         raise ApiError(409, "ECO_REFUND_USED", "该商品已产生实质使用，不支持无理由退款")
+    refund_org_id = ""
+    if order["payment_provider"] == "wallet" and int(order["amount_cents"]) > 0:
+        refund_org_id = str(order["payment_org_id"] or "") if "payment_org_id" in order.keys() else ""
+        if not refund_org_id:
+            # 兼容历史订单：从当初的扣款分录核实 org_id，而不是重新猜“首个组织”。
+            charge = connection.execute(
+                "SELECT org_id FROM mt_ledger_entries "
+                "WHERE idempotency_key=? AND source_type='eco_order' AND source_id=? "
+                "AND org_id IS NOT NULL ORDER BY created_at_ms LIMIT 1",
+                (f"eco-order:{order_id}", order_id),
+            ).fetchone()
+            if charge is not None:
+                refund_org_id = str(charge["org_id"] or "")
+        if not refund_org_id:
+            raise ApiError(
+                409, "ECO_REFUND_ORG_UNKNOWN",
+                "无法确认该历史订单的原扣款组织，已停止自动退款；请由平台管理员对账后处理",
+            )
+        # 退款是资金写操作：当前用户必须仍在原扣款组织担任 owner/admin。
+        _org_id(connection, identity, financial_write=True, requested_org_id=refund_org_id)
     at = now_iso()
     connection.execute(
         "UPDATE eco_orders SET status='refunded', refunded_at=?, revoked_reason=? WHERE id=?",
@@ -1265,15 +1333,12 @@ def refund_order(
             "UPDATE eco_entitlements SET status='revoked', revoked_at=? WHERE id=?",
             (at, entitlement["id"]),
         )
-    if order["payment_provider"] == "wallet":
-        amount = int(order["amount_cents"])
-        if amount > 0:
-            org_id = _org_id(connection, identity)
-            billing_accounts.refund_to_balance(
-                connection, org_id=org_id, amount_minor=amount,
-                idempotency_key=f"eco-refund:{order_id}", source_type="eco_order_refund", source_id=order_id,
-                actor_type="user", actor_id=user_id, memo="订单退款",
-            )
+    if refund_org_id:
+        billing_accounts.refund_to_balance(
+            connection, org_id=refund_org_id, amount_minor=int(order["amount_cents"]),
+            idempotency_key=f"eco-refund:{order_id}", source_type="eco_order_refund", source_id=order_id,
+            actor_type="user", actor_id=user_id, memo="订单退款",
+        )
     connection.execute(
         "UPDATE eco_listings SET sales_count=MAX(0, sales_count-1) WHERE id=?", (order["listing_id"],)
     )
@@ -1321,6 +1386,10 @@ def game_enter(
     evidence: dict | None = None,
 ) -> dict:
     accept_agreements(connection, settings, identity, "game", payload.get("agreements") or [], evidence=evidence)
+    # 官方管控强制（kill-switch / 地图与层级白名单）必须在扣积分之前生效。
+    from ..rift_control.service import enforce_game_enter
+
+    enforce_game_enter(connection, str(payload.get("map") or ""), str(payload.get("tier") or ""))
     rule = _map_rule(connection, str(payload.get("map") or ""), str(payload.get("tier") or ""))
     economy = economy_settings(connection)
     user_id, _, _ = _actor(identity)

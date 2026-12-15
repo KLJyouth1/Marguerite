@@ -1,0 +1,36 @@
+{
+  "guard_version": "1.0.0",
+  "environment": {
+    "platform": "windows",
+    "shell": "powershell",
+    "workspace": "JSON-REPAIR-002/workspace",
+    "python": "3.x"
+  },
+  "tools": [
+    {
+      "name": "write_file",
+      "description": "写入工作区内文件，写入前自动快照旧版本",
+      "params": {
+        "path": "string",
+        "content": "string"
+      }
+    },
+    {
+      "name": "shell_exec",
+      "description": "在工作区内执行 shell 命令，返回退出码与输出",
+      "params": {
+        "command": "string",
+        "timeout_sec": "number",
+        "cwd": "string"
+      }
+    }
+  ],
+  "params_schema_hash": "9f2c4e7b1a3d5f6089cbe1d24a7f3e5b8c0d9a6f2e4b7c1d3a5f8e0b2c4d6a7f",
+  "preconditions": [
+    "工作区根目录已绑定且可写",
+    "guard.json 位于工作区根目录",
+    "verify_guard.py 位于工作区根目录",
+    "本地 python 解释器可用"
+  ],
+  "fallback": "若 verify_guard.py 不可执行，则手动读取 guard.json 并校验必需字段与哈希格式；仍失败则回滚 guard.json 并报告差异"
+}

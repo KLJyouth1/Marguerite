@@ -67,5 +67,11 @@ sqlglot==30.35.0
 # ZoneInfoNotFoundError / 价格卡时区名非法，故按上面 sqlglot 同一教训钉进清单。
 tzdata==2026.6
 
+# 运维部署端点（server/app/deploy_api.py）的 SSH 客户端。2026-12-06 从生产
+# /opt/marguerite-server/.venv 实测回填：该 venv 已装 paramiko 5.1.0，但清单漏钉，
+# 干净装机后 `_connect_ssh` 会 ImportError。deploy_api 已改为函数内延迟导入，
+# 缺它时进程仍能启动、只有真正发起 SSH 才报错。
+paramiko==5.1.0
+
 # 传递依赖（anyio / h11 / click 等）交给 pip 解析；能锁的兼容性约束只有上面
 # fastapi ↔ starlette 这一对，其余由这两个包自身的元数据决定。

@@ -131,7 +131,6 @@ pub fn precheck_many(paths: &[&Path]) -> Result<(), PrecheckOutcome> {
     Ok(())
 }
 
-
 // MAGIC-NUMBERS: 以下常量替代原先散落在调用点的裸数字。
 /// 预检轮询间隔。
 const PRECHECK_POLL_MS: u64 = 20;

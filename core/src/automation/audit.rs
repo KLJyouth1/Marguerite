@@ -85,21 +85,48 @@ fn collect_files(base: &Path, ext: &str) -> Result<Vec<PathBuf>, String> {
     Ok(out)
 }
 
+/// 目录遍历上限：防止符号链接环、超深仓库或异常挂载点把审计任务拖死。
+const MAX_WALK_DEPTH: usize = 32;
+const MAX_WALK_FILES: usize = 50_000;
+
 fn collect(dir: &Path, ext: &str, out: &mut Vec<PathBuf>) -> Result<(), String> {
+    collect_inner(dir, ext, out, 0)
+}
+
+fn collect_inner(
+    dir: &Path,
+    ext: &str,
+    out: &mut Vec<PathBuf>,
+    depth: usize,
+) -> Result<(), String> {
+    if depth >= MAX_WALK_DEPTH || out.len() >= MAX_WALK_FILES {
+        return Ok(());
+    }
     let entries = std::fs::read_dir(dir)
         .map_err(|error| format!("读取审计目录失败 {}：{error}", dir.display()))?;
     for entry in entries {
-        let entry = entry.map_err(|error| format!("读取审计目录项失败 {}：{error}", dir.display()))?;
+        let entry =
+            entry.map_err(|error| format!("读取审计目录项失败 {}：{error}", dir.display()))?;
         let p = entry.path();
         if let Some(name) = p.file_name().and_then(|n| n.to_str()) {
             if SKIP_DIRS.contains(&name) {
                 continue;
             }
         }
-        if p.is_dir() {
-            collect(&p, ext, out)?;
-        } else if p.extension().and_then(|e| e.to_str()) == Some(ext) {
+        // 不跟随符号链接：`file_type()` 来自目录项本身，链接一律跳过。
+        let Ok(file_type) = entry.file_type() else {
+            continue;
+        };
+        if file_type.is_symlink() {
+            continue;
+        }
+        if file_type.is_dir() {
+            collect_inner(&p, ext, out, depth + 1)?;
+        } else if file_type.is_file() && p.extension().and_then(|e| e.to_str()) == Some(ext) {
             out.push(p);
+            if out.len() >= MAX_WALK_FILES {
+                return Ok(());
+            }
         }
     }
     Ok(())
@@ -765,8 +792,7 @@ fn evaluate_security_output(out: &str) -> AuditOutcome {
 fn parse_audit_vulns(json: &str) -> Option<usize> {
     // cargo audit --json：{ "vulnerabilities": { "count": N } }
     let pos = json.find("\"count\"")?;
-    let rest = json[pos + 7..]
-        .trim_start_matches(|c: char| c == ':' || c.is_whitespace());
+    let rest = json[pos + 7..].trim_start_matches(|c: char| c == ':' || c.is_whitespace());
     let digits: String = rest.chars().take_while(|c| c.is_ascii_digit()).collect();
     digits.parse().ok()
 }
@@ -813,7 +839,11 @@ mod tests {
         for (name, audit) in audits {
             let out = audit(&root);
             assert_eq!(out.status, RunStatus::Failed, "{name}: {}", out.report);
-            assert!(out.report.contains("读取审计目录失败"), "{name}: {}", out.report);
+            assert!(
+                out.report.contains("读取审计目录失败"),
+                "{name}: {}",
+                out.report
+            );
         }
         let _ = std::fs::remove_file(&root);
     }
@@ -875,9 +905,22 @@ mod tests {
         std::fs::write(dir.join(".marguerite"), "blocks snapshot directory").unwrap();
 
         let out = audit_config_drift(&dir);
-        assert_eq!(out.status, RunStatus::Failed, "写基线失败不得报成功: {}", out.report);
-        assert!(out.report.contains("基线写入失败"), "错误应说明基线未落盘: {}", out.report);
-        assert!(!out.report.contains("基线已建立"), "不得声称基线已建立: {}", out.report);
+        assert_eq!(
+            out.status,
+            RunStatus::Failed,
+            "写基线失败不得报成功: {}",
+            out.report
+        );
+        assert!(
+            out.report.contains("基线写入失败"),
+            "错误应说明基线未落盘: {}",
+            out.report
+        );
+        assert!(
+            !out.report.contains("基线已建立"),
+            "不得声称基线已建立: {}",
+            out.report
+        );
         let _ = std::fs::remove_dir_all(&dir);
     }
 
@@ -990,7 +1033,10 @@ mod tests {
             )
             .join("System32")
             .join("PING.EXE");
-            assert!(ping.is_file(), "系统 ping.exe 必须存在，不能依赖 PATH 同名程序");
+            assert!(
+                ping.is_file(),
+                "系统 ping.exe 必须存在，不能依赖 PATH 同名程序"
+            );
             let mut c = Command::new(ping);
             c.args(["-n", "30", "127.0.0.1"]);
             c

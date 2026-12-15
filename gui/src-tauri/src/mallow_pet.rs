@@ -12,7 +12,7 @@
 // - Noah 2026-11-29 22:48 拍板：鲸鱼娘桌宠不留，pet-overlay 已移除，
 //   Mallow 独占；“两扇窗共存、去留待定”是旧口径，已作废。
 // - Mallow 桌宠是独立窗口：label=`mallow-pet`，168×208，URL 指向
-//   /mallow-pet，渲染 DollCompanion.vue 的 Mallow。
+//   /control/mallow-pet（网关只托管 /control/ 下的控制台），渲染 MallowPetView 里的 Mallow。
 //
 // 写法范例是 `pet_overlay_show`（batch-9 lib.rs）：
 // - 建窗命令必须是 `async fn`：同步命令在 Windows 上建 WebView 会死锁
@@ -26,17 +26,21 @@
 use serde::Serialize;
 use tauri::Manager;
 
-use marguerite_core::gateway::DEFAULT_PORT;
+use crate::gateway_port;
 
 /// Mallow 桌宠窗口 label。**绝不与 `pet-overlay` 复用**（见文件头注释）。
 pub const MALLOW_PET_LABEL: &str = "mallow-pet";
 
-/// Mallow 桌宠窗口 URL。端口取自单一事实源
-/// `marguerite_core::gateway::DEFAULT_PORT`（`core/src/gateway/mod.rs`），
-/// 不硬编码。路由 /mallow-pet 需 webui 新增（挂载 MallowPetWindow 全屏页），
-/// 在此之前本命令建窗后页面 404——见设计稿 §6，这是待接线项，不是静默成功。
+/// Mallow 桌宠窗口 URL。端口取自全壳生效网关端口 `gateway_port()`
+/// （D-2 覆盖/附着解析，回退 `DEFAULT_PORT`），与 task_overlay_url /
+/// conversation_float_url 同一事实源，不硬编码。
+///
+/// **必须带 `/control` 前缀**（2026-12-15 真机实测修正）：网关只在 `/control/` 下托管
+/// `webui/dist`，裸路径 `/mallow-pet` 返回 **308 → `/control/`**，于是桌宠窗口渲染出来的
+/// 是控制台首页（侧栏 / 顶栏 / 状态带挤在 168×208 里），而不是 Mallow 本体。
+/// `/control/mallow-pet` 实测 200 + 渲染出 `MallowPetView`。
 fn mallow_pet_url() -> String {
-    format!("http://localhost:{DEFAULT_PORT}/mallow-pet")
+    format!("http://localhost:{}/control/mallow-pet", gateway_port())
 }
 
 const MALLOW_PET_W: f64 = 168.0;
@@ -83,7 +87,8 @@ pub(crate) async fn mallow_pet_show(app: tauri::AppHandle) -> Result<MallowPetOp
     use tauri::WebviewWindowBuilder;
 
     if let Some(win) = app.get_webview_window(MALLOW_PET_LABEL) {
-        win.show().map_err(|e| format!("Mallow 桌宠显示失败: {e}"))?;
+        win.show()
+            .map_err(|e| format!("Mallow 桌宠显示失败: {e}"))?;
         win.set_always_on_top(true)
             .map_err(|e| format!("Mallow 桌宠置顶失败: {e}"))?;
         return Ok(MallowPetOp {
@@ -109,12 +114,21 @@ pub(crate) async fn mallow_pet_show(app: tauri::AppHandle) -> Result<MallowPetOp
 
     let target = mallow_pet_url();
     eprintln!("[mallow-pet] build external webview label={MALLOW_PET_LABEL} url={target}");
-    let _win = WebviewWindowBuilder::new(
+    let mut builder = WebviewWindowBuilder::new(
         &app,
         MALLOW_PET_LABEL,
-        tauri::WebviewUrl::External(target.parse().map_err(|e| format!("非法 Mallow 桌宠 URL: {e}"))?),
-    )
-    .title("Mallow")
+        tauri::WebviewUrl::External(
+            target
+                .parse()
+                .map_err(|e| format!("非法 Mallow 桌宠 URL: {e}"))?,
+        ),
+    );
+    // CDP 开关：参数必须与其它窗口逐字节相同，否则 WebView2 以 0x8007139F 拒绝启动。
+    if let Some(args) = crate::cdp_browser_args() {
+        builder = builder.additional_browser_args(args);
+    }
+    let _win = builder
+        .title("Mallow")
     .inner_size(MALLOW_PET_W, MALLOW_PET_H)
     .position(x, y)
     .decorations(false)
@@ -137,7 +151,8 @@ pub(crate) async fn mallow_pet_show(app: tauri::AppHandle) -> Result<MallowPetOp
 #[tauri::command]
 pub(crate) fn mallow_pet_hide(app: tauri::AppHandle) -> Result<(), String> {
     if let Some(win) = app.get_webview_window(MALLOW_PET_LABEL) {
-        win.hide().map_err(|e| format!("Mallow 桌宠隐藏失败: {e}"))?;
+        win.hide()
+            .map_err(|e| format!("Mallow 桌宠隐藏失败: {e}"))?;
     }
     Ok(())
 }
@@ -151,9 +166,11 @@ pub(crate) async fn mallow_pet_toggle(app: tauri::AppHandle) -> Result<MallowPet
                 .is_visible()
                 .map_err(|e| format!("读取 Mallow 桌宠可见性失败: {e}"))?;
             if was_visible {
-                win.hide().map_err(|e| format!("Mallow 桌宠隐藏失败: {e}"))?;
+                win.hide()
+                    .map_err(|e| format!("Mallow 桌宠隐藏失败: {e}"))?;
             } else {
-                win.show().map_err(|e| format!("Mallow 桌宠显示失败: {e}"))?;
+                win.show()
+                    .map_err(|e| format!("Mallow 桌宠显示失败: {e}"))?;
                 win.set_always_on_top(true)
                     .map_err(|e| format!("Mallow 桌宠置顶失败: {e}"))?;
             }
@@ -175,7 +192,8 @@ pub(crate) fn mallow_pet_open_chat(app: tauri::AppHandle) -> Result<(), String> 
         .get_webview_window("main")
         .ok_or_else(|| "主窗口不存在，无法打开聊天".to_string())?;
     main.show().map_err(|e| format!("主窗口显示失败: {e}"))?;
-    main.set_focus().map_err(|e| format!("主窗口聚焦失败: {e}"))?;
+    main.set_focus()
+        .map_err(|e| format!("主窗口聚焦失败: {e}"))?;
     Ok(())
 }
 
@@ -186,7 +204,11 @@ mod tests {
     #[test]
     fn default_position_is_bottom_right_with_margin() {
         assert_eq!(
-            mallow_pet_default_position(Some((0.0, 0.0, 1920.0, 1080.0)), MALLOW_PET_W, MALLOW_PET_H),
+            mallow_pet_default_position(
+                Some((0.0, 0.0, 1920.0, 1080.0)),
+                MALLOW_PET_W,
+                MALLOW_PET_H
+            ),
             (1920.0 - 168.0 - 24.0, 1080.0 - 208.0 - 24.0)
         );
     }
@@ -203,8 +225,29 @@ mod tests {
     fn label_and_commands_do_not_collide_with_pet_overlay() {
         assert_ne!(MALLOW_PET_LABEL, "pet-overlay");
         for cmd in MALLOW_PET_COMMANDS {
-            assert!(cmd.starts_with("mallow_pet_"), "{cmd} 必须以 mallow_pet_ 开头");
-            assert!(!cmd.starts_with("pet_overlay"), "{cmd} 不许复用 pet_overlay 命令名");
+            assert!(
+                cmd.starts_with("mallow_pet_"),
+                "{cmd} 必须以 mallow_pet_ 开头"
+            );
+            assert!(
+                !cmd.starts_with("pet_overlay"),
+                "{cmd} 不许复用 pet_overlay 命令名"
+            );
         }
+    }
+
+    #[test]
+    fn url_must_live_under_the_control_prefix() {
+        // 网关只在 /control/ 下托管 webui/dist：裸 /mallow-pet 实测 308 → /control/，
+        // 桌宠窗口会渲染出控制台首页而不是 Mallow 本体。
+        let url = mallow_pet_url();
+        assert!(
+            url.ends_with("/control/mallow-pet"),
+            "桌宠 URL 必须落在 /control/ 下，实得 {url}"
+        );
+        assert!(
+            url.starts_with("http://localhost:"),
+            "桌宠 URL 必须是本机回环，实得 {url}"
+        );
     }
 }

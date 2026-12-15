@@ -1,0 +1,28 @@
+schema_version: 1
+module_path: core_engine/platform_runtime_infra
+title: 平台运行时基础设施（事件总线、凭证与设备抽象）
+scope:
+    - core/src/platform/
+    - core/src/runtime/
+    - core/src/events/
+    - core/src/line/
+    - core/src/credentials/
+    - core/src/devices/
+source_files: []
+depends_on: []
+related_to: []
+kk_module_id: 2561b035-7ab8-419a-882b-3f27f8e892be
+kk_ordinal: 14
+kk_cards:
+    architecture_design:
+        id: b63dcfe3-4ae2-4215-8436-c358f46bb591
+        title: 平台运行时基础设施（事件总线、凭证与设备抽象）
+    coding_conventions:
+        id: fde46689-0959-45dd-803e-a20ece53247c
+        title: 平台运行时基础设施（事件总线、凭证与设备抽象）
+    overview:
+        id: f33798ea-e13c-43ce-be9c-437ea6add53e
+        title: 平台运行时基础设施（事件总线、凭证与设备抽象）
+    tech_stack:
+        id: 86306327-2451-4ecb-8ca4-82c2651c91de
+        title: 平台运行时基础设施（事件总线、凭证与设备抽象）

@@ -238,21 +238,42 @@ fn is_catalog_ext(ext: &str) -> bool {
     matches!(ext, "vue" | "css" | "scss" | "rs")
 }
 
+/// 目录遍历上限：防止符号链接环与超深目录造成无界递归。
+const MAX_WALK_DEPTH: usize = 32;
+const MAX_WALK_FILES: usize = 50_000;
+
 fn walk_sources(root: &Path, out: &mut Vec<PathBuf>) {
-    let Ok(entries) = std::fs::read_dir(root) else {
+    walk_sources_inner(root, out, 0);
+}
+
+fn walk_sources_inner(dir: &Path, out: &mut Vec<PathBuf>, depth: usize) {
+    if depth >= MAX_WALK_DEPTH || out.len() >= MAX_WALK_FILES {
+        return;
+    }
+    let Ok(entries) = std::fs::read_dir(dir) else {
         return;
     };
     for entry in entries.flatten() {
+        // 不跟随符号链接，避免链接环；深度与文件数双重上限。
+        let Ok(file_type) = entry.file_type() else {
+            continue;
+        };
+        if file_type.is_symlink() {
+            continue;
+        }
         let path = entry.path();
-        if path.is_dir() {
+        if file_type.is_dir() {
             let name = path.file_name().and_then(|n| n.to_str()).unwrap_or("");
             if !is_skipped_dir(name) {
-                walk_sources(&path, out);
+                walk_sources_inner(&path, out, depth + 1);
             }
-        } else if path.is_file() {
+        } else if file_type.is_file() {
             let ext = path.extension().and_then(|e| e.to_str()).unwrap_or("");
             if is_catalog_ext(ext) {
                 out.push(path);
+                if out.len() >= MAX_WALK_FILES {
+                    return;
+                }
             }
         }
     }
@@ -281,8 +302,7 @@ fn local_type_body(content: &str, name: &str) -> Option<String> {
         regex::escape(name)
     );
     let re = Regex::new(&pattern).ok()?;
-    re.captures(content)
-        .map(|caps| caps[1].to_string())
+    re.captures(content).map(|caps| caps[1].to_string())
 }
 
 /// 从类型正文里提炼属性名（`foo: string; bar?: number`）。
@@ -302,7 +322,9 @@ fn extract_props(content: &str) -> Vec<String> {
         r"defineProps\s*<\s*\{([\s\S]*?)\}\s*>",
         r"defineProps\s*\(\s*\{([\s\S]*?)\}\s*\)",
     ] {
-        let Ok(re) = Regex::new(pattern) else { continue };
+        let Ok(re) = Regex::new(pattern) else {
+            continue;
+        };
         if let Some(caps) = re.captures(content) {
             prop_names(&caps[1], &mut out);
             if !out.is_empty() {
@@ -346,7 +368,9 @@ fn extract_emits(content: &str) -> Vec<String> {
             r"defineEmits\s*\(\s*\[([\s\S]*?)\]\s*\)",
             r"defineEmits\s*\(\s*\{([\s\S]*?)\}\s*\)",
         ] {
-            let Ok(re) = Regex::new(pattern) else { continue };
+            let Ok(re) = Regex::new(pattern) else {
+                continue;
+            };
             if let Some(caps) = re.captures(content) {
                 collect_quoted(&mut out, &caps[1]);
                 break;
@@ -583,8 +607,7 @@ fn parse_supported_methods(text: &str) -> Vec<String> {
 
 fn parse_dispatch_arms(text: &str) -> HashMap<String, String> {
     let mut out = HashMap::new();
-    let Ok(re) =
-        Regex::new(r#"(?m)^[ \t]{4,}"([A-Za-z0-9_.]+)"\s*(?:\|\s*"[^"]+"\s*)*=>\s*(.+)$"#)
+    let Ok(re) = Regex::new(r#"(?m)^[ \t]{4,}"([A-Za-z0-9_.]+)"\s*(?:\|\s*"[^"]+"\s*)*=>\s*(.+)$"#)
     else {
         return out;
     };
@@ -884,11 +907,9 @@ fn all_entries(conn: &Connection) -> anyhow::Result<Vec<ReuseEntry>> {
 /// 清单统计（未建清单时返回全 0，不报错）。
 pub fn stats(conn: &Connection) -> anyhow::Result<ReuseStats> {
     let files: i64 = conn.query_row("SELECT COUNT(*) FROM reuse_files", [], |r| r.get(0))?;
-    let names: i64 = conn.query_row(
-        "SELECT COUNT(DISTINCT name) FROM reuse_entries",
-        [],
-        |r| r.get(0),
-    )?;
+    let names: i64 = conn.query_row("SELECT COUNT(DISTINCT name) FROM reuse_entries", [], |r| {
+        r.get(0)
+    })?;
     Ok(ReuseStats {
         entries_total: entries_total(conn)?,
         distinct_names: names as usize,
@@ -1231,14 +1252,18 @@ const emit = defineEmits<PanelEmits>()
         assert_vec_contains(&panel.signature, "collapsible");
         assert_vec_contains(&panel.signature, "toggle");
 
-        assert!(entries
-            .iter()
-            .any(|e| e.kind == KIND_TOKEN && e.name == "--bg-surface" && e.signature.contains("#0d1430")));
+        assert!(entries.iter().any(|e| e.kind == KIND_TOKEN
+            && e.name == "--bg-surface"
+            && e.signature.contains("#0d1430")));
         let func = entries
             .iter()
             .find(|e| e.kind == KIND_FUNCTION && e.name == "load_config")
             .unwrap();
-        assert!(func.signature.contains("pub fn load_config"), "{}", func.signature);
+        assert!(
+            func.signature.contains("pub fn load_config"),
+            "{}",
+            func.signature
+        );
         assert!(
             !entries.iter().any(|e| e.name == "private_helper"),
             "非 pub 函数不得进入清单"
@@ -1247,7 +1272,11 @@ const emit = defineEmits<PanelEmits>()
             .iter()
             .find(|e| e.kind == KIND_RPC && e.name == "codeintel.search")
             .unwrap();
-        assert!(rpc.signature.contains("gateway::search"), "{}", rpc.signature);
+        assert!(
+            rpc.signature.contains("gateway::search"),
+            "{}",
+            rpc.signature
+        );
 
         let _ = std::fs::remove_dir_all(&ws);
         let _ = std::fs::remove_dir_all(&dbd);
@@ -1330,7 +1359,14 @@ const emit = defineEmits<PanelEmits>()
         assert!(empty.is_empty());
 
         let ws_key = workspace_key(&ws);
-        let id = record_search(&conn, &ws_key, "ZebraWidget", &keywords("ZebraWidget"), &empty).unwrap();
+        let id = record_search(
+            &conn,
+            &ws_key,
+            "ZebraWidget",
+            &keywords("ZebraWidget"),
+            &empty,
+        )
+        .unwrap();
         assert!(id > 0);
         let latest = latest_search(&conn, &ws_key, 3600).unwrap().unwrap();
         assert_eq!(latest.query, "ZebraWidget");

@@ -167,7 +167,11 @@ fn web_nodes() -> Vec<TaskNode> {
             "实现单文件页面（HTML/CSS/JS）",
             Difficulty::Standard,
             &["structure"],
-            &["文件可双击打开无报错", "控制台无 JS 错误", "移动端宽度不横向溢出"],
+            &[
+                "文件可双击打开无报错",
+                "控制台无 JS 错误",
+                "移动端宽度不横向溢出",
+            ],
             RiskLevel::Auto,
         ),
         n(
@@ -175,7 +179,10 @@ fn web_nodes() -> Vec<TaskNode> {
             "视觉与动效打磨",
             Difficulty::Hard,
             &["build"],
-            &["配色/间距/层级符合既定风格", "交互有明确反馈（hover/active）"],
+            &[
+                "配色/间距/层级符合既定风格",
+                "交互有明确反馈（hover/active）",
+            ],
             RiskLevel::Auto,
         ),
         n(
@@ -183,7 +190,11 @@ fn web_nodes() -> Vec<TaskNode> {
             "端到端自检",
             Difficulty::Standard,
             &["build", "visual"],
-            &["浏览器实测关键路径", "硬约束逐条对账", "产出文件真实存在且非空"],
+            &[
+                "浏览器实测关键路径",
+                "硬约束逐条对账",
+                "产出文件真实存在且非空",
+            ],
             RiskLevel::Auto,
         ),
     ]

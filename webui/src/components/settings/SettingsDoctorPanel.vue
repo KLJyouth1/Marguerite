@@ -2,7 +2,7 @@
   <section class="doctor-settings" aria-labelledby="doctor-settings-title">
     <header class="doctor-settings__header">
       <div>
-        <h3 id="doctor-settings-title">{{ t('setup.doctor.title') }}</h3>
+        <h3 id="doctor-settings-title" data-testid="doctor-settings-title" tabindex="-1">{{ t('setup.doctor.title') }}</h3>
         <p>{{ t('setup.doctor.desc') }}</p>
       </div>
       <!-- Read-only client panel: no readiness/dirty bar, no save. -->
@@ -296,11 +296,11 @@ onMounted(() => void load(false))
 .doctor-settings { display: grid; gap: var(--sp-4); max-width: 840px; margin: 0 auto; padding: 0.25rem 0 2rem; }
 .doctor-settings__header { display: flex; align-items: flex-start; justify-content: space-between; gap: var(--sp-3); }
 .doctor-settings__header h3 { font-size: var(--fs-lg); margin: 0; }
-.doctor-settings__header p { color: var(--text-muted); font-size: var(--fs-sm); margin: 4px 0 0; line-height: 1.5; }
+.doctor-settings__header p { color: var(--text-muted); font-size: var(--fs-sm); margin: var(--sp-1) 0 0; line-height: 1.5; }
 .doctor-settings__agent { flex: 0 0 auto; color: var(--text-dim); font-family: var(--font-mono); font-size: var(--fs-xs); padding: 2px 8px; border: 1px solid var(--border); border-radius: var(--radius-full); }
 .doctor-controls, .doctor-findings { display: grid; gap: var(--sp-4); }
 .doctor-controls { align-items: center; justify-content: space-between; flex-wrap: wrap; }
-.doctor-status { align-items: center; color: var(--text-dim); display: inline-flex; gap: 8px; min-width: 0; }
+.doctor-status { align-items: center; color: var(--text-dim); display: inline-flex; gap: var(--sp-2); min-width: 0; }
 .doctor-status__word { color: var(--text); font-size: var(--fs-md); font-weight: 700; white-space: nowrap; }
 .doctor-status__summary { color: var(--text-muted); font-size: var(--fs-sm); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .doctor-controls__actions { display: flex; gap: var(--sp-2); }
@@ -313,20 +313,20 @@ onMounted(() => void load(false))
 .doctor-group__header > span { color: var(--text-dim); font-family: var(--font-mono); font-size: var(--fs-sm); font-variant-numeric: tabular-nums; }
 .doctor-finding { background: var(--bg-surface); border: 1px solid var(--border); border-radius: var(--radius-lg); padding: var(--sp-4); color: var(--text); }
 .doctor-finding.is-error { border-inline-start: 3px solid var(--danger); }.doctor-finding.is-warn { border-inline-start: 3px solid var(--warn); }.doctor-finding.is-info { border-inline-start: 3px solid var(--accent); }.doctor-finding.is-ok { border-inline-start: 3px solid var(--ok); }
-.doctor-finding__meta { align-items: center; color: var(--text-dim); display: flex; flex-wrap: wrap; gap: 6px; }
+.doctor-finding__meta { align-items: center; color: var(--text-dim); display: flex; flex-wrap: wrap; gap: var(--sp-2); }
 .doctor-chip { border: 1px solid var(--border); border-radius: var(--radius-full); color: var(--text-muted); display: inline-flex; font-size: var(--fs-2xs); font-weight: 700; letter-spacing: 0.08em; padding: 2px 8px; text-transform: uppercase; }
 .doctor-chip--surface { color: var(--text-dim); }.doctor-chip--diagnostic { color: var(--warn); }.doctor-chip--repair { color: var(--accent); }.doctor-chip--config { color: var(--danger); }
 .doctor-link { background: none; border: none; color: var(--accent); cursor: pointer; font: inherit; letter-spacing: 0.08em; padding: 2px 0; font-size: var(--fs-2xs); font-weight: 700; text-transform: uppercase; }
 .doctor-link:hover { color: var(--accent-hover); }
 .doctor-finding__title { font-size: var(--fs-lg); font-weight: 700; letter-spacing: 0; margin-top: var(--sp-2); min-width: 0; overflow-wrap: anywhere; }
-.doctor-finding__detail { color: var(--text-muted); line-height: 1.5; margin-top: 4px; min-width: 0; overflow-wrap: anywhere; }
+.doctor-finding__detail { color: var(--text-muted); line-height: 1.5; margin-top: var(--sp-1); min-width: 0; overflow-wrap: anywhere; }
 .doctor-finding__more { margin-top: var(--sp-3); min-width: 0; }
 .doctor-finding__more > summary { color: var(--text-dim); cursor: pointer; font-size: var(--fs-xs); list-style: none; width: fit-content; }
 .doctor-finding__more > summary::-webkit-details-marker { display: none; }
-.doctor-finding__more > summary::before { content: "\25B8"; display: inline-block; margin-right: 5px; transition: transform var(--dur-fast); }
+.doctor-finding__more > summary::before { content: "\25B8"; display: inline-block; margin-right: var(--sp-1); transition: transform var(--dur-fast); }
 .doctor-finding__more[open] > summary::before { transform: rotate(90deg); }
-.doctor-evidence { column-gap: var(--sp-4); display: flex; flex-wrap: wrap; margin-top: var(--sp-2); min-width: 0; overflow-wrap: anywhere; row-gap: 4px; }
-.doctor-evidence span { color: var(--text-muted); display: inline-flex; font-family: var(--font-mono); font-size: var(--fs-2xs); gap: 6px; line-height: 1.5; max-width: 100%; min-width: 0; overflow-wrap: anywhere; }
+.doctor-evidence { column-gap: var(--sp-4); display: flex; flex-wrap: wrap; margin-top: var(--sp-2); min-width: 0; overflow-wrap: anywhere; row-gap: var(--sp-1); }
+.doctor-evidence span { color: var(--text-muted); display: inline-flex; font-family: var(--font-mono); font-size: var(--fs-2xs); gap: var(--sp-2); line-height: 1.5; max-width: 100%; min-width: 0; overflow-wrap: anywhere; }
 .doctor-evidence span b { color: var(--text-dim); font-family: inherit; font-weight: 700; }
 @media (max-width: 767.98px) { .doctor-settings__header { flex-direction: column; }.doctor-controls { align-items: flex-start; } }
 </style>

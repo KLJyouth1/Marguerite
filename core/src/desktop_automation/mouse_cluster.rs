@@ -89,7 +89,10 @@ pub fn parse_owners(spec: &str) -> Result<Vec<PointerWorker>, String> {
         if id > 9 {
             return Err("同一屏最多 9 个指针（ASCII 单位数字）；覆盖层可放宽到 26".to_string());
         }
-        out.push(PointerWorker { id: id as u8, owner });
+        out.push(PointerWorker {
+            id: id as u8,
+            owner,
+        });
         Ok(())
     };
     for raw in spec.split(',') {
@@ -104,7 +107,9 @@ pub fn parse_owners(spec: &str) -> Result<Vec<PointerWorker>, String> {
         match head {
             "main" => push(OwnerKind::Main)?,
             "expert" => {
-                let name = tail.filter(|t| !t.is_empty()).ok_or("expert 需要 :<name>")?;
+                let name = tail
+                    .filter(|t| !t.is_empty())
+                    .ok_or("expert 需要 :<name>")?;
                 push(OwnerKind::Expert(name.to_string()))?
             }
             "team" => {
@@ -125,7 +130,11 @@ pub fn parse_owners(spec: &str) -> Result<Vec<PointerWorker>, String> {
                     push(OwnerKind::Swarm(k))?;
                 }
             }
-            other => return Err(format!("未知所有者 '{other}'（支持 main/expert:/team/sub:/swarm:）")),
+            other => {
+                return Err(format!(
+                    "未知所有者 '{other}'（支持 main/expert:/team/sub:/swarm:）"
+                ))
+            }
         }
     }
     if out.is_empty() {
@@ -177,10 +186,25 @@ pub fn trajectory(from: (i32, i32), to: (i32, i32), ticks: usize) -> Vec<(i32, i
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum ClusterEvent {
-    Started { workers: usize },
-    Moved { id: u8, x: i32, y: i32, tick: u32 },
-    Clicked { id: u8, button: &'static str, x: i32, y: i32 },
-    Finished { ticks: u32, live: bool },
+    Started {
+        workers: usize,
+    },
+    Moved {
+        id: u8,
+        x: i32,
+        y: i32,
+        tick: u32,
+    },
+    Clicked {
+        id: u8,
+        button: &'static str,
+        x: i32,
+        y: i32,
+    },
+    Finished {
+        ticks: u32,
+        live: bool,
+    },
 }
 
 #[derive(Debug, Clone)]
@@ -232,12 +256,18 @@ pub fn run(
         _ => anchors(spec.bounds, n),
     };
     let mut events = Vec::new();
-    let emit = |e: ClusterEvent, events: &mut Vec<ClusterEvent>, on_event: &mut dyn FnMut(&ClusterEvent)| {
+    let emit = |e: ClusterEvent,
+                events: &mut Vec<ClusterEvent>,
+                on_event: &mut dyn FnMut(&ClusterEvent)| {
         on_event(&e);
         events.push(e);
     };
 
-    emit(ClusterEvent::Started { workers: n }, &mut events, &mut on_event);
+    emit(
+        ClusterEvent::Started { workers: n },
+        &mut events,
+        &mut on_event,
+    );
 
     // 起点：沿屏幕底部散开（避免所有指针从同一点冒出，可视化会糊成一团）
     let (bx, _by, bw, bh) = spec.bounds;
@@ -261,7 +291,12 @@ pub fn run(
                 pointer::move_to(x, y)?;
             }
             emit(
-                ClusterEvent::Moved { id: w.id, x, y, tick },
+                ClusterEvent::Moved {
+                    id: w.id,
+                    x,
+                    y,
+                    tick,
+                },
                 &mut events,
                 &mut on_event,
             );
@@ -278,7 +313,12 @@ pub fn run(
                     pointer::click(false, 1)?;
                 }
                 emit(
-                    ClusterEvent::Clicked { id: w.id, button: "left", x: cx, y: cy },
+                    ClusterEvent::Clicked {
+                        id: w.id,
+                        button: "left",
+                        x: cx,
+                        y: cy,
+                    },
                     &mut events,
                     &mut on_event,
                 );
@@ -292,7 +332,10 @@ pub fn run(
         }
     }
     emit(
-        ClusterEvent::Finished { ticks, live: spec.live },
+        ClusterEvent::Finished {
+            ticks,
+            live: spec.live,
+        },
         &mut events,
         &mut on_event,
     );
@@ -413,12 +456,20 @@ mod tests {
         let mut frames = 0;
         let events = run(&spec, |_| {}, |_| frames += 1).unwrap();
         assert!(frames > 0, "必须产出帧供可视化");
-        assert!(matches!(events.first(), Some(ClusterEvent::Started { workers: 3 })));
-        assert!(matches!(events.last(), Some(ClusterEvent::Finished { live: false, .. })));
-        assert!(events
-            .iter()
-            .filter(|e| matches!(e, ClusterEvent::Moved { .. }))
-            .count()
-            >= 6);
+        assert!(matches!(
+            events.first(),
+            Some(ClusterEvent::Started { workers: 3 })
+        ));
+        assert!(matches!(
+            events.last(),
+            Some(ClusterEvent::Finished { live: false, .. })
+        ));
+        assert!(
+            events
+                .iter()
+                .filter(|e| matches!(e, ClusterEvent::Moved { .. }))
+                .count()
+                >= 6
+        );
     }
 }

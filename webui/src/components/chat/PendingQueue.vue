@@ -275,7 +275,7 @@ useDocumentEvent('keydown', (event) => {
   position: relative;
   z-index: 1;
   display: grid;
-  gap: 6px;
+  gap: var(--sp-2);
   width: min(calc(100% - 3rem), var(--composer-col, 820px));
   margin: 0 auto -10px;
   padding: 0;
@@ -286,7 +286,7 @@ useDocumentEvent('keydown', (event) => {
   display: flex;
   align-items: center;
   min-height: 48px;
-  gap: 8px;
+  gap: var(--sp-2);
   padding: 8px 12px 13px;
   border: 1px solid color-mix(in srgb, var(--text) 9%, transparent);
   border-radius: var(--radius-lg) var(--radius-lg) var(--radius-md) var(--radius-md);

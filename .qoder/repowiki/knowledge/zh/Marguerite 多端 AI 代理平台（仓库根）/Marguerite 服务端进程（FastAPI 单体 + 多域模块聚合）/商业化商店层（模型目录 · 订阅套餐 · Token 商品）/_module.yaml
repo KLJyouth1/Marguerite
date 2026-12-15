@@ -1,0 +1,26 @@
+schema_version: 1
+module_path: backend_server/app_commerce
+title: 商业化商店层（模型目录 · 订阅套餐 · Token 商品）
+scope:
+    - server/app/commerce/
+source_files: []
+depends_on: []
+related_to: []
+kk_module_id: ecb35a64-ca85-4990-bb08-3aeb952fc990
+kk_ordinal: 1
+kk_cards:
+    architecture_design:
+        id: 87d98884-a22a-442b-bdec-ecd022edc46f
+        title: 商业化商店层（模型目录 · 订阅套餐 · Token 商品）
+    coding_conventions:
+        id: c7707fe5-a0f3-4103-a828-7cf20622488d
+        title: 商业化商店层（模型目录 · 订阅套餐 · Token 商品）
+    overview:
+        id: 5191cbef-ddc7-49d5-acfd-a46a0dc64997
+        title: 商业化商店层（模型目录 · 订阅套餐 · Token 商品）
+    tech_stack:
+        id: 4c105a88-fcff-4349-b273-ae9871886e6c
+        title: 商业化商店层（模型目录 · 订阅套餐 · Token 商品）
+    unique_setup_and_commands:
+        id: ec9f7f01-3127-4115-8e3b-946bbfb6eb98
+        title: 商业化商店层（模型目录 · 订阅套餐 · Token 商品）

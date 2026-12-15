@@ -1,0 +1,17 @@
+/* Fixture (positive): every pinned role is bound to its authoritative value,
+   the drift family appears only inside a comment, and an amber status colour
+   must not be mistaken for a strike claim. */
+:root {
+  --mq-ink: #0B0E14;
+  --mq-paper: #F7F7F8;
+  --mq-petal: #E9F0FF;
+  --mq-blue: #1A56DB;
+  --mq-blue-bright: #60A5FA;
+  --mq-strike: #F56600;
+  --brand-ink: #0B0E14;
+  --brand-strike: #F56600;
+  /* historical drift, comment only: #F26A1B */
+  --strike-soft: rgba(245, 102, 0, .14);
+  --warn: #E8B23A;
+  --accent: var(--mq-blue);
+}

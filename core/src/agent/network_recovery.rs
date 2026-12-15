@@ -110,7 +110,8 @@ impl NetworkRecovery {
         let capped = base_ms
             .saturating_mul(factor)
             .min(self.policy.max_delay.as_millis().max(1));
-        let jitter_basis = crate::cache::hash_text(&format!("network-recovery:{round}:{}", self.attempts));
+        let jitter_basis =
+            crate::cache::hash_text(&format!("network-recovery:{round}:{}", self.attempts));
         let delay_ms = capped.saturating_add(capped / 5 * u128::from(jitter_basis % 1000) / 1000);
         let delay = Duration::from_millis(delay_ms as u64);
         if self.started.elapsed().saturating_add(delay) > self.policy.max_wait {
@@ -149,18 +150,26 @@ mod tests {
             ProviderErrorClass::Timeout,
             ProviderErrorClass::RateLimited,
         ] {
-            assert!(is_retryable_provider_error(&ProviderError::new(class, "probe").into()));
+            assert!(is_retryable_provider_error(
+                &ProviderError::new(class, "probe").into()
+            ));
         }
-        assert!(is_retryable_provider_error(&ProviderError::from_status(503, "probe").into()));
+        assert!(is_retryable_provider_error(
+            &ProviderError::from_status(503, "probe").into()
+        ));
         for class in [
             ProviderErrorClass::AuthFailed,
             ProviderErrorClass::Quota,
             ProviderErrorClass::RefusedByPolicy,
             ProviderErrorClass::Other,
         ] {
-            assert!(!is_retryable_provider_error(&ProviderError::new(class, "probe").into()));
+            assert!(!is_retryable_provider_error(
+                &ProviderError::new(class, "probe").into()
+            ));
         }
-        assert!(!is_retryable_provider_error(&ProviderError::from_status(400, "probe").into()));
+        assert!(!is_retryable_provider_error(
+            &ProviderError::from_status(400, "probe").into()
+        ));
     }
 
     #[test]

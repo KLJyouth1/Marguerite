@@ -231,8 +231,8 @@ impl RepairLoop {
             Duration::from_secs(self.config.llm_timeout_secs),
             router.chat(&messages),
         )
-            .await
-            .map_err(|_| anyhow::anyhow!("LLM repair timeout"))??;
+        .await
+        .map_err(|_| anyhow::anyhow!("LLM repair timeout"))??;
         Ok(resp.content.trim().to_string())
     }
 }

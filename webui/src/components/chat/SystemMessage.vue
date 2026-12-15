@@ -126,7 +126,12 @@
   <div v-else class="msg-system-wrap">
     <div class="msg-system" :class="message.displayRole">
       <template v-if="message.displayRole === 'subagent'">
-        <SubagentCard :message="message" @focus="emit('focus-subagent', $event)" />
+        <SubagentGroupCard
+          v-if="subagentGroup && subagentGroup.length > 1"
+          :members="subagentGroup"
+          @focus="emit('focus-subagent', $event)"
+        />
+        <SubagentCard v-else :message="message" @focus="emit('focus-subagent', $event)" />
       </template>
       <template v-else-if="message.text">
         <span class="msg-system-label">{{ message.roleLabel }}</span>
@@ -142,6 +147,7 @@ import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import Icon from '@/components/Icon.vue'
 import SubagentCard from '@/components/chat/SubagentCard.vue'
+import SubagentGroupCard from '@/components/chat/SubagentGroupCard.vue'
 import type { ChatRenderedMessage } from '@/types/chat'
 import { absoluteTime, fullTime, isoTime } from '@/utils/messageTime'
 import {
@@ -162,7 +168,15 @@ import {
 
 const { t } = useI18n()
 
-const props = defineProps<{ message: ChatRenderedMessage; canReplan?: boolean }>()
+const props = defineProps<{
+  message: ChatRenderedMessage
+  canReplan?: boolean
+  /**
+   * 连续多条子智能体回报（含本行）：由消息列表按连续段分组后传入，
+   * 组卡自己按 child_session_key 去重；缺省或只剩一条时仍渲染单卡。
+   */
+  subagentGroup?: ChatRenderedMessage[]
+}>()
 
 // Owner-driven recovery: a run paused by the sandbox denial ledger surfaces as a
 // terminal error carrying this code. Offer a Resume action that the parent wires
@@ -318,12 +332,14 @@ function detailValue(value: string | undefined): string {
 
 /* ── Subagent card: replace the centered pill with a left-aligned card so a
     finished child agent reads as first-class activity, not system chatter. */
-.msg-system-wrap:has(.agent-card) {
+.msg-system-wrap:has(.agent-card),
+.msg-system-wrap:has(.subagent-group) {
   justify-content: flex-start;
   padding: 0.375rem 1rem;
 }
 
-.msg-system:has(.agent-card) {
+.msg-system:has(.agent-card),
+.msg-system:has(.subagent-group) {
   background: transparent;
   padding: 0;
   text-align: left;

@@ -1789,7 +1789,7 @@ function credentialLabel(candidate: EnsembleCandidateView): string {
 .setup-model-strategy__card {
   align-content: start;
   min-height: 4.5rem;
-  padding: 10px var(--sp-2);
+  padding: var(--sp-3) var(--sp-2);
 }
 
 .setup-model-strategy__ensemble {
@@ -1823,7 +1823,7 @@ function credentialLabel(candidate: EnsembleCandidateView): string {
   font-size: var(--fs-sm);
   font-weight: 600;
   min-height: 2rem;
-  padding: 5px var(--sp-3);
+  padding: var(--sp-1) var(--sp-3);
   text-align: center;
 }
 
@@ -1905,7 +1905,7 @@ function credentialLabel(candidate: EnsembleCandidateView): string {
   font: inherit;
   font-size: var(--fs-xs);
   margin-left: auto;
-  padding: 4px 0;
+  padding: var(--sp-1) 0;
 }
 
 .setup-model-strategy__import:not(:disabled):hover {
@@ -1939,7 +1939,7 @@ function credentialLabel(candidate: EnsembleCandidateView): string {
   display: flex;
   gap: var(--sp-3);
   min-height: 2.85rem;
-  padding: 8px var(--sp-3);
+  padding: var(--sp-2) var(--sp-3);
   position: relative;
 }
 
@@ -2011,7 +2011,7 @@ function credentialLabel(candidate: EnsembleCandidateView): string {
   box-shadow: 0 12px 28px color-mix(in srgb, var(--bg) 72%, transparent);
   display: grid;
   min-width: 10.5rem;
-  padding: 4px;
+  padding: var(--sp-1);
   position: absolute;
   right: 0;
   top: calc(100% + 4px);
@@ -2029,7 +2029,7 @@ function credentialLabel(candidate: EnsembleCandidateView): string {
   font: inherit;
   font-size: var(--fs-xs);
   gap: var(--sp-2);
-  padding: 8px;
+  padding: var(--sp-2);
   text-align: left;
 }
 
@@ -2131,7 +2131,7 @@ function credentialLabel(candidate: EnsembleCandidateView): string {
   font: inherit;
   font-size: var(--fs-xs);
   font-weight: 700;
-  padding: 5px 0 5px var(--sp-2);
+  padding: var(--sp-1) 0 var(--sp-1) var(--sp-2);
 }
 
 .setup-model-strategy__replace-aggregator:hover {
@@ -2160,7 +2160,7 @@ function credentialLabel(candidate: EnsembleCandidateView): string {
   font-size: var(--fs-xs);
   gap: var(--sp-2);
   justify-content: space-between;
-  padding: 8px var(--sp-2);
+  padding: var(--sp-2) var(--sp-2);
   text-align: left;
 }
 
@@ -2182,7 +2182,7 @@ function credentialLabel(candidate: EnsembleCandidateView): string {
   display: flex;
   gap: var(--sp-2);
   min-height: 2.5rem;
-  padding: 8px var(--sp-3);
+  padding: var(--sp-2) var(--sp-3);
 }
 
 .setup-model-strategy__runtime {
@@ -2203,7 +2203,7 @@ function credentialLabel(candidate: EnsembleCandidateView): string {
   gap: var(--sp-2);
   list-style: none;
   min-height: 3rem;
-  padding: 8px var(--sp-3);
+  padding: var(--sp-2) var(--sp-3);
 }
 
 .setup-model-strategy__runtime > summary::-webkit-details-marker {

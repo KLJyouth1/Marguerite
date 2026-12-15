@@ -199,7 +199,7 @@ function formatNumber(value: number): string {
   border-radius: var(--radius-card);
   display: flex;
   flex-direction: column;
-  gap: 4px;
+  gap: var(--sp-1);
   padding: var(--sp-4) var(--sp-5);
 }
 
@@ -280,7 +280,7 @@ function formatNumber(value: number): string {
   font-size: var(--fs-2xs);
   font-weight: 700;
   line-height: 1;
-  padding: 4px;
+  padding: var(--sp-1);
 }
 
 .cell__ident {

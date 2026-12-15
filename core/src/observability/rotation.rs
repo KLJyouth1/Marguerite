@@ -209,10 +209,8 @@ mod tests {
 
     /// 每个用例独占一个临时目录（用线程 id 区分，避免并行用例互踩）。
     fn temp_dir(tag: &str) -> PathBuf {
-        let dir = std::env::temp_dir().join(format!(
-            "marguerite-logrotate-{tag}-{}",
-            std::process::id()
-        ));
+        let dir =
+            std::env::temp_dir().join(format!("marguerite-logrotate-{tag}-{}", std::process::id()));
         let _ = fs::remove_dir_all(&dir);
         fs::create_dir_all(&dir).expect("创建临时目录");
         dir
@@ -325,7 +323,9 @@ mod tests {
         let dir = temp_dir("noop");
         let path = dir.join("sidecar-4.err.log");
         fs::write(&path, "x".repeat(10)).unwrap();
-        assert!(prune_dir_to_budget_with(&dir, 1_000_000).unwrap().is_empty());
+        assert!(prune_dir_to_budget_with(&dir, 1_000_000)
+            .unwrap()
+            .is_empty());
         let _ = fs::remove_dir_all(&dir);
     }
 

@@ -199,7 +199,7 @@ const noOutput = computed(() =>
   font-size: var(--fs-2xs);
   font-weight: 700;
   line-height: 1;
-  padding: 6px;
+  padding: var(--sp-2);
 }
 
 .node--running .node__mark {
@@ -315,7 +315,7 @@ const noOutput = computed(() =>
 .node__section {
   display: flex;
   flex-direction: column;
-  gap: 4px;
+  gap: var(--sp-1);
 }
 
 .node__section-label {

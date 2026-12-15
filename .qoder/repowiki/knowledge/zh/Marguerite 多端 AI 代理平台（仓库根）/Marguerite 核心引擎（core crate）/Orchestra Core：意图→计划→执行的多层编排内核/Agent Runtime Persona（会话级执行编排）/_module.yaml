@@ -1,0 +1,26 @@
+schema_version: 1
+module_path: core_engine/orchestra_core/agent_runtime_persona
+title: Agent Runtime Persona（会话级执行编排）
+scope:
+    - core/src/agent/
+    - core/src/workflow/
+source_files: []
+depends_on: []
+related_to:
+    - path: core_engine/gateway_rpc/gateway_chat_endpoints
+      reason: chat.send 回合入口调用 AgentRuntime 执行子代理并消费事件流
+kk_module_id: 55b93a5f-88ba-40a0-b49b-d9bba2a0b3a8
+kk_ordinal: 3
+kk_cards:
+    architecture_design:
+        id: 3b042a81-14e2-4e9d-9a07-838183398b49
+        title: Agent Runtime Persona（会话级执行编排）
+    coding_conventions:
+        id: e18546ae-385b-46f2-9605-4d1a71ba2f12
+        title: Agent Runtime Persona（会话级执行编排）
+    overview:
+        id: f6bc4ab9-f8df-49ac-ad3f-be2606e48417
+        title: Agent Runtime Persona（会话级执行编排）
+    tech_stack:
+        id: 3b7f779e-6aaa-4b5c-a8cb-c8116aad5e6c
+        title: Agent Runtime Persona（会话级执行编排）

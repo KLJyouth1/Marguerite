@@ -14,6 +14,11 @@ use super::llm::{
     default_timeout_secs, LLMClient, LLMConfig, LLMResponse, StreamReceiver, ToolDef,
 };
 use crate::cache::PrefixCache;
+use crate::model::capability_matrix::{
+    CapabilityMatrix, CapabilityRouteRequest, Difficulty, RouteConstraints,
+};
+use crate::model::registry::ModelRegistry;
+use crate::model::thinking::TaskKind;
 use crate::persistence::config::Config;
 use crate::types::Message;
 
@@ -100,6 +105,18 @@ pub struct ModelRouter {
     /// active 的本地模型被忽略。云端部署（非回环 base_url）此位恒 false，
     /// 路由表行为完全不变（零回归）。
     pin_active_model: bool,
+    /// 已知硬能力约束的选模数据源（档案表 + 能力矩阵）。
+    ///
+    /// `None` = 未接能力源：[`Self::select_model_capability`] 精确退化为
+    /// [`Self::select_model`]，历史路径零行为变更。
+    capability_sources: Option<CapabilitySources>,
+}
+
+/// [`ModelRouter::with_capability_sources`] 注入的数据（档案表 + 能力矩阵）。
+#[derive(Clone)]
+struct CapabilitySources {
+    registry: Arc<ModelRegistry>,
+    matrix: CapabilityMatrix,
 }
 
 /// 档位治理状态（M3）：把档位准入真正接到**实际调用链**上所需的最小状态。
@@ -160,9 +177,10 @@ pub(crate) fn tier_clients(
             || crate::model::byok::is_keyless_endpoint(&p.provider, &p.base_url)
             || !cfg.api_key.trim().is_empty();
         if !usable {
-            chain
-                .rejected
-                .push((id.clone(), vec!["无可用密钥（云档案，凭证台账未命中）".to_string()]));
+            chain.rejected.push((
+                id.clone(),
+                vec!["无可用密钥（云档案，凭证台账未命中）".to_string()],
+            ));
             continue;
         }
         out.push(Arc::new(LLMClient::new(cfg).with_cache(cache.clone())));
@@ -243,6 +261,7 @@ impl ModelRouter {
             cache,
             tier_governance: None,
             pin_active_model,
+            capability_sources: None,
         }
     }
 
@@ -487,6 +506,21 @@ impl ModelRouter {
         self
     }
 
+    /// 接入「已知硬能力约束」的选模数据源（档案表 + 能力矩阵）。
+    ///
+    /// 不调用本方法时 [`Self::select_model_capability`] 精确退化为
+    /// [`Self::select_model`]；调用后也只在一个方向上扩展行为：**当前模型不满足
+    /// 调用方声明的硬约束**时，才从矩阵里改选合格档案。偏好、钉住、Unknown 均保留原选择。
+    #[must_use]
+    pub fn with_capability_sources(
+        mut self,
+        registry: Arc<ModelRegistry>,
+        matrix: CapabilityMatrix,
+    ) -> Self {
+        self.capability_sources = Some(CapabilitySources { registry, matrix });
+        self
+    }
+
     /// 当前档位治理状态（`None` = 未启用）。
     ///
     /// 供 doctor / 控制中心 / **接线守卫用例**观测"档位准入是否真的在治理候选链"，
@@ -634,6 +668,86 @@ impl ModelRouter {
         self.client_for(&self.resolve_model(intent, &complexity))
     }
 
+    /// 带硬能力约束的选模：先按既有规则选当前模型；仅当**当前模型明确不满足**
+    /// 约束时，才在能力矩阵里改选合格档案。
+    ///
+    /// 保留原选择的情形（都是「不静默改写用户选择/不把未知当不支持」）：
+    /// - 未接能力源，或当前模型不在矩阵里；
+    /// - [`Self::pin_active_model`]（用户钉住本地模型）；
+    /// - 当前档案在 `preferred_candidates` 里（显式偏好与硬约束冲突时如实保留）；
+    /// - 当前能力为 `Unknown`（非严格模式放行，等同满足）。
+    pub fn select_model_capability(
+        &self,
+        intent: &IntentType,
+        complexity: Complexity,
+        constraints: RouteConstraints,
+    ) -> Arc<LLMClient> {
+        let current = self.select_model(intent, complexity.clone());
+        let Some(sources) = self.capability_sources.as_ref() else {
+            return current;
+        };
+        if self.pin_active_model {
+            return current;
+        }
+        let current_model = current.config.model.clone();
+        let Some(entry) = sources
+            .matrix
+            .iter()
+            .find(|entry| entry.model == current_model)
+        else {
+            return current;
+        };
+        if let Some(g) = self.tier_governance.as_ref() {
+            if g.preferred_candidates
+                .iter()
+                .any(|id| id == &entry.profile_id)
+            {
+                return current;
+            }
+        }
+        let task = if constraints.requires_tools {
+            TaskKind::Tool
+        } else {
+            match intent {
+                IntentType::Code => TaskKind::Code,
+                IntentType::Reasoning => TaskKind::Reasoning,
+                IntentType::LongContext => TaskKind::Long,
+                _ => TaskKind::Chat,
+            }
+        };
+        let difficulty = match complexity {
+            Complexity::Simple => Difficulty::Light,
+            Complexity::Medium => Difficulty::Standard,
+            Complexity::Complex => Difficulty::Hard,
+        };
+        let request = CapabilityRouteRequest {
+            task,
+            difficulty,
+            constraints,
+            pinned_profile: Some(entry.profile_id.clone()),
+        };
+        let decision = sources.matrix.recommend(&request);
+        if decision.selected.as_deref() == Some(entry.profile_id.as_str()) {
+            return current;
+        }
+        let Some(next_id) = decision.ranked.first().map(|e| e.profile_id.as_str()) else {
+            return current;
+        };
+        let Some(profile) = sources.registry.get(next_id) else {
+            return current;
+        };
+        let mut cfg = profile.to_llm_config();
+        if let Some(store) = self
+            .tier_governance
+            .as_ref()
+            .and_then(|g| g.credentials.as_ref())
+        {
+            cfg.api_key =
+                crate::credentials::resolve_llm_key(store, &profile.provider, &cfg.api_key);
+        }
+        Arc::new(LLMClient::new(cfg).with_cache(self.cache.clone()))
+    }
+
     /// 构建「思考档」主客户端（Track A 非工具 / 流式 / 带工具共用）：
     /// 选中模型 + 仅覆盖思考预算（[`LLMClient::with_thinking`] 不改 max_tokens /
     /// context_window，语义正交，见 [`crate::model::llm::LLMClient`]）。
@@ -720,16 +834,10 @@ impl ModelRouter {
     ) -> Result<LLMResponse> {
         // thinking 自适应（DeepSeek-V4-Pro 专项）：按任务类型（代码/推理/长任务/工具/对话）
         // 动态调整 max_tokens、reasoning_effort 与上下文档，让专项优化真正落到请求体。
-        let kind = classify_task(messages);
-        let client = self
-            .default_client
-            .as_ref()
-            .clone()
-            .with_adaptive_profile(kind)
-            .with_timeout_secs(turn_plan(messages).timeout_secs);
+        let client = self.primary_for_tools(messages);
         // 用户显式档位优先于自适应：UI 选 deep/max 时不能被任务分类改回 off。
         let client = match crate::model::thinking::current_turn_effort() {
-            Some(effort) => client.with_thinking(effort),
+            Some(effort) => Arc::new(client.as_ref().clone().with_thinking(effort)),
             None => client,
         };
         client
@@ -746,20 +854,14 @@ impl ModelRouter {
         tools: &[ToolDef],
         max_tokens: Option<u32>,
     ) -> Result<LLMResponse> {
-        let kind = classify_task(messages);
-        let base = self
-            .default_client
-            .as_ref()
-            .clone()
-            .with_adaptive_profile(kind)
-            .with_timeout_secs(turn_plan(messages).timeout_secs);
         // 与非 capped 工具路径一致：显式档位先于输出上限覆盖，不能被自适应档吞掉。
+        let base = self.primary_for_tools(messages);
         let base = match crate::model::thinking::current_turn_effort() {
-            Some(effort) => base.with_thinking(effort),
+            Some(effort) => Arc::new(base.as_ref().clone().with_thinking(effort)),
             None => base,
         };
         let client = match max_tokens {
-            Some(cap) => base.with_max_tokens(cap),
+            Some(cap) => Arc::new(base.as_ref().clone().with_max_tokens(cap)),
             None => base,
         };
         client
@@ -804,6 +906,84 @@ impl ModelRouter {
         Arc::new(client)
     }
 
+    /// 本轮工具调用主客户端：在自适应预算之上应用**已知**能力约束。
+    ///
+    /// 与 `select_model_capability` 的区别：这里检查的是 `primary_for_turn` 实际选中的
+    /// 客户端，而不是静态 `select_model`，避免自适应档位/上下文扩展换了客户端后守卫失效。
+    /// 只拒绝明确 `Unsupported`；未知能力、本地钉住与显式偏好保持原选择。
+    fn primary_for_tools(&self, messages: &[Message]) -> Arc<LLMClient> {
+        let primary = self.primary_for_turn(messages);
+        let Some(sources) = self.capability_sources.as_ref() else {
+            return primary;
+        };
+        if self.pin_active_model {
+            return primary;
+        }
+        if self
+            .tier_governance
+            .as_ref()
+            .is_some_and(|g| !g.preferred_candidates.is_empty())
+        {
+            return primary;
+        }
+        let model = &primary.config.model;
+        let Some(entry) = sources.matrix.iter().find(|entry| {
+            entry.model == *model
+                && entry.base_url.as_deref().is_none_or(|url| {
+                    url.trim_end_matches('/') == primary.config.base_url.trim_end_matches('/')
+                })
+        }) else {
+            return primary;
+        };
+        if entry.native_tool_calls != crate::model::cap::CapabilityState::Unsupported {
+            return primary;
+        }
+        let constraints = RouteConstraints {
+            requires_tools: true,
+            ..Default::default()
+        };
+        let request = CapabilityRouteRequest {
+            task: TaskKind::Tool,
+            difficulty: Difficulty::Standard,
+            constraints,
+            pinned_profile: None,
+        };
+        let decision = sources.matrix.recommend(&request);
+        let Some(next_id) = decision.ranked.first().map(|e| e.profile_id.as_str()) else {
+            tracing::warn!(
+                event = "model.capability.no_tool_capable_candidate",
+                model = %model,
+                "当前模型明确不支持工具，且没有已知合格候选；保留原选择并交由 provider 报错"
+            );
+            return primary;
+        };
+        let Some(profile) = sources.registry.get(next_id) else {
+            return primary;
+        };
+        tracing::warn!(
+            event = "model.capability.reselected_for_tools",
+            from = %model,
+            to = %profile.model,
+            profile_id = %profile.id,
+            "当前模型明确不支持工具，已改选已知支持工具的档案"
+        );
+        let mut cfg = profile.to_llm_config();
+        if let Some(store) = self
+            .tier_governance
+            .as_ref()
+            .and_then(|g| g.credentials.as_ref())
+        {
+            cfg.api_key =
+                crate::credentials::resolve_llm_key(store, &profile.provider, &cfg.api_key);
+        }
+        Arc::new(
+            LLMClient::new(cfg)
+                .with_cache(self.cache.clone())
+                .with_adaptive_profile(classify_task(messages))
+                .with_timeout_secs(turn_plan(messages).timeout_secs),
+        )
+    }
+
     /// 流式聊天
     ///
     /// 默认客户端失败后，按故障转移链（`candidate_chain`）逐级切下一级。
@@ -815,7 +995,7 @@ impl ModelRouter {
     /// 路由版聊天（Track A）：按决策档的 thinking_mode 注入思考预算后走故障转移链。
     ///
     /// 选中主模型失败按 `candidate_chain` 逐级切下一级；思考预算由 `decision.thinking_effort()`
-    /// 经 `LLMClient::with_thinking` 落到选中客户端（非工具路径此前恒为 Off，本方法修正）。
+    /// 经 `LLMClient::with_thinking` 落到选中客户端（非工具路径也应用同一档位）。
     pub async fn chat_for_route(
         &self,
         intent: &IntentType,
@@ -874,7 +1054,7 @@ impl ModelRouter {
     ) -> Result<StreamReceiver> {
         // 与 `chat_with_tools` 同策略：自适应输出预算 + 本轮显式档位。
         // 只改 `thinking` 不改 `max_tokens` 会让流式主路径继续停在 4096。
-        self.primary_for_turn(messages)
+        self.primary_for_tools(messages)
             .chat_stream_with_tools(messages, tools)
             .await
     }
@@ -902,6 +1082,7 @@ impl Clone for ModelRouter {
             template_config: self.template_config.clone(),
             cache: self.cache.clone(),
             pin_active_model: self.pin_active_model,
+            capability_sources: self.capability_sources.clone(),
         }
     }
 }
@@ -930,8 +1111,7 @@ pub(crate) struct TurnPlan {
 }
 
 /// 上下文达到默认窗口的 1/4 → 至少 Complex（长文阅读/多轮工具输出）。
-const LARGE_CONTEXT_CHARS: usize =
-    crate::model::thinking::CONTEXT_WINDOW_DEFAULT as usize / 4;
+const LARGE_CONTEXT_CHARS: usize = crate::model::thinking::CONTEXT_WINDOW_DEFAULT as usize / 4;
 /// 上下文达到默认窗口 → Deep（长程任务，读超时放到该档上限）。
 const LONG_CONTEXT_CHARS: usize = crate::model::thinking::CONTEXT_WINDOW_DEFAULT as usize;
 
@@ -1045,10 +1225,7 @@ pub(crate) async fn try_failover_chain<'cand, T>(
                 // 这里把「谁降的、为什么、降到谁」固化成结构化记录，
                 // 由回合级接收器带到事件里（没有接收器时 no-op）。
                 if !attempts.is_empty() {
-                    let (_, last_reason, last_class) = attempts
-                        .last()
-                        .cloned()
-                        .unwrap_or_default();
+                    let (_, last_reason, last_class) = attempts.last().cloned().unwrap_or_default();
                     let record = crate::model::failover::FailoverRecord {
                         from: attempts
                             .first()
@@ -1056,19 +1233,18 @@ pub(crate) async fn try_failover_chain<'cand, T>(
                             .unwrap_or_default(),
                         to: c.config.model.clone(),
                         provider: format!("{:?}", c.config.provider),
-                        reason_class: last_class
-                            .map(|class| class.semantic_class().to_string()),
+                        reason_class: last_class.map(|class| class.semantic_class().to_string()),
                         reason: last_reason,
                         attempts: attempts
                             .iter()
-                            .map(|(model, reason, class)| {
-                                crate::model::failover::FailoverAttempt {
+                            .map(
+                                |(model, reason, class)| crate::model::failover::FailoverAttempt {
                                     model: model.clone(),
                                     reason: reason.clone(),
                                     reason_class: class
                                         .map(|class| class.semantic_class().to_string()),
-                                }
-                            })
+                                },
+                            )
                             .collect(),
                     };
                     tracing::warn!(
@@ -1294,7 +1470,10 @@ pub(crate) fn is_loopback_endpoint(base_url: &str) -> bool {
     let host = if let Some(close) = authority.strip_prefix('[').and_then(|h| h.find(']')) {
         &authority[1..close + 1]
     } else {
-        authority.rsplit_once(':').map(|(h, _)| h).unwrap_or(authority)
+        authority
+            .rsplit_once(':')
+            .map(|(h, _)| h)
+            .unwrap_or(authority)
     };
     let host = host.trim();
     // 4. 回环判定
@@ -1487,7 +1666,10 @@ mod tests {
             }
         }
         // 钉住时故障转移链为空（不派生云 sibling）
-        assert!(router.failover_chain().is_empty(), "本地模型钉住不应有云回退链");
+        assert!(
+            router.failover_chain().is_empty(),
+            "本地模型钉住不应有云回退链"
+        );
         // 默认客户端仍是 active 模型
         assert_eq!(router.default_client().config.model, "omnipilot16c:latest");
     }
@@ -1503,11 +1685,17 @@ mod tests {
         let router = ModelRouter::new(&config);
         // 非回环：路由表照旧生效（零回归）
         assert_eq!(
-            router.select_model(&IntentType::Code, Complexity::Complex).config.model,
+            router
+                .select_model(&IntentType::Code, Complexity::Complex)
+                .config
+                .model,
             "deepseek-v4-pro"
         );
         assert_eq!(
-            router.select_model(&IntentType::Code, Complexity::Medium).config.model,
+            router
+                .select_model(&IntentType::Code, Complexity::Medium)
+                .config
+                .model,
             "deepseek-flash"
         );
     }
@@ -1524,7 +1712,10 @@ mod tests {
         // 非云端、回环的自建 OpenAI 兼容服务器钉住
         assert!(is_local_model_endpoint("my-local", "http://127.0.0.1:8080"));
         // 非云端但非回环不钉住
-        assert!(!is_local_model_endpoint("my-local", "http://192.168.1.5:8080"));
+        assert!(!is_local_model_endpoint(
+            "my-local",
+            "http://192.168.1.5:8080"
+        ));
 
         // 与 joint_call 同款 config：路由表照常
         let mut config = Config::default();
@@ -1538,7 +1729,10 @@ mod tests {
         seed_catalog_for("http://127.0.0.1:1", &[]);
         let router = ModelRouter::new(&config);
         assert_eq!(
-            router.select_model(&IntentType::Code, Complexity::Complex).config.model,
+            router
+                .select_model(&IntentType::Code, Complexity::Complex)
+                .config
+                .model,
             "deepseek-v4-pro"
         );
     }
@@ -1554,7 +1748,10 @@ mod tests {
         let router = ModelRouter::new(&config);
         let cloned = router.clone();
         assert_eq!(
-            cloned.select_model(&IntentType::Code, Complexity::Complex).config.model,
+            cloned
+                .select_model(&IntentType::Code, Complexity::Complex)
+                .config
+                .model,
             "omnipilot17:latest"
         );
     }
@@ -2463,12 +2660,8 @@ mod tests {
         // 不存在档案的客户端，故障会推迟到真正发请求时才炸，且现场信息丢失。
         let reg = crate::model::registry::ModelRegistry::default();
         let cache = crate::cache::default_prefix_cache();
-        let (clients, chain) = tier_clients(
-            &reg,
-            crate::model::tier::ModelTier::Flagship,
-            &cache,
-            None,
-        );
+        let (clients, chain) =
+            tier_clients(&reg, crate::model::tier::ModelTier::Flagship, &cache, None);
         assert!(clients.is_empty(), "空档案表不得产出任何候选客户端");
         assert!(chain.candidates.is_empty());
         assert!(
@@ -2483,8 +2676,7 @@ mod tests {
         // ① 档内候选若直接用档案里的 api_key（按设计恒为空），云端回退必然全 401；
         // ② 把缺密钥的云端候选塞进回退链，会让离线/CI 环境对**真实云端**发起请求
         //    —— 把"更稳"变成"更慢更吵"。
-        let dir =
-            std::env::temp_dir().join(format!("mgt_router_tierkey_{}", uuid::Uuid::new_v4()));
+        let dir = std::env::temp_dir().join(format!("mgt_router_tierkey_{}", uuid::Uuid::new_v4()));
         std::fs::create_dir_all(&dir).unwrap();
         crate::persistence::config::Config::set_config_dir_override(dir.clone());
         crate::vault::set_master_passphrase("test-vault-pass").unwrap();
@@ -2548,7 +2740,8 @@ mod tests {
         reg.profiles.insert(id.to_string(), p);
 
         let cache = crate::cache::default_prefix_cache();
-        let (clients, chain) = tier_clients(&reg, crate::model::tier::ModelTier::Turbo, &cache, None);
+        let (clients, chain) =
+            tier_clients(&reg, crate::model::tier::ModelTier::Turbo, &cache, None);
         assert!(
             clients
                 .iter()
@@ -2560,5 +2753,364 @@ mod tests {
                 .map(|c| c.config.base_url.clone())
                 .collect::<Vec<_>>()
         );
+    }
+
+    // ---- P1：已知硬能力约束接入真实选模 ----
+
+    fn capability_profile(
+        id: &str,
+        model: &str,
+        base_url: &str,
+        context: u32,
+    ) -> crate::model::registry::ModelProfile {
+        use crate::model::registry::{ModelCapabilities, ProfileKind};
+        use crate::model::tier::{ModelTier, TierCaps};
+
+        let caps = TierCaps {
+            context_window: context,
+            ..Default::default()
+        };
+        crate::model::registry::ModelProfile {
+            id: id.to_string(),
+            label: id.to_string(),
+            provider: "custom".to_string(),
+            base_url: base_url.to_string(),
+            api_key: "test-key".to_string(),
+            api_key_env: String::new(),
+            model: model.to_string(),
+            kind: ProfileKind::Custom,
+            builtin: false,
+            temperature: 0.0,
+            max_tokens: 4096,
+            tier: ModelTier::Balanced,
+            tier_caps: caps,
+            tier_caps_declared: true,
+            wire_api: crate::model::wire::WireApi::Chat,
+            capabilities: ModelCapabilities::text_only(),
+            capability: Default::default(),
+            deprecated: None,
+        }
+    }
+
+    fn capability_entry(
+        id: &str,
+        model: &str,
+        base_url: &str,
+        context: u32,
+        tools: crate::model::cap::CapabilityState,
+    ) -> crate::model::capability_matrix::ModelCapabilityEntry {
+        let mut entry =
+            crate::model::capability_matrix::ModelCapabilityEntry::new(id, "custom", model);
+        entry.context_window = context;
+        entry.context_window_declared = true;
+        entry.native_tool_calls = tools;
+        entry.tier_caps_declared = true;
+        entry.capabilities_declared = true;
+        entry.multimodal.text = true;
+        let _ = base_url;
+        entry
+    }
+
+    fn capability_router(
+        current_model: &str,
+        current_entry: crate::model::capability_matrix::ModelCapabilityEntry,
+        candidates: Vec<(
+            crate::model::registry::ModelProfile,
+            crate::model::capability_matrix::ModelCapabilityEntry,
+        )>,
+    ) -> (ModelRouter, Arc<crate::model::registry::ModelRegistry>) {
+        let base_url = "http://127.0.0.1:18999/v1";
+        seed_catalog_for(base_url, &[current_model]);
+        let mut config = Config::default();
+        config.model.provider = "custom".to_string();
+        config.model.model_name = current_model.to_string();
+        config.model.base_url = base_url.to_string();
+        config.model.api_key = "test-key".to_string();
+        let mut router = ModelRouter::new(&config);
+        router.add_rule(ModelRoutingRule {
+            intent_pattern: Some(IntentType::General),
+            complexity: Some(Complexity::Simple),
+            model: current_model.to_string(),
+            priority: 200,
+        });
+
+        let mut registry = crate::model::registry::ModelRegistry::default();
+        let mut matrix = crate::model::capability_matrix::CapabilityMatrix::default();
+        matrix.insert(current_entry);
+        for (profile, entry) in candidates {
+            registry.profiles.insert(profile.id.clone(), profile);
+            matrix.insert(entry);
+        }
+        let registry = Arc::new(registry);
+        router = router.with_capability_sources(registry.clone(), matrix);
+        (router, registry)
+    }
+
+    fn tool_constraints() -> crate::model::capability_matrix::RouteConstraints {
+        crate::model::capability_matrix::RouteConstraints {
+            requires_tools: true,
+            ..Default::default()
+        }
+    }
+
+    #[test]
+    fn known_unsupported_tools_reselects_capable_profile() {
+        use crate::model::cap::CapabilityState::{Supported, Unsupported};
+
+        let current_model = "current-no-tools";
+        let current = capability_entry("current", current_model, "", 128_000, Unsupported);
+        let qualified_profile = capability_profile(
+            "qualified",
+            "qualified-tools",
+            "http://127.0.0.1:18999/v1",
+            128_000,
+        );
+        let qualified = capability_entry(
+            "qualified",
+            "qualified-tools",
+            "http://127.0.0.1:18999/v1",
+            128_000,
+            Supported,
+        );
+        let (router, _) =
+            capability_router(current_model, current, vec![(qualified_profile, qualified)]);
+
+        // 原 API 行为不变；只有显式带约束的新 API 才允许改选。
+        assert_eq!(
+            router
+                .select_model(&IntentType::General, Complexity::Simple)
+                .config
+                .model,
+            current_model
+        );
+        let selected = router.select_model_capability(
+            &IntentType::General,
+            Complexity::Simple,
+            tool_constraints(),
+        );
+        assert_eq!(selected.config.model, "qualified-tools");
+    }
+
+    #[test]
+    fn insufficient_declared_context_reselects_larger_profile() {
+        use crate::model::cap::CapabilityState::Unknown;
+
+        let current_model = "current-small-context";
+        let current = capability_entry("current", current_model, "", 8_192, Unknown);
+        let big_profile = capability_profile(
+            "big-context",
+            "big-context-model",
+            "http://127.0.0.1:18999/v1",
+            128_000,
+        );
+        let big = capability_entry(
+            "big-context",
+            "big-context-model",
+            "http://127.0.0.1:18999/v1",
+            128_000,
+            Unknown,
+        );
+        let (router, _) = capability_router(current_model, current, vec![(big_profile, big)]);
+        let constraints = crate::model::capability_matrix::RouteConstraints {
+            min_context_tokens: 32_768,
+            ..Default::default()
+        };
+
+        let selected =
+            router.select_model_capability(&IntentType::General, Complexity::Simple, constraints);
+        assert_eq!(selected.config.model, "big-context-model");
+    }
+
+    #[test]
+    fn unknown_current_tool_capability_keeps_original_selection() {
+        use crate::model::cap::CapabilityState::{Supported, Unknown};
+
+        let current_model = "current-unknown-tools";
+        let current = capability_entry("current", current_model, "", 128_000, Unknown);
+        let qualified_profile = capability_profile(
+            "qualified",
+            "qualified-tools",
+            "http://127.0.0.1:18999/v1",
+            128_000,
+        );
+        let qualified = capability_entry(
+            "qualified",
+            "qualified-tools",
+            "http://127.0.0.1:18999/v1",
+            128_000,
+            Supported,
+        );
+        let (router, _) =
+            capability_router(current_model, current, vec![(qualified_profile, qualified)]);
+
+        let selected = router.select_model_capability(
+            &IntentType::General,
+            Complexity::Simple,
+            tool_constraints(),
+        );
+        assert_eq!(
+            selected.config.model, current_model,
+            "Unknown 不是 Unsupported，不能借能力矩阵静默换模型"
+        );
+    }
+
+    #[test]
+    fn satisfied_current_is_not_reordered_by_cost_or_tier() {
+        use crate::model::cap::CapabilityState::Supported;
+
+        let current_model = "current-supported";
+        let mut current = capability_entry("current", current_model, "", 128_000, Supported);
+        current.billing.output_per_million_tokens_usd = 99.0;
+        let cheaper_profile = capability_profile(
+            "cheaper",
+            "cheaper-tools",
+            "http://127.0.0.1:18999/v1",
+            128_000,
+        );
+        let mut cheaper = capability_entry(
+            "cheaper",
+            "cheaper-tools",
+            "http://127.0.0.1:18999/v1",
+            128_000,
+            Supported,
+        );
+        cheaper.billing.output_per_million_tokens_usd = 0.1;
+        let (router, _) =
+            capability_router(current_model, current, vec![(cheaper_profile, cheaper)]);
+
+        let selected = router.select_model_capability(
+            &IntentType::General,
+            Complexity::Simple,
+            tool_constraints(),
+        );
+        assert_eq!(selected.config.model, current_model);
+    }
+
+    #[test]
+    fn preferred_current_conflict_is_not_silently_replaced() {
+        use crate::model::cap::CapabilityState::{Supported, Unsupported};
+
+        let current_model = "preferred-no-tools";
+        let current = capability_entry("current", current_model, "", 128_000, Unsupported);
+        let qualified_profile = capability_profile(
+            "qualified",
+            "qualified-tools",
+            "http://127.0.0.1:18999/v1",
+            128_000,
+        );
+        let qualified = capability_entry(
+            "qualified",
+            "qualified-tools",
+            "http://127.0.0.1:18999/v1",
+            128_000,
+            Supported,
+        );
+        let (router, registry) =
+            capability_router(current_model, current, vec![(qualified_profile, qualified)]);
+        let router = router
+            .with_tier_governance(crate::model::tier::ModelTier::Balanced, registry, None)
+            .with_preferred_candidates(vec!["current".to_string()]);
+
+        let selected = router.select_model_capability(
+            &IntentType::General,
+            Complexity::Simple,
+            tool_constraints(),
+        );
+        assert_eq!(
+            selected.config.model, current_model,
+            "显式 preferred 当前模型与硬约束冲突时必须保留并记录冲突，不得静默替换"
+        );
+    }
+
+    #[test]
+    fn pinned_local_model_conflict_keeps_original() {
+        use crate::model::cap::CapabilityState::{Supported, Unsupported};
+
+        let mut config = Config::default();
+        config.model.provider = "ollama".to_string();
+        config.model.model_name = "pinned-local".to_string();
+        config.model.base_url = "http://127.0.0.1:11434".to_string();
+        config.model.api_key = String::new();
+        let router = ModelRouter::new(&config);
+        let current = capability_entry("current", "pinned-local", "", 128_000, Unsupported);
+        let qualified_profile = capability_profile(
+            "qualified",
+            "qualified-tools",
+            "http://127.0.0.1:18999/v1",
+            128_000,
+        );
+        let qualified = capability_entry(
+            "qualified",
+            "qualified-tools",
+            "http://127.0.0.1:18999/v1",
+            128_000,
+            Supported,
+        );
+        let mut registry = crate::model::registry::ModelRegistry::default();
+        registry
+            .profiles
+            .insert("qualified".to_string(), qualified_profile);
+        let mut matrix = crate::model::capability_matrix::CapabilityMatrix::default();
+        matrix.insert(current);
+        matrix.insert(qualified);
+        let router = router.with_capability_sources(Arc::new(registry), matrix);
+
+        let selected = router.select_model_capability(
+            &IntentType::General,
+            Complexity::Simple,
+            tool_constraints(),
+        );
+        assert_eq!(selected.config.model, "pinned-local");
+    }
+
+    #[test]
+    fn undeclared_context_is_not_treated_as_insufficient() {
+        use crate::model::cap::CapabilityState::Unknown;
+
+        let current_model = "current-undeclared-window";
+        let mut current = capability_entry("current", current_model, "", 8_192, Unknown);
+        current.context_window_declared = false;
+        let (router, _) = capability_router(current_model, current, vec![]);
+        let constraints = crate::model::capability_matrix::RouteConstraints {
+            min_context_tokens: 128_000,
+            ..Default::default()
+        };
+
+        let selected =
+            router.select_model_capability(&IntentType::General, Complexity::Simple, constraints);
+        assert_eq!(
+            selected.config.model, current_model,
+            "档位缺省窗口不是显式声明，不能据此改选；真实溢出由 provider 错误恢复处理"
+        );
+    }
+
+    #[test]
+    fn primary_for_tools_reselects_actually_used_primary() {
+        use crate::model::cap::CapabilityState::{Supported, Unsupported};
+
+        let current_model = "streaming-no-tools";
+        let current = capability_entry("current", current_model, "", 128_000, Unsupported);
+        let qualified_profile = capability_profile(
+            "qualified",
+            "qualified-tools",
+            "http://127.0.0.1:18999/v1",
+            128_000,
+        );
+        let qualified = capability_entry(
+            "qualified",
+            "qualified-tools",
+            "http://127.0.0.1:18999/v1",
+            128_000,
+            Supported,
+        );
+        let (router, _) =
+            capability_router(current_model, current, vec![(qualified_profile, qualified)]);
+        let messages = vec![crate::types::Message::User {
+            content: "请读取文件".to_string(),
+            timestamp: chrono::Utc::now(),
+        }];
+
+        let selected = router.primary_for_tools(&messages);
+        assert_eq!(selected.config.model, "qualified-tools");
     }
 }

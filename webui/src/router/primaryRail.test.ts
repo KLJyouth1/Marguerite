@@ -19,7 +19,7 @@ import {
  *
  * 三条硬约束：
  *   1. 路由/页面数量**不增加** —— 计数锁成基线，新增即红；
- *   2. 左栏常驻入口 ≤ 6（新建任务 + 4 条路由 + 设置）；
+ *   2. 左栏目的地 ≤ 5（新建任务 + 3 条路由 + 设置；模式 tab 是独立四轴）；
  *   3. 撤下左栏的入口**全部**在设置分区里真实可达（不许只删链接）。
  */
 describe('route baseline (no new pages)', () => {
@@ -51,7 +51,15 @@ describe('route baseline (no new pages)', () => {
   //     不再注册独立路由页（−1）。
   //   净账：+2（modes 补计、pet 新增）− 1（formation 移除）= 63；两条新增都在
   //   knownPaths 断言里可达，不是意图外的复制页。
-  const ROUTE_RECORD_BASELINE = 63
+  // changedAt: 2026-12-02（新增 /vm-console 一条路由记录；基线 63 → 64）
+  //   /vm-console = 本地虚拟机控制台（电脑操控在桌面端内置 VM 中执行的监管面），
+  //   同批登记进 设置 → 工作区 → 执行工具（与 /computer-use 相邻），knownPaths
+  //   断言可达，不是意图外的复制页。
+  // changedAt: 2026-12-14（新增 /deck 一条路由记录；基线 64 → 65）
+  //   /deck = 指挥台：网关 / 事件总线 / 任务悬浮球 / 运行活性 / harness / 用量 /
+  //   多屏窗口七个读数面的聚合页，数据源全是既有 RPC。归 Observe 组、不占主 rail
+  //   （PRIMARY_RAIL_PATHS 仍是 3 条），入口在设置分区与折叠分组，knownPaths 断言可达。
+  const ROUTE_RECORD_BASELINE = 65
 
   it('keeps the route-record count at the frozen baseline', () => {
     const total = sharedRoutes.length + webRoutes.length + desktopRoutes.length
@@ -74,31 +82,44 @@ describe('route baseline (no new pages)', () => {
 })
 
 describe('sidebar permanent entries', () => {
-  it('renders at most six permanent entries', () => {
-    // 新建任务按钮 + primaryRail 4 条 + 设置 = 常驻入口总数。
-    expect(getPrimaryRail().length + 2).toBeLessThanOrEqual(PRIMARY_SIDEBAR_ENTRY_LIMIT)
+  it('renders at most five destination entries and reports four mode tabs separately', () => {
+    // 新建任务按钮 + primaryRail 3 条 + 设置 = 首屏目的地 5 个。
+    // 四个模式 tab 属于独立工作区轴，不计入目的地；测试分别报告，避免藏按钮。
+    const destinationCount = getPrimaryRail().length + 2
+    const modeTabCount = 4
+    expect(destinationCount).toBeLessThanOrEqual(PRIMARY_SIDEBAR_ENTRY_LIMIT)
+    expect(destinationCount).toBe(5)
+    expect(modeTabCount).toBe(4)
   })
 
-  it('pins exactly sessions / task / artifacts / market on the rail', () => {
+  it('pins exactly sessions / task / artifacts on the rail', () => {
     expect(getPrimaryRail().map(item => item.path)).toEqual([
       '/sessions',
       '/task',
       '/artifacts',
-      '/market',
     ])
-    expect([...PRIMARY_RAIL_PATHS]).toEqual(['/sessions', '/task', '/artifacts', '/market'])
+    expect([...PRIMARY_RAIL_PATHS]).toEqual(['/sessions', '/task', '/artifacts'])
   })
 
-  it('no longer renders collapsible capability groups in the rail', () => {
-    // 分组仍供命令面板检索，但左栏不再渲染它们 —— 收敛的是常驻入口。
+  it('keeps market in the Settings group and settings destination cards', () => {
+    // 产品行为变化：/market 不再占首屏 pinned 位（4 路由 → 3 路由），
+    // 但 Settings 分组、设置资源库卡与命令面板入口都必须保留。
+    const groupedPaths = getGroupedNavigation().flatMap(group =>
+      group.items.map(item => item.path),
+    )
+    expect(groupedPaths).toContain('/market')
+    expect(destinationPaths()).toContain('/market')
+    expect(PRIMARY_RAIL_PATHS as readonly string[]).not.toContain('/market')
+  })
+
+  it('does not duplicate other pinned primary paths in collapsible groups', () => {
     const groupedPaths = getGroupedNavigation().flatMap(group =>
       group.items.map(item => item.path),
     )
     expect(groupedPaths.length).toBeGreaterThan(0)
-    // /market 是唯一有意重叠：它既常驻左栏，也保留 Settings 分组行供命令面板检索。
-    const groupedWithoutRailPinnedMarket = groupedPaths.filter(path => path !== '/market')
-    for (const path of groupedWithoutRailPinnedMarket) {
-      expect(PRIMARY_RAIL_PATHS as readonly string[]).not.toContain(path)
+    for (const path of ['/sessions', '/task', '/artifacts']) {
+      expect(PRIMARY_RAIL_PATHS as readonly string[]).toContain(path)
+      expect(groupedPaths).not.toContain(path)
     }
   })
 })

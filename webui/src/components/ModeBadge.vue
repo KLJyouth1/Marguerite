@@ -245,9 +245,9 @@ onUnmounted(() => {
 .mode-badge {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
+  gap: var(--sp-2);
   height: 32px;
-  padding: 0 10px;
+  padding: 0 var(--sp-3);
   border-radius: 999px;
   border: 1px solid var(--border);
   background: var(--bg-elevated);
@@ -280,8 +280,8 @@ onUnmounted(() => {
 .mode-badge__error {
   display: inline-flex;
   align-items: center;
-  gap: 5px;
-  margin: 0 0 0 6px;
+  gap: var(--sp-1);
+  margin: 0 0 0 var(--sp-2);
   max-width: 220px;
   color: var(--danger);
   font-size: var(--fs-2xs);
@@ -296,8 +296,8 @@ onUnmounted(() => {
 .mode-badge__notice {
   display: inline-flex;
   align-items: center;
-  gap: 5px;
-  margin: 0 0 0 6px;
+  gap: var(--sp-1);
+  margin: 0 0 0 var(--sp-2);
   max-width: 260px;
   color: var(--text-muted);
   font-size: var(--fs-2xs);
@@ -318,7 +318,7 @@ onUnmounted(() => {
   border: 1px solid var(--border);
   border-radius: var(--radius-md);
   box-shadow: 0 10px 32px color-mix(in srgb, var(--text) 18%, transparent);
-  padding: 6px;
+  padding: var(--sp-2);
   z-index: 960;
   display: flex;
   flex-direction: column;
@@ -328,10 +328,10 @@ onUnmounted(() => {
   display: flex;
   align-items: baseline;
   justify-content: space-between;
-  gap: 8px;
-  padding: 4px 8px 6px;
+  gap: var(--sp-2);
+  padding: var(--sp-1) var(--sp-2) var(--sp-2);
   border-bottom: 1px solid var(--border);
-  margin-bottom: 4px;
+  margin-bottom: var(--sp-1);
 }
 .mode-menu__title { font-size: var(--fs-xs); font-weight: 700; }
 .mode-menu__current { font-size: var(--fs-2xs); color: var(--text-dim); }
@@ -343,7 +343,7 @@ onUnmounted(() => {
 .mode-menu__item {
   display: flex;
   align-items: flex-start;
-  gap: 6px;
+  gap: var(--sp-2);
   padding: 7px 8px;
   border: none;
   border-radius: var(--radius-sm);
@@ -363,7 +363,7 @@ onUnmounted(() => {
   width: 8px;
   height: 8px;
   border-radius: 50%;
-  margin-top: 4px;
+  margin-top: var(--sp-1);
   flex: none;
 }
 .mode-menu__item-main { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
@@ -378,8 +378,8 @@ onUnmounted(() => {
 .mode-menu__foot {
   display: flex;
   align-items: center;
-  gap: 6px;
-  padding: 8px;
+  gap: var(--sp-2);
+  padding: var(--sp-2);
   border: none;
   border-top: 1px solid var(--border);
   border-radius: 0 0 var(--radius-sm) var(--radius-sm);
@@ -388,7 +388,7 @@ onUnmounted(() => {
   font: inherit;
   font-size: var(--fs-xs);
   cursor: pointer;
-  margin-top: 4px;
+  margin-top: var(--sp-1);
 }
 .mode-menu__foot:hover {
   color: var(--accent);

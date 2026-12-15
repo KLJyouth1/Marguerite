@@ -131,7 +131,7 @@ function setChecked(value: boolean): void {
   flex-wrap: wrap;
   font-size: var(--fs-sm);
   gap: var(--sp-2);
-  padding: 8px 12px;
+  padding: var(--sp-2) var(--sp-3);
 }
 .chal--pending {
   background: color-mix(in srgb, var(--warn) 9%, var(--bg-surface));
@@ -144,8 +144,8 @@ function setChecked(value: boolean): void {
   color: var(--danger);
 }
 .chal__text { min-width: 0; overflow-wrap: anywhere; }
-.chal__actions { align-items: center; display: flex; flex-wrap: wrap; gap: 6px; margin-left: auto; }
+.chal__actions { align-items: center; display: flex; flex-wrap: wrap; gap: var(--sp-2); margin-left: auto; }
 .chal__btn { min-height: 26px; padding: 2px 10px; font-size: var(--fs-xs); }
-.chal__asadmin { align-items: center; color: var(--text-dim); cursor: pointer; display: inline-flex; font-size: var(--fs-xs); gap: 5px; user-select: none; white-space: nowrap; }
+.chal__asadmin { align-items: center; color: var(--text-dim); cursor: pointer; display: inline-flex; font-size: var(--fs-xs); gap: var(--sp-1); user-select: none; white-space: nowrap; }
 .chal__asadmin input { accent-color: var(--accent); cursor: pointer; margin: 0; }
 </style>

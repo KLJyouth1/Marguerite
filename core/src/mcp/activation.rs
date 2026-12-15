@@ -164,9 +164,11 @@ pub fn plan(task: &str, attachments: &[String], statuses: &[ServerStatus]) -> Ac
         };
 
         if !status.enabled {
-            report
-                .detached
-                .push(detached(entry, DetachReason::Disabled, "配置里 enabled=false"));
+            report.detached.push(detached(
+                entry,
+                DetachReason::Disabled,
+                "配置里 enabled=false",
+            ));
             continue;
         }
 
@@ -250,9 +252,11 @@ pub fn plan(task: &str, attachments: &[String], statuses: &[ServerStatus]) -> Ac
             continue;
         };
         if !status.enabled {
-            report
-                .detached
-                .push(detached(entry, DetachReason::Disabled, "配置里 enabled=false"));
+            report.detached.push(detached(
+                entry,
+                DetachReason::Disabled,
+                "配置里 enabled=false",
+            ));
             continue;
         }
         report.detached.push(detached(
@@ -296,7 +300,11 @@ fn advertised(id: &str, statuses: &[ServerStatus]) -> usize {
 
 fn readiness_detail(entry: &CatalogEntry, status: &ServerStatus) -> String {
     // 真实错误优先：宿主/客户端回传的失败原因比「目标未就绪」笼统描述更可追。
-    if let Some(error) = status.last_error.as_deref().filter(|e| !e.trim().is_empty()) {
+    if let Some(error) = status
+        .last_error
+        .as_deref()
+        .filter(|e| !e.trim().is_empty())
+    {
         return error.to_string();
     }
     match entry.needs_target {
@@ -318,11 +326,7 @@ fn ranked<'a>(task_lower: &str, attachments: &[String]) -> Vec<(&'a CatalogEntry
 ///
 /// 真实回合用它决定「本轮先连接谁」（按需开启）：未命中的 server 根本不会被 acquire，
 /// 因此不会出现 `initialize`。排序与 [`plan`] 的命中段一致，避免「先连 A 后选 B」。
-pub fn matched_ids(
-    task: &str,
-    attachments: &[String],
-    configured: &[&str],
-) -> Vec<&'static str> {
+pub fn matched_ids(task: &str, attachments: &[String], configured: &[&str]) -> Vec<&'static str> {
     let task_lower = task.to_lowercase();
     let attachment_lower: Vec<String> = attachments.iter().map(|a| a.to_lowercase()).collect();
     let mut scored: Vec<(&CatalogEntry, f64)> = ranked(&task_lower, &attachment_lower)
@@ -351,7 +355,11 @@ fn score(entry: &CatalogEntry, task_lower: &str, attachments: &[String]) -> f64 
             task_lower.contains(&signal_lower)
         };
         if hit {
-            total += if signal_lower.contains("://") { 0.8 } else { 0.6 };
+            total += if signal_lower.contains("://") {
+                0.8
+            } else {
+                0.6
+            };
         }
     }
     let mut keyword_score = 0.0_f64;
@@ -366,8 +374,17 @@ fn score(entry: &CatalogEntry, task_lower: &str, attachments: &[String]) -> f64 
 /// 各 server 的示例工具名（仅用于路由回归测试与演示；真实名单以 `tools/list` 为准）。
 pub fn sample_tools(server: &str) -> &'static [&'static str] {
     match server {
-        "excel" => &["excel_read_range", "excel_write_range", "excel_create_chart", "excel_list_sheets"],
-        "word" => &["word_add_paragraph", "word_add_header", "word_get_document_text"],
+        "excel" => &[
+            "excel_read_range",
+            "excel_write_range",
+            "excel_create_chart",
+            "excel_list_sheets",
+        ],
+        "word" => &[
+            "word_add_paragraph",
+            "word_add_header",
+            "word_get_document_text",
+        ],
         "ppt" => &["ppt_list_slides", "pptx_add_slide", "pptx_apply_template"],
         "playwright" => &["browser_navigate", "browser_snapshot", "browser_click"],
         "chrome-devtools" => &["navigate_page", "take_snapshot", "take_screenshot"],
@@ -415,26 +432,29 @@ mod tests {
             &[status("word")],
         );
         assert!(report.enabled.contains(&"word".to_string()), "{report:?}");
-        let hit = report
-            .injected
-            .iter()
-            .any(|t| t.tool.starts_with("word_") && (t.tool.contains("paragraph") || t.tool.contains("header")));
-        assert!(hit, "R2 没有命中 word_* 的 paragraph/header: {:?}", report.injected);
+        let hit = report.injected.iter().any(|t| {
+            t.tool.starts_with("word_")
+                && (t.tool.contains("paragraph") || t.tool.contains("header"))
+        });
+        assert!(
+            hit,
+            "R2 没有命中 word_* 的 paragraph/header: {:?}",
+            report.injected
+        );
     }
 
     #[test]
     fn r3_ppt_template_hits_ppt_tools() {
-        let report = plan(
-            "做三页季度汇报幻灯片，套用公司模板",
-            &[],
-            &[status("ppt")],
-        );
+        let report = plan("做三页季度汇报幻灯片，套用公司模板", &[], &[status("ppt")]);
         assert!(report.enabled.contains(&"ppt".to_string()), "{report:?}");
-        let hit = report
-            .injected
-            .iter()
-            .any(|t| t.tool.starts_with("ppt") && (t.tool.contains("slide") || t.tool.contains("template")));
-        assert!(hit, "R3 没有命中 ppt_* 的 slide/template: {:?}", report.injected);
+        let hit = report.injected.iter().any(|t| {
+            t.tool.starts_with("ppt") && (t.tool.contains("slide") || t.tool.contains("template"))
+        });
+        assert!(
+            hit,
+            "R3 没有命中 ppt_* 的 slide/template: {:?}",
+            report.injected
+        );
     }
 
     #[test]
@@ -488,7 +508,10 @@ mod tests {
             &[],
             &[status("postgres")],
         );
-        assert!(report.enabled.contains(&"postgres".to_string()), "{report:?}");
+        assert!(
+            report.enabled.contains(&"postgres".to_string()),
+            "{report:?}"
+        );
         assert!(
             injected_has(&report, "execute_sql") || injected_has(&report, "list_schemas"),
             "R5 没有注入 execute_sql/list_schemas: {:?}",
@@ -510,7 +533,11 @@ mod tests {
             .find(|d| d.server == "postgres")
             .unwrap_or_else(|| panic!("目标不可达必须出现在 detached 里: {report:?}"));
         assert_eq!(detached.reason, DetachReason::ServerNotReady);
-        assert!(detached.detail.contains("DatabaseUnreachable"), "{}", detached.detail);
+        assert!(
+            detached.detail.contains("DatabaseUnreachable"),
+            "{}",
+            detached.detail
+        );
         assert!(!report.enabled.contains(&"postgres".to_string()));
     }
 
@@ -544,7 +571,11 @@ mod tests {
             .iter()
             .filter(|t| t.server == "excel" && t.reason == TrimReason::OverBudget)
             .count();
-        assert_eq!(cut, tools.len() - MAX_TOOLS_PER_SERVER, "被裁的每个工具都要留记录");
+        assert_eq!(
+            cut,
+            tools.len() - MAX_TOOLS_PER_SERVER,
+            "被裁的每个工具都要留记录"
+        );
     }
 
     #[test]
@@ -552,18 +583,25 @@ mod tests {
         let report = plan("随便聊聊", &[], &[]);
         assert!(report.enabled.is_empty());
         assert_eq!(report.detached.len(), catalog().len());
-        assert!(
-            report
-                .detached
-                .iter()
-                .all(|d| d.reason == DetachReason::NotConfigured)
-        );
+        assert!(report
+            .detached
+            .iter()
+            .all(|d| d.reason == DetachReason::NotConfigured));
     }
 
     #[test]
     fn disabled_server_is_detached_with_disabled_reason() {
-        let statuses = [ServerStatus::new("excel", false, true, sample_tools("excel"))];
-        let report = plan("把 销售明细.xlsx 汇总", &["销售明细.xlsx".to_string()], &statuses);
+        let statuses = [ServerStatus::new(
+            "excel",
+            false,
+            true,
+            sample_tools("excel"),
+        )];
+        let report = plan(
+            "把 销售明细.xlsx 汇总",
+            &["销售明细.xlsx".to_string()],
+            &statuses,
+        );
         let detached = report
             .detached
             .iter()
@@ -574,7 +612,12 @@ mod tests {
 
     #[test]
     fn not_matched_server_and_its_tools_carry_not_matched_reason() {
-        let statuses = [ServerStatus::new("excel", true, true, sample_tools("excel"))];
+        let statuses = [ServerStatus::new(
+            "excel",
+            true,
+            true,
+            sample_tools("excel"),
+        )];
         let report = plan("帮我写一首关于秋天的诗", &[], &statuses);
         let detached = report
             .detached
@@ -615,7 +658,12 @@ mod tests {
             .collect();
         let task = "汇总 .xlsx 浏览器 页面 文件 目录 git 提交 记忆 记住 sqlite 数据库 时间 时区 抓取 网页 推理 步骤";
         let report = plan(task, &[], &statuses);
-        assert_eq!(report.enabled.len(), ids.len(), "九台不同域都应命中: {:?}", report.enabled);
+        assert_eq!(
+            report.enabled.len(),
+            ids.len(),
+            "九台不同域都应命中: {:?}",
+            report.enabled
+        );
         assert_eq!(report.injected.len(), MAX_INJECTED_TOOLS);
         let over = report
             .trimmed
@@ -632,13 +680,14 @@ mod tests {
     /// 真实回合的「先连谁」只认已配置条目，且顺序与 plan 命中段一致。
     #[test]
     fn matched_ids_only_returns_configured_and_matches_plan_order() {
-        let statuses = [ServerStatus::new("excel", true, true, sample_tools("excel"))];
+        let statuses = [ServerStatus::new(
+            "excel",
+            true,
+            true,
+            sample_tools("excel"),
+        )];
         let report = plan("把 销售.xlsx 汇总", &[], &statuses);
-        let matched = matched_ids(
-            "把 销售.xlsx 汇总",
-            &[],
-            &["excel", "word", "ppt"],
-        );
+        let matched = matched_ids("把 销售.xlsx 汇总", &[], &["excel", "word", "ppt"]);
         assert_eq!(matched.first().copied(), Some("excel"));
         assert_eq!(
             report.enabled.first().map(String::as_str),

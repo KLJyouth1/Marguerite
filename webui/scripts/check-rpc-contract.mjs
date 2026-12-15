@@ -11,6 +11,12 @@
 // 范围说明：这里只校验 `supportsMethod('X')` 的**静态字面量**（门控点，危害最大且可
 // 静态判定）；`rpc.call('X')` 的动态拼接（如 `'models.local.' + x`）无法静态校验，
 // 且 `rpc.call` 不查 supportsMethod（未声明仍可调用），故不纳入。
+//
+// 2026-12-07：字面量正则可被**常量写法**绕过 —— `supportsMethod(META_DRAFTS_LIST_METHOD)`
+// 完全不进 `gated`，于是「把方法名抽成常量」这一个动作就能让本守卫对该门控点失明。
+// 现补常量解析：模块级 `const NAME = 'a.b'`（含 `export const`）先建索引，
+// `supportsMethod(NAME)` 解析出方法名后与字面量同等对待；解析不出（函数形参、
+// 计算值）仍跳过 —— 那与动态拼接同类，静态不可判定。
 
 import { readFileSync, readdirSync } from 'node:fs'
 import { dirname, resolve, relative } from 'node:path'
@@ -24,6 +30,11 @@ const SRC_EXT = ['.vue', '.ts', '.tsx', '.js', '.mjs']
 const TEST_FILE_RE = /\.(test|spec)\./
 // `supportsMethod('a.b')` / `supportsMethod("a.b")`
 const GATE_RE = /supportsMethod\s*\(\s*(['"])([A-Za-z0-9_.\-]+)\1\s*\)/g
+// `supportsMethod(SOME_CONST)` —— 常量写法，字面量正则看不见，必须单独解析。
+const GATE_CONST_RE = /supportsMethod\s*\(\s*([A-Za-z_$][A-Za-z0-9_$]*)\s*\)/g
+// `const NAME = 'a.b'` / `export const NAME: string = 'a.b'`
+const CONST_DECL_RE =
+  /(?:^|[\s;])(?:export\s+)?const\s+([A-Za-z_$][A-Za-z0-9_$]*)\s*(?::[^=]+)?=\s*(['"])([A-Za-z0-9_.\-]+)\2/g
 
 function sourceFiles(dir, out = []) {
   for (const ent of readdirSync(dir, { withFileTypes: true })) {
@@ -72,17 +83,187 @@ if (declared.size < 200) {
   process.exit(1)
 }
 
-const gated = new Map()
-for (const file of sourceFiles(SRC_DIR)) {
-  const text = readFileSync(file, 'utf8')
-  GATE_RE.lastIndex = 0
-  let m
-  while ((m = GATE_RE.exec(text))) {
-    const method = m[2]
+/**
+ * 扫一组「文件路径 → 源码」文本，返回 { gated, unresolved }。
+ * 抽成函数是为了让 `--self-test` 能用合成夹具证明本守卫**真会红**。
+ */
+function scanGateMethods(fileTexts) {
+  const gated = new Map()
+  const unresolved = []
+  /** 文件 → { 常量名: 方法名 }。**按文件隔离**：裸名 `METHOD` 在不同文件里可以是不同方法。 */
+  const constMethodsByFile = new Map()
+
+  function record(method, file) {
     if (!gated.has(method)) gated.set(method, new Set())
-    gated.get(method).add(relative(resolve(here, '..'), file))
+    gated.get(method).add(file)
   }
+
+  for (const [file, text] of fileTexts) {
+    const consts = new Map()
+    CONST_DECL_RE.lastIndex = 0
+    let m
+    while ((m = CONST_DECL_RE.exec(text))) consts.set(m[1], m[3])
+    constMethodsByFile.set(file, consts)
+  }
+
+  /** 把 `@/x` / 相对路径解析成仓内真实文件（仅需覆盖 .ts/.vue 这类源码后缀）。 */
+  function resolveImport(fromFile, spec) {
+    let base
+    if (spec.startsWith('@/')) base = resolve(SRC_DIR, spec.slice(2))
+    else if (spec.startsWith('.')) base = resolve(dirname(fromFile), spec)
+    else return null
+    for (const cand of [base, `${base}.ts`, `${base}.vue`, resolve(base, 'index.ts')]) {
+      if (fileTexts.has(cand)) return cand
+    }
+    return null
+  }
+
+  /** `import { A, B as C } from '...'` → { 本地名: { file, name } }。 */
+  function importedConsts(text, fromFile) {
+    const out = new Map()
+    for (const m of text.matchAll(/import\s*\{([^}]*)\}\s*from\s*(['"])([^'"]+)\2/g)) {
+      const target = resolveImport(fromFile, m[3])
+      if (!target) continue
+      for (const part of m[1].split(',')) {
+        const name = part.trim()
+        if (!name) continue
+        const [src, local] = name.split(/\s+as\s+/).map((s) => s.trim())
+        out.set(local || src, { file: target, name: src })
+      }
+    }
+    return out
+  }
+
+  /** 常量名 → 方法名：先本文件声明，再跟随 import 到的那个文件的声明。 */
+  function resolveConstMethod(file, name, imports) {
+    const local = constMethodsByFile.get(file)
+    if (local?.has(name)) return local.get(name)
+    const imp = imports.get(name)
+    if (!imp) return null
+    const remote = constMethodsByFile.get(imp.file)
+    return remote?.get(imp.name) ?? null
+  }
+
+  for (const [file, text] of fileTexts) {
+    GATE_RE.lastIndex = 0
+    let m
+    while ((m = GATE_RE.exec(text))) record(m[2], file)
+    GATE_CONST_RE.lastIndex = 0
+    const constGates = [...text.matchAll(GATE_CONST_RE)].map((x) => x[1])
+    if (constGates.length === 0) continue
+    const imports = importedConsts(text, file)
+    for (const name of constGates) {
+      const method = resolveConstMethod(file, name, imports)
+      // 解析不出 = 形参 / 计算值（如 `supportsMethod(method)`），与动态拼接同类，
+      // 静态不可判定；只列出来供人工复核，不判红（否则会误伤合法的动态门控）。
+      if (method) record(method, file)
+      else unresolved.push(`${name}   ← ${file}`)
+    }
+  }
+  return { gated, unresolved }
 }
+
+// ─────────────────────────────────────────────────────────────────────────────
+// --self-test：用合成夹具证明「字面量写法」与「常量写法」两侧读数都真实。
+//
+// 为什么必须有它：本守卫的正则是**量具**。若只跑真实仓库，它恒为绿（97 个门控全部已声明），
+// 无法区分「真的没问题」与「量具瞎了」。故用两组夹具反向证明它会红：
+//   正例（字面量 + 方法不存在）必须判红 —— 证明收紧没有把原有能力改坏；
+//   负例（常量 + 方法不存在）必须判红 —— 证明 2026-12-07 的常量解析真的生效。
+// 修复前负例恒绿（常量根本不进 gated），这就是 WEB-03 的绕过。
+// ─────────────────────────────────────────────────────────────────────────────
+function selfTest() {
+  const declaredFixture = new Set(['known.method'])
+  // 夹具键必须过 `resolve()`：Windows 上 `resolve('/f', './consts')` 产出 `C:\f\consts`，
+  // 若键写成 posix 风格就会让跨文件解析静默失配（曾使第 4 个夹具假绿）。
+  const fx = (name) => resolve(SRC_DIR, '__selftest__', name)
+  const cases = [
+    {
+      name: '正例：字面量写法 + 方法不存在 → 必须判红',
+      files: new Map([[fx('a.ts'), "if (rpc.supportsMethod('ghost.literal')) return"]]),
+      expectRed: true,
+    },
+    {
+      name: '负例：常量写法 + 方法不存在 → 必须判红（修复前恒绿 = 绕过）',
+      files: new Map([
+        [fx('a.ts'), "const M = 'ghost.const'\nif (rpc.supportsMethod(M)) return"],
+      ]),
+      expectRed: true,
+    },
+    {
+      name: '对照：常量写法 + 方法已声明 → 必须判绿（不能误报）',
+      files: new Map([
+        [fx('a.ts'), "const M = 'known.method'\nif (rpc.supportsMethod(M)) return"],
+      ]),
+      expectRed: false,
+    },
+    {
+      name: '对照：跨文件 import 常量 + 方法不存在 → 必须判红',
+      files: new Map([
+        [fx('consts.ts'), "export const M = 'ghost.imported'"],
+        [
+          fx('a.ts'),
+          "import { M } from './consts'\nif (rpc.supportsMethod(M)) return",
+        ],
+      ]),
+      expectRed: true,
+    },
+    {
+      name: '对照：形参写法（静态不可判定）→ 不判红、且必须进 unresolved',
+      files: new Map([
+        [fx('a.ts'), 'function f(rpc, method) { return rpc.supportsMethod(method) }'],
+      ]),
+      expectRed: false,
+      expectUnresolved: ['method'],
+    },
+  ]
+
+  let failed = 0
+  for (const c of cases) {
+    const { gated, unresolved } = scanGateMethods(c.files)
+    const missing = [...gated.keys()].filter((m) => !declaredFixture.has(m))
+    const red = missing.length > 0
+    let ok = red === c.expectRed
+    if (c.expectUnresolved) {
+      const names = unresolved.map((u) => u.slice(0, u.lastIndexOf('   ← ')))
+      ok = ok && c.expectUnresolved.every((n) => names.includes(n))
+    }
+    if (!ok) failed += 1
+    console.log(
+      `[self-test] ${ok ? 'PASS' : 'FAIL'} — ${c.name}` +
+        `（读到 ${[...gated.keys()].join(', ') || '无'}；未声明 ${missing.join(', ') || '无'}` +
+        `；不可判定 ${unresolved.length}）`,
+    )
+  }
+  if (failed) {
+    console.error(`[self-test] ${failed} 个夹具读数不符 —— 量具本身不可信`)
+  } else {
+    console.log(`[self-test] OK — ${cases.length} 个夹具读数全部符合预期`)
+  }
+  return failed ? 1 : 0
+}
+
+if (process.argv.includes('--self-test')) {
+  process.exit(selfTest())
+}
+
+const scanFiles = sourceFiles(SRC_DIR)
+const fileTexts = new Map()
+for (const file of scanFiles) fileTexts.set(file, readFileSync(file, 'utf8'))
+
+const { gated: rawGated, unresolved: rawUnresolved } = scanGateMethods(fileTexts)
+/** 键换成仓内相对路径，仅用于报错可读性。 */
+const gated = new Map(
+  [...rawGated].map(([method, files]) => [
+    method,
+    new Set([...files].map((f) => relative(resolve(here, '..'), f))),
+  ]),
+)
+const unresolved = rawUnresolved.map((u) => {
+  const sep = '   ← '
+  const i = u.lastIndexOf(sep)
+  return `${u.slice(0, i)}${sep}${relative(resolve(here, '..'), u.slice(i + sep.length))}`
+})
 
 if (gated.size === 0) {
   console.error('[check-rpc-contract] 没有扫到任何 supportsMethod 门控点，扫描规则可能已失效')
@@ -108,6 +289,12 @@ if (missing.length) {
 console.log(
   `[check-rpc-contract] OK — ${gated.size} 个 supportsMethod 门控方法全部已在 SUPPORTED_METHODS 声明`,
 )
+if (unresolved.length) {
+  console.log(
+    `[check-rpc-contract] 注：${unresolved.length} 个 supportsMethod(非常量标识符) 门控点静态不可判定，未纳入校验：`,
+  )
+  for (const u of unresolved) console.log(`  - ${u}`)
+}
 
 // ─────────────────────────────────────────────────────────────────────────────
 // 反方向：SUPPORTED_METHODS 里声明的方法，必须真的有人实现

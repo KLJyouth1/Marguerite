@@ -1,0 +1,174 @@
+{
+  "brand": "Marguerite",
+  "version": "1.0",
+  "updated": "2026-12-14",
+  "authority": {
+    "colors": "brand/spec/palette.json#documentPalette",
+    "roleNames": "brand/spec/surface-tokens.json",
+    "brandMarks": "LOGO.md",
+    "note": "本文件只登记**字号 / 间距 / 版心 / 表格 / 网页增量**的令牌命名与取值，以及决策与冲突。颜色值不在这里重复：色值的唯一真源是 palette.json 的 documentPalette，角色名到各端变量名的映射唯一真源是 surface-tokens.json。重复一份就等于两套并存。"
+  },
+  "source": {
+    "document": "D:/Downloads/business-plan.pdf",
+    "measuredAt": "2026-12-13",
+    "measuredBy": ".trae/specs/redesign-desktop-app-web-2026-12-13/spec.md §视觉基线",
+    "facts": "7 页 A4、ReportLab 生成、Helvetica 四态；零阴影 / 零渐变 / 文档层零圆角 / 零图标",
+    "unitNote": "pt → px 按 96dpi（1pt = 4/3 px）换算，保留两位小数；mm → px 按 96/25.4 换算。"
+  },
+  "decision": {
+    "id": "Task 0.3 · 色彩对齐",
+    "path": "(a) 扩 palette.json",
+    "summary": "PDF 的 8 个色值登记进 brand/spec/palette.json 的 documentPalette 段（每条带 source = PDF 里的角色 + scope），并在 surface-tokens.json 同步 8 个 pinned 角色。**不新增品牌色**：既有 6 个品牌色一字未改，LOGO.md 的橙色保留规则对 documentPalette 一律生效。",
+    "rejected": "(b) 把 PDF 色映射到既有令牌 —— 会与 spec 的 REQ-WEB-02（表头必须 #5C3A1A + 白字、斑马纹 #FFFFFF/#FFF9EF、0.5pt #E8D9BE 全网格）直接冲突：映射到蓝/墨色系后这些字面判据永远不可能成立。",
+    "guard": "scripts/check-cross-surface-brand.py：(1) 角色值域接受 documentPalette，但每条必须带非空 source；(2) 新增 doc-hex 判据 —— 文档色只允许出现在**已登记令牌名的自定义属性定义行**上，裸用、未登记变量名、值与登记不符三种都判红。"
+  },
+  "scope": {
+    "applies": "文档级表面：官网 BCA 列表页 / 项目页 / 条目页、文档与表格视图、封面级页面（Task 3.1 / 3.2）",
+    "doesNotApply": "控制台（webui）常规界面与官网非 BCA 页面 —— 它们继续用品牌色与既有 --fs-* / --sp-* 阶梯",
+    "consumption": "令牌定义已在 `webui/src/main.ts` 引入（Task 1.1）：位置在 `./styles/layers.css` 之后、`./assets/base.css` 之前 —— 该文件是 definition-only（只有 `:root` 自定义属性、无选择器规则），因此与主题层不抢优先级。引入只让 `--vb-*` 在产物里可用，**本轮不改任何消费点**：控制台界面继续用既有 --fs-* / --sp-* 阶梯，文档级表面（BCA / 表格 / 封面）由 Task 3.2 消费。**不在 webui/src 写 `font-size: var(--vb-fs-*)`** —— 见 conflicts 的 type-scale-vs-webui-contract。"
+  },
+  "neutrals": {
+    "source": "business-plan.pdf · 表面白（表格奇数行 / 页面底）",
+    "why": "纯白 #FFFFFF 是全仓通用中性色：webui 主题层、官网与 Android 已有数百处合法使用（含 rgba(255,255,255,…) 的高光与阴影基色）。把它登记进 palette.json 的 documentPalette 会让 doc-hex 判据在这些既有白色上全部误红（2026-12-14 实测 140 条）。因此它**只作为令牌登记在这里**，带来源、带用途、受「令牌文件 ↔ 登记逐字相等」约束，但**不受 doc-hex 判据约束**。",
+    "entries": [
+      { "token": "--vb-surface-white", "css": "#FFFFFF", "purpose": "文档页面底 / 表格奇数行" }
+    ]
+  },
+  "typeScale": {
+    "source": "business-plan.pdf · 字号 7 级",
+    "unit": "pt",
+    "entries": [
+      { "token": "--vb-fs-38pt", "pt": 38, "px": 50.67, "css": "50.67px", "purpose": "封面主标题级" },
+      { "token": "--vb-fs-17pt", "pt": 17, "px": 22.67, "css": "22.67px", "purpose": "H1 级" },
+      { "token": "--vb-fs-13pt", "pt": 13, "px": 17.33, "css": "17.33px", "purpose": "H2 级" },
+      { "token": "--vb-fs-10p5pt", "pt": 10.5, "px": 14, "css": "14px", "purpose": "正文级" },
+      { "token": "--vb-fs-10pt", "pt": 10, "px": 13.33, "css": "13.33px", "purpose": "次级正文 / 表格正文" },
+      { "token": "--vb-fs-9pt", "pt": 9, "px": 12, "css": "12px", "purpose": "图注 / 页脚级" },
+      { "token": "--vb-fs-8p5pt", "pt": 8.5, "px": 11.33, "css": "11.33px", "purpose": "免责声明级（文档最小字号）" }
+    ]
+  },
+  "spacing": {
+    "source": "business-plan.pdf · 间距节奏",
+    "entries": [
+      { "token": "--vb-lh-body", "pt": 15.5, "px": 20.67, "css": "20.67px", "purpose": "正文行距（对应 10pt 正文 ≈ 1.476 行高）" },
+      { "token": "--vb-space-para-after", "pt": 7, "px": 9.33, "css": "9.33px", "purpose": "段后间距" },
+      { "token": "--vb-space-list-after", "pt": 4, "px": 5.33, "css": "5.33px", "purpose": "列表项后间距" },
+      { "token": "--vb-space-h2-before", "pt": 28, "px": 37.33, "css": "37.33px", "purpose": "H2 前间距" },
+      { "token": "--vb-space-h1-before", "pt": 36, "px": 48, "css": "48px", "purpose": "H1 前间距" }
+    ]
+  },
+  "page": {
+    "source": "business-plan.pdf · 版心",
+    "entries": [
+      { "token": "--vb-page-margin", "mm": 20, "px": 75.59, "css": "75.59px", "purpose": "页边距" },
+      { "token": "--vb-measure", "mm": 165.8, "px": 626.65, "css": "626.65px", "purpose": "正文行宽" }
+    ]
+  },
+  "table": {
+    "source": "business-plan.pdf · 表格样式",
+    "entries": [
+      { "token": "--vb-table-row-h", "pt": 24, "px": 32, "css": "32px", "purpose": "单行行高" },
+      { "token": "--vb-table-row-h-2", "pt": 38, "px": 50.67, "css": "50.67px", "purpose": "双行行高" },
+      { "token": "--vb-table-cell-pad-left", "pt": 7, "px": 9.33, "css": "9.33px", "purpose": "单元格左内边距" },
+      { "token": "--vb-table-grid-w", "pt": 0.5, "px": 0.67, "css": "0.67px", "purpose": "全网格线宽" },
+      { "token": "--vb-table-grid-color", "css": "var(--vb-hairline)", "purpose": "全网格颜色（发丝线）" },
+      { "token": "--vb-table-zebra-odd", "css": "var(--vb-surface-white)", "purpose": "斑马纹奇数行" },
+      { "token": "--vb-table-zebra-even", "css": "var(--vb-cream)", "purpose": "斑马纹偶数行" },
+      { "token": "--vb-table-header-bg", "css": "var(--vb-brand-brown)", "purpose": "表头填充" },
+      { "token": "--vb-table-header-fg", "css": "var(--vb-surface-white)", "purpose": "表头文字（白字）" }
+    ]
+  },
+  "webIncrements": {
+    "_policy": "PDF 是印刷文档：零圆角 / 零阴影 / 零渐变 / 零图标。桌面端与官网需要层次与可操作性，这四类属于「网页增量」。本表只登记**哪一套既有令牌是唯一被批准的实现**（不新建第二套阶梯），每条写来源与用途；referenced token 的取值仍由 definedIn 那个文件唯一拥有，本表不复制取值。",
+    "radius": {
+      "source": "webui/src/assets/foundation.css §radius 阶梯（既有）；website/styles.css 的 --r-sm/--r/--r-lg（既有）",
+      "pdfNote": "PDF 文档层零圆角 —— 圆角整类都是网页增量",
+      "purpose": "控件 / 卡片 / 面板 / 模态 / 胶囊的圆角层级",
+      "tokens": [
+        { "name": "--radius-none", "definedIn": "webui/src/assets/foundation.css", "purpose": "直角档（PDF 文档层的等价物）" },
+        { "name": "--radius-xs", "definedIn": "webui/src/assets/foundation.css", "purpose": "极小圆角（徽标、细条）" },
+        { "name": "--radius-sm", "definedIn": "webui/src/assets/foundation.css", "purpose": "小圆角（标签、内嵌块）" },
+        { "name": "--radius-md", "definedIn": "webui/src/assets/foundation.css", "purpose": "控件圆角（按钮、输入、菜单）" },
+        { "name": "--radius-lg", "definedIn": "webui/src/assets/foundation.css", "purpose": "卡片圆角" },
+        { "name": "--radius-xl", "definedIn": "webui/src/assets/foundation.css", "purpose": "面板 / 抽屉圆角" },
+        { "name": "--radius-2xl", "definedIn": "webui/src/assets/foundation.css", "purpose": "模态 / 对话框圆角" },
+        { "name": "--radius-full", "definedIn": "webui/src/assets/foundation.css", "purpose": "胶囊 / 头像（真圆）" },
+        { "name": "--radius-control", "definedIn": "webui/src/assets/foundation.css", "purpose": "语义别名：控件" },
+        { "name": "--radius-card", "definedIn": "webui/src/assets/foundation.css", "purpose": "语义别名：卡片" },
+        { "name": "--radius-msg", "definedIn": "webui/src/assets/foundation.css", "purpose": "语义别名：消息级内容卡" },
+        { "name": "--radius-panel", "definedIn": "webui/src/assets/foundation.css", "purpose": "语义别名：面板" },
+        { "name": "--radius-modal", "definedIn": "webui/src/assets/foundation.css", "purpose": "语义别名：模态" },
+        { "name": "--radius-pill", "definedIn": "webui/src/assets/foundation.css", "purpose": "语义别名：胶囊" },
+        { "name": "--r-sm", "definedIn": "website/styles.css", "purpose": "官网小圆角" },
+        { "name": "--r", "definedIn": "website/styles.css", "purpose": "官网默认圆角" },
+        { "name": "--r-lg", "definedIn": "website/styles.css", "purpose": "官网大圆角" }
+      ]
+    },
+    "shadow": {
+      "source": "webui/src/assets/foundation.css §shadow / elev 阶梯（既有）；website/styles.css 的 --shadow（既有）",
+      "pdfNote": "PDF 零阴影 —— 阴影整类都是网页增量",
+      "purpose": "层级与浮起感；PDF 的层次只靠发丝线，网页需要高度线索",
+      "tokens": [
+        { "name": "--shadow-color", "definedIn": "webui/src/assets/foundation.css", "purpose": "阴影基色（中性黑，主题可覆盖）" },
+        { "name": "--shadow-xs", "definedIn": "webui/src/assets/foundation.css", "purpose": "极浅阴影" },
+        { "name": "--shadow-sm", "definedIn": "webui/src/assets/foundation.css", "purpose": "小阴影" },
+        { "name": "--shadow-md", "definedIn": "webui/src/assets/foundation.css", "purpose": "中阴影" },
+        { "name": "--shadow-lg", "definedIn": "webui/src/assets/foundation.css", "purpose": "大阴影" },
+        { "name": "--shadow-xl", "definedIn": "webui/src/assets/foundation.css", "purpose": "特大阴影" },
+        { "name": "--elev-highlight", "definedIn": "webui/src/assets/foundation.css", "purpose": "浮层顶部高光" },
+        { "name": "--elev-1", "definedIn": "webui/src/assets/foundation.css", "purpose": "一级浮层（卡片边缘策略）" },
+        { "name": "--elev-1-hover", "definedIn": "webui/src/assets/foundation.css", "purpose": "一级浮层 hover" },
+        { "name": "--shadow", "definedIn": "website/styles.css", "purpose": "官网通用阴影" }
+      ]
+    },
+    "gradient": {
+      "source": "既有实现：website/styles.css（.scrollbar / .aura / .btn--solid::after）与 webui 主题层；本轮不新建渐变令牌",
+      "pdfNote": "PDF 零渐变 —— 渐变整类都是网页增量",
+      "purpose": "阅读进度条、背景景深、按钮流光",
+      "rule": "渐变只允许由**已登记的色令牌**组合（品牌色 --mq-*/--brand-*、语义色、以及 documentPalette 的 --vb-*），不得在渐变里引入未登记的 hex；橙色渐变仍受 LOGO.md 规则 2 约束。",
+      "tokens": []
+    },
+    "icon": {
+      "source": "brand/logo/svg/*（品牌标，LOGO.md §1）；website/assets/brand/svg/*；组件内联 SVG",
+      "pdfNote": "PDF 零图标 —— 图标整类都是网页增量",
+      "purpose": "导航、操作与状态标识",
+      "rule": "图标必须是已登记资产或组件内联 SVG；不得改品牌标的颜色 / 比例 / 加效果（LOGO.md 规则 1-3），不得用 emoji 充当功能图标，不得新建第二套图标字体。",
+      "assets": ["brand/logo/svg", "website/assets/brand/svg"],
+      "tokens": []
+    }
+  },
+  "tokenFiles": [
+    { "path": "webui/src/styles/visual-baseline.css", "definitionOnly": true },
+    { "path": "website/styles.css", "definitionOnly": false }
+  ],
+  "conflicts": [
+    {
+      "id": "type-scale-vs-webui-contract",
+      "what": "PDF 的 7 级字号（50.67/22.67/17.33/14/13.33/12/11.33 px）与 webui 既有 8 级字阶契约（11/12/13/14/16/19/26/32 px，见 scripts/check-design-authority.py 的 EXPECTED_FONT_SCALE）只重叠 14 与 12 两级。",
+      "resolution": "PDF 阶梯以 --vb-fs-* 独立存在，只给文档级表面；控制台字阶契约一字不改。",
+      "mechanical": "任何 font-size: var(--vb-fs-*) 落进 webui/src 都会让 font_size_levels 契约立刻判红 —— 这是有意的：采用 PDF 阶梯必须先显式改 EXPECTED_FONT_SCALE 与基线，不许静默混用。",
+      "needsUserDecision": true
+    },
+    {
+      "id": "pdf-colors-vs-brand-blue",
+      "what": "spec §视觉基线 写「桌面端/官网的色值只能来自上表 8 个」，但 palette.json 与 check-cross-surface-brand.py 把官网品牌主色钉死为 #1A56DB（--mq-blue）、控制台钉死为 #1A56DB（--brand-blue）。两者不可能同时成立。",
+      "resolution": "8 个 PDF 色只约束文档级表面（BCA / 表格 / 封面）；品牌色约束其余表面。",
+      "mechanical": "doc-hex 判据只拦「文档色出现在未登记的位置」，不拦品牌色；品牌色仍由既有 binding / strike 判据管。",
+      "needsUserDecision": true
+    },
+    {
+      "id": "figure-only-colors-not-emitted",
+      "what": "#D98E32（强调橙）与 #F22F46（强调玫红）在 PDF 里只出现在图内。",
+      "resolution": "登记进 palette.json / surface-tokens.json（emit:false），但**故意不落进任何令牌文件**：前者与 LOGO.md 规则 2 的橙色保留冲突，后者与 --danger 语义色域重叠。",
+      "mechanical": "要使用时 doc-hex 判据会判红，逼迫先登记该图文件并说明为何不与 strike / danger 竞争。",
+      "needsUserDecision": true
+    },
+    {
+      "id": "strike-band-margin",
+      "what": "#D98E32 的 HSL 为 hue 33.1° / sat 0.687 / light 0.524，恰好落在 check-cross-surface-brand.py 的 STRIKE_BAND_SAT_MIN=0.7 之外 0.013。",
+      "resolution": "当前不会被 strike-claim 判红，但这是**脆弱边界**而非安全：任何人调该带都会让它翻进橙带。",
+      "mechanical": "未处理 —— 需要拍板是把 #D98E32 显式豁免，还是把判据改成「文档色也受橙带约束」。",
+      "needsUserDecision": true
+    }
+  ]
+}

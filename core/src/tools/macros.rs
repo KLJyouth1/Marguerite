@@ -233,7 +233,12 @@ Write-Output ("recorded=" + [MgtRec]::Count())
 /// 生成回放脚本（纯函数）。
 ///
 /// `focus` = 录制时记录到的首个非空窗口标题（None = 不激活任何窗口）。
-pub fn build_replay_script(events: &[MacroEvent], speed: f64, loops: u32, focus: Option<&str>) -> String {
+pub fn build_replay_script(
+    events: &[MacroEvent],
+    speed: f64,
+    loops: u32,
+    focus: Option<&str>,
+) -> String {
     let speed = if speed.is_finite() && speed > 0.0 {
         speed.clamp(0.1, 10.0)
     } else {
@@ -274,9 +279,7 @@ pub fn build_replay_script(events: &[MacroEvent], speed: f64, loops: u32, focus:
                     body.push_str(&format!("[MgtMac]::SetCursorPos({x},{y}) | Out-Null\n"));
                 }
                 let v = e.v.unwrap_or(-120) as u32;
-                body.push_str(&format!(
-                    "[MgtMac]::MouseEvent(0x0800,0,0,{v})\n"
-                ));
+                body.push_str(&format!("[MgtMac]::MouseEvent(0x0800,0,0,{v})\n"));
             }
             "key" => {
                 if let Some(vk) = e.vk {
@@ -359,7 +362,9 @@ fn run_script(path: &Path, extra: &[String]) -> Result<(bool, String, String), S
         &path.display().to_string(),
     ]);
     cmd.args(extra);
-    let out = cmd.output().map_err(|e| format!("启动 PowerShell 失败: {e}"))?;
+    let out = cmd
+        .output()
+        .map_err(|e| format!("启动 PowerShell 失败: {e}"))?;
     Ok((
         out.status.success(),
         String::from_utf8_lossy(&out.stdout).trim().to_string(),
@@ -468,8 +473,10 @@ impl ToolExecutor for AutoRecordTool {
                     .map(|s| s.as_str())
                     .filter(|s| matches!(*s, "all" | "mouse" | "keyboard"))
                     .unwrap_or("all");
-                let script_path = std::env::temp_dir()
-                    .join(format!("marguerite-rec-{}.ps1", uuid::Uuid::new_v4().simple()));
+                let script_path = std::env::temp_dir().join(format!(
+                    "marguerite-rec-{}.ps1",
+                    uuid::Uuid::new_v4().simple()
+                ));
                 let script = build_record_script(&out, &sentinel, duration, capture);
                 if let Err(e) = write_script(&script_path, &script) {
                     return Ok(ToolResult::Error {
@@ -564,7 +571,12 @@ impl ToolExecutor for AutoRecordTool {
                         if p.extension().and_then(|x| x.to_str()) == Some("jsonl") {
                             // 有 jsonl 说明至少录过一次；是否在录由"脚本进程还活着"判定，
                             // 跨进程精确判定成本高 → 这里只报文件现状（诚实：不猜）。
-                            running.push(p.file_stem().and_then(|s| s.to_str()).unwrap_or("").to_string());
+                            running.push(
+                                p.file_stem()
+                                    .and_then(|s| s.to_str())
+                                    .unwrap_or("")
+                                    .to_string(),
+                            );
                         }
                     }
                 }
@@ -628,10 +640,7 @@ impl ToolExecutor for AutoReplayTool {
     }
 
     async fn execute(&self, args: &HashMap<String, String>) -> Result<ToolResult> {
-        let action = args
-            .get("action")
-            .map(|s| s.as_str())
-            .unwrap_or("run");
+        let action = args.get("action").map(|s| s.as_str()).unwrap_or("run");
         if !matches!(action, "run" | "dry_run" | "show") {
             return Ok(ToolResult::Error {
                 message: format!("未知 action: {action}（支持 run/dry_run/show）"),
@@ -695,7 +704,9 @@ impl ToolExecutor for AutoReplayTool {
             .map(|v| v != "0" && !v.eq_ignore_ascii_case("false"))
             .unwrap_or(true);
         let focus = if focus_on {
-            events.iter().find_map(|e| e.w.clone().filter(|w| !w.is_empty()))
+            events
+                .iter()
+                .find_map(|e| e.w.clone().filter(|w| !w.is_empty()))
         } else {
             None
         };
@@ -779,7 +790,13 @@ mod tests {
 
     fn sample() -> Vec<MacroEvent> {
         vec![
-            MacroEvent { t: 0, k: "move".into(), x: Some(10), y: Some(20), ..Default::default() },
+            MacroEvent {
+                t: 0,
+                k: "move".into(),
+                x: Some(10),
+                y: Some(20),
+                ..Default::default()
+            },
             MacroEvent {
                 t: 500,
                 k: "click".into(),
@@ -790,9 +807,28 @@ mod tests {
                 w: Some("记事本".into()),
                 ..Default::default()
             },
-            MacroEvent { t: 900, k: "key".into(), vk: Some(65), down: Some(1), ..Default::default() },
-            MacroEvent { t: 950, k: "key".into(), vk: Some(65), down: Some(0), ..Default::default() },
-            MacroEvent { t: 1200, k: "scroll".into(), x: Some(5), y: Some(6), v: Some(-120), ..Default::default() },
+            MacroEvent {
+                t: 900,
+                k: "key".into(),
+                vk: Some(65),
+                down: Some(1),
+                ..Default::default()
+            },
+            MacroEvent {
+                t: 950,
+                k: "key".into(),
+                vk: Some(65),
+                down: Some(0),
+                ..Default::default()
+            },
+            MacroEvent {
+                t: 1200,
+                k: "scroll".into(),
+                x: Some(5),
+                y: Some(6),
+                v: Some(-120),
+                ..Default::default()
+            },
         ]
     }
 
@@ -864,6 +900,9 @@ mod tests {
         assert!(safe_name("../x").is_none());
         assert!(safe_name("a/b").is_none());
         assert!(safe_name("").is_none());
-        assert_eq!(safe_name("my-macro_1.v2"), Some("my-macro_1.v2".to_string()));
+        assert_eq!(
+            safe_name("my-macro_1.v2"),
+            Some("my-macro_1.v2".to_string())
+        );
     }
 }

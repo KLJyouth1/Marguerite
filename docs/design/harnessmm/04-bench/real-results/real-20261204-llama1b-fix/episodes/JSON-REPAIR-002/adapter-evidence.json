@@ -1,0 +1,25 @@
+{
+  "provider_kind": "live",
+  "session": "live-json-repair-002-1796358164098",
+  "provider_request_count": 1,
+  "model_output_consumed": false,
+  "tool_messages": [],
+  "usage_rows": [
+    {
+      "prompt_tokens": 5426,
+      "completion_tokens": 42,
+      "total_tokens": 5468
+    }
+  ],
+  "expected_fake_total_tokens": null,
+  "actual_total_tokens": 5468,
+  "ttft_ms": [
+    3274.038
+  ],
+  "client_ttft_ms": 3274.038,
+  "final_text": "<|start_header_id|>assistant<|end_header_id|>\n\n本地单步文件任务：先读取工作区 TASK_INSTRUCTION.txt 并完成，无法分解为多个步骤，因为只有一个任务在此期间执行。",
+  "judgment_reason": "工具执行成功，但模型产物未通过任务判定，归为 model_decision。",
+  "failure_category": "model_decision",
+  "source_run_id": null,
+  "baseline_metrics_eligible": false
+}

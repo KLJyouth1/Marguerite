@@ -1,0 +1,26 @@
+schema_version: 1
+module_path: backend_server/app_stock_research
+title: 股票研究（行情接入 / 回测 / 模拟盘）领域服务
+scope:
+    - server/app/stock_research/
+source_files: []
+depends_on: []
+related_to: []
+kk_module_id: e74f4545-726f-474d-8ee6-f75ed3d4be29
+kk_ordinal: 13
+kk_cards:
+    architecture_design:
+        id: 235b38b5-fddc-4de1-a8ec-53bf61604f35
+        title: 股票研究（行情接入 / 回测 / 模拟盘）领域服务
+    coding_conventions:
+        id: 3d7dbedb-443d-4308-bf33-f6af99ba3e32
+        title: 股票研究（行情接入 / 回测 / 模拟盘）领域服务
+    overview:
+        id: 88b67903-5052-49f0-a2bb-67a2943c2a58
+        title: 股票研究（行情接入 / 回测 / 模拟盘）领域服务
+    tech_stack:
+        id: 0061f57d-d8b5-474a-b767-6296ff20ef00
+        title: 股票研究（行情接入 / 回测 / 模拟盘）领域服务
+    unique_setup_and_commands:
+        id: b14e38a5-4329-41de-bd3a-6225acf51c5f
+        title: 股票研究（行情接入 / 回测 / 模拟盘）领域服务

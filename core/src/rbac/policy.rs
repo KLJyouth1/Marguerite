@@ -39,6 +39,10 @@ const READ_METHODS: &[&str] = &[
     "system.status",
     "doctor.status",
     "config.get",
+    // 证据与知识卡读取：仍受网关工作区/会话边界约束，不代表可跨项目读取。
+    "kb.evidence.get",
+    "kb.cards.list",
+    "kb.cards.lint",
 ];
 const DEVELOPER_METHODS: &[&str] = &[
     "dev.intent.classify",
@@ -52,6 +56,7 @@ const DEVELOPER_METHODS: &[&str] = &[
     "kb.delete",
     "kb.update",
     "kb.wiki.generate",
+    "kb.cards.compile",
 ];
 const DEVELOPER_PREFIXES: &[&str] = &["dev.", "ops.host.", "ops.log."];
 const ADMIN_METHODS: &[&str] = &[

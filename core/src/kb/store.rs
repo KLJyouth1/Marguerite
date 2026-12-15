@@ -9,15 +9,102 @@
 
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
+use std::sync::{Arc, Mutex};
 
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
+
+use super::knowledge_card::{supersede, KnowledgeCard};
 
 /// 索引文件格式版本。结构不兼容变更时递增，加载侧据此判断。
 pub const KB_INDEX_VERSION: u32 = 1;
 
 /// 持久化文件上限：32 MiB。超过则拒绝加载并给出明确错误（不静默吞掉半截索引）。
 pub const MAX_STORE_BYTES: u64 = 32 * 1024 * 1024;
+
+/// 证据定位类型。`legacy_chunk` 只用于没有解析锚点的旧索引，不能推断页码。
+#[derive(Debug, Clone, Copy, Default, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "snake_case")]
+pub enum EvidenceKind {
+    #[default]
+    LegacyChunk,
+    Paragraph,
+    PageBlock,
+    Timestamp,
+    TableCell,
+    ImageRegion,
+}
+
+/// 统一证据锚点。所有字段可选：没有的定位维度保持 `None`，禁止用 0 冒充。
+#[derive(Debug, Clone, Default, Serialize, Deserialize, PartialEq, Eq)]
+pub struct EvidenceAnchor {
+    pub kind: EvidenceKind,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub page: Option<u32>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub block: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub paragraph: Option<u32>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub table: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub cell: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub t_start_ms: Option<u64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub t_end_ms: Option<u64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub bbox: Option<[i32; 4]>,
+    /// 解析器/转录器版本；用于区分同一原文的不同派生定位。
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub extractor: Option<String>,
+}
+
+impl EvidenceAnchor {
+    /// 稳定、可展示的定位串；没有任何细粒度锚点时返回 None。
+    pub fn locator(&self) -> Option<String> {
+        let mut parts: Vec<String> = Vec::new();
+        if let Some(page) = self.page {
+            parts.push(format!("page={page}"));
+        }
+        if let Some(block) = self.block.as_deref().filter(|v| !v.is_empty()) {
+            parts.push(format!("block={block}"));
+        }
+        if let Some(paragraph) = self.paragraph {
+            parts.push(format!("paragraph={paragraph}"));
+        }
+        if let Some(table) = self.table.as_deref().filter(|v| !v.is_empty()) {
+            parts.push(format!("table={table}"));
+        }
+        if let Some(cell) = self.cell.as_deref().filter(|v| !v.is_empty()) {
+            parts.push(format!("cell={cell}"));
+        }
+        if let Some(start) = self.t_start_ms {
+            parts.push(format!("t_start_ms={start}"));
+        }
+        if let Some(end) = self.t_end_ms {
+            parts.push(format!("t_end_ms={end}"));
+        }
+        if parts.is_empty() {
+            None
+        } else {
+            Some(parts.join("&"))
+        }
+    }
+}
+
+/// 可独立回读的证据正文。
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct EvidenceRecord {
+    pub citation: String,
+    pub doc_id: String,
+    pub title: String,
+    pub chunk_index: usize,
+    pub text: String,
+    pub content_sha256: String,
+    pub source_path: Option<String>,
+    pub anchor: EvidenceAnchor,
+}
 
 /// 单条检索结果
 #[derive(Debug, Clone)]
@@ -29,14 +116,122 @@ pub struct RetrievalResult {
     pub citation: String,
     pub source_path: Option<String>,
     pub score: f64,
+    pub evidence: EvidenceAnchor,
 }
 
 #[derive(Debug, Clone)]
 struct Chunk {
     doc_id: String,
     title: String,
-    text: String,
     chunk_index: usize,
+    /// 本块所属文档在 `KnowledgeBase::documents` 里的下标。
+    ///
+    /// 正文只有一份：`documents[doc_pos].chunks[chunk_index]`。此前 `Chunk` 自带一份
+    /// `text` 拷贝，与 `KbDocument.chunks` 构成双份驻留（长稳审计 R6），语料越大浪费
+    /// 越多；改为下标后 `chunks` 退化为纯索引，进程内正文只留一份。
+    doc_pos: usize,
+    anchor: EvidenceAnchor,
+}
+
+/// BM25 倒排索引：把「全语料分词 + 文档频次统计」从每次查询提前到入库时算一次。
+///
+/// 为什么需要它：原实现每次 `retrieve` 都要对**整个语料**重新分词并统计 df / tf / lens，
+/// 复杂度 O(语料总词数) 且与查询无关（长稳审计 R5）。倒排索引把打分改成
+/// 「只遍历查询词项的倒排链」，得分与 [`bm25_score`] 逐位一致（同公式、同累加顺序、
+/// 同分按 chunk 下标升序）。
+#[derive(Debug, Clone, Default)]
+pub(crate) struct Bm25Index {
+    /// 词项 → 出现过该词项的 chunk 下标（升序）
+    postings: HashMap<String, Vec<usize>>,
+    /// 每个 chunk 的词项频次
+    tfs: Vec<HashMap<String, f64>>,
+    /// 每个 chunk 的词数
+    lens: Vec<f64>,
+    /// 语料规模
+    n: f64,
+    /// 平均文档长度
+    avgdl: f64,
+}
+
+impl Bm25Index {
+    /// 按 chunk 下标顺序从正文构建索引。
+    pub(crate) fn build<'a, I>(texts: I) -> Self
+    where
+        I: IntoIterator<Item = &'a str>,
+    {
+        let mut postings: HashMap<String, Vec<usize>> = HashMap::new();
+        let mut tfs: Vec<HashMap<String, f64>> = Vec::new();
+        let mut lens: Vec<f64> = Vec::new();
+        for (i, text) in texts.into_iter().enumerate() {
+            let toks = tokenize(text);
+            let mut tf: HashMap<String, f64> = HashMap::new();
+            for t in &toks {
+                *tf.entry(t.clone()).or_insert(0.0) += 1.0;
+            }
+            for t in tf.keys() {
+                postings.entry(t.clone()).or_default().push(i);
+            }
+            lens.push(toks.len() as f64);
+            tfs.push(tf);
+        }
+        let n = tfs.len() as f64;
+        let avgdl = if lens.is_empty() {
+            0.0
+        } else {
+            lens.iter().sum::<f64>() / n.max(1.0)
+        };
+        Self {
+            postings,
+            tfs,
+            lens,
+            n,
+            avgdl,
+        }
+    }
+
+    /// 与 [`bm25_score`] 同公式的倒排打分；返回降序的 `(chunk 下标, 分数)`，只含非零分。
+    pub(crate) fn score(&self, query: &str) -> Vec<(usize, f64)> {
+        const K1: f64 = 1.5;
+        const B: f64 = 0.75;
+        let q_tokens = tokenize(query);
+        if q_tokens.is_empty() || self.tfs.is_empty() {
+            return Vec::new();
+        }
+        let n = self.n;
+        let avgdl = if self.avgdl > 0.0 { self.avgdl } else { 1.0 };
+        // 外层遍历查询词项、内层遍历倒排链：对同一个 chunk 而言，累加顺序仍与
+        // `bm25_score` 的「按 q_tokens 顺序累加」完全一致，因此浮点结果逐位相同。
+        let mut acc: HashMap<usize, f64> = HashMap::new();
+        for qt in &q_tokens {
+            let Some(posting) = self.postings.get(qt) else {
+                continue;
+            };
+            let df_t = posting.len() as f64;
+            let idf = ((n - df_t + 0.5) / (df_t + 0.5) + 1.0).ln();
+            for &i in posting {
+                let Some(tf) = self.tfs.get(i) else {
+                    continue;
+                };
+                let f = tf.get(qt).copied().unwrap_or(0.0);
+                if f <= 0.0 {
+                    continue;
+                }
+                let dl = self.lens.get(i).copied().unwrap_or(0.0);
+                *acc.entry(i).or_insert(0.0) +=
+                    idf * (f * (K1 + 1.0)) / (f + K1 * (1.0 - B + B * (dl / avgdl)));
+            }
+        }
+        let mut scored: Vec<(usize, f64)> =
+            acc.into_iter().filter(|(_, score)| *score > 0.0).collect();
+        // `bm25_score` 对「按 chunk 下标升序构建」的列表做稳定排序，同分保留下标升序；
+        // 这里从 HashMap 聚合，必须显式补上这个次序，否则同分次序会随机漂移。
+        scored.sort_by(|a, b| {
+            b.1.partial_cmp(&a.1)
+                .unwrap_or(std::cmp::Ordering::Equal)
+                .then(a.0.cmp(&b.0))
+        });
+        scored
+    }
 }
 
 /// 持久化文档：一篇文档 = doc_id + 标题 + 分块 + 内容哈希（去重依据）。
@@ -104,9 +299,37 @@ struct KbIndex {
     /// 文件来源记录（旧索引缺字段时为空：视为「没有任何文件来源」，不是「校验通过」）。
     #[serde(default)]
     sources: Vec<KbSource>,
+    /// 键为 `kb://<doc_id>/chunk/<index>`；旧索引缺省为空，读取时降级 legacy_chunk。
+    #[serde(default)]
+    anchors: HashMap<String, EvidenceAnchor>,
+    /// L1 知识卡；与索引同文件原子写，旧版本缺省为空。
+    #[serde(default)]
+    cards: Vec<KnowledgeCard>,
 }
 
-/// 内容哈希：`sha256(title + "\n" + text)`，用于跨重启的去重判定。
+/// 单块正文哈希：证据回读时用来发现索引正文是否被改写。
+pub fn chunk_hash(text: &str) -> String {
+    let mut hasher = Sha256::new();
+    hasher.update(text.as_bytes());
+    format!("{:x}", hasher.finalize())
+}
+
+/// 统一 citation 构造，禁止检索与回读各拼一份导致口径漂移。
+pub fn chunk_citation(doc_id: &str, chunk_index: usize) -> String {
+    format!("kb://{doc_id}/chunk/{chunk_index}")
+}
+
+/// 解析 `kb://doc_N/chunk_M`；拒绝其它 scheme、空 doc 与额外路径。
+pub fn parse_citation(citation: &str) -> Option<(String, usize)> {
+    let rest = citation.strip_prefix("kb://")?;
+    let (doc_id, suffix) = rest.split_once("/chunk/")?;
+    if doc_id.is_empty() || doc_id.contains('/') {
+        return None;
+    }
+    let index = suffix.parse::<usize>().ok()?;
+    Some((doc_id.to_string(), index))
+}
+
 pub fn document_hash(title: &str, text: &str) -> String {
     let mut hasher = Sha256::new();
     hasher.update(title.as_bytes());
@@ -123,6 +346,15 @@ pub struct KnowledgeBase {
     documents: Vec<KbDocument>,
     stats: KbStats,
     sources: Vec<KbSource>,
+    anchors: HashMap<String, EvidenceAnchor>,
+    cards: Vec<KnowledgeCard>,
+    /// BM25 倒排索引缓存；任何会改变语料的写操作都必须把它整块换新。
+    ///
+    /// 用 `Arc<Mutex<Option<Arc<Bm25Index>>>>` 而不是 `OnceLock`：`KnowledgeBase` 派生
+    /// `Clone`，而 `OnceLock` 不可克隆。`clone()` 会共享同一个 `Arc`，但每个实例的写操作
+    /// 都是**整体替换**自己的 `Arc`（而不是清空共享内容），因此克隆体拿到的索引仍与它
+    /// 自己那份（克隆时冻结的）语料一致，不会串台。
+    bm25: Arc<Mutex<Option<Arc<Bm25Index>>>>,
 }
 
 /// 文件修改时间（自 UNIX_EPOCH 起的毫秒数，不可得时为 0）。
@@ -230,31 +462,175 @@ impl KnowledgeBase {
         Self::default()
     }
 
+    /// 某个分块的正文；唯一真相源是 `documents`，`chunks` 只存下标。
+    fn chunk_text(&self, chunk: &Chunk) -> &str {
+        self.documents
+            .get(chunk.doc_pos)
+            .and_then(|doc| doc.chunks.get(chunk.chunk_index))
+            .map(|text| text.as_str())
+            .unwrap_or("")
+    }
+
+    /// 由 `documents` 重建 `chunks` 索引（正文零拷贝，只记下标）。
+    ///
+    /// 只有会改变文档顺序的写操作（删除、整库恢复）才需要它；`insert_document` 走的是
+    /// 追加，既有条目的 `doc_pos` 天然保持有效。
+    fn rebuild_chunk_index(&mut self) {
+        let mut chunks: Vec<Chunk> = Vec::new();
+        for (doc_pos, doc) in self.documents.iter().enumerate() {
+            for chunk_index in 0..doc.chunks.len() {
+                let citation = chunk_citation(&doc.doc_id, chunk_index);
+                let anchor = self.anchors.get(&citation).cloned().unwrap_or_default();
+                chunks.push(Chunk {
+                    doc_id: doc.doc_id.clone(),
+                    title: doc.title.clone(),
+                    chunk_index,
+                    doc_pos,
+                    anchor,
+                });
+            }
+        }
+        self.chunks = chunks;
+    }
+
+    /// 让 BM25 倒排索引失效；下一次检索按当前语料重建。
+    fn invalidate_bm25(&mut self) {
+        self.bm25 = Arc::new(Mutex::new(None));
+    }
+
+    /// 取（或按需构建）BM25 倒排索引。
+    fn bm25_index(&self) -> Arc<Bm25Index> {
+        let mut guard = self.bm25.lock().unwrap_or_else(|e| e.into_inner());
+        if let Some(index) = guard.as_ref() {
+            return Arc::clone(index);
+        }
+        let built = Arc::new(Bm25Index::build(
+            self.chunks.iter().map(|chunk| self.chunk_text(chunk)),
+        ));
+        *guard = Some(Arc::clone(&built));
+        built
+    }
+
     /// 加入一篇文档（按标题区分来源），返回分配的 doc_id。
     pub fn add_document(&mut self, title: &str, text: &str) -> String {
         self.insert_document(title, text, &document_hash(title, text))
     }
 
-    /// 加入一篇文档并显式携带内容哈希（调用方已判重时复用同一哈希）。
-    pub fn insert_document(&mut self, title: &str, text: &str, hash: &str) -> String {
+    /// 加入一篇文档并显式携带调用方去重哈希。
+    ///
+    /// `hash` 仅用于兼容旧调用口径；文档自身的 `hash` 始终由当前标题与正文计算，
+    /// 防止测试/迁移传入占位值后，发布前的源文档变化检查被相同假哈希欺骗。
+    pub fn insert_document(&mut self, title: &str, text: &str, _hash: &str) -> String {
         let doc_id = format!("doc_{}", self.next_id);
         self.next_id += 1;
         let chunks = chunk_text(text, 400, 80);
+        let chunk_count = chunks.len();
+        let doc_pos = self.documents.len();
         self.documents.push(KbDocument {
             doc_id: doc_id.clone(),
             title: title.to_string(),
-            chunks: chunks.clone(),
-            hash: hash.to_string(),
+            chunks,
+            hash: document_hash(title, text),
         });
-        for (chunk_index, chunk) in chunks.into_iter().enumerate() {
+        for chunk_index in 0..chunk_count {
             self.chunks.push(Chunk {
                 doc_id: doc_id.clone(),
                 title: title.to_string(),
-                text: chunk,
                 chunk_index,
+                doc_pos,
+                anchor: EvidenceAnchor::default(),
             });
         }
+        self.invalidate_bm25();
         doc_id
+    }
+
+    /// 设置某个分块的解析锚点；doc/chunk 不存在时返回 false，不静默创建孤儿锚点。
+    pub fn set_chunk_anchor(
+        &mut self,
+        doc_id: &str,
+        chunk_index: usize,
+        anchor: EvidenceAnchor,
+    ) -> bool {
+        let Some(chunk) = self
+            .chunks
+            .iter_mut()
+            .find(|c| c.doc_id == doc_id && c.chunk_index == chunk_index)
+        else {
+            return false;
+        };
+        chunk.anchor = anchor.clone();
+        self.anchors
+            .insert(chunk_citation(doc_id, chunk_index), anchor);
+        true
+    }
+
+    /// 按 citation 独立回读证据。正文哈希由当前实际文本现算，不信任调用方传入值。
+    pub fn evidence(&self, citation: &str) -> Option<EvidenceRecord> {
+        let (doc_id, chunk_index) = parse_citation(citation)?;
+        self.evidence_for_chunk(&doc_id, chunk_index)
+    }
+
+    /// 已解析 doc/chunk 的证据读取；供网关校验 `citation#sha256=` 与文档哈希。
+    pub fn evidence_for_chunk(&self, doc_id: &str, chunk_index: usize) -> Option<EvidenceRecord> {
+        let chunk = self
+            .chunks
+            .iter()
+            .find(|c| c.doc_id == doc_id && c.chunk_index == chunk_index)?;
+        let text = self.chunk_text(chunk);
+        let source_path = self
+            .sources
+            .iter()
+            .find(|source| source.doc_id == doc_id)
+            .map(|source| source.path.clone());
+        Some(EvidenceRecord {
+            citation: chunk_citation(doc_id, chunk_index),
+            doc_id: doc_id.to_string(),
+            title: chunk.title.clone(),
+            chunk_index,
+            text: text.to_string(),
+            content_sha256: chunk_hash(text),
+            source_path,
+            anchor: chunk.anchor.clone(),
+        })
+    }
+
+    /// 原始文档的 `sha256(title + "\n" + text)`；不是单块正文哈希。
+    pub fn document_hash(&self, doc_id: &str) -> Option<String> {
+        self.documents
+            .iter()
+            .find(|doc| doc.doc_id == doc_id)
+            .map(|doc| doc.hash.clone())
+    }
+
+    /// 测试与迁移共用的反序列化入口；生产文件读取仍走有大小上限的 `load_from`。
+    #[cfg(test)]
+    pub(crate) fn load_from_str_for_test(raw: &str) -> Self {
+        let index: KbIndex = serde_json::from_str(raw).expect("test index JSON must parse");
+        Self::from_index(index)
+    }
+
+    fn from_index(index: KbIndex) -> Self {
+        let mut kb = KnowledgeBase {
+            chunks: Vec::new(),
+            next_id: index.next_id,
+            documents: index.documents,
+            stats: index.stats,
+            sources: index.sources,
+            anchors: index.anchors,
+            cards: index.cards,
+            bm25: Arc::new(Mutex::new(None)),
+        };
+        kb.rebuild_chunk_index();
+        let max_id = kb
+            .documents
+            .iter()
+            .filter_map(|d| d.doc_id.strip_prefix("doc_")?.parse::<usize>().ok())
+            .max();
+        if let Some(max_id) = max_id {
+            kb.next_id = kb.next_id.max(max_id + 1);
+        }
+        kb
     }
 
     /// 按内容哈希查找已存在文档的 doc_id（跨重启有效）。
@@ -359,9 +735,48 @@ impl KnowledgeBase {
         &mut self.stats
     }
 
+    pub fn cards(&self) -> &[KnowledgeCard] {
+        &self.cards
+    }
+
+    /// 发布编译结果：同 id 同内容幂等；同 scope 的旧活跃卡通过显式 supersede 取代。
+    /// 返回 `(card, created)`。不同来源的卡互不取代，避免把别人的资料摘要盖掉。
+    pub fn publish_card(
+        &mut self,
+        card: KnowledgeCard,
+        at_ms: u64,
+    ) -> Result<(KnowledgeCard, bool), String> {
+        if let Some(existing) = self.cards.iter().find(|old| old.id == card.id) {
+            if existing.claims == card.claims && existing.evidence == card.evidence {
+                return Ok((existing.clone(), false));
+            }
+            return Err("KB_CARD_ID_CONFLICT: 同 id 卡片内容不同，拒绝覆盖".into());
+        }
+        let previous = self
+            .cards
+            .iter()
+            .filter(|old| old.scope == card.scope && old.is_active())
+            .map(|old| old.id.clone())
+            .reduce(|_, latest| latest);
+        let published = if let Some(old_id) = previous {
+            supersede(&mut self.cards, &old_id, card, at_ms).map_err(|e| e.to_string())?
+        } else {
+            let mut card = card;
+            card.updated_at = at_ms;
+            card.supersedes = None;
+            card.superseded_by = None;
+            self.cards.push(card.clone());
+            card
+        };
+        Ok((published, true))
+    }
+
     /// 暴露所有分块文本（供完整性审计 / 图谱构建等下游消费）。
     pub fn chunk_texts(&self) -> Vec<String> {
-        self.chunks.iter().map(|c| c.text.clone()).collect()
+        self.chunks
+            .iter()
+            .map(|chunk| self.chunk_text(chunk).to_string())
+            .collect()
     }
 
     /// 列出所有已索引文档（按 doc_id 去重，返回 doc_id + title + chunk 数）
@@ -398,8 +813,15 @@ impl KnowledgeBase {
     pub fn delete_document(&mut self, doc_id: &str) -> bool {
         let before = self.documents.len();
         self.documents.retain(|d| d.doc_id != doc_id);
-        self.chunks.retain(|c| c.doc_id != doc_id);
+        // 删除会移动 `documents` 的下标，所有 `doc_pos` 失效，必须整体重建索引。
+        self.rebuild_chunk_index();
         self.sources.retain(|s| s.doc_id != doc_id);
+        self.anchors
+            .retain(|citation, _| parse_citation(citation).is_some_and(|(id, _)| id != doc_id));
+        // 派生卡不能在原文删除后继续作为「有证据」的知识存在；历史审计由 audit 记录保留。
+        self.cards
+            .retain(|card| card.scope != format!("source:{doc_id}"));
+        self.invalidate_bm25();
         self.documents.len() < before
     }
 
@@ -411,6 +833,8 @@ impl KnowledgeBase {
             documents: self.documents.clone(),
             stats: self.stats.clone(),
             sources: self.sources.clone(),
+            anchors: self.anchors.clone(),
+            cards: self.cards.clone(),
         };
         serde_json::to_string_pretty(&index).unwrap_or_else(|_| "{}".to_string())
     }
@@ -455,45 +879,19 @@ impl KnowledgeBase {
                 index.version, KB_INDEX_VERSION
             ));
         }
-        let mut kb = KnowledgeBase {
-            chunks: Vec::new(),
-            next_id: index.next_id,
-            documents: index.documents,
-            stats: index.stats,
-            sources: index.sources,
-        };
-        for doc in &kb.documents {
-            for (chunk_index, chunk) in doc.chunks.iter().enumerate() {
-                kb.chunks.push(Chunk {
-                    doc_id: doc.doc_id.clone(),
-                    title: doc.title.clone(),
-                    text: chunk.clone(),
-                    chunk_index,
-                });
-            }
-        }
-        // 旧索引可能缺 next_id：按已有 doc_id 推导，避免新文档覆盖旧 id。
-        let max_id = kb
-            .documents
-            .iter()
-            .filter_map(|d| d.doc_id.strip_prefix("doc_")?.parse::<usize>().ok())
-            .max();
-        if let Some(max_id) = max_id {
-            kb.next_id = kb.next_id.max(max_id + 1);
-        }
-        Ok(kb)
+        Ok(Self::from_index(index))
     }
 
     /// BM25 检索，返回 top_k 结果（按得分降序）
     pub fn retrieve(&self, query: &str, top_k: usize) -> Vec<RetrievalResult> {
-        let docs: Vec<&str> = self.chunks.iter().map(|c| c.text.as_str()).collect();
-        bm25_score(&docs, query)
+        self.bm25_index()
+            .score(query)
             .into_iter()
             .take(top_k)
             .map(|(i, s)| {
                 let c = &self.chunks[i];
                 RetrievalResult {
-                    citation: format!("kb://{}/chunk/{}", c.doc_id, c.chunk_index),
+                    citation: chunk_citation(&c.doc_id, c.chunk_index),
                     source_path: self
                         .sources
                         .iter()
@@ -501,9 +899,10 @@ impl KnowledgeBase {
                         .map(|source| source.path.clone()),
                     doc_id: c.doc_id.clone(),
                     title: c.title.clone(),
-                    chunk: c.text.clone(),
+                    chunk: self.chunk_text(c).to_string(),
                     chunk_index: c.chunk_index,
                     score: s,
+                    evidence: c.anchor.clone(),
                 }
             })
             .collect()
@@ -569,12 +968,32 @@ pub(crate) fn bm25_score(docs: &[&str], query: &str) -> Vec<(usize, f64)> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use serde_json::Value;
 
     fn temp_index(name: &str) -> PathBuf {
         std::env::temp_dir()
             .join(format!("mgt_kb_{}_{}", std::process::id(), name))
             .join("kb")
             .join("index.json")
+    }
+
+    #[test]
+    fn document_hash_ignores_placeholder_and_tracks_actual_content() {
+        let mut kb = KnowledgeBase::new();
+        let id = kb.insert_document("标题", "正文 A", "unused-insert-hash");
+        assert_eq!(
+            kb.document_hash(&id).as_deref(),
+            Some(document_hash("标题", "正文 A").as_str())
+        );
+        assert_ne!(kb.document_hash(&id).as_deref(), Some("unused-insert-hash"));
+
+        let mut other = KnowledgeBase::new();
+        let other_id = other.insert_document("标题", "正文 B", "unused-insert-hash");
+        assert_ne!(
+            kb.document_hash(&id),
+            other.document_hash(&other_id),
+            "相同占位 hash 不得让不同正文通过编译发布前的源文档复核"
+        );
     }
 
     #[test]
@@ -606,6 +1025,52 @@ mod tests {
     }
 
     #[test]
+    fn evidence_anchor_roundtrips_and_legacy_chunks_are_not_faked() {
+        let mut kb = KnowledgeBase::new();
+        let doc_id = kb.add_document(
+            "annual.pdf",
+            "第一页说明收入。\n\n第二页包含唯一的 zqxvanchor 证据。",
+        );
+        let anchor = EvidenceAnchor {
+            kind: EvidenceKind::PageBlock,
+            page: Some(2),
+            block: Some("p-0002".into()),
+            paragraph: Some(2),
+            ..EvidenceAnchor::default()
+        };
+        kb.set_chunk_anchor(&doc_id, 1, anchor.clone());
+        let hit = kb.retrieve("zqxvanchor", 3).remove(0);
+        assert_eq!(hit.citation, format!("kb://{doc_id}/chunk/1"));
+        assert_eq!(hit.evidence, anchor);
+        assert_eq!(
+            hit.evidence.locator(),
+            Some("page=2&block=p-0002&paragraph=2".into())
+        );
+
+        let evidence = kb
+            .evidence(&hit.citation)
+            .expect("citation must resolve to stored evidence");
+        assert_eq!(evidence.text, hit.chunk);
+        assert_eq!(evidence.content_sha256, chunk_hash(&hit.chunk));
+        assert_eq!(evidence.anchor, anchor);
+
+        let json = kb.to_index_json();
+        let restored = KnowledgeBase::load_from_str_for_test(&json);
+        let restored_hit = restored.retrieve("zqxvanchor", 3).remove(0);
+        assert_eq!(restored_hit.evidence, anchor);
+
+        // 旧索引没有 anchors：只能如实标 legacy_chunk，不能编造页码。
+        let mut legacy_json: Value = serde_json::from_str(&json).unwrap();
+        legacy_json.as_object_mut().unwrap().remove("anchors");
+        let legacy = KnowledgeBase::load_from_str_for_test(&legacy_json.to_string());
+        let legacy_hit = legacy.retrieve("zqxvanchor", 3).remove(0);
+        assert_eq!(legacy_hit.evidence.kind, EvidenceKind::LegacyChunk);
+        assert_eq!(legacy_hit.evidence.page, None);
+        assert_eq!(legacy_hit.evidence.locator(), None);
+        assert!(legacy.evidence(&legacy_hit.citation).is_some());
+    }
+
+    #[test]
     fn retrieval_exposes_stable_chunk_provenance() {
         let mut kb = KnowledgeBase::new();
         let doc_id = kb.add_document(
@@ -630,7 +1095,11 @@ mod tests {
         let long = "知".repeat(1_200);
         kb.add_document("cjk", &long);
         let chunks = &kb.documents()[0].chunks;
-        assert!(chunks.len() > 1, "无空格中文长段也必须切块: {}", chunks.len());
+        assert!(
+            chunks.len() > 1,
+            "无空格中文长段也必须切块: {}",
+            chunks.len()
+        );
         assert!(chunks.iter().all(|c| c.chars().count() <= 400));
     }
 
@@ -783,11 +1252,8 @@ mod tests {
 
     /// 增量索引测试用的临时源文件：目录名带用例内唯一前缀，避免并行用例互相清目录。
     fn temp_source(tag: &str, body: &str) -> PathBuf {
-        let dir = std::env::temp_dir().join(format!(
-            "mgt_kb_incremental_{}_{}",
-            std::process::id(),
-            tag
-        ));
+        let dir =
+            std::env::temp_dir().join(format!("mgt_kb_incremental_{}_{}", std::process::id(), tag));
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();
         let path = dir.join("doc.md");

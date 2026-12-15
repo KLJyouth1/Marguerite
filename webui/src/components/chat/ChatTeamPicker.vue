@@ -335,8 +335,8 @@ function toggle(key: string) {
 .orch-popover__head {
   display: flex;
   align-items: center;
-  gap: 6px;
-  padding: 8px 12px;
+  gap: var(--sp-2);
+  padding: var(--sp-2) var(--sp-3);
   border-bottom: 1px solid var(--border);
   color: var(--text-dim);
   font-size: var(--fs-xs);
@@ -344,7 +344,7 @@ function toggle(key: string) {
   letter-spacing: 0.02em;
 }
 .orch-popover__body {
-  padding: 10px 12px 12px;
+  padding: var(--sp-3) var(--sp-3) var(--sp-3);
   max-height: min(520px, calc(100dvh - 14rem));
   overflow-y: auto;
   overscroll-behavior: contain;
@@ -355,8 +355,8 @@ function toggle(key: string) {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 8px;
-  margin: 6px 0 4px;
+  gap: var(--sp-2);
+  margin: var(--sp-2) 0 var(--sp-1);
   color: var(--text-dim);
   font-size: var(--fs-xs);
   font-weight: 600;
@@ -369,7 +369,7 @@ function toggle(key: string) {
 .orch-option {
   display: flex;
   align-items: flex-start;
-  gap: 8px;
+  gap: var(--sp-2);
   width: 100%;
   padding: 7px 8px;
   border: 1px solid var(--border);
@@ -385,7 +385,7 @@ function toggle(key: string) {
     color var(--dur-fast) var(--ease-standard);
 }
 .orch-option + .orch-option {
-  margin-top: 6px;
+  margin-top: var(--sp-2);
 }
 .orch-option:hover,
 .orch-option:focus-visible {
@@ -442,10 +442,10 @@ function toggle(key: string) {
 .orch-team-item {
   display: flex;
   align-items: stretch;
-  gap: 4px;
+  gap: var(--sp-1);
 }
 .orch-team-item + .orch-team-item {
-  margin-top: 6px;
+  margin-top: var(--sp-2);
 }
 .orch-contract-details {
   display: inline-flex;
@@ -496,12 +496,12 @@ function toggle(key: string) {
   margin: 0;
 }
 .team-contract-detail h2 {
-  margin-top: 4px;
+  margin-top: var(--sp-1);
   color: var(--text);
   font-size: var(--fs-xl);
 }
 .team-contract-detail .team-contract-detail__mode {
-  margin-top: 4px;
+  margin-top: var(--sp-1);
   color: var(--accent);
   font-size: var(--fs-xs);
 }
@@ -537,33 +537,33 @@ function toggle(key: string) {
   padding-left: 1.25rem;
 }
 .team-contract-detail .team-contract-detail__hint {
-  margin-top: 4px;
+  margin-top: var(--sp-1);
   color: var(--text-dim);
   font-size: var(--fs-xs);
 }
 .orch-popover__hint {
-  margin: 10px 0 0;
-  padding-top: 8px;
+  margin: var(--sp-3) 0 0;
+  padding-top: var(--sp-2);
   border-top: 1px solid var(--border);
   color: var(--text-dim);
   font-size: var(--fs-xs);
   line-height: 1.5;
 }
 .orch-popover__hint--top {
-  margin: 0 0 4px;
+  margin: 0 0 var(--sp-1);
   padding: 0;
   border-top: 0;
 }
 .orch-popover__hint--limit {
-  margin: 0 0 6px;
-  padding: 6px 8px;
+  margin: 0 0 var(--sp-2);
+  padding: var(--sp-2) var(--sp-2);
   border: 1px solid color-mix(in srgb, var(--warn) 40%, var(--border));
   border-radius: var(--radius-sm);
   color: var(--warn);
 }
 .orch-popover__hint--error {
-  margin: 0 0 6px;
-  padding: 6px 8px;
+  margin: 0 0 var(--sp-2);
+  padding: var(--sp-2) var(--sp-2);
   border: 1px solid color-mix(in srgb, var(--danger) 40%, var(--border));
   border-radius: var(--radius-sm);
   color: var(--danger);
@@ -571,8 +571,8 @@ function toggle(key: string) {
 .orch-popover__foot {
   display: flex;
   justify-content: flex-end;
-  margin-top: 10px;
-  padding-top: 8px;
+  margin-top: var(--sp-3);
+  padding-top: var(--sp-2);
   border-top: 1px solid var(--border);
 }
 .orch-popover__foot-hint {
@@ -580,7 +580,7 @@ function toggle(key: string) {
   font-size: var(--fs-xs);
 }
 .orch-popover__clear {
-  padding: 4px 10px;
+  padding: var(--sp-1) var(--sp-3);
   border: 1px solid var(--border);
   border-radius: var(--radius-pill);
   background: transparent;

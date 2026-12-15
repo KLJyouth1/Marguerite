@@ -4,33 +4,49 @@
 //! - `graph`：实体-关系知识图谱（Exclusive 能力 `kb.graph`），支持按文档摘除节点。
 //! - `denoiser`：索引前去噪（rag_denoiser）。
 //! - `integrity`：索引后完整性审计（rag_integrity）+ **启动自检**（索引记录 vs 磁盘）。
+//! - `rebuild`：自检发现的漂移**消费掉**（给 `apply_changes` 接上生产调用点，带预算/断点/报告）。
 //!
 //! 三者构成「KB 2.0」质量闭环：去噪 → 索引 → 图谱增强 → 审计。
 
+pub mod compiler;
 pub mod denoiser;
+pub mod dual_track;
 pub mod fusion;
 pub mod gateway;
 pub mod graph;
 pub mod hybrid;
+pub mod ingest_budget;
 pub mod integrity;
 pub mod knowledge_card;
 pub mod project_graph;
+pub mod rebuild;
 pub mod store;
+pub mod timeline;
 pub mod wiki;
 
 pub use denoiser::{filter_documents, noise_reason, NoiseReport};
+pub use dual_track::{
+    decide_cloud, verify, Citation, CloudChoice, CloudDecision, SourcedClaim, Track, Verdict,
+    Violation,
+};
 pub use graph::{
     Edge, KnowledgeGraph, PatternTripleExtractor, RelationKind, Triple, TripleExtractor,
     TripleOrigin,
 };
 pub use hybrid::{HybridResult, HybridRetriever};
+pub use ingest_budget::{
+    plan_batches, run_batched, BudgetDecision, BudgetReason, IngestBudget, IngestCounters,
+    IngestReport,
+};
 pub use integrity::{
     audit, audit_sources, IntegrityReport, SourceAuditReport, SourceDrift, SourceVerdict,
 };
 pub use knowledge_card::{
-    lint_cards, render_markdown, supersede, KnowledgeCard, KnowledgeLayer, LintIssue, LintKind,
+    lint_cards, render_markdown, supersede, Contradiction, KnowledgeCard, KnowledgeLayer,
+    LintIssue, LintKind,
 };
 pub use store::{apply_changes, ApplyReport, KbSource, KnowledgeBase, RetrievalResult};
+pub use timeline::{format_iso8601, render_answer, Timeline, TimelineEvent, TimelineSource};
 pub use wiki::{generate as generate_repo_wiki, WikiReport, WIKI_TAG};
 
 #[cfg(test)]

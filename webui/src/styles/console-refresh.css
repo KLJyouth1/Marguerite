@@ -1,0 +1,313 @@
+/* ==========================================================================
+   Console refresh — 桌面控制台的排版与层级刷新层
+   --------------------------------------------------------------------------
+   约束（由 scripts/check-design-authority.py 机械判定，不得违反）：
+   1. 间距一律走 var(--sp-*)；字号一律走 var(--fs-*)（不得新增 px 字号层级）；
+   2. 动效时长只允许 --dur-fast / --dur-base / --dur-enter（≤400ms）；
+   3. 断点只允许复用既有四档：480 / 640 / 768 / 1100；
+   4. 不使用 !important；颜色只引用既有语义令牌，不新增品牌色。
+   本层只做「加法」：新增一套可复用版式原语 + 侧栏/顶栏的密度与层级微调，
+   不改任何既有结构属性（定位、宽高、层叠上下文），因此不破坏 18 套主题。
+   ========================================================================== */
+
+/* ---------- 侧栏：更清晰的分组层级与当前项指示 ---------------------------- */
+
+.sidebar-group {
+  margin-block: var(--sp-2);
+}
+
+/* 分组标题读作「标本签」：等宽大写 + 细字距，与条目层级拉开。 */
+.sidebar-group__header {
+  padding-inline: var(--sp-3);
+  margin-block-end: var(--sp-1);
+}
+
+.sidebar-group__title {
+  font-size: var(--fs-xs);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--text-dim);
+}
+
+.sidebar-group__items {
+  gap: var(--sp-1);
+}
+
+.sidebar-fn-item,
+.sidebar-new-session {
+  border-radius: var(--radius-control);
+  transition: background-color var(--dur-fast) var(--ease-standard, ease),
+    color var(--dur-fast) var(--ease-standard, ease);
+}
+
+.sidebar-fn-item[aria-current="page"],
+.sidebar-fn-item.is-active {
+  background: var(--bg-hover);
+  box-shadow: inset 2px 0 0 var(--accent);
+}
+
+/* ---------- 顶栏：与内容区同一套呼吸节奏 -------------------------------- */
+
+.topbar {
+  gap: var(--sp-2);
+}
+
+/* ---------- 视图页头：编号 + 标题 + 导语 + 动作 -------------------------- */
+
+.view-head {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-2);
+  padding-block: var(--sp-4);
+  border-block-end: 1px solid var(--border);
+  margin-block-end: var(--sp-4);
+}
+
+.view-head__kicker {
+  font-size: var(--fs-xs);
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--text-dim);
+}
+
+.view-head__title {
+  font-size: var(--fs-xl);
+  line-height: 1.2;
+  letter-spacing: -0.01em;
+  margin: 0;
+  text-wrap: balance;
+}
+
+.view-head__take {
+  font-size: var(--fs-md);
+  line-height: 1.6;
+  color: var(--text-muted);
+  max-inline-size: 68ch;
+  margin: 0;
+  text-wrap: pretty;
+}
+
+.view-head__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-2);
+  margin-block-start: var(--sp-2);
+}
+
+/* ---------- 章节：编号 + 标题 + 内容 ------------------------------------ */
+
+.view-section {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-3);
+  padding-block: var(--sp-4);
+}
+
+.view-section + .view-section {
+  border-block-start: 1px solid var(--border);
+}
+
+.view-section__head {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-1);
+}
+
+.view-section__no {
+  font-size: var(--fs-xs);
+  letter-spacing: 0.14em;
+  color: var(--accent);
+}
+
+.view-section__title {
+  font-size: var(--fs-lg);
+  margin: 0;
+}
+
+.view-section__take {
+  font-size: var(--fs-sm);
+  line-height: 1.6;
+  color: var(--text-muted);
+  margin: 0;
+  max-inline-size: 68ch;
+}
+
+/* ---------- 卡片与栅格 --------------------------------------------------- */
+
+.surface-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  gap: var(--sp-4);
+}
+
+.surface-card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-2);
+  padding: var(--sp-4);
+  background: var(--bg-surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-card);
+  transition: border-color var(--dur-fast) var(--ease-standard, ease);
+}
+
+.surface-card:hover {
+  border-color: var(--border-strong);
+}
+
+.surface-card__tag {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-2);
+  font-size: var(--fs-xs);
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--text-dim);
+}
+
+.surface-card__title {
+  font-size: var(--fs-md);
+  margin: 0;
+}
+
+.surface-card__body {
+  font-size: var(--fs-sm);
+  line-height: 1.6;
+  color: var(--text-muted);
+  margin: 0;
+}
+
+.surface-card__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-2);
+  margin-block-start: auto;
+  padding-block-start: var(--sp-2);
+}
+
+/* ---------- 数据表 ------------------------------------------------------- */
+
+.data-table-wrap {
+  overflow-x: auto;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-card);
+}
+
+.data-table {
+  inline-size: 100%;
+  border-collapse: collapse;
+  font-size: var(--fs-table);
+}
+
+.data-table th,
+.data-table td {
+  padding: var(--sp-2) var(--sp-3);
+  text-align: start;
+  border-block-end: 1px solid var(--border);
+  vertical-align: top;
+}
+
+.data-table thead th {
+  font-size: var(--fs-xs);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--text-dim);
+  font-weight: 600;
+}
+
+.data-table tbody tr:last-child td {
+  border-block-end: 0;
+}
+
+/* ---------- 空状态与提示 ------------------------------------------------- */
+
+.empty-state {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--sp-2);
+  padding: var(--sp-6) var(--sp-4);
+  border: 1px dashed var(--border);
+  border-radius: var(--radius-card);
+  color: var(--text-dim);
+  text-align: center;
+}
+
+.empty-state__title {
+  font-size: var(--fs-md);
+  color: var(--text);
+  margin: 0;
+}
+
+.callout {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-1);
+  padding: var(--sp-3);
+  border: 1px solid var(--border);
+  border-inline-start: 3px solid var(--accent);
+  border-radius: var(--radius-control);
+  background: var(--bg-surface-2);
+}
+
+.callout__title {
+  font-size: var(--fs-sm);
+  font-weight: 600;
+  margin: 0;
+}
+
+.callout__body {
+  font-size: var(--fs-sm);
+  line-height: 1.6;
+  color: var(--text-muted);
+  margin: 0;
+}
+
+/* ---------- 徽章 --------------------------------------------------------- */
+
+.badge {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-1);
+  padding: 2px var(--sp-2);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-pill);
+  font-size: var(--fs-xs);
+  color: var(--text-dim);
+  white-space: nowrap;
+}
+
+/* ---------- 焦点环统一 --------------------------------------------------- */
+
+:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+  border-radius: var(--radius-control);
+}
+
+/* ---------- 减动效 ------------------------------------------------------- */
+
+@media (prefers-reduced-motion: reduce) {
+  .sidebar-fn-item,
+  .sidebar-new-session,
+  .surface-card {
+    transition: none;
+  }
+}
+
+/* ---------- 窄屏：页头动作与栅格收敛 ------------------------------------ */
+
+@media (max-width: 768px) {
+  .view-head {
+    padding-block: var(--sp-3);
+  }
+
+  .view-head__title {
+    font-size: var(--fs-lg);
+  }
+
+  .surface-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

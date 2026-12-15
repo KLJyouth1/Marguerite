@@ -55,15 +55,13 @@ pub const MEMORY_HEADER: &str = "## 相关记忆（只读召回，仅供参考�
 const MEMORY_CHAR_BUDGET: usize = 1_200;
 
 /// 助理简报的固定标题（可观测锚点：请求体里出现它 = 这一路真的注入了）。
-pub const ASSISTANT_HEADER: &str =
-    "## 助理简报（用户稳定偏好、跨项目事实与待关注事项，仅供参考）";
+pub const ASSISTANT_HEADER: &str = "## 助理简报（用户稳定偏好、跨项目事实与待关注事项，仅供参考）";
 
 /// 助理简报的**硬上限**：三段（pinned / preferences / facts）加起来不得超过它。
 const ASSISTANT_CHAR_BUDGET: usize = 800;
 
 /// 因预算省略条目时的提示行（省略必须说出来，不静默吞掉）。
-const ASSISTANT_TRUNCATED_NOTE: &str =
-    "（其余条目因预算被省略，可在设置 → 助理中查看）";
+const ASSISTANT_TRUNCATED_NOTE: &str = "（其余条目因预算被省略，可在设置 → 助理中查看）";
 
 /// 权限契约段的字符上限。
 ///
@@ -225,9 +223,10 @@ pub fn resolve_effort(session: Option<&str>, overrides: &RoleOverrides) -> Optio
 /// * `experience` → [`crate::memory::experience::ExperienceLedger::search`]
 /// * `behavior` → [`crate::memory::behavior::recent_session_events`]
 ///
-/// `sensory`（当前会话历史）与 `short_term` / `long_term` / `recall` 三路仍然只在
-/// 主对话回合注入：它们的读取点在 `gateway::chat` 的私有函数里，跨模块复用需要
-/// 先给那层开一个新契约（不在本次改动权限内），因此这里**不**假装已经覆盖。
+/// `sensory`（当前会话历史）与 `recall` 两路仍然只在主对话回合注入：它们的读取点在
+/// `gateway::chat` 的私有函数里，跨模块复用需要先给那层开一个新契约（不在本次改动权限内），
+/// 因此这里**不**假装已经覆盖。`short_term` / `long_term` 已改为对沉淀库的只读查询（2026-12-11），
+/// 与主对话读同一份库，但失败只当「没命中」，不影响其他层。
 pub fn memory_block(query: &str, session: Option<&str>, layers: &ResolvedLayers) -> Option<String> {
     let query = query.trim();
     if query.is_empty() {
@@ -245,6 +244,39 @@ pub fn memory_block(query: &str, session: Option<&str>, layers: &ResolvedLayers)
         if let Some(recalled) = crate::memory::inject::recall_cited(query) {
             for (line, citation) in recalled.lines.into_iter().zip(recalled.citations) {
                 lines.push(("tiered", line, Some(citation)));
+            }
+        }
+    }
+
+    // 第三/四路：短期 FTS 与长期语义——读同一份沉淀库，用只读查询，不搬主对话的私有装配。
+    // 失败一律当作「没命中」：IO/解析错误不写进对话上下文，也不阻断其他层。
+    if layers.short_term {
+        let db = crate::persistence::config::Config::data_dir().join("marguerite_short_term.db");
+        let mut st = crate::memory::short_term::ShortTermMemory::new(&db);
+        if st.init().is_ok() {
+            if let Ok(items) = st.search(query, 3) {
+                for s in items {
+                    lines.push((
+                        "short_term",
+                        format!("[短期] {}", crate::memory::inject::note_of(&s.summary)),
+                        None,
+                    ));
+                }
+            }
+        }
+    }
+    if layers.long_term {
+        let db = crate::persistence::config::Config::data_dir().join("marguerite_ltm_gw.db");
+        let mut lt = crate::memory::long_term::LongTermMemory::new(&db);
+        if lt.init().is_ok() {
+            if let Ok(items) = lt.search(query, 3) {
+                for m in items {
+                    lines.push((
+                        "long_term",
+                        format!("[长期] {}", crate::memory::inject::note_of(&m.content)),
+                        None,
+                    ));
+                }
             }
         }
     }
@@ -478,8 +510,7 @@ pub fn continuity_block(session: Option<&str>) -> Option<String> {
 /// 返回 `None` = 没有任何稳定记忆（不注入空段落，避免污染提示词）。
 pub fn assistant_block(_session: Option<&str>) -> Option<String> {
     let scope = crate::assistant::scope::load_state().scope();
-    let brief =
-        crate::assistant::brief::build_brief(&scope, "", Some(ASSISTANT_CHAR_BUDGET));
+    let brief = crate::assistant::brief::build_brief(&scope, "", Some(ASSISTANT_CHAR_BUDGET));
     render_assistant_brief(&brief)
 }
 
@@ -553,12 +584,14 @@ fn current_sandbox_policy(mode: crate::mode::ModeKind) -> SandboxPolicy {
         crate::mode::ModeKind::Agent => SandboxPolicy::default(),
         crate::mode::ModeKind::Ensemble
         | crate::mode::ModeKind::Bloom
-        | crate::mode::ModeKind::OmniTranscend => crate::mode::ModeManager::new()
-            .spec(mode)
-            .bloom
-            .clone()
-            .unwrap_or_default()
-            .sandbox,
+        | crate::mode::ModeKind::OmniTranscend => {
+            crate::mode::ModeManager::new()
+                .spec(mode)
+                .bloom
+                .clone()
+                .unwrap_or_default()
+                .sandbox
+        }
     }
 }
 
@@ -588,7 +621,8 @@ fn policy_writable_roots(policy: &SandboxPolicy) -> Vec<PathBuf> {
 }
 
 fn same_path(a: &std::path::Path, b: &std::path::Path) -> bool {
-    a.to_string_lossy().eq_ignore_ascii_case(&b.to_string_lossy())
+    a.to_string_lossy()
+        .eq_ignore_ascii_case(&b.to_string_lossy())
 }
 
 /// 纯渲染：不读全局、不碰磁盘，便于用例直接覆盖空规则 / 多根 / 超预算 / 模式禁用。
@@ -1015,7 +1049,8 @@ mod tests {
         }
         let mut layers = all_off();
         layers.tiered = true;
-        let block = memory_block("验证角色上下文注入预算", Some("s-budget"), &layers).expect("应命中");
+        let block =
+            memory_block("验证角色上下文注入预算", Some("s-budget"), &layers).expect("应命中");
         assert!(
             block.chars().count() <= MEMORY_CHAR_BUDGET,
             "记忆块 {} 字符超过预算 {MEMORY_CHAR_BUDGET}",
@@ -1146,10 +1181,7 @@ mod tests {
             "省略条目必须明说：{block}"
         );
         assert!(block.contains("第0条"), "高分事实优先保留：{block}");
-        assert!(
-            !block.contains("第39条"),
-            "尾部低分事实必须先被砍：{block}"
-        );
+        assert!(!block.contains("第39条"), "尾部低分事实必须先被砍：{block}");
     }
 
     fn rule(tool: &str, level: ApprovalLevel) -> ApprovalRule {
@@ -1214,10 +1246,7 @@ mod tests {
     #[test]
     fn permissions_prohibitions_present_in_all_tiers() {
         for (name, rules) in [
-            (
-                "ask-only",
-                vec![rule("write_file", ApprovalLevel::Ask)],
-            ),
+            ("ask-only", vec![rule("write_file", ApprovalLevel::Ask)]),
             ("with-deny", vec![rule("exec", ApprovalLevel::Deny)]),
         ] {
             let block =
@@ -1263,10 +1292,7 @@ mod tests {
     /// 多根全部出现在权限段里（不能只报主根）。
     #[test]
     fn permissions_lists_all_writable_roots() {
-        let roots = vec![
-            PathBuf::from("D:\\proj-a"),
-            PathBuf::from("D:\\proj-b"),
-        ];
+        let roots = vec![PathBuf::from("D:\\proj-a"), PathBuf::from("D:\\proj-b")];
         let block = render_permissions(
             &[rule("write_file", ApprovalLevel::Ask)],
             &SandboxPolicy::default(),
@@ -1323,7 +1349,10 @@ mod tests {
                 "Plan 禁用候选缺少「{needle}」：{denied:?}"
             );
         }
-        assert!(plan.contains("重试都不会放行"), "禁用段缺少重试提示：{plan}");
+        assert!(
+            plan.contains("重试都不会放行"),
+            "禁用段缺少重试提示：{plan}"
+        );
         // `computer_use` 刻意**不**出现在这一段：它是动作级混合工具，
         // `screenshot`/`perceive`/`locate`/`window_list` 是只读的（Plan 模式下仍要能
         // 看屏幕取证），改界面的动作由 `permission_matrix::decide_tool` 按 action 判
@@ -1408,7 +1437,10 @@ mod tests {
             block.contains(PERMISSIONS_TRUNCATED_NOTE),
             "省略条目必须明说：{block}"
         );
-        assert!(block.contains("D:\\very-long-root-name-00"), "保留头部根：{block}");
+        assert!(
+            block.contains("D:\\very-long-root-name-00"),
+            "保留头部根：{block}"
+        );
     }
 
     /// `none()` / `effort_only()` 不新增权限段，旧调用方输出形状不变。
@@ -1418,11 +1450,9 @@ mod tests {
         assert!(none.permissions.is_none());
         assert!(none.memory.is_none() && none.continuity.is_none() && none.assistant.is_none());
         assert!(RoleContext::effort_only(None).permissions.is_none());
-        assert!(
-            RoleContext::effort_only(Some(ThinkingEffort::Off))
-                .permissions
-                .is_none()
-        );
+        assert!(RoleContext::effort_only(Some(ThinkingEffort::Off))
+            .permissions
+            .is_none());
     }
 
     /// `build_with_layers()` 会把当前权限段装配进来，且不超过预算。
@@ -1447,9 +1477,7 @@ mod tests {
         crate::memory::inject::reset_for_test();
         for i in 0..2 {
             crate::memory::inject::remember(
-                &format!(
-                    "第{i}条引用协议测试记忆：发布快照前先激活授权，并检查磁盘空间是否充足"
-                ),
+                &format!("第{i}条引用协议测试记忆：发布快照前先激活授权，并检查磁盘空间是否充足"),
                 "role-citations",
             );
         }
@@ -1482,7 +1510,9 @@ mod tests {
             parsed.len()
         );
         assert!(
-            parsed.iter().all(|c| !c.id.is_empty() && !c.note.is_empty()),
+            parsed
+                .iter()
+                .all(|c| !c.id.is_empty() && !c.note.is_empty()),
             "每条引用都必须带 id 与 note：{parsed:?}"
         );
     }

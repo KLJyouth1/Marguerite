@@ -14,6 +14,7 @@ const OverviewHubView = () => import('@/views/OverviewHubView.vue')
 const LogsView = () => import('@/views/LogsView.vue')
 const SkillsChannelsHubView = () => import('@/views/SkillsChannelsHubView.vue')
 const ComputerUseView = () => import('@/views/ComputerUseView.vue')
+const VmConsoleView = () => import('@/views/VmConsoleView.vue')
 const FleetView = () => import('@/views/FleetView.vue')
 const EvolveView = () => import('@/views/EvolveView.vue')
 const PluginsView = () => import('@/views/PluginsView.vue')
@@ -53,6 +54,7 @@ const MiniappView = () => import('@/views/MiniappView.vue')
 const TeamBoardView = () => import('@/views/TeamBoardView.vue')
 const PetView = () => import('@/views/MallowPetView.vue')
 const DeviceTwinStage = () => import('@/components/device-twin/DeviceTwinStage.vue')
+const DeckView = () => import('@/views/DeckView.vue')
 
 export function defaultRootRedirect(): string {
   if (detectPlatformId() === 'desktop') return '/chat'
@@ -116,6 +118,12 @@ export const sharedRoutes: RouteRecordRaw[] = [
   { path: '/overview',  name: 'overview',  component: OverviewHubView, meta: { title: 'Status', titleKey: 'nav.status', icon: 'home', platforms: ['web', 'desktop'], keepAlive: true, viewKey: 'overview-hub' } },
   { path: '/usage',     name: 'usage',     component: OverviewHubView, meta: { title: 'Usage', group: 'Work', icon: 'usage', nav: 'primary', navOrder: 60, navLabelKey: 'nav.viewUsage', platforms: ['web', 'desktop'], keepAlive: true, viewKey: 'overview-hub' } },
   { path: '/logs',      name: 'logs',      component: LogsView, meta: { title: 'Logs', group: 'Observe', icon: 'logs', platforms: ['web', 'desktop'], keepAlive: true } },
+  // ── 指挥台（聚合读数面 + 窗口编排）──
+  // 一屏回答「这套系统现在怎么样」：网关 / 事件总线 / 任务悬浮球 / 运行活性 /
+  // harness / 用量 / 多屏窗口。数据源全是既有 RPC，本路由不新增契约。
+  // 归 Observe 组但不占主 rail（primaryRail 守卫钉死 3 条）；入口在设置分区与
+  // 折叠分组，并可经 window.open 单独开成一块屏。
+  { path: '/deck',      name: 'deck',      component: DeckView, meta: { title: 'Deck', titleKey: 'deck.title', group: 'Observe', icon: 'window', navOrder: 81, navLabelKey: 'deck.navLabel', platforms: ['web', 'desktop'] } },
   // Approvals retired as a front-end destination: the pending queue resolves
   // inline in the chat transcript (ApprovalCard) and via the topbar interrupt
   // pill. The old deep link redirects to Sessions so bookmarks and the pill
@@ -141,6 +149,13 @@ export const sharedRoutes: RouteRecordRaw[] = [
   // ── 电脑操控（三层架构：屏幕感知/键鼠控制/GUI定位）──
   // 这是 agent 的能力与模式执行逻辑（computer_use 工具链），归入 Operate 执行工具分组。
   { path: '/computer-use', name: 'computer-use', component: ComputerUseView, meta: { title: 'Computer Use', group: 'Operate', icon: 'cursor', platforms: ['web', 'desktop'] } },
+  // ── 本地虚拟机控制台（电脑操控的执行环境，与用户系统隔离）──
+  // 2026-12-02 叙事收口：电脑操控从「7×24 云电脑」改为「桌面端自带本地 VM」。
+  // 网关当前未提供 vm.* RPC，页面如实显示「等待网关」并禁用操作（见 stores/vm.ts
+  // 与 src/types/rpc.ts 的 vm.* 契约草案）；同组落在 /computer-use 之后、
+  // /browser-cockpit（88）之前。与 /computer-use 一样不占主 rail：它是执行工具
+  // 深链，由「设置 → 工作区 → 执行工具」目的地卡承载入口（primaryRail 守卫）。
+  { path: '/vm-console', name: 'vm-console', component: VmConsoleView, meta: { title: 'VM Console', titleKey: 'vm.view.title', group: 'Operate', icon: 'monitor', navOrder: 87.5, navLabelKey: 'vm.view.title', platforms: ['web', 'desktop'] } },
   // ── 模型舰队（多角色路由）──
   // 舰队是 agent 的编排/模型路由执行形态（multi_strategy），归入 Operate 执行工具分组。
   { path: '/fleet', name: 'fleet', component: FleetView, meta: { title: 'Fleet', group: 'Operate', icon: 'agents', platforms: ['web', 'desktop'] } },

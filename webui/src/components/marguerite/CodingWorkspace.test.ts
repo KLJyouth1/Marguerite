@@ -127,6 +127,7 @@ describe('CodingWorkspace', () => {
     // The reason is stated in the title, through the locale files.
     expect(run.attributes('title')).toBeTruthy()
     expect(test.attributes('title')).toBeTruthy()
+    expect(wrapper.find('[data-testid="build-status"]').text()).toMatch(/unavailable|not connected|不会运行|未接线/)
     await run.trigger('click')
     await test.trigger('click')
     await nextTick()
@@ -167,5 +168,34 @@ describe('CodingWorkspace', () => {
     })
     expect(wrapper.find('[data-testid="file-tree"]').text()).toContain('MainActivity.kt')
     expect((wrapper.find('[data-testid="editor"]').element as HTMLTextAreaElement).value).toContain('// android entry')
+  })
+
+  it('renders parsed cases from pasted real output through TestResultsTable', async () => {
+    const wrapper = mount(CodingWorkspace, {
+      props: { projects, targets },
+      global: { plugins: [i18n] },
+    })
+
+    await wrapper.find('[data-testid="test-output-input"]').setValue('✓ parses a real pasted case (1ms)')
+    await wrapper.find('[data-testid="test-parse-pasted"]').trigger('click')
+
+    const table = wrapper.find('[data-testid="test-results-table"]')
+    expect(table.exists()).toBe(true)
+    expect(table.text()).toContain('parses a real pasted case')
+    expect(table.find('.test-results__row--passed').exists()).toBe(true)
+  })
+
+  it('labels built-in projects as samples but does not label host projects that way', () => {
+    const sampleWrapper = mount(CodingWorkspace, {
+      props: { targets },
+      global: { plugins: [i18n] },
+    })
+    expect(sampleWrapper.find('[data-testid="sample-projects-notice"]').exists()).toBe(true)
+
+    const hostWrapper = mount(CodingWorkspace, {
+      props: { projects, targets },
+      global: { plugins: [i18n] },
+    })
+    expect(hostWrapper.find('[data-testid="sample-projects-notice"]').exists()).toBe(false)
   })
 })

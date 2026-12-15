@@ -79,7 +79,11 @@ impl ImageTransport for HttpImageTransport {
             .timeout(std::time::Duration::from_secs(120))
             .build()
             .map_err(|e| format!("构造 HTTP 客户端失败: {e}"))?;
-        let resp = client.get(url).send().await.map_err(|e| format!("下载失败: {e}"))?;
+        let resp = client
+            .get(url)
+            .send()
+            .await
+            .map_err(|e| format!("下载失败: {e}"))?;
         if !resp.status().is_success() {
             return Err(format!("下载返回 {}", resp.status().as_u16()));
         }
@@ -127,10 +131,7 @@ fn first_image(v: &Value) -> Result<(Option<String>, Option<String>), String> {
         .get("b64_json")
         .and_then(Value::as_str)
         .map(str::to_string);
-    let url = item
-        .get("url")
-        .and_then(Value::as_str)
-        .map(str::to_string);
+    let url = item.get("url").and_then(Value::as_str).map(str::to_string);
     if b64.is_none() && url.is_none() {
         return Err(format!(
             "上游响应既无 b64_json 也无 url：{}",
@@ -162,7 +163,14 @@ fn build_body(ep: &MediaEndpoint, prompt: &str, extra: &HashMap<String, String>)
         merge(&mut body, p);
     }
     // 工具显式参数：只接受白名单键，避免模型往请求体里塞任意字段。
-    for key in ["size", "n", "quality", "style", "response_format", "negative_prompt"] {
+    for key in [
+        "size",
+        "n",
+        "quality",
+        "style",
+        "response_format",
+        "negative_prompt",
+    ] {
         if let Some(v) = extra.get(key).map(|s| s.trim()).filter(|s| !s.is_empty()) {
             body[key] = if key == "n" {
                 v.parse::<u32>().map(Value::from).unwrap_or(json!(1))
@@ -275,7 +283,11 @@ impl ToolExecutor for ImageGenerateTool {
                 }
             }
         } else {
-            match self.transport.download(url.as_deref().unwrap_or_default()).await {
+            match self
+                .transport
+                .download(url.as_deref().unwrap_or_default())
+                .await
+            {
                 Ok(b) => b,
                 Err(e) => {
                     // 下载失败也要如实回传 URL，让用户至少能手动取图。
@@ -376,7 +388,10 @@ mod tests {
             err
         );
         assert!(server.hits() > 0);
-        assert!(err.contains("418") && err.contains("outbound-proof"), "{err}");
+        assert!(
+            err.contains("418") && err.contains("outbound-proof"),
+            "{err}"
+        );
 
         server.set_response(
             200,
@@ -457,7 +472,10 @@ mod tests {
         let v = json!({"data":[{"b64_json":"AAA"}]});
         assert_eq!(first_image(&v).unwrap().0.as_deref(), Some("AAA"));
         let v = json!({"data":[{"url":"https://x/a.png"}]});
-        assert_eq!(first_image(&v).unwrap().1.as_deref(), Some("https://x/a.png"));
+        assert_eq!(
+            first_image(&v).unwrap().1.as_deref(),
+            Some("https://x/a.png")
+        );
         assert!(first_image(&json!({"data":[]})).is_err());
         assert!(first_image(&json!({})).is_err());
     }

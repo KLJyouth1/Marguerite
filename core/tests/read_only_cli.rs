@@ -105,6 +105,44 @@ fn top_level_and_subcommand_help_never_write_preflight_files() {
 }
 
 #[test]
+fn session_help_validates_actions_before_printing_generic_help() {
+    for action in ["export", "import", "bogus"] {
+        let cli = IsolatedCli::new("unknown-session-help");
+        let args = ["session", action, "--help"];
+        let output = cli.run(&args);
+        assert_eq!(
+            output.status.code(),
+            Some(2),
+            "未知 session 动作即使带 --help 也必须是用法错误\nstdout={}\nstderr={}",
+            String::from_utf8_lossy(&output.stdout),
+            String::from_utf8_lossy(&output.stderr)
+        );
+        assert!(
+            String::from_utf8_lossy(&output.stderr).contains("未知 session 动作"),
+            "必须明确指出未知动作: {}",
+            String::from_utf8_lossy(&output.stderr)
+        );
+        assert!(
+            cli.files().is_empty(),
+            "help 早退路径的用法错误不得触发预检写链: {:?}",
+            cli.files()
+        );
+    }
+
+    for action in ["list", "show", "delete"] {
+        let cli = IsolatedCli::new("legal-session-help");
+        let args = ["session", action, "--help"];
+        let output = cli.run(&args);
+        assert_success(&args, &output);
+        assert!(
+            String::from_utf8_lossy(&output.stdout).contains("Marguerite session"),
+            "合法动作仍须显示 session 帮助"
+        );
+        assert!(cli.files().is_empty(), "帮助不得写预检文件");
+    }
+}
+
+#[test]
 fn malformed_options_exit_with_usage_before_preflight_writes() {
     let cases: &[(&[&str], i32)] = &[
         (&["-p"], 2),

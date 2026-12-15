@@ -1,0 +1,1120 @@
+/* ============================================================================
+   Marguerite · KB Wiki / 证据卷宗
+   只作用于 kb-wiki.html。颜色与字阶继承 styles.css 的品牌 token。
+   ========================================================================== */
+
+.kb-wiki-page {
+  --kw-line: var(--border);
+  --kw-line-strong: var(--border-2);
+  --kw-panel: color-mix(in srgb, var(--surface) 82%, var(--bg));
+  --kw-panel-deep: color-mix(in srgb, var(--bg-2) 88%, var(--bg));
+  --kw-blue-soft: var(--accent-soft);
+  --kw-radius: var(--r-lg);
+  --kw-pad: clamp(1.25rem, 3vw, 2rem);
+}
+
+.kb-wiki-page code {
+  overflow-wrap: anywhere;
+}
+
+.kw-hero {
+  position: relative;
+  isolation: isolate;
+  overflow: clip;
+  padding: clamp(3.6rem, 7vw, 7rem) 0 clamp(3.5rem, 6vw, 6rem);
+  border-bottom: 1px solid var(--kw-line);
+}
+
+.kw-hero::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -2;
+  background:
+    linear-gradient(var(--accent-faint) 1px, transparent 1px),
+    linear-gradient(90deg, var(--accent-faint) 1px, transparent 1px);
+  background-size: 72px 72px;
+  mask-image: linear-gradient(to bottom, var(--text), transparent 82%);
+  opacity: .42;
+}
+
+.kw-hero::after {
+  content: "";
+  position: absolute;
+  width: min(58rem, 90vw);
+  height: min(38rem, 70vh);
+  right: -22rem;
+  top: -18rem;
+  z-index: -1;
+  border-radius: 50%;
+  background: radial-gradient(circle, var(--accent-soft), transparent 68%);
+  pointer-events: none;
+}
+
+.kw-hero__grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.05fr) minmax(22rem, .95fr);
+  gap: clamp(2.5rem, 6vw, 6rem);
+  align-items: center;
+}
+
+.kw-kicker,
+.kw-section-no,
+.kw-step-k {
+  font-family: var(--font-mono);
+  font-size: .72rem;
+  line-height: 1.5;
+  letter-spacing: .08em;
+  color: var(--accent);
+}
+
+.kw-kicker {
+  display: flex;
+  align-items: center;
+  gap: .7rem;
+  margin-bottom: 1.4rem;
+}
+
+.kw-kicker__mark {
+  width: 7px;
+  height: 7px;
+  flex: none;
+  background: var(--strike);
+  border-radius: 1px;
+}
+
+.kw-hero h1 {
+  max-width: 11ch;
+  font-size: clamp(2.75rem, 5.3vw, 5.15rem);
+  line-height: 1.06;
+  letter-spacing: -.045em;
+  text-wrap: balance;
+}
+
+.kw-hero h1 span {
+  color: var(--accent);
+}
+
+.kw-hero__lede {
+  max-width: 39rem;
+  margin-top: 1.6rem;
+  color: var(--text-2);
+  font-size: clamp(1rem, .94rem + .3vw, 1.16rem);
+  line-height: 1.85;
+}
+
+.kw-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: .8rem;
+  margin-top: 2rem;
+}
+
+.kw-hero__note {
+  max-width: 40rem;
+  margin-top: 1.15rem;
+  color: var(--text-3);
+  font-size: .78rem;
+  line-height: 1.75;
+}
+
+.kw-hero__note code {
+  font-size: .76rem;
+}
+
+/* 证据回执：像一份带网格编号的档案，而不是通用代码卡。 */
+.kw-dossier {
+  position: relative;
+  min-width: 0;
+  margin: 0;
+  border: 1px solid var(--kw-line-strong);
+  border-radius: 4px var(--kw-radius) var(--kw-radius) 4px;
+  background: var(--kw-panel-deep);
+  box-shadow: var(--shadow);
+}
+
+.kw-dossier::before {
+  content: "";
+  position: absolute;
+  left: -1px;
+  top: 2.5rem;
+  bottom: 2.5rem;
+  width: 3px;
+  background: var(--accent);
+}
+
+.kw-dossier__bar,
+.kw-code-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: .85rem 1.1rem;
+  border-bottom: 1px solid var(--kw-line);
+  color: var(--text-3);
+  font-family: var(--font-mono);
+  font-size: .65rem;
+  letter-spacing: .055em;
+}
+
+.kw-status {
+  display: inline-flex;
+  align-items: center;
+  width: fit-content;
+  padding: .25rem .5rem;
+  border: 1px solid var(--kw-line-strong);
+  border-radius: 3px;
+  font-family: var(--font-mono);
+  font-size: .64rem;
+  line-height: 1.4;
+  letter-spacing: .035em;
+  white-space: nowrap;
+}
+
+.kw-status--blue {
+  color: var(--accent);
+  border-color: color-mix(in srgb, var(--accent) 34%, transparent);
+  background: var(--accent-faint);
+}
+
+.kw-status--warn {
+  color: var(--strike);
+  border-color: color-mix(in srgb, var(--strike) 38%, transparent);
+  background: var(--strike-soft);
+  white-space: normal;
+}
+
+.kw-dossier__body {
+  padding: clamp(1.2rem, 2.5vw, 1.8rem);
+}
+
+.kw-dossier__query {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 1rem;
+  margin-bottom: 1.3rem;
+  color: var(--text-3);
+  font-family: var(--font-mono);
+  font-size: .68rem;
+}
+
+.kw-dossier__query code {
+  background: transparent;
+  color: var(--text-2);
+  padding: 0;
+}
+
+.kw-citation {
+  display: grid;
+  gap: .45rem;
+  padding: .9rem 1rem;
+  border: 1px solid color-mix(in srgb, var(--accent) 26%, transparent);
+  background: var(--accent-faint);
+  border-radius: var(--r-sm);
+}
+
+.kw-field {
+  color: var(--text-3);
+  font-family: var(--font-mono);
+  font-size: .64rem;
+}
+
+.kw-citation code {
+  padding: 0;
+  background: transparent;
+  color: var(--accent);
+  font-size: clamp(.78rem, 1.4vw, .92rem);
+}
+
+.kw-evidence-text {
+  margin: 1.35rem 0;
+  padding-left: 1rem;
+  border-left: 1px solid var(--kw-line-strong);
+  color: var(--text);
+  font-size: .96rem;
+  line-height: 1.85;
+}
+
+.kw-meta-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: .85rem 1rem;
+}
+
+.kw-meta-grid div {
+  min-width: 0;
+}
+
+.kw-meta-grid dt {
+  margin-bottom: .2rem;
+  color: var(--text-3);
+  font-family: var(--font-mono);
+  font-size: .64rem;
+}
+
+.kw-meta-grid dd {
+  margin: 0;
+  color: var(--text-2);
+  font-family: var(--font-mono);
+  font-size: .75rem;
+  overflow-wrap: anywhere;
+}
+
+.kw-dossier__foot {
+  margin-top: 1.35rem;
+  padding-top: 1rem;
+  border-top: 1px dashed var(--kw-line-strong);
+  color: var(--text-3);
+  font-size: .76rem;
+  line-height: 1.75;
+}
+
+.kw-dossier__foot code {
+  font-size: .72rem;
+}
+
+.kw-dossier figcaption {
+  padding: .75rem 1.1rem;
+  border-top: 1px solid var(--kw-line);
+  color: var(--text-3);
+  font-size: .7rem;
+}
+
+/* 章节骨架 */
+.kw-section {
+  position: relative;
+  padding: clamp(4rem, 7vw, 6.8rem) 0;
+  border-top: 1px solid var(--kw-line);
+}
+
+.kw-section--alt {
+  background: var(--bg-2);
+}
+
+.kw-section-head {
+  display: grid;
+  grid-template-columns: 10rem minmax(0, 1fr);
+  gap: clamp(1.2rem, 4vw, 4rem);
+  margin-bottom: clamp(2rem, 4vw, 3.3rem);
+}
+
+.kw-section-no {
+  padding-top: .55rem;
+  color: var(--text-3);
+}
+
+.kw-section-head h2,
+.kw-cta h2 {
+  max-width: 20ch;
+  font-size: clamp(1.85rem, 1.35rem + 2.2vw, 3rem);
+  line-height: 1.16;
+  letter-spacing: -.03em;
+  text-wrap: balance;
+}
+
+.kw-section-head p:not(.kw-section-no) {
+  max-width: 68ch;
+  margin-top: 1rem;
+  color: var(--text-2);
+  font-size: .98rem;
+  line-height: 1.85;
+}
+
+.kw-section-head code {
+  font-size: .84em;
+}
+
+.kw-boundary {
+  margin-top: 1.4rem;
+  padding-left: .9rem;
+  border-left: 2px solid var(--accent-2);
+  color: var(--text-3);
+  font-size: .83rem;
+  line-height: 1.8;
+}
+
+.kw-boundary strong {
+  color: var(--text-2);
+}
+
+/* 对比表：桌面是三栏，窄屏转为逐行标签。 */
+.kw-table-wrap {
+  max-width: 100%;
+  min-width: 0;
+}
+
+.kw-compare {
+  width: 100%;
+  border-collapse: collapse;
+  table-layout: fixed;
+  border-top: 1px solid var(--kw-line-strong);
+  font-size: .9rem;
+}
+
+.kw-compare th,
+.kw-compare td {
+  padding: 1.25rem 1.35rem;
+  border-bottom: 1px solid var(--kw-line);
+  text-align: left;
+  vertical-align: top;
+  line-height: 1.8;
+}
+
+.kw-compare thead th {
+  color: var(--text-3);
+  font-family: var(--font-mono);
+  font-size: .7rem;
+  font-weight: 500;
+  letter-spacing: .04em;
+}
+
+.kw-compare thead th:first-child {
+  width: 15%;
+}
+
+.kw-compare thead th:nth-child(2) {
+  width: 38%;
+}
+
+.kw-compare tbody th {
+  color: var(--text);
+  font-size: .88rem;
+  font-weight: 650;
+}
+
+.kw-compare td {
+  color: var(--text-2);
+}
+
+.kw-compare td:last-child {
+  background: var(--accent-faint);
+}
+
+.kw-compare code {
+  font-size: .8em;
+}
+
+/* 四步流水线 */
+.kw-steps {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 1px;
+  padding: 1px;
+  background: var(--kw-line);
+  border: 1px solid var(--kw-line);
+  border-radius: var(--kw-radius);
+  overflow: hidden;
+}
+
+.kw-steps li {
+  position: relative;
+  min-width: 0;
+  padding: var(--kw-pad);
+  background: var(--bg);
+}
+
+.kw-step-no {
+  display: block;
+  margin-bottom: 2.2rem;
+  color: var(--text-3);
+  font-size: 1.8rem;
+  letter-spacing: -.04em;
+}
+
+.kw-step-k {
+  margin-bottom: .55rem;
+  font-size: .64rem;
+}
+
+.kw-steps h3,
+.kw-source-card h3 {
+  margin-bottom: .8rem;
+  font-size: 1.12rem;
+  letter-spacing: -.015em;
+}
+
+.kw-steps p:last-child {
+  color: var(--text-2);
+  font-size: .86rem;
+  line-height: 1.8;
+}
+
+.kw-steps code {
+  font-size: .8em;
+}
+
+.kw-planned {
+  display: grid;
+  grid-template-columns: 13rem minmax(0, 1fr);
+  gap: 1.5rem;
+  margin-top: 1.4rem;
+  padding: 1.4rem 1.6rem;
+  border: 1px dashed color-mix(in srgb, var(--strike) 40%, transparent);
+  border-radius: var(--r);
+  background: var(--strike-soft);
+}
+
+.kw-planned__label {
+  color: var(--strike);
+  font-family: var(--font-mono);
+  font-size: .68rem;
+  letter-spacing: .05em;
+}
+
+.kw-planned h3 {
+  margin-bottom: .45rem;
+  font-size: 1rem;
+}
+
+.kw-planned p {
+  color: var(--text-2);
+  font-size: .86rem;
+  line-height: 1.8;
+}
+
+/* 证据链选项卡 */
+.kw-trace {
+  border: 1px solid var(--kw-line-strong);
+  border-radius: var(--kw-radius);
+  background: var(--kw-panel-deep);
+  overflow: hidden;
+}
+
+.kw-tabs {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  border-bottom: 1px solid var(--kw-line);
+}
+
+.kw-tabs button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: .65rem;
+  min-height: 54px;
+  padding: .8rem 1rem;
+  border: 0;
+  border-right: 1px solid var(--kw-line);
+  background: transparent;
+  color: var(--text-3);
+  font-family: inherit;
+  font-size: .86rem;
+  cursor: pointer;
+}
+
+.kw-tabs button:last-child {
+  border-right: 0;
+}
+
+.kw-tabs button span {
+  font-family: var(--font-mono);
+  font-size: .65rem;
+  color: var(--text-3);
+}
+
+.kw-tabs button[aria-selected="true"] {
+  color: var(--text);
+  background: var(--accent-faint);
+  box-shadow: inset 0 -2px 0 var(--accent);
+}
+
+.kw-tabs button[aria-selected="true"] span {
+  color: var(--accent);
+}
+
+.kw-code-panel[hidden] {
+  display: none;
+}
+
+/* 无 JS 时没有选项卡交互：直接展开全部三段证据。 */
+html:not(.js) .kw-tabs {
+  display: none;
+}
+
+html:not(.js) .kw-code-panel[hidden] {
+  display: block;
+  border-top: 1px solid var(--kw-line);
+}
+
+.kw-code-head {
+  padding: .75rem 1.25rem;
+}
+
+.kw-file-tag {
+  color: var(--accent);
+}
+
+.kw-copy {
+  min-height: 32px;
+  padding: .3rem .65rem;
+  border: 1px solid var(--kw-line-strong);
+  border-radius: var(--r-sm);
+  background: var(--surface-2);
+  color: var(--text-2);
+  font-family: var(--font-sans);
+  font-size: .72rem;
+  cursor: pointer;
+}
+
+.kw-copy:hover {
+  color: var(--accent);
+  border-color: var(--accent);
+}
+
+.kw-code-panel pre {
+  margin: 0;
+  padding: clamp(1.2rem, 3vw, 2rem);
+  overflow: auto;
+  color: var(--text);
+  font-family: var(--font-mono);
+  font-size: clamp(.74rem, .7rem + .25vw, .86rem);
+  line-height: 1.85;
+  tab-size: 2;
+}
+
+.kw-code-panel code {
+  padding: 0;
+  background: transparent;
+  color: inherit;
+  font-size: inherit;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.kw-code-panel > p {
+  margin: 0;
+  padding: 0 clamp(1.2rem, 3vw, 2rem) 1.25rem;
+  color: var(--text-3);
+  font-size: .8rem;
+  line-height: 1.8;
+}
+
+.kw-code-panel > p + p {
+  padding-top: 0;
+}
+
+.kw-copy-status:empty {
+  display: none;
+}
+
+.kw-copy-status[data-state="error"] {
+  color: var(--strike);
+}
+
+.kw-anchors {
+  margin-top: 1.2rem;
+  border: 1px solid var(--kw-line);
+  border-radius: var(--r);
+  background: var(--bg);
+}
+
+.kw-anchors summary {
+  padding: 1rem 1.2rem;
+  color: var(--text-2);
+  font-size: .88rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.kw-anchors[open] summary {
+  color: var(--text);
+  border-bottom: 1px solid var(--kw-line);
+}
+
+.kw-anchor-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1.25rem 2rem;
+  padding: 1.4rem 1.2rem 0;
+}
+
+.kw-anchor-grid code {
+  font-size: .76rem;
+}
+
+.kw-anchor-grid p {
+  margin-top: .45rem;
+  color: var(--text-3);
+  font-size: .82rem;
+  line-height: 1.75;
+}
+
+.kw-anchors .kw-boundary {
+  margin: 1.2rem;
+}
+
+/* 云端同意与部署 */
+.kw-consent-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1.2rem;
+}
+
+.kw-consent-card {
+  min-width: 0;
+  padding: var(--kw-pad);
+  border: 1px solid var(--kw-line);
+  border-radius: var(--kw-radius);
+  background: var(--bg);
+}
+
+.kw-consent-card--cloud {
+  border-color: color-mix(in srgb, var(--strike) 30%, var(--kw-line));
+  background: linear-gradient(160deg, var(--strike-soft), var(--bg) 46%);
+}
+
+.kw-consent-card h3 {
+  margin-bottom: 1rem;
+  font-size: 1.3rem;
+}
+
+.kw-consent-card p:not(.kw-step-k) {
+  color: var(--text-2);
+  font-size: .9rem;
+  line-height: 1.85;
+}
+
+.kw-consent-card code {
+  font-size: .82em;
+}
+
+.kw-consent-card__foot {
+  margin-top: 1.1rem;
+  padding-top: 1rem;
+  border-top: 1px solid var(--kw-line);
+  color: var(--text-3) !important;
+  font-size: .8rem !important;
+}
+
+.kw-deploy {
+  margin-top: 1.4rem;
+  padding: var(--kw-pad);
+  border: 1px solid var(--kw-line);
+  border-radius: var(--kw-radius);
+}
+
+.kw-deploy h3 {
+  margin-bottom: 1.2rem;
+  font-size: 1.05rem;
+}
+
+.kw-deploy ul {
+  display: grid;
+  gap: 1rem;
+}
+
+.kw-deploy li {
+  display: grid;
+  grid-template-columns: 2rem minmax(0, 1fr);
+  gap: .8rem;
+}
+
+.kw-deploy li > span {
+  padding-top: .15rem;
+  color: var(--text-3);
+  font-family: var(--font-mono);
+  font-size: .7rem;
+}
+
+.kw-deploy li p {
+  color: var(--text-2);
+  font-size: .87rem;
+  line-height: 1.8;
+}
+
+.kw-deploy strong {
+  color: var(--text);
+}
+
+/* 移动来源 */
+.kw-source-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 1.2rem;
+}
+
+.kw-source-grid article {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  padding: var(--kw-pad);
+  border: 1px solid var(--kw-line);
+  border-radius: var(--kw-radius);
+  background: var(--bg);
+}
+
+.kw-source-icon {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  margin-bottom: 1.5rem;
+  border: 1px solid var(--kw-line);
+  border-radius: var(--r-sm);
+  background: var(--accent-faint);
+  color: var(--accent);
+}
+
+.kw-source-icon svg {
+  width: 22px;
+  height: 22px;
+}
+
+.kw-source-grid h3 {
+  margin-bottom: .75rem;
+  font-size: 1.12rem;
+}
+
+.kw-source-grid p:not(.kw-step-k) {
+  flex: 1;
+  color: var(--text-2);
+  font-size: .86rem;
+  line-height: 1.8;
+}
+
+.kw-tag {
+  width: fit-content;
+  margin-top: 1.4rem;
+  padding-top: 1rem;
+  border-top: 1px solid var(--kw-line);
+  color: var(--text-3);
+  font-family: var(--font-mono);
+  font-size: .68rem;
+}
+
+.kw-tag--warn {
+  color: var(--strike);
+}
+
+/* 合成夹具 */
+.kw-fixture-grid {
+  display: grid;
+  grid-template-columns: minmax(16rem, .8fr) minmax(0, 1.2fr);
+  gap: 1.4rem;
+  align-items: stretch;
+}
+
+.kw-fixture-note {
+  padding: var(--kw-pad);
+  border: 1px solid color-mix(in srgb, var(--strike) 30%, var(--kw-line));
+  border-radius: var(--kw-radius);
+  background: var(--strike-soft);
+}
+
+.kw-fixture-note h3 {
+  margin: 1.2rem 0 .8rem;
+  font-size: 1.2rem;
+}
+
+.kw-fixture-note p:last-child {
+  color: var(--text-2);
+  font-size: .87rem;
+  line-height: 1.85;
+}
+
+.kw-fixture-table {
+  width: 100%;
+  border-collapse: collapse;
+  table-layout: fixed;
+  border-top: 1px solid var(--kw-line-strong);
+  font-size: .84rem;
+}
+
+.kw-fixture-table th,
+.kw-fixture-table td {
+  padding: 1rem .8rem;
+  border-bottom: 1px solid var(--kw-line);
+  text-align: left;
+}
+
+.kw-fixture-table th {
+  color: var(--text-3);
+  font-family: var(--font-mono);
+  font-size: .66rem;
+  font-weight: 500;
+}
+
+.kw-fixture-table td {
+  color: var(--text-2);
+}
+
+.kw-fixture-table td:first-child {
+  color: var(--text-3);
+  font-family: var(--font-mono);
+}
+
+/* 底部 CTA */
+.kw-cta {
+  position: relative;
+  overflow: hidden;
+  padding: clamp(4rem, 7vw, 6.5rem) 0;
+  border-top: 1px solid var(--kw-line);
+  background: radial-gradient(65% 120% at 20% 0%, var(--accent-soft), transparent 65%), var(--bg);
+}
+
+.kw-cta__inner {
+  max-width: 62rem;
+}
+
+.kw-cta h2 {
+  max-width: 16ch;
+}
+
+.kw-cta > .wrap > p:not(.kw-kicker) {
+  max-width: 65ch;
+  margin-top: 1.2rem;
+  color: var(--text-2);
+  font-size: .98rem;
+  line-height: 1.85;
+}
+
+.kw-text-link {
+  display: inline-flex;
+  min-height: 44px;
+  align-items: center;
+  padding: .5rem .35rem;
+  color: var(--accent);
+  font-size: .9rem;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+
+.kw-foot-note {
+  color: var(--text-3);
+  font-size: .8rem;
+  line-height: 1.8;
+}
+
+.kw-foot-note code {
+  font-size: .76rem;
+}
+
+/* 平板 */
+@media (max-width: 1100px) {
+  .kw-hero__grid {
+    grid-template-columns: minmax(0, 1fr) minmax(20rem, .9fr);
+    gap: 2.5rem;
+  }
+
+  .kw-steps {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .kw-source-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .kw-source-grid article {
+    display: grid;
+    grid-template-columns: 3rem minmax(0, 1fr);
+    column-gap: 1rem;
+  }
+
+  .kw-source-icon {
+    grid-row: 1 / 4;
+    margin-bottom: 0;
+  }
+
+  .kw-source-grid .kw-step-k,
+  .kw-source-grid h3,
+  .kw-source-grid p:not(.kw-step-k) {
+    grid-column: 2;
+  }
+
+  .kw-source-grid .kw-tag {
+    grid-column: 2;
+  }
+}
+
+@media (max-width: 900px) {
+  .kw-hero__grid,
+  .kw-fixture-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .kw-hero h1 {
+    max-width: 12ch;
+  }
+
+  .kw-dossier {
+    max-width: 42rem;
+  }
+
+  .kw-section-head {
+    grid-template-columns: 7rem minmax(0, 1fr);
+    gap: 1rem;
+  }
+
+  .kw-consent-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* 手机：390px 及更窄均不产生页面横向滚动。 */
+@media (max-width: 680px) {
+  .kw-hero {
+    padding-top: 3rem;
+  }
+
+  .kw-hero h1 {
+    font-size: clamp(2.55rem, 11.6vw, 3.35rem);
+    letter-spacing: -.05em;
+  }
+
+  .kw-hero__lede {
+    font-size: .96rem;
+  }
+
+  .kw-actions {
+    align-items: stretch;
+  }
+
+  .kw-actions .btn {
+    flex: 1 1 100%;
+    justify-content: center;
+  }
+
+  .kw-actions .kw-text-link {
+    justify-content: center;
+  }
+
+  .kw-section-head {
+    grid-template-columns: minmax(0, 1fr);
+    gap: .8rem;
+  }
+
+  .kw-section-no {
+    padding-top: 0;
+  }
+
+  .kw-section-head h2,
+  .kw-cta h2 {
+    font-size: clamp(1.75rem, 7.6vw, 2.25rem);
+  }
+
+  .kw-compare,
+  .kw-compare tbody,
+  .kw-compare tr,
+  .kw-compare th,
+  .kw-compare td {
+    display: block;
+    width: 100%;
+  }
+
+  .kw-compare thead {
+    display: none;
+  }
+
+  .kw-compare tr {
+    padding: 1.15rem 0;
+    border-bottom: 1px solid var(--kw-line-strong);
+  }
+
+  .kw-compare th,
+  .kw-compare td {
+    padding: .55rem 0;
+    border: 0;
+    background: transparent;
+  }
+
+  .kw-compare tbody th {
+    padding-top: 0;
+    font-size: 1rem;
+  }
+
+  .kw-compare td::before {
+    display: block;
+    margin-bottom: .25rem;
+    color: var(--text-3);
+    font-family: var(--font-mono);
+    font-size: .64rem;
+    letter-spacing: .04em;
+  }
+
+  .kw-compare td:nth-child(2)::before {
+    content: "常见 RAG 用法";
+  }
+
+  .kw-compare td:nth-child(3)::before {
+    content: "当前 KB";
+    color: var(--accent);
+  }
+
+  .kw-compare td:last-child {
+    padding-inline: .85rem;
+    border-left: 2px solid var(--accent);
+  }
+
+  .kw-steps {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .kw-step-no {
+    margin-bottom: 1.1rem;
+    font-size: 1.35rem;
+  }
+
+  .kw-planned {
+    grid-template-columns: minmax(0, 1fr);
+    gap: .7rem;
+  }
+
+  .kw-tabs button {
+    flex-direction: column;
+    gap: .25rem;
+    min-height: 62px;
+    padding: .65rem .35rem;
+    font-size: .76rem;
+  }
+
+  .kw-code-head {
+    align-items: flex-start;
+    flex-direction: column;
+    gap: .55rem;
+  }
+
+  .kw-copy {
+    min-height: 40px;
+  }
+
+  .kw-anchor-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .kw-deploy li {
+    grid-template-columns: minmax(0, 1fr);
+    gap: .25rem;
+  }
+
+  .kw-source-grid article {
+    display: flex;
+  }
+
+  .kw-source-icon {
+    margin-bottom: 1.2rem;
+  }
+
+  .kw-fixture-table th,
+  .kw-fixture-table td {
+    padding: .85rem .45rem;
+    font-size: .76rem;
+  }
+
+  .kw-dossier__bar {
+    align-items: flex-start;
+    flex-direction: column;
+    gap: .5rem;
+  }
+
+  .kw-meta-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .kw-hero::after {
+    display: none;
+  }
+}

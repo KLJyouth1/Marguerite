@@ -27,9 +27,8 @@ fn persist_api_key_patch(provider: &str, base_url: &str, value: &str) -> Result<
             .ok_or_else(|| "API Key 写入 .env 失败，配置未保存".to_string());
     }
 
-    let active = Config::active_profile_identity().filter(|(_, active_provider, _, _)| {
-        active_provider.eq_ignore_ascii_case(provider.trim())
-    });
+    let active = Config::active_profile_identity()
+        .filter(|(_, active_provider, _, _)| active_provider.eq_ignore_ascii_case(provider.trim()));
     let (slot, existed, removed) = if let Some((id, _, _, _)) = active {
         let slot = Config::env_slot_name(&id);
         let existed = Config::read_env_vars()
@@ -138,10 +137,7 @@ fn patch_value_matches(kind: PatchKind, value: &Value) -> bool {
 /// 否则会把已生效的键误报为忽略（宁缺勿滥：只列确定没认的）。
 const RECOGNIZED_PATCHES: &[(&str, PatchKind)] = &[
     ("naming.enabled", PatchKind::Bool),
-    (
-        "privacy.disable_network_observability",
-        PatchKind::Bool,
-    ),
+    ("privacy.disable_network_observability", PatchKind::Bool),
     ("memory.auto_capture_enabled", PatchKind::Bool),
     ("memory.dream.enabled", PatchKind::Bool),
     ("memory.dream.auto_schedule", PatchKind::Bool),
@@ -152,19 +148,13 @@ const RECOGNIZED_PATCHES: &[(&str, PatchKind)] = &[
     ("context.compaction.threshold_ratio", PatchKind::Float),
     ("context.compaction.headroom_tokens", PatchKind::UInt),
     ("context.compaction.retain_ratio", PatchKind::Float),
-    (
-        "context.compaction.output_reserve_tokens",
-        PatchKind::UInt,
-    ),
+    ("context.compaction.output_reserve_tokens", PatchKind::UInt),
     ("context.handoff.enabled", PatchKind::Bool),
     ("context.handoff.new_session_inject", PatchKind::Bool),
     ("context.handoff.ratio", PatchKind::Float),
     ("squilla_router.enabled", PatchKind::Bool),
     ("squilla_router.visual_mode", PatchKind::Str),
-    (
-        "squilla_router.self_learning.enabled",
-        PatchKind::Bool,
-    ),
+    ("squilla_router.self_learning.enabled", PatchKind::Bool),
     ("model.provider", PatchKind::Str),
     ("model.model_name", PatchKind::Str),
     ("model.base_url", PatchKind::Str),
@@ -228,9 +218,7 @@ fn collect_patch_leaves<'a>(
 ///   误读成「已落地」；
 /// - `ignored_details` 用 `reason` 区分 `unrecognized_key` 与 `type_mismatch`，
 ///   后者带 `expected`/`got`，供界面点名到具体字段。
-fn classify_patch_keys(
-    patches: &serde_json::Map<String, Value>,
-) -> (Vec<String>, Vec<Value>) {
+fn classify_patch_keys(patches: &serde_json::Map<String, Value>) -> (Vec<String>, Vec<Value>) {
     let mut leaves = Vec::new();
     collect_patch_leaves(patches, "", &mut leaves);
     let mut seen = std::collections::HashSet::new();
@@ -252,13 +240,12 @@ fn classify_patch_keys(
                 // 数字/数字字符串都算「类型对」；`0`、`"abc"` 这类能对上类型
                 // 但解析不出正整数的，单独标 `invalid_value`，避免出现
                 // 「期望 number，收到 number」这种自相矛盾的点名。
-                let (reason, expected) = if kind == PatchKind::Duration
-                    && (value.is_number() || value.is_string())
-                {
-                    ("invalid_value", "positive integer|numeric string")
-                } else {
-                    ("type_mismatch", kind.expected_label())
-                };
+                let (reason, expected) =
+                    if kind == PatchKind::Duration && (value.is_number() || value.is_string()) {
+                        ("invalid_value", "positive integer|numeric string")
+                    } else {
+                        ("type_mismatch", kind.expected_label())
+                    };
                 ignored_keys.push(path.clone());
                 details.push(json!({
                     "key": path,
@@ -995,11 +982,7 @@ pub(crate) fn config_patch_local(_ctx: &GatewayContext, params: &Value) -> Value
     // 权限档位（前端「完全权限」开关）：此前完全没有接收分支，patch 命中
     // changed=false 早退 —— 接口回 ok，但什么也没写（2026-11-08 真机）。
     if let Some(perms) = patches.get("permissions").and_then(Value::as_object) {
-        apply_str(
-            perms,
-            "default_mode",
-            &mut cfg.permissions.default_mode,
-        );
+        apply_str(perms, "default_mode", &mut cfg.permissions.default_mode);
     }
     if let Some(skills) = patches.get("skills").and_then(Value::as_object) {
         apply_bool(skills, "coding_mode", &mut cfg.skills.coding_mode);
@@ -1218,8 +1201,11 @@ pub(crate) fn config_patch_local(_ctx: &GatewayContext, params: &Value) -> Value
                 || patches.contains_key("permissions.default_mode")
             {
                 let raw = cfg.permissions.default_mode.trim().to_string();
-                crate::guard::elevated::global()
-                    .set_default_mode(if raw.is_empty() { None } else { Some(raw) });
+                crate::guard::elevated::global().set_default_mode(if raw.is_empty() {
+                    None
+                } else {
+                    Some(raw)
+                });
             }
             let mut res = json!({
                 "ok": true,
@@ -1350,13 +1336,14 @@ mod tests {
         assert!(!s.contains("sk-patch-test-key"), "回读泄露: {s}");
         assert_eq!(v["model"]["api_key_configured"], true);
 
-        let cleared = config_patch_local(
-            &ctx,
-            &json!({ "patches": { "model": { "api_key": "" } } }),
-        );
+        let cleared =
+            config_patch_local(&ctx, &json!({ "patches": { "model": { "api_key": "" } } }));
         assert_eq!(cleared["ok"], true, "{cleared}");
         let env = std::fs::read_to_string(tmp_dir.join(".env")).unwrap_or_default();
-        assert!(!env.contains("sk-patch-test-key"), "清空后 .env 仍保留旧密钥");
+        assert!(
+            !env.contains("sk-patch-test-key"),
+            "清空后 .env 仍保留旧密钥"
+        );
         assert_eq!(config_get(&ctx)["model"]["api_key_configured"], false);
 
         let _ = std::fs::remove_dir_all(&tmp_dir);
@@ -1671,7 +1658,10 @@ mod tests {
             &json!({ "patches": { "permissions.default_mode": "bypass" } }),
         );
         assert_eq!(res["ok"], true, "{res}");
-        assert_eq!(res["changed"], true, "之前这里永远是 false（无接收分支）: {res}");
+        assert_eq!(
+            res["changed"], true,
+            "之前这里永远是 false（无接收分支）: {res}"
+        );
         assert_eq!(
             config_get(&ctx)["permissions"]["default_mode"],
             "bypass",
@@ -1747,10 +1737,7 @@ mod tests {
         Config::set_config_dir_override(dir.clone());
         let ctx = test_ctx();
 
-        let res = config_patch_local(
-            &ctx,
-            &json!({ "patches": { "skills.coding_mode": true } }),
-        );
+        let res = config_patch_local(&ctx, &json!({ "patches": { "skills.coding_mode": true } }));
         assert_eq!(res["ok"], true, "{res}");
         assert_eq!(res["changed"], true, "{res}");
         assert_eq!(config_get(&ctx)["skills"]["coding_mode"], true);
@@ -1918,10 +1905,7 @@ mod tests {
             "context.ladder 应原样序列化: {v}"
         );
         assert_eq!(v["embeddings"]["backend"], "model", "{v}");
-        assert_eq!(
-            v["gateway"]["origin_allowlist"][0], "app://custom",
-            "{v}"
-        );
+        assert_eq!(v["gateway"]["origin_allowlist"][0], "app://custom", "{v}");
         assert_eq!(
             v["plugins"]["registry_url"], "https://example.invalid/index.json",
             "{v}"
@@ -1977,14 +1961,8 @@ mod tests {
         Config::set_config_dir_override(dir.clone());
         let ctx = test_ctx();
 
-        let res = config_patch_local(
-            &ctx,
-            &json!({ "patches": { "guard.syntax": "true" } }),
-        );
-        assert_eq!(
-            res["changed"], false,
-            "布尔位传字符串不得被当成变更: {res}"
-        );
+        let res = config_patch_local(&ctx, &json!({ "patches": { "guard.syntax": "true" } }));
+        assert_eq!(res["changed"], false, "布尔位传字符串不得被当成变更: {res}");
         let ignored: Vec<&str> = res["ignoredKeys"]
             .as_array()
             .expect("必须带 ignoredKeys")

@@ -3,6 +3,13 @@
 > 状态：设计交付稿（2026-11-17）。令牌已落入 `webui/src/themes/macaron/tokens.css`（`--app-*` 组）
 > 与 `world.css` §0b / §11；高保真对照见同目录 `prototype.html`（独立运行，**不接线产品路由**）。
 > 组件落地由前端（韦悠然 / 李响应）按本规范消费令牌，不在本次改动范围。
+>
+> **变更（2026-12-13）**：紫粉渐变按「顶级大众审美」退役。薰衣草 `--app-lavender` 与虹彩粉
+> `--app-iris-pink` 已从桌面端 macaron 主题与 Android APP（`Theme.kt` / `AppChrome.kt`）两侧同时删除：
+> 屏底渐变改为 天蓝 → 晨雾 → 暖米杏，头像环改为 薄荷 → 天蓝 → 晨雾 → 暖砂 的首尾闭合四色环。
+> 两侧由 `webui/src/themes/macaron/palette.contract.test.ts` 与
+> `mobile/android/src/test/java/app/marguerite/phone/ui/AppPaletteContractTest.kt` 静态守卫。
+> 本文档下方的令牌表已按现行代码改写；`prototype.html` 是历史快照，未随之更新。
 
 ## 1. 体验目标与验收口径
 
@@ -10,13 +17,13 @@
 
 | # | 用户原话 | 落地载体 | 验收口径 |
 |---|---|---|---|
-| 1 | soft sky-blue → warm beige cream 渐变 | `--app-gradient` / world §0b | 168deg，顶天蓝 `#aecde8` → 底暖米杏 `#f5f1ea`/暖砂，中段薰衣草晨雾；无硬边 |
+| 1 | soft sky-blue → warm beige cream 渐变 | `--app-gradient` / world §0b | 168deg，顶天蓝 `#aecde8` → 底暖米杏 `#f5f1ea`/暖砂，中段晨雾；无硬边 |
 | 2 | frosted glassmorphism 手机 mockup | `--glass-*` + prototype 手机壳 | 外壳级实时磨砂 blur 28 / saturate 160%；白纱而非暗纱 |
 | 3 | large rounded cards | `--radius-card: 24px` / `--radius-panel: 28px` | 卡片≥24px 圆角，禁直角卡 |
 | 4 | soft drop shadow | `--elev-*` / `--app-pill-shadow` / `--app-dock-shadow` | 暖褐 `rgba(96,80,52,·)` 大扩散负 spread；禁硬黑投影 |
 | 5 | Apple-style minimal | 全篇 | 单屏强彩色面≤4（`--accent-area-max`）；留白 airy（pad 24 / gap 20） |
-| 6 | pastel lavender + sky blue + warm sand | `--app-lavender/--app-sky/--app-sand` | 只出现在大面积背景/光池/环；不做正文色 |
-| 7 | circular iridescent avatar | `--app-avatar-ring` + `.app-avatar` | 正圆；conic 低饱和珍珠环 3px + 2px 白缝；虹彩仅在环上 |
+| 6 | pastel mint + sky blue + warm sand | `--app-iris-mint/--app-sky/--app-sand` | 只出现在大面积背景/光池/环；不做正文色 |
+| 7 | circular pearl avatar | `--app-avatar-ring` + `.app-avatar` | 正圆；conic 低饱和珍珠环 3px + 2px 白缝；彩色仅在环上 |
 | 8 | white pill buttons | `--app-pill-*` + `.app-pill` | 实白底、999px 圆角、高 48px、深墨字；hover 抬 1px |
 | 9 | thin-line icons | `--app-icon-line: 1.5px` + `.app-icon` | 1.5px 等宽、round cap/join、`fill:none`、单色 currentColor |
 | 10 | bottom floating frosted dock | `--app-dock-*` + `.app-dock` | 胶囊悬浮距底 16px、高 64px、blur 24px、白纱 68%；唯一 dock 级磨砂 |
@@ -28,13 +35,12 @@
 | 令牌 | 值 | 用途 |
 |---|---|---|
 | `--app-sky` | `#aecde8` | 渐变顶 / 天蓝光池 |
-| `--app-lavender` | `#c9b9e6` | 渐变中段 / 薰衣草光池 / 头像兜底色 |
 | `--app-sand` | `#e6d3b3` | 渐变底 / 暖砂光池 |
 | `--app-cream` | `#f5f1ea` | 与 `--bg` 同源的暖米杏 |
-| `--app-mist` | `#dce9f5` | 天蓝→薰衣草过渡晨雾 |
-| `--app-gradient` | 168deg 四 stop | APP  screen 底 / world 背景 linear 层 |
-| `--app-iris-mint` / `--app-iris-pink` | `#bfe3d2` / `#ecc9d8` | 虹彩环补色（薄荷/粉） |
-| `--app-avatar-ring` | conic from 210deg 六 stop | 头像珍珠环 |
+| `--app-mist` | `#dce9f5` | 天蓝 → 暖米杏过渡晨雾 / 头像兜底色 |
+| `--app-gradient` | 168deg 三 stop（天蓝 → 晨雾 → 暖米杏） | APP  screen 底 / world 背景 linear 层 |
+| `--app-iris-mint` | `#bfe3d2` | 头像环补色（薄荷）/ 底部光池 |
+| `--app-avatar-ring` | conic from 210deg 四色闭合（薄荷→天蓝→晨雾→暖砂→薄荷） | 头像珍珠环 |
 | `--app-avatar-ring-width` / `--app-avatar-gap` / `--app-avatar-size` | 3px / 2px / 72px | 环宽 / 白缝 / 头像直径 |
 | `--app-pill-bg` / `--app-pill-ink` | `#ffffff` / `var(--text)` | 白 pill 底与字 |
 | `--app-pill-height` / `--app-pill-pad-x` | 48px / 24px | pill 尺寸 |
@@ -49,7 +55,7 @@
 
 ## 3. 信息层级与交互流程（首页 mockup）
 
-1. 状态栏 → 2. 问候行（虹彩头像 + 名字 + 通知圆钮）→ 3. 资产卡（label→金额→涨幅 chip→pill 行）
+1. 状态栏 → 2. 问候行（珍珠环头像 + 名字 + 通知圆钮）→ 3. 资产卡（label→金额→涨幅 chip→pill 行）
 → 4. 快捷动作四宫格 → 5. 助手建议卡 → 6. 悬浮 dock（首页/对话/钱包/我的）。
 - 层级靠**白玻璃叠层 + 投影深度**，不靠彩色块：金额 36px/700 为唯一视觉锚点。
 - 交互态：pill hover 抬 1px + 投影加深、active 落 1px；dock 选中项 = 白圆底 + `--accent` 图标；
@@ -61,7 +67,7 @@
 
 - 间距：screen 内边距 20px；卡内 22px；卡间 16px；dock 距底 16px（airy 档同源）。
 - 圆角：卡 24 / 面板 28 / 控件 14 / pill 999 / 快捷 tile 20 / dock 999。
-- 色彩：粉彩三原色只进背景渐变与光池（不透明度≤55%）；正文 `--text`，次级 `--text-muted`；
+- 色彩：粉彩装饰色只进背景渐变与光池（不透明度≤55%）；正文 `--text`，次级 `--text-muted`；
   图标墨色 `--accent`；状态 chip 用 `--ok` 字 + `--ok-fill` 16% 底。
 - 投影：一律暖褐 `rgba(96,80,52,·)`，spread 为负、blur≥24px；顶面 inset 白高光 1px。
 - 图标：24px 视窗、1.5px  stroke、round cap/join、无填充；参考表见资产③。
@@ -81,13 +87,13 @@
 **Do**
 - 用 `--app-gradient` 做 screen 底；光池用 `color-mix` 兑透。
 - 白 pill 承载主操作；次级用 `--ghost` 白纱 pill。
-- 虹彩只给头像环；其余面保持粉彩/白。
+- 彩色只给头像环；其余面保持粉彩/白。
 - 数字 tabular-nums；状态色走已校验墨档。
 - 降级与 reduced-motion 分支随组件一起交付。
 
 **Don't**
 - 不改 `--radius-*`/`--density-*`/`--dur-*` 契约值冒充"新版"。
-- 不把 `--app-sky/lavender/sand` 当正文色（对比度不足）。
+- 不把 `--app-sky/--app-iris-mint/--app-sand` 当正文色（对比度不足）。
 - 不用纯黑投影、直角卡、实心 duotone 图标、霓虹虹彩。
 - 不在卡片上叠第二层实时 backdrop-filter；不给 dock 加不透明实底（除降级分支）。
 - 不把 prototype.html 接进产品路由 / 不在 locales、studio、e2e、业务组件里落地本次改动。

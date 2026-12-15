@@ -589,13 +589,14 @@ fn apply_hunks_rejects_mismatched_context() {
 /// 上游 freeform 语法必须在解析前被识别，并给出「改用 unified diff」的可执行指令。
 #[test]
 fn codex_freeform_patch_is_rejected_with_actionable_hint() {
-    let patch = "*** Begin Patch\n*** Update File: src/app.rs\n@@\n-    old\n+    new\n*** End Patch\n";
+    let patch =
+        "*** Begin Patch\n*** Update File: src/app.rs\n@@\n-    old\n+    new\n*** End Patch\n";
     let hint = reject_codex_freeform_patch(patch).expect("必须识别为 freeform 误用");
-    assert!(hint.contains("unified diff"), "提示必须指明正确语法: {hint}");
     assert!(
-        hint.contains("@@ -"),
-        "提示必须给出 hunk 头形状: {hint}"
+        hint.contains("unified diff"),
+        "提示必须指明正确语法: {hint}"
     );
+    assert!(hint.contains("@@ -"), "提示必须给出 hunk 头形状: {hint}");
 
     // 首行直接是文件段（漏了 Begin Patch）同样要拦。
     let no_envelope = "*** Update File: a.rs\n@@\n-a\n+b\n";
@@ -605,7 +606,8 @@ fn codex_freeform_patch_is_rejected_with_actionable_hint() {
 /// 合法 unified diff 的新增行内容即使长得像 envelope 标记，也不得误判。
 #[test]
 fn codex_marker_inside_added_line_is_not_treated_as_freeform() {
-    let patch = "--- a/src/a.rs\n+++ b/src/a.rs\n@@ -1,1 +1,2 @@\n fn main() {}\n+// *** Begin Patch\n";
+    let patch =
+        "--- a/src/a.rs\n+++ b/src/a.rs\n@@ -1,1 +1,2 @@\n fn main() {}\n+// *** Begin Patch\n";
     assert!(
         reject_codex_freeform_patch(patch).is_none(),
         "正文里的同名字符串不是 envelope，不能误杀"
@@ -724,7 +726,11 @@ async fn todo_write_accepts_legacy_json_string() {
         "items",
         r#"[{"step":"旧格式","status":"completed"}]"#,
     );
-    assert!(reg.execute_local_tool("todo_write", &a).await.unwrap().is_success());
+    assert!(reg
+        .execute_local_tool("todo_write", &a)
+        .await
+        .unwrap()
+        .is_success());
     let _ = std::fs::remove_dir_all(&dir);
 }
 
@@ -737,7 +743,10 @@ fn todo_items_reject_multiple_in_progress() {
     let two = r#"[{"step":"甲","status":"in_progress"},{"step":"乙","status":"in_progress"}]"#;
     let err = parse_todo_items(two).expect_err("两个 in_progress 必须拒绝");
     assert!(err.contains("只能有一个"), "报错要说清规则：{err}");
-    assert!(err.contains("甲") && err.contains("乙"), "要点名冲突项：{err}");
+    assert!(
+        err.contains("甲") && err.contains("乙"),
+        "要点名冲突项：{err}"
+    );
 
     // 一个 in_progress + 若干其它状态仍然合法。
     let ok_one = r#"[{"step":"甲","status":"in_progress"},{"step":"乙","status":"pending"},{"step":"丙","status":"completed"}]"#;
@@ -750,7 +759,8 @@ fn todo_items_reject_multiple_in_progress() {
 
 /// 非法 status 必须拒绝且不落盘；explanation 缺省不报错、给出时随清单保存。
 #[tokio::test]
-async fn todo_write_rejects_invalid_status_and_optional_explanation() {    let (reg, dir) = setup();
+async fn todo_write_rejects_invalid_status_and_optional_explanation() {
+    let (reg, dir) = setup();
     let mut bad = HashMap::new();
     put(&mut bad, "action", "set");
     put(&mut bad, "items", r#"[{"step":"x","status":"blocked"}]"#);
@@ -758,7 +768,10 @@ async fn todo_write_rejects_invalid_status_and_optional_explanation() {    let (
         ToolResult::Error { code, message } => {
             assert_eq!(code, "INVALID_PARAMS");
             assert!(message.contains("blocked"), "{message}");
-            assert!(message.contains("completed|in_progress|pending"), "{message}");
+            assert!(
+                message.contains("completed|in_progress|pending"),
+                "{message}"
+            );
         }
         other => panic!("非法 status 必须被拒，实际: {other:?}"),
     }
@@ -770,14 +783,25 @@ async fn todo_write_rejects_invalid_status_and_optional_explanation() {    let (
     let mut ok_args = HashMap::new();
     put(&mut ok_args, "action", "set");
     put(&mut ok_args, "items", r#"[{"step":"x"}]"#);
-    let r = reg.execute_local_tool("todo_write", &ok_args).await.unwrap();
+    let r = reg
+        .execute_local_tool("todo_write", &ok_args)
+        .await
+        .unwrap();
     assert!(r.is_success(), "explanation 缺省不应报错: {r:?}");
 
     let mut with_note = HashMap::new();
     put(&mut with_note, "action", "set");
-    put(&mut with_note, "items", r#"[{"step":"y","status":"pending"}]"#);
+    put(
+        &mut with_note,
+        "items",
+        r#"[{"step":"y","status":"pending"}]"#,
+    );
     put(&mut with_note, "explanation", "范围变化");
-    assert!(reg.execute_local_tool("todo_write", &with_note).await.unwrap().is_success());
+    assert!(reg
+        .execute_local_tool("todo_write", &with_note)
+        .await
+        .unwrap()
+        .is_success());
     let saved: serde_json::Value =
         serde_json::from_str(&std::fs::read_to_string(dir.join(".marguerite/todos.json")).unwrap())
             .unwrap();

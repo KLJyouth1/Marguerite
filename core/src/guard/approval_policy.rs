@@ -150,12 +150,7 @@ pub struct ApprovalRule {
 }
 
 impl ApprovalRule {
-    fn tool_only(
-        id: &str,
-        tool: &str,
-        level: ApprovalLevel,
-        reason: &str,
-    ) -> Self {
+    fn tool_only(id: &str, tool: &str, level: ApprovalLevel, reason: &str) -> Self {
         Self {
             id: id.to_string(),
             layer: RuleLayer::Tool,
@@ -167,13 +162,7 @@ impl ApprovalRule {
         }
     }
 
-    fn with_arg(
-        id: &str,
-        tool: &str,
-        arg: ArgMatch,
-        level: ApprovalLevel,
-        reason: &str,
-    ) -> Self {
+    fn with_arg(id: &str, tool: &str, arg: ArgMatch, level: ApprovalLevel, reason: &str) -> Self {
         Self {
             id: id.to_string(),
             layer: RuleLayer::Args,
@@ -381,10 +370,7 @@ impl ApprovalPolicy {
                 hit: true,
                 rule: Some(RULE_UNATTENDED_READONLY.to_string()),
                 layer: Some(RuleLayer::Unattended),
-                reason: format!(
-                    "无人值守白名单：{} 为只读/幂等操作，不打断",
-                    input.tool
-                ),
+                reason: format!("无人值守白名单：{} 为只读/幂等操作，不打断", input.tool),
             };
         }
         PolicyDecision {
@@ -489,7 +475,14 @@ fn path_args_escape(args: &Value, workspace: Option<&Path>) -> bool {
 /// 只说「越界」而不说「越的是哪条路径」等于让人去猜。
 pub fn first_escaping_path(args: &Value, workspace: Option<&Path>) -> Option<String> {
     let obj = args.as_object()?;
-    for key in ["path", "file", "target", "source", "destination", "workspace"] {
+    for key in [
+        "path",
+        "file",
+        "target",
+        "source",
+        "destination",
+        "workspace",
+    ] {
         if let Some(value) = obj.get(key) {
             match value {
                 Value::String(text) if path_escapes(text, workspace) => {
@@ -571,7 +564,9 @@ fn arg_matches(arg: &ArgMatch, args: &Value, workspace: Option<&Path>) -> bool {
                 })
                 .unwrap_or(false)
         }),
-        ArgMatch::Truthy { keys } => keys.iter().any(|key| obj.get(key).map(truthy).unwrap_or(false)),
+        ArgMatch::Truthy { keys } => keys
+            .iter()
+            .any(|key| obj.get(key).map(truthy).unwrap_or(false)),
         ArgMatch::Multi { keys } => keys.iter().any(|key| {
             obj.get(key)
                 .and_then(Value::as_array)
@@ -966,10 +961,7 @@ fn default_rules() -> Vec<ApprovalRule> {
         "args.multi-targets",
         "*",
         ArgMatch::Multi {
-            keys: ["paths", "targets"]
-                .iter()
-                .map(|s| s.to_string())
-                .collect(),
+            keys: ["paths", "targets"].iter().map(|s| s.to_string()).collect(),
         },
         ApprovalLevel::Ask,
         "多目标批量操作：影响范围超过单个对象",
@@ -988,7 +980,10 @@ fn default_rules() -> Vec<ApprovalRule> {
         "args.destructive-command",
         "shell_exec|code_exec|terminal|exec|shell|run|command|execute|eval|sandbox_exec",
         ArgMatch::DestructiveCommand {
-            keys: ["command", "cmd", "code"].iter().map(|s| s.to_string()).collect(),
+            keys: ["command", "cmd", "code"]
+                .iter()
+                .map(|s| s.to_string())
+                .collect(),
         },
         ApprovalLevel::Ask,
         "命令串含破坏性 token（删除/格式化/关机/强制参数）",
@@ -1068,7 +1063,10 @@ mod tests {
     #[test]
     fn arg_layer_escalates_plain_write() {
         let p = policy();
-        let plain = p.evaluate(&ApprovalInput::new("write_file", &json!({ "path": "a.md" })));
+        let plain = p.evaluate(&ApprovalInput::new(
+            "write_file",
+            &json!({ "path": "a.md" }),
+        ));
         assert_eq!(plain.level, ApprovalLevel::Allow);
         assert_eq!(plain.rule.as_deref(), Some("tool.write.write_file"));
 
@@ -1099,7 +1097,10 @@ mod tests {
         });
         assert_eq!(outside.level, ApprovalLevel::Ask);
         assert_eq!(outside.rule.as_deref(), Some("args.cross-territory-write"));
-        assert!(path_escapes("/tmp/work/../outside.md", Some(Path::new("/tmp/work"))));
+        assert!(path_escapes(
+            "/tmp/work/../outside.md",
+            Some(Path::new("/tmp/work"))
+        ));
     }
 
     /// 未命中默认 ask（fail-closed），且明确说明「未命中」。
@@ -1165,12 +1166,17 @@ mod tests {
             ApprovalRule::with_arg(
                 "a.ask",
                 "shell_exec",
-                ArgMatch::Truthy { keys: vec!["force".into()] },
+                ArgMatch::Truthy {
+                    keys: vec!["force".into()],
+                },
                 ApprovalLevel::Ask,
                 "强制参数",
             ),
         ]);
-        let d = p.evaluate(&ApprovalInput::new("shell_exec", &json!({ "command": "echo" })));
+        let d = p.evaluate(&ApprovalInput::new(
+            "shell_exec",
+            &json!({ "command": "echo" }),
+        ));
         assert_eq!(d.level, ApprovalLevel::Deny);
         assert_eq!(d.rule.as_deref(), Some("t.deny"));
     }
@@ -1185,7 +1191,10 @@ mod tests {
             ("memory_search", json!({ "query": "q" })),
         ];
         let writes = [
-            ("write_file", json!({ "path": "src/main.rs", "content": "x" })),
+            (
+                "write_file",
+                json!({ "path": "src/main.rs", "content": "x" }),
+            ),
             ("edit_file", json!({ "path": "src/main.rs" })),
             ("delete_file", json!({ "path": "src/main.rs" })),
         ];
@@ -1214,7 +1223,11 @@ mod tests {
             }
         }
         assert_eq!(readonly_interrupts, 0, "只读操作无人值守下不得打断");
-        assert_eq!(write_interrupts, writes.len(), "写类操作无人值守下必须 100% 打断");
+        assert_eq!(
+            write_interrupts,
+            writes.len(),
+            "写类操作无人值守下必须 100% 打断"
+        );
     }
 
     /// 白名单关闭后：连只读也 ask。
@@ -1243,7 +1256,9 @@ mod tests {
             ApprovalRule::with_arg(
                 "a.ask",
                 "read_file",
-                ArgMatch::Truthy { keys: vec!["escape".into()] },
+                ArgMatch::Truthy {
+                    keys: vec!["escape".into()],
+                },
                 ApprovalLevel::Ask,
                 "显式要求确认",
             ),
@@ -1335,7 +1350,9 @@ mod tests {
         for rule in rules {
             assert!(!rule.id.trim().is_empty(), "规则必须有稳定 id");
             assert!(!rule.reason.trim().is_empty(), "规则必须有可展示的解释");
-            assert!(glob_match(&rule.tool, "read_file") || rule.tool == "*" || !rule.tool.is_empty());
+            assert!(
+                glob_match(&rule.tool, "read_file") || rule.tool == "*" || !rule.tool.is_empty()
+            );
         }
         // 相同 id 不得重复（否则解释无法定位）
         let mut ids: Vec<&str> = rules.iter().map(|r| r.id.as_str()).collect();
@@ -1362,7 +1379,9 @@ mod tests {
     /// 破坏性命令词表与 `tool_intent` 同源：同一个词在两处判定一致。
     #[test]
     fn destructive_command_uses_shared_token_table() {
-        assert!(crate::guard::tool_intent::command_is_destructive("rm -rf /tmp/x"));
+        assert!(crate::guard::tool_intent::command_is_destructive(
+            "rm -rf /tmp/x"
+        ));
         let d = policy().evaluate(&ApprovalInput::new(
             "shell_exec",
             &json!({ "command": "rm -rf build" }),

@@ -1,0 +1,28 @@
+schema_version: 1
+module_path: core_engine/collaboration
+title: 多人协作引擎与协同原语
+scope:
+    - core/src/collab/
+source_files: []
+depends_on: []
+related_to:
+    - path: core_engine/gateway_rpc/gateway_orchestration_tasks
+      reason: 编排任务回执与运行投影依赖协作引擎的 CRDT 文档与会话流作为交付契约的数据载体
+kk_module_id: 56134843-34e6-4c8a-8345-9356d9c6ea92
+kk_ordinal: 9
+kk_cards:
+    architecture_design:
+        id: 140d0297-082a-4b9a-bc6b-ee7a64381b34
+        title: 多人协作引擎与协同原语
+    coding_conventions:
+        id: 9a35de49-cae5-4f63-9b83-34e5726897c1
+        title: 多人协作引擎与协同原语
+    overview:
+        id: 46d3c0ea-2e4b-4520-b44c-37c9369b2840
+        title: 多人协作引擎与协同原语
+    tech_stack:
+        id: 9c2099e3-8124-42ae-afaa-7359ca67cf36
+        title: 多人协作引擎与协同原语
+    unique_setup_and_commands:
+        id: c8bf89e3-6dd8-4dfc-b5fd-f69af220cb8b
+        title: 多人协作引擎与协同原语

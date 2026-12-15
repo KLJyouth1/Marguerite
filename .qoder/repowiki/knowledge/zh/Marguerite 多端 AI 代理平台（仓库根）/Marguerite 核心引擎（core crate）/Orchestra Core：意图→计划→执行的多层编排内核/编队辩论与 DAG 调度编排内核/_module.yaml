@@ -1,0 +1,26 @@
+schema_version: 1
+module_path: core_engine/orchestra_core/team_debate_orchestration
+title: 编队辩论与 DAG 调度编排内核
+scope:
+    - core/src/team/
+source_files: []
+depends_on: []
+related_to: []
+kk_module_id: 4295b6d5-2141-433a-ae4d-db1d713b6ef7
+kk_ordinal: 2
+kk_cards:
+    architecture_design:
+        id: 6271f7e4-158b-474a-9752-f55020e4bf0b
+        title: 编队辩论与 DAG 调度编排内核
+    coding_conventions:
+        id: d260c2e5-0563-4dbe-8dd5-8359aacea39b
+        title: 编队辩论与 DAG 调度编排内核
+    overview:
+        id: ebe24e87-b73e-40b9-954a-a74ec64a2b05
+        title: 编队辩论与 DAG 调度编排内核
+    tech_stack:
+        id: 7f183bbd-cb34-4c3e-873e-796a60ee21ea
+        title: 编队辩论与 DAG 调度编排内核
+    unique_setup_and_commands:
+        id: f3fedfd6-767c-40bf-8e36-4f53aa522a74
+        title: 编队辩论与 DAG 调度编排内核

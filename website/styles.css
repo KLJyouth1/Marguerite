@@ -217,7 +217,7 @@ code{font-family:var(--font-mono);font-size:.88em;background:var(--accent-soft);
 .band{position:relative;z-index:1;padding:clamp(4rem, 7vw, 7rem) 0;border-top:1px solid var(--border);}
 .band--alt{background:var(--bg-2);}
 .sec-head{max-width:var(--measure);margin-bottom:3rem;}
-.sec-title{font-size:clamp(1.8rem, 1.2rem + 2.4vw, 3rem);font-weight:800;letter-spacing:-.02em;margin-bottom:1rem;}
+.sec-title{font-size:clamp(1.8rem, 1.2rem + 2.4vw, 3rem);font-weight:800;letter-spacing:-.02em;margin-bottom:1rem;text-wrap:balance;}
 .sec-dek{font-size:1.05rem;line-height:1.7;color:var(--text-2);}
 /* 每节一句话结论（2026-10-29）。
    问题不是"太长"，是"没有电梯"：正文 7,700 余字、十四节，读者滚到任何一节都得先读两段才
@@ -338,13 +338,17 @@ code{font-family:var(--font-mono);font-size:.88em;background:var(--accent-soft);
 .foot__plain{display:grid;gap:.5rem;font-size:.9rem;color:var(--text-2);}
 .foot__plain code{background:transparent;color:var(--text);padding:0;}
 .foot__end{margin-top:2.5rem;padding-top:1.5rem;border-top:1px solid var(--border);font-size:.8rem;line-height:1.7;color:var(--text-3);max-width:var(--measure);}
-.foot__status{margin-top:1rem;font-size:.8rem;line-height:1.7;color:var(--text-3);}
-/* 页脚细注不在 .wrap 内，单独对齐到正文左缘，避免贴屏幕边被裁。 */
-.foot__end,.foot__status{
-  width:min(calc(100% - 3rem),calc(var(--wrap) - 3rem),var(--measure));
-  margin-left:max(1.5rem,calc((100% - var(--wrap)) / 2 + 1.5rem));
-  margin-right:auto;
+.foot__status{display:none !important;}
+.foot__notes{
+  width:min(calc(100% - 3rem),calc(var(--wrap) - 3rem));
+  margin:1.6rem auto 0;
+  padding-top:1.1rem;
+  border-top:1px solid var(--border);
+  color:var(--text-3);
+  font-size:.78rem;
 }
+.foot__notes summary{cursor:pointer;color:var(--text-3);width:max-content;max-width:100%;}
+.foot__notes p{max-width:70ch;margin:.7rem 0 0;line-height:1.75;}
 
 /* ---- 渐进增强：滚动揭示（默认可见，JS 加 .motion 后才隐藏） ---- */
 body.motion .reveal-up{opacity:0;transform:translateY(22px);transition:opacity var(--t-slow) var(--ease),transform var(--t-slow) var(--ease);will-change:opacity,transform;}
@@ -2194,3 +2198,22 @@ body{
 .admin-link{display:flex;justify-content:space-between;align-items:center;gap:1rem;background:var(--surface);border:1px solid var(--border);border-radius:var(--r-lg);padding:1.1rem 1.4rem;margin:0 0 1.6rem;}
 .admin-link p{margin:0;color:var(--text-2);font-size:.92rem;}
 @media (max-width:760px){.overview{grid-template-columns:1fr;}.admin-link{flex-direction:column;align-items:flex-start;}}
+
+/* ── 视觉基线令牌层（Task 0.3 · definition-only）──────────────────────────
+   唯一真源：brand/spec/visual-baseline.json + brand/spec/palette.json#documentPalette
+   + brand/spec/surface-tokens.json。来源：business-plan.pdf 实测（pt → px@96）。
+   只允许自定义属性定义行；未登记的变量名 / 值漂移 / 裸用文档色由
+   scripts/check-cross-surface-brand.py 判红。本轮不改任何消费点。 */
+:root{
+  --vb-brand-brown:#5C3A1A; --vb-ink:#2B2118; --vb-muted:#7A6A58;
+  --vb-surface-white:#FFFFFF; --vb-cream:#FFF9EF; --vb-hairline:#E8D9BE;
+  --vb-fs-38pt:50.67px; --vb-fs-17pt:22.67px; --vb-fs-13pt:17.33px;
+  --vb-fs-10p5pt:14px; --vb-fs-10pt:13.33px; --vb-fs-9pt:12px; --vb-fs-8p5pt:11.33px;
+  --vb-lh-body:20.67px; --vb-space-para-after:9.33px; --vb-space-list-after:5.33px;
+  --vb-space-h2-before:37.33px; --vb-space-h1-before:48px;
+  --vb-page-margin:75.59px; --vb-measure:626.65px;
+  --vb-table-row-h:32px; --vb-table-row-h-2:50.67px; --vb-table-cell-pad-left:9.33px;
+  --vb-table-grid-w:0.67px; --vb-table-grid-color:var(--vb-hairline);
+  --vb-table-zebra-odd:var(--vb-surface-white); --vb-table-zebra-even:var(--vb-cream);
+  --vb-table-header-bg:var(--vb-brand-brown); --vb-table-header-fg:var(--vb-surface-white);
+}

@@ -99,9 +99,12 @@ pub fn resolve_turn_capabilities(
 
     let mut selected_skills: Vec<&Skill> = Vec::new();
     for name in &refs.skills {
-        let skill = catalog.iter().find(|skill| &skill.name == name).ok_or_else(|| {
-            RpcError::new("REFERENCE_NOT_FOUND", format!("技能不存在或已移除：{name}"))
-        })?;
+        let skill = catalog
+            .iter()
+            .find(|skill| &skill.name == name)
+            .ok_or_else(|| {
+                RpcError::new("REFERENCE_NOT_FOUND", format!("技能不存在或已移除：{name}"))
+            })?;
         selected_skills.push(skill);
     }
     for plugin in &refs.plugins {
@@ -163,7 +166,10 @@ pub fn resolve_turn_capabilities(
                 .find(|server| &server.name == name)
                 .cloned()
                 .ok_or_else(|| {
-                    RpcError::new("REFERENCE_NOT_FOUND", format!("MCP 服务不存在或已移除：{name}"))
+                    RpcError::new(
+                        "REFERENCE_NOT_FOUND",
+                        format!("MCP 服务不存在或已移除：{name}"),
+                    )
                 })?;
             // 引用是用户对本轮的显式启用，不改持久配置。
             server.enabled = true;

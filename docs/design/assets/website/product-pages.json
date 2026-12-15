@@ -1,6 +1,6 @@
 {
-  "generatedAt": "2026-12-02T08:34:10.347Z",
-  "source": "http://127.0.0.1:63306/product.html",
+  "generatedAt": "2026-12-15T05:33:47.491Z",
+  "source": "http://127.0.0.1:53539/product.html",
   "pages": [
     {
       "label": "product-1440",
@@ -16,11 +16,11 @@
       "notFoundVisible": false,
       "detailVisible": false,
       "overflowX": false,
-      "navMarket": true,
+      "navMarket": false,
       "navAssets": true,
       "consoleErrors": [
-        "Failed to load resource: the server responded with a status of 401 (Unauthorized)",
-        "Failed to load resource: the server responded with a status of 401 (Unauthorized)"
+        "Failed to load resource: the server responded with a status of 404 (Not Found)",
+        "Failed to load resource: the server responded with a status of 404 (Not Found)"
       ],
       "pass": false
     },
@@ -38,11 +38,11 @@
       "notFoundVisible": false,
       "detailVisible": false,
       "overflowX": false,
-      "navMarket": true,
+      "navMarket": false,
       "navAssets": true,
       "consoleErrors": [
-        "Failed to load resource: the server responded with a status of 401 (Unauthorized)",
-        "Failed to load resource: the server responded with a status of 401 (Unauthorized)"
+        "Failed to load resource: the server responded with a status of 404 (Not Found)",
+        "Failed to load resource: the server responded with a status of 404 (Not Found)"
       ],
       "pass": false
     }

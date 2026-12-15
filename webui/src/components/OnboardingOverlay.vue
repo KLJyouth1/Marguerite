@@ -560,14 +560,14 @@ function goToProviderSettings() {
 .onboarding-back {
   display: inline-flex;
   align-items: center;
-  gap: 4px;
+  gap: var(--sp-1);
   background: none;
   border: 0;
   color: var(--text-muted);
   font: inherit;
   font-size: var(--fs-sm);
   cursor: pointer;
-  padding: 4px 8px;
+  padding: var(--sp-1) var(--sp-2);
   border-radius: var(--radius-xs);
 }
 
@@ -663,7 +663,7 @@ function goToProviderSettings() {
 .onboarding-field {
   display: flex;
   flex-direction: column;
-  gap: 4px;
+  gap: var(--sp-1);
 }
 
 .onboarding-field__label {
@@ -673,8 +673,8 @@ function goToProviderSettings() {
 }
 
 .onboarding-field__input {
-  padding: 8px 12px;
-  border: 1px solid var(--border);
+  padding: var(--sp-2) var(--sp-3);
+  border: 1px solid var(--border-strong);
   border-radius: var(--radius-sm);
   background: var(--bg);
   color: var(--text);
@@ -700,7 +700,7 @@ function goToProviderSettings() {
   font-size: var(--fs-xs);
   color: var(--text-muted);
   cursor: pointer;
-  padding: 4px 0;
+  padding: var(--sp-1) 0;
 }
 
 .onboarding-field--env {

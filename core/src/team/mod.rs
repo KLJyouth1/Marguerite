@@ -45,8 +45,10 @@ pub mod dag;
 pub mod debate;
 pub mod executor;
 pub mod formation;
+pub mod group;
 pub mod isolation;
 pub mod real_executor;
+pub mod role_match;
 pub mod routing;
 pub mod stop;
 
@@ -56,11 +58,6 @@ pub use bridge::{
     FallbackReason, RolloutGate, TeamPlan, TeamRun, TeamRunContext, RELIABILITY_ENGINE_ENV,
     TEAM_KERNEL_ENV,
 };
-pub use debate::{
-    maybe_decide, DebateCandidate, DebateConfig, DebateDecision, DebateParticipant, DebateSetup,
-    DebateTokens, DebateTrigger, TEAM_DEBATE_ENV,
-};
-pub use isolation::{policy_for, tools_for_domains, territory_root};
 pub use budget::{
     AdaptiveExpansionPolicy, BudgetShare, ExpansionGrant, ExpansionPolicy, ExpansionRequest,
     LedgerError, LedgerSnapshot, RoleBalance, TeamLedger,
@@ -69,14 +66,32 @@ pub use dag::{
     AdaptiveWidthPolicy, DagError, DagNode, DagScheduler, DagSpec, DeferredNode, DispatchDecision,
     NodeOutcome, NodeSnapshot, NodeState, WidthDecision, WidthInput, WidthPolicy,
 };
+pub use debate::{
+    maybe_decide, DebateCandidate, DebateConfig, DebateDecision, DebateParticipant, DebateSetup,
+    DebateTokens, DebateTrigger, TEAM_DEBATE_ENV,
+};
 pub use executor::{
     AsyncNodeExecutor, BatchRecord, BudgetRelease, FakeExecutor, NodeExecution, NodeExecutor,
     RunError, RunReport, TeamRunner, Verdict,
 };
-pub use real_executor::{NodePrompt, SubAgentNodeExecutor};
 pub use formation::{
     AdaptiveFormationPolicy, FormationError, FormationInputs, FormationPlan, FormationPolicy,
     MemoryScope, RolePlan, TaskScale, TeamSwitches, WidthPlan,
+};
+pub use group::{
+    estimate_tokens, validate_heterogeneity, DeterministicChecks, GroupError, GroupExit,
+    GroupLimits, GroupRole, GroupRoleKind, GroupSession, GroupSnapshot, Handoff, TurnGrant,
+    TurnOutcome, TurnRecord, TurnReport, VerifierAdmission, DEFAULT_MAX_TASK_TOKENS,
+    HARD_MAX_AGENT_TURNS, HARD_MAX_CONSECUTIVE_SPEAKS, HARD_MAX_GROUP_TURNS,
+    HARD_MAX_HANDOFF_TOKENS, HARD_MAX_MEMBERS, HARD_MAX_NO_NEW_EVIDENCE,
+    HARD_MAX_VERIFIER_RATIO_BP,
+};
+pub use isolation::{policy_for, territory_root, tools_for_domains};
+pub use real_executor::{NodePrompt, SubAgentNodeExecutor};
+pub use role_match::{
+    default_catalog, tokenize, LlmVerdict, MatchLevel, MatchOutcome, MatchReport,
+    RoleMatchVerifier, RoleMatcher, RoleScore, RoleSpec, DEFAULT_CONFIDENCE_THRESHOLD_BP,
+    LLM_VERIFY_MAX_CALLS, LLM_VERIFY_MAX_TOKENS,
 };
 pub use routing::{route, Difficulty, ModelTier, RoleKind, RouteDecision, RouteError, TaskKind};
 pub use stop::{StopCode, StopLossDetector, StopSignal, DEFAULT_IDLE_LIMIT, DEFAULT_REPEAT_LIMIT};

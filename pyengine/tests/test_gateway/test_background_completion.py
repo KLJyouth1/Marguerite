@@ -1162,6 +1162,56 @@ async def test_gateway_close_drains_background_completion_before_stopping_channe
     assert order[-1] == "services"
 
 
+@pytest.mark.asyncio
+async def test_cancelled_group_releases_parent_mapping() -> None:
+    """取消是终态：group→父会话映射必须回收，否则长期运行会泄漏。"""
+    manager = BackgroundCompletionManager(session_manager=_SessionManager())
+    group_id = f"subagent:{PARENT}:{PARENT_TASK}"
+
+    await manager.emit_waiting(
+        parent_session_key=PARENT,
+        parent_task_id=PARENT_TASK,
+        pending_count=1,
+    )
+    assert len(manager._group_parents) == 1
+
+    assert await manager.cancel_session(PARENT) == 1
+
+    assert manager._group_parents == {}, f"cancelled group leaked: {manager._group_parents}"
+    assert manager.group_parent_count() == 0
+
+
+@pytest.mark.asyncio
+async def test_cancelled_group_parent_mapping_is_released_on_eviction() -> None:
+    """已取消的 group 走完成/异常后的 evict 也必须回收映射。"""
+    manager = BackgroundCompletionManager(session_manager=_SessionManager())
+    group_id = f"subagent:{PARENT}:{PARENT_TASK}"
+
+    async with manager._state_lock:
+        manager._group_parents[group_id] = PARENT
+        manager._cancelled_groups.add(group_id)
+
+    await manager._evict_group(group_id)
+
+    assert group_id not in manager._group_parents
+
+
+@pytest.mark.asyncio
+async def test_group_parent_mapping_is_capped() -> None:
+    """映射表必须有硬上限兜底，不能随 group 数无界增长。"""
+    manager = BackgroundCompletionManager(session_manager=_SessionManager())
+
+    for index in range(5_000):
+        await manager.emit_waiting(
+            parent_session_key=PARENT,
+            parent_task_id=f"task-{index}",
+            pending_count=1,
+        )
+
+    tracked = len(manager._group_parents)
+    assert tracked <= 4_096, f"group parent mapping grew to {tracked} entries"
+
+
 async def _record(
     events: list[tuple[str, dict[str, Any]]],
     event: str,

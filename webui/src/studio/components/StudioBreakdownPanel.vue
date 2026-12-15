@@ -179,7 +179,7 @@ function focusRow(shotId: string) {
 }
 .breakdown__table th,
 .breakdown__table td {
-  padding: 8px 10px;
+  padding: var(--sp-2) var(--sp-3);
   border-bottom: 1px solid var(--hairline);
   text-align: left;
   vertical-align: top;

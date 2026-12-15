@@ -240,7 +240,10 @@ fn candidates(platform: Platform) -> Vec<(ShellKind, Vec<&'static str>)> {
                 ShellKind::Fish,
                 vec!["%SHELL%", "/usr/bin/fish", "/usr/local/bin/fish", "fish"],
             ),
-            (ShellKind::Sh, vec!["%SHELL%", "/bin/sh", "/usr/bin/sh", "sh"]),
+            (
+                ShellKind::Sh,
+                vec!["%SHELL%", "/bin/sh", "/usr/bin/sh", "sh"],
+            ),
         ],
     }
 }
@@ -302,17 +305,15 @@ fn is_absolute_for(platform: Platform, path: &Path) -> bool {
     }
     let s = path.to_string_lossy();
     let b = s.as_bytes();
-    let drive_absolute =
-        b.len() >= 3 && b[0].is_ascii_alphabetic() && b[1] == b':' && (b[2] == b'\\' || b[2] == b'/');
+    let drive_absolute = b.len() >= 3
+        && b[0].is_ascii_alphabetic()
+        && b[1] == b':'
+        && (b[2] == b'\\' || b[2] == b'/');
     drive_absolute || s.starts_with("\\\\")
 }
 
 /// 解析一条候选：`%VAR%` 展开 → 绝对路径直查 → 裸名走 PATH。
-fn resolve_candidate(
-    kind: ShellKind,
-    raw: &str,
-    probe: &Probe<'_>,
-) -> Option<(String, String)> {
+fn resolve_candidate(kind: ShellKind, raw: &str, probe: &Probe<'_>) -> Option<(String, String)> {
     if let Some(var) = raw.strip_prefix('%').and_then(|r| r.strip_suffix('%')) {
         let value = (probe.env)(var)?;
         if value.trim().is_empty() {
@@ -410,7 +411,12 @@ mod tests {
         discover_from(&Probe {
             platform,
             env: &|k| env.get(k).cloned(),
-            exists: &|p| files.get(&p.to_string_lossy().to_lowercase()).copied().unwrap_or(false),
+            exists: &|p| {
+                files
+                    .get(&p.to_string_lossy().to_lowercase())
+                    .copied()
+                    .unwrap_or(false)
+            },
         })
     }
 
@@ -421,7 +427,10 @@ mod tests {
         env.insert("ComSpec".into(), "C:\\Windows\\System32\\cmd.exe".into());
         let mut files = HashMap::new();
         let lower = |s: &str| s.to_lowercase();
-        files.insert(lower("C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe"), true);
+        files.insert(
+            lower("C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe"),
+            true,
+        );
         files.insert(lower("C:\\Windows\\System32\\cmd.exe"), true);
 
         let list = discover_with(Platform::Windows, &env, &files);
@@ -485,7 +494,10 @@ mod tests {
 
     #[test]
     fn aliases_resolve_to_stable_ids() {
-        assert_eq!(ShellKind::from_id("PowerShell"), Some(ShellKind::WindowsPowerShell));
+        assert_eq!(
+            ShellKind::from_id("PowerShell"),
+            Some(ShellKind::WindowsPowerShell)
+        );
         assert_eq!(ShellKind::from_id("ps7"), Some(ShellKind::Pwsh));
         assert_eq!(ShellKind::from_id("git_bash"), Some(ShellKind::GitBash));
         assert_eq!(ShellKind::from_id("nope"), None);

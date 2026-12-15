@@ -582,6 +582,59 @@ describe('useChatSessionSubscription', () => {
     expect(outcome).toEqual({ authoritative: true, live: true, backgroundOnly: false })
   })
 
+  it('keeps a running task live across repeated subscriptions without restarting or sending', async () => {
+    const isStreaming = ref(true)
+    const runStatus = ref<ChatRunStatus>({ status: 'running', label: '', task: null })
+    const activeStreamTaskId = ref('task-continuous')
+    const startStreaming = vi.fn()
+    const resetStreamLiveTurnState = vi.fn()
+    const call = vi.fn(async <T = unknown>(_method: string) => ({
+      subscribed: true,
+      run_status: 'running',
+      active_task: { task_id: 'task-continuous', status: 'running' },
+      current_stream_seq: 8,
+      replay_complete: true,
+    }) as T)
+    const rpc = {
+      waitForConnection: vi.fn(async () => {}),
+      call: call as unknown as <T = unknown>(
+        method: string,
+        params?: Record<string, unknown>,
+      ) => Promise<T>,
+    }
+    const subscription = useChatSessionSubscription({
+      rpc,
+      sessionKey: ref('agent:main:webchat:continuous'),
+      lastStreamSeq: ref(8),
+      runStatus,
+      isStreaming,
+      hasActiveInterrupt: ref(false),
+      activeStreamTaskId,
+      activeTaskGroups: ref(new Set<string>()),
+      sessionRunStatus: source => ({
+        status: String(source?.run_status || 'idle') as ChatRunStatusState,
+        label: '',
+        task: source?.active_task || null,
+      }),
+      startStreaming,
+      loadHistory: vi.fn(),
+      resetStreamIdleTimer: vi.fn(),
+      resetStreamLiveTurnState,
+    })
+
+    const first = await subscription.subscribeSession()
+    const second = await subscription.subscribeSession()
+
+    expect(first).toMatchObject({ authoritative: true, live: true })
+    expect(second).toMatchObject({ authoritative: true, live: true })
+    expect(runStatus.value.status).toBe('running')
+    expect(activeStreamTaskId.value).toBe('task-continuous')
+    expect(startStreaming).not.toHaveBeenCalled()
+    expect(resetStreamLiveTurnState).not.toHaveBeenCalled()
+    expect(call.mock.calls.every(([method]) => method === 'sessions.messages.subscribe'))
+      .toBe(true)
+  })
+
   it('preserves the authoritative steer capability when hydration starts a live bubble', async () => {
     const isStreaming = ref(false)
     const runStatus = ref<ChatRunStatus>({ status: 'idle', label: '', task: null })

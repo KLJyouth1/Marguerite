@@ -88,17 +88,72 @@ describe('CommandPalette navigation commands', () => {
     const omni = options.find(option =>
       option.querySelector('.cmdp-option__label')?.textContent?.includes('Omni'),
     )
-    expect(omni, 'Omni Transcend command should be listed').toBeTruthy()
+    expect(omni, 'Omni Transcend command should be listed').toBeInstanceOf(HTMLElement)
     expect(
       omni!.querySelector('.cmdp-option__sub')?.textContent?.trim(),
       'active marker must light for the hyphen kind',
-    ).toBeTruthy()
+    ).toBe('Active')
     // The palette must resolve the group key (or fall back to the stable group id),
     // never put the raw `shared.cmdp.groupModes` key on screen.
     const groupLabels = Array.from(el.querySelectorAll('.cmdp-group-label'))
       .map(node => node.textContent)
     expect(groupLabels).toContain('Modes')
     expect(groupLabels).not.toContain('shared.cmdp.groupModes')
+  })
+
+  it.each([
+    { query: 'overview', id: 'nav:/overview', title: 'Overview', group: 'Observe', path: '/overview' },
+    { query: 'agents', id: 'nav:/agents', title: 'Agents', group: 'Settings', path: '/agents' },
+    { query: 'graph', id: 'nav:/graph', title: 'Graph', group: 'Settings', path: '/graph' },
+  ])('registers and executes the explicit $id deep-link command', async ({ query, id, title, group, path }) => {
+    i18n.global.locale.value = 'en'
+    const el = await mountPalette()
+
+    await search(el, query)
+    const option = el.querySelector<HTMLButtonElement>(`[data-command-id="${id}"]`)
+    expect(option, `${id} must be a real palette option`).not.toBeNull()
+    expect(option?.querySelector('.cmdp-option__label')?.textContent?.trim()).toBe(title)
+    expect(option?.getAttribute('data-command-group')).toBe(group)
+    const expectedGroupLabel = group === 'Observe' ? 'Overview' : 'Settings'
+    const groupLabels = Array.from(el.querySelectorAll('.cmdp-group-label')).map(node => node.textContent?.trim())
+    expect(groupLabels).toContain(expectedGroupLabel)
+
+    option!.click()
+    await nextTick()
+    expect(routerPush).toHaveBeenCalledWith(path)
+  })
+
+  it('executes the Overview deep link from keyboard search rather than the Usage command', async () => {
+    i18n.global.locale.value = 'en'
+    const el = await mountPalette()
+    await search(el, 'overview')
+    const input = el.querySelector<HTMLInputElement>('.cmdp-search__input')!
+    const overview = el.querySelector<HTMLElement>('[data-command-id="nav:/overview"]')!
+    const allOptions = Array.from(el.querySelectorAll<HTMLElement>('.cmdp-option'))
+    const overviewIndex = allOptions.indexOf(overview)
+    expect(overviewIndex).toBeGreaterThanOrEqual(0)
+    for (let index = 0; index < overviewIndex; index += 1) {
+      input.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true, cancelable: true }))
+    }
+    input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }))
+    await nextTick()
+    expect(routerPush).toHaveBeenCalledWith('/overview')
+    expect(routerPush).not.toHaveBeenCalledWith('/usage')
+  })
+
+  it('keeps each nav:path command unique and excludes shell-only surfaces', async () => {
+    i18n.global.locale.value = 'en'
+    const el = await mountPalette()
+    await search(el, 'a')
+    const ids = Array.from(el.querySelectorAll<HTMLElement>('.cmdp-option[data-command-id^="nav:"]'))
+      .map(option => option.dataset.commandId!)
+    expect(new Set(ids).size).toBe(ids.length)
+    for (const path of ['/splash', '/mallow-pet', '/task-overlay', '/conversation-float', '/chat/new']) {
+      expect(ids).not.toContain(`nav:${path}`)
+    }
+    expect(ids.filter(id => id === 'nav:/overview')).toHaveLength(1)
+    expect(ids.filter(id => id === 'nav:/agents')).toHaveLength(1)
+    expect(ids.filter(id => id === 'nav:/graph')).toHaveLength(1)
   })
 
   it('中文界面使用术语表：模式名与分组名不再泄漏英文', async () => {

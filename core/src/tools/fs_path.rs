@@ -81,9 +81,7 @@ pub fn tool_path_arg<'a>(tool: &str, args: &'a HashMap<String, String>) -> Optio
         "file_info" | "read_file" | "list_dir" | "count_lines" => return None,
         _ => return None,
     };
-    args.get(key)
-        .map(|s| s.trim())
-        .filter(|s| !s.is_empty())
+    args.get(key).map(|s| s.trim()).filter(|s| !s.is_empty())
 }
 
 /// 将相对（或绝对）路径解析到工作区内，拒绝任何逃逸工作区的尝试。
@@ -137,9 +135,7 @@ fn roots_escape_err(roots: &[PathBuf], rel: &str) -> anyhow::Error {
         .map(|r| r.display().to_string())
         .collect::<Vec<_>>()
         .join(" | ");
-    anyhow!(
-        "path escapes workspace (roots: {list}): {rel} —— 请改用这些目录内的相对路径重新调用"
-    )
+    anyhow!("path escapes workspace (roots: {list}): {rel} —— 请改用这些目录内的相对路径重新调用")
 }
 
 /// 多根解析（P2-9 多项目工作区）。
@@ -438,15 +434,15 @@ mod tests {
         assert!(read.starts_with(std::fs::canonicalize(&extra).unwrap_or(extra.clone())));
         // 主根也有同名文件时主根优先（顺序稳定，不随文件系统顺序漂移）
         let primary_read = roots.resolve("only-primary.txt").unwrap();
-        assert!(primary_read.starts_with(std::fs::canonicalize(&primary).unwrap_or(primary.clone())));
+        assert!(
+            primary_read.starts_with(std::fs::canonicalize(&primary).unwrap_or(primary.clone()))
+        );
         // 都不存在 → 新建落主根
         let created = roots.resolve("brand-new.txt").unwrap();
         assert!(created.starts_with(std::fs::canonicalize(&primary).unwrap_or(primary.clone())));
         // 绝对路径落在附加根内 → 放行
         let abs_extra = extra.join("only-extra.txt");
-        assert!(roots
-            .resolve(&abs_extra.to_string_lossy())
-            .is_ok());
+        assert!(roots.resolve(&abs_extra.to_string_lossy()).is_ok());
         // 两个根之外 → 拒绝，且错误里列出两个根
         let outside = base.join("outside.txt");
         std::fs::write(&outside, "x").unwrap();

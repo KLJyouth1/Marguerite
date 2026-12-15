@@ -1474,8 +1474,8 @@ impl FtsStore {
     fn with_corpus(docs: &[Doc]) -> Self {
         let dir = std::env::temp_dir().join(format!("mgt-fts-probe-{}", uuid::Uuid::new_v4()));
         std::fs::create_dir_all(&dir).expect("临时目录必须能建");
-        let mut mem =
-            ShortTermMemory::new(&dir.join("short_term.db")).with_max_sessions(docs.len() + PROBE_SESSION_HEADROOM);
+        let mut mem = ShortTermMemory::new(&dir.join("short_term.db"))
+            .with_max_sessions(docs.len() + PROBE_SESSION_HEADROOM);
         mem.init().expect("FTS 夹具库初始化失败");
         for (i, d) in docs.iter().enumerate() {
             mem.store_session(&i.to_string(), &d.text, &[])

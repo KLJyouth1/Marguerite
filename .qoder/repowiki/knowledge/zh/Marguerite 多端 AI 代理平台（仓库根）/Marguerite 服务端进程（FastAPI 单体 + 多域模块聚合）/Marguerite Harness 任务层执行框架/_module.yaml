@@ -1,0 +1,23 @@
+schema_version: 1
+module_path: backend_server/app_harness
+title: Marguerite Harness 任务层执行框架
+scope:
+    - server/app/harness/
+source_files: []
+depends_on: []
+related_to: []
+kk_module_id: 7b9844fa-2a7c-454a-bbb1-42236ab4d790
+kk_ordinal: 6
+kk_cards:
+    architecture_design:
+        id: 71a44d81-7bc8-4678-ab66-7ce287689992
+        title: Marguerite Harness 任务层执行框架
+    coding_conventions:
+        id: dee299d7-3a17-4adf-bd83-4aad802e11c8
+        title: Marguerite Harness 任务层执行框架
+    overview:
+        id: 963e785f-6763-415d-9167-f3330c4f1b34
+        title: Marguerite Harness 任务层执行框架
+    tech_stack:
+        id: cc1cccb6-c697-4c63-9b24-a423eb02cffb
+        title: Marguerite Harness 任务层执行框架

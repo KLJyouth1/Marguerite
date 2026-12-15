@@ -143,7 +143,10 @@ pub struct ModelAccessStore {
     pub profiles: BTreeMap<String, ModelAccessRecord>,
 }
 
-pub fn validate_profile(profile: &ModelProfile, access: &ModelAccessRecord) -> Vec<ValidationIssue> {
+pub fn validate_profile(
+    profile: &ModelProfile,
+    access: &ModelAccessRecord,
+) -> Vec<ValidationIssue> {
     let mut issues = Vec::new();
     let mut require = |field: &str, code: &str, message: &str, invalid: bool| {
         if invalid {
@@ -161,23 +164,43 @@ pub fn validate_profile(profile: &ModelProfile, access: &ModelAccessRecord) -> V
     ] {
         require(field, "required", "不能为空", value.trim().is_empty());
     }
-    let valid_url = reqwest::Url::parse(profile.base_url.trim()).ok().is_some_and(|url| {
-        matches!(url.scheme(), "http" | "https")
-            && url.host_str().is_some()
-            && url.username().is_empty()
-            && url.password().is_none()
-    });
-    require("base_url", "invalid_url", "必须是不带内嵌凭据的 HTTP(S) URL", !valid_url);
+    let valid_url = reqwest::Url::parse(profile.base_url.trim())
+        .ok()
+        .is_some_and(|url| {
+            matches!(url.scheme(), "http" | "https")
+                && url.host_str().is_some()
+                && url.username().is_empty()
+                && url.password().is_none()
+        });
+    require(
+        "base_url",
+        "invalid_url",
+        "必须是不带内嵌凭据的 HTTP(S) URL",
+        !valid_url,
+    );
     require(
         "access.schema_version",
         "unsupported_schema",
         "接入契约版本不受支持",
         access.schema_version != MODEL_ACCESS_SCHEMA_VERSION,
     );
-    let revision_ok = access.revision.strip_prefix("weights-sha256:").is_some_and(|value| {
-        value.len() == 64 && value.bytes().all(|b| b.is_ascii_hexdigit() && !b.is_ascii_uppercase())
-    }) || access.revision.strip_prefix("provider:").is_some_and(|value| !value.trim().is_empty())
-        || access.revision.strip_prefix("surrogate:").is_some_and(|value| !value.trim().is_empty());
+    let revision_ok = access
+        .revision
+        .strip_prefix("weights-sha256:")
+        .is_some_and(|value| {
+            value.len() == 64
+                && value
+                    .bytes()
+                    .all(|b| b.is_ascii_hexdigit() && !b.is_ascii_uppercase())
+        })
+        || access
+            .revision
+            .strip_prefix("provider:")
+            .is_some_and(|value| !value.trim().is_empty())
+        || access
+            .revision
+            .strip_prefix("surrogate:")
+            .is_some_and(|value| !value.trim().is_empty());
     require(
         "revision",
         "invalid_revision",
@@ -189,32 +212,60 @@ pub fn validate_profile(profile: &ModelProfile, access: &ModelAccessRecord) -> V
         "unknown_quantization",
         "缓存身份要求显式量化语义，不能是 unknown/unavailable",
         access.quantization.trim().is_empty()
-            || matches!(access.quantization.trim().to_ascii_lowercase().as_str(), "unknown" | "unavailable"),
+            || matches!(
+                access.quantization.trim().to_ascii_lowercase().as_str(),
+                "unknown" | "unavailable"
+            ),
     );
     let context = &profile.capability.context;
-    require("context.default_tokens", "required", "默认窗口必须大于 0", context.default_tokens == 0);
+    require(
+        "context.default_tokens",
+        "required",
+        "默认窗口必须大于 0",
+        context.default_tokens == 0,
+    );
     require(
         "context.max_tokens",
         "inconsistent_window",
         "最大窗口不得小于默认窗口",
         context.max_tokens < context.default_tokens,
     );
-    require("context.max_output_tokens", "required", "输出上限必须大于 0", context.max_output_tokens == 0);
+    require(
+        "context.max_output_tokens",
+        "required",
+        "输出上限必须大于 0",
+        context.max_output_tokens == 0,
+    );
     require(
         "probe_ttl_secs",
         "out_of_range",
         "证据有效期须在 60 秒到 7 天之间",
         !(60..=7 * 24 * 60 * 60).contains(&access.probe_ttl_secs),
     );
-    let prices = access.pricing.input_per_million.into_iter()
+    let prices = access
+        .pricing
+        .input_per_million
+        .into_iter()
         .chain(access.pricing.output_per_million)
         .chain(access.pricing.cache_read_per_million)
         .chain(access.pricing.cache_write_per_million)
         .chain(access.pricing.windows.iter().flat_map(|window| {
-            [Some(window.input_per_million), Some(window.output_per_million), window.cache_read_per_million, window.cache_write_per_million].into_iter().flatten()
+            [
+                Some(window.input_per_million),
+                Some(window.output_per_million),
+                window.cache_read_per_million,
+                window.cache_write_per_million,
+            ]
+            .into_iter()
+            .flatten()
         }));
     for price in prices {
-        require("pricing", "invalid_price", "价格必须是非负有限数值", !price.is_finite() || price < 0.0);
+        require(
+            "pricing",
+            "invalid_price",
+            "价格必须是非负有限数值",
+            !price.is_finite() || price < 0.0,
+        );
     }
     for window in &access.pricing.windows {
         require(
@@ -250,7 +301,9 @@ pub fn access_fingerprint(profile: &ModelProfile, access: &ModelAccessRecord) ->
 
 impl ModelAccessRecord {
     pub fn is_fresh(&self, profile: &ModelProfile, now_ms: u64) -> bool {
-        let Some(report) = &self.probe else { return false };
+        let Some(report) = &self.probe else {
+            return false;
+        };
         let at = report.text.evidence.probed_at_ms;
         at > 0
             && now_ms >= at
@@ -260,10 +313,18 @@ impl ModelAccessRecord {
 
     pub fn connected(&self, profile: &ModelProfile, now_ms: u64) -> bool {
         self.is_fresh(profile, now_ms)
-            && self.probe.as_ref().is_some_and(|report| report.text.state == ProbeState::Supported)
+            && self
+                .probe
+                .as_ref()
+                .is_some_and(|report| report.text.state == ProbeState::Supported)
     }
 
-    pub fn observation<'a>(&'a self, profile: &ModelProfile, key: &str, now_ms: u64) -> Option<&'a ProbeObservation> {
+    pub fn observation<'a>(
+        &'a self,
+        profile: &ModelProfile,
+        key: &str,
+        now_ms: u64,
+    ) -> Option<&'a ProbeObservation> {
         if !self.is_fresh(profile, now_ms) {
             return None;
         }
@@ -275,7 +336,12 @@ impl ModelAccessRecord {
         }
     }
 
-    pub fn apply_observed_modalities(&self, profile: &ModelProfile, caps: &mut ModelCapabilities, now_ms: u64) {
+    pub fn apply_observed_modalities(
+        &self,
+        profile: &ModelProfile,
+        caps: &mut ModelCapabilities,
+        now_ms: u64,
+    ) {
         for (key, target) in [
             ("image_input", &mut caps.image_input),
             ("image_output", &mut caps.image_output),
@@ -283,7 +349,10 @@ impl ModelAccessRecord {
             ("audio_output", &mut caps.audio_output),
             ("video_output", &mut caps.video_output),
         ] {
-            match self.observation(profile, key, now_ms).map(|observation| observation.state) {
+            match self
+                .observation(profile, key, now_ms)
+                .map(|observation| observation.state)
+            {
                 Some(ProbeState::Supported) => *target = true,
                 Some(ProbeState::Unsupported) => *target = false,
                 Some(ProbeState::Unverified) | None => {}
@@ -291,15 +360,28 @@ impl ModelAccessRecord {
         }
     }
 
-    pub fn runtime_contract(&self, profile: &ModelProfile, declared: &ModelCapabilityContract, now_ms: u64) -> ModelCapabilityContract {
+    pub fn runtime_contract(
+        &self,
+        profile: &ModelProfile,
+        declared: &ModelCapabilityContract,
+        now_ms: u64,
+    ) -> ModelCapabilityContract {
         let mut contract = declared.clone();
-        let efforts = declared.thinking.efforts.keys().cloned().collect::<Vec<_>>();
+        let efforts = declared
+            .thinking
+            .efforts
+            .keys()
+            .cloned()
+            .collect::<Vec<_>>();
         for effort in efforts {
             match self.observation(profile, &format!("thinking.{effort}"), now_ms) {
                 Some(observation) if observation.state == ProbeState::Supported => {
                     if let (Some(mapping), Some(value)) = (
                         contract.thinking.efforts.get_mut(&effort),
-                        observation.accepted_value.as_ref().filter(|value| !value.is_empty()),
+                        observation
+                            .accepted_value
+                            .as_ref()
+                            .filter(|value| !value.is_empty()),
                     ) {
                         mapping.effort = Some(value.clone());
                     }
@@ -310,25 +392,44 @@ impl ModelAccessRecord {
                 _ => {}
             }
         }
-        match self.observation(profile, "cache_breakpoints", now_ms).map(|observation| observation.state) {
-            Some(ProbeState::Supported) => contract.cache.semantics = crate::model::capability_contract::CacheSemantics::ExplicitBreakpoints,
-            Some(ProbeState::Unsupported) => contract.cache.semantics = crate::model::capability_contract::CacheSemantics::Disabled,
+        match self
+            .observation(profile, "cache_breakpoints", now_ms)
+            .map(|observation| observation.state)
+        {
+            Some(ProbeState::Supported) => {
+                contract.cache.semantics =
+                    crate::model::capability_contract::CacheSemantics::ExplicitBreakpoints
+            }
+            Some(ProbeState::Unsupported) => {
+                contract.cache.semantics =
+                    crate::model::capability_contract::CacheSemantics::Disabled
+            }
             Some(ProbeState::Unverified) | None => {}
         }
         contract
     }
 
-    pub fn pairing_contract(&self, profile: &ModelProfile, declared: &ModelCapabilityContract, now_ms: u64) -> ModelCapabilityContract {
+    pub fn pairing_contract(
+        &self,
+        profile: &ModelProfile,
+        declared: &ModelCapabilityContract,
+        now_ms: u64,
+    ) -> ModelCapabilityContract {
         let mut contract = ModelCapabilityContract {
             context: declared.context.clone(),
             ..Default::default()
         };
         for (effort, declared_mapping) in &declared.thinking.efforts {
-            if let Some(observation) = self.observation(profile, &format!("thinking.{effort}"), now_ms)
+            if let Some(observation) = self
+                .observation(profile, &format!("thinking.{effort}"), now_ms)
                 .filter(|observation| observation.state == ProbeState::Supported)
             {
                 let mut mapping = declared_mapping.clone();
-                if let Some(value) = observation.accepted_value.as_ref().filter(|value| !value.is_empty()) {
+                if let Some(value) = observation
+                    .accepted_value
+                    .as_ref()
+                    .filter(|value| !value.is_empty())
+                {
                     mapping.effort = Some(value.clone());
                 }
                 contract.thinking.efforts.insert(effort.clone(), mapping);
@@ -338,10 +439,19 @@ impl ModelAccessRecord {
             contract.thinking.protocol = declared.thinking.protocol;
             contract.thinking.reasoning_billing = declared.thinking.reasoning_billing;
         }
-        contract.cache.semantics = match self.observation(profile, "cache_breakpoints", now_ms).map(|observation| observation.state) {
-            Some(ProbeState::Supported) => crate::model::capability_contract::CacheSemantics::ExplicitBreakpoints,
-            Some(ProbeState::Unsupported) => crate::model::capability_contract::CacheSemantics::Disabled,
-            Some(ProbeState::Unverified) | None => crate::model::capability_contract::CacheSemantics::Unknown,
+        contract.cache.semantics = match self
+            .observation(profile, "cache_breakpoints", now_ms)
+            .map(|observation| observation.state)
+        {
+            Some(ProbeState::Supported) => {
+                crate::model::capability_contract::CacheSemantics::ExplicitBreakpoints
+            }
+            Some(ProbeState::Unsupported) => {
+                crate::model::capability_contract::CacheSemantics::Disabled
+            }
+            Some(ProbeState::Unverified) | None => {
+                crate::model::capability_contract::CacheSemantics::Unknown
+            }
         };
         contract
     }
@@ -356,7 +466,10 @@ impl ModelAccessRecord {
         now_ms: u64,
     ) {
         use crate::model::cap::CapabilityState;
-        let state = |key: &str| match self.observation(profile, key, now_ms).map(|observation| observation.state) {
+        let state = |key: &str| match self
+            .observation(profile, key, now_ms)
+            .map(|observation| observation.state)
+        {
             Some(ProbeState::Supported) => CapabilityState::Supported,
             Some(ProbeState::Unsupported) => CapabilityState::Unsupported,
             Some(ProbeState::Unverified) | None => CapabilityState::Unknown,
@@ -364,13 +477,17 @@ impl ModelAccessRecord {
         entry.native_tool_calls = state("tool_calls");
         entry.parallel_tool_calls = state("parallel_tool_calls");
         entry.structured_output = state("strict_schema");
-        entry.multimodal.text = self.observation(profile, "text", now_ms)
+        entry.multimodal.text = self
+            .observation(profile, "text", now_ms)
             .is_some_and(|observation| observation.state == ProbeState::Supported);
-        entry.multimodal.image = self.observation(profile, "image_input", now_ms)
+        entry.multimodal.image = self
+            .observation(profile, "image_input", now_ms)
             .is_some_and(|observation| observation.state == ProbeState::Supported);
-        entry.multimodal.audio = self.observation(profile, "audio_input", now_ms)
+        entry.multimodal.audio = self
+            .observation(profile, "audio_input", now_ms)
             .is_some_and(|observation| observation.state == ProbeState::Supported);
-        entry.multimodal.video = self.observation(profile, "video_input", now_ms)
+        entry.multimodal.video = self
+            .observation(profile, "video_input", now_ms)
             .is_some_and(|observation| observation.state == ProbeState::Supported);
         let pairing = self.pairing_contract(profile, &profile.capability, now_ms);
         entry.reasoning.max_effort = [
@@ -382,12 +499,16 @@ impl ModelAccessRecord {
         .into_iter()
         .find(|effort| pairing.thinking.supports(*effort))
         .unwrap_or(crate::model::thinking::ThinkingEffort::Off);
-        entry.reasoning.mode = if entry.reasoning.max_effort == crate::model::thinking::ThinkingEffort::Off {
-            crate::model::capability_matrix::ReasoningMode::Off
-        } else {
-            crate::model::capability_matrix::ReasoningMode::Effort
-        };
-        if let (Some(input), Some(output)) = (self.pricing.input_per_million, self.pricing.output_per_million) {
+        entry.reasoning.mode =
+            if entry.reasoning.max_effort == crate::model::thinking::ThinkingEffort::Off {
+                crate::model::capability_matrix::ReasoningMode::Off
+            } else {
+                crate::model::capability_matrix::ReasoningMode::Effort
+            };
+        if let (Some(input), Some(output)) = (
+            self.pricing.input_per_million,
+            self.pricing.output_per_million,
+        ) {
             if !self.pricing.currency.trim().is_empty() {
                 entry.billing = crate::model::capability_matrix::BillingBasis {
                     unit: crate::model::capability_matrix::BillingUnit::PerMillionTokens,
@@ -413,7 +534,11 @@ pub fn now_ms() -> u64 {
 }
 
 pub fn record_for(profile_id: &str) -> Option<ModelAccessRecord> {
-    ModelAccessStore::load_from(&store_path()).ok()?.profiles.get(profile_id).cloned()
+    ModelAccessStore::load_from(&store_path())
+        .ok()?
+        .profiles
+        .get(profile_id)
+        .cloned()
 }
 
 impl ModelAccessStore {
@@ -465,7 +590,12 @@ mod tests {
             tier_caps: TierCaps::default(),
             tier_caps_declared: false,
             wire_api: WireApi::Chat,
-            capabilities: ModelCapabilities { declared: true, text: true, image_input: true, ..Default::default() },
+            capabilities: ModelCapabilities {
+                declared: true,
+                text: true,
+                image_input: true,
+                ..Default::default()
+            },
             capability: ModelCapabilityContract {
                 context: crate::model::capability_contract::ContextCapability {
                     default_tokens: 4096,
@@ -491,7 +621,10 @@ mod tests {
         ProbeObservation {
             state,
             failure,
-            evidence: ProbeEvidence { probed_at_ms: 1_000, ..Default::default() },
+            evidence: ProbeEvidence {
+                probed_at_ms: 1_000,
+                ..Default::default()
+            },
             ..Default::default()
         }
     }
@@ -506,7 +639,10 @@ mod tests {
         p.capability.context.max_tokens = 1024;
         let issues = validate_profile(&p, &a);
         for field in ["revision", "quantization", "context.max_tokens"] {
-            assert!(issues.iter().any(|issue| issue.field == field), "missing {field}: {issues:?}");
+            assert!(
+                issues.iter().any(|issue| issue.field == field),
+                "missing {field}: {issues:?}"
+            );
         }
     }
 
@@ -539,10 +675,18 @@ mod tests {
             )]),
             ..Default::default()
         });
-        let mut caps = ModelCapabilities { declared: true, text: true, image_input: true, ..Default::default() };
+        let mut caps = ModelCapabilities {
+            declared: true,
+            text: true,
+            image_input: true,
+            ..Default::default()
+        };
         a.apply_observed_modalities(&p, &mut caps, 2_000);
         assert!(caps.image_input, "网络故障不得覆盖声明成不支持");
-        assert_eq!(a.observation(&p, "image_input", 2_000).unwrap().state, ProbeState::Unverified);
+        assert_eq!(
+            a.observation(&p, "image_input", 2_000).unwrap().state,
+            ProbeState::Unverified
+        );
     }
 
     #[test]
@@ -558,7 +702,12 @@ mod tests {
             )]),
             ..Default::default()
         });
-        let mut caps = ModelCapabilities { declared: true, text: true, image_input: true, ..Default::default() };
+        let mut caps = ModelCapabilities {
+            declared: true,
+            text: true,
+            image_input: true,
+            ..Default::default()
+        };
         a.apply_observed_modalities(&p, &mut caps, 2_000);
         assert!(!caps.image_input);
         caps.image_input = true;
@@ -573,7 +722,10 @@ mod tests {
         declared.thinking.protocol = ThinkingProtocol::ReasoningEffort;
         declared.thinking.efforts.insert(
             "normal".into(),
-            crate::model::capability_contract::ThinkingEffortMapping { effort: Some("low".into()), budget_tokens: None },
+            crate::model::capability_contract::ThinkingEffortMapping {
+                effort: Some("low".into()),
+                budget_tokens: None,
+            },
         );
         declared.cache.semantics = CacheSemantics::ExplicitBreakpoints;
         let mut a = access();
@@ -581,18 +733,26 @@ mod tests {
             fingerprint: access_fingerprint(&p, &a),
             text: observation(ProbeState::Unverified, ProbeFailure::Skipped),
             capabilities: BTreeMap::from([
-                ("thinking.normal".into(), ProbeObservation {
-                    accepted_value: Some("low".into()),
-                    ..observation(ProbeState::Supported, ProbeFailure::None)
-                }),
-                ("cache_breakpoints".into(), observation(ProbeState::Unverified, ProbeFailure::NetworkOrGateway)),
+                (
+                    "thinking.normal".into(),
+                    ProbeObservation {
+                        accepted_value: Some("low".into()),
+                        ..observation(ProbeState::Supported, ProbeFailure::None)
+                    },
+                ),
+                (
+                    "cache_breakpoints".into(),
+                    observation(ProbeState::Unverified, ProbeFailure::NetworkOrGateway),
+                ),
             ]),
             ..Default::default()
         });
         let runtime = a.runtime_contract(&p, &declared, 2_000);
         assert_eq!(runtime.cache.semantics, CacheSemantics::ExplicitBreakpoints);
         let pairing = a.pairing_contract(&p, &declared, 2_000);
-        assert!(pairing.thinking.supports(crate::model::thinking::ThinkingEffort::Normal));
+        assert!(pairing
+            .thinking
+            .supports(crate::model::thinking::ThinkingEffort::Normal));
         assert_eq!(pairing.cache.semantics, CacheSemantics::Unknown);
     }
 

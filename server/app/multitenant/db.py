@@ -39,12 +39,23 @@ MIGRATIONS = (
     ("011_finance_ledger", MIGRATIONS_DIR / "011_finance_ledger.sql"),
     ("012_deferred_debts", MIGRATIONS_DIR / "012_deferred_debts.sql"),
     ("013_balance_floor_zero", MIGRATIONS_DIR / "013_balance_floor_zero.sql"),
+    ("014_registration_gift", MIGRATIONS_DIR / "014_registration_gift.sql"),
+    ("015_org_kind", MIGRATIONS_DIR / "015_org_kind.sql"),
+    ("016_usage_event_detail", MIGRATIONS_DIR / "016_usage_event_detail.sql"),
+    ("017_device_grant_revoke", MIGRATIONS_DIR / "017_device_grant_revoke.sql"),
+    # ERP MVP（app/erp/__init__.py 契约：迁移由本模块统一执行）。文件编号 012 与
+    # 012_deferred_debts 是两条并行批次各自的序号，版本键不同、互不覆盖；
+    # ERP 表无外键依赖（租户隔离在服务层），放在末尾对已应用库幂等补跑。
+    ("012_erp_mvp", Path(__file__).resolve().parents[1] / "erp" / "migrations" / "012_erp_mvp.sql"),
 )
 APPEND_ONLY_TABLES = (
     "mt_quota_ledger", "mt_metering_ledger", "mt_payment_events", "mt_audit_log",
     "mtq_quality_budget_ledger", "mtq_quality_receipts", "mtq_calibration_baselines", "mtq_reuse_audit",
     "mt_ledger_entries", "mt_order_transitions", "mt_feature_changes", "mt_fulfillment_receipts",
-    "mt_credit_ledger",
+    "mt_credit_ledger", "mt_usage_events",
+    # ERP 流水三表（012_erp_mvp.sql 设计边界：库存变动/订单迁移/收付款只追加，
+    # 改错走红冲；与 mt_audit_log 同口径由这里统一装触发器）。
+    "erp_stock_moves", "erp_order_transitions", "erp_payments",
 )
 
 
@@ -64,9 +75,36 @@ def _row_value(row, key: str):
     return row[key] if isinstance(row, dict) else row[0]
 
 
+# 迁移文件名一改号，版本键就换了身份：旧库记的是旧键，注册表只认新键，
+# 于是同一份 DDL 会被当成「未应用」再跑一遍。实测 site.db：2026-12-01
+# 21:01 记下 013_deferred_debts / 014_balance_floor_zero，文件改名后
+# 2026-12-02 10:00 又以 012_deferred_debts / 013_balance_floor_zero 重放。
+# 这里登记「同一份 DDL 的历史键」；命中即视为已应用：只补登记新键，不重放语句。
+LEGACY_VERSION_ALIASES: dict[str, tuple[str, ...]] = {
+    "012_deferred_debts": ("013_deferred_debts",),
+    "013_balance_floor_zero": ("014_balance_floor_zero",),
+}
+
+
+def _applied_record(wrapped, version: str) -> tuple[str, int] | None:
+    """已应用凭据：(实际命中的版本键, 应用时间戳)。未应用返回 None。
+
+    先认新键，再认历史别名键——两个键都在（改名前后的库）时以新键为准。
+    """
+    for candidate in (version, *LEGACY_VERSION_ALIASES.get(version, ())):
+        row = wrapped.execute(
+            "SELECT version, applied_at_ms FROM mt_schema_migrations WHERE version=?",
+            (candidate,),
+        ).fetchone()
+        if row is not None:
+            if isinstance(row, dict):
+                return str(row["version"]), int(row["applied_at_ms"])
+            return str(row[0]), int(row[1])
+    return None
+
+
 def _applied(wrapped, version: str) -> bool:
-    row = wrapped.execute("SELECT 1 AS present FROM mt_schema_migrations WHERE version=?", (version,)).fetchone()
-    return row is not None and bool(_row_value(row, "present"))
+    return _applied_record(wrapped, version) is not None
 
 
 def _install_append_only_triggers(wrapped) -> None:
@@ -101,6 +139,27 @@ def _install_append_only_triggers(wrapped) -> None:
         )
 
 
+def _install_stock_guard_trigger(wrapped) -> None:
+    """F3 物理守恒：erp_stock 余额拒绝一切 UPDATE（「禁止直接改库存数」）。
+
+    单据驱动的余额落账走 INSERT OR REPLACE（inventory.apply_move），不经过
+    UPDATE 路径，所以这里能用与 append-only 同形态的无条件 BEFORE UPDATE
+    触发器（sqlcompat 可翻译成 MySQL SIGNAL）；erp_stock 不是 append-only，
+    不装 no_delete（REPLACE 内部是删除+插入）。PostgreSQL 复用 mt_reject_mutation。
+    """
+    if wrapped.dialect in ("sqlite", "mysql"):
+        wrapped.execute(
+            "CREATE TRIGGER IF NOT EXISTS erp_stock_no_update BEFORE UPDATE ON erp_stock "
+            "BEGIN SELECT RAISE(ABORT,'erp_stock is document-driven'); END"
+        )
+        return
+    wrapped.execute("DROP TRIGGER IF EXISTS erp_stock_no_update ON erp_stock")
+    wrapped.execute(
+        "CREATE TRIGGER erp_stock_no_update BEFORE UPDATE ON erp_stock "
+        "FOR EACH ROW EXECUTE FUNCTION mt_reject_mutation()"
+    )
+
+
 def _seed_plans(wrapped) -> None:
     wrapped.execute(
         """INSERT INTO mt_plans
@@ -127,7 +186,15 @@ def migrate_connection(connection) -> None:
         "(version TEXT PRIMARY KEY,applied_at_ms BIGINT NOT NULL)"
     )
     for version, path in MIGRATIONS:
-        if _applied(wrapped, version):
+        applied = _applied_record(wrapped, version)
+        if applied is not None:
+            applied_version, applied_at_ms = applied
+            if applied_version != version:
+                # 历史键已应用：补登记新键（沿用原时间戳），不重放 DDL。
+                wrapped.execute(
+                    "INSERT INTO mt_schema_migrations(version,applied_at_ms) VALUES(?,?)",
+                    (version, applied_at_ms),
+                )
             continue
         if version == "002_billing":
             from app.billing.migrate import prepare_billing
@@ -161,6 +228,7 @@ def migrate_connection(connection) -> None:
 
     seed_billing(wrapped)
     _install_append_only_triggers(wrapped)
+    _install_stock_guard_trigger(wrapped)
     if wrapped.dialect == "sqlite":
         violations = wrapped.execute("PRAGMA foreign_key_check").fetchall()
         if violations:
@@ -199,7 +267,12 @@ class Connection:
             stmt_params = tuple(params) if is_last else ()
             try:
                 cursor = self.raw.cursor()
-                cursor.execute(query, stmt_params)
+                # 无参数时必须传 None 而不是 ()：PyMySQL 的 _mogrify 按
+                # ``args is not None`` 判定是否做 printf 格式化，空元组也会触发
+                # ``query % ()``——SQL 字符串字面量里的任何裸 %（如协议文案里的
+                # 20%、80%）都会报 not enough arguments for format string
+                # （2026-12-07 实测 ecosystem 迁移 001 的 INSERT 触发）。
+                cursor.execute(query, stmt_params if stmt_params else None)
             except Exception as exc:
                 # DDL 幂等容忍：迁移重跑时“对象已存在”不报错（1050/1060/
                 # 1061/1068）；其它错误一律映射后抛出。

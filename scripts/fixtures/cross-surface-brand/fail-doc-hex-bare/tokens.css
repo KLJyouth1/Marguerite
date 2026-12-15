@@ -1,0 +1,10 @@
+/* Fixture (negative): a document colour used by a real rule instead of a
+   registered token definition. Only the doc-hex detector can catch it — no
+   role name is bound, so the binding detector stays quiet. */
+:root {
+  --vb-ink: #2B2118;
+}
+.doc-table th {
+  background: #5C3A1A;
+  color: #FFFFFF;
+}

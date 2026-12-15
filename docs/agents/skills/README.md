@@ -1,6 +1,6 @@
 # 项目技能源（仓库受跟踪）
 
-`.trae/skills/` 是**本机安装副本**（被 `.gitignore:150` 忽略，不随仓库发布）；本目录才是源，两处 `SKILL.md` 必须逐字节一致。
+`.trae/skills/` 是**本机安装副本**（被 `.gitignore:150` 忽略，不随仓库发布）；本目录才是源，两处 `SKILL.md` 必须逐字节一致。带 `README.md` / `checklist.md` 等兄弟 Markdown 的技能，安装时必须连同这些文件一起复制，否则源目录里的相对链接会在安装副本中断开。
 
 > ## ⚠️ 「12/12」是词法覆盖，不是已生效
 >
@@ -22,18 +22,19 @@
 | [failure-attribution](failure-attribution/SKILL.md) | 测试红、构建红、复现不了、两次结果不同 | 没有对照组，就没有定性 |
 | [fixture-authenticity](fixture-authenticity/SKILL.md) | 测试过了但产物不对、mock/seed/往返丢字段 | 先把产品改坏，看测试会不会红 |
 | [universal-claim-boundary](universal-claim-boundary/SKILL.md) | 要写「已受控/已覆盖/已隔离/全部/零风险」 | 写不出不覆盖什么，就写不出已覆盖 |
-| [marguerite-kickoff-contract](marguerite-kickoff-contract/SKILL.md) | 本仓库开工、改代码、跑门禁、声明完成 | 20 条可判定规则（R1–R4 优先） |
+| [marguerite-kickoff-contract](marguerite-kickoff-contract/SKILL.md) | 本仓库开工、改代码、跑门禁、声明完成 | 30 条可判定规则（R1–R4 优先） |
 | [hidden-bug-hunt](hidden-bug-hunt/SKILL.md) | 大仓里找跨文件/递归/并发/时序的隐形缺陷，怀疑测试没覆盖到真路径 | 先最小复现与对照组定性，再最小修复 |
 | [legacy-sdk-adaptation](legacy-sdk-adaptation/SKILL.md) | 接国内服务 SDK 或老框架，文档与实测不符、要最小侵入改造 | 先建版本矩阵，只包差异点，差异写成会红的用例 |
 | [marguerite-ppt-craft](marguerite-ppt-craft/SKILL.md) | 做 PPT / 演示文稿 / 汇报材料，或要检查既有 pptx | 大纲 JSON → 编译 pptx → 渲染回读，不通过不返回成功 |
 | [review-agent](review-agent/SKILL.md) | 改完代码要审、问「这版能不能合」、要看 diff 有没有真缺陷 | 五条判据全过才报，否则 No findings |
+| [marguerite-server-deploy](marguerite-server-deploy/SKILL.md) | 把最新代码同步/发布到官网服务器、重启与健康检查、线上故障回滚 | 先备份、只覆盖代码、不碰 `.env`/DB/`downloads/`，健康三连全绿才算成功 |
 
 ## 安装（新机器 / 新同事）
 
 ```powershell
 Get-ChildItem docs\agents\skills -Directory | Where-Object { Test-Path (Join-Path $_.FullName 'SKILL.md') } | ForEach-Object {
   $dst = ".trae\skills\$($_.Name)"; New-Item -ItemType Directory -Force $dst | Out-Null
-  Copy-Item (Join-Path $_.FullName 'SKILL.md') (Join-Path $dst 'SKILL.md') -Force
+  Copy-Item (Join-Path $_.FullName '*.md') $dst -Force
 }
 ```
 

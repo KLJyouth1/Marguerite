@@ -127,7 +127,10 @@ mod tests {
 
     #[test]
     fn session_key_parsing_is_strict() {
-        assert_eq!(agent_id_from_session_key("agent:main:webchat:x"), Some("main"));
+        assert_eq!(
+            agent_id_from_session_key("agent:main:webchat:x"),
+            Some("main")
+        );
         assert_eq!(agent_id_from_session_key("agent::webchat:x"), None);
         assert_eq!(agent_id_from_session_key("ws.plain"), None);
         assert_eq!(

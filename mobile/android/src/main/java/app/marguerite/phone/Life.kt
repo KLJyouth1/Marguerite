@@ -75,13 +75,21 @@ object Life {
     fun dayStart(ms: Long = now()): Long = Instant.ofEpochMilli(ms).atZone(ZoneId.systemDefault()).toLocalDate().atStartOfDay(ZoneId.systemDefault()).toInstant().toEpochMilli()
 }
 
-/** Local reminders via AlarmManager + notification. */
+/**
+ * 旧任务提醒的兼容门面。新排期统一进入 [app.marguerite.phone.reminders.ReminderScheduler]，
+ * 使用 A4 的稳定 id、降级、触发去重与开机恢复；本类不再维护第二套调度规则。
+ *
+ * [Receiver] 仅为升级前已经交给 AlarmManager 的旧 PendingIntent 保留；新闹钟不会指向它。
+ * [Boot] 不再单独注册 BOOT_COMPLETED，旧任务由 A4 BootReceiver 一次性迁移，避免双重启广播各排一次。
+ */
 object Reminders {
-    const val CHANNEL = "reminders"
+    const val CHANNEL = app.marguerite.phone.reminders.ReminderScheduler.CHANNEL
     class Receiver : BroadcastReceiver() {
         override fun onReceive(ctx: Context, intent: Intent) {
             val title = intent.getStringExtra("title") ?: return
             val id = intent.getIntExtra("id", title.hashCode())
+            // 真实触发证据：系统把广播送进来才算数（授权中心读这条，而不是读「我们调用过 set()」）。
+            writeAlarmLog(ctx, intent.getStringExtra("taskId") ?: title, intent.getLongExtra("planned", 0L))
             ensureChannel(ctx)
             val open = PendingIntent.getActivity(ctx, id, Intent(ctx, MainActivity::class.java).putExtra("open", "tasks"), PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
             val n = NotificationCompat.Builder(ctx, CHANNEL).setSmallIcon(android.R.drawable.ic_dialog_info)
@@ -91,27 +99,31 @@ object Reminders {
     }
     class Boot : BroadcastReceiver() {
         override fun onReceive(ctx: Context, intent: Intent) {
-            if (intent.action != Intent.ACTION_BOOT_COMPLETED) return
-            val prefs = ctx.getSharedPreferences("marguerite", Context.MODE_PRIVATE)
-            val a = JSONArray(prefs.getString("tasks", "[]") ?: "[]")
-            for (i in 0 until a.length()) { val t = a.getJSONObject(i); if (t.optLong("due", 0) > now() && t.optString("status") != Status.DONE) schedule(ctx, t.optString("id"), t.optString("title"), t.optLong("due")) }
+            if (intent.action != Intent.ACTION_BOOT_COMPLETED && intent.action != Intent.ACTION_MY_PACKAGE_REPLACED) return
+            app.marguerite.phone.reminders.ReminderScheduler.restoreAfterBoot(ctx)
         }
     }
-    fun ensureChannel(ctx: Context) {
-        val nm = ctx.getSystemService(NotificationManager::class.java)
-        if (nm.getNotificationChannel(CHANNEL) == null) nm.createNotificationChannel(NotificationChannel(CHANNEL, "任务提醒", NotificationManager.IMPORTANCE_DEFAULT))
+    fun ensureChannel(ctx: Context) = app.marguerite.phone.reminders.ReminderScheduler.ensureChannel(ctx)
+
+    /** 精确权限关闭或 ROM 拒绝时由 A4 自动降级；只有 AlarmManager 接受才返回 true。 */
+    fun schedule(ctx: Context, taskId: String, title: String, at: Long): Boolean {
+        cancelLegacyAlarm(ctx, taskId)
+        val id = app.marguerite.phone.reminders.ReminderScheduler.TASK_ID_PREFIX + taskId
+        val result = app.marguerite.phone.reminders.ReminderScheduler.scheduleOneShot(ctx, id, title, title, at)
+        return result is app.marguerite.phone.reminders.ReminderScheduler.Result.Accepted
     }
-    fun schedule(ctx: Context, taskId: String, title: String, at: Long) {
-        if (at <= now()) return
-        val id = taskId.hashCode()
-        val intent = Intent(ctx, Receiver::class.java).putExtra("title", title).putExtra("id", id)
-        val pi = PendingIntent.getBroadcast(ctx, id, intent, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
-        val am = ctx.getSystemService(AlarmManager::class.java)
-        am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, pi)
-    }
+
     fun cancel(ctx: Context, taskId: String) {
+        cancelLegacyAlarm(ctx, taskId)
+        val id = app.marguerite.phone.reminders.ReminderScheduler.TASK_ID_PREFIX + taskId
+        app.marguerite.phone.reminders.ReminderScheduler.cancel(ctx, id)
+        app.marguerite.phone.reminders.ReminderStore(ctx).remove(id)
+    }
+
+    /** 只撤销旧版本留在系统里的 PendingIntent，不碰 A4 闹钟。 */
+    internal fun cancelLegacyAlarm(ctx: Context, taskId: String) {
         val pi = PendingIntent.getBroadcast(ctx, taskId.hashCode(), Intent(ctx, Receiver::class.java), PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
-        ctx.getSystemService(AlarmManager::class.java).cancel(pi)
+        ctx.getSystemService(AlarmManager::class.java)?.cancel(pi)
     }
 }
 
@@ -127,7 +139,11 @@ object Artifacts {
         return target.name
     }
     fun shareIntent(ctx: Context, path: String): Intent {
-        val uri = androidx.core.content.FileProvider.getUriForFile(ctx, ctx.packageName + ".files", File(path))
+        // authority 从包里真实声明里取，不是拼字符串：拼错时 FileProvider 只会抛一句没有信息量的
+        // "Couldn't find meta-data"，这里提前给出能看懂的原因。
+        val authority = PermProbe.fileProviderAuthority(ctx)
+            ?: throw IllegalArgumentException("FileProvider 未在清单里声明，分享不可用")
+        val uri = androidx.core.content.FileProvider.getUriForFile(ctx, authority, File(path))
         return Intent(Intent.ACTION_SEND).setType("*/*").putExtra(Intent.EXTRA_STREAM, uri).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
     }
 }

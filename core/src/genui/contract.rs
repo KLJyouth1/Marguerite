@@ -36,6 +36,76 @@ impl Widget {
             Widget::Form(_) => "form",
         }
     }
+
+    /// widget 标识（校验报错定位用）。
+    ///
+    /// [`Card`] 契约本身没有 `id` 字段，故返回类型名 `"card"`；
+    /// 其余变体返回各自的 `id` 字段。
+    pub fn id(&self) -> &str {
+        match self {
+            Widget::Card(_) => "card",
+            Widget::Button(b) => &b.id,
+            Widget::ProgressBar(p) => &p.id,
+            Widget::Form(f) => &f.id,
+        }
+    }
+
+    /// 全部需过沙箱校验的文本字段，返回 `(字段名, 文本)` 序列。
+    ///
+    /// 与 [`crate::genui::widget::Widget::text_fields`] 同纪律：match 穷尽，
+    /// 新增变体若不在此列出字段则编译不通过，校验面不会被静默漏掉。
+    pub fn text_fields(&self) -> Vec<(&'static str, &str)> {
+        let mut out: Vec<(&'static str, &str)> = Vec::new();
+        match self {
+            Widget::Card(c) => {
+                // Card 无 id 字段，用类型名占位（同样过一遍扫描，语义上恒干净）。
+                out.push(("id", "card"));
+                out.push(("card.title", &c.title));
+                for line in &c.body {
+                    out.push(("card.body", line));
+                }
+                for btn in &c.actions {
+                    out.extend(btn.text_fields());
+                }
+            }
+            Widget::Button(b) => out.extend(b.text_fields()),
+            Widget::ProgressBar(p) => out.push(("id", &p.id)),
+            Widget::Form(f) => {
+                out.push(("id", &f.id));
+                for field in &f.fields {
+                    match field {
+                        FormField::Text {
+                            id,
+                            label,
+                            placeholder,
+                        } => {
+                            out.push(("field.id", id));
+                            out.push(("field.label", label));
+                            out.push(("field.placeholder", placeholder));
+                        }
+                        FormField::Select { id, label, options } => {
+                            out.push(("field.id", id));
+                            out.push(("field.label", label));
+                            for opt in options {
+                                out.push(("field.option", opt));
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        out
+    }
+}
+
+impl Button {
+    /// 按钮自身需过沙箱校验的文本字段（`id` + `label`）。
+    ///
+    /// 供 [`Widget::text_fields`] 与独立的按钮渲染入口
+    /// （[`crate::genui::render::render_button_hover`]）共用。
+    pub fn text_fields(&self) -> Vec<(&'static str, &str)> {
+        vec![("button.id", &self.id), ("button.label", &self.label)]
+    }
 }
 
 /// 卡片：标题 + 若干正文行 + 底部操作按钮。

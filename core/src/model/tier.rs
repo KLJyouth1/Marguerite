@@ -235,16 +235,28 @@ impl TierCaps {
         let need = tier.caps();
         let mut why = Vec::new();
         if self.context_window < need.context_window {
-            why.push(format!("上下文 {} < 准入 {}", self.context_window, need.context_window));
+            why.push(format!(
+                "上下文 {} < 准入 {}",
+                self.context_window, need.context_window
+            ));
         }
         if self.ttft_budget_ms > need.ttft_budget_ms {
-            why.push(format!("TTFT {}ms > 准入 {}ms", self.ttft_budget_ms, need.ttft_budget_ms));
+            why.push(format!(
+                "TTFT {}ms > 准入 {}ms",
+                self.ttft_budget_ms, need.ttft_budget_ms
+            ));
         }
         if self.cost_per_m_in > need.cost_per_m_in {
-            why.push(format!("输入单价 {} > 准入 {}", self.cost_per_m_in, need.cost_per_m_in));
+            why.push(format!(
+                "输入单价 {} > 准入 {}",
+                self.cost_per_m_in, need.cost_per_m_in
+            ));
         }
         if self.cost_per_m_out > need.cost_per_m_out {
-            why.push(format!("输出单价 {} > 准入 {}", self.cost_per_m_out, need.cost_per_m_out));
+            why.push(format!(
+                "输出单价 {} > 准入 {}",
+                self.cost_per_m_out, need.cost_per_m_out
+            ));
         }
         if self.max_reasoning < need.max_reasoning {
             why.push(format!(
@@ -327,8 +339,11 @@ pub fn judge(caps: TierCaps, caps_declared: bool, tier: ModelTier) -> Admission 
 /// 按档位准入过滤一条有序候选链（M2 核心）。
 ///
 /// `lookup` 把 id 映射为 (caps, 是否已显式声明)；返回 None 表示该 id 不在档案表里。
-pub fn filter_chain(chain: &[String], tier: ModelTier,
-                    lookup: impl Fn(&str) -> Option<(TierCaps, bool)>) -> TierChain {
+pub fn filter_chain(
+    chain: &[String],
+    tier: ModelTier,
+    lookup: impl Fn(&str) -> Option<(TierCaps, bool)>,
+) -> TierChain {
     let mut out = TierChain::default();
     for id in chain {
         match lookup(id) {
@@ -337,7 +352,7 @@ pub fn filter_chain(chain: &[String], tier: ModelTier,
                 Admission::Admitted => out.candidates.push(id.clone()),
                 Admission::Unverified => {
                     out.unverified.push(id.clone());
-                    out.candidates.push(id.clone());   // 信任档位声明，但标记未验证
+                    out.candidates.push(id.clone()); // 信任档位声明，但标记未验证
                 }
                 Admission::Rejected(why) => out.rejected.push((id.clone(), why)),
             },
@@ -706,7 +721,11 @@ impl SessionState {
     /// 为什么不直接用 `self.budget.remaining_ratio()`：会话态里的 `tokens_used/usd_used`
     /// 是**没人写入**的字段（恒 0），真实用量只在台账里。传 `None` 时退回会话态口径
     /// （未配置预算 = 1.0，不熔断），行为与旧版一致。
-    pub fn resolve_tier_with(&self, mut req: TierRequest, measured_ratio: Option<f64>) -> TierDecision {
+    pub fn resolve_tier_with(
+        &self,
+        mut req: TierRequest,
+        measured_ratio: Option<f64>,
+    ) -> TierDecision {
         req.locked = self.locked_tier;
         req.budget_left = measured_ratio
             .map(|r| r.clamp(0.0, 1.0))
@@ -747,13 +766,15 @@ impl Default for TierRules {
 impl TierRules {
     /// 编译期内嵌 `tier_rules.json`（数据驱动，改数据文件即可调档内链）。
     pub fn from_embedded() -> Self {
-        serde_json::from_str(include_str!("tier_rules.json"))
-            .expect("内嵌 tier_rules.json 损坏")
+        serde_json::from_str(include_str!("tier_rules.json")).expect("内嵌 tier_rules.json 损坏")
     }
 
     /// 取某档的档内候选链（返回 profile_id 列表）。
     pub fn chain_for(&self, tier: ModelTier) -> &[String] {
-        self.chains.get(tier.as_str()).map(|v| v.as_slice()).unwrap_or(&[])
+        self.chains
+            .get(tier.as_str())
+            .map(|v| v.as_slice())
+            .unwrap_or(&[])
     }
 }
 
@@ -786,10 +807,7 @@ mod tests {
 
     #[test]
     fn tier_default_effort_matches_design() {
-        assert_eq!(
-            ModelTier::Flagship.default_effort(),
-            ThinkingEffort::Max
-        );
+        assert_eq!(ModelTier::Flagship.default_effort(), ThinkingEffort::Max);
         assert_eq!(ModelTier::Balanced.default_effort(), ThinkingEffort::Normal);
         assert_eq!(ModelTier::Turbo.default_effort(), ThinkingEffort::Off);
     }
@@ -799,9 +817,7 @@ mod tests {
         assert_eq!(ModelTier::Flagship.caps().context_window, 1_000_000);
         assert!(ModelTier::Flagship.caps().multimodal.image);
         // Turbo 准入线最严的是延迟（ttft 上限最小）
-        assert!(
-            ModelTier::Turbo.caps().ttft_budget_ms < ModelTier::Balanced.caps().ttft_budget_ms
-        );
+        assert!(ModelTier::Turbo.caps().ttft_budget_ms < ModelTier::Balanced.caps().ttft_budget_ms);
     }
 
     #[test]
@@ -828,7 +844,10 @@ mod tests {
         // Degraded: Flagship→Balanced，但 Balanced/Turbo 保持
         let mut b2 = SessionBudget::default();
         b2.tokens_used = (b2.tokens_cap as f64 * 0.85) as u64;
-        assert_eq!(b2.suggested_downgrade(ModelTier::Flagship), ModelTier::Balanced);
+        assert_eq!(
+            b2.suggested_downgrade(ModelTier::Flagship),
+            ModelTier::Balanced
+        );
         assert_eq!(b2.suggested_downgrade(ModelTier::Turbo), ModelTier::Turbo);
     }
 
@@ -959,11 +978,17 @@ mod tests {
         // 旗舰位，会让用户以为在做深推理而实际没有。
         let mut deep_ok = caps_like(ModelTier::Flagship);
         deep_ok.max_reasoning = ThinkingEffort::Deep;
-        assert!(deep_ok.accepts(ModelTier::Flagship), "Deep 是旗舰档的新准入线");
+        assert!(
+            deep_ok.accepts(ModelTier::Flagship),
+            "Deep 是旗舰档的新准入线"
+        );
 
         let mut too_shallow = caps_like(ModelTier::Flagship);
         too_shallow.max_reasoning = ThinkingEffort::Normal;
-        assert!(!too_shallow.accepts(ModelTier::Flagship), "Normal 不得进旗舰档");
+        assert!(
+            !too_shallow.accepts(ModelTier::Flagship),
+            "Normal 不得进旗舰档"
+        );
     }
 
     #[test]
@@ -1017,7 +1042,10 @@ mod tests {
         // 若把这种"缺省填充"当成实测能力去卡旗舰档的 1M 上下文硬线，
         // 旗舰候选链会瞬间变空 → 路由无模型可用。
         let def = TierCaps::default();
-        assert_eq!(judge(def, false, ModelTier::Flagship), Admission::Unverified);
+        assert_eq!(
+            judge(def, false, ModelTier::Flagship),
+            Admission::Unverified
+        );
         // 一旦作者**显式声明**了 caps，就必须按实测能力严格卡线
         assert!(matches!(
             judge(def, true, ModelTier::Flagship),
@@ -1063,12 +1091,18 @@ mod tests {
         let mut c = caps_like(ModelTier::Turbo);
         c.streaming_stable = false;
         let why = c.reject_reasons(ModelTier::Turbo);
-        assert!(why.iter().any(|w| w.contains("流式")), "应指出流式不达标：{why:?}");
+        assert!(
+            why.iter().any(|w| w.contains("流式")),
+            "应指出流式不达标：{why:?}"
+        );
 
         let mut c2 = caps_like(ModelTier::Flagship);
         c2.max_reasoning = ThinkingEffort::Off;
         let why2 = c2.reject_reasons(ModelTier::Flagship);
-        assert!(why2.iter().any(|w| w.contains("推理强度")), "应指出推理强度不足：{why2:?}");
+        assert!(
+            why2.iter().any(|w| w.contains("推理强度")),
+            "应指出推理强度不足：{why2:?}"
+        );
 
         // 达标时不得产出任何原因（否则会在 UI 上给出误导性的拒绝理由）
         assert!(caps_like(ModelTier::Balanced)
@@ -1111,7 +1145,12 @@ mod tests {
     fn task_kind_maps_to_expected_tiers() {
         use crate::model::thinking::TaskKind;
         let t = |kind, complex| {
-            resolve_tier(&TierRequest { kind: Some(kind), complex, ..req() }).tier
+            resolve_tier(&TierRequest {
+                kind: Some(kind),
+                complex,
+                ..req()
+            })
+            .tier
         };
         assert_eq!(t(TaskKind::Reasoning, false), ModelTier::Flagship);
         assert_eq!(t(TaskKind::Long, false), ModelTier::Flagship);
@@ -1199,8 +1238,8 @@ mod tests {
             ..SessionState::default()
         };
         let r = TierRequest {
-            locked: Some(ModelTier::Flagship),   // 应被忽略
-            budget_left: 0.0,                    // 应被忽略
+            locked: Some(ModelTier::Flagship), // 应被忽略
+            budget_left: 0.0,                  // 应被忽略
             mode_hint: Some("omni_transcend".into()),
             ..TierRequest::default()
         };

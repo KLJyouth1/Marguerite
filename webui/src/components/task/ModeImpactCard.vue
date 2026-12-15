@@ -82,6 +82,6 @@ const strategyValue = computed(() => props.strategy || '—')
 .mode-impact__row { display: flex; align-items: baseline; justify-content: space-between; gap: var(--sp-3); }
 .mode-impact__key { margin: 0; color: var(--text-muted); font-size: var(--fs-xs); }
 .mode-impact__val { margin: 0; font-size: var(--fs-sm); font-variant-numeric: tabular-nums; text-align: right; word-break: break-word; }
-.mode-impact__error { display: inline-flex; align-items: center; gap: 5px; margin: 0; color: var(--danger); font-size: var(--fs-xs); }
-@media (prefers-reduced-motion: reduce) { .mode-impact * { transition: none !important; animation: none !important; } }
+.mode-impact__error { display: inline-flex; align-items: center; gap: var(--sp-1); margin: 0; color: var(--danger); font-size: var(--fs-xs); }
+@media (prefers-reduced-motion: reduce) { .mode-impact.mode-impact * { transition: none; animation: none; } }
 </style>

@@ -8,6 +8,7 @@ export interface ChatComposerHandle {
   composerElement: () => HTMLElement | null
   canCollapse: () => boolean
   focusTextarea: () => void
+  restoreSelection: () => void
   isTextareaFocused: () => boolean
   resizeTextarea: () => void
   /** 打开输入框右侧的模型选择器（唯一可写入口）。 */

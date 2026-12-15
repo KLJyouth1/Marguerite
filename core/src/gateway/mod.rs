@@ -13,18 +13,21 @@ pub mod _helpers;
 pub mod a2a;
 pub mod approvals;
 pub mod artifacts;
-pub mod attachments;
 pub mod assistant;
+pub mod attachments;
 pub mod auth;
 pub mod baota;
+pub mod big_picture_rpc;
+/// 任务简报 RPC 面（#19）：brief.* / briefProfile.*，业务语义全在 `crate::brief`。
+pub mod brief_rpc;
 pub mod cache;
-pub mod capability_scan;
 pub mod capability_refs;
 #[cfg(test)]
 mod capability_refs_tests;
+pub mod capability_scan;
 pub mod chat;
-pub mod chat_turn_recovery;
 pub(crate) mod chat_memory_hooks;
+pub mod chat_turn_recovery;
 pub mod checkpoint_rpc;
 pub mod clarify;
 pub mod collab;
@@ -38,15 +41,18 @@ pub mod elevated;
 pub mod escalation_rpc;
 pub mod events;
 pub mod fleet;
-pub mod mouse_cluster_rpc;
 /// 编队 RPC（`formation.compile` / `formation.run`）：真实 FormationPlan 与 execute_team。
 pub mod formation;
 pub mod goal;
+/// 多 Agent 群聊 + 智能建群 RPC（`group.*`）
+pub mod group;
 pub mod harness_rpc;
 pub mod kb;
 pub mod ledger;
 /// 对话产线 RPC（`line.*`）：形状规格 → 预演 → 逐阶段执行 → 复盘
 pub mod line;
+/// 子代理/后台任务活性 RPC（状态卡 / 卡住判定 / 恢复动作 / 周期自检）
+pub mod liveness_rpc;
 pub mod llm_profile;
 pub mod local_models;
 pub mod long_running;
@@ -63,15 +69,19 @@ pub mod memory_import;
 pub mod methods;
 pub mod mode;
 pub mod mode_route;
-pub mod models;
 pub mod model_access;
+pub mod models;
+pub mod mouse_cluster_rpc;
 pub mod native;
 pub mod onboarding;
 pub mod open_path;
 pub mod ops_dispatch;
-pub mod packs;
 pub mod orchestrate;
+pub mod packs;
+pub mod persona_rpc;
 pub mod pet;
+/// 手机端配对 REST 面（`/api/phone/*`）+ 桌面侧 `node.*` RPC 台账入口。
+pub mod phone;
 pub mod plugin_status;
 pub mod plugins_mcp_rpc;
 pub mod plugins_rpc;
@@ -88,12 +98,13 @@ pub mod security_seam;
 pub mod selfevolve;
 pub mod server;
 pub mod session_changes;
+#[cfg(test)]
+mod session_load_bench;
 pub(crate) mod session_read;
+pub mod session_refs;
 pub(crate) mod session_search;
 pub mod session_timeline;
 pub mod sessions;
-#[cfg(test)]
-mod session_load_bench;
 pub mod sessions_insights;
 pub mod sessions_portability;
 pub mod shipped_gate;
@@ -107,6 +118,7 @@ pub mod team;
 pub mod trust_rpc;
 pub mod update;
 pub mod vision;
+pub mod window_host;
 pub mod workspace;
 pub mod workspaces;
 

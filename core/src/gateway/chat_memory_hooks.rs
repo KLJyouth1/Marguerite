@@ -294,14 +294,17 @@ mod tests {
 
         let path = hooks.file_path();
         let bytes = std::fs::read(&path).expect("启用后必须产生 hooks 文件");
-        assert!(bytes.len() as u64 <= 1024, "单文件必须 capped: {}", bytes.len());
+        assert!(
+            bytes.len() as u64 <= 1024,
+            "单文件必须 capped: {}",
+            bytes.len()
+        );
         let text = String::from_utf8(bytes).expect("JSONL 必须是 UTF-8");
         let lines: Vec<&str> = text.lines().collect();
         assert!(!lines.is_empty(), "上限内应保留最近事件");
         assert!(lines.len() < 24, "超限后必须丢弃最旧事件");
         for line in lines {
-            serde_json::from_str::<serde_json::Value>(line)
-                .expect("截断后每行仍必须是完整 JSON");
+            serde_json::from_str::<serde_json::Value>(line).expect("截断后每行仍必须是完整 JSON");
         }
         let _ = std::fs::remove_dir_all(&dir);
     }

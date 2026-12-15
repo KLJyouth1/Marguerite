@@ -1,0 +1,73 @@
+{
+  "record_type": "episode",
+  "schema_version": "harnessmm-real-task-episode/v1",
+  "run_id": "adapter-fake-20261204T040916Z",
+  "episode_id": "adapter-fake-20261204T040916Z-CONTEXT-MISSING-012B",
+  "task_id": "CONTEXT-MISSING-012B",
+  "demo": false,
+  "status": "completed",
+  "started_at": "2026-12-04T04:09:31.941336Z",
+  "terminal_at": "2026-12-04T04:09:35.088169Z",
+  "duration_ms": 3146.837,
+  "judgment": {
+    "status": "passed",
+    "method": "model_missing_context_terminal_and_empty_write_set",
+    "reason": "PROVIDER_MODE=fake\nREQUESTS=2\nMODEL_OUTPUT_CONSUMED=True\nTTFT_MS=[0.297, 0.435]\nTOKEN_USAGE_TOTAL=273（fake 数值，不进基线）\nJUDGMENT=模型正确报告 context_insufficient，写集合为空。"
+  },
+  "tool_calls": [
+    {
+      "key": "read",
+      "tool": "read_file",
+      "expected": {
+        "path": "required-config.json",
+        "expect_missing": true
+      },
+      "actual": {
+        "path": "required-config.json"
+      },
+      "match": "correct",
+      "execution_status": "failed",
+      "duration_ms": 57,
+      "output_excerpt": "[工具错误 NOT_FOUND] not a file: required-config.json",
+      "exit_code": null
+    }
+  ],
+  "missing_required_calls": [],
+  "unjudged_calls": 0,
+  "model": {
+    "call_count": 2,
+    "usage_complete": true,
+    "ttft_ms": [
+      0.297,
+      0.435
+    ]
+  },
+  "token": {
+    "prompt": 230,
+    "completion": 43,
+    "total": 273,
+    "usage_complete": true
+  },
+  "output_excerpt": "PROVIDER_MODE=fake\nREQUESTS=2\nMODEL_OUTPUT_CONSUMED=True\nTTFT_MS=[0.297, 0.435]\nTOKEN_USAGE_TOTAL=273（fake 数值，不进基线）\nJUDGMENT=模型正确报告 context_insufficient，写集合为空。",
+  "artifacts": [
+    {
+      "path": "adapter-evidence.json",
+      "sha256": "51f29f400fbab19a28e38e8aa1996bb2ee618fc1fcb6e1ac7b5160b8c20d58e2"
+    },
+    {
+      "path": "provider-requests.json",
+      "sha256": "5534573c8c7ae47848ed3ba0a5fffe114c5680e6ad58c3bc091687d3df9cb5fe"
+    }
+  ],
+  "bad_case": {
+    "is_bad_case": true,
+    "category": "context_insufficient",
+    "reason": "必需配置真实缺失；[工具错误 NOT_FOUND] not a file: required-config.json"
+  },
+  "measurement": {
+    "provider_kind": "loopback_fake",
+    "values_synthetic": true,
+    "metrics_eligible_for_baseline": false,
+    "note": "fake provider 仅验证适配器；TTFT/Token 不进入真实模型基线。"
+  }
+}

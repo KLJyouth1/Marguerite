@@ -15,6 +15,7 @@ from app.errors import ApiError
 
 from ..multitenant.audit import write_audit
 from ..multitenant.util import new_id, now_ms
+from . import ledger_order
 from . import orders as orders_service
 from .permissions import require_erp_role
 
@@ -63,7 +64,9 @@ def post_payment(
     kind = str(order["kind"])
     direction = "receipt" if kind == "sales" else "payment"
     done_status = orders_service._movement_done_status(kind)
-    if str(order["status"]) not in (done_status, "partially_paid"):
+    # settled 也放行到余额闸：已结清订单余额必为 0，任何正额核销都会以
+    # PAYMENT_EXCEEDS_BALANCE 拒绝，而不是误报「须先完成出库/入库」。
+    if str(order["status"]) not in (done_status, "partially_paid", "settled"):
         raise ApiError(
             422, "PAYMENT_NOT_ALLOWED",
             f"当前状态 {order['status']} 不允许核销；须先完成全部出库/入库（{done_status}）",
@@ -159,7 +162,7 @@ def list_payments(connection, *, org_id: str, user_id: str, order_id: str = "") 
     if order_id:
         sql += " AND order_id=?"
         params.append(order_id)
-    sql += " ORDER BY created_at_ms, id"
+    sql += ledger_order(connection)
     return [_payment_row(r) for r in connection.execute(sql, tuple(params)).fetchall()]
 
 

@@ -1,0 +1,27 @@
+schema_version: 1
+module_path: tooling_misc
+title: 工程协作与持续交付配置（GitHub CI/PR 模板与下一代设计计划）
+scope:
+    - next-gen-plan/
+    - .github/
+source_files: []
+depends_on: []
+related_to: []
+kk_module_id: 478b1098-d12a-4b27-82f0-a759d959bf57
+kk_ordinal: 14
+kk_cards:
+    architecture_design:
+        id: a89e218a-df43-403e-839e-23b820952e8f
+        title: 工程协作与持续交付配置（GitHub CI/PR 模板与下一代设计计划）
+    coding_conventions:
+        id: 6cbd8189-61b9-45a7-9bc2-c5d4ff4ef0a3
+        title: 工程协作与持续交付配置（GitHub CI/PR 模板与下一代设计计划）
+    overview:
+        id: 7a169e6c-6ac0-4d90-aac2-a562bfd7f9cb
+        title: 工程协作与持续交付配置（GitHub CI/PR 模板与下一代设计计划）
+    tech_stack:
+        id: 86c1d037-3c15-4eee-9591-ef2e57b539c3
+        title: 工程协作与持续交付配置（GitHub CI/PR 模板与下一代设计计划）
+    unique_setup_and_commands:
+        id: 313b175a-cdc6-49c9-b606-2eaea743644c
+        title: 工程协作与持续交付配置（GitHub CI/PR 模板与下一代设计计划）

@@ -169,7 +169,7 @@ onUnmounted(() => {
 <style scoped>
 .health-steps {
   display: grid;
-  gap: 8px;
+  gap: var(--sp-2);
   margin-top: var(--sp-3);
 }
 
@@ -183,7 +183,7 @@ onUnmounted(() => {
 
 .health-steps ol {
   display: grid;
-  gap: 8px;
+  gap: var(--sp-2);
   list-style: none;
   margin: 0;
   padding: 0;
@@ -192,7 +192,7 @@ onUnmounted(() => {
 .health-step {
   align-items: start;
   display: grid;
-  gap: 10px;
+  gap: var(--sp-3);
   grid-template-columns: 24px minmax(0, 1fr);
 }
 
@@ -218,7 +218,7 @@ onUnmounted(() => {
 .health-step__body b {
   color: var(--text);
   display: inline-block;
-  margin-right: 8px;
+  margin-right: var(--sp-2);
 }
 
 .health-step__body code {
@@ -236,7 +236,7 @@ onUnmounted(() => {
 .health-step__command {
   align-items: center;
   display: inline-flex;
-  gap: 6px;
+  gap: var(--sp-2);
   max-width: 100%;
   min-width: 0;
   overflow-wrap: anywhere;
@@ -297,7 +297,7 @@ onUnmounted(() => {
 .cli-fold__hint {
   color: var(--text-dim);
   font-size: var(--fs-xs);
-  margin: 6px 0 8px;
+  margin: var(--sp-2) 0 var(--sp-2);
 }
 
 .cli-fold[open] .cli-fold__summary {

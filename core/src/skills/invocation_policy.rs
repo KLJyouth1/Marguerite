@@ -42,7 +42,16 @@ const UI_ASCII_KEYWORDS: &[&str] = &[
 
 /// 中文关键词按子串匹配（中文没有空格分词）。
 const UI_CJK_KEYWORDS: &[&str] = &[
-    "界面", "组件", "页面", "前端", "样式", "布局", "控件", "网页", "新建组件", "组件开发",
+    "界面",
+    "组件",
+    "页面",
+    "前端",
+    "样式",
+    "布局",
+    "控件",
+    "网页",
+    "新建组件",
+    "组件开发",
 ];
 
 fn contains_ascii_word(haystack: &str, needle: &str) -> bool {
@@ -66,7 +75,9 @@ pub fn classify(name: &str, description: &str, triggers: &[String]) -> SkillClas
         .iter()
         .any(|keyword| contains_ascii_word(&haystack, keyword))
         || haystack.contains("front-end")
-        || UI_CJK_KEYWORDS.iter().any(|keyword| haystack.contains(keyword))
+        || UI_CJK_KEYWORDS
+            .iter()
+            .any(|keyword| haystack.contains(keyword))
     {
         SkillClass::UiGeneration
     } else {
@@ -180,9 +191,7 @@ pub fn evaluate_reuse(
         return ReuseVerdict::Allowed {
             mode: "new",
             exemption: "search_empty",
-            detail: format!(
-                "检索关键词 [{keyword_note}] 命中 0 条，允许新建（检索已留痕）"
-            ),
+            detail: format!("检索关键词 [{keyword_note}] 命中 0 条，允许新建（检索已留痕）"),
         };
     }
     let hit_note = format!(
@@ -398,7 +407,10 @@ mod tests {
             SkillClass::Other,
             "build 里的 ui 子串不得命中"
         );
-        assert_eq!(classify("commit", "生成 Git 提交信息", &[]), SkillClass::Other);
+        assert_eq!(
+            classify("commit", "生成 Git 提交信息", &[]),
+            SkillClass::Other
+        );
     }
 
     #[test]
@@ -421,8 +433,14 @@ mod tests {
 
     #[test]
     fn empty_search_allows_new_and_records_exemption() {
-        let verdict =
-            evaluate_reuse(SkillClass::UiGeneration, 100, Some(&evidence(0)), None, None, false);
+        let verdict = evaluate_reuse(
+            SkillClass::UiGeneration,
+            100,
+            Some(&evidence(0)),
+            None,
+            None,
+            false,
+        );
         assert_eq!(
             verdict,
             ReuseVerdict::Allowed {

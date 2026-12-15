@@ -412,7 +412,11 @@ mod tests {
     #[test]
     fn parse_locate_reads_explicit_space_and_defaults_to_pixels() {
         let default = parse_locate_json(r#"{"x": 0.7, "y": 0.7, "confidence": 0.5}"#).unwrap();
-        assert_eq!(default.space, CoordSpace::Pixels, "缺省必须按提示词约定为像素");
+        assert_eq!(
+            default.space,
+            CoordSpace::Pixels,
+            "缺省必须按提示词约定为像素"
+        );
         let normalized =
             parse_locate_json(r#"{"x": 0.5, "y": 0.25, "space": "normalized"}"#).unwrap();
         assert_eq!(normalized.space, CoordSpace::Normalized);

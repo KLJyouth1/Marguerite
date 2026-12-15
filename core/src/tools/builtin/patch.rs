@@ -434,8 +434,8 @@ pub(crate) fn parse_todo_items(raw: &str) -> Result<Vec<serde_json::Value>, Stri
     if trimmed.is_empty() {
         return Err("action=set 需提供 items（数组或 JSON 数组字符串）".to_string());
     }
-    let mut value: serde_json::Value = serde_json::from_str(trimmed)
-        .map_err(|e| format!("items 不是合法 JSON：{e}"))?;
+    let mut value: serde_json::Value =
+        serde_json::from_str(trimmed).map_err(|e| format!("items 不是合法 JSON：{e}"))?;
     // 模型可能把数组再包一层字符串（旧调用习惯），再解一次。
     if let serde_json::Value::String(inner) = &value {
         value = serde_json::from_str(inner.trim())

@@ -157,9 +157,10 @@ pub fn task_receipt(params: &Value) -> Value {
         return err("缺少 sessionKey", "INVALID_REQUEST");
     };
     for key in ["since", "until"] {
-        if params.get(key).is_some_and(|value| {
-            !value.is_null() && parse_bound(Some(value)).is_none()
-        }) {
+        if params
+            .get(key)
+            .is_some_and(|value| !value.is_null() && parse_bound(Some(value)).is_none())
+        {
             return err(
                 format!("{key} 必须是合法 RFC3339 时间或 epoch 秒/毫秒"),
                 "INVALID_REQUEST",
@@ -193,7 +194,10 @@ pub fn task_receipt(params: &Value) -> Value {
 /// 人工接受（Q2）是按回合存的，前端写和回执读必须落在同一个键上；
 /// 两侧都走 `parse_bound` → RFC3339，避免 epoch 毫秒与 ISO 串各写一份。
 pub(crate) fn window_key_for(params: &Value) -> String {
-    window_key(parse_bound(params.get("since")), parse_bound(params.get("until")))
+    window_key(
+        parse_bound(params.get("since")),
+        parse_bound(params.get("until")),
+    )
 }
 
 fn window_key(since: Option<DateTime<Utc>>, until: Option<DateTime<Utc>>) -> String {
@@ -364,10 +368,8 @@ fn receipt_with(conn: Option<&Connection>, session: &str, window: &Window, limit
 
     // ── 5) 验证状态（证据优先：没有命令记录就是 unverified）────────────────
     let (status, verified_count) = verification_status(&checks);
-    let acceptance = crate::session::acceptance::get(
-        session,
-        &window_key(window.since, window.until),
-    );
+    let acceptance =
+        crate::session::acceptance::get(session, &window_key(window.since, window.until));
     let verification_attested = !checks.is_empty()
         && checks
             .iter()
@@ -610,8 +612,7 @@ fn segment_invokes_verifier(segment: &str) -> bool {
         actual.len() >= expected.len()
             && expected.iter().enumerate().all(|(index, expected)| {
                 let token = executable_token(actual[index]);
-                token == *expected
-                    || (*expected == "test" && token.starts_with("test:"))
+                token == *expected || (*expected == "test" && token.starts_with("test:"))
             })
     })
 }
@@ -636,7 +637,14 @@ fn process_exit_code(row: &MsgRow) -> Option<i32> {
             .parse::<i32>()
             .ok();
     }
-    output.split("exitCode=").nth(1)?.split_whitespace().next()?.trim().parse::<i32>().ok()
+    output
+        .split("exitCode=")
+        .nth(1)?
+        .split_whitespace()
+        .next()?
+        .trim()
+        .parse::<i32>()
+        .ok()
 }
 
 fn verification_success(row: &MsgRow) -> Option<bool> {
@@ -1133,7 +1141,10 @@ mod tests {
         assert_eq!(out["verification"]["passedChecks"], MAX_CHECKS);
         assert_eq!(out["verification"]["totalChecks"], MAX_CHECKS + 1);
         assert_eq!(out["verification"]["truncated"], true);
-        assert_eq!(out["verification"]["checks"].as_array().unwrap().len(), MAX_CHECKS);
+        assert_eq!(
+            out["verification"]["checks"].as_array().unwrap().len(),
+            MAX_CHECKS
+        );
         let _ = std::fs::remove_dir_all(dir);
     }
 

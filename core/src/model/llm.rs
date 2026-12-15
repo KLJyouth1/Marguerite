@@ -38,9 +38,7 @@ fn probe_flag_from_value(raw: Option<&str>) -> bool {
 /// 探针是否启用（进程内缓存一次；默认 false = 完全不输出探针行）。
 pub fn probe_enabled() -> bool {
     static ENABLED: OnceLock<bool> = OnceLock::new();
-    *ENABLED.get_or_init(|| {
-        probe_flag_from_value(std::env::var(DEBUG_PROBE_ENV).ok().as_deref())
-    })
+    *ENABLED.get_or_init(|| probe_flag_from_value(std::env::var(DEBUG_PROBE_ENV).ok().as_deref()))
 }
 
 /// 已输出的探针行数（仅用于单测断言「默认零输出」）。
@@ -194,7 +192,8 @@ fn default_temperature() -> f32 {
 /// 「请求超时」而不是慢。这里跟自适应预算的 Standard 档对齐（180s）；
 /// 用户显式配置 `model.timeout_secs` 时仍以配置为准。
 pub(crate) fn default_timeout_secs() -> u64 {
-    crate::agent::budget_policy::resolve("[[budget:standard]]", ONE_MEMBER, NO_MEMBERS).llm_read_timeout_secs
+    crate::agent::budget_policy::resolve("[[budget:standard]]", ONE_MEMBER, NO_MEMBERS)
+        .llm_read_timeout_secs
 }
 
 /// 解析「生效三要素」对应的能力契约：端点精确匹配失败时再按 `provider + model` 兜底。
@@ -782,7 +781,9 @@ fn build_shared_client(config: &LLMConfig) -> reqwest::Client {
             Ok(configured) => builder = builder.proxy(configured),
             // 代理串已在保存/验证时校验；这里仅在文件被手改坏时降级并留下可诊断日志，
             // 绝不把「代理没生效」伪装成成功而不留痕。
-            Err(err) => tracing::warn!(proxy = %proxy, error = %err, "自定义服务商代理无效，按直连发送"),
+            Err(err) => {
+                tracing::warn!(proxy = %proxy, error = %err, "自定义服务商代理无效，按直连发送")
+            }
         }
     }
     // 本地 provider 必须直连：系统代理会把 loopback 请求替答成 502，既掩盖真实
@@ -849,9 +850,11 @@ impl LLMClient {
         };
         self.config.thinking = p.effort;
         if self.config.capability.context.default_tokens > 0 {
-            self.config.context_window = self.config.capability.context.window(
-                self.config.capability.context.expanded,
-            );
+            self.config.context_window = self
+                .config
+                .capability
+                .context
+                .window(self.config.capability.context.expanded);
         }
         self
     }
@@ -1015,9 +1018,9 @@ impl LLMClient {
         );
         // 自定义服务商的请求头（`custom_providers.json` 的 headers）。放在鉴权之后，
         // 允许用户用显式的 Authorization / x-api-key 覆盖默认鉴权头。
-        if let Some((name, value)) = crate::model::capability_contract::context_activation_header(
-            &self.config.capability,
-        ) {
+        if let Some((name, value)) =
+            crate::model::capability_contract::context_activation_header(&self.config.capability)
+        {
             match (name.parse::<reqwest::header::HeaderName>(), value.parse()) {
                 (Ok(name), Ok(value)) => {
                     headers.insert(name, value);
@@ -1133,7 +1136,8 @@ impl LLMClient {
                         // tool_calls 的 assistant 消息必须回传 reasoning_content，
                         // 即使该轮没有思考正文也要给空串，否则下一轮请求返回
                         // `The reasoning_content in the thinking mode must be passed back to the API.`（HTTP 400）。
-                        assistant_msg["reasoning_content"] = serde_json::Value::String(String::new());
+                        assistant_msg["reasoning_content"] =
+                            serde_json::Value::String(String::new());
                     }
                     tracing::debug!(
                         target: "marguerite.model.llm",
@@ -1389,8 +1393,8 @@ impl LLMClient {
             if !instructions.is_empty() {
                 body["instructions"] = serde_json::Value::String(instructions);
             }
-            let effective = crate::model::thinking::current_turn_effort()
-                .unwrap_or(self.config.thinking);
+            let effective =
+                crate::model::thinking::current_turn_effort().unwrap_or(self.config.thinking);
             let outcome = crate::model::capability_contract::apply_declared_thinking(
                 &mut body,
                 &self.config.capability,
@@ -1501,8 +1505,8 @@ impl LLMClient {
         if stream {
             body["stream_options"] = serde_json::json!({ "include_usage": true });
         }
-        let effective_thinking = crate::model::thinking::current_turn_effort()
-            .unwrap_or(self.config.thinking);
+        let effective_thinking =
+            crate::model::thinking::current_turn_effort().unwrap_or(self.config.thinking);
         let outcome = crate::model::capability_contract::apply_declared_thinking(
             &mut body,
             &self.config.capability,
@@ -1523,12 +1527,20 @@ impl LLMClient {
                     .iter()
                     .map(|m| {
                         let role = m["role"].as_str().unwrap_or("?");
-                        let rc = if m.get("reasoning_content").map(|v| v.is_string()).unwrap_or(false) {
+                        let rc = if m
+                            .get("reasoning_content")
+                            .map(|v| v.is_string())
+                            .unwrap_or(false)
+                        {
                             "+rc"
                         } else {
                             ""
                         };
-                        let tc = if m.get("tool_calls").is_some() { "+tc" } else { "" };
+                        let tc = if m.get("tool_calls").is_some() {
+                            "+tc"
+                        } else {
+                            ""
+                        };
                         format!("{role}{rc}{tc}")
                     })
                     .collect();
@@ -1608,7 +1620,10 @@ impl LLMClient {
                     }
                 }
                 Message::Tool {
-                    name, input: args, output, ..
+                    name,
+                    input: args,
+                    output,
+                    ..
                 } => {
                     call_seq += 1;
                     let call_id = format!("call_{call_seq}");
@@ -1708,12 +1723,14 @@ impl LLMClient {
             let t0 = std::time::Instant::now();
             let request_id = crate::model::error_taxonomy::new_request_id();
             if let Err(blocked) = crate::sandbox::policy_store::egress_guard::check() {
-                return Err(crate::model::error_taxonomy::ProviderError::sandbox_network_blocked(
-                    blocked.to_string(),
-                )
-                .with_request_context(&model_name, &provider_name)
-                .with_request_id(&request_id)
-                .into());
+                return Err(
+                    crate::model::error_taxonomy::ProviderError::sandbox_network_blocked(
+                        blocked.to_string(),
+                    )
+                    .with_request_context(&model_name, &provider_name)
+                    .with_request_id(&request_id)
+                    .into(),
+                );
             }
             probe_log!("[PROBE-cc] attempt={} url={} send start", attempt, url);
             let response = self
@@ -1836,7 +1853,9 @@ impl LLMClient {
         let cache = match &self.cache {
             Some(c) => c,
             None => {
-                probe_log!("[CACHE-OBS] chat_complete_cached: cache=None -> passthrough chat_complete");
+                probe_log!(
+                    "[CACHE-OBS] chat_complete_cached: cache=None -> passthrough chat_complete"
+                );
                 return self.chat_complete(messages).await;
             }
         };
@@ -1968,11 +1987,13 @@ impl LLMClient {
         // 经其 ExactOnly 策略查询并计入「工具路径」真实计数，否则退化为共享精确层。
         let hit = match crate::cache::semantic_layer() {
             Some(l) => l.get_with_policy(&key_text, crate::cache::semantic::TierPolicy::ExactOnly),
-            None => effective.get(key).map(|e| crate::cache::semantic::CachedResponse {
-                content: e.content,
-                completion_tokens: e.completion_tokens,
-                tier: crate::cache::semantic::HitTier::Exact,
-            }),
+            None => effective
+                .get(key)
+                .map(|e| crate::cache::semantic::CachedResponse {
+                    content: e.content,
+                    completion_tokens: e.completion_tokens,
+                    tier: crate::cache::semantic::HitTier::Exact,
+                }),
         };
         if let Some(hit) = hit {
             return Ok(LLMResponse {
@@ -2014,8 +2035,7 @@ impl LLMClient {
         let body = serde_json::to_string(&self.build_request_body(messages)).unwrap_or_default();
         format!(
             "{body}|context_window={}|expanded={}",
-            self.config.context_window,
-            self.config.capability.context.expanded
+            self.config.context_window, self.config.capability.context.expanded
         )
     }
 
@@ -2050,14 +2070,17 @@ impl LLMClient {
         // 若这里把中段 volatile 的 System（记忆召回/经验提示）也算进来，两边指纹不同，
         // 预热登记的那条前缀永远匹配不上，首个真实请求会被判成「新前缀」——预热收益计不上；
         // 顺带也避免把逐轮变化的召回段塞进预热请求白烧 prefill。
-        let stable: Vec<Message> = crate::context::optimize::leading_stable_prefix(&ordered).to_vec();
+        let stable: Vec<Message> =
+            crate::context::optimize::leading_stable_prefix(&ordered).to_vec();
         if stable.is_empty() {
             return Ok(());
         }
         let mut cfg = self.config.clone();
         cfg.max_tokens = 1;
         let client = Self::new(cfg);
-        let _ = client.chat_complete(&stable).await?;
+        // 预热只关心成败：错误经 `?` 上抛由调用方裁决；Ok 响应体（max_tokens=1）
+        // 无消费价值，作表达式语句直接丢弃，不再用 let _ = 掩盖。
+        client.chat_complete(&stable).await?;
         // 记录稳定前缀已预热：使随后首个真实请求计为「前缀复用」，如实反映预热收益。
         if let Some(c) = &self.cache {
             let prefix_hash =
@@ -2085,10 +2108,7 @@ impl LLMClient {
         let provider_name = provider_label(&self.config);
         let anthropic = self.is_anthropic();
         // Responses 的流事件名与 Chat 完全不同，必须走独立解析器。
-        let responses = matches!(
-            self.config.wire_api,
-            crate::model::wire::WireApi::Responses
-        );
+        let responses = matches!(self.config.wire_api, crate::model::wire::WireApi::Responses);
         let cache = self.cache.clone();
         // task-local 不跨 `tokio::spawn`：在 spawn 之前把本 turn 的用量归属取出来
         // 带进生产者任务，否则流式用量的 session 恒为空（真机缺陷：按会话统计全错）。
@@ -2104,7 +2124,9 @@ impl LLMClient {
                 )
                 .with_request_context(&model, &provider_name)
                 .with_request_id(&request_id);
-                let _ = tx.send(Err(err.into())).await;
+                if tx.send(Err(err.into())).await.is_err() {
+                    tracing::debug!(model = %model, "沙箱拦截错误回传时流接收端已关闭");
+                }
                 return;
             }
             // 首 token 时延基准：请求真正发出的时刻（不是解析/回调时刻）。
@@ -2160,11 +2182,14 @@ impl LLMClient {
             let mut stream = response.bytes_stream();
             use futures_util::StreamExt;
             let mut buffer = String::new();
+            // 跨 chunk 的半个 UTF-8 字符必须留到下一块再解码；逐块 from_utf8_lossy
+            // 会把中文/emoji 变成 U+FFFD（甚至破坏 data: JSON）。
+            let mut pending_utf8: Vec<u8> = Vec::new();
 
             while let Some(chunk) = stream.next().await {
                 match chunk {
                     Ok(bytes) => {
-                        let chunk_str = String::from_utf8_lossy(&bytes);
+                        let chunk_str = take_utf8_stream(&mut pending_utf8, &bytes);
                         buffer.push_str(&chunk_str);
 
                         // 按行处理 SSE 事件
@@ -2211,9 +2236,9 @@ impl LLMClient {
                                                     .is_some_and(|s| !s.is_empty())
                                                 || !parsed.tool_calls.is_empty();
                                             if has_output {
-                                                first_token_ms = Some(
-                                                    request_started.elapsed().as_millis() as u64,
-                                                );
+                                                first_token_ms =
+                                                    Some(request_started.elapsed().as_millis()
+                                                        as u64);
                                             }
                                         }
                                         // T7：流式 usage 记账。
@@ -2245,7 +2270,9 @@ impl LLMClient {
                                                 // 进程级前缀缓存追踪 + 实例级服务端缓存计量，
                                                 // 与非流式路径对齐（流式路径漏调用会让
                                                 // cache.status.server_calls 恒为 0）。
-                                                crate::cache::report_prefix_cache_usage(
+                                                // §⑤.2：门槛查缓存能力表（按模型），不再写死 1024；
+                                                // 同一笔同时进 §⑤.3 的残差对账台账。
+                                                crate::cache::report_prefix_cache_usage_for_model(
                                                     crate::cache::total_input_tokens(
                                                         u.prompt_tokens as u64,
                                                         u.cache_read_input_tokens as u64,
@@ -2254,7 +2281,8 @@ impl LLMClient {
                                                     ),
                                                     u.cache_read_input_tokens as u64,
                                                     u.cache_creation_input_tokens as u64,
-                                                    crate::cache::min_cache_tokens(anthropic),
+                                                    &model,
+                                                    anthropic,
                                                 );
                                                 if let Some(c) = &cache {
                                                     c.record_server_cache(
@@ -2358,12 +2386,14 @@ impl LLMClient {
             let t0 = std::time::Instant::now();
             let request_id = crate::model::error_taxonomy::new_request_id();
             if let Err(blocked) = crate::sandbox::policy_store::egress_guard::check() {
-                return Err(crate::model::error_taxonomy::ProviderError::sandbox_network_blocked(
-                    blocked.to_string(),
-                )
-                .with_request_context(&model_name, &provider_name)
-                .with_request_id(&request_id)
-                .into());
+                return Err(
+                    crate::model::error_taxonomy::ProviderError::sandbox_network_blocked(
+                        blocked.to_string(),
+                    )
+                    .with_request_context(&model_name, &provider_name)
+                    .with_request_id(&request_id)
+                    .into(),
+                );
             }
             probe_log!("[PROBE-cc] attempt={} url={} send start", attempt, url);
             let response = self
@@ -2494,12 +2524,12 @@ impl LLMClient {
                 None => own.clone(),
             };
             let ordered = crate::context::optimize::reorder_stable_prefix(messages);
-            let prefix_hash = crate::cache::hash_text(
-                &crate::context::optimize::stable_prefix_text(&ordered),
-            );
-            let prefix_tokens =
-                crate::context::optimize::stable_prefix_tokens(&ordered, model_family(&self.config.model))
-                    as u32;
+            let prefix_hash =
+                crate::cache::hash_text(&crate::context::optimize::stable_prefix_text(&ordered));
+            let prefix_tokens = crate::context::optimize::stable_prefix_tokens(
+                &ordered,
+                model_family(&self.config.model),
+            ) as u32;
             effective.note_prefix(prefix_hash, prefix_tokens);
             let key_text = format!(
                 "{}{}",
@@ -2508,20 +2538,21 @@ impl LLMClient {
             );
             (effective, key_text)
         });
-        let cache_hit = cache_slot.as_ref().and_then(|(effective, key_text)| {
-            match crate::cache::semantic_layer() {
-                Some(l) => {
-                    l.get_with_policy(key_text, crate::cache::semantic::TierPolicy::ExactOnly)
-                }
-                None => effective
-                    .get(crate::cache::hash_text(key_text))
-                    .map(|e| crate::cache::semantic::CachedResponse {
-                        content: e.content,
-                        completion_tokens: e.completion_tokens,
-                        tier: crate::cache::semantic::HitTier::Exact,
+        let cache_hit =
+            cache_slot.as_ref().and_then(
+                |(effective, key_text)| match crate::cache::semantic_layer() {
+                    Some(l) => {
+                        l.get_with_policy(key_text, crate::cache::semantic::TierPolicy::ExactOnly)
+                    }
+                    None => effective.get(crate::cache::hash_text(key_text)).map(|e| {
+                        crate::cache::semantic::CachedResponse {
+                            content: e.content,
+                            completion_tokens: e.completion_tokens,
+                            tier: crate::cache::semantic::HitTier::Exact,
+                        }
                     }),
-            }
-        });
+                },
+            );
         if let Some(hit) = cache_hit {
             // 命中即省下整段 prefill：prompt_tokens 记 0（与
             // `chat_complete_with_tools_cached` 同口径），但这一笔**必须写台账** ——
@@ -2537,7 +2568,9 @@ impl LLMClient {
             };
             crate::usage::record_attributed_with_trace_latency(
                 crate::usage::current_run().as_deref(),
-                crate::usage::current_session().as_deref().unwrap_or_default(),
+                crate::usage::current_session()
+                    .as_deref()
+                    .unwrap_or_default(),
                 &self.config.model,
                 &usage,
                 &crate::usage::current_trace_attribution(),
@@ -2565,10 +2598,7 @@ impl LLMClient {
         let provider_name = provider_label(&self.config);
         let anthropic = self.is_anthropic();
         // Responses 的流事件名与 Chat 完全不同，必须走独立解析器。
-        let responses = matches!(
-            self.config.wire_api,
-            crate::model::wire::WireApi::Responses
-        );
+        let responses = matches!(self.config.wire_api, crate::model::wire::WireApi::Responses);
         let cache = self.cache.clone();
         // task-local 不跨 `tokio::spawn`：在 spawn 之前把本 turn 的用量归属取出来
         // 带进生产者任务，否则流式用量的 session 恒为空（真机缺陷：按会话统计全错）。
@@ -2584,7 +2614,9 @@ impl LLMClient {
                 )
                 .with_request_context(&model, &provider_name)
                 .with_request_id(&request_id);
-                let _ = tx.send(Err(err.into())).await;
+                if tx.send(Err(err.into())).await.is_err() {
+                    tracing::debug!(model = %model, "沙箱拦截错误回传时流接收端已关闭");
+                }
                 return;
             }
             // 首 token 时延基准：请求真正发出的时刻（不是解析/回调时刻）。
@@ -2640,11 +2672,13 @@ impl LLMClient {
             let mut stream = response.bytes_stream();
             use futures_util::StreamExt;
             let mut buffer = String::new();
+            // 同 `chat_complete_stream`：按字节边界重组，避免中文跨分片变 U+FFFD。
+            let mut pending_utf8: Vec<u8> = Vec::new();
 
             while let Some(chunk) = stream.next().await {
                 match chunk {
                     Ok(bytes) => {
-                        let chunk_str = String::from_utf8_lossy(&bytes);
+                        let chunk_str = take_utf8_stream(&mut pending_utf8, &bytes);
                         buffer.push_str(&chunk_str);
 
                         while let Some(line_end) = buffer.find('\n') {
@@ -2729,9 +2763,9 @@ impl LLMClient {
                                                     .is_some_and(|s| !s.is_empty())
                                                 || !parsed.tool_calls.is_empty();
                                             if has_output {
-                                                first_token_ms = Some(
-                                                    request_started.elapsed().as_millis() as u64,
-                                                );
+                                                first_token_ms =
+                                                    Some(request_started.elapsed().as_millis()
+                                                        as u64);
                                             }
                                         }
                                         // T7：流式 usage 记账（first-wins，理由同
@@ -2751,7 +2785,9 @@ impl LLMClient {
                                                     ),
                                                     first_token_ms,
                                                 );
-                                                crate::cache::report_prefix_cache_usage(
+                                                // §⑤.2：门槛查缓存能力表（按模型），不再写死 1024；
+                                                // 同一笔同时进 §⑤.3 的残差对账台账。
+                                                crate::cache::report_prefix_cache_usage_for_model(
                                                     crate::cache::total_input_tokens(
                                                         u.prompt_tokens as u64,
                                                         u.cache_read_input_tokens as u64,
@@ -2760,7 +2796,8 @@ impl LLMClient {
                                                     ),
                                                     u.cache_read_input_tokens as u64,
                                                     u.cache_creation_input_tokens as u64,
-                                                    crate::cache::min_cache_tokens(anthropic),
+                                                    &model,
+                                                    anthropic,
                                                 );
                                                 if let Some(c) = &cache {
                                                     c.record_server_cache(
@@ -2934,11 +2971,7 @@ impl LLMClient {
                                 usage_session.as_deref().unwrap_or_default(),
                                 &model,
                                 &resp.usage,
-                                &request_trace(
-                                    usage_trace.clone(),
-                                    &request_id,
-                                    messages_bytes,
-                                ),
+                                &request_trace(usage_trace.clone(), &request_id, messages_bytes),
                             );
                         }
                         let _ = tx
@@ -3046,11 +3079,11 @@ fn model_family(model: &str) -> f64 {
 ///
 /// 为什么不是单槽：同一回合里除了主回复，还可能有预热/摘要/经验抽取等辅助请求，
 /// 它们会覆盖单槽快照 —— 单槽观测会把「主请求已注入档位」误读成「档位没生效」。
-fn effort_wire_ring() -> &'static std::sync::Mutex<std::collections::VecDeque<serde_json::Value>>
-{
+fn effort_wire_ring() -> &'static std::sync::Mutex<std::collections::VecDeque<serde_json::Value>> {
     const MAX: usize = 8;
-    static RING: std::sync::OnceLock<std::sync::Mutex<std::collections::VecDeque<serde_json::Value>>> =
-        std::sync::OnceLock::new();
+    static RING: std::sync::OnceLock<
+        std::sync::Mutex<std::collections::VecDeque<serde_json::Value>>,
+    > = std::sync::OnceLock::new();
     RING.get_or_init(|| std::sync::Mutex::new(std::collections::VecDeque::with_capacity(MAX)))
 }
 
@@ -3088,9 +3121,7 @@ fn note_effort_wire(
             "档位为 off：按设计不注入思考参数"
         },
     });
-    let mut ring = effort_wire_ring()
-        .lock()
-        .unwrap_or_else(|e| e.into_inner());
+    let mut ring = effort_wire_ring().lock().unwrap_or_else(|e| e.into_inner());
     if ring.len() >= 8 {
         ring.pop_front();
     }
@@ -3099,9 +3130,7 @@ fn note_effort_wire(
 
 /// `model.effort.last`：最近一次请求实际发出的思考参数（附最近 8 次历史）。
 pub fn last_effort_wire() -> serde_json::Value {
-    let ring = effort_wire_ring()
-        .lock()
-        .unwrap_or_else(|e| e.into_inner());
+    let ring = effort_wire_ring().lock().unwrap_or_else(|e| e.into_inner());
     match ring.back() {
         Some(last) => {
             let mut out = last.clone();
@@ -3180,7 +3209,8 @@ pub fn truncate_to_tokens(text: &str, max_tokens: usize) -> (String, bool) {
 }
 
 /// 是否为 CJK / 假名 / 谚文等"一字多 token"字符
-fn is_cjk(c: char) -> bool {    let u = c as u32;
+fn is_cjk(c: char) -> bool {
+    let u = c as u32;
     (0x3040..=0x30FF).contains(&u) // 平片假名
         || (0x3400..=0x4DBF).contains(&u) // CJK 扩展 A
         || (0x4E00..=0x9FFF).contains(&u) // CJK 统一表意
@@ -3254,7 +3284,8 @@ fn parse_anthropic_response(response_text: String, model: &str) -> Result<LLMRes
     }
 
     let usage = response.usage.map_or(TokenUsage::default(), |u| {
-        crate::cache::report_prefix_cache_usage(
+        // §⑤.2：门槛查缓存能力表（Anthropic Messages 协议族），并记入 §⑤.3 对账台账。
+        crate::cache::report_prefix_cache_usage_for_model(
             crate::cache::total_input_tokens(
                 u.input_tokens as u64,
                 u.cache_read as u64,
@@ -3263,7 +3294,8 @@ fn parse_anthropic_response(response_text: String, model: &str) -> Result<LLMRes
             ),
             u.cache_read as u64,
             u.cache_creation as u64,
-            crate::cache::min_cache_tokens(true),
+            model,
+            true,
         );
         TokenUsage {
             prompt_tokens: u.input_tokens,
@@ -3402,7 +3434,8 @@ fn parse_chat_response(response_text: String, model: &str) -> Result<LLMResponse
                 || u.prompt_cache_hit_tokens.is_some()
                 || u.prompt_tokens_details.is_some();
             let cache_creation = u.cache_creation_input_tokens.unwrap_or(0);
-            crate::cache::report_prefix_cache_usage(
+            // §⑤.2：门槛查缓存能力表（OpenAI/DeepSeek 兼容协议族），并记入 §⑤.3 对账台账。
+            crate::cache::report_prefix_cache_usage_for_model(
                 crate::cache::total_input_tokens(
                     u.prompt_tokens as u64,
                     cache_read as u64,
@@ -3411,7 +3444,8 @@ fn parse_chat_response(response_text: String, model: &str) -> Result<LLMResponse
                 ),
                 cache_read as u64,
                 cache_creation as u64,
-                crate::cache::min_cache_tokens(false),
+                model,
+                false,
             );
             TokenUsage {
                 prompt_tokens: u.prompt_tokens,
@@ -3580,7 +3614,12 @@ fn parse_responses_response(text: String, model: &str) -> Result<LLMResponse> {
     let mut thinking = String::new();
     let mut tool_calls: Vec<ToolCall> = Vec::new();
 
-    for item in v.get("output").and_then(|o| o.as_array()).cloned().unwrap_or_default() {
+    for item in v
+        .get("output")
+        .and_then(|o| o.as_array())
+        .cloned()
+        .unwrap_or_default()
+    {
         match item.get("type").and_then(|t| t.as_str()) {
             Some("message") => {
                 for part in item
@@ -3678,8 +3717,8 @@ fn parse_responses_response(text: String, model: &str) -> Result<LLMResponse> {
 ///
 /// 未知事件一律忽略：协议在演进，新增事件类型不该让整条流失败。
 fn parse_responses_stream_chunk(data: &str, _model: &str) -> Result<ParsedChunk> {
-    let v: serde_json::Value = serde_json::from_str(data)
-        .context("Failed to parse Responses stream event")?;
+    let v: serde_json::Value =
+        serde_json::from_str(data).context("Failed to parse Responses stream event")?;
 
     // 兼容层探测（线上实证：apigoto 的非流式走 chat 兼容层，流式是真 Responses；
     // 但某天某端点可能把流式也降级）。若 chunk 带 `choices[]`，它是 Chat 形态的
@@ -3713,17 +3752,12 @@ fn parse_responses_stream_chunk(data: &str, _model: &str) -> Result<ParsedChunk>
         }
         "response.output_item.added" => {
             let item = v.get("item");
-            let is_call = item
-                .and_then(|i| i.get("type"))
-                .and_then(|t| t.as_str())
-                == Some("function_call");
+            let is_call =
+                item.and_then(|i| i.get("type")).and_then(|t| t.as_str()) == Some("function_call");
             if is_call {
                 let item = item.expect("checked above");
                 // `output_index` 是 Responses 的稳定序号，正好当累积 index 用
-                let index = v
-                    .get("output_index")
-                    .and_then(|i| i.as_u64())
-                    .unwrap_or(0) as usize;
+                let index = v.get("output_index").and_then(|i| i.as_u64()).unwrap_or(0) as usize;
                 out.tool_calls.push(RawToolCallDelta {
                     index: Some(index),
                     // call_id 用于后续 function_call_output 配对，必须带下去
@@ -3742,10 +3776,7 @@ fn parse_responses_stream_chunk(data: &str, _model: &str) -> Result<ParsedChunk>
             }
         }
         "response.function_call_arguments.delta" => {
-            let index = v
-                .get("output_index")
-                .and_then(|i| i.as_u64())
-                .unwrap_or(0) as usize;
+            let index = v.get("output_index").and_then(|i| i.as_u64()).unwrap_or(0) as usize;
             let delta = v
                 .get("delta")
                 .and_then(|d| d.as_str())
@@ -4174,6 +4205,15 @@ mod tests {
     use crate::types::Message;
     use std::sync::Arc;
 
+    /// 进程级语义层是 `OnceLock` 单例，且 `test_chat_complete_cached_records_prefix_reuse`
+    /// 会整层 `clear()`。libtest 多线程并发跑时，这些全局动作会把并行测试插在
+    /// 客户端缓存条目中间抹掉（实测「第二次同输入 hits 0 → 0」假红）。
+    /// 所有触碰全局缓存层（install/clear/依赖其存活）的测试必须共持此锁串行。
+    fn global_cache_lock() -> std::sync::MutexGuard<'static, ()> {
+        static LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
+        LOCK.lock().unwrap_or_else(|e| e.into_inner())
+    }
+
     /* ── 客户端连接池复用键（回归钉子） ─────────────────────────────────── */
 
     /// **核心回归**：不同 `timeout_secs` 必须拿到**不同**的 client。
@@ -4202,7 +4242,10 @@ mod tests {
         let cache = shared_client_cache();
         let guard = cache.read().expect("cache readable");
         assert!(guard.contains_key(&key_a), "60s client 应已入池");
-        assert!(guard.contains_key(&key_b), "300s client 应单独入池（而非复用 60s）");
+        assert!(
+            guard.contains_key(&key_b),
+            "300s client 应单独入池（而非复用 60s）"
+        );
     }
 
     /// 同 `(base_url, timeout_secs)` 必须**复用**同一 client（连接池语义不变）。
@@ -4237,21 +4280,61 @@ mod tests {
     fn build_chat_url_normalizes_existing_version_prefix() {
         let cases: &[(&str, bool, &str)] = &[
             // (base_url, is_anthropic, expected)
-            ("http://localhost:11434", false, "http://localhost:11434/v1/chat/completions"),
-            ("http://localhost:11434/", false, "http://localhost:11434/v1/chat/completions"),
+            (
+                "http://localhost:11434",
+                false,
+                "http://localhost:11434/v1/chat/completions",
+            ),
+            (
+                "http://localhost:11434/",
+                false,
+                "http://localhost:11434/v1/chat/completions",
+            ),
             // 已带 /v1：不得双写
-            ("http://localhost:11434/v1", false, "http://localhost:11434/v1/chat/completions"),
-            ("http://localhost:11434/v1/", false, "http://localhost:11434/v1/chat/completions"),
+            (
+                "http://localhost:11434/v1",
+                false,
+                "http://localhost:11434/v1/chat/completions",
+            ),
+            (
+                "http://localhost:11434/v1/",
+                false,
+                "http://localhost:11434/v1/chat/completions",
+            ),
             // /api/v1（OpenRouter）：同样以 /v1 结尾，直接追加
-            ("https://openrouter.ai/api/v1", false, "https://openrouter.ai/api/v1/chat/completions"),
+            (
+                "https://openrouter.ai/api/v1",
+                false,
+                "https://openrouter.ai/api/v1/chat/completions",
+            ),
             // OpenAI 标准端点
-            ("https://api.openai.com/v1", false, "https://api.openai.com/v1/chat/completions"),
+            (
+                "https://api.openai.com/v1",
+                false,
+                "https://api.openai.com/v1/chat/completions",
+            ),
             // Anthropic：不带 /v1 的根地址补 /v1/messages
-            ("https://api.anthropic.com", true, "https://api.anthropic.com/v1/messages"),
-            ("https://api.anthropic.com/", true, "https://api.anthropic.com/v1/messages"),
-            ("https://api.anthropic.com/v1", true, "https://api.anthropic.com/v1/messages"),
+            (
+                "https://api.anthropic.com",
+                true,
+                "https://api.anthropic.com/v1/messages",
+            ),
+            (
+                "https://api.anthropic.com/",
+                true,
+                "https://api.anthropic.com/v1/messages",
+            ),
+            (
+                "https://api.anthropic.com/v1",
+                true,
+                "https://api.anthropic.com/v1/messages",
+            ),
             // 空白容错
-            ("  http://localhost:11434/v1  ", false, "http://localhost:11434/v1/chat/completions"),
+            (
+                "  http://localhost:11434/v1  ",
+                false,
+                "http://localhost:11434/v1/chat/completions",
+            ),
         ];
         for (base, is_anthropic, want) in cases {
             assert_eq!(build_chat_url(base, *is_anthropic), *want, "base={base}");
@@ -4355,7 +4438,10 @@ mod tests {
         for model in ["deepseek-flash", "deepseek-v4-pro"] {
             let client = client_with_model(model);
             // 流式路径在模型未吐思考时不会写载体消息，只剩 tool 结果。
-            let messages = vec![user_message("读一下 a.txt"), tool_message("read_file", "ok")];
+            let messages = vec![
+                user_message("读一下 a.txt"),
+                tool_message("read_file", "ok"),
+            ];
             let api = client.messages_to_api(&messages);
             assert_eq!(api.len(), 3, "{model}");
             assert_eq!(api[1]["role"], "assistant", "{model}");
@@ -4390,7 +4476,10 @@ mod tests {
     #[test]
     fn deepseek_chat_tool_round_keeps_payload_unchanged() {
         let client = client_with_model("deepseek-chat");
-        let messages = vec![user_message("读一下 a.txt"), tool_message("read_file", "ok")];
+        let messages = vec![
+            user_message("读一下 a.txt"),
+            tool_message("read_file", "ok"),
+        ];
         let api = client.messages_to_api(&messages);
         assert_eq!(api.len(), 3);
         assert!(
@@ -4419,7 +4508,9 @@ mod tests {
             assert!(probe_flag_from_value(Some(on)), "{on:?} 应视为开启探针");
         }
         // 关闭：缺失 / 空 / 其它取值（默认静默，绝不"宽松解析"成开启）
-        for off in ["", "  ", "0", "false", "no", "off", "2", "enabled", "debug", "y"] {
+        for off in [
+            "", "  ", "0", "false", "no", "off", "2", "enabled", "debug", "y",
+        ] {
             assert!(!probe_flag_from_value(Some(off)), "{off:?} 不应开启探针");
         }
         assert!(!probe_flag_from_value(None), "未设置环境变量时必须默认静默");
@@ -4585,7 +4676,10 @@ mod tests {
         let chunk = parse_stream_chunk(data, "test-model").unwrap();
         assert_eq!(chunk.content.as_deref(), Some("mid"));
         assert_eq!(
-            chunk.usage.expect("中间 chunk 的 usage 必须被提取").total_tokens,
+            chunk
+                .usage
+                .expect("中间 chunk 的 usage 必须被提取")
+                .total_tokens,
             10
         );
     }
@@ -4740,14 +4834,23 @@ mod tests {
             model: "another-model".into(),
             ..LLMConfig::default()
         });
-        assert_ne!(base.cache_key_text(&messages), other_model.cache_key_text(&messages));
+        assert_ne!(
+            base.cache_key_text(&messages),
+            other_model.cache_key_text(&messages)
+        );
         let capped = base.clone().with_max_tokens(123);
-        assert_ne!(base.cache_key_text(&messages), capped.cache_key_text(&messages));
+        assert_ne!(
+            base.cache_key_text(&messages),
+            capped.cache_key_text(&messages)
+        );
         let responses = LLMClient::new(LLMConfig {
             wire_api: crate::model::wire::WireApi::Responses,
             ..LLMConfig::default()
         });
-        assert_ne!(base.cache_key_text(&messages), responses.cache_key_text(&messages));
+        assert_ne!(
+            base.cache_key_text(&messages),
+            responses.cache_key_text(&messages)
+        );
     }
 
     #[test]
@@ -4777,7 +4880,8 @@ mod tests {
                     "protocol": "reasoning_effort",
                     "efforts": { "max": { "effort": "high" } }
                 }
-            })).unwrap(),
+            }))
+            .unwrap(),
             ..Default::default()
         });
         let body = client.build_body(&msg, false, None);
@@ -4881,10 +4985,8 @@ mod tests {
         config.model.model_name = "deepseek-flash".into();
         config.model.base_url = "https://api.deepseek.com".into();
 
-        let resolved = LLMConfig::from_model_config(
-            &config,
-            crate::model::thinking::ThinkingEffort::Normal,
-        );
+        let resolved =
+            LLMConfig::from_model_config(&config, crate::model::thinking::ThinkingEffort::Normal);
         assert_ne!(
             resolved.capability.thinking.protocol,
             crate::model::capability_contract::ThinkingProtocol::Disabled,
@@ -4929,10 +5031,8 @@ mod tests {
     async fn research_client_prefers_turn_effort_over_constructor_fallback() {
         use crate::model::thinking::{scoped_effort, ThinkingEffort};
 
-        let base = std::env::temp_dir().join(format!(
-            "marguerite_research_effort_{}",
-            std::process::id()
-        ));
+        let base =
+            std::env::temp_dir().join(format!("marguerite_research_effort_{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&base);
         std::fs::create_dir_all(&base).unwrap();
         crate::persistence::config::Config::set_config_dir_override(base.clone());
@@ -4944,8 +5044,7 @@ mod tests {
         config.model.base_url = "https://api.deepseek.com".into();
 
         // 旧行为 `Max` 作兜底：作用域若没生效，请求体会是 "max"。
-        let client =
-            LLMClient::new(LLMConfig::from_model_config(&config, ThinkingEffort::Max));
+        let client = LLMClient::new(LLMConfig::from_model_config(&config, ThinkingEffort::Max));
         let messages = [Message::User {
             content: "hi".into(),
             timestamp: chrono::Utc::now(),
@@ -5035,9 +5134,11 @@ mod tests {
                     "max_tokens": 1_000_000,
                     "activation": { "kind": "automatic" }
                 }
-            })).unwrap(),
+            }))
+            .unwrap(),
             ..Default::default()
-        }).with_long_context();
+        })
+        .with_long_context();
         assert_eq!(
             l.config.context_window,
             crate::model::thinking::CONTEXT_WINDOW_1M
@@ -5476,18 +5577,33 @@ mod tests {
     fn effort_wire_snapshot_distinguishes_unsupported_and_off() {
         use crate::model::thinking::ThinkingEffort;
         // 模型不在支持名单：必须记录「未注入 + 原因」，而不是静默跳过
-        note_effort_wire("gpt-5-mini", ThinkingEffort::Deep, false, "reasoning_effort", None);
+        note_effort_wire(
+            "gpt-5-mini",
+            ThinkingEffort::Deep,
+            false,
+            "reasoning_effort",
+            None,
+        );
         let snap = last_effort_wire();
         assert_eq!(snap["injected"], serde_json::json!(false));
         assert_eq!(snap["supported"], serde_json::json!(false));
         assert_eq!(snap["effort"], serde_json::json!("deep"));
         assert!(
-            snap["reason"].as_str().unwrap_or_default().contains("支持名单"),
+            snap["reason"]
+                .as_str()
+                .unwrap_or_default()
+                .contains("支持名单"),
             "必须说明为何没注入：{snap}"
         );
 
         // 支持名单内：记录真实注入的字段与值
-        note_effort_wire("deepseek-v4-pro", ThinkingEffort::Max, true, "reasoning_effort", Some("high"));
+        note_effort_wire(
+            "deepseek-v4-pro",
+            ThinkingEffort::Max,
+            true,
+            "reasoning_effort",
+            Some("high"),
+        );
         let snap = last_effort_wire();
         assert_eq!(snap["injected"], serde_json::json!(true));
         assert_eq!(snap["value"], serde_json::json!("high"));
@@ -5522,23 +5638,25 @@ mod tests {
             .with_adaptive_profile(crate::model::thinking::TaskKind::Long)
             .config
             .context_window;
-        let overridden_window = crate::model::thinking::profile_for(
-            crate::model::thinking::TaskKind::Long,
-        )
-        .context_window;
+        let overridden_window =
+            crate::model::thinking::profile_for(crate::model::thinking::TaskKind::Long)
+                .context_window;
         let prompt_tokens = 10_000;
         let output_reserve = 128;
         let declared_prompt = prompt_tokens.min(declared_window - output_reserve);
         let overridden_prompt = prompt_tokens.min(overridden_window - output_reserve);
         let saved = overridden_prompt - declared_prompt;
-        println!("WINDOW_COMPARISON={}", serde_json::json!({
-            "declared_window": declared_window,
-            "task_override_window": overridden_window,
-            "input_tokens": prompt_tokens,
-            "declared_prompt_tokens": declared_prompt,
-            "task_override_prompt_tokens": overridden_prompt,
-            "saved_prompt_tokens": saved,
-        }));
+        println!(
+            "WINDOW_COMPARISON={}",
+            serde_json::json!({
+                "declared_window": declared_window,
+                "task_override_window": overridden_window,
+                "input_tokens": prompt_tokens,
+                "declared_prompt_tokens": declared_prompt,
+                "task_override_prompt_tokens": overridden_prompt,
+                "saved_prompt_tokens": saved,
+            })
+        );
         assert_eq!(declared_window, 8192);
         assert_eq!(declared_prompt, 8064);
         assert_eq!(overridden_prompt, 10_000);
@@ -5586,14 +5704,17 @@ mod tests {
             ..Default::default()
         };
         let saved = always_on_usage.completion_tokens - declared_usage.completion_tokens;
-        println!("THINKING_COMPARISON={}", serde_json::json!({
-            "declared_field": declared_body.get("reasoning_effort"),
-            "always_on_field": forced_body.get("reasoning_effort"),
-            "declared_completion_tokens": declared_usage.completion_tokens,
-            "always_on_completion_tokens": always_on_usage.completion_tokens,
-            "always_on_reasoning_tokens": always_on_usage.reasoning_tokens,
-            "saved_output_tokens": saved,
-        }));
+        println!(
+            "THINKING_COMPARISON={}",
+            serde_json::json!({
+                "declared_field": declared_body.get("reasoning_effort"),
+                "always_on_field": forced_body.get("reasoning_effort"),
+                "declared_completion_tokens": declared_usage.completion_tokens,
+                "always_on_completion_tokens": always_on_usage.completion_tokens,
+                "always_on_reasoning_tokens": always_on_usage.reasoning_tokens,
+                "saved_output_tokens": saved,
+            })
+        );
         assert_eq!(saved, 2048);
     }
 
@@ -5614,7 +5735,8 @@ mod tests {
             model: "claude-explicit-contract".into(),
             ..Default::default()
         };
-        let undeclared = LLMClient::new(base.clone()).build_body(&messages, false, Some(&sample_tool_defs()));
+        let undeclared =
+            LLMClient::new(base.clone()).build_body(&messages, false, Some(&sample_tool_defs()));
         assert!(
             !undeclared.to_string().contains("cache_control"),
             "未声明显式缓存断点时必须一个字段也不发：{undeclared}"
@@ -5626,7 +5748,8 @@ mod tests {
             .unwrap(),
             ..base
         };
-        let declared = LLMClient::new(declared_config).build_body(&messages, false, Some(&sample_tool_defs()));
+        let declared =
+            LLMClient::new(declared_config).build_body(&messages, false, Some(&sample_tool_defs()));
         assert_eq!(declared.to_string().matches("cache_control").count(), 3);
 
         let prompt_tokens: f64 = 8192.0;
@@ -5634,16 +5757,19 @@ mod tests {
         let input_price = 3.0 / 1_000_000.0;
         let cache_read_price = 0.3 / 1_000_000.0;
         let undeclared_cost = prompt_tokens * input_price;
-        let declared_cost = (prompt_tokens - cached_tokens) * input_price
-            + cached_tokens * cache_read_price;
-        println!("CACHE_COMPARISON={}", serde_json::json!({
-            "declared_breakpoints": 3,
-            "undeclared_breakpoints": 0,
-            "cached_input_tokens": cached_tokens,
-            "undeclared_cost_usd": undeclared_cost,
-            "declared_cost_usd": declared_cost,
-            "saved_cost_usd": undeclared_cost - declared_cost,
-        }));
+        let declared_cost =
+            (prompt_tokens - cached_tokens) * input_price + cached_tokens * cache_read_price;
+        println!(
+            "CACHE_COMPARISON={}",
+            serde_json::json!({
+                "declared_breakpoints": 3,
+                "undeclared_breakpoints": 0,
+                "cached_input_tokens": cached_tokens,
+                "undeclared_cost_usd": undeclared_cost,
+                "declared_cost_usd": declared_cost,
+                "saved_cost_usd": undeclared_cost - declared_cost,
+            })
+        );
         assert_eq!(cached_tokens, 4096.0);
         assert!((undeclared_cost - declared_cost - 0.0110592).abs() < 1e-10);
     }
@@ -5786,9 +5912,13 @@ mod tests {
     /// ① 第一次真实流式后，无工具调用的正文必须入缓存、查询计数真实增长；
     /// ② 第二次同输入必须命中缓存（mock 只提供一次响应，命中即不再发网络请求）。
     #[tokio::test]
+    // 全局缓存锁要跨整个用例串行（含 await 段）：这是测试编排锁，不是数据锁。
+    #[allow(clippy::await_holding_lock)]
     async fn stream_path_hits_client_prefix_cache_on_second_identical_call() {
         use crate::cache::PrefixCache;
 
+        // 两次调用之间全局缓存不得被并行测试 clear/install 换底（见 global_cache_lock 注释）。
+        let _cache_guard = global_cache_lock();
         let sse = concat!(
             "data: {\"choices\":[{\"delta\":{\"content\":\"缓存正文\"},\"finish_reason\":null}]}\n\n",
             "data: {\"choices\":[{\"delta\":{},\"finish_reason\":\"stop\"}],\"usage\":{\"prompt_tokens\":9,\"completion_tokens\":4,\"total_tokens\":13}}\n\n",
@@ -5979,7 +6109,10 @@ mod tests {
                 crate::usage::query(&serde_json::json!({"limit": 100}))
             )
         });
-        assert_eq!(calls, 1, "usage 挂 content chunk + 尾 chunk 重复回显只许记账一次");
+        assert_eq!(
+            calls, 1,
+            "usage 挂 content chunk + 尾 chunk 重复回显只许记账一次"
+        );
         assert_eq!(total, 15);
     }
 
@@ -6047,10 +6180,12 @@ mod tests {
         .await;
         assert_eq!(got, "ab");
         assert!(done);
-        let (calls, total) =
-            usage_ledger_entry(&model).expect("中间 chunk 的 usage 必须落账");
+        let (calls, total) = usage_ledger_entry(&model).expect("中间 chunk 的 usage 必须落账");
         assert_eq!(calls, 1);
-        assert_eq!(total, 10, "first-wins：后续 chunk 的 usage 不得覆盖或重复记账");
+        assert_eq!(
+            total, 10,
+            "first-wins：后续 chunk 的 usage 不得覆盖或重复记账"
+        );
     }
 
     /// 无 usage 的流不得在台账留下记录（no-op 门槛）。
@@ -6114,8 +6249,8 @@ mod tests {
                 .unwrap(),
         )
         .await;
-        let (calls, total) = usage_ledger_entry(&model)
-            .expect("流式工具回路（Bloom 生产路径）的 usage 必须落账");
+        let (calls, total) =
+            usage_ledger_entry(&model).expect("流式工具回路（Bloom 生产路径）的 usage 必须落账");
         assert_eq!((calls, total), (1, 20));
     }
 
@@ -6209,8 +6344,7 @@ mod tests {
         );
         assert!(server.hits() > 0, "修前必须真实发出 LLM 请求");
         assert!(
-            format!("{err} {detail}").contains("418")
-                && detail.contains("outbound-proof"),
+            format!("{err} {detail}").contains("418") && detail.contains("outbound-proof"),
             "修前错误必须能核对 418/outbound-proof：{err} {detail}"
         );
 
@@ -6333,8 +6467,9 @@ mod tests {
             .clone()
             .expect("mock 应捕获到一次真实请求");
         assert!(
-            raw.to_ascii_lowercase()
-                .contains(&format!("x-request-id: {}", provider_err.request_id()).to_ascii_lowercase()),
+            raw.to_ascii_lowercase().contains(
+                &format!("x-request-id: {}", provider_err.request_id()).to_ascii_lowercase()
+            ),
             "request_id 未随请求头贯通：request_id={} 请求头里找不到（前 200 字节：{}）",
             provider_err.request_id(),
             raw.chars().take(200).collect::<String>()
@@ -6396,7 +6531,12 @@ mod tests {
     }
 
     #[tokio::test]
+    // 全局缓存锁要跨整个用例串行（含 await 段）：这是测试编排锁，不是数据锁。
+    #[allow(clippy::await_holding_lock)]
     async fn test_chat_complete_cached_records_prefix_reuse() {
+        // 本测试动全局（layer.clear + gateway_prefix_cache().clear），必须与其余
+        // 依赖全局缓存层的测试串行，否则并行下互抹条目造成假红。
+        let _cache_guard = global_cache_lock();
         // 清除全局缓存，防止先行测试污染语义层导致 HIT 跳过真实调用
         if let Some(layer) = crate::cache::semantic_layer() {
             layer.clear();
@@ -6448,7 +6588,11 @@ mod tests {
     }
 
     #[tokio::test]
+    // 全局缓存锁要跨整个用例串行（含 await 段）：这是测试编排锁，不是数据锁。
+    #[allow(clippy::await_holding_lock)]
     async fn test_cached_replay_short_circuits_via_shared_semantic_layer() {
+        // 本测试是全局语义层的首次安装者之一（OnceLock 先到先得），必须串行。
+        let _cache_guard = global_cache_lock();
         // Task #5 接驳守卫：当进程级多层缓存的 Tier0 与 client 共享同一 PrefixCache（Arc 同源），
         // 精确未命中后应通过 NormalizedOnly 策略短路补命中，无需二次 HTTP 请求。
         // 注意：`semantic_layer()` 为进程级单例（首次安装者生效），本测试顺序无关——
@@ -6787,3 +6931,63 @@ mod tests {
 /// `resolve` 的单成员入参与无预置成员。
 const ONE_MEMBER: usize = 1;
 const NO_MEMBERS: usize = 0;
+
+/// 把一段字节追加到流式缓冲，只返回**完整 UTF-8 字符**组成的前缀。
+///
+/// SSE 的 `bytes_stream()` 按 TCP 分片给字节，一个中文字符/emoji 可能被切在
+/// 两个 chunk 里。逐块 `from_utf8_lossy` 会把半个字符变成 U+FFFD，既污染
+/// 正文，也可能让 `data: {...}` 的 JSON 解析失败而终断整轮。
+///
+/// 语义：合法但被截断的多字节前缀留在 `pending` 等下一块；真正非法的字节
+/// 用 U+FFFD 替换并跳过，保证流能继续而不是永久卡住。
+fn take_utf8_stream(pending: &mut Vec<u8>, chunk: &[u8]) -> String {
+    pending.extend_from_slice(chunk);
+    let mut out = String::new();
+    loop {
+        let (valid, bad) = match std::str::from_utf8(pending) {
+            Ok(_) => {
+                out.push_str(&String::from_utf8_lossy(pending));
+                pending.clear();
+                break;
+            }
+            Err(error) => (error.valid_up_to(), error.error_len()),
+        };
+        if valid > 0 {
+            out.push_str(&String::from_utf8_lossy(&pending[..valid]));
+            pending.drain(..valid);
+        }
+        match bad {
+            Some(len) => {
+                out.push('\u{FFFD}');
+                let take = len.min(pending.len());
+                pending.drain(..take);
+            }
+            // 合法但被截断的多字节前缀：等下一个 chunk 补齐。
+            None => break,
+        }
+    }
+    out
+}
+
+#[cfg(test)]
+mod utf8_stream_tests {
+    use super::take_utf8_stream;
+
+    #[test]
+    fn split_multibyte_char_is_reassembled() {
+        let mut pending = Vec::new();
+        let bytes = "你好".as_bytes();
+        assert_eq!(take_utf8_stream(&mut pending, &bytes[..2]), "");
+        assert_eq!(take_utf8_stream(&mut pending, &bytes[2..4]), "你");
+        assert_eq!(take_utf8_stream(&mut pending, &bytes[4..]), "好");
+        assert!(pending.is_empty());
+    }
+
+    #[test]
+    fn invalid_byte_is_replaced_and_stream_recovers() {
+        let mut pending = Vec::new();
+        assert_eq!(take_utf8_stream(&mut pending, &[0xFF]), "\u{FFFD}");
+        assert_eq!(take_utf8_stream(&mut pending, b"ok"), "ok");
+        assert!(pending.is_empty());
+    }
+}

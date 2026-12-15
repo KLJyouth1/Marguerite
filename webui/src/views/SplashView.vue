@@ -366,7 +366,7 @@ onBeforeUnmount(() => {
       <img class="splash-mark" :src="splashMarkUrl" alt="" aria-hidden="true" />
       <img class="splash-wordmark" :src="splashWordmarkUrl" alt="Marguerite" width="300" height="70" />
       <div class="splash-tagline">{{ t('splashPage.tagline') }}</div>
-      <div class="splash-input" :style="{ opacity: inputOpacity }">
+      <div class="splash-hint" :style="{ opacity: inputOpacity }">
         {{ t('splashPage.inputHint') }}
       </div>
     </div>
@@ -595,7 +595,7 @@ onBeforeUnmount(() => {
   );
   pointer-events: none;
 }
-.splash-input {
+.splash-hint {
   margin-top: 48px;
   display: inline-block;
   padding: 14px 40px;

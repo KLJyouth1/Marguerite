@@ -51,7 +51,14 @@ impl DecisionLog {
     /// 追加一行决策日志到默认 data_dir（best-effort，失败仅 warn）。
     pub fn record(decision: &RouteDecision, session: &str, turn_id: &str, model_name: &str) {
         let path = Self::log_path(&Config::data_dir());
-        if let Err(e) = Self::append_one(&path, decision, session, turn_id, model_name, ROTATE_AT_BYTES) {
+        if let Err(e) = Self::append_one(
+            &path,
+            decision,
+            session,
+            turn_id,
+            model_name,
+            ROTATE_AT_BYTES,
+        ) {
             tracing::warn!(
                 error = %e,
                 session,

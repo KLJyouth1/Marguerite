@@ -10,8 +10,10 @@
 //! - [`usage`]：用量仪表（面板打开 / Agent 调用聚合）。
 //! - [`pet`]：鲸鱼娘桌宠原生状态机（无渲染）。
 //!
-//! 安全纪律：渲染层（Vue/TUI）须消费本 domain 暴露的类型，且任何进入渲染层的文本
-//! 必须先过 `genui::validate` 类闸门防注入。本模块本身只产出纯数据。
+//! 安全纪律：渲染层（Vue/TUI）须消费本 domain 暴露的类型；本模块本身只产出纯数据，
+//! 不做转义/过滤。文本注入防护仅在 `genui::render` 的两个公开渲染入口被强制执行
+//! （`genui::validate::validate_contract_widget` / `validate_contract_button`），
+//! 其它渲染路径（webui 前端直接消费 JSON）不在该闸门内。
 
 pub mod agent;
 pub mod panel;

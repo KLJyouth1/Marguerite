@@ -24,7 +24,7 @@
 .control-stage__title-block {
   display: flex;
   flex-direction: column;
-  gap: 4px;
+  gap: var(--sp-1);
   min-width: 0;
 }
 
@@ -103,7 +103,7 @@
   display: flex;
   flex-direction: column;
   font: inherit;
-  gap: 4px;
+  gap: var(--sp-1);
   overflow: hidden;
   /* 卡片内边距接密度轴（12 / 12 / 16 / 20 / 24px，跟主题档位走）。
      此前写死 --sp-4，密度令牌改了也看不出区别 —— 即"切了没反应"。 */
@@ -174,7 +174,7 @@
   font-weight: 600;
   letter-spacing: 0;
   line-height: 1.25;
-  margin-bottom: 6px;
+  margin-bottom: var(--sp-2);
   text-transform: none;
 }
 
@@ -186,7 +186,7 @@
   font-size: var(--fs-xl);
   font-variant-numeric: tabular-nums;
   font-weight: 700;
-  gap: 8px;
+  gap: var(--sp-2);
   letter-spacing: 0;
   line-height: 1.18;
 }
@@ -200,7 +200,7 @@
 .control-stat__hint {
   color: var(--text-muted);
   font-size: var(--fs-xs);
-  margin-top: 6px;
+  margin-top: var(--sp-2);
 }
 
 .control-stat--clickable:hover .control-stat__hint {
@@ -235,7 +235,7 @@
 
 .control-card--compact {
   border-radius: var(--radius-md);
-  gap: 6px;
+  gap: var(--sp-2);
   padding: var(--sp-3);
 }
 
@@ -298,7 +298,7 @@
   display: inline-flex;
   font-size: var(--fs-2xs);
   font-weight: 600;
-  gap: 6px;
+  gap: var(--sp-2);
   line-height: 1.2;
   padding: 3px 10px;
   white-space: nowrap;
@@ -436,7 +436,7 @@
   flex-direction: column;
   gap: var(--sp-3);
   justify-content: center;
-  padding: 40px var(--sp-4);
+  padding: var(--sp-8) var(--sp-4);
   text-align: center;
 }
 
@@ -476,7 +476,7 @@
 .control-segmented__btn {
   background: transparent;
   border: 0;
-  padding: 6px 12px;
+  padding: var(--sp-2) var(--sp-3);
   font: inherit;
   font-size: var(--fs-xs);
   font-weight: 600;
@@ -602,7 +602,9 @@ summary.control-row--divider:focus-visible {
 /* Shared input/select baseline — content-sized, right-aligned, accent focus. */
 .control-input {
   background: var(--bg);
-  border: 1px solid var(--border);
+  /* 2026-12-14：--border 是发丝线档（1.16–2.10:1），压 --bg 低于 WCAG 1.4.11 的
+     控件边界 3:1（实测最低 light 1.16:1，边界不可见）；改用 --border-strong（≥3.00:1）。 */
+  border: 1px solid var(--border-strong);
   border-radius: var(--radius-md);
   color: var(--text);
   font: inherit;
@@ -711,12 +713,16 @@ summary.control-row--divider:focus-visible {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .control-card,
-  .control-fade-item,
-  .control-panel,
-  .control-stat {
-    animation: none !important;
-    transition-duration: var(--dur-fast) !important;
+  .control-stage .control-card,
+  .control-stage .control-fade-item,
+  .control-stage .control-panel,
+  .control-stage .control-stat,
+  html:has(#app) #app .control-card,
+  html:has(#app) #app .control-fade-item,
+  html:has(#app) #app .control-panel,
+  html:has(#app) #app .control-stat {
+    animation: none;
+    transition-duration: var(--dur-fast);
   }
 }
 
@@ -743,7 +749,7 @@ summary.control-row--divider:focus-visible {
   flex-direction: column;
 }
 .sidebar-group + .sidebar-group {
-  margin-top: 4px;
+  margin-top: var(--sp-1);
 }
 
 .sidebar-group__header {
@@ -751,7 +757,7 @@ summary.control-row--divider:focus-visible {
   align-items: center;
   gap: var(--sp-1);
   width: 100%;
-  padding: 5px 10px;
+  padding: var(--sp-1) var(--sp-3);
   margin: 0;
   border: none;
   border-radius: var(--radius-sm);
@@ -788,7 +794,7 @@ summary.control-row--divider:focus-visible {
 .sidebar-group__count {
   margin-left: auto;
   min-width: 18px;
-  padding: 0 6px;
+  padding: 0 var(--sp-2);
   border-radius: 999px;
   background: var(--sidebar-control-bg);
   color: var(--sidebar-text-soft);
@@ -827,7 +833,7 @@ summary.control-row--divider:focus-visible {
   flex: 1;
   min-width: 0;
   min-height: 38px;
-  padding: 8px 10px;
+  padding: var(--sp-2) var(--sp-3);
   margin: 0;
   border: 1px solid var(--accent);
   border-radius: var(--radius-md);

@@ -7,6 +7,11 @@ export interface SandboxSetupStatusPayload {
   message: string
   requiresAdmin: boolean
   detail?: string
+  /** Backend reason code: not_installed/broken/cannot_install/sidecar_offline… */
+  reasonCode?: string
+  /** Names the actual probe evidence; absent on older gateways. */
+  verifiedBy?: string
+  probeVersion?: number
 }
 
 export const SANDBOX_RUN_MODES: readonly SandboxRunMode[] = ['safe', 'full']
@@ -57,8 +62,11 @@ export interface SandboxCapabilityReport {
   platform: string
   code: string
   reason: string
-  /** OS 级隔离运行时状态（如 "not_bundled"）；与策略层可用性区分，避免误导文案 */
+  /** OS 级隔离运行时标识（如 "not_bundled"/"windows-native"）；与策略层可用性区分。 */
   isolation?: string
+  /** 真实运行时分类：ready/not_installed/cannot_install/broken（旧网关可能缺字段）。 */
+  isolationState?: string
+  isolationDetail?: string
   setupSupported: boolean
   restartRequired: boolean
   probeVersion: number

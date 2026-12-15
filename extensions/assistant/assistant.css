@@ -1,0 +1,176 @@
+:root {
+  --bg: #131315;
+  --bg-2: #19191c;
+  --card: #1d1d21;
+  --line: #34343c;
+  --ink: #ececf1;
+  --ink-2: #b9b9c3;
+  --muted: #8d8d99;
+  --gold: #c9a86a;
+  --ok: #4ade80;
+  --bad: #f87171;
+  --warn: #fbbf24;
+}
+* { box-sizing: border-box; }
+html, body { height: 100%; margin: 0; }
+body {
+  background: var(--bg);
+  color: var(--ink);
+  font: 13px/1.55 "Segoe UI", "PingFang SC", system-ui, sans-serif;
+}
+.shell { display: flex; flex-direction: column; height: 100%; }
+.head {
+  display: flex; align-items: center; gap: 11px;
+  padding: 12px 14px;
+  border-bottom: 1px solid var(--line);
+  background: linear-gradient(180deg, #1a1a1e, #141416);
+}
+.orb { position: relative; width: 40px; height: 40px; flex: 0 0 40px; }
+.orb-img { width: 40px; height: 40px; border-radius: 50%; object-fit: cover; }
+.orb-dot {
+  position: absolute; right: 0; bottom: 0; width: 10px; height: 10px;
+  border-radius: 50%; background: var(--muted); border: 2px solid #141416;
+}
+.orb[data-state="ok"] .orb-dot { background: var(--ok); box-shadow: 0 0 7px rgba(74,222,128,.7); }
+.orb[data-state="bad"] .orb-dot { background: var(--bad); }
+.orb[data-state="connecting"] .orb-dot { background: var(--warn); animation: pulse 1.3s infinite; }
+.ident { flex: 1; min-width: 0; }
+.name { font-weight: 600; font-size: 14px; }
+.state { color: var(--muted); font-size: 11.5px; display: flex; align-items: center; gap: 6px; }
+.state.is-bad { color: var(--bad); }
+.state.is-ok { color: var(--ok); }
+.pulse {
+  width: 6px; height: 6px; border-radius: 50%; background: currentColor;
+  animation: pulse 1.4s ease-in-out infinite;
+}
+.icon-btn {
+  appearance: none; border: 1px solid var(--line); background: transparent;
+  color: var(--ink-2); border-radius: 9px; padding: 6px; cursor: pointer;
+}
+.icon-btn:hover { color: var(--gold); border-color: var(--gold); }
+/* 语言切换：与图标按钮同一套边框，宽度按两个字符留足。 */
+.lang-btn { min-width: 34px; font: inherit; font-size: 11.5px; line-height: 1; padding: 7px 6px; }
+/* 键盘焦点环：所有可聚焦控件都要看得见焦点在哪（WCAG 2.4.7）。 */
+button:focus-visible, input:focus-visible, [tabindex]:focus-visible {
+  outline: 2px solid var(--gold); outline-offset: 2px;
+}
+.tabs { display: flex; gap: 4px; padding: 8px 12px 0; }
+.tab {
+  appearance: none; border: 0; background: transparent; color: var(--muted);
+  padding: 8px 12px; border-radius: 9px 9px 0 0; cursor: pointer;
+}
+.tab.on { color: var(--ink); background: var(--card); }
+.body { flex: 1; min-height: 0; display: flex; }
+.view { display: none; flex-direction: column; width: 100%; min-height: 0; }
+.view.on { display: flex; }
+.thread { flex: 1; overflow-y: auto; padding: 14px; display: flex; flex-direction: column; gap: 9px; }
+.hero { color: var(--ink-2); font-size: 12.5px; line-height: 1.7; padding: 6px 2px 12px; }
+.hero img { width: 54px; height: 54px; border-radius: 50%; display: block; margin-bottom: 8px; }
+.hero b { color: var(--gold); }
+.msg { max-width: 88%; padding: 9px 12px; border-radius: 13px; white-space: pre-wrap; word-break: break-word; }
+.msg.me { align-self: flex-end; background: #2a2a31; color: var(--ink); }
+.msg.ai { align-self: flex-start; background: var(--card); border: 1px solid var(--line); color: var(--ink-2); }
+.msg.sys { align-self: center; background: transparent; color: var(--bad); font-size: 12px; }
+/* AI 回复的结构化渲染：块级子元素接管换行，容器不再 pre-wrap（否则块间距翻倍）。 */
+.msg.rich { white-space: normal; }
+.msg.rich > div { margin: 3px 0; }
+.msg.rich > div:first-child { margin-top: 0; }
+.msg.rich > div:last-child { margin-bottom: 0; }
+.msg.rich ul { margin: 4px 0 4px 16px; padding: 0; }
+.msg.rich li { margin: 2px 0; }
+.msg.rich b { color: var(--ink); }
+.msg.rich .next {
+  margin-top: 7px; padding: 5px 8px; border-radius: 0 8px 8px 0;
+  border-left: 2px solid var(--gold); background: rgba(201, 168, 106, 0.08);
+}
+.acts { display: flex; flex-wrap: wrap; gap: 6px; margin: -2px 0 4px; }
+.act {
+  appearance: none; border: 1px solid var(--line); background: var(--card);
+  color: var(--ink); border-radius: 999px; padding: 6px 12px; cursor: pointer;
+  font: inherit; font-size: 12px;
+}
+.act:hover { border-color: var(--gold); color: var(--gold); }
+/* 被拒绝的动作链接：不是按钮，只是一条如实说明——不能看起来可点。 */
+.act-ignored {
+  border: 1px dashed var(--line); background: transparent; color: var(--muted);
+  border-radius: 999px; padding: 6px 12px; font-size: 12px;
+}
+/* 来源：与动作按钮区分开——动作是「下一步做什么」，来源是「这个结论从哪来」。 */
+.srcs { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: -2px 0 4px; }
+.srcs-title { color: var(--muted); font-size: 11px; }
+.src {
+  appearance: none; border: 1px dashed var(--line); background: transparent;
+  color: var(--ink-2); border-radius: 999px; padding: 4px 10px; cursor: pointer;
+  font: inherit; font-size: 11.5px;
+}
+.src:hover { border-color: var(--gold); color: var(--gold); }
+/* 失败分级的下一步入口：每级一个，按级渲染。 */
+.fixes { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; margin: -2px 0 4px; }
+.fix {
+  appearance: none; border: 1px solid var(--line); background: var(--card);
+  color: var(--ink); border-radius: 999px; padding: 5px 12px; cursor: pointer;
+  font: inherit; font-size: 12px;
+}
+.fix:hover { border-color: var(--gold); color: var(--gold); }
+.thread-bar { display: flex; justify-content: flex-end; padding: 8px 12px 0; }
+.ghost {
+  appearance: none; border: 0; background: transparent; color: var(--muted);
+  border-radius: 8px; padding: 4px 6px; cursor: pointer; font: inherit; font-size: 11.5px;
+}
+.ghost:hover { color: var(--gold); }
+.confirm {
+  margin: 6px 12px 0; border: 1px solid var(--line); border-radius: 12px;
+  background: var(--card); padding: 10px 12px;
+}
+.confirm p { margin: 0 0 8px; color: var(--ink-2); font-size: 12px; }
+.confirm-row { display: flex; gap: 8px; }
+.composer { display: flex; gap: 8px; padding: 10px 12px; border-top: 1px solid var(--line); background: var(--bg-2); }
+.composer input {
+  flex: 1; min-width: 0; background: var(--card); border: 1px solid var(--line);
+  color: var(--ink); border-radius: 10px; padding: 10px 12px; font: inherit;
+}
+.composer input:focus { border-color: var(--gold); }
+.composer input:focus-visible { outline: 2px solid var(--gold); outline-offset: 1px; }
+/* 占位符不靠浏览器默认的半透明灰：默认那档在深色卡片上不到 4.5:1。 */
+.composer input::placeholder { color: var(--muted); opacity: 1; }
+.plus, .send {
+  appearance: none; border: 1px solid var(--line); background: var(--card);
+  color: var(--ink-2); border-radius: 10px; width: 38px; cursor: pointer;
+  display: grid; place-items: center;
+}
+.plus:hover, .send:hover { border-color: var(--gold); color: var(--gold); }
+.stop {
+  appearance: none; border: 1px solid var(--line); background: var(--card);
+  color: var(--ink-2); border-radius: 10px; padding: 0 12px; cursor: pointer; font: inherit;
+}
+.stop:hover { border-color: var(--gold); color: var(--gold); }
+#view-links { overflow-y: auto; padding: 12px 14px 20px; }
+.section-title { font-size: 11px; letter-spacing: .08em; color: var(--muted); margin: 12px 0 8px; text-transform: uppercase; }
+.caps { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.cap { border: 1px solid var(--line); border-radius: 12px; background: var(--card); padding: 10px; }
+.cap b { display: block; font-size: 12.5px; margin-bottom: 3px; }
+.cap span { color: var(--muted); font-size: 11.5px; }
+.links { display: grid; gap: 8px; }
+.link {
+  display: flex; justify-content: space-between; align-items: center; gap: 10px;
+  border: 1px solid var(--line); border-radius: 12px; background: var(--card);
+  padding: 11px 13px; cursor: pointer; color: var(--ink); text-align: left;
+}
+.link:hover { border-color: var(--gold); }
+.link b { font-weight: 600; font-size: 12.5px; }
+.link span { color: var(--muted); font-size: 11.5px; }
+.login-card { margin-top: 14px; border: 1px solid var(--line); border-radius: 12px; background: var(--card); padding: 14px; }
+.login-card p { margin: 0 0 10px; color: var(--ink-2); font-size: 12.5px; }
+.btn {
+  appearance: none; border: 1px solid var(--line); background: transparent;
+  color: var(--ink); border-radius: 9px; padding: 8px 14px; cursor: pointer; font: inherit;
+}
+.btn.primary { background: var(--gold); border-color: var(--gold); color: #1a1409; font-weight: 600; }
+.btn.danger { border-color: var(--bad); color: var(--bad); }
+.btn:hover { border-color: var(--gold); }
+.foot { padding: 8px 14px; border-top: 1px solid var(--line); color: var(--muted); font-size: 11px; background: var(--bg-2); }
+@keyframes pulse { 0%,100% { opacity: .35; } 50% { opacity: 1; } }
+/* 「减少动态效果」：脉冲 / 眨眼 / 过渡全部停掉，功能不变（换帧由 JS 另行判断）。 */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation: none !important; transition: none !important; }
+}

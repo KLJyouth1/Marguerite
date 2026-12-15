@@ -211,6 +211,8 @@
         <FormationTimeline :run="run" :phase="phase" />
       </section>
     </div>
+
+    <GroupPanel />
   </div>
 </template>
 
@@ -225,6 +227,7 @@ import FormationCompilerPanel from './components/FormationCompilerPanel.vue'
 import FormationOrgGraph from './components/FormationOrgGraph.vue'
 import FormationSessionTimeline from './components/FormationSessionTimeline.vue'
 import FormationTimeline from './components/FormationTimeline.vue'
+import GroupPanel from './GroupPanel.vue'
 
 withDefaults(defineProps<{ embedded?: boolean }>(), { embedded: false })
 
@@ -354,7 +357,7 @@ function openOrgFor(cardId: string) {
 .formation__preset-list {
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: var(--sp-2);
 }
 
 .preset {
@@ -366,7 +369,7 @@ function openOrgFor(cardId: string) {
   display: flex;
   flex-direction: column;
   gap: 1px;
-  padding: 8px 12px;
+  padding: var(--sp-2) var(--sp-3);
   text-align: left;
 }
 
@@ -402,7 +405,7 @@ function openOrgFor(cardId: string) {
 .formation__goalfield {
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: var(--sp-2);
 }
 
 .formation__goal-label {
@@ -648,7 +651,7 @@ function openOrgFor(cardId: string) {
 
   .formation__preset-list {
     display: grid;
-    gap: 6px;
+    gap: var(--sp-2);
     grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
   }
 }

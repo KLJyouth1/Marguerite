@@ -111,7 +111,7 @@ function startScrub(event: PointerEvent) {
   border: 1px solid var(--border);
   border-radius: var(--radius-control);
   background: var(--bg);
-  padding: 0 6px;
+  padding: 0 var(--sp-2);
   min-width: 0;
   transition: border-color var(--dur-fast) var(--ease-standard);
 }
@@ -132,7 +132,7 @@ function startScrub(event: PointerEvent) {
 .num__label {
   font-size: 11px;
   color: var(--text-dim);
-  margin-right: 5px;
+  margin-right: var(--sp-1);
   cursor: ew-resize;
   user-select: none;
   flex-shrink: 0;

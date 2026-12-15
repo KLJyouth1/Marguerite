@@ -2,7 +2,7 @@
    Marguerite · 分类聚合式父子导航
    把官网 .nav__links / 生态页 .eco-nav__links / pro .bar__nav 统一替换为
    四个父级 + 四栏索引面板；移动端复用原有菜单容器，注入分组折叠。
-   账户、钱包、创作者、后台按钮均保持原节点与原有事件绑定。
+   账户、钱包、创作者入口均保持原节点与原有事件绑定。
    ========================================================================== */
 (function () {
   'use strict';
@@ -14,12 +14,15 @@
       en: 'PRODUCT',
       label: '产品',
       accent: '#60A5FA',
-      desc: '桌面工作台、推理入口与能力边界。先知道它是什么，再决定怎么用。',
+      desc: '桌面工作台、模型与能力边界。',
       links: [
-        { title: '产品总览', note: '桌面端、核心能力与适用场景', href: 'pro.html' },
-        { title: '模型与方案', note: '模型目录、Token 包与订阅权益', href: 'pro.html#plans' },
-        { title: '能力边界', note: '一个核心、四种入口，明确不做什么', href: 'index.html#capabilities' },
-        { title: '技术文档', note: 'API、架构、部署与可验证证据', href: 'docs.html' }
+        { title: '产品总览', note: '核心能力与适用场景', href: 'pro.html' },
+        { title: '模型与方案', note: '模型目录、Token 包与订阅', href: 'pro.html#plans' },
+        { title: '下载与安装', note: 'Windows 桌面端与校验', href: 'download.html' },
+        { title: '技术文档', note: 'API、架构与部署', href: 'docs.html' },
+        { title: '官方 MCP · 股票研究', note: '延迟行情、可复核回测与模拟组合', href: '/mcp.html' },
+        { title: '编译式知识库', note: '证据溯源、知识卡与验证边界', href: '/kb-wiki.html' },
+        { title: 'BCA · 实验与获奖', note: 'Beta 产品 / 竞赛路线图', href: '/bca.html' }
       ]
     },
     {
@@ -28,13 +31,12 @@
       en: 'MARKET',
       label: '市场',
       accent: '#93C5FD',
-      desc: '技能、游戏、作品与三维作品墙。每一件都标明价格、许可与交付方式。',
+      desc: '技能、游戏、作品与三维墙。',
       links: [
-        { title: '生态市场', note: '技能、插件、主题与工作流目录', href: 'ecosystem.html' },
-        { title: '游戏专区', note: '官方游戏与玩家上架作品', href: 'games.html' },
+        { title: '生态市场', note: '技能、插件、主题与工作流', href: 'ecosystem.html' },
+        { title: '游戏专区', note: '官方游戏与玩家作品', href: 'games.html' },
         { title: '作品专区', note: '创作者作品与交付说明', href: 'works.html' },
-        { title: '三维作品墙', note: '旋转、拖拽、分享与评论', href: 'works.html#wall' },
-        { title: '商品市场', note: '商品详情、价格与订单入口', href: 'market.html' }
+        { title: '三维作品墙', note: '旋转、拖拽、分享与评论', href: 'works.html#wall' }
       ]
     },
     {
@@ -43,13 +45,12 @@
       en: 'CONSOLE',
       label: '控制台',
       accent: '#3B82F6',
-      desc: '账户、权益、后台与接口。该登录的登录，该只读的只读，不用假数据顶替。',
+      desc: '账户、权益、订单与开放接口。',
       links: [
-        { title: '账户与权益', note: '登录、已购许可与下载', href: '/account/' },
-        { title: '运营后台', note: '审核、上架、订单与审计', href: '/admin/' },
-        { title: '控制与 API', note: '公开接口、健康检查与入口', href: 'control.html' },
-        { title: '服务档位', note: '五档服务与 MIT 边界', href: 'license.html' },
-        { title: '资产库', note: '已购资产与交付记录', href: 'assets.html' }
+        { title: '个人中心', note: '额度、订单、设备与资料', href: '/account/' },
+        { title: '控制与 API', note: '公开接口与服务状态', href: 'control.html' },
+        { title: '服务档位', note: '个人、团队与企业方案', href: 'license.html' },
+        { title: '已购资产', note: '资产库与交付记录', href: 'assets.html' }
       ]
     },
     {
@@ -58,15 +59,28 @@
       en: 'TRUST',
       label: '规则',
       accent: '#F56600',
-      desc: '协议、下载校验与更新记录。规则写在前面，证据留在后面。',
+      desc: '协议、下载校验与版本记录。',
       links: [
-        { title: '协议中心', note: '用户、隐私、买家与卖家协议', href: 'legal.html' },
-        { title: '下载与校验', note: '安装包、哈希与离线 WebView2', href: 'download.html' },
+        { title: '协议中心', note: '用户、隐私、买家与卖家', href: 'legal.html' },
         { title: '更新日志', note: '版本变化与已知问题', href: 'changelog.html' },
         { title: '开发记录', note: '设计取舍与实现证据', href: 'field-notes.html' }
       ]
     }
   ];
+
+  /* 链接与品牌标按当前页所在目录深度回退：
+     · 根目录页面保持裸相对路径（href="assets.html"），与站点自检选择器一致；
+     · 子目录页面（如 /account/）回退成 ../assets.html —— 沿用文档相对路径会把
+       链接与品牌标解析成 /account/pro.html、/account/assets/... 而 404
+       （2026-12-04 线上实测）。 */
+  var navDepth = Math.max(0, window.location.pathname.replace(/^\/+/, '').split('/').length - 1);
+  var SITE_ROOT = navDepth > 0 ? new Array(navDepth + 1).join('../') : '';
+
+  function siteHref(href) {
+    if (!href) return href;
+    if (/^([a-z][a-z0-9+.-]*:|\/|#)/i.test(href)) return href;
+    return SITE_ROOT + href;
+  }
 
   var header = document.querySelector('header.nav, header.eco-nav, header.bar');
   if (!header || header.getAttribute('data-mg-ready') === 'true') return;
@@ -102,7 +116,7 @@
 
   /* ---- 全宽索引面板 --------------------------------------------------- */
   /* 用品牌母版的独立标，不在导航里重绘花瓣。 */
-  var daisy = '<img class="mg-mega__mark" src="assets/brand/svg/marguerite-mark-dark.svg" alt="" width="29" height="29" decoding="async">';
+  var daisy = '<img class="mg-mega__mark" src="' + siteHref('assets/brand/svg/marguerite-mark-dark.svg') + '" alt="" width="29" height="29" decoding="async">';
 
   var mega = document.createElement('div');
   mega.className = 'mg-mega';
@@ -116,21 +130,20 @@
           '<div><span class="mg-mega__kicker">MARGUERITE / FIELD INDEX</span>' +
           '<span class="mg-mega__name">分类目录</span></div>' +
         '</div>' +
-        '<div class="mg-mega__meta"><span>四类入口 · 一条完整路径</span><kbd>ESC</kbd></div>' +
+        '<div class="mg-mega__meta"><kbd>ESC 关闭</kbd></div>' +
       '</div>' +
       '<div class="mg-mega__grid">' +
         GROUPS.map(function (group) {
           return '<section class="mg-group" data-mg-group="' + group.id + '" style="--mg-a:' + group.accent + '">' +
-            '<div class="mg-group__top"><span class="mg-group__no">' + group.no + '</span>' +
+            '<div class="mg-group__top">' +
             '<span class="mg-group__en">' + group.en + '</span></div>' +
             '<h2 class="mg-group__title">' + group.label + '</h2>' +
-            '<p class="mg-group__desc">' + group.desc + '</p>' +
             '<ul class="mg-group__links">' +
               group.links.map(function (link) {
-                return '<li><a class="mg-group__link' + (isCurrent(link.href) ? ' is-current' : '') + '" href="' + link.href + '"' +
+                return '<li><a class="mg-group__link' + (isCurrent(link.href) ? ' is-current' : '') + '" href="' + siteHref(link.href) + '"' +
                   (isCurrent(link.href) ? ' aria-current="page"' : '') + '>' +
                   '<span class="mg-group__copy"><span class="mg-group__title-text">' + link.title + '</span>' +
-                  '<span class="mg-group__note">' + link.note + '</span></span>' +
+                  '</span>' +
                   '<span class="mg-group__arrow" aria-hidden="true">↗</span></a></li>';
               }).join('') +
             '</ul>' +
@@ -139,7 +152,7 @@
       '</div>' +
       '<div class="mg-mega__foot">' +
         '<span>MARGUERITE · LOCAL-FIRST AGENT WORKBENCH</span>' +
-        '<span class="mg-mega__foot-links"><a href="download.html">下载桌面端</a><a href="/account/">账户</a><a href="/admin/">后台</a></span>' +
+        '<span class="mg-mega__foot-links"><a href="' + siteHref('download.html') + '">下载桌面端</a><a href="/account/">账户</a></span>' +
       '</div>' +
     '</div>';
 
@@ -153,6 +166,10 @@
   var triggers = Array.prototype.slice.call(nav.querySelectorAll('[data-mg-parent]'));
   var openTimer = null;
   var closeTimer = null;
+  /* 展开来源：'hover' / 'click' / 'key' / null。
+     悬停展开后用户接着点一下，意图是「确认进入这个分类」而不是「关掉它」；
+     不区分来源时第一次点击会命中「已展开同组 → 关闭」分支，表现为首点无响应。 */
+  var openedBy = null;
 
   function setExpanded(open) {
     triggers.forEach(function (trigger) {
@@ -163,10 +180,11 @@
 
   var activeTrigger = null;
 
-  function openMega(groupId, trigger) {
+  function openMega(groupId, trigger, source) {
     window.clearTimeout(closeTimer);
     activeTrigger = trigger || nav.querySelector('[data-mg-parent="' + groupId + '"]') || null;
     if (!activeTrigger) return;
+    openedBy = source || 'click';
     mega.dataset.spotlight = groupId;
     mega.classList.add('is-open');
     mega.removeAttribute('inert');
@@ -188,6 +206,7 @@
       activeTrigger.focus({ preventScroll: true });
     }
     activeTrigger = null;
+    openedBy = null;
   }
 
   function scheduleClose() {
@@ -203,10 +222,11 @@
 
     trigger.addEventListener('click', function (event) {
       event.preventDefault();
-      if (mega.classList.contains('is-open') && mega.dataset.spotlight === groupId) {
+      /* 只有「上一次就是点击展开的」再点一次才收起；悬停/键盘展开后首次点击保持展开。 */
+      if (mega.classList.contains('is-open') && mega.dataset.spotlight === groupId && openedBy === 'click') {
         closeMega(false);
       } else {
-        openMega(groupId, trigger);
+        openMega(groupId, trigger, 'click');
       }
     });
 
@@ -215,7 +235,7 @@
       window.clearTimeout(closeTimer);
       if (!mega.classList.contains('is-open')) {
         window.clearTimeout(openTimer);
-        openTimer = window.setTimeout(function () { openMega(groupId, trigger); }, 80);
+        openTimer = window.setTimeout(function () { openMega(groupId, trigger, 'hover'); }, 80);
       } else {
         activeTrigger = trigger;
         mega.dataset.spotlight = groupId;
@@ -234,7 +254,7 @@
     trigger.addEventListener('keydown', function (event) {
       if (event.key === 'ArrowDown') {
         event.preventDefault();
-        openMega(groupId, trigger);
+        openMega(groupId, trigger, 'key');
         var first = mega.querySelector('.mg-group[data-mg-group="' + groupId + '"] .mg-group__link');
         if (first) first.focus({ preventScroll: true });
       }
@@ -351,7 +371,7 @@
         '<span class="mg-mobile__en">' + group.en + '</span></summary>' +
         '<div class="mg-mobile__body">' +
           group.links.map(function (link) {
-            return '<a class="mg-mobile__link' + (isCurrent(link.href) ? ' is-current' : '') + '" href="' + link.href + '"' +
+            return '<a class="mg-mobile__link' + (isCurrent(link.href) ? ' is-current' : '') + '" href="' + siteHref(link.href) + '"' +
               (isCurrent(link.href) ? ' aria-current="page"' : '') + '>' +
               '<span><span class="mg-mobile__link-title">' + link.title + '</span>' +
               '<span class="mg-mobile__link-note">' + link.note + '</span></span>' +
@@ -367,7 +387,7 @@
     if (ownMobile) {
       var utility = document.createElement('div');
       utility.className = 'mg-mobile__utility';
-      utility.innerHTML = '<a href="/account/">账户 / 权益</a><a href="/admin/">运营后台</a><a href="download.html">下载桌面端</a>';
+      utility.innerHTML = '<a href="/account/">账户 / 权益</a><a href="' + siteHref('download.html') + '">下载桌面端</a>';
       ownMobile.appendChild(utility);
       existingToggle.addEventListener('click', function () {
         ownMobile.hidden = !ownMobile.hidden;
@@ -433,7 +453,6 @@
       'activate.html': 'console',
       'checkout.html': 'console',
       'account': 'console',
-      'admin': 'console',
       'download.html': 'trust',
       'legal.html': 'trust',
       'changelog.html': 'trust',

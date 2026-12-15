@@ -416,7 +416,7 @@ onMounted(() => { void refreshExportStatus() })
 .support-diagnostics__item {
   align-items: flex-start;
   gap: var(--sp-3);
-  padding: 10px;
+  padding: var(--sp-3);
 }
 
 .support-diagnostics__item:disabled {

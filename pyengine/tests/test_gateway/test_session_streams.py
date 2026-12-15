@@ -292,3 +292,98 @@ def test_live_turn_snapshot_preserves_active_compaction_state() -> None:
         event.payload["compaction_id"] == compaction_id
         for event in snapshot.events
     )
+
+
+def test_remove_session_clears_every_stream_index_only_for_that_session() -> None:
+    registry = SessionStreamRegistry(max_events_per_session=20)
+    removed_key = "agent:main:removed"
+    kept_key = "agent:main:kept"
+    registry.record(
+        removed_key,
+        "session.event.text_delta",
+        {"task_id": "task-removed", "text": "old"},
+    )
+    registry.record(removed_key, "session.event.run_heartbeat", {"task_id": "task-removed"})
+    registry.record(kept_key, "session.event.done", {"task_id": "task-kept"})
+
+    assert registry.remove_session(removed_key) is True
+    assert registry.remove_session(removed_key) is False
+
+    assert removed_key not in registry._seq_by_session
+    assert removed_key not in registry._events_by_session
+    assert removed_key not in registry._live_events_by_session
+    assert removed_key not in registry._live_task_by_session
+    assert removed_key not in registry._last_activity_by_session
+
+    reset = registry.replay(removed_key, 0)
+    assert reset.current_stream_seq == 0
+    assert reset.replay_complete is True
+    assert reset.events == []
+    assert registry.live_snapshot(removed_key).task_id is None
+    assert registry.live_snapshot(removed_key).events == []
+
+    assert kept_key in registry._seq_by_session
+    assert registry.current_seq(kept_key) == 1
+    assert registry.replay(kept_key, 0).events[0].event_name == "session.event.done"
+
+
+def test_idle_session_ttl_prunes_sequence_events_live_state_and_activity(monkeypatch) -> None:
+    registry = SessionStreamRegistry(
+        max_events_per_session=20,
+        idle_ttl_seconds=60,
+    )
+    monkeypatch.setattr(session_streams, "_monotonic_time", lambda: 100.0)
+    stale_key = "agent:main:stale"
+    fresh_key = "agent:main:fresh"
+    registry.record(stale_key, "session.event.text_delta", {"text": "stale"})
+
+    monkeypatch.setattr(session_streams, "_monotonic_time", lambda: 130.0)
+    registry.record(fresh_key, "session.event.text_delta", {"text": "fresh"})
+
+    monkeypatch.setattr(session_streams, "_monotonic_time", lambda: 161.0)
+    assert registry.prune_idle_sessions() == 1
+
+    assert stale_key not in registry._seq_by_session
+    assert stale_key not in registry._events_by_session
+    assert stale_key not in registry._live_events_by_session
+    assert stale_key not in registry._live_task_by_session
+    assert stale_key not in registry._last_activity_by_session
+    assert fresh_key in registry._seq_by_session
+    assert registry.current_seq(fresh_key) == 1
+
+    # The next record for an expired identity starts a new stream rather than
+    # continuing a sequence whose replay events were discarded.
+    restarted = registry.record(stale_key, "session.event.done", None)
+    assert restarted["stream_seq"] == 1
+
+
+def test_session_capacity_evicts_least_recently_active_unique_session(monkeypatch) -> None:
+    registry = SessionStreamRegistry(
+        max_events_per_session=20,
+        max_tracked_sessions=2,
+    )
+    clock = iter((1_000.0, 2_000.0, 3_000.0, 4_000.0))
+    monkeypatch.setattr(session_streams, "_monotonic_time", lambda: next(clock))
+    first = "agent:main:first"
+    second = "agent:main:second"
+    third = "agent:main:third"
+
+    registry.record(first, "session.event.done", None)
+    registry.record(second, "session.event.done", None)
+    registry.record(first, "session.event.run_heartbeat", None)
+    registry.record(third, "session.event.done", None)
+
+    assert first in registry._seq_by_session
+    assert second not in registry._seq_by_session
+    assert second not in registry._events_by_session
+    assert second not in registry._last_activity_by_session
+    assert third in registry._seq_by_session
+    assert registry.current_seq(first) == 2
+    assert registry.current_seq(third) == 1
+
+    # An old cursor for the evicted session must not be treated as a complete
+    # replay of a still-present stream.
+    evicted_replay = registry.replay(second, 1)
+    assert evicted_replay.current_stream_seq == 0
+    assert evicted_replay.replay_complete is False
+    assert evicted_replay.gap_reason == "stream_buffer_reset"

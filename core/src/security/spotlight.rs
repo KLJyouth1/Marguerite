@@ -42,9 +42,7 @@ pub const UNTRUSTED_NOTICE: &str = "\
 /// 该工具的输出是否需要按不可信内容包裹。
 pub fn is_untrusted_tool(name: &str) -> bool {
     let name = name.trim();
-    UNTRUSTED_TOOLS
-        .iter()
-        .any(|t| name.eq_ignore_ascii_case(t))
+    UNTRUSTED_TOOLS.iter().any(|t| name.eq_ignore_ascii_case(t))
 }
 
 /// 包裹不可信输出；可信来源原样返回（零改动，不影响既有断言）。
@@ -103,10 +101,16 @@ mod tests {
             1,
             "闭合标记必须只剩我们自己加的那一个：{out}"
         );
-        assert!(out.contains("<\\/untrusted-external>"), "原标记要转义保留：{out}");
+        assert!(
+            out.contains("<\\/untrusted-external>"),
+            "原标记要转义保留：{out}"
+        );
         // 攻击文本仍在标记内部：闭合标记出现在它的后面。
         let close_at = out.rfind(UNTRUSTED_CLOSE).unwrap();
-        assert!(out.find("rm -rf").unwrap() < close_at, "攻击内容不得落在标记之外");
+        assert!(
+            out.find("rm -rf").unwrap() < close_at,
+            "攻击内容不得落在标记之外"
+        );
     }
 
     #[test]

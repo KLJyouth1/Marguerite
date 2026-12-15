@@ -1,0 +1,1199 @@
+# 知识卡导出索引文件
+schema_version: 1
+locale: zh-CN
+commit: 55c28b78cb5f6a3c791efd90550b7e59f2455847
+branch: muse-bridge
+exported_at: "2026-12-11T03:37:39Z"
+modules:
+    android_mobile:
+        dir_name: Marguerite Android 移动客户端（Compose_Room）
+        title: Marguerite Android 移动客户端（Compose/Room）
+        scope:
+            - mobile/
+        source_files: []
+        children: []
+        depends_on: []
+        related_to: []
+    backend_server:
+        dir_name: Marguerite 服务端进程（FastAPI 单体 + 多域模块聚合）
+        title: Marguerite 服务端进程（FastAPI 单体 + 多域模块聚合）
+        scope:
+            - server/
+        source_files: []
+        children:
+            - backend_server/app_billing
+            - backend_server/app_commerce
+            - backend_server/app_ecosystem
+            - backend_server/app_erp
+            - backend_server/app_gateway
+            - backend_server/app_governance
+            - backend_server/app_guardian
+            - backend_server/app_harness
+            - backend_server/app_marketplace
+            - backend_server/app_multitenant
+            - backend_server/app_official_mcp
+            - backend_server/app_pricing
+            - backend_server/app_repo_wiki
+            - backend_server/app_root_shell
+            - backend_server/app_script_batch
+            - backend_server/app_stock_research
+            - backend_server/app_superbrain
+            - backend_server/scripts_deploy_and_migrate
+            - backend_server/tests
+        depends_on: []
+        related_to: []
+    backend_server/app_billing:
+        dir_name: 商业计费与订单履约子系统
+        title: 商业计费与订单履约子系统
+        scope:
+            - server/app/billing/
+        source_files: []
+        children: []
+        depends_on: []
+        related_to:
+            - path: backend_server/app_pricing
+              reason: 定价卡 schema 与汇率配置为商业计费子系统提供数据源，二者构成“配置注册表↔消费方”关系
+            - path: backend_server/app_marketplace
+              reason: Marketplace 桌面端应用市场的支付回调与订单状态流转由商业计费与订单履约子系统承接
+    backend_server/app_commerce:
+        dir_name: 商业化商店层（模型目录 · 订阅套餐 · Token 商品）
+        title: 商业化商店层（模型目录 · 订阅套餐 · Token 商品）
+        scope:
+            - server/app/commerce/
+        source_files: []
+        children: []
+        depends_on: []
+        related_to: []
+    backend_server/app_ecosystem:
+        dir_name: 生态市场（Ecosystem）订单、结算与内容货架后端
+        title: 生态市场（Ecosystem）订单、结算与内容货架后端
+        scope:
+            - server/app/ecosystem/
+        source_files: []
+        children: []
+        depends_on: []
+        related_to: []
+    backend_server/app_erp:
+        dir_name: ERP MVP 业务模块（FastAPI 薄壳 + 纯服务层）
+        title: ERP MVP 业务模块（FastAPI 薄壳 + 纯服务层）
+        scope:
+            - server/app/erp/
+        source_files: []
+        children: []
+        depends_on: []
+        related_to: []
+    backend_server/app_gateway:
+        dir_name: 玛格丽特模型网关（Marguerite Model Gateway）
+        title: 玛格丽特模型网关（Marguerite Model Gateway）
+        scope:
+            - server/app/gateway/
+        source_files: []
+        children: []
+        depends_on: []
+        related_to:
+            - path: core_engine/model_provider_layer/provider_wire_protocol
+              reason: 模型提供者抽象层通过 ProviderWireProtocol 决定 Chat 或 Responses 协议形态后向网关请求转发模块提交调用
+    backend_server/app_governance:
+        dir_name: 管控闭环规则引擎（Governance）
+        title: 管控闭环规则引擎（Governance）
+        scope:
+            - server/app/governance/
+        source_files: []
+        children: []
+        depends_on: []
+        related_to: []
+    backend_server/app_guardian:
+        dir_name: 大管家监管守护核心框架（App Guardian）
+        title: 大管家监管守护核心框架（App Guardian）
+        scope:
+            - server/app/guardian/
+        source_files: []
+        children: []
+        depends_on: []
+        related_to: []
+    backend_server/app_harness:
+        dir_name: Marguerite Harness 任务层执行框架
+        title: Marguerite Harness 任务层执行框架
+        scope:
+            - server/app/harness/
+        source_files: []
+        children: []
+        depends_on: []
+        related_to: []
+    backend_server/app_marketplace:
+        dir_name: 桌面端应用市场（Marketplace）后端服务
+        title: 桌面端应用市场（Marketplace）后端服务
+        scope:
+            - server/app/marketplace/
+        source_files: []
+        children: []
+        depends_on: []
+        related_to:
+            - path: backend_server/app_governance
+              reason: Marketplace 产品提审审核流程依赖 Governance 规则引擎的自动扫描结果进行发布裁决
+    backend_server/app_multitenant:
+        dir_name: Marguerite 多租户官网服务
+        title: Marguerite 多租户官网服务
+        scope:
+            - server/app/multitenant/
+        source_files: []
+        children:
+            - backend_server/app_multitenant/api_admin
+            - backend_server/app_multitenant/billing_core
+            - backend_server/app_multitenant/core_identity
+            - backend_server/app_multitenant/domain_support
+            - backend_server/app_multitenant/migrations
+            - backend_server/app_multitenant/payments
+        depends_on: []
+        related_to: []
+    backend_server/app_multitenant/api_admin:
+        dir_name: 多租户管理 API（注册_登录_计费_配额_资源与后台管理）
+        title: 多租户管理 API（注册/登录/计费/配额/资源与后台管理）
+        scope:
+            - server/app/multitenant/api.py
+            - server/app/multitenant/resources.py
+            - server/app/multitenant/admin.py
+        source_files: []
+        children: []
+        depends_on: []
+        related_to: []
+    backend_server/app_multitenant/billing_core:
+        dir_name: 多云计费与用量事件（Quota & Usage Events）
+        title: 多云计费与用量事件（Quota & Usage Events）
+        scope:
+            - server/app/multitenant/quota.py
+            - server/app/multitenant/usage_events.py
+            - server/app/multitenant/resources.py
+        source_files: []
+        children: []
+        depends_on: []
+        related_to: []
+    backend_server/app_multitenant/core_identity:
+        dir_name: 多租户身份与设备授权核心服务
+        title: 多租户身份与设备授权核心服务
+        scope:
+            - server/app/multitenant/auth.py
+            - server/app/multitenant/device.py
+            - server/app/multitenant/memberships.py
+            - server/app/multitenant/base_url.py
+            - server/app/multitenant/db.py
+            - server/app/multitenant/util.py
+            - server/app/multitenant/__init__.py
+        source_files: []
+        children: []
+        depends_on: []
+        related_to:
+            - path: backend_server/app_official_mcp
+              reason: 官方 MCP 开发者门户的 API Key 签发由多租户身份服务提供凭据校验以完成颁发审批
+    backend_server/app_multitenant/domain_support:
+        dir_name: 多租户质量证据、审计与配额管理域
+        title: 多租户质量证据、审计与配额管理域
+        scope:
+            - server/app/multitenant/quality.py
+            - server/app/multitenant/audit.py
+            - server/app/multitenant/admin.py
+            - server/app/multitenant/quality_boundary.py
+        source_files: []
+        children: []
+        depends_on: []
+        related_to: []
+    backend_server/app_multitenant/migrations:
+        dir_name: 多租户数据库初始迁移脚本集
+        title: 多租户数据库初始迁移脚本集
+        scope:
+            - server/app/multitenant/migrations/
+        source_files: []
+        children: []
+        depends_on: []
+        related_to: []
+    backend_server/app_multitenant/payments:
+        dir_name: 多租户支付中心与通道接入
+        title: 多租户支付中心与通道接入
+        scope:
+            - server/app/multitenant/alipay_pay.py
+            - server/app/multitenant/wechat_pay.py
+            - server/app/multitenant/postgres_verify.py
+            - server/app/multitenant/payments.py
+        source_files: []
+        children: []
+        depends_on: []
+        related_to: []
+    backend_server/app_official_mcp:
+        dir_name: 官方 MCP 开发者接入服务
+        title: 官方 MCP 开发者接入服务
+        scope:
+            - server/app/official_mcp/
+        source_files: []
+        children: []
+        depends_on: []
+        related_to:
+            - path: core_engine/gateway_rpc/gateway_market_integration
+              reason: 插件市场 RPC 调用远端官方 MCP 开发者门户申请/校验 API Key、Claim Token 完成插件源登记
+    backend_server/app_pricing:
+        dir_name: 定价卡与计费汇率子系统
+        title: 定价卡与计费汇率子系统
+        scope:
+            - server/app/pricing/
+        source_files: []
+        children: []
+        depends_on: []
+        related_to:
+            - path: backend_server/app_commerce
+              reason: 定价卡与汇率配置作为商品售卖层的定价基准，供商店层对外查询价格与生成订单金额
+    backend_server/app_repo_wiki:
+        dir_name: 仓库 Wiki 与知识卡生成
+        title: 仓库 Wiki 与知识卡生成
+        scope:
+            - server/app/repo_wiki/
+        source_files: []
+        children: []
+        depends_on: []
+        related_to:
+            - path: impact_probe
+              reason: 仓库 Wiki 模块通过扫描项目源码生成知识卡片，与 Impact 变更分析工具在 tree-sitter 解析层面共享符号索引目标
+    backend_server/app_root_shell:
+        dir_name: 应用宿主层：FastAPI 应用启动、集中配置与数据库连接适配
+        title: 应用宿主层：FastAPI 应用启动、集中配置与数据库连接适配
+        scope:
+            - server/app/main.py
+            - server/app/config.py
+            - server/app/db.py
+        source_files: []
+        children: []
+        depends_on: []
+        related_to:
+            - path: backend_server/scripts_deploy_and_migrate
+              reason: 服务部署迁移脚本启动 FastAPI 宿主时注入集中配置与数据库连接，是 app_root_shell 的运行期装配入口
+    backend_server/app_script_batch:
+        dir_name: 脚本批处理执行器（Tool-Script Batch Runner）
+        title: 脚本批处理执行器（Tool-Script Batch Runner）
+        scope:
+            - server/app/script_batch/
+        source_files: []
+        children: []
+        depends_on: []
+        related_to: []
+    backend_server/app_stock_research:
+        dir_name: 股票研究（行情接入 _ 回测 _ 模拟盘）领域服务
+        title: 股票研究（行情接入 / 回测 / 模拟盘）领域服务
+        scope:
+            - server/app/stock_research/
+        source_files: []
+        children: []
+        depends_on: []
+        related_to: []
+    backend_server/app_superbrain:
+        dir_name: 超脑 SuperBrain 服务端（运维自检与治理中心）
+        title: 超脑 SuperBrain 服务端（运维自检与治理中心）
+        scope:
+            - server/app/superbrain/
+        source_files: []
+        children: []
+        depends_on: []
+        related_to: []
+    backend_server/scripts_deploy_and_migrate:
+        dir_name: 服务部署、迁移与运维脚本集
+        title: 服务部署、迁移与运维脚本集
+        scope:
+            - server/scripts/
+        source_files: []
+        children: []
+        depends_on: []
+        related_to: []
+    backend_server/tests:
+        dir_name: 服务端集成与领域测试套件
+        title: 服务端集成与领域测试套件
+        scope:
+            - server/tests/
+        source_files: []
+        children: []
+        depends_on: []
+        related_to:
+            - path: backend_server/app_root_shell
+              reason: 服务端测试套件基于 pytest TestClient 启动 SQLite 沙箱应用并覆盖计费、网关、ERP、多租户等全部领域接口
+    blender_pipeline:
+        dir_name: Blender Headless 资产管线与道具工厂
+        title: Blender Headless 资产管线与道具工厂
+        scope:
+            - blender/
+        source_files: []
+        children: []
+        depends_on: []
+        related_to:
+            - path: platform_web_runtime/static_web_assets
+              reason: Blender 资产管线生成的 glTF/GLB 模型资源最终在 WebUI 运行时中通过浏览器加载展示，构成内容生产→消费链路
+    brand_assets:
+        dir_name: 品牌资产与设计令牌 (Brand Assets & Design Tokens)
+        title: 品牌资产与设计令牌 (Brand Assets & Design Tokens)
+        scope:
+            - brand/
+            - design/
+        source_files: []
+        children: []
+        depends_on: []
+        related_to:
+            - path: gui_tauri
+              reason: Tauri 壳层打包并注入品牌 SVG、Logo 与设计令牌，作为跨平台 GUI 的品牌来源
+    core_engine:
+        dir_name: Marguerite 核心引擎（core crate）
+        title: Marguerite 核心引擎（core crate）
+        scope:
+            - core/
+        source_files: []
+        children:
+            - core_engine/browser_computer_automation
+            - core_engine/cli_and_tui
+            - core_engine/collaboration
+            - core_engine/deploy_devops
+            - core_engine/gateway_rpc
+            - core_engine/harness_and_ops
+            - core_engine/memory_and_knowledge
+            - core_engine/model_provider_layer
+            - core_engine/orchestra_core
+            - core_engine/persistence_cache
+            - core_engine/platform_runtime_infra
+            - core_engine/sandbox_execution
+            - core_engine/security_guardrails
+            - core_engine/tools_registry
+            - core_engine/vision_and_media
+        depends_on: []
+        related_to: []
+    core_engine/browser_computer_automation:
+        dir_name: 浏览器与桌面应用自动化桥（CDP 与 UIA）
+        title: 浏览器与桌面应用自动化桥（CDP 与 UIA）
+        scope:
+            - core/src/browser/
+            - core/src/desktop_automation/
+        source_files: []
+        children: []
+        depends_on: []
+        related_to: []
+    core_engine/cli_and_tui:
+        dir_name: CLI 命令行 & TUI 终端交互界面
+        title: CLI 命令行 & TUI 终端交互界面
+        scope:
+            - core/src/cli/
+            - core/src/tui/
+            - core/src/bin/
+        source_files: []
+        children: []
+        depends_on: []
+        related_to: []
+    core_engine/collaboration:
+        dir_name: 多人协作引擎与协同原语
+        title: 多人协作引擎与协同原语
+        scope:
+            - core/src/collab/
+        source_files: []
+        children: []
+        depends_on: []
+        related_to:
+            - path: core_engine/gateway_rpc/gateway_orchestration_tasks
+              reason: 编排任务回执与运行投影依赖协作引擎的 CRDT 文档与会话流作为交付契约的数据载体
+    core_engine/deploy_devops:
+        dir_name: 部署、自动化与运维诊断工具集
+        title: 部署、自动化与运维诊断工具集
+        scope:
+            - core/src/deploy/
+            - core/src/automation/
+            - core/src/doctor/
+            - core/src/dev/
+        source_files: []
+        children: []
+        depends_on: []
+        related_to:
+            - path: core_engine/cli_and_tui
+              reason: CLI/TUI 界面通过命令参数解析调用 deploy 子命令执行一键部署任务，形成 CLI 到运维工具集的调用路径
+    core_engine/gateway_rpc:
+        dir_name: Marguerite 统一网关 RPC 服务器（gateway_rpc）
+        title: Marguerite 统一网关 RPC 服务器（gateway_rpc）
+        scope:
+            - core/src/gateway/
+        source_files: []
+        children:
+            - core_engine/gateway_rpc/gateway_auth_trust
+            - core_engine/gateway_rpc/gateway_chat_endpoints
+            - core_engine/gateway_rpc/gateway_collab_agents
+            - core_engine/gateway_rpc/gateway_devices_media_vision
+            - core_engine/gateway_rpc/gateway_infrastructure
+            - core_engine/gateway_rpc/gateway_market_integration
+            - core_engine/gateway_rpc/gateway_orchestration_tasks
+            - core_engine/gateway_rpc/gateway_plugins_mcp
+            - core_engine/gateway_rpc/gateway_server_routing
+            - core_engine/gateway_rpc/gateway_session_endpoints
+            - core_engine/gateway_rpc/gateway_sidecar_loopback
+            - core_engine/gateway_rpc/gateway_tools_capabilities
+            - core_engine/gateway_rpc/gateway_workspaces_kb_skills
+            - core_engine/gateway_rpc/session_refs_parser_store
+        depends_on: []
+        related_to: []
+    core_engine/gateway_rpc/gateway_auth_trust:
+        dir_name: 网关本地认证与 RBAC_审批安全缝
+        title: 网关本地认证与 RBAC/审批安全缝
+        scope:
+            - core/src/gateway/auth.rs
+            - core/src/gateway/security_seam.rs
+            - core/src/gateway/security_seam_tests.rs
+        source_files: []
+        children: []
+        depends_on: []
+        related_to:
+            - path: backend_server/app_multitenant/core_identity
+              reason: 多租户官网的注册登录、设备码配对等身份流为 Gateway 本地认证令牌签发提供凭据来源
+    core_engine/gateway_rpc/gateway_chat_endpoints:
+        dir_name: 网关聊天会话运行时与简报 RPC
+        title: 网关聊天会话运行时与简报 RPC
+        scope:
+            - core/src/gateway/chat.rs
+            - core/src/gateway/chat_turn_recovery.rs
+            - core/src/gateway/chat_memory_hooks.rs
+            - core/src/gateway/brief_rpc.rs
+        source_files: []
+        children: []
+        depends_on: []
+        related_to:
+            - path: core_engine/memory_and_knowledge
+              reason: 聊天会话 RPC 持久化对话记忆并查询短期/长期记忆，与记忆知识库模块共用 sessions.db 与经验台账表结构
+    core_engine/gateway_rpc/gateway_collab_agents:
+        dir_name: Gateway 协作 Agent 与娱乐方法族
+        title: Gateway 协作 Agent 与娱乐方法族
+        scope:
+            - core/src/gateway/collab.rs
+            - core/src/gateway/fleet.rs
+            - core/src/gateway/a2a.rs
+            - core/src/gateway/native.rs
+        source_files: []
+        children: []
+        depends_on: []
+        related_to: []
+    core_engine/gateway_rpc/gateway_devices_media_vision:
+        dir_name: Gateway 设备 _ 媒体编辑 _ 视觉 RPC 方法族
+        title: Gateway 设备 / 媒体编辑 / 视觉 RPC 方法族
+        scope:
+            - core/src/gateway/devices.rs
+            - core/src/gateway/media_edit.rs
+            - core/src/gateway/vision.rs
+        source_files: []
+        children: []
+        depends_on: []
+        related_to:
+            - path: core_engine/browser_computer_automation
+              reason: Gateway 的设备列表/控制方法族直接调用 Home Assistant 事件总线，形成跨边界设备管控链路
+    core_engine/gateway_rpc/gateway_infrastructure:
+        dir_name: Gateway RPC 基础设施（协议、配置与能力探测）
+        title: Gateway RPC 基础设施（协议、配置与能力探测）
+        scope:
+            - core/src/gateway/_helpers.rs
+            - core/src/gateway/config.rs
+            - core/src/gateway/cache.rs
+            - core/src/gateway/rate_limit.rs
+            - core/src/gateway/model_access.rs
+            - core/src/gateway/llm_profile.rs
+            - core/src/gateway/methods.rs
+            - core/src/gateway/protocol.rs
+            - core/src/gateway/ops_dispatch.rs
+        source_files: []
+        children: []
+        depends_on: []
+        related_to:
+            - path: backend_server/app_superbrain
+              reason: 超脑服务端通过 HTTP 健康探针与 Gateway RPC 网关通信，用于运维自检和规则诊断
+    core_engine/gateway_rpc/gateway_market_integration:
+        dir_name: 插件市场与远程源集成（market.）
+        title: 插件市场与远程源集成（market.*）
+        scope:
+            - core/src/gateway/market.rs
+            - core/src/gateway/market_install.rs
+            - core/src/gateway/market_remote.rs
+            - core/src/gateway/market_install/
+        source_files: []
+        children: []
+        depends_on: []
+        related_to: []
+    core_engine/gateway_rpc/gateway_orchestration_tasks:
+        dir_name: 编排任务回执与运行投影（orchestration_task.receipt_run_registry）
+        title: 编排任务回执与运行投影（orchestration/task.receipt/run_registry）
+        scope:
+            - core/src/gateway/orchestrate.rs
+            - core/src/gateway/task_receipt.rs
+            - core/src/gateway/run_registry.rs
+        source_files: []
+        children: []
+        depends_on: []
+        related_to: []
+    core_engine/gateway_rpc/gateway_plugins_mcp:
+        dir_name: 插件系统：运行时、MCP RPC 与 A2A 抽象边界
+        title: 插件系统：运行时、MCP RPC 与 A2A 抽象边界
+        scope:
+            - core/src/gateway/plugins_rpc.rs
+            - core/src/gateway/plugins_runtime.rs
+            - core/src/gateway/plugins_mcp_rpc.rs
+            - core/src/gateway/mcp_router.rs
+        source_files: []
+        children: []
+        depends_on: []
+        related_to: []
+    core_engine/gateway_rpc/gateway_server_routing:
+        dir_name: 统一网关 HTTP_WS 服务器与路由核心
+        title: 统一网关 HTTP/WS 服务器与路由核心
+        scope:
+            - core/src/gateway/mod.rs
+            - core/src/gateway/router.rs
+            - core/src/gateway/server.rs
+        source_files: []
+        children: []
+        depends_on: []
+        related_to:
+            - path: core_engine/cli_and_tui
+              reason: CLI/TUI 命令行通过 `marguerite` CLI 命令调用 Gateway 回环服务实现 DSH 斜杠命令与会话交互
+    core_engine/gateway_rpc/gateway_session_endpoints:
+        dir_name: 会话与记忆层 RPC 方法族
+        title: 会话与记忆层 RPC 方法族
+        scope:
+            - core/src/gateway/sessions.rs
+            - core/src/gateway/sessions_insights.rs
+            - core/src/gateway/sessions_portability.rs
+            - core/src/gateway/session_load_bench.rs
+            - core/src/gateway/session_read.rs
+            - core/src/gateway/session_search.rs
+            - core/src/gateway/session_changes.rs
+            - core/src/gateway/memory.rs
+        source_files: []
+        children: []
+        depends_on: []
+        related_to:
+            - path: android_mobile
+              reason: Android 移动端以 WebSocket/HTTP 形式订阅会话事件、发送聊天消息并消费 Gateway 的会话广播接口
+            - path: core_engine/cli_and_tui
+              reason: CLI/TUI 命令行界面对 Gateway RPC 会话端点发起 HTTP/WebSocket 调用以完成聊天、记忆读取等用户操作
+    core_engine/gateway_rpc/gateway_sidecar_loopback:
+        dir_name: Gateway Loopback 夹具与侧车 REST 代理
+        title: Gateway Loopback 夹具与侧车 REST 代理
+        scope:
+            - core/src/gateway/loopback.rs
+            - core/src/gateway/loopback_event_tests.rs
+            - core/src/gateway/loopback_tests.rs
+            - core/src/gateway/sidecar_proxy.rs
+        source_files: []
+        children: []
+        depends_on: []
+        related_to: []
+    core_engine/gateway_rpc/gateway_tools_capabilities:
+        dir_name: Turn Capability References & Skill_Tool Static Scan
+        title: Turn Capability References & Skill/Tool Static Scan
+        scope:
+            - core/src/gateway/capability_refs.rs
+            - core/src/gateway/capability_refs_tests.rs
+            - core/src/gateway/capability_scan.rs
+        source_files: []
+        children: []
+        depends_on: []
+        related_to: []
+    core_engine/gateway_rpc/gateway_workspaces_kb_skills:
+        dir_name: Gateway Workspaces _ Knowledge Graph _ Skills RPC
+        title: Gateway Workspaces / Knowledge Graph / Skills RPC
+        scope:
+            - core/src/gateway/workspaces.rs
+            - core/src/gateway/kb.rs
+            - core/src/gateway/skills.rs
+        source_files: []
+        children: []
+        depends_on: []
+        related_to: []
+    core_engine/gateway_rpc/session_refs_parser_store:
+        dir_name: SessionRefPackage v1 引用包存储与 RPC 网关
+        title: SessionRefPackage v1 引用包存储与 RPC 网关
+        scope:
+            - core/src/gateway/session_refs/
+        source_files: []
+        children: []
+        depends_on: []
+        related_to:
+            - path: core_engine/gateway_rpc/gateway_workspaces_kb_skills
+              reason: SessionRefPackage v1 引用包解析时直接读取工作区与知识图谱索引以构建引用描述文件
+    core_engine/harness_and_ops:
+        dir_name: 编排驱动与外部可观测能力集
+        title: 编排驱动与外部可观测能力集
+        scope:
+            - core/src/harness/
+            - core/src/ops/
+            - core/src/usage/
+            - core/src/research/
+        source_files: []
+        children: []
+        depends_on: []
+        related_to: []
+    core_engine/memory_and_knowledge:
+        dir_name: 记忆与知识库（短期_长期_向量检索、RAG 知识库质量闭环）
+        title: 记忆与知识库（短期/长期/向量检索、RAG 知识库质量闭环）
+        scope:
+            - core/src/memory/
+            - core/src/kb/
+        source_files: []
+        children: []
+        depends_on: []
+        related_to: []
+    core_engine/model_provider_layer:
+        dir_name: LLM 模型提供者抽象与编排层（core_src_model）
+        title: LLM 模型提供者抽象与编排层（core/src/model）
+        scope:
+            - core/src/model/
+        source_files: []
+        children:
+            - core_engine/model_provider_layer/llm_registry_routing
+            - core_engine/model_provider_layer/omni_pairing_execution
+            - core_engine/model_provider_layer/prompt_contract_tokenizer
+            - core_engine/model_provider_layer/provider_wire_protocol
+        depends_on: []
+        related_to: []
+    core_engine/model_provider_layer/llm_registry_routing:
+        dir_name: LLM 模型注册路由与三档分层
+        title: LLM 模型注册路由与三档分层
+        scope:
+            - core/src/model/access.rs
+            - core/src/model/dual.rs
+            - core/src/model/tier.rs
+        source_files: []
+        children: []
+        depends_on: []
+        related_to:
+            - path: core_engine/harness_and_ops
+              reason: 编排驱动与外部可观测能力集通过 LLM 注册路由为 Agent 执行选择模型并产出决策审计日志
+    core_engine/model_provider_layer/omni_pairing_execution:
+        dir_name: Omni 全局打分与模型·智能体配对执行层
+        title: Omni 全局打分与模型·智能体配对执行层
+        scope:
+            - core/src/model/omni.rs
+            - core/src/model/omni_execution.rs
+            - core/src/model/pairing.rs
+        source_files: []
+        children: []
+        depends_on: []
+        related_to:
+            - path: core_engine/model_provider_layer/prompt_contract_tokenizer
+              reason: Omni 评分执行依赖提示词契约与分词器产出确定性 token 预算用于选模型
+    core_engine/model_provider_layer/prompt_contract_tokenizer:
+        dir_name: 提示词契约装配与精确分词
+        title: 提示词契约装配与精确分词
+        scope:
+            - core/src/model/prompt_contract.rs
+            - core/src/model/prompt_layout.rs
+            - core/src/model/tokenizer.rs
+        source_files: []
+        children: []
+        depends_on: []
+        related_to: []
+    core_engine/model_provider_layer/provider_wire_protocol:
+        dir_name: Provider 协议分发与请求协议层
+        title: Provider 协议分发与请求协议层
+        scope:
+            - core/src/model/provider_protocol.rs
+            - core/src/model/wire.rs
+            - core/src/model/registry.rs
+        source_files: []
+        children: []
+        depends_on: []
+        related_to: []
+    core_engine/orchestra_core:
+        dir_name: Orchestra Core：意图→计划→执行的多层编排内核
+        title: Orchestra Core：意图→计划→执行的多层编排内核
+        scope:
+            - core/src/agent/
+            - core/src/team/
+            - core/src/intent/
+            - core/src/plan/
+            - core/src/goal/
+            - core/src/workflow/
+        source_files: []
+        children:
+            - core_engine/orchestra_core/agent_runtime_persona
+            - core_engine/orchestra_core/intent_routing
+            - core_engine/orchestra_core/planner_task_runner
+            - core_engine/orchestra_core/team_debate_orchestration
+        depends_on: []
+        related_to: []
+    core_engine/orchestra_core/agent_runtime_persona:
+        dir_name: Agent Runtime Persona（会话级执行编排）
+        title: Agent Runtime Persona（会话级执行编排）
+        scope:
+            - core/src/agent/
+            - core/src/workflow/
+        source_files: []
+        children:
+            - core_engine/orchestra_core/agent_runtime_persona/benchmarks_contracts_bloom_obs
+            - core_engine/orchestra_core/agent_runtime_persona/capability_guard_runtime_misc
+            - core_engine/orchestra_core/agent_runtime_persona/multi_strategy_election
+            - core_engine/orchestra_core/agent_runtime_persona/obs_mod_stream_loop
+            - core_engine/orchestra_core/agent_runtime_persona/persona_profile_config
+            - core_engine/orchestra_core/agent_runtime_persona/runtime_lifecycle
+            - core_engine/orchestra_core/agent_runtime_persona/task_checkpoint_store
+            - core_engine/orchestra_core/agent_runtime_persona/team_contract_wiring
+        depends_on: []
+        related_to:
+            - path: core_engine/gateway_rpc/gateway_chat_endpoints
+              reason: chat.send 回合入口调用 AgentRuntime 执行子代理并消费事件流
+    core_engine/orchestra_core/agent_runtime_persona/benchmarks_contracts_bloom_obs:
+        dir_name: 基准评分登记册与 Bloom 缓存层（含交付团队契约）
+        title: 基准评分登记册与 Bloom 缓存层（含交付团队契约）
+        scope:
+            - core/src/agent/benchmarks/
+            - core/src/agent/contracts/
+            - core/src/agent/bloom_cache.rs
+        source_files: []
+        children: []
+        depends_on: []
+        related_to: []
+    core_engine/orchestra_core/agent_runtime_persona/capability_guard_runtime_misc:
+        dir_name: Agent 运行时杂项守卫与成本换算
+        title: Agent 运行时杂项守卫与成本换算
+        scope:
+            - core/src/agent/capability_guard.rs
+            - core/src/agent/cost.rs
+            - core/src/agent/retry_guard.rs
+        source_files: []
+        children: []
+        depends_on: []
+        related_to: []
+    core_engine/orchestra_core/agent_runtime_persona/multi_strategy_election:
+        dir_name: Agent 运行时：多策略选举、意图选举与稳定前缀共享缓存
+        title: Agent 运行时：多策略选举、意图选举与稳定前缀共享缓存
+        scope:
+            - core/src/agent/multi_strategy.rs
+            - core/src/agent/intent_election.rs
+            - core/src/agent/prefix_scope.rs
+        source_files: []
+        children: []
+        depends_on: []
+        related_to: []
+    core_engine/orchestra_core/agent_runtime_persona/obs_mod_stream_loop:
+        dir_name: Agent 观测与超时解析
+        title: Agent 观测与超时解析
+        scope:
+            - core/src/agent/obs.rs
+            - core/src/agent/mod.rs
+            - core/src/agent/timeout_resolver.rs
+        source_files: []
+        children: []
+        depends_on: []
+        related_to: []
+    core_engine/orchestra_core/agent_runtime_persona/persona_profile_config:
+        dir_name: Agent 人设画像与自适应预算策略
+        title: Agent 人设画像与自适应预算策略
+        scope:
+            - core/src/agent/personas/
+            - core/src/agent/profile.rs
+            - core/src/agent/budget_policy.rs
+        source_files: []
+        children: []
+        depends_on: []
+        related_to: []
+    core_engine/orchestra_core/agent_runtime_persona/runtime_lifecycle:
+        dir_name: Agent 运行时、流式循环与子代理
+        title: Agent 运行时、流式循环与子代理
+        scope:
+            - core/src/agent/runtime.rs
+            - core/src/agent/stream_loop.rs
+            - core/src/agent/subagent.rs
+        source_files: []
+        children: []
+        depends_on: []
+        related_to: []
+    core_engine/orchestra_core/agent_runtime_persona/task_checkpoint_store:
+        dir_name: Agent 运行时持久化与网络恢复
+        title: Agent 运行时持久化与网络恢复
+        scope:
+            - core/src/agent/task_checkpoint.rs
+            - core/src/agent/store.rs
+            - core/src/agent/network_recovery.rs
+        source_files: []
+        children: []
+        depends_on: []
+        related_to: []
+    core_engine/orchestra_core/agent_runtime_persona/team_contract_wiring:
+        dir_name: 专家团队编排与交付契约、角色上下文桥
+        title: 专家团队编排与交付契约、角色上下文桥
+        scope:
+            - core/src/agent/team.rs
+            - core/src/agent/team_contract.rs
+            - core/src/agent/role_context.rs
+        source_files: []
+        children: []
+        depends_on: []
+        related_to: []
+    core_engine/orchestra_core/intent_routing:
+        dir_name: 意图识别、路由与规则引擎
+        title: 意图识别、路由与规则引擎
+        scope:
+            - core/src/intent/
+        source_files: []
+        children: []
+        depends_on: []
+        related_to: []
+    core_engine/orchestra_core/planner_task_runner:
+        dir_name: 计划驱动任务拆解与执行编排（Planner & Plan Runner）
+        title: 计划驱动任务拆解与执行编排（Planner & Plan Runner）
+        scope:
+            - core/src/plan/
+            - core/src/goal/
+        source_files: []
+        children: []
+        depends_on: []
+        related_to:
+            - path: core_engine/gateway_rpc/gateway_orchestration_tasks
+              reason: gateway 的编排回执与运行投影读取 PlannerPlanRunner 产生的计划与阶段状态用于回显 WebUI
+    core_engine/orchestra_core/team_debate_orchestration:
+        dir_name: 编队辩论与 DAG 调度编排内核
+        title: 编队辩论与 DAG 调度编排内核
+        scope:
+            - core/src/team/
+        source_files: []
+        children: []
+        depends_on: []
+        related_to: []
+    core_engine/persistence_cache:
+        dir_name: 持久化与缓存子系统
+        title: 持久化与缓存子系统
+        scope:
+            - core/src/persistence/
+            - core/src/cache/
+        source_files: []
+        children: []
+        depends_on: []
+        related_to:
+            - path: core_engine/sandbox_execution
+              reason: 终端沙箱与持久化模块共用 SQLite 存储会话、配置及任务队列，是进程内依赖但不属于已知的 code graph edges
+            - path: core_engine/gateway_rpc/gateway_session_endpoints
+              reason: Gateway 的会话 RPC 直读 sessions.db 并与缓存层的会话 KV 表协同提供运行时数据视图
+            - path: core_engine/orchestra_core/agent_runtime_persona/task_checkpoint_store
+              reason: Agent 运行时持久化使用 persistence_cache 提供的会话 KV 存储 checkpoint 与自定义智能体台账
+    core_engine/platform_runtime_infra:
+        dir_name: 平台运行时基础设施（事件总线、凭证与设备抽象）
+        title: 平台运行时基础设施（事件总线、凭证与设备抽象）
+        scope:
+            - core/src/platform/
+            - core/src/runtime/
+            - core/src/events/
+            - core/src/line/
+            - core/src/credentials/
+            - core/src/devices/
+        source_files: []
+        children: []
+        depends_on: []
+        related_to: []
+    core_engine/sandbox_execution:
+        dir_name: 终端沙箱 _ Python 引擎侧车 _ 安全护栏与小程序脚手架
+        title: 终端沙箱 / Python 引擎侧车 / 安全护栏与小程序脚手架
+        scope:
+            - core/src/sandbox/
+            - core/src/security/
+            - core/src/pyengine/
+            - core/src/miniapp/
+        source_files: []
+        children: []
+        depends_on: []
+        related_to: []
+    core_engine/security_guardrails:
+        dir_name: 安全护栏与治理内核（Guard _ Governance _ RBAC _ Audit）
+        title: 安全护栏与治理内核（Guard / Governance / RBAC / Audit）
+        scope:
+            - core/src/guard/
+            - core/src/governance/
+            - core/src/rbac/
+            - core/src/audit_store/
+        source_files: []
+        children: []
+        depends_on: []
+        related_to:
+            - path: backend_server/app_superbrain
+              reason: 超级大脑健康探针与安全护栏内核协同产出治理指标，用于运维自检告警
+    core_engine/tools_registry:
+        dir_name: 工具注册与技能_MCP 发现中心
+        title: 工具注册与技能/MCP 发现中心
+        scope:
+            - core/src/tools/
+            - core/src/skills/
+            - core/src/mcp/
+        source_files: []
+        children: []
+        depends_on: []
+        related_to:
+            - path: skills_library
+              reason: 技能注册中心在发现 SKILL.md 描述时读取 skills_library 中的技能清单与示例 server 完成能力注册
+            - path: core_engine/gateway_rpc/gateway_plugins_mcp
+              reason: 插件运行时与 MCP 客户端在工具发现、注册与调用时依赖 ToolsRegistry 统一工具暴露面
+    core_engine/vision_and_media:
+        dir_name: 视觉媒体与任务简报（Vision、Brief、Projection、E-track 子域）
+        title: 视觉媒体与任务简报（Vision、Brief、Projection、E-track 子域）
+        scope:
+            - core/src/vision/
+            - core/src/brief/
+            - core/src/e/
+            - core/src/projection/
+        source_files: []
+        children: []
+        depends_on: []
+        related_to: []
+    desktop_installer:
+        dir_name: 桌面安装器与宝塔 MCP 工具集
+        title: 桌面安装器与宝塔 MCP 工具集
+        scope:
+            - installer/
+            - btpanel-mcp/
+        source_files: []
+        children: []
+        depends_on: []
+        related_to: []
+    docs_and_wiki:
+        dir_name: 文档与代码 Wiki（docs_ 与 code-wiki_）
+        title: 文档与代码 Wiki（docs/ 与 code-wiki/）
+        scope:
+            - docs/
+            - code-wiki/
+        source_files: []
+        children: []
+        depends_on: []
+        related_to: []
+    extension_sdk:
+        dir_name: Marguerite 超脑 Chrome 扩展客户端 (WXT MV3)
+        title: Marguerite 超脑 Chrome 扩展客户端 (WXT MV3)
+        scope:
+            - extension/
+        source_files: []
+        children: []
+        depends_on: []
+        related_to:
+            - path: core_engine/gateway_rpc/gateway_orchestration_tasks
+              reason: Chrome 扩展客户端以轮询与通知方式对接 Gateway 的编排任务回执与运行投影 API，显示值班告警与 kill-switch
+        similar_to:
+            - path: android_mobile
+              reason: 扩展 SDK 与 Android 移动端同为客户端形态，均通过轮询/通知对接超脑服务编排状态与告警，但使用不同平台 SDK
+    gui_tauri:
+        dir_name: Marguerite Tauri 桌面客户端外壳（Rust）
+        title: Marguerite Tauri 桌面客户端外壳（Rust）
+        scope:
+            - gui/
+        source_files: []
+        children: []
+        depends_on: []
+        related_to: []
+    impact_probe:
+        dir_name: Impact 变更影响分析工具
+        title: Impact 变更影响分析工具
+        scope:
+            - impact/
+        source_files: []
+        children: []
+        depends_on: []
+        related_to: []
+    omnipilot:
+        dir_name: Omnipilot 决策层与互补学习系统
+        title: Omnipilot 决策层与互补学习系统
+        scope:
+            - omnipilot/
+        source_files: []
+        children: []
+        depends_on: []
+        related_to:
+            - path: core_engine/model_provider_layer
+              reason: Omnipilot 决策层依赖模型提供者抽象的选模型、配对与提示词能力实现 Choice/Noul/Score 三路策略
+    platform_web_runtime:
+        dir_name: Marguerite 平台 Web 运行时集合
+        title: Marguerite 平台 Web 运行时集合
+        scope:
+            - platform/
+        source_files: []
+        children:
+            - platform_web_runtime/app_flask_api
+            - platform_web_runtime/chrome_runtime
+            - platform_web_runtime/deploy_launcher
+            - platform_web_runtime/qa_scripts_and_shots
+            - platform_web_runtime/static_web_assets
+        depends_on: []
+        related_to: []
+    platform_web_runtime/app_flask_api:
+        dir_name: Marguerite One Flask 后端运行时
+        title: Marguerite One Flask 后端运行时
+        scope:
+            - platform/app/
+            - platform/config/
+        source_files: []
+        children: []
+        depends_on: []
+        related_to:
+            - path: backend_server/app_gateway
+              reason: 模型网关 OpenAI 兼容数据面与后端侧车 Flask API 在同一进程中通过 `/v1/*` 路由与 `app.main` 挂载的侧车共享运行期配置
+            - path: core_engine/gateway_rpc/gateway_sidecar_loopback
+              reason: loopback 模块将 `/api/*` 请求转发给本地 Flask 侧车作为未实现端点的兜底
+            - path: gui_tauri
+              reason: GUI Tauri 壳层调用 Gateway JSON-RPC/WebSocket 端点作为本地代理，将 WebUI 请求转发到 Python 侧车以复用后端能力
+    platform_web_runtime/chrome_runtime:
+        dir_name: Chrome 浏览器运行时与用户档案快照集合
+        title: Chrome 浏览器运行时与用户档案快照集合
+        scope:
+            - platform/runtime/
+        source_files: []
+        children:
+            - platform_web_runtime/chrome_runtime/chrome_cdp_session
+            - platform_web_runtime/chrome_runtime/fixtures_windows
+            - platform_web_runtime/chrome_runtime/measure_profiles
+            - platform_web_runtime/chrome_runtime/online_profiles
+            - platform_web_runtime/chrome_runtime/register_sessions
+        depends_on: []
+        related_to: []
+    platform_web_runtime/chrome_runtime/chrome_cdp_session:
+        dir_name: Chrome CDP 运行期用户数据快照 (chrome-cdp _ chrome-cdp2 _ chrome-cdp3)
+        title: Chrome CDP 运行期用户数据快照 (chrome-cdp / chrome-cdp2 / chrome-cdp3)
+        scope:
+            - platform/runtime/chrome-cdp/
+            - platform/runtime/chrome-cdp2/
+            - platform/runtime/chrome-cdp3/
+        source_files: []
+        children: []
+        depends_on: []
+        related_to: []
+        version_of:
+            - path: platform_web_runtime/chrome_runtime/register_sessions
+              reason: register_sessions 与 chrome-cdp-session 是同一类 Chrome 注册会话配置目录的两个版本（register2/register3 vs cdp/cdp2/cdp3）
+    platform_web_runtime/chrome_runtime/fixtures_windows:
+        dir_name: Windows 平台 CPython 标准库运行时快照
+        title: Windows 平台 CPython 标准库运行时快照
+        scope:
+            - platform/runtime/windows/
+        source_files: []
+        children: []
+        depends_on: []
+        related_to: []
+    platform_web_runtime/chrome_runtime/measure_profiles:
+        dir_name: Chrome 运行时测量用默认用户档案快照
+        title: Chrome 运行时测量用默认用户档案快照
+        scope:
+            - platform/runtime/chrome-measure/
+            - platform/runtime/chrome-measure2/
+        source_files: []
+        children: []
+        depends_on: []
+        related_to: []
+        version_of:
+            - path: platform_web_runtime/chrome_runtime/chrome_cdp_session
+              reason: chrome_cdp_session 与 measure_profiles 同属 Chrome 运行态默认用户档案快照，分别用于测试执行与性能测量两种版本场景
+            - path: platform_web_runtime/chrome_runtime/online_profiles
+              reason: online_profiles 提供在线构建时所需的 Chrome 用户态数据快照，与离线用的 measure_profiles 互为在线/离线版本的相同职能变体
+    platform_web_runtime/chrome_runtime/online_profiles:
+        dir_name: Chrome Online Profile Data (chrome-online & chrome-online2)
+        title: Chrome Online Profile Data (chrome-online & chrome-online2)
+        scope:
+            - platform/runtime/chrome-online/
+            - platform/runtime/chrome-online2/
+        source_files: []
+        children: []
+        depends_on: []
+        related_to: []
+    platform_web_runtime/chrome_runtime/register_sessions:
+        dir_name: Chrome 浏览器用户数据文件（注册会话配置目录）
+        title: Chrome 浏览器用户数据文件（注册会话配置目录）
+        scope:
+            - platform/runtime/chrome-cdp-register2/
+            - platform/runtime/chrome-cdp-register3/
+        source_files: []
+        children: []
+        depends_on: []
+        related_to: []
+    platform_web_runtime/deploy_launcher:
+        dir_name: 部署与启动入口（Linux_宝塔_桌面代理）
+        title: 部署与启动入口（Linux/宝塔/桌面代理）
+        scope:
+            - platform/deploy/baota/
+            - platform/desktop/
+            - platform/start.cmd
+            - platform/start.sh
+        source_files: []
+        children: []
+        depends_on: []
+        related_to:
+            - path: desktop_installer
+              reason: Windows 桌面安装器与 Linux/宝塔部署入口同为平台安装包产物，分别面向 Win 与类 Unix 环境的同一分发目标
+            - path: platform_web_runtime/static_web_assets
+              reason: 平台静态官网资源由 deploy_launcher 的一键安装脚本分发部署，二者构成构建产物与服务入口的关系
+    platform_web_runtime/qa_scripts_and_shots:
+        dir_name: 平台 QA 自动化脚本与截图输出
+        title: 平台 QA 自动化脚本与截图输出
+        scope:
+            - platform/scripts/
+            - platform/shots/
+            - platform/tmpdata/
+        source_files: []
+        children: []
+        depends_on: []
+        related_to: []
+    platform_web_runtime/static_web_assets:
+        dir_name: Marguerite 官网与控制台静态资源
+        title: Marguerite 官网与控制台静态资源
+        scope:
+            - platform/web/
+            - platform/content/
+        source_files: []
+        children: []
+        depends_on: []
+        related_to: []
+    root:
+        dir_name: Marguerite 多端 AI 代理平台（仓库根）
+        title: Marguerite 多端 AI 代理平台（仓库根）
+        scope:
+            - README.md
+            - README.zh-Hans.md
+            - Cargo.toml
+            - Cargo.lock
+            - rust-toolchain.toml
+            - package.json
+            - config.yaml
+            - .gitattributes
+        source_files: []
+        children:
+            - android_mobile
+            - backend_server
+            - blender_pipeline
+            - brand_assets
+            - core_engine
+            - desktop_installer
+            - docs_and_wiki
+            - extension_sdk
+            - gui_tauri
+            - impact_probe
+            - omnipilot
+            - platform_web_runtime
+            - scripts_build_deploy
+            - skills_library
+            - tooling_misc
+        depends_on: []
+        related_to: []
+    scripts_build_deploy:
+        dir_name: 构建、部署与评测脚本集
+        title: 构建、部署与评测脚本集
+        scope:
+            - scripts/
+            - deploy/
+            - bench/
+        source_files: []
+        children: []
+        depends_on: []
+        related_to: []
+    skills_library:
+        dir_name: Skills 技能库与插件清单
+        title: Skills 技能库与插件清单
+        scope:
+            - skills/
+            - plugins/
+        source_files: []
+        children: []
+        depends_on: []
+        related_to: []
+    tooling_misc:
+        dir_name: 工程协作与持续交付配置（GitHub CI_PR 模板与下一代设计计划）
+        title: 工程协作与持续交付配置（GitHub CI/PR 模板与下一代设计计划）
+        scope:
+            - next-gen-plan/
+            - .github/
+        source_files: []
+        children: []
+        depends_on: []
+        related_to: []

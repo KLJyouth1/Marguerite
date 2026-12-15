@@ -1,0 +1,26 @@
+schema_version: 1
+module_path: core_engine/gateway_rpc/gateway_collab_agents
+title: Gateway 协作 Agent 与娱乐方法族
+scope:
+    - core/src/gateway/collab.rs
+    - core/src/gateway/fleet.rs
+    - core/src/gateway/a2a.rs
+    - core/src/gateway/native.rs
+source_files: []
+depends_on: []
+related_to: []
+kk_module_id: 7fb1e257-8ae8-4676-81f1-5706ee2cb854
+kk_ordinal: 10
+kk_cards:
+    architecture_design:
+        id: b12092d0-6e15-4a32-b78a-a56d95440ab9
+        title: Gateway 协作 Agent 与娱乐方法族
+    coding_conventions:
+        id: 138ccb8d-b7fc-44e4-97d0-72fcd025bc57
+        title: Gateway 协作 Agent 与娱乐方法族
+    overview:
+        id: 492582f9-bb60-43c0-ba5e-4ec30a2a7ab5
+        title: Gateway 协作 Agent 与娱乐方法族
+    tech_stack:
+        id: 2829c2eb-5348-4c96-9506-ff1a7fb6a05c
+        title: Gateway 协作 Agent 与娱乐方法族

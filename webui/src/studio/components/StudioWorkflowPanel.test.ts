@@ -52,7 +52,7 @@ afterEach(() => {
 describe('StudioWorkflowPanel', () => {
   it.each(['failed', 'interrupted'] as const)('offers a real retry for %s jobs', async status => {
     const { app, host, store } = mountPanel(status)
-    const retry = vi.spyOn(store, 'retry').mockResolvedValue(undefined)
+    const retry = vi.spyOn(store, 'retry').mockResolvedValue(true)
     const button = host.querySelector<HTMLButtonElement>('[data-testid="studio-retry"]')!
     expect(button).not.toBeNull()
     button.click()
@@ -185,6 +185,32 @@ describe('StudioWorkflowPanel', () => {
     await nextTick()
     expect(document.querySelector('.flow-modal')).toBeNull()
     nestedApp.unmount()
+    app.unmount()
+  })
+
+  it('S-1: teleports the graph editor into the active skin host, not out to body', async () => {
+    const { app, host } = mountPanel()
+    // 模拟 App.vue 的挂载点：<main data-skin="studio-amber"> 包住面板。
+    host.setAttribute('data-skin', 'studio-amber')
+    host.querySelector<HTMLButtonElement>('[data-testid="studio-workflow-open"]')!.click()
+    await nextTick()
+    await nextTick()
+    const modal = document.querySelector('.flow-modal')!
+    expect(modal).not.toBeNull()
+    expect(modal.closest('[data-skin]')).toBe(host)
+    expect(host.contains(modal)).toBe(true)
+    app.unmount()
+  })
+
+  it('S-1: falls back to body when there is no skin ancestor (standalone mount)', async () => {
+    const { app, host } = mountPanel()
+    host.querySelector<HTMLButtonElement>('[data-testid="studio-workflow-open"]')!.click()
+    await nextTick()
+    await nextTick()
+    const modal = document.querySelector('.flow-modal')!
+    expect(modal).not.toBeNull()
+    expect(host.contains(modal)).toBe(false)
+    expect(modal.parentElement).toBe(document.body)
     app.unmount()
   })
 })

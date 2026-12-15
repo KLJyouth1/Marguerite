@@ -243,20 +243,97 @@ def optional_market_actor(request: Request, credentials: HTTPAuthorizationCreden
             buyer = service.buyer_by_token(connection, supplied)
         except ApiError:
             return None
+    return _buyer_identity(buyer)
+
+
+def _buyer_identity(buyer) -> dict:
+    # order_id 非空表示匿名下单后签发的订单级令牌；空值来自登录且邮箱匹配的下单流程。
+    order_id = buyer["order_id"] if "order_id" in buyer.keys() else ""
     return {
-        "kind": "buyer", "buyer_email": buyer["buyer_email"],
+        "kind": "buyer", "buyer_email": buyer["buyer_email"], "order_id": order_id or None,
+        "account_wide": not order_id,
         "author_id": None, "actor_id": f"buyer:{buyer['buyer_email']}",
     }
 
 
-def buyer_actor(request: Request, credentials: HTTPAuthorizationCredentials | None = Depends(bearer)) -> dict:
+def buyer_identity_from_session(request: Request, *, require_writable: bool = False) -> dict | None:
+    """已验证站点会话的购买身份；Cookie 写操作复用现有 CSRF/邮箱门禁。"""
+    from ..multitenant.api import writable_identity
+
+    try:
+        if require_writable:
+            identity = writable_identity(request)
+        else:
+            from ..multitenant.api import current_identity
+            identity = current_identity(request)
+    except ApiError as exc:
+        # 写会话的 CSRF/邮箱验证 403 必须原样抛出；只有无效/缺失会话才回退为匿名。
+        if exc.status_code == 401:
+            return None
+        raise
+    except Exception:  # noqa: BLE001 - 会话库暂时不可用时由令牌路径继续尝试
+        return None
+    user = identity.get("user") or {}
+    if user.get("email_verified_at_ms") is None:
+        return None
+    email = str(user.get("email") or "").strip().lower()
+    if not email:
+        return None
+    return {
+        "kind": "buyer", "buyer_email": email, "order_id": None,
+        "account_wide": True, "author_id": None, "actor_id": f"buyer:{email}",
+        "auth_source": "site_session", "session_identity": identity,
+    }
+
+
+def buyer_actor(
+    request: Request,
+    credentials: HTTPAuthorizationCredentials | None = Depends(bearer),
+) -> dict:
     supplied = _bearer_value(credentials)
-    with closing(connect(request.app.state.settings.database_url)) as connection:
-        buyer = service.buyer_by_token(connection, supplied)
-    return {
-        "kind": "buyer", "buyer_email": buyer["buyer_email"],
-        "author_id": None, "actor_id": f"buyer:{buyer['buyer_email']}",
-    }
+    if supplied:
+        with closing(connect(request.app.state.settings.database_url)) as connection:
+            try:
+                buyer = service.buyer_by_token(connection, supplied)
+            except ApiError:
+                buyer = None
+        if buyer is not None:
+            identity = _buyer_identity(buyer)
+            identity["auth_source"] = "buyer_token"
+            return identity
+    session = buyer_identity_from_session(request)
+    if session is not None:
+        return session
+    if supplied:
+        raise ApiError(401, "BUYER_TOKEN_INVALID", "买家令牌无效或已吊销，或站点会话未验证邮箱")
+    raise ApiError(401, "BUYER_IDENTITY_REQUIRED", "需要买家令牌或已验证邮箱的站点登录会话")
+
+
+def order_buyer_actor(
+    request: Request, order_id: str,
+    credentials: HTTPAuthorizationCredentials | None = Depends(bearer),
+) -> dict:
+    supplied = _bearer_value(credentials)
+    token_identity = None
+    if supplied:
+        with closing(connect(request.app.state.settings.database_url)) as connection:
+            try:
+                buyer = service.buyer_by_token(connection, supplied)
+            except ApiError:
+                buyer = None
+        if buyer is not None:
+            token_identity = _buyer_identity(buyer)
+    if token_identity is not None:
+        identity = token_identity
+    else:
+        # 无有效买家令牌时，Cookie 写会话必须通过 CSRF/邮箱验证；失败不降级为匿名。
+        identity = buyer_identity_from_session(request, require_writable=True)
+        if identity is None:
+            raise ApiError(401, "BUYER_IDENTITY_REQUIRED", "需要买家令牌或已验证邮箱的站点登录会话")
+    if not identity["account_wide"] and identity["order_id"] != order_id:
+        # 与跨邮箱访问保持同一响应，避免泄露其他订单是否存在。
+        raise ApiError(404, "PURCHASE_NOT_FOUND", "购买记录不存在")
+    return identity
 
 
 def _admin_actor_from(identity: dict) -> dict:
@@ -278,12 +355,15 @@ def optional_buyer_session(request: Request) -> str | None:
         identity = auth_service(request).authenticate(access, client_ip(request))
     except Exception:  # noqa: BLE001 - 会话无效/依赖异常都视为匿名
         return None
-    email = str((identity.get("user") or {}).get("email") or "").strip().lower()
+    user = identity.get("user") or {}
+    if user.get("email_verified_at_ms") is None:
+        return None
+    email = str(user.get("email") or "").strip().lower()
     return email or None
 
 
-def trusted_buyer_email(request: Request, credentials: HTTPAuthorizationCredentials | None) -> str:
-    """支付/激活用的可信身份：优先买家令牌，其次站点会话，都没有 → 401。"""
+def trusted_buyer_identity(request: Request, credentials: HTTPAuthorizationCredentials | None) -> dict:
+    """支付/激活用的可信身份：优先买家令牌，其次已验证站点会话，都没有 → 401。"""
     supplied = _bearer_value(credentials)
     if supplied:
         with closing(connect(request.app.state.settings.database_url)) as connection:
@@ -292,13 +372,13 @@ def trusted_buyer_email(request: Request, credentials: HTTPAuthorizationCredenti
             except ApiError:
                 buyer = None
         if buyer is not None:
-            return str(buyer["buyer_email"])
-    email = optional_buyer_session(request)
-    if email:
-        return email
+            return _buyer_identity(buyer)
+    session = buyer_identity_from_session(request, require_writable=True)
+    if session is not None:
+        return session
     raise ApiError(
         401, "BUYER_IDENTITY_REQUIRED",
-        "支付与激活需要买家令牌（下单返回的 buyer_token）或站点登录会话",
+        "支付与激活需要买家令牌（下单返回的 buyer_token）或已验证邮箱的站点登录会话",
     )
 
 
@@ -477,7 +557,8 @@ def product_detail(product_id: str, request: Request, actor: dict | None = Depen
                 include_private = True
             elif actor["kind"] == "buyer":
                 include_download = service.download_entitlement(
-                    connection, actor["buyer_email"], product_id
+                    connection, actor["buyer_email"], product_id,
+                    order_id=actor.get("order_id"),
                 ) is not None
         return service.product_detail(
             connection, product_id, include_private, include_download=include_download
@@ -852,10 +933,16 @@ def pay_order(
     order_id: str, payload: PayInput, request: Request,
     credentials: HTTPAuthorizationCredentials | None = Depends(bearer),
 ):
-    actor_email = trusted_buyer_email(request, credentials)
+    actor = trusted_buyer_identity(request, credentials)
     with closing(connect(request.app.state.settings.database_url)) as connection:
+        order = connection.execute("SELECT buyer_email FROM market_orders WHERE id=?", (order_id,)).fetchone()
+        if order is not None and not actor["account_wide"] and actor["order_id"] != order_id:
+            # 邮箱不匹配仍由 service 返回原有的 403 NOT_ORDER_OWNER；这里只把
+            # 同邮箱但超出本订单范围的令牌挡在支付之外。
+            if order["buyer_email"] == actor["buyer_email"]:
+                raise ApiError(403, "NOT_ORDER_OWNER", "订单级买家令牌不能支付其他订单")
         return service.pay_order(
-            connection, request.app.state.settings, order_id, payload.provider, actor_email
+            connection, request.app.state.settings, order_id, payload.provider, actor["buyer_email"]
         )
 
 
@@ -875,11 +962,19 @@ def activate_license(
     license_id: str, payload: ActivationInput, request: Request,
     credentials: HTTPAuthorizationCredentials | None = Depends(bearer),
 ):
-    actor_email = trusted_buyer_email(request, credentials)
+    actor = trusted_buyer_identity(request, credentials)
     with closing(connect(request.app.state.settings.database_url)) as connection:
+        license_row = connection.execute(
+            "SELECT order_id,buyer_email FROM market_licenses WHERE id=?", (license_id,)
+        ).fetchone()
+        if license_row is None:
+            raise ApiError(404, "LICENSE_NOT_FOUND", "许可不存在")
+        if (not actor["account_wide"] and actor["order_id"] != license_row["order_id"]
+                and license_row["buyer_email"] == actor["buyer_email"]):
+            raise ApiError(403, "NOT_LICENSE_OWNER", "订单级买家令牌不能激活其他订单的许可")
         return service.activate_license(
             connection, request.app.state.settings, license_id, payload.model_dump(), request,
-            actor_email,
+            actor["buyer_email"],
         )
 
 
@@ -895,7 +990,8 @@ def verify_license(payload: VerifyInput, request: Request):
 @router.get("/api/market/purchases")
 def my_purchases(request: Request, actor: dict = Depends(buyer_actor)):
     with closing(connect(request.app.state.settings.database_url)) as connection:
-        return {"items": service.list_purchases(connection, actor["buyer_email"])}
+        order_id = None if actor["account_wide"] else actor["order_id"]
+        return {"items": service.list_purchases(connection, actor["buyer_email"], order_id=order_id)}
 
 
 @router.get("/api/market/purchases/status")
@@ -905,11 +1001,14 @@ def purchase_status(
     actor: dict = Depends(buyer_actor),
 ):
     with closing(connect(request.app.state.settings.database_url)) as connection:
-        return service.purchase_status(connection, actor["buyer_email"], product_id)
+        order_id = None if actor["account_wide"] else actor["order_id"]
+        return service.purchase_status(
+            connection, actor["buyer_email"], product_id, order_id=order_id
+        )
 
 
 @router.get("/api/market/purchases/{order_id}")
-def purchase_detail(order_id: str, request: Request, actor: dict = Depends(buyer_actor)):
+def purchase_detail(order_id: str, request: Request, actor: dict = Depends(order_buyer_actor)):
     with closing(connect(request.app.state.settings.database_url)) as connection:
         order = connection.execute("SELECT * FROM market_orders WHERE id=?", (order_id,)).fetchone()
         if order is None or order["buyer_email"] != actor["buyer_email"]:
@@ -923,7 +1022,7 @@ def purchase_refund_request(
     order_id: str,
     payload: RefundRequestInput,
     request: Request,
-    actor: dict = Depends(buyer_actor),
+    actor: dict = Depends(order_buyer_actor),
 ):
     with closing(connect(request.app.state.settings.database_url)) as connection:
         return service.request_refund(connection, actor["buyer_email"], order_id, payload.reason)

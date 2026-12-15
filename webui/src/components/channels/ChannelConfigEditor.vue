@@ -355,7 +355,6 @@ function onCancelReplace(name: string) {
 .cfge :deep(.cfge__control) { display: grid; gap: var(--sp-1); min-width: 0; }
 .cfge :deep(.cfge__value),
 .cfge :deep(.cfge__input) {
-  border: 1px solid transparent;
   border-radius: var(--radius-control);
   box-sizing: border-box;
   color: var(--text);
@@ -367,8 +366,8 @@ function onCancelReplace(name: string) {
   padding: 5px 10px;
   width: 100%;
 }
-.cfge :deep(.cfge__value) { display: inline-flex; align-items: center; gap: 8px; }
-.cfge :deep(.cfge__input) { background: var(--bg); border-color: var(--border); min-width: 0; outline: 0; }
+.cfge :deep(.cfge__value) { border: 1px solid transparent; display: inline-flex; align-items: center; gap: 8px; }
+.cfge :deep(.cfge__input) { background: var(--bg); border: 1px solid var(--border-strong); min-width: 0; outline: 0; }
 .cfge :deep(.cfge__input:focus-visible) { border-color: var(--accent); box-shadow: var(--focus-ring); }
 .cfge :deep(.cfge__value--secret) { font-variant-numeric: tabular-nums; letter-spacing: 0.08em; }
 .cfge :deep(.cfge__value--empty) { color: var(--text-dim); }

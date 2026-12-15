@@ -514,14 +514,14 @@ onUnmounted(() => {
 
 <style scoped>
 .terminal-stage { padding: 24px 28px; max-width: 1080px; margin: 0 auto; }
-.terminal-badge { display: inline-flex; align-items: center; gap: 6px; padding: 5px 10px; border-radius: 999px; background: color-mix(in srgb, var(--text) 8%, var(--card)); font-size: var(--fs-xs); color: var(--text-dim); }
+.terminal-badge { display: inline-flex; align-items: center; gap: var(--sp-2); padding: var(--sp-1) var(--sp-3); border-radius: 999px; background: color-mix(in srgb, var(--text) 8%, var(--card)); font-size: var(--fs-xs); color: var(--text-dim); }
 .terminal-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--text-dim); }
 .terminal-badge.is-running .terminal-dot { background: var(--accent); }
-.terminal-warning { display: flex; align-items: center; gap: 8px; margin-bottom: 12px; padding: 8px 12px; border-radius: var(--radius-sm); background: color-mix(in srgb, var(--warn) 12%, transparent); color: var(--warn); font-size: var(--fs-xs); }
+.terminal-warning { display: flex; align-items: center; gap: var(--sp-2); margin-bottom: var(--sp-3); padding: var(--sp-2) var(--sp-3); border-radius: var(--radius-sm); background: color-mix(in srgb, var(--warn) 12%, transparent); color: var(--warn); font-size: var(--fs-xs); }
 .terminal-shell { background: var(--card); border: 1px solid var(--hairline); border-radius: var(--radius-md); overflow: hidden; }
-.terminal-shell__head { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 8px 12px; border-bottom: 1px solid var(--hairline); font-size: var(--fs-xs); color: var(--text-dim); }
+.terminal-shell__head { display: flex; justify-content: space-between; align-items: center; gap: var(--sp-3); padding: var(--sp-2) var(--sp-3); border-bottom: 1px solid var(--hairline); font-size: var(--fs-xs); color: var(--text-dim); }
 .terminal-shell__head code { font-family: var(--font-mono); }
-.terminal-shell__roots { flex: 0 0 auto; padding: 0 8px; border: 1px solid var(--hairline); border-radius: 999px; font-size: var(--fs-2xs); color: var(--text-dim); cursor: help; white-space: nowrap; }
+.terminal-shell__roots { flex: 0 0 auto; padding: 0 var(--sp-2); border: 1px solid var(--hairline); border-radius: 999px; font-size: var(--fs-2xs); color: var(--text-dim); cursor: help; white-space: nowrap; }
 .terminal-shell__shell { font-size: var(--fs-2xs); color: var(--accent); }
 .terminal-shell__hint { font-size: var(--fs-2xs); }
 /* 输出区随视口生长：固定 320px/60vh 会在高窗下方留下死留白（拥挤感的
@@ -545,7 +545,7 @@ onUnmounted(() => {
 .terminal-lost { margin: 0; padding: 4px 12px; font-size: var(--fs-2xs); color: var(--warn); border-top: 1px solid var(--hairline); }
 .terminal-input-row { display: flex; gap: 8px; align-items: center; padding: 10px 12px; border-top: 1px solid var(--hairline); }
 .terminal-prompt { font-family: var(--font-mono); color: var(--accent); font-weight: 700; }
-.terminal-input { flex: 1; padding: 9px 12px; border: 1px solid var(--hairline); border-radius: var(--radius-sm); background: var(--bg); color: var(--text); font-family: var(--font-mono); font-size: var(--fs-xs); }
+.terminal-input { flex: 1; padding: 9px 12px; border: 1px solid var(--border-strong); border-radius: var(--radius-sm); background: var(--bg); color: var(--text); font-family: var(--font-mono); font-size: var(--fs-xs); }
 .terminal-backends { display: grid; gap: var(--sp-2); padding: var(--sp-3); border: 1px solid var(--border); border-radius: var(--radius-md); background: var(--bg-surface); }
 .terminal-backends__head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--sp-2); color: var(--text-muted); font-size: var(--fs-xs); }
 .terminal-backends__row { display: flex; flex-wrap: wrap; gap: var(--sp-2); align-items: center; }

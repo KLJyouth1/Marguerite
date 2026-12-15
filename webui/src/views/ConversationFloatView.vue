@@ -494,7 +494,7 @@ onUnmounted(() => {
   align-items: center;
   gap: var(--sp-2);
   flex-shrink: 0;
-  padding-bottom: 6px;
+  padding-bottom: var(--sp-2);
   border-bottom: 1px solid var(--hairline);
 }
 .conv-float__title {
@@ -550,7 +550,7 @@ onUnmounted(() => {
 .conv-float__input {
   width: 100%;
   padding: 7px 9px;
-  border: 1px solid var(--border);
+  border: 1px solid var(--border-strong);
   border-radius: var(--radius-md);
   background: var(--bg-surface);
   color: var(--text);

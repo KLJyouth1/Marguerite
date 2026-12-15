@@ -55,15 +55,50 @@ data class MemoryItem(val id: String, val text: String, val tag: String, val pin
     fun toJson(): JSONObject = JSONObject().put("id", id).put("text", text).put("tag", tag).put("pinned", pinned).put("created", created)
     companion object { fun fromJson(o: JSONObject) = MemoryItem(o.getString("id"), o.getString("text"), o.optString("tag", "事实"), o.optBoolean("pinned"), o.optLong("created")) }
 }
-data class Message(val role: String, val text: String, val time: Long, val meta: String = "", val refId: String = "")
-data class Session(val id: String, val title: String, val updated: Long, val messages: List<Message>) {
+data class Message(
+    val role: String,
+    val text: String,
+    val time: Long,
+    val meta: String = "",
+    val refId: String = "",
+    /** Explicit provenance for assistant replies; blank on legacy/user messages. */
+    val sourceKey: String = "",
+    val sourceModelId: String = "",
+)
+data class Session(
+    val id: String,
+    val title: String,
+    val updated: Long,
+    val messages: List<Message>,
+    /** Model chosen for this conversation; old sessions default to on-device rules. */
+    val modelSelection: ModelSelection = ModelSelection(),
+) {
     fun toJson(): JSONObject = JSONObject().put("id", id).put("title", title).put("updated", updated)
-        .put("messages", JSONArray().also { a -> messages.forEach { a.put(JSONObject().put("role", it.role).put("text", it.text).put("time", it.time).put("meta", it.meta).put("refId", it.refId)) } })
+        .put("model", modelSelection.toJson())
+        .put("messages", JSONArray().also { a ->
+            messages.forEach { m ->
+                a.put(JSONObject().put("role", m.role).put("text", m.text).put("time", m.time)
+                    .put("meta", m.meta).put("refId", m.refId)
+                    .put("source_key", m.sourceKey).put("source_model_id", m.sourceModelId))
+            }
+        })
     companion object {
         fun fromJson(o: JSONObject): Session {
             val ms = ArrayList<Message>()
-            o.optJSONArray("messages")?.let { a -> for (i in 0 until a.length()) { val m = a.getJSONObject(i); ms.add(Message(m.getString("role"), m.getString("text"), m.optLong("time"), m.optString("meta"), m.optString("refId"))) } }
-            return Session(o.getString("id"), o.getString("title"), o.optLong("updated"), ms)
+            o.optJSONArray("messages")?.let { a ->
+                for (i in 0 until a.length()) {
+                    val m = a.getJSONObject(i)
+                    ms.add(Message(
+                        m.getString("role"), m.getString("text"), m.optLong("time"),
+                        m.optString("meta"), m.optString("refId"),
+                        m.optString("source_key"), m.optString("source_model_id"),
+                    ))
+                }
+            }
+            return Session(
+                o.getString("id"), o.getString("title"), o.optLong("updated"), ms,
+                ModelSelection.fromJson(o.optJSONObject("model")),
+            )
         }
     }
 }
@@ -102,25 +137,72 @@ class AppModel(val prefs: SharedPreferences, val vault: PrivateStore) {
     var evidence by mutableStateOf(load("evidence") { Evidence.fromJson(it) }); private set
     var memories by mutableStateOf(load("memories") { MemoryItem.fromJson(it) }); private set
     var sessions by mutableStateOf(load("sessions") { Session.fromJson(it) }); private set
+    /** 置顶会话 id（会话管理用）。只影响列表排序，不改会话本身的顺序与内容。 */
+    var pinnedSessions by mutableStateOf((prefs.getStringSet("pinnedSessions", emptySet()) ?: emptySet()).toSet()); private set
     var enabledSkills by mutableStateOf((prefs.getStringSet("skills", null) ?: BuiltInSkills.map { it.key }.toSet()).toSet()); private set
     var mcpServers by mutableStateOf(loadMcp()); private set
     var members by mutableStateOf(load("members") { it }.map { Member(it.getString("name"), it.getString("role"), it.getString("email")) }); private set
     var moodLog by mutableStateOf(load("mood") { it }.map { it.getString("mood") + "|" + it.optLong("time") }); private set
+    /** Non-blocking local storage warning; corrupt source JSON is retained as a backup. */
+    var localStorageWarning by mutableStateOf(""); private set
 
     val desktop = DesktopLink(this)
-    val account = OfficialAccount(vault)
+    val cloud = AccountSessionManager(
+        vault,
+        OfficialAccount.SITE,
+        SharedPreferencesCloudSnapshotStore(prefs),
+        SharedPreferencesPendingMutationStore(prefs),
+    )
+    val account = OfficialAccount(vault, cloud.status)
+    val customModels = CustomModelStore(prefs, vault)
+    /** /ws JSON-RPC 通道（MCP / Skills / 桌面模型对话共用）；诚实状态见 GatewayRpc.phase。 */
+    val rpc = GatewayRpc(this)
+    val modelRouter = ModelTurnRouter(this, rpc)
 
     private fun <T> load(key: String, map: (JSONObject) -> T): List<T> {
         val raw = prefs.getString(key, null) ?: return emptyList()
-        return try { val a = JSONArray(raw); (0 until a.length()).map { map(a.getJSONObject(it)) } } catch (e: Exception) { emptyList() }
+        return try {
+            val a = JSONArray(raw)
+            (0 until a.length()).mapNotNull { index ->
+                try {
+                    a.optJSONObject(index)?.let(map)
+                } catch (e: Exception) {
+                    // One malformed row must not hide every other local record.
+                    localStorageWarning = "本地 $key 有一条记录无法读取，其余记录仍保留；损坏内容已备份。"
+                    backupCorrupt(key, raw)
+                    null
+                }
+            }
+        } catch (e: Exception) {
+            // Preserve the original JSON and never overwrite it with an empty list
+            // during initialization. Later explicit user edits may replace it.
+            localStorageWarning = "本地 $key 数据格式损坏，已暂停自动覆盖并保留原文；请通过备份恢复。"
+            backupCorrupt(key, raw)
+            emptyList()
+        }
+    }
+
+    private fun backupCorrupt(key: String, raw: String) {
+        try {
+            val backupKey = "corrupt_backup.$key.${now()}"
+            prefs.edit().putString(backupKey, raw).commit()
+        } catch (e: Exception) {
+            localStorageWarning += " 损坏原文备份失败，请勿清除应用数据。"
+        }
     }
     private fun save(key: String, items: List<JSONObject>) { prefs.edit().putString(key, JSONArray(items).toString()).apply() }
+
+    private fun localMutation(kind: String, localId: String) {
+        cloud.recordLocalChange(kind, localId)
+    }
     private fun loadMcp(): List<McpServer> = load("mcp") { it }.map { McpServer(it.getString("name"), it.optString("url"), it.optString("transport", "HTTP"), it.optBoolean("enabled", true)) }
 
     fun completeOnboarding(user: String, assistant: String, chosen: Set<String>) {
         onboarded = true; userName = user.trim(); assistantName = assistant.trim().ifEmpty { "玛格丽特" }; purposes = chosen
         prefs.edit().putBoolean("onboarded", true).putString("userName", userName).putString("assistantName", assistantName).putStringSet("purposes", purposes).apply()
     }
+    /** 重新查看引导：只把「已完成」改回未完成并落盘；已保存的称呼与方向原样保留，重开时带着它们回来。 */
+    fun reopenOnboarding() { onboarded = false; prefs.edit().putBoolean("onboarded", false).apply() }
     fun rename(user: String, assistant: String) {
         userName = user.trim(); assistantName = assistant.trim().ifEmpty { "玛格丽特" }
         prefs.edit().putString("userName", userName).putString("assistantName", assistantName).apply()
@@ -128,28 +210,47 @@ class AppModel(val prefs: SharedPreferences, val vault: PrivateStore) {
     fun applyTheme(v: String) { theme = v; prefs.edit().putString("theme", v).apply() }
     fun applyNotifications(v: Boolean) { notifications = v; prefs.edit().putBoolean("notifications", v).apply() }
 
-    fun addTask(t: Task) { tasks = listOf(t) + tasks; save("tasks", tasks.map { it.toJson() }) }
-    fun updateTask(t: Task) { tasks = tasks.map { if (it.id == t.id) t else it }; save("tasks", tasks.map { it.toJson() }) }
-    fun removeTask(id: String) { tasks = tasks.filter { it.id != id }; save("tasks", tasks.map { it.toJson() }) }
-    fun addEvidence(e: Evidence) { evidence = listOf(e) + evidence; save("evidence", evidence.map { it.toJson() }) }
-    fun updateEvidence(e: Evidence) { evidence = evidence.map { if (it.id == e.id) e else it }; save("evidence", evidence.map { it.toJson() }) }
-    fun removeEvidence(id: String) { evidence = evidence.filter { it.id != id }; save("evidence", evidence.map { it.toJson() }) }
-    fun addMemory(text: String, tag: String, pinned: Boolean = false) { memories = listOf(MemoryItem(newId(), text.trim(), tag, pinned, now())) + memories; save("memories", memories.map { it.toJson() }) }
-    fun updateMemory(m: MemoryItem) { memories = memories.map { if (it.id == m.id) m else it }; save("memories", memories.map { it.toJson() }) }
-    fun removeMemory(id: String) { memories = memories.filter { it.id != id }; save("memories", memories.map { it.toJson() }) }
+    fun addTask(t: Task) { tasks = listOf(t) + tasks; save("tasks", tasks.map { it.toJson() }); localMutation("task", t.id) }
+    fun updateTask(t: Task) { tasks = tasks.map { if (it.id == t.id) t else it }; save("tasks", tasks.map { it.toJson() }); localMutation("task", t.id) }
+    fun removeTask(id: String) { tasks = tasks.filter { it.id != id }; save("tasks", tasks.map { it.toJson() }); localMutation("task", id) }
+    fun addEvidence(e: Evidence) { evidence = listOf(e) + evidence; save("evidence", evidence.map { it.toJson() }); localMutation("evidence", e.id) }
+    fun updateEvidence(e: Evidence) { evidence = evidence.map { if (it.id == e.id) e else it }; save("evidence", evidence.map { it.toJson() }); localMutation("evidence", e.id) }
+    fun removeEvidence(id: String) { evidence = evidence.filter { it.id != id }; save("evidence", evidence.map { it.toJson() }); localMutation("evidence", id) }
+    fun addMemory(text: String, tag: String, pinned: Boolean = false) { val memory = MemoryItem(newId(), text.trim(), tag, pinned, now()); memories = listOf(memory) + memories; save("memories", memories.map { it.toJson() }); localMutation("memory", memory.id) }
+    fun updateMemory(m: MemoryItem) { memories = memories.map { if (it.id == m.id) m else it }; save("memories", memories.map { it.toJson() }); localMutation("memory", m.id) }
+    fun removeMemory(id: String) { memories = memories.filter { it.id != id }; save("memories", memories.map { it.toJson() }); localMutation("memory", id) }
     fun addMood(mood: String) { moodLog = listOf(mood + "|" + now()) + moodLog; save("mood", moodLog.map { JSONObject().put("mood", it.substringBefore('|')).put("time", it.substringAfter('|').toLong()) }) }
     fun setSkills(keys: Set<String>) { enabledSkills = keys; prefs.edit().putStringSet("skills", keys).apply() }
     fun setMcp(list: List<McpServer>) { mcpServers = list; save("mcp", list.map { JSONObject().put("name", it.name).put("url", it.url).put("transport", it.transport).put("enabled", it.enabled) }) }
     fun saveMembers(list: List<Member>) { members = list; save("members", list.map { JSONObject().put("name", it.name).put("role", it.role).put("email", it.email) }) }
 
-    fun currentSession(): Session = sessions.firstOrNull() ?: Session(newId(), "与 $assistantName 的对话", now(), emptyList()).also { sessions = listOf(it); save("sessions", sessions.map { it.toJson() }) }
+    fun currentSession(): Session = sessions.firstOrNull() ?: Session(newId(), "与 $assistantName 的对话", now(), emptyList()).also { sessions = listOf(it); save("sessions", sessions.map { it.toJson() }); localMutation("session", it.id) }
     fun appendMessage(sessionId: String, m: Message) {
         sessions = sessions.map { if (it.id == sessionId) it.copy(messages = it.messages + m, updated = now()) else it }.sortedByDescending { it.updated }
         save("sessions", sessions.map { it.toJson() })
+        localMutation("session", sessionId)
     }
-    fun newSession(title: String): Session { val s = Session(newId(), title, now(), emptyList()); sessions = listOf(s) + sessions; save("sessions", sessions.map { it.toJson() }); return s }
-    fun renameSession(id: String, title: String) { sessions = sessions.map { if (it.id == id) it.copy(title = title) else it }; save("sessions", sessions.map { it.toJson() }) }
-    fun removeSession(id: String) { sessions = sessions.filter { it.id != id }; save("sessions", sessions.map { it.toJson() }) }
+    fun newSession(title: String): Session { val s = Session(newId(), title, now(), emptyList()); sessions = listOf(s) + sessions; save("sessions", sessions.map { it.toJson() }); localMutation("session", s.id); return s }
+    fun renameSession(id: String, title: String) { sessions = sessions.map { if (it.id == id) it.copy(title = title) else it }; save("sessions", sessions.map { it.toJson() }); localMutation("session", id) }
+    fun setSessionModel(id: String, selection: ModelSelection): Boolean {
+        if (sessions.none { it.id == id }) return false
+        sessions = sessions.map { if (it.id == id) it.copy(modelSelection = selection) else it }
+        save("sessions", sessions.map { it.toJson() })
+        localMutation("session", id)
+        return true
+    }
+    fun removeSession(id: String) {
+        sessions = sessions.filter { it.id != id }
+        save("sessions", sessions.map { it.toJson() })
+        localMutation("session", id)
+        if (id in pinnedSessions) { pinnedSessions = pinnedSessions - id; prefs.edit().putStringSet("pinnedSessions", pinnedSessions).apply() }
+    }
+    /** 置顶 / 取消置顶：写本机 prefs，列表按「置顶在前 + 更新时间倒序」呈现。 */
+    fun togglePinSession(id: String) {
+        val next = if (id in pinnedSessions) pinnedSessions - id else pinnedSessions + id
+        pinnedSessions = next
+        prefs.edit().putStringSet("pinnedSessions", next).apply()
+    }
 
     fun greeting(): String {
         val h = Instant.ofEpochMilli(now()).atZone(ZoneId.systemDefault()).hour

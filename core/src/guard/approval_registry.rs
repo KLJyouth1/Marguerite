@@ -38,10 +38,7 @@ impl ApprovalRegistry {
 
     /// 注册一个持有挂起审批的 gate（executor 挂起后调用）
     pub fn register(&self, gate: Arc<ApprovalGate>, pending: &PendingApproval) {
-        self.slots
-            .lock()
-            .unwrap()
-            .insert(pending.id.clone(), gate);
+        self.slots.lock().unwrap().insert(pending.id.clone(), gate);
     }
 
     /// 移除已消费的审批
@@ -188,7 +185,10 @@ mod tests {
     fn decide_deny() {
         let reg = ApprovalRegistry::new();
         let (gate, id) = register_dummy(&reg);
-        assert_eq!(reg.decide(&id, false), DecisionResult::Decided(ApprovalOutcome::Denied));
+        assert_eq!(
+            reg.decide(&id, false),
+            DecisionResult::Decided(ApprovalOutcome::Denied)
+        );
         assert_eq!(gate.outcome(&id), ApprovalOutcome::Denied);
     }
 
@@ -204,11 +204,7 @@ mod tests {
         let reg = ApprovalRegistry::new();
         // 超时 gate：裁决时门控自身将超时强制为 Timeout（fail-closed）
         let gate = Arc::new(ApprovalGate::new(Duration::from_millis(1)));
-        let pending = gate.request(
-            "exec",
-            "{}".into(),
-            crate::guard::gateway::RiskLevel::High,
-        );
+        let pending = gate.request("exec", "{}".into(), crate::guard::gateway::RiskLevel::High);
         let id = pending.id.clone();
         reg.register(gate.clone(), &pending);
         std::thread::sleep(Duration::from_millis(20));
@@ -226,11 +222,7 @@ mod tests {
     fn resolve_with_unregisters_on_timeout() {
         let reg = ApprovalRegistry::new();
         let gate = Arc::new(ApprovalGate::new(Duration::from_millis(1)));
-        let pending = gate.request(
-            "exec",
-            "{}".into(),
-            crate::guard::gateway::RiskLevel::High,
-        );
+        let pending = gate.request("exec", "{}".into(), crate::guard::gateway::RiskLevel::High);
         let id = pending.id.clone();
         reg.register(gate.clone(), &pending);
         assert_eq!(reg.len(), 1);

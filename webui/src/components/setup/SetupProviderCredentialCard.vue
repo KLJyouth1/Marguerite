@@ -481,7 +481,7 @@ const verdictModelsText = computed(() => {
 }
 
 .setup-provider-credential__source {
-  margin: 4px 0 0;
+  margin: var(--sp-1) 0 0;
   color: var(--text-muted);
   font-size: var(--fs-xs);
   line-height: 1.4;
@@ -559,7 +559,7 @@ const verdictModelsText = computed(() => {
 }
 
 .setup-provider-credential__input {
-  padding-right: 40px;
+  padding-right: var(--sp-8);
 }
 
 .setup-provider-credential__input-action {

@@ -43,7 +43,13 @@ impl AuditEntry {
 
     /// Serialize this entry into one CSV line (no trailing newline).
     pub fn to_csv_line(&self) -> String {
-        let fields = [&self.ts, &self.actor, &self.action, &self.target, &self.result];
+        let fields = [
+            &self.ts,
+            &self.actor,
+            &self.action,
+            &self.target,
+            &self.result,
+        ];
         fields
             .iter()
             .map(|f| csv_escape(f))
@@ -115,9 +121,6 @@ mod tests {
 
     #[test]
     fn header_matches_field_order() {
-        assert_eq!(
-            AuditEntry::csv_header(),
-            "ts,actor,action,target,result"
-        );
+        assert_eq!(AuditEntry::csv_header(), "ts,actor,action,target,result");
     }
 }

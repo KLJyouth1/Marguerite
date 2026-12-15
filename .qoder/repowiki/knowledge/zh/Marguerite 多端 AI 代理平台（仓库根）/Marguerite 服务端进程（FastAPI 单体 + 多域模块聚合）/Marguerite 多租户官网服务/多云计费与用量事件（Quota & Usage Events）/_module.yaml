@@ -1,0 +1,25 @@
+schema_version: 1
+module_path: backend_server/app_multitenant/billing_core
+title: 多云计费与用量事件（Quota & Usage Events）
+scope:
+    - server/app/multitenant/quota.py
+    - server/app/multitenant/usage_events.py
+    - server/app/multitenant/resources.py
+source_files: []
+depends_on: []
+related_to: []
+kk_module_id: f7b06967-bd66-4ed8-9bbc-3adbe118b190
+kk_ordinal: 1
+kk_cards:
+    architecture_design:
+        id: 7ff2f066-85bb-4363-a797-e4b6c07bd3c5
+        title: 多云计费与用量事件（Quota & Usage Events）
+    coding_conventions:
+        id: a962f2b5-54af-4f88-b9d6-377679ad9373
+        title: 多云计费与用量事件（Quota & Usage Events）
+    overview:
+        id: 635f23c7-5189-4a6f-9c6b-9a6275bb274c
+        title: 多云计费与用量事件（Quota & Usage Events）
+    tech_stack:
+        id: 952936ce-94c5-40cc-96bc-4bb28a72153c
+        title: 多云计费与用量事件（Quota & Usage Events）

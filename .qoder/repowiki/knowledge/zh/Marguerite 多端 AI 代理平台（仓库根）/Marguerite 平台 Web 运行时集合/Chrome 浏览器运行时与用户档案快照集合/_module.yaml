@@ -1,0 +1,23 @@
+schema_version: 1
+module_path: platform_web_runtime/chrome_runtime
+title: Chrome 浏览器运行时与用户档案快照集合
+scope:
+    - platform/runtime/
+source_files: []
+depends_on: []
+related_to: []
+kk_module_id: cf715be9-8902-4457-b823-56aa87ea8f23
+kk_ordinal: 1
+kk_cards:
+    architecture_design:
+        id: 08aa8bcd-616e-4079-9184-5733847b9e55
+        title: Chrome 浏览器运行时与用户档案快照集合
+    coding_conventions:
+        id: 9ae008a2-4d39-4a6b-944e-ec3d4cd75c34
+        title: Chrome 浏览器运行时与用户档案快照集合
+    overview:
+        id: dc60f4fc-fe63-405b-8a5e-de7adee8cdf3
+        title: Chrome 浏览器运行时与用户档案快照集合
+    tech_stack:
+        id: 882df32e-0212-4441-a244-57e98db89133
+        title: Chrome 浏览器运行时与用户档案快照集合

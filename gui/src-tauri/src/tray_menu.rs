@@ -292,7 +292,7 @@ mod tests {
 
         let current = match &submenu[0] {
             TrayEntry::Item(item) => item,
-            other => panic!("首项应���「当前：…」只读行，实际 {other:?}"),
+            other => panic!("首项应为「当前：…」只读行，实际 {other:?}"),
         };
         assert_eq!(current.id, "agent_hk_current");
         assert_eq!(current.label, "当前：CmdOrCtrl+Alt+X");

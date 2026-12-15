@@ -990,9 +990,7 @@ impl<'p> DagScheduler<'p> {
     fn unsettled_ids(&self) -> Vec<String> {
         self.nodes
             .iter()
-            .filter(|(_, runtime)| {
-                matches!(runtime.state, NodeState::Pending | NodeState::Running)
-            })
+            .filter(|(_, runtime)| matches!(runtime.state, NodeState::Pending | NodeState::Running))
             .map(|(id, _)| id.clone())
             .collect()
     }
@@ -1051,10 +1049,8 @@ mod tests {
         let mut s = scheduler(
             vec![
                 DagNode::new("a1", "worker-1", RoleKind::Worker),
-                DagNode::new("a2", "worker-1", RoleKind::Worker)
-                    .with_deps(vec!["a1".to_string()]),
-                DagNode::new("a3", "worker-1", RoleKind::Worker)
-                    .with_deps(vec!["a1".to_string()]),
+                DagNode::new("a2", "worker-1", RoleKind::Worker).with_deps(vec!["a1".to_string()]),
+                DagNode::new("a3", "worker-1", RoleKind::Worker).with_deps(vec!["a1".to_string()]),
                 DagNode::new("b1", "worker-2", RoleKind::Worker),
             ],
             4,

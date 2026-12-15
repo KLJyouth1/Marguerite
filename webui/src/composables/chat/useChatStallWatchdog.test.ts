@@ -412,4 +412,107 @@ describe('useChatStallWatchdog', () => {
     vi.advanceTimersByTime(THRESHOLD * 2)
     expect(h.api.stallActive.value).toBe(false)
   })
+
+  it('a stalled run_liveness frame exposes the verdict without resetting the clock', async () => {
+    const h = harness()
+    await startStreaming(h)
+
+    vi.advanceTimersByTime(THRESHOLD / 2)
+    h.api.noteRunLiveness(
+      {
+        run_id: 'run-1',
+        kind: 'chat_turn',
+        state: 'stalled',
+        transition: 'stalled',
+        code: 'RUN_STALLED',
+        reason: 'idle=900000ms',
+        at_ms: 1,
+      },
+      { session: 's1' },
+      's1',
+    )
+    expect(h.api.runLiveness.value?.state).toBe('stalled')
+    expect(h.api.runLiveness.value?.stallCode).toBe('RUN_STALLED')
+    expect(h.api.stallActive.value).toBe(false)
+
+    // The frame proved liveness, not output: the silence clock keeps running.
+    vi.advanceTimersByTime(THRESHOLD / 2)
+    expect(h.api.stallActive.value).toBe(true)
+    h.scope.stop()
+  })
+
+  it('a recovered run_liveness frame counts as genuine progress', async () => {
+    const h = harness()
+    await startStreaming(h)
+
+    vi.advanceTimersByTime(THRESHOLD)
+    expect(h.api.stallActive.value).toBe(true)
+
+    h.api.noteRunLiveness(
+      { run_id: 'run-2', state: 'running', transition: 'recovered', code: 'RUN_RECOVERED' },
+      { session: 's1' },
+      's1',
+    )
+    expect(h.api.stallActive.value).toBe(false)
+
+    vi.advanceTimersByTime(THRESHOLD - 1000)
+    expect(h.api.stallActive.value).toBe(false)
+    vi.advanceTimersByTime(1000)
+    expect(h.api.stallActive.value).toBe(true)
+    h.scope.stop()
+  })
+
+  it('ignores a run_liveness frame addressed to another session', async () => {
+    const h = harness()
+    await startStreaming(h)
+
+    h.api.noteRunLiveness(
+      { run_id: 'run-3', state: 'stalled', transition: 'stalled' },
+      { session: 'other' },
+      's1',
+    )
+    expect(h.api.runLiveness.value).toBe(null)
+    h.scope.stop()
+  })
+
+  it('derives noEvidence from the four evidence pieces', async () => {
+    const h = harness()
+    await startStreaming(h)
+
+    h.api.noteRunLiveness(
+      { run_id: 'run-4', state: 'running', transition: 'healthy', evidence: { proc: 'unknown' } },
+      { session: 's1' },
+      's1',
+    )
+    expect(h.api.runLiveness.value?.noEvidence).toBe(true)
+
+    h.api.noteRunLiveness(
+      {
+        run_id: 'run-4',
+        state: 'running',
+        transition: 'healthy',
+        evidence: { proc: 'alive', log: { bytes: 12 } },
+      },
+      { session: 's1' },
+      's1',
+    )
+    expect(h.api.runLiveness.value?.noEvidence).toBe(false)
+    h.scope.stop()
+  })
+
+  it('drops the verdict when the turn ends so the next turn starts clean', async () => {
+    const h = harness()
+    await startStreaming(h)
+
+    h.api.noteRunLiveness(
+      { run_id: 'run-5', state: 'stalled', transition: 'stalled' },
+      { session: 's1' },
+      's1',
+    )
+    expect(h.api.runLiveness.value?.runId).toBe('run-5')
+
+    h.api.noteEvent('session.event.done', {})
+    expect(h.api.runLiveness.value).toBe(null)
+    h.scope.stop()
+  })
 })

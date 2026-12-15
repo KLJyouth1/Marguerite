@@ -50,6 +50,9 @@ export const DESTINATION_SECTIONS: DestinationSection[] = [
           { path: '/terminal', icon: 'command', workspace: true },
           { path: '/browser-cockpit', icon: 'appWindow', workspace: true },
           { path: '/computer-use', icon: 'cursor' },
+          // 本地虚拟机控制台：电脑操控的执行环境（桌面端自带 VM，与用户系统隔离）。
+          // 与 /computer-use 相邻登记 —— 一个是操作台，一个是承载操作台的沙箱。
+          { path: '/vm-console', icon: 'monitor' },
           { path: '/app-control', icon: 'cursor' },
           { path: '/ssh-collab', icon: 'collab' },
         ],
@@ -73,6 +76,9 @@ export const DESTINATION_SECTIONS: DestinationSection[] = [
         id: 'evidence',
         titleKey: 'settings.hub.groups.evidence',
         items: [
+          // 指挥台（/deck）：七个读数面的聚合页，登记在证据分区的首位 ——
+          // 它在折叠分组里可见，设置分区必须同样可达（primaryRail 守卫逐条核对）。
+          { path: '/deck', icon: 'window' },
           { path: '/logs', icon: 'logs' },
           { path: '/engine', icon: 'gauge' },
           { path: '/ops', icon: 'terminal' },

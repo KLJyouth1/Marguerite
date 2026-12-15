@@ -14,6 +14,8 @@ const props = withDefaults(
     title?: string
     subtitle?: string
     status: TaskStatus
+    /** Strict gate-derived completion claim; undefined for legacy callers/tests. */
+    canClaimComplete?: boolean
     /**
      * M8：等待原因码。有值时为「排队中」，**不显示失败红**；
      * 缺省表示后端没有声明等待原因 —— 不推断成「正常」也不推断成「失败」。
@@ -31,7 +33,18 @@ const emit = defineEmits<{ (e: 'refresh'): void }>()
 
 const heading = computed(() => props.title || String(t('task.title')))
 const sub = computed(() => props.subtitle || String(t('task.subtitle')))
-const statusLabel = computed(() => String(t(`task.runStatus.${props.status}`)))
+const completionBlocked = computed(() =>
+  props.status === 'completed' && props.canClaimComplete !== true,
+)
+const displayStatus = computed<TaskStatus>(() =>
+  completionBlocked.value ? 'partial' : props.status,
+)
+const statusLabel = computed(() => {
+  if (completionBlocked.value) {
+    return String(t('workbench.runtime.quality.verdictValue.unverified'))
+  }
+  return String(t(`task.runStatus.${props.status}`))
+})
 const refreshLabel = computed(() => String(t('task.refresh')))
 
 /** M8：有原因码 → 排队态；无原因码但明确「未声明写域」→ 只做灰字提示。 */
@@ -61,8 +74,13 @@ const STATUS_ICON: Record<TaskStatus, 'clock' | 'play' | 'check' | 'alertTriangl
       <p class="task-header__subtitle">{{ sub }}</p>
     </div>
     <div class="task-header__actions">
-      <span class="task-header__status" :class="`task-header__status--${status}`">
-        <Icon :name="STATUS_ICON[status]" :size="13" aria-hidden="true" />
+      <span
+        class="task-header__status"
+        :class="`task-header__status--${displayStatus}`"
+        data-testid="task-completion-claim"
+        :data-can-claim-complete="canClaimComplete === true ? 'true' : 'false'"
+      >
+        <Icon :name="STATUS_ICON[displayStatus]" :size="13" aria-hidden="true" />
         {{ statusLabel }}
       </span>
       <!-- M8：等写域 / 门禁排队是「排队中」，不是失败。 -->
@@ -109,7 +127,7 @@ const STATUS_ICON: Record<TaskStatus, 'clock' | 'play' | 'check' | 'alertTriangl
 .task-header__status {
   display: inline-flex;
   align-items: center;
-  gap: 5px;
+  gap: var(--sp-1);
   padding: 2px 10px;
   border: 1px solid var(--border);
   border-radius: var(--radius-sm);
@@ -147,5 +165,5 @@ const STATUS_ICON: Record<TaskStatus, 'clock' | 'play' | 'check' | 'alertTriangl
   transition: color var(--dur-fast) var(--ease-standard), border-color var(--dur-fast) var(--ease-standard);
 }
 .task-header__refresh:hover { color: var(--accent); border-color: var(--accent); }
-@media (prefers-reduced-motion: reduce) { .task-header * { transition: none !important; animation: none !important; } }
+@media (prefers-reduced-motion: reduce) { .task-header.task-header * { transition: none; animation: none; } }
 </style>

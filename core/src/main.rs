@@ -79,7 +79,8 @@ fn run_main() -> Result<()> {
     // 例外：只读命令（mouse …、gateway/serve --health、doctor、model list 等查询）
     // 不迁移 schema、不写台账。实测它们会被 274MB 全量快照拖到 47s 以上
     // （`--version` 仅 0.8s）。写命令（config / migrate / serve / session list …）不受影响。
-    let skip_startup_snapshot = marguerite_core::persistence::upgrade_guard::command_skips_preflight(&args);
+    let skip_startup_snapshot =
+        marguerite_core::persistence::upgrade_guard::command_skips_preflight(&args);
     if skip_startup_snapshot {
         eprintln!("[upgrade-guard] 跳过启动快照：该命令不迁移数据（实测可省 ~40s）");
     }

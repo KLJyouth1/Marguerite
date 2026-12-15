@@ -324,7 +324,7 @@ function onBackdrop(e: MouseEvent) {
   display: flex;
   align-items: flex-start;
   justify-content: center;
-  padding: 12vh 16px 16px;
+  padding: 12vh var(--sp-4) var(--sp-4);
   background: var(--scrim);
 }
 
@@ -359,7 +359,7 @@ function onBackdrop(e: MouseEvent) {
   display: flex;
   align-items: center;
   gap: var(--sp-2);
-  padding: 12px 14px;
+  padding: var(--sp-3) var(--sp-4);
 }
 
 /* Hairline border does the work; the tint only hints at depth. */
@@ -370,9 +370,9 @@ function onBackdrop(e: MouseEvent) {
   flex: 1;
   min-width: 0;
   min-height: 44px;
-  padding: 0 12px;
+  padding: 0 var(--sp-3);
   background: var(--bg-surface);
-  border: 1px solid var(--border);
+  border: 1px solid var(--border-strong);
   border-radius: var(--radius-control);
   transition: border-color var(--dur-fast), background var(--dur-fast);
 }
@@ -439,12 +439,12 @@ function onBackdrop(e: MouseEvent) {
   min-height: 0;
   overflow-y: auto;
   overscroll-behavior: contain;
-  padding: 8px;
+  padding: var(--sp-2);
 }
 
 .quick-open__status {
   margin: 0;
-  padding: var(--sp-4) 10px;
+  padding: var(--sp-4) var(--sp-3);
   text-align: center;
   color: var(--text-muted);
   font-size: var(--fs-sm);
@@ -508,13 +508,13 @@ function onBackdrop(e: MouseEvent) {
 
 .quick-open__note {
   margin: 0;
-  padding: 6px 10px 10px;
+  padding: var(--sp-2) var(--sp-3) var(--sp-3);
   color: var(--text-muted);
   font-size: var(--fs-xs);
 }
 
 .quick-open__footer {
-  padding: 8px 14px;
+  padding: var(--sp-2) var(--sp-4);
   border-top: 1px solid var(--border);
   color: var(--text-muted);
   font-size: var(--fs-xs);
@@ -531,7 +531,7 @@ function onBackdrop(e: MouseEvent) {
 
 @media (max-width: 767.98px) {
   .quick-open-backdrop {
-    padding: 8vh 12px 12px;
+    padding: 8vh var(--sp-3) var(--sp-3);
   }
 }
 </style>

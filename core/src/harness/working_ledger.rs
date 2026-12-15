@@ -973,7 +973,13 @@ mod tests {
         assert!(looping.ledger && looping.reanchor && looping.context_injection);
         assert_eq!(
             looping.tags(),
-            vec!["loop", "ledger", "reanchor", "verification", "context_injection"]
+            vec![
+                "loop",
+                "ledger",
+                "reanchor",
+                "verification",
+                "context_injection"
+            ]
         );
     }
 
@@ -1015,7 +1021,10 @@ mod tests {
 
         let ledger = WorkingLedger::seed("补全安装文档", PassTier::Loop);
         record(&session, ledger);
-        assert!(context_block_with(&session, false).is_none(), "开关关闭不注入");
+        assert!(
+            context_block_with(&session, false).is_none(),
+            "开关关闭不注入"
+        );
         let block = context_block_with(&session, true).expect("开关打开且有快照时应注入");
         assert!(block.starts_with(CONTEXT_BLOCK_HEADER));
         assert!(block.contains("补全安装文档"));
@@ -1037,10 +1046,16 @@ mod tests {
         let session = format!("wl-tier-{}", RUN.fetch_add(TURN_SEQ_STEP, Ordering::SeqCst));
         assert_eq!(tier_of(&session), None, "无快照不得凭空给档位");
 
-        record(&session, WorkingLedger::seed("跑一遍端到端", PassTier::Loop));
+        record(
+            &session,
+            WorkingLedger::seed("跑一遍端到端", PassTier::Loop),
+        );
         assert_eq!(tier_of(&session), Some(PassTier::Loop));
 
-        record(&session, WorkingLedger::seed("跑一遍端到端", PassTier::Full));
+        record(
+            &session,
+            WorkingLedger::seed("跑一遍端到端", PassTier::Full),
+        );
         assert_eq!(tier_of(&session), Some(PassTier::Full));
     }
 
@@ -1060,13 +1075,22 @@ mod tests {
     #[test]
     fn reanchor_needs_a_loop_snapshot() {
         static RUN: AtomicU64 = AtomicU64::new(0);
-        let session = format!("wl-reanchor-{}", RUN.fetch_add(TURN_SEQ_STEP, Ordering::SeqCst));
+        let session = format!(
+            "wl-reanchor-{}",
+            RUN.fetch_add(TURN_SEQ_STEP, Ordering::SeqCst)
+        );
         assert!(reanchor(&session, &["没有快照".to_string()]).is_none());
 
-        record(&session, WorkingLedger::seed("跑一遍端到端", PassTier::Full));
+        record(
+            &session,
+            WorkingLedger::seed("跑一遍端到端", PassTier::Full),
+        );
         assert!(reanchor(&session, &["full 档不重锚".to_string()]).is_none());
 
-        record(&session, WorkingLedger::seed("跑一遍端到端", PassTier::Loop));
+        record(
+            &session,
+            WorkingLedger::seed("跑一遍端到端", PassTier::Loop),
+        );
         let snapshot = reanchor(&session, &["cargo_test：error".to_string()]).expect("loop 应重锚");
         assert!(snapshot
             .ledger

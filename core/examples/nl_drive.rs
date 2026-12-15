@@ -18,7 +18,8 @@ async fn main() -> Result<()> {
     let session = "agent:main:cli:nl-six".to_string();
     let _preflight = marguerite_core::persistence::upgrade_guard::startup_preflight()?;
     let config = Config::load()?;
-    marguerite_core::guard::elevated::global().set(&session, Some("bypass"))
+    marguerite_core::guard::elevated::global()
+        .set(&session, Some("bypass"))
         .map_err(anyhow::Error::msg)?;
 
     let mut runtime = AgentRuntime::new(config);
@@ -41,19 +42,33 @@ async fn main() -> Result<()> {
 2) ui.view.navigate，参数 {\"route\":\"/usage\"}；\
 3) preferences.set，参数 {\"key\":\"usage.range\",\"value\":\"30\"}。";
     let raw = runtime.process_input(prompt).await?.to_string();
-    let start = raw.find('[').ok_or_else(|| anyhow!("模型未返回 JSON 数组：{raw}"))?;
-    let end = raw.rfind(']').ok_or_else(|| anyhow!("模型 JSON 数组未闭合：{raw}"))?;
+    let start = raw
+        .find('[')
+        .ok_or_else(|| anyhow!("模型未返回 JSON 数组：{raw}"))?;
+    let end = raw
+        .rfind(']')
+        .ok_or_else(|| anyhow!("模型 JSON 数组未闭合：{raw}"))?;
     let plan: Vec<Value> = serde_json::from_str(&raw[start..=end])
         .map_err(|error| anyhow!("模型计划 JSON 无效：{error}；原文={raw}"))?;
     if plan.len() != 3 {
         return Err(anyhow!("模型计划必须恰好三条命令：{raw}"));
     }
 
-    let run_id = format!("nl-six-{}-{}", std::process::id(), Utc::now().timestamp_millis());
+    let run_id = format!(
+        "nl-six-{}-{}",
+        std::process::id(),
+        Utc::now().timestamp_millis()
+    );
     let mut receipts = Vec::new();
     for (index, command) in plan.iter().enumerate() {
-        let name = command.get("name").and_then(Value::as_str).unwrap_or_default();
-        if !matches!(name, "workflow.select" | "ui.view.navigate" | "preferences.set") {
+        let name = command
+            .get("name")
+            .and_then(Value::as_str)
+            .unwrap_or_default();
+        if !matches!(
+            name,
+            "workflow.select" | "ui.view.navigate" | "preferences.set"
+        ) {
             return Err(anyhow!("模型计划含禁止命令：{name}"));
         }
         let args = command.get("args").cloned().unwrap_or_else(|| json!({}));
@@ -82,7 +97,8 @@ async fn main() -> Result<()> {
         "verification": verification,
     });
     println!("PLAN_EXECUTION={}", serde_json::to_string_pretty(&output)?);
-    marguerite_core::guard::elevated::global().set(&session, None)
+    marguerite_core::guard::elevated::global()
+        .set(&session, None)
         .map_err(anyhow::Error::msg)?;
     Ok(())
 }
@@ -99,11 +115,16 @@ async fn acp_evaluate(js: String) -> Result<String> {
             "args": {"action": "evaluate", "browser_id": "nl-six", "js": js},
         },
     });
-    write_half.write_all(serde_json::to_string(&request)?.as_bytes()).await?;
+    write_half
+        .write_all(serde_json::to_string(&request)?.as_bytes())
+        .await?;
     write_half.write_all(b"\n").await?;
     write_half.flush().await?;
     let mut lines = BufReader::new(read_half).lines();
-    let line = lines.next_line().await?.ok_or_else(|| anyhow!("ACP 空回执"))?;
+    let line = lines
+        .next_line()
+        .await?
+        .ok_or_else(|| anyhow!("ACP 空回执"))?;
     let response: Value = serde_json::from_str(&line)?;
     if let Some(error) = response.get("error") {
         return Err(anyhow!("ACP browser.evaluate 失败：{error}"));

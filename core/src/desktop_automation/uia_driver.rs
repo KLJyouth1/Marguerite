@@ -308,8 +308,11 @@ impl UiaDriver {
             "value": after.as_ref().and_then(|s| s.value.clone()),
         });
         Ok(
-            ActionReceipt::ok(&handle.id, &action.kind, detail, Some(snapshot))
-                .with_observation(Some(before_json), after_json, effect),
+            ActionReceipt::ok(&handle.id, &action.kind, detail, Some(snapshot)).with_observation(
+                Some(before_json),
+                after_json,
+                effect,
+            ),
         )
     }
 
@@ -468,11 +471,7 @@ impl UiaDriver {
         action: &UiAction,
         session: &str,
     ) -> Result<ActionReceipt, DesktopError> {
-        let hwnd = if let Some(h) = action
-            .param_i64("hwnd", 0)
-            .checked_abs()
-            .filter(|v| *v > 0)
-        {
+        let hwnd = if let Some(h) = action.param_i64("hwnd", 0).checked_abs().filter(|v| *v > 0) {
             h
         } else if let Some(q) = Self::window_query(action) {
             windows::find_window(&q)?.hwnd
@@ -653,12 +652,9 @@ impl DesktopAppDriver for UiaDriver {
             "snapshot" => self.snapshot_action(h, action),
             "find" => self.find_action(h, action),
             "click" | "invoke" | "toggle" | "select" | "expand" | "collapse" | "focus"
-            | "set_value" | "type" | "scroll" => self.observed_action(
-                h,
-                action,
-                session,
-                &format!("uia_{}", action.kind),
-            ),
+            | "set_value" | "type" | "scroll" => {
+                self.observed_action(h, action, session, &format!("uia_{}", action.kind))
+            }
             "wait" => self.wait_action(h, action, session),
             "window_activate" => self.window_activate_action(h, action, session),
             other => Err(DesktopError::UnsupportedAction(other.to_string())),
@@ -954,14 +950,24 @@ mod tests {
             .driver
             .run_action(&h, &action("click", json!({})), "s")
             .expect_err("缺少定位参数必须失败");
-        assert!(matches!(err, DesktopError::UnsupportedAction(_)), "实际: {err:?}");
+        assert!(
+            matches!(err, DesktopError::UnsupportedAction(_)),
+            "实际: {err:?}"
+        );
         assert_eq!(f.source.click_count(), 0, "不得触碰后端");
 
         let err2 = f
             .driver
-            .run_action(&h, &action("click", json!({ "ref_id": "", "name": "" })), "s")
+            .run_action(
+                &h,
+                &action("click", json!({ "ref_id": "", "name": "" })),
+                "s",
+            )
             .expect_err("空字符串必须失败");
-        assert!(matches!(err2, DesktopError::UnsupportedAction(_)), "实际: {err2:?}");
+        assert!(
+            matches!(err2, DesktopError::UnsupportedAction(_)),
+            "实际: {err2:?}"
+        );
     }
 
     /// 找不到节点 → ElementNotFound（不 panic，也不假装成功）。
@@ -975,10 +981,20 @@ mod tests {
         let h = AppHandle::new(AppKind::Generic);
         let err = f
             .driver
-            .run_action(&h, &action("invoke", json!({ "name": "不存在的按钮" })), "s")
+            .run_action(
+                &h,
+                &action("invoke", json!({ "name": "不存在的按钮" })),
+                "s",
+            )
             .expect_err("找不到节点必须失败");
-        assert!(matches!(err, DesktopError::ElementNotFound(_)), "实际: {err:?}");
-        assert!(f.source.ops().is_empty(), "找不到节点时不得执行任何 pattern");
+        assert!(
+            matches!(err, DesktopError::ElementNotFound(_)),
+            "实际: {err:?}"
+        );
+        assert!(
+            f.source.ops().is_empty(),
+            "找不到节点时不得执行任何 pattern"
+        );
     }
 
     /// 未绑定窗口的句柄做 activate 必须诚实失败。
@@ -1058,7 +1074,11 @@ mod tests {
         let h = AppHandle::new(AppKind::Generic);
         let receipt = f
             .driver
-            .run_action(&h, &action("invoke", json!({ "name": "保存" })), "sess-remove")
+            .run_action(
+                &h,
+                &action("invoke", json!({ "name": "保存" })),
+                "sess-remove",
+            )
             .expect("invoke 应成功");
 
         assert_eq!(receipt.effect.as_deref(), Some("node_removed"));
@@ -1081,7 +1101,11 @@ mod tests {
         let h = AppHandle::new(AppKind::Generic);
         let receipt = f
             .driver
-            .run_action(&h, &action("focus", json!({ "ref_id": "btn-ok" })), "sess-noop")
+            .run_action(
+                &h,
+                &action("focus", json!({ "ref_id": "btn-ok" })),
+                "sess-noop",
+            )
             .expect("focus 应成功");
 
         assert!(receipt.ok, "无可观测变化不改变 ok");
@@ -1104,7 +1128,11 @@ mod tests {
         let h = AppHandle::new(AppKind::Generic);
         let receipt = f
             .driver
-            .run_action(&h, &action("toggle", json!({ "ref_id": "chk-1" })), "sess-toggle")
+            .run_action(
+                &h,
+                &action("toggle", json!({ "ref_id": "chk-1" })),
+                "sess-toggle",
+            )
             .expect("toggle 应成功");
         assert!(receipt.ok);
         assert_eq!(receipt.effect.as_deref(), Some("state_changed"));
@@ -1222,7 +1250,10 @@ mod tests {
             .driver
             .run_action(&h, &action("set_value", json!({ "ref_id": "edit-1" })), "s")
             .expect_err("缺 value 必须失败");
-        assert!(matches!(err, DesktopError::UnsupportedAction(_)), "实际: {err:?}");
+        assert!(
+            matches!(err, DesktopError::UnsupportedAction(_)),
+            "实际: {err:?}"
+        );
     }
 
     #[test]
@@ -1251,8 +1282,7 @@ mod tests {
     #[test]
     fn snapshot_is_read_only_and_carries_automation_id_and_patterns() {
         let f = fixture(
-            node("edit", "用户名", "edit-1", vec![UiPattern::Value])
-                .with_automation_id("UserEdit"),
+            node("edit", "用户名", "edit-1", vec![UiPattern::Value]).with_automation_id("UserEdit"),
             state("edit-1", Some("v"), true, true),
             Behavior::Noop,
         );
@@ -1342,7 +1372,10 @@ mod tests {
             .driver
             .run_action(
                 &h,
-                &action("wait", json!({ "ref_id": "edit-1", "state": "enabled", "timeout_ms": 50 })),
+                &action(
+                    "wait",
+                    json!({ "ref_id": "edit-1", "state": "enabled", "timeout_ms": 50 }),
+                ),
                 "sess-wait-hit",
             )
             .expect("条件已成立应立即返回");
@@ -1374,7 +1407,10 @@ mod tests {
             .driver
             .run_action(
                 &h,
-                &action("wait", json!({ "name": "用户名", "state": "exists", "timeout_ms": 50 })),
+                &action(
+                    "wait",
+                    json!({ "name": "用户名", "state": "exists", "timeout_ms": 50 }),
+                ),
                 "sess-wait-name",
             )
             .expect("按 name 应能命中");
@@ -1431,12 +1467,18 @@ mod tests {
             .driver
             .run_action(
                 &h,
-                &action("wait", json!({ "ref_id": "edit-1", "state": "focused", "timeout_ms": 150 })),
+                &action(
+                    "wait",
+                    json!({ "ref_id": "edit-1", "state": "focused", "timeout_ms": 150 }),
+                ),
                 "s",
             )
             .expect_err("条件永不成立必须超时");
         assert!(matches!(err, DesktopError::Timeout(_)), "实际: {err:?}");
-        assert!(start.elapsed() < Duration::from_secs(3), "必须在预算附近返回");
+        assert!(
+            start.elapsed() < Duration::from_secs(3),
+            "必须在预算附近返回"
+        );
     }
 
     #[test]
@@ -1455,7 +1497,10 @@ mod tests {
                 "s",
             )
             .expect_err("未知 state 必须失败");
-        assert!(matches!(err, DesktopError::UnsupportedAction(_)), "实际: {err:?}");
+        assert!(
+            matches!(err, DesktopError::UnsupportedAction(_)),
+            "实际: {err:?}"
+        );
     }
 
     /// 显式 `ref_id` 指向不存在的节点：动作前观测失败 → ELEMENT_NOT_FOUND，
@@ -1529,7 +1574,10 @@ mod tests {
                 "sess-null",
             )
             .expect_err("null 载荷必须失败");
-        assert!(matches!(err, DesktopError::UnsupportedAction(_)), "实际: {err:?}");
+        assert!(
+            matches!(err, DesktopError::UnsupportedAction(_)),
+            "实际: {err:?}"
+        );
     }
 
     /// 窗口前置的效果判定是纯函数：同窗口=无可观测变化，换窗口/换标题/无前置=state_changed。

@@ -43,7 +43,10 @@ fn spawn_gateway(root: &Path, port: u16, provider_url: &str, log_name: &str) -> 
         .env("MGT_PROVIDER_URL", provider_url)
         .env("MARGUERITE_CONFIG_DIR", root.join("config"))
         .env("MARGUERITE_DATA_DIR", root.join("data"))
-        .env("MARGUERITE_TURN_CHECKPOINT_DB", root.join("turn-checkpoints.db"))
+        .env(
+            "MARGUERITE_TURN_CHECKPOINT_DB",
+            root.join("turn-checkpoints.db"),
+        )
         .env("MARGUERITE_NETWORK_RECOVERY_BASE_MS", "200")
         .env("MARGUERITE_NETWORK_RECOVERY_MAX_DELAY_MS", "400")
         .env("MARGUERITE_NETWORK_RECOVERY_MAX_WAIT_MS", "10000")
@@ -55,7 +58,12 @@ fn spawn_gateway(root: &Path, port: u16, provider_url: &str, log_name: &str) -> 
     ChildGuard(Some(child))
 }
 
-fn spawn_gateway_default_policy(root: &Path, port: u16, provider_url: &str, log_name: &str) -> ChildGuard {
+fn spawn_gateway_default_policy(
+    root: &Path,
+    port: u16,
+    provider_url: &str,
+    log_name: &str,
+) -> ChildGuard {
     let log = std::fs::File::create(root.join(log_name)).expect("create gateway log");
     let log_err = log.try_clone().expect("clone gateway log");
     let child = Command::new(std::env::current_exe().expect("current test executable"))
@@ -65,7 +73,10 @@ fn spawn_gateway_default_policy(root: &Path, port: u16, provider_url: &str, log_
         .env("MGT_PROVIDER_URL", provider_url)
         .env("MARGUERITE_CONFIG_DIR", root.join("config"))
         .env("MARGUERITE_DATA_DIR", root.join("data"))
-        .env("MARGUERITE_TURN_CHECKPOINT_DB", root.join("turn-checkpoints.db"))
+        .env(
+            "MARGUERITE_TURN_CHECKPOINT_DB",
+            root.join("turn-checkpoints.db"),
+        )
         .env("MARGUERITE_PYENGINE_SRC", root.join("no-python-sidecar"))
         .stdout(Stdio::from(log))
         .stderr(Stdio::from(log_err))
@@ -93,7 +104,11 @@ async fn wait_health(port: u16) {
 
 async fn recv_json(ws: &mut Ws) -> Value {
     loop {
-        let frame = ws.next().await.expect("websocket closed").expect("websocket error");
+        let frame = ws
+            .next()
+            .await
+            .expect("websocket closed")
+            .expect("websocket error");
         match frame {
             Message::Text(text) => {
                 return serde_json::from_str(text.as_str()).expect("JSON websocket frame")
@@ -109,8 +124,7 @@ async fn recv_json(ws: &mut Ws) -> Value {
 
 async fn call(ws: &mut Ws, id: &str, method: &str, params: Value) -> Value {
     ws.send(Message::Text(
-        json!({"type":"req","id":id,"method":method,"params":params})
-            .to_string(),
+        json!({"type":"req","id":id,"method":method,"params":params}).to_string(),
     ))
     .await
     .expect("send RPC request");
@@ -129,7 +143,10 @@ async fn connect_rpc(port: u16, token: &str) -> Ws {
         .await
         .expect("connect websocket");
     let challenge = recv_json(&mut ws).await;
-    assert_eq!(challenge.get("event").and_then(Value::as_str), Some("connect.challenge"));
+    assert_eq!(
+        challenge.get("event").and_then(Value::as_str),
+        Some("connect.challenge")
+    );
     let hello = call(
         &mut ws,
         "connect-1",
@@ -137,7 +154,11 @@ async fn connect_rpc(port: u16, token: &str) -> Ws {
         json!({"minProtocol":3,"maxProtocol":3,"auth":{"token":token}}),
     )
     .await;
-    assert_eq!(hello.get("ok").and_then(Value::as_bool), Some(true), "{hello}");
+    assert_eq!(
+        hello.get("ok").and_then(Value::as_bool),
+        Some(true),
+        "{hello}"
+    );
     ws
 }
 
@@ -237,14 +258,21 @@ async fn process_restart_preserves_checkpoint_and_real_chat_retry_finishes_turn(
         }),
     )
     .await;
-    assert_eq!(sent.get("ok").and_then(Value::as_bool), Some(true), "{sent}");
+    assert_eq!(
+        sent.get("ok").and_then(Value::as_bool),
+        Some(true),
+        "{sent}"
+    );
     let waiting = wait_event(&mut first_rpc, |frame| {
         frame.get("event").and_then(Value::as_str) == Some("session.event.status")
             && frame.pointer("/payload/kind").and_then(Value::as_str) == Some("retry_scheduled")
             && frame.pointer("/payload/phase").and_then(Value::as_str) == Some("waiting_network")
     })
     .await;
-    println!("PROCESS_WAITING_NETWORK={}", waiting.pointer("/payload/waiting_at_ms").unwrap());
+    println!(
+        "PROCESS_WAITING_NETWORK={}",
+        waiting.pointer("/payload/waiting_at_ms").unwrap()
+    );
     first.stop().await; // 等价于工作台在断网等待中被强制关闭。
     let (status, messages, _) = checkpoint_row(&root.join("turn-checkpoints.db"), &session);
     assert_eq!(status, "running");
@@ -256,7 +284,10 @@ async fn process_restart_preserves_checkpoint_and_real_chat_retry_finishes_turn(
         let listener = tokio::net::TcpListener::bind(provider_addr)
             .await
             .expect("start recovered provider");
-        println!("PROCESS_PROVIDER_LISTENING={}", marguerite_core::agent::task_checkpoint::now_ms());
+        println!(
+            "PROCESS_PROVIDER_LISTENING={}",
+            marguerite_core::agent::task_checkpoint::now_ms()
+        );
         loop {
             let (mut socket, _) = listener.accept().await.expect("accept provider request");
             tokio::spawn(async move {
@@ -266,12 +297,17 @@ async fn process_restart_preserves_checkpoint_and_real_chat_retry_finishes_turn(
                 let request = String::from_utf8_lossy(&buf[..read]);
                 if request.starts_with("HEAD ") {
                     socket
-                        .write_all(b"HTTP/1.1 200 OK\r\nContent-Length: 0\r\nConnection: close\r\n\r\n")
+                        .write_all(
+                            b"HTTP/1.1 200 OK\r\nContent-Length: 0\r\nConnection: close\r\n\r\n",
+                        )
                         .await
                         .expect("HEAD response");
                     return;
                 }
-                assert!(request.starts_with("POST /v1/chat/completions "), "{request}");
+                assert!(
+                    request.starts_with("POST /v1/chat/completions "),
+                    "{request}"
+                );
                 let body = concat!(
                     "data: {\"choices\":[{\"delta\":{\"content\":\"process-resume-success\"},\"finish_reason\":null}]}\n\n",
                     "data: {\"choices\":[{\"delta\":{},\"finish_reason\":\"stop\"}]}\n\n",
@@ -282,7 +318,10 @@ async fn process_restart_preserves_checkpoint_and_real_chat_retry_finishes_turn(
                     body.len(),
                     body
                 );
-                socket.write_all(response.as_bytes()).await.expect("SSE response");
+                socket
+                    .write_all(response.as_bytes())
+                    .await
+                    .expect("SSE response");
             });
         }
     });
@@ -290,16 +329,29 @@ async fn process_restart_preserves_checkpoint_and_real_chat_retry_finishes_turn(
     let second = spawn_gateway(&root, gateway_port, &provider_url, "gateway-second.log");
     wait_health(gateway_port).await;
     let mut second_rpc = connect_rpc(gateway_port, &token).await;
-    let listed = call(&mut second_rpc, "checkpoint-list-1", "tasks.checkpoint.list", json!({})).await;
-    let checkpoints = listed.pointer("/payload/turn_checkpoints")
+    let listed = call(
+        &mut second_rpc,
+        "checkpoint-list-1",
+        "tasks.checkpoint.list",
+        json!({}),
+    )
+    .await;
+    let checkpoints = listed
+        .pointer("/payload/turn_checkpoints")
         .and_then(Value::as_array)
         .expect("turn_checkpoints must be exposed after restart");
     let pending = checkpoints
         .iter()
         .find(|cp| cp.get("session").and_then(Value::as_str) == Some(session.as_str()))
         .expect("restarted session must expose a resumable checkpoint");
-    assert_eq!(pending.get("status").and_then(Value::as_str), Some("running"));
-    assert_eq!(pending.get("context_preserved").and_then(Value::as_bool), Some(true));
+    assert_eq!(
+        pending.get("status").and_then(Value::as_str),
+        Some("running")
+    );
+    assert_eq!(
+        pending.get("context_preserved").and_then(Value::as_bool),
+        Some(true)
+    );
     println!("PROCESS_RESTART_BUTTON_MODEL={pending}");
     if std::env::var("MGT_PROCESS_UI_PAUSE").ok().as_deref() == Some("1") {
         println!("PROCESS_UI_GATEWAY_PORT={gateway_port} PROCESS_UI_SESSION={session}");
@@ -315,21 +367,27 @@ async fn process_restart_preserves_checkpoint_and_real_chat_retry_finishes_turn(
         json!({"sessionKey":session}),
     )
     .await;
-    assert_eq!(retried.get("ok").and_then(Value::as_bool), Some(true), "{retried}");
+    assert_eq!(
+        retried.get("ok").and_then(Value::as_bool),
+        Some(true),
+        "{retried}"
+    );
     let retry_started_at = marguerite_core::agent::task_checkpoint::now_ms();
     let done = wait_event(&mut second_rpc, |frame| {
         if frame.get("event").and_then(Value::as_str) != Some("session.event.done") {
             return false;
         }
         ["text_snapshot", "text", "summary"].iter().any(|key| {
-            frame.pointer(&format!("/payload/{key}"))
+            frame
+                .pointer(&format!("/payload/{key}"))
                 .and_then(Value::as_str)
                 .is_some_and(|text| text.contains("process-resume-success"))
         })
     })
     .await;
     println!("PROCESS_RETRY_STARTED_AT={retry_started_at} PROCESS_DONE={done}");
-    let (completed, final_messages, _) = checkpoint_row(&root.join("turn-checkpoints.db"), &session);
+    let (completed, final_messages, _) =
+        checkpoint_row(&root.join("turn-checkpoints.db"), &session);
     assert_eq!(completed, "completed");
     assert!(final_messages.contains("process-resume-context"));
     assert!(final_messages.contains("process-resume-success"));
@@ -364,7 +422,10 @@ async fn default_budget_exhaustion_exposes_error_and_manual_retry() {
     let provider_addr = provider_reservation.local_addr().unwrap();
     drop(provider_reservation);
     let provider_url = format!("http://{provider_addr}");
-    let session = format!("agent:main:webchat:budget-exhaustion-{}", std::process::id());
+    let session = format!(
+        "agent:main:webchat:budget-exhaustion-{}",
+        std::process::id()
+    );
     let posts = Arc::new(AtomicUsize::new(0));
     let posts_server = posts.clone();
     let recovered = Arc::new(AtomicBool::new(false));
@@ -424,7 +485,11 @@ async fn default_budget_exhaustion_exposes_error_and_manual_retry() {
                             body.len(),
                             body
                         );
-                        reader.get_mut().write_all(response.as_bytes()).await.expect("SSE response");
+                        reader
+                            .get_mut()
+                            .write_all(response.as_bytes())
+                            .await
+                            .expect("SSE response");
                     } else {
                         println!("BUDGET_ALWAYS_500_POST={attempt}");
                         let body = r#"{"error":{"message":"upstream exploded"}}"#;
@@ -433,19 +498,19 @@ async fn default_budget_exhaustion_exposes_error_and_manual_retry() {
                             body.len(),
                             body
                         );
-                        reader.get_mut().write_all(response.as_bytes()).await.expect("500 response");
+                        reader
+                            .get_mut()
+                            .write_all(response.as_bytes())
+                            .await
+                            .expect("500 response");
                     }
                 }
             });
         }
     });
 
-    let gateway = spawn_gateway_default_policy(
-        &root,
-        gateway_port,
-        &provider_url,
-        "gateway-exhaustion.log",
-    );
+    let gateway =
+        spawn_gateway_default_policy(&root, gateway_port, &provider_url, "gateway-exhaustion.log");
     wait_health(gateway_port).await;
     let token = std::fs::read_to_string(root.join("data/gateway-token"))
         .expect("read isolated gateway token")
@@ -470,7 +535,11 @@ async fn default_budget_exhaustion_exposes_error_and_manual_retry() {
         }),
     )
     .await;
-    assert_eq!(sent.get("ok").and_then(Value::as_bool), Some(true), "{sent}");
+    assert_eq!(
+        sent.get("ok").and_then(Value::as_bool),
+        Some(true),
+        "{sent}"
+    );
 
     let started = std::time::Instant::now();
     let (waiting_attempts, final_error) = tokio::time::timeout(Duration::from_secs(150), async {
@@ -478,16 +547,26 @@ async fn default_budget_exhaustion_exposes_error_and_manual_retry() {
         loop {
             let frame = recv_json(&mut rpc).await;
             if frame.get("event").and_then(Value::as_str) == Some("session.event.status")
-                && frame.pointer("/payload/phase").and_then(Value::as_str) == Some("waiting_network")
+                && frame.pointer("/payload/phase").and_then(Value::as_str)
+                    == Some("waiting_network")
             {
                 waiting.push((
-                    frame.pointer("/payload/attempt").and_then(Value::as_u64).unwrap_or(0),
-                    frame.pointer("/payload/code").and_then(Value::as_str).unwrap_or("").to_string(),
+                    frame
+                        .pointer("/payload/attempt")
+                        .and_then(Value::as_u64)
+                        .unwrap_or(0),
+                    frame
+                        .pointer("/payload/code")
+                        .and_then(Value::as_str)
+                        .unwrap_or("")
+                        .to_string(),
                 ));
                 if waiting.len() == 1
                     && std::env::var("MGT_EXHAUSTION_UI_PAUSE").ok().as_deref() == Some("1")
                 {
-                    println!("EXHAUSTION_UI_GATEWAY_PORT={gateway_port} EXHAUSTION_UI_SESSION={session}");
+                    println!(
+                        "EXHAUSTION_UI_GATEWAY_PORT={gateway_port} EXHAUSTION_UI_SESSION={session}"
+                    );
                 }
             }
             if frame.get("event").and_then(Value::as_str) == Some("session.event.error") {
@@ -502,25 +581,57 @@ async fn default_budget_exhaustion_exposes_error_and_manual_retry() {
     .expect("default budget must terminate with Error, never spin forever");
     println!("BUDGET_WAITING_CODES={waiting_attempts:?}");
     assert_eq!(
-        waiting_attempts.iter().map(|(attempt, _)| *attempt).collect::<Vec<_>>(),
+        waiting_attempts
+            .iter()
+            .map(|(attempt, _)| *attempt)
+            .collect::<Vec<_>>(),
         vec![1, 2, 3, 4, 5, 6, 7, 8]
     );
-    assert_eq!(final_error.pointer("/payload/attempt").and_then(Value::as_u64), Some(1));
-    assert_eq!(final_error.pointer("/payload/code").and_then(Value::as_str), Some("SERVER"));
-    assert_eq!(posts.load(Ordering::SeqCst), 9, "首轮 + 8 次续跑 = 9 次 POST");
+    assert_eq!(
+        final_error
+            .pointer("/payload/attempt")
+            .and_then(Value::as_u64),
+        Some(1)
+    );
+    assert_eq!(
+        final_error.pointer("/payload/code").and_then(Value::as_str),
+        Some("SERVER")
+    );
+    assert_eq!(
+        posts.load(Ordering::SeqCst),
+        9,
+        "首轮 + 8 次续跑 = 9 次 POST"
+    );
     println!(
         "BUDGET_FINAL_STATE=Error BUDGET_WAITING_ATTEMPTS={waiting_attempts:?} BUDGET_POSTS=9 BUDGET_ELAPSED_MS={} BUDGET_ERROR={final_error}",
         started.elapsed().as_millis()
     );
 
-    let listed = call(&mut rpc, "checkpoint-exhaustion", "tasks.checkpoint.list", json!({})).await;
-    let pending = listed.pointer("/payload/turn_checkpoints")
+    let listed = call(
+        &mut rpc,
+        "checkpoint-exhaustion",
+        "tasks.checkpoint.list",
+        json!({}),
+    )
+    .await;
+    let pending = listed
+        .pointer("/payload/turn_checkpoints")
         .and_then(Value::as_array)
-        .and_then(|items| items.iter().find(|cp| cp.get("session").and_then(Value::as_str) == Some(session.as_str())))
+        .and_then(|items| {
+            items
+                .iter()
+                .find(|cp| cp.get("session").and_then(Value::as_str) == Some(session.as_str()))
+        })
         .cloned()
         .expect("failed turn must retain a manual-resume checkpoint");
-    assert_eq!(pending.get("status").and_then(Value::as_str), Some("running"));
-    assert_eq!(pending.get("resume_method").and_then(Value::as_str), Some("chat.retry"));
+    assert_eq!(
+        pending.get("status").and_then(Value::as_str),
+        Some("running")
+    );
+    assert_eq!(
+        pending.get("resume_method").and_then(Value::as_str),
+        Some("chat.retry")
+    );
     println!("BUDGET_MANUAL_RETRY_MODEL={pending}");
 
     // 真机截图模式：保持错误卡与「继续」按钮；非截图模式再恢复 provider 验证人工续跑。
@@ -532,16 +643,30 @@ async fn default_budget_exhaustion_exposes_error_and_manual_retry() {
     }
     recovered.store(true, Ordering::SeqCst);
 
-    let retried = call(&mut rpc, "retry-exhaustion", "chat.retry", json!({"sessionKey":session})).await;
-    assert_eq!(retried.get("ok").and_then(Value::as_bool), Some(true), "{retried}");
+    let retried = call(
+        &mut rpc,
+        "retry-exhaustion",
+        "chat.retry",
+        json!({"sessionKey":session}),
+    )
+    .await;
+    assert_eq!(
+        retried.get("ok").and_then(Value::as_bool),
+        Some(true),
+        "{retried}"
+    );
     let done = wait_event(&mut rpc, |frame| {
         frame.get("event").and_then(Value::as_str) == Some("session.event.done")
             && frame.pointer("/payload/attempt").and_then(Value::as_u64) == Some(2)
-            && frame.pointer("/payload/text_snapshot").and_then(Value::as_str) == Some("budget-retry-success")
+            && frame
+                .pointer("/payload/text_snapshot")
+                .and_then(Value::as_str)
+                == Some("budget-retry-success")
     })
     .await;
     println!("BUDGET_MANUAL_RETRY_DONE={done}");
-    let (completed, final_messages, _) = checkpoint_row(&root.join("turn-checkpoints.db"), &session);
+    let (completed, final_messages, _) =
+        checkpoint_row(&root.join("turn-checkpoints.db"), &session);
     assert_eq!(completed, "completed");
     assert!(final_messages.contains("budget-exhaustion-context"));
     assert!(final_messages.contains("budget-retry-success"));

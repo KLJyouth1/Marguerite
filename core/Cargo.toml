@@ -87,6 +87,20 @@ axum = { version = "0.8", features = ["ws"] }
 # sentence-transformers 模型。首次使用需要下载模型权重（约 80MB），离线不可用；
 # 未启用该 feature 时引擎走零依赖的特征哈希。
 fastembed = { version = "3", optional = true }
+# ── 记忆域检索栈（工单 #27a · 设计册 docs/design/2026-12-03-memory-liveness-architecture.md ④）──
+# 中文分词：jieba-rs（**MIT**，纯 Rust，内嵌默认词典，tfidf 关键词）。
+# 为什么必须引入：FTS5 的 unicode61 把「连续字母/数字字符」合成一个 token
+# （SQLite 官方文档 §4.3.1），汉字属 Lo 类 → 无空格的整句中文变成**一个巨型 token**，
+# `MATCH '记忆'` 永远命中不了。中文词法检索在结构上不可用，不是性能问题。
+# 为什么不选 wangfenjin/simple：C++ 扩展要分发 DLL，违背「单引擎 + 零额外 native 依赖」
+# （它仍是拼音搜索需求的未来备选，见调研B §4.2 路线 C）。
+jieba-rs = { version = "0.7", features = ["tfidf"] }
+# 向量路：sqlite-vec（**MIT/Apache-2.0**，许可兼容）。crate 内嵌单文件 C 源、
+# build.rs 经 cc 静态链接（`SQLITE_CORE`），再用 `sqlite3_auto_extension` 注册进
+# bundled SQLite —— Tauri/Windows 产物**零 DLL 分发**，与打包链路一致。
+# 锁 0.1.9：pre-v1 API 可能变（调研B §6.5 风险登记）。vec0 只有 brute-force 无 ANN，
+# 万~十万条 × 512 维够用（调研B §2.3，LanceDB 官方亦称十万行以下无需索引）。
+sqlite-vec = "0.1.9"
 deepseek-recipe = "0.2.0"
 deepseek-recipe-encoding = "0.2.0"
 ab_glyph = "0.2.32"

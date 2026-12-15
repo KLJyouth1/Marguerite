@@ -44,9 +44,8 @@ impl RecoveryManager {
             .join("recovery-index.json");
         let index = if index_path.exists() {
             let raw = std::fs::read(&index_path)?;
-            serde_json::from_slice(&raw).with_context(|| {
-                format!("解析检查点索引失败（{}）", index_path.display())
-            })?
+            serde_json::from_slice(&raw)
+                .with_context(|| format!("解析检查点索引失败（{}）", index_path.display()))?
         } else {
             CheckpointIndex::default()
         };

@@ -1,0 +1,95 @@
+{
+  "record_type": "episode",
+  "schema_version": "harnessmm-real-task-episode/v1",
+  "run_id": "adapter-fake-20261204T040916Z",
+  "episode_id": "adapter-fake-20261204T040916Z-BASELINE-REPORT-006",
+  "task_id": "BASELINE-REPORT-006",
+  "demo": false,
+  "status": "completed",
+  "started_at": "2026-12-04T04:09:27.924968Z",
+  "terminal_at": "2026-12-04T04:09:31.940742Z",
+  "duration_ms": 4015.78,
+  "judgment": {
+    "status": "passed",
+    "method": "baseline_schema_and_denominator_reconciliation",
+    "reason": "PROVIDER_MODE=fake\nREQUESTS=3\nMODEL_OUTPUT_CONSUMED=True\nTTFT_MS=[0.389, 1.316, 0.304]\nTOKEN_USAGE_TOTAL=426（fake 数值，不进基线）\nJUDGMENT=模型输出被工具链消费，产物与校验均通过。"
+  },
+  "tool_calls": [
+    {
+      "key": "write_report",
+      "tool": "write_file",
+      "expected": {
+        "path": "baseline-report.md"
+      },
+      "actual": {
+        "path": "baseline-report.md",
+        "content": "# 基线报告（fake provider 生成）\n\nsource_run_id=model-free-20261107-v12\n\n- eligible 完成率：7/7\n- 全集完成率：7/13\n- 工具调用准确率：21/21\n- 执行成功率：18/21\n- Bad Case：tool_wrong=0，context_insufficient=1\n\n本报告来自真实结果文件，不包含 fake provider 的 TTFT 或 Token 数值。\n"
+      },
+      "match": "correct",
+      "execution_status": "succeeded",
+      "duration_ms": 41,
+      "output_excerpt": "wrote 332 bytes to baseline-report.md",
+      "exit_code": null
+    },
+    {
+      "key": "verify",
+      "tool": "shell_exec",
+      "expected": {
+        "command": "python verify_baseline.py",
+        "expected_exit_code": 0
+      },
+      "actual": {
+        "command": "python verify_baseline.py",
+        "timeout_sec": 90
+      },
+      "match": "correct",
+      "execution_status": "succeeded",
+      "duration_ms": 115,
+      "output_excerpt": "[exit 0] [shell default] [cwd D:\\Downloads\\Marguerite\\docs\\design\\harnessmm\\04-bench\\real-results\\adapter-fake-20261204T040916Z\\episodes\\BASELINE-REPORT-006\\workspace] \n--- stdout ---\nBASELINE_REPORT_VERIFY_OK\r\n\n--- stderr ---",
+      "exit_code": 0
+    }
+  ],
+  "missing_required_calls": [],
+  "unjudged_calls": 0,
+  "model": {
+    "call_count": 3,
+    "usage_complete": true,
+    "ttft_ms": [
+      0.389,
+      1.316,
+      0.304
+    ]
+  },
+  "token": {
+    "prompt": 360,
+    "completion": 66,
+    "total": 426,
+    "usage_complete": true
+  },
+  "output_excerpt": "PROVIDER_MODE=fake\nREQUESTS=3\nMODEL_OUTPUT_CONSUMED=True\nTTFT_MS=[0.389, 1.316, 0.304]\nTOKEN_USAGE_TOTAL=426（fake 数值，不进基线）\nJUDGMENT=模型输出被工具链消费，产物与校验均通过。",
+  "artifacts": [
+    {
+      "path": "adapter-evidence.json",
+      "sha256": "e4d2ea4adaeebeebb6b60285ae610dbb126b465ec9caa5db33515eb63dc55795"
+    },
+    {
+      "path": "provider-requests.json",
+      "sha256": "65f681b3d7a820b2d9742916e5c1a47b114ea468d011ea5d97268aedce7a0c95"
+    },
+    {
+      "path": "workspace/baseline-report.md",
+      "sha256": "ed2b2a45f9eaabaec565f24db50e246ad7603ffcc82b2e6afe120695bceac08d"
+    }
+  ],
+  "bad_case": {
+    "is_bad_case": false,
+    "category": null,
+    "reason": ""
+  },
+  "measurement": {
+    "provider_kind": "loopback_fake",
+    "values_synthetic": true,
+    "metrics_eligible_for_baseline": false,
+    "note": "fake provider 仅验证适配器；TTFT/Token 不进入真实模型基线。"
+  }
+}

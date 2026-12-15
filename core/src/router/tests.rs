@@ -51,11 +51,15 @@ fn effort_override_aligns_mode_and_carries_exact_effort() {
     assert_eq!(d.thinking_mode, ThinkingMode::T0);
     assert_eq!(d.thinking_effort(), ThinkingEffort::Off);
 
-    let d = base.clone().with_effort_override(Some(ThinkingEffort::Normal));
+    let d = base
+        .clone()
+        .with_effort_override(Some(ThinkingEffort::Normal));
     assert_eq!(d.thinking_mode, ThinkingMode::T0);
     assert_eq!(d.thinking_effort(), ThinkingEffort::Normal);
 
-    let d = base.clone().with_effort_override(Some(ThinkingEffort::Deep));
+    let d = base
+        .clone()
+        .with_effort_override(Some(ThinkingEffort::Deep));
     assert_eq!(d.thinking_mode, ThinkingMode::T1);
     assert_eq!(d.thinking_effort(), ThinkingEffort::Deep);
 
@@ -64,8 +68,16 @@ fn effort_override_aligns_mode_and_carries_exact_effort() {
     assert_eq!(d.thinking_effort(), ThinkingEffort::Max);
 
     // 序列化：无覆盖时不带新键（旧前端 / 旧决策日志零影响）
-    let v = serde_json::to_value(decision(PersonaTier::General, ThinkingMode::T0, PromptPolicy::P0)).unwrap();
-    assert!(v.get("effort_override").is_none(), "None 覆盖不得出现在序列化输出");
+    let v = serde_json::to_value(decision(
+        PersonaTier::General,
+        ThinkingMode::T0,
+        PromptPolicy::P0,
+    ))
+    .unwrap();
+    assert!(
+        v.get("effort_override").is_none(),
+        "None 覆盖不得出现在序列化输出"
+    );
 }
 
 // T1：代码提示 → coder 档
@@ -319,7 +331,9 @@ fn t13_decision_log_rotation_caps_generations() {
         "router_decision_log.jsonl.2",
     ] {
         let p = dir.join(name);
-        let Ok(mut f) = std::fs::File::open(&p) else { continue };
+        let Ok(mut f) = std::fs::File::open(&p) else {
+            continue;
+        };
         let mut content = String::new();
         f.read_to_string(&mut content).unwrap();
         total_bytes += content.len() as u64;
@@ -362,7 +376,10 @@ fn estimate_complexity_low_for_chat_high_for_multistep() {
         estimate_complexity(&input("你好，今天天气怎么样")),
         TaskComplexity::Low
     );
-    assert_eq!(estimate_complexity(&input("随便聊聊今天的午饭吃什么")), TaskComplexity::Low);
+    assert_eq!(
+        estimate_complexity(&input("随便聊聊今天的午饭吃什么")),
+        TaskComplexity::Low
+    );
     let long = "请设计一个高可用的分布式订单系统，拆解为若干服务，然后说明每个服务的职责，\
                 并且评估一致性、可用性与性能之间的权衡，最后给出分阶段的迁移方案与回滚策略。";
     assert!(
@@ -377,8 +394,16 @@ fn p14_complex_generic_task_escalates_out_of_general_t0() {
     let msg = "请设计一个高可用的分布式订单系统，拆解为若干服务，然后说明每个服务的职责，\
                并且评估一致性与性能权衡，最后给出迁移方案。";
     let d = classify(&input(msg));
-    assert_ne!(d.tier, PersonaTier::General, "复杂任务不应留在 General: {d:?}");
-    assert_eq!(d.thinking_mode, ThinkingMode::T1, "复杂任务应开启思考: {d:?}");
+    assert_ne!(
+        d.tier,
+        PersonaTier::General,
+        "复杂任务不应留在 General: {d:?}"
+    );
+    assert_eq!(
+        d.thinking_mode,
+        ThinkingMode::T1,
+        "复杂任务应开启思考: {d:?}"
+    );
     assert_eq!(
         d.fallback_reason.as_deref(),
         Some("complexity_escalated"),
@@ -405,7 +430,8 @@ fn p14_simple_chat_still_general_t0() {
 
 #[test]
 fn runtime_unavailable_is_not_overwritten_by_complexity_escalation() {
-    let mut inp = input("请设计一个高可用的分布式订单系统，然后拆解服务并且评估性能，最后给出迁移方案。");
+    let mut inp =
+        input("请设计一个高可用的分布式订单系统，然后拆解服务并且评估性能，最后给出迁移方案。");
     inp.runtime_available = false;
     let d = classify(&inp);
     assert_eq!(d.source, DecisionSource::RuntimeUnavailable);
@@ -447,7 +473,11 @@ fn ascii_keywords_match_words_not_substrings() {
     assert!(!rule.matches("this"));
     assert!(rule.matches("Hi there"));
     let d = classify(&input("this"));
-    assert_eq!(d.source, DecisionSource::History, "this 不得因 hi 子串变成规则命中");
+    assert_eq!(
+        d.source,
+        DecisionSource::History,
+        "this 不得因 hi 子串变成规则命中"
+    );
 }
 
 // T12：catalog 不变量——非空、tier 唯一、五档全覆盖

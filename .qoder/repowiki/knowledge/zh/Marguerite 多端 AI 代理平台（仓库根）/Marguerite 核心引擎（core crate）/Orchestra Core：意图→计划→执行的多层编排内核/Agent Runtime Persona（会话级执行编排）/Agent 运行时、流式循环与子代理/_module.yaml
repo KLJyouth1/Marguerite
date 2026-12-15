@@ -1,0 +1,28 @@
+schema_version: 1
+module_path: core_engine/orchestra_core/agent_runtime_persona/runtime_lifecycle
+title: Agent 运行时、流式循环与子代理
+scope:
+    - core/src/agent/runtime.rs
+    - core/src/agent/stream_loop.rs
+    - core/src/agent/subagent.rs
+source_files: []
+depends_on: []
+related_to: []
+kk_module_id: 5c444ff4-40b8-4de1-908a-98c2519a18d7
+kk_ordinal: 1
+kk_cards:
+    architecture_design:
+        id: 756a4cc2-561b-46f0-b6dc-6853e0572013
+        title: Agent 运行时、流式循环与子代理
+    coding_conventions:
+        id: 0f527ccb-a3e9-421a-87ef-d6fafc5f8f0e
+        title: Agent 运行时、流式循环与子代理
+    overview:
+        id: 8c256bc5-7841-4664-8290-cba246a758c3
+        title: Agent 运行时、流式循环与子代理
+    tech_stack:
+        id: bffcde22-3bff-41b1-9310-a850daf4c707
+        title: Agent 运行时、流式循环与子代理
+    unique_setup_and_commands:
+        id: c43c8e38-cfe3-4017-b0f8-afe453d9c332
+        title: Agent 运行时、流式循环与子代理

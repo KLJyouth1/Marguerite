@@ -1,0 +1,28 @@
+schema_version: 1
+module_path: backend_server/app_official_mcp
+title: 官方 MCP 开发者接入服务
+scope:
+    - server/app/official_mcp/
+source_files: []
+depends_on: []
+related_to:
+    - path: core_engine/gateway_rpc/gateway_market_integration
+      reason: 插件市场 RPC 调用远端官方 MCP 开发者门户申请/校验 API Key、Claim Token 完成插件源登记
+kk_module_id: dbb4cd95-32b2-4389-a7f0-2fbeaaf3131d
+kk_ordinal: 9
+kk_cards:
+    architecture_design:
+        id: 64914f89-65af-49ba-a772-bfe78d96fa53
+        title: 官方 MCP 开发者接入服务
+    coding_conventions:
+        id: 29973d70-0d67-429c-b788-e500365e5e60
+        title: 官方 MCP 开发者接入服务
+    overview:
+        id: bcd7dfaa-18b2-42af-b498-e6fe31060e08
+        title: 官方 MCP 开发者接入服务
+    tech_stack:
+        id: 13a0c764-2131-4b5c-bcec-a32af199fec5
+        title: 官方 MCP 开发者接入服务
+    unique_setup_and_commands:
+        id: bc2942f0-c4e8-4fd3-ae73-0f62ccb5ba58
+        title: 官方 MCP 开发者接入服务

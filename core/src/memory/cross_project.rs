@@ -248,7 +248,9 @@ pub(crate) fn redact(text: &str) -> String {
     let mut cursor = 0;
     while let Some(rel) = out[cursor..].find("-----BEGIN") {
         let start = cursor + rel;
-        let Some(end_rel) = out[start..].find("-----END") else { break };
+        let Some(end_rel) = out[start..].find("-----END") else {
+            break;
+        };
         let end = start + end_rel + "-----END".len();
         let rest = &out[end..];
         let dash_end = rest.find("-----").map(|i| end + i + 5).unwrap_or(out.len());
@@ -347,7 +349,10 @@ fn writeback_candidates(q_vec: &[f64]) -> Vec<(u64, String, String, u64, f64)> {
 /// params: `{ query: string, limit?: number }`
 pub fn cross_project_search(params: &Value) -> Value {
     let query = params.get("query").and_then(Value::as_str).unwrap_or("");
-    let limit = params.get("limit").and_then(Value::as_u64).unwrap_or(DEFAULT_CROSS_LIMIT) as usize;
+    let limit = params
+        .get("limit")
+        .and_then(Value::as_u64)
+        .unwrap_or(DEFAULT_CROSS_LIMIT) as usize;
     if query.trim().is_empty() {
         return json!({ "items": [], "root": memory_root().to_string_lossy() });
     }
@@ -725,7 +730,6 @@ pub fn snippets_to_stable_prefix(snips: &[(String, String)]) -> Option<Message> 
         .collect();
     as_stable_prefix(&observations)
 }
-
 
 // MAGIC-NUMBERS: 以下常量替代原先散落在调用点的裸数字。
 /// 跨项目检索的默认条数与下界。

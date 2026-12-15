@@ -94,7 +94,6 @@ impl crate::vision::VisionProviderResolver for VisionNameResolver {
     }
 }
 
-
 // MAGIC-NUMBERS: 以下常量替代原先散落在调用点的裸数字。
 /// 视觉通道的默认超时（秒）。
 use crate::timeouts::VISION_TIMEOUT_SECS;

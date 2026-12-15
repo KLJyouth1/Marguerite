@@ -245,7 +245,7 @@ function onToggleToday(taskId: string): void {
   display: flex;
   flex-direction: column;
   gap: 20px;
-  padding: 16px;
+  padding: var(--sp-4);
   background: var(--mode-surface);
   color: var(--mode-ink);
   border: 1px solid var(--mode-border);
@@ -253,14 +253,14 @@ function onToggleToday(taskId: string): void {
   font-family: var(--font-body);
 }
 .task-bar__title {
-  margin: 0 0 10px;
+  margin: 0 0 var(--sp-3);
   font-size: 14px;
 }
 .task-bar__count {
   color: var(--mode-muted);
   font-weight: 400;
   font-size: 12px;
-  margin-left: 4px;
+  margin-left: var(--sp-1);
 }
 .task-bar__list {
   list-style: none;
@@ -268,16 +268,16 @@ function onToggleToday(taskId: string): void {
   padding: 0;
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: var(--sp-2);
 }
 .task-bar__item {
   display: flex;
   flex-wrap: wrap;
-  gap: 4px 10px;
+  gap: var(--sp-1) var(--sp-3);
   align-items: baseline;
   border: 1px solid var(--mode-border);
   border-radius: var(--radius-sm);
-  padding: 10px 12px;
+  padding: var(--sp-3) var(--sp-3);
   background: var(--mode-bg);
   font-size: 13px;
 }
@@ -306,7 +306,7 @@ function onToggleToday(taskId: string): void {
   border-radius: 999px;
   background: var(--mode-surface-raised);
   color: var(--mode-ink);
-  padding: 4px 12px;
+  padding: var(--sp-1) var(--sp-3);
   font: inherit;
   font-size: 12px;
 }
@@ -319,12 +319,12 @@ function onToggleToday(taskId: string): void {
   padding: 2px 8px;
 }
 .task-bar__heartbeat-line {
-  margin: 0 0 6px;
+  margin: 0 0 var(--sp-2);
   font-size: 13px;
   color: var(--mode-muted);
 }
 .task-bar__heartbeat-now {
-  margin-right: 8px;
+  margin-right: var(--sp-2);
 }
 .task-bar__empty {
   color: var(--mode-muted);

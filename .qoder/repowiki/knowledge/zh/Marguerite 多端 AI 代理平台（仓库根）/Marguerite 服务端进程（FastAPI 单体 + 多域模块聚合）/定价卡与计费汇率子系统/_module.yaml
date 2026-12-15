@@ -1,0 +1,28 @@
+schema_version: 1
+module_path: backend_server/app_pricing
+title: 定价卡与计费汇率子系统
+scope:
+    - server/app/pricing/
+source_files: []
+depends_on: []
+related_to:
+    - path: backend_server/app_commerce
+      reason: 定价卡与汇率配置作为商品售卖层的定价基准，供商店层对外查询价格与生成订单金额
+kk_module_id: a38c0ddc-824c-4353-9f4b-6b515b3afa2e
+kk_ordinal: 10
+kk_cards:
+    architecture_design:
+        id: 5df77bae-3023-4c93-a68d-333c806ea1f5
+        title: 定价卡与计费汇率子系统
+    coding_conventions:
+        id: acb37feb-9017-4236-a970-c17a56cb9db0
+        title: 定价卡与计费汇率子系统
+    overview:
+        id: 4b341d98-3220-4ba4-a058-4e6ddb0fe9bc
+        title: 定价卡与计费汇率子系统
+    tech_stack:
+        id: 7c9254c0-4c5c-4ae9-9af5-fc69042cd752
+        title: 定价卡与计费汇率子系统
+    unique_setup_and_commands:
+        id: 3cb2d9df-7271-43f6-92fc-0a2cbbe3e28e
+        title: 定价卡与计费汇率子系统

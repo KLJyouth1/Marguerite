@@ -515,7 +515,7 @@ onBeforeUnmount(() => {
   flex: 1;
   min-width: 0;
   padding: var(--sp-1) var(--sp-2);
-  border: 1px solid var(--border);
+  border: 1px solid var(--border-strong);
   border-radius: var(--radius-sm);
   background: var(--bg);
   color: var(--text);

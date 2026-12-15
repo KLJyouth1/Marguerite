@@ -1,6 +1,6 @@
 {
-  "generatedAt": "2026-12-02T08:34:22.020Z",
-  "source": "http://127.0.0.1:63306/index.html",
+  "generatedAt": "2026-12-15T05:34:03.047Z",
+  "source": "http://127.0.0.1:53539/index.html",
   "loading": "same-origin HTTP (Playwright Chromium); no file:// page",
   "cpuThrottle": 4,
   "viewports": [
@@ -10,20 +10,24 @@
         390,
         844
       ],
-      "lcpMs": 1244,
+      "lcpMs": 860,
       "cls": 0,
-      "firstFrameMs": 224,
-      "interactiveMs": 1245,
+      "firstFrameMs": 860,
+      "interactiveMs": 871,
       "overflowX": false,
       "scrollWidth": 390,
       "bodyOverflowY": "auto",
       "bodyFontSize": 16,
       "splashPresent": false,
       "occluded": [],
-      "consoleErrors": [],
-      "httpErrors": [],
+      "consoleErrors": [
+        "Failed to load resource: the server responded with a status of 404 (Not Found)"
+      ],
+      "httpErrors": [
+        "404 http://127.0.0.1:53539/api/health"
+      ],
       "environmentalErrors": [],
-      "pass": true
+      "pass": false
     },
     {
       "name": "768",
@@ -31,20 +35,24 @@
         768,
         1024
       ],
-      "lcpMs": 1720,
+      "lcpMs": 452,
       "cls": 0,
-      "firstFrameMs": 112,
-      "interactiveMs": 87,
+      "firstFrameMs": 452,
+      "interactiveMs": 379,
       "overflowX": false,
       "scrollWidth": 768,
       "bodyOverflowY": "auto",
       "bodyFontSize": 16,
       "splashPresent": false,
       "occluded": [],
-      "consoleErrors": [],
-      "httpErrors": [],
+      "consoleErrors": [
+        "Failed to load resource: the server responded with a status of 404 (Not Found)"
+      ],
+      "httpErrors": [
+        "404 http://127.0.0.1:53539/api/health"
+      ],
       "environmentalErrors": [],
-      "pass": true
+      "pass": false
     },
     {
       "name": "1024x550",
@@ -52,20 +60,24 @@
         1024,
         550
       ],
-      "lcpMs": 216,
+      "lcpMs": 624,
       "cls": 0,
-      "firstFrameMs": 216,
-      "interactiveMs": 1548,
+      "firstFrameMs": 624,
+      "interactiveMs": 416,
       "overflowX": false,
       "scrollWidth": 1024,
       "bodyOverflowY": "auto",
       "bodyFontSize": 16,
       "splashPresent": false,
       "occluded": [],
-      "consoleErrors": [],
-      "httpErrors": [],
+      "consoleErrors": [
+        "Failed to load resource: the server responded with a status of 404 (Not Found)"
+      ],
+      "httpErrors": [
+        "404 http://127.0.0.1:53539/api/health"
+      ],
       "environmentalErrors": [],
-      "pass": true
+      "pass": false
     },
     {
       "name": "1440",
@@ -73,20 +85,24 @@
         1440,
         1000
       ],
-      "lcpMs": 304,
+      "lcpMs": 996,
       "cls": 0,
-      "firstFrameMs": 304,
-      "interactiveMs": 224,
+      "firstFrameMs": 792,
+      "interactiveMs": 773,
       "overflowX": false,
       "scrollWidth": 1440,
       "bodyOverflowY": "auto",
       "bodyFontSize": 16,
       "splashPresent": false,
       "occluded": [],
-      "consoleErrors": [],
-      "httpErrors": [],
+      "consoleErrors": [
+        "Failed to load resource: the server responded with a status of 404 (Not Found)"
+      ],
+      "httpErrors": [
+        "404 http://127.0.0.1:53539/api/health"
+      ],
       "environmentalErrors": [],
-      "pass": true
+      "pass": false
     },
     {
       "name": "1920",
@@ -94,25 +110,29 @@
         1920,
         1080
       ],
-      "lcpMs": 1356,
+      "lcpMs": 588,
       "cls": 0,
-      "firstFrameMs": 584,
-      "interactiveMs": 477,
+      "firstFrameMs": 588,
+      "interactiveMs": 532,
       "overflowX": false,
       "scrollWidth": 1920,
       "bodyOverflowY": "auto",
       "bodyFontSize": 16,
       "splashPresent": false,
       "occluded": [],
-      "consoleErrors": [],
-      "httpErrors": [],
+      "consoleErrors": [
+        "Failed to load resource: the server responded with a status of 404 (Not Found)"
+      ],
+      "httpErrors": [
+        "404 http://127.0.0.1:53539/api/health"
+      ],
       "environmentalErrors": [],
-      "pass": true
+      "pass": false
     }
   ],
   "mobileHero": {
     "emulation": "390x844 / isMobile / hasTouch / 4x CPU",
-    "probeElapsedMs": 5365,
+    "probeElapsedMs": 3842,
     "dismissedBy": "touch",
     "splashAfterTap": false,
     "bodyLockedAfterTap": false,
@@ -131,107 +151,97 @@
     ],
     "requests": [
       {
-        "url": "http://127.0.0.1:63306/index.html",
+        "url": "http://127.0.0.1:53539/index.html",
         "resourceType": "document",
         "phase": "initial"
       },
       {
-        "url": "http://127.0.0.1:63306/styles.css",
+        "url": "http://127.0.0.1:53539/styles.css",
         "resourceType": "stylesheet",
         "phase": "initial"
       },
       {
-        "url": "http://127.0.0.1:63306/assets/nav/nav.css",
+        "url": "http://127.0.0.1:53539/motion2.css",
         "resourceType": "stylesheet",
         "phase": "initial"
       },
       {
-        "url": "http://127.0.0.1:63306/assets/video/splash-poster.jpg",
+        "url": "http://127.0.0.1:53539/assets/nav/nav.css",
+        "resourceType": "stylesheet",
+        "phase": "initial"
+      },
+      {
+        "url": "http://127.0.0.1:53539/assets/video/splash-poster.jpg",
         "resourceType": "image",
         "phase": "initial"
       },
       {
-        "url": "http://127.0.0.1:63306/assets/brand/svg/marguerite-logo-horizontal-dark.svg",
+        "url": "http://127.0.0.1:53539/assets/brand/svg/marguerite-logo-horizontal-dark.svg",
         "resourceType": "image",
         "phase": "initial"
       },
       {
-        "url": "http://127.0.0.1:63306/assets/video/hero-poster.jpg",
+        "url": "http://127.0.0.1:53539/assets/video/hero-poster.jpg",
         "resourceType": "image",
         "phase": "initial"
       },
       {
-        "url": "http://127.0.0.1:63306/assets/cases/pelican-04-give-back.webp",
+        "url": "http://127.0.0.1:53539/assets/cases/pelican-04-give-back.webp",
         "resourceType": "image",
         "phase": "initial"
       },
       {
-        "url": "http://127.0.0.1:63306/pricing.js",
+        "url": "http://127.0.0.1:53539/pricing.js",
         "resourceType": "script",
         "phase": "initial"
       },
       {
-        "url": "http://127.0.0.1:63306/motion.js",
+        "url": "http://127.0.0.1:53539/motion.js",
         "resourceType": "script",
         "phase": "initial"
       },
       {
-        "url": "http://127.0.0.1:63306/main.js",
+        "url": "http://127.0.0.1:53539/motion2.js",
         "resourceType": "script",
         "phase": "initial"
       },
       {
-        "url": "http://127.0.0.1:63306/assets/brand/quantum/quantum-mark.js",
+        "url": "http://127.0.0.1:53539/main.js",
         "resourceType": "script",
         "phase": "initial"
       },
       {
-        "url": "http://127.0.0.1:63306/assets/brand-bloom.js",
+        "url": "http://127.0.0.1:53539/assets/brand/quantum/quantum-mark.js",
         "resourceType": "script",
         "phase": "initial"
       },
       {
-        "url": "http://127.0.0.1:63306/assets/nav/nav.js",
+        "url": "http://127.0.0.1:53539/assets/brand-bloom.js",
         "resourceType": "script",
         "phase": "initial"
       },
       {
-        "url": "http://127.0.0.1:63306/assets/ui/chat.webp",
-        "resourceType": "image",
+        "url": "http://127.0.0.1:53539/assets/nav/nav.js",
+        "resourceType": "script",
         "phase": "initial"
       },
       {
-        "url": "http://127.0.0.1:63306/assets/ui/settings.webp",
-        "resourceType": "image",
-        "phase": "initial"
-      },
-      {
-        "url": "http://127.0.0.1:63306/assets/ui/pet.webp",
-        "resourceType": "image",
-        "phase": "initial"
-      },
-      {
-        "url": "http://127.0.0.1:63306/assets/cases/pelican-01-ride.webp",
-        "resourceType": "image",
-        "phase": "initial"
-      },
-      {
-        "url": "http://127.0.0.1:63306/assets/video/splash.mp4",
+        "url": "http://127.0.0.1:53539/assets/video/splash.mp4",
         "resourceType": "media",
         "phase": "initial"
       },
       {
-        "url": "http://127.0.0.1:63306/assets/video/clip-promo-bg.mp4",
+        "url": "http://127.0.0.1:53539/assets/video/clip-promo-bg.mp4",
         "resourceType": "media",
         "phase": "initial"
       },
       {
-        "url": "http://127.0.0.1:63306/api/health",
+        "url": "http://127.0.0.1:53539/api/health",
         "resourceType": "fetch",
         "phase": "initial"
       },
       {
-        "url": "http://127.0.0.1:63306/assets/brand/svg/marguerite-mark-dark.svg",
+        "url": "http://127.0.0.1:53539/assets/brand/svg/marguerite-mark-dark.svg",
         "resourceType": "image",
         "phase": "initial"
       }
@@ -239,18 +249,22 @@
     "externalRequests": [],
     "externalAfterOffline": [],
     "externalSucceeded": [],
-    "requestCount": 21,
+    "requestCount": 19,
     "navigatorOnLine": false,
     "introInitiallyPresent": true,
     "introExited": true,
-    "lcpMs": 444,
+    "lcpMs": 424,
     "cls": 0,
     "overflowX": false,
     "bodyOverflowY": "auto",
-    "consoleErrors": [],
+    "consoleErrors": [
+      "Failed to load resource: the server responded with a status of 404 (Not Found)"
+    ],
     "environmentalErrors": [],
-    "httpErrors": [],
-    "pass": true
+    "httpErrors": [
+      "404 http://127.0.0.1:53539/api/health"
+    ],
+    "pass": false
   },
   "marketPages": [
     {
@@ -298,17 +312,17 @@
       ],
       "title": "生态市场 — Marguerite",
       "overflowX": false,
-      "navMarket": true,
+      "navMarket": false,
       "navAssets": true,
       "grid": true,
       "items": 1,
       "gridText": "没有符合条件的作品换个分类或清空搜索；没有真实目录时就保持空态。",
       "bridgeHeld": true,
       "consoleErrors": [
-        "Failed to load resource: the server responded with a status of 401 (Unauthorized)",
-        "Failed to load resource: the server responded with a status of 401 (Unauthorized)",
-        "Failed to load resource: the server responded with a status of 401 (Unauthorized)",
-        "Failed to load resource: the server responded with a status of 401 (Unauthorized)"
+        "Failed to load resource: the server responded with a status of 404 (Not Found)",
+        "Failed to load resource: the server responded with a status of 404 (Not Found)",
+        "Failed to load resource: the server responded with a status of 404 (Not Found)",
+        "Failed to load resource: the server responded with a status of 404 (Not Found)"
       ],
       "pass": false
     },
@@ -321,17 +335,17 @@
       ],
       "title": "生态市场 — Marguerite",
       "overflowX": false,
-      "navMarket": true,
+      "navMarket": false,
       "navAssets": true,
       "grid": true,
       "items": 1,
       "gridText": "没有符合条件的作品换个分类或清空搜索；没有真实目录时就保持空态。",
       "bridgeHeld": true,
       "consoleErrors": [
-        "Failed to load resource: the server responded with a status of 401 (Unauthorized)",
-        "Failed to load resource: the server responded with a status of 401 (Unauthorized)",
-        "Failed to load resource: the server responded with a status of 401 (Unauthorized)",
-        "Failed to load resource: the server responded with a status of 401 (Unauthorized)"
+        "Failed to load resource: the server responded with a status of 404 (Not Found)",
+        "Failed to load resource: the server responded with a status of 404 (Not Found)",
+        "Failed to load resource: the server responded with a status of 404 (Not Found)",
+        "Failed to load resource: the server responded with a status of 404 (Not Found)"
       ],
       "pass": false
     },
@@ -344,19 +358,18 @@
       ],
       "title": "资产库 — Marguerite",
       "overflowX": false,
-      "navMarket": true,
+      "navMarket": false,
       "navAssets": true,
       "status": "",
-      "empty": "资产接口失败：/api/assets 返回 HTTP 401。本页保持空态，不显示任何虚构条目。",
+      "empty": "服务信息暂不可用（站点与接口未同源部署）。 本页保持空态，不摆示例资产。",
       "emptyVisible": true,
       "catalogCards": 0,
       "detailLinks": 0,
       "assetCards": 0,
       "bridgeHeld": true,
       "consoleErrors": [
-        "Failed to load resource: the server responded with a status of 401 (Unauthorized)",
-        "Failed to load resource: the server responded with a status of 401 (Unauthorized)",
-        "Failed to load resource: the server responded with a status of 401 (Unauthorized)"
+        "Failed to load resource: the server responded with a status of 404 (Not Found)",
+        "Failed to load resource: the server responded with a status of 404 (Not Found)"
       ],
       "pass": false
     },
@@ -369,19 +382,18 @@
       ],
       "title": "资产库 — Marguerite",
       "overflowX": false,
-      "navMarket": true,
+      "navMarket": false,
       "navAssets": true,
       "status": "",
-      "empty": "资产接口失败：/api/assets 返回 HTTP 401。本页保持空态，不显示任何虚构条目。",
+      "empty": "服务信息暂不可用（站点与接口未同源部署）。 本页保持空态，不摆示例资产。",
       "emptyVisible": true,
       "catalogCards": 0,
       "detailLinks": 0,
       "assetCards": 0,
       "bridgeHeld": true,
       "consoleErrors": [
-        "Failed to load resource: the server responded with a status of 401 (Unauthorized)",
-        "Failed to load resource: the server responded with a status of 401 (Unauthorized)",
-        "Failed to load resource: the server responded with a status of 401 (Unauthorized)"
+        "Failed to load resource: the server responded with a status of 404 (Not Found)",
+        "Failed to load resource: the server responded with a status of 404 (Not Found)"
       ],
       "pass": false
     }
@@ -401,11 +413,11 @@
       "notFoundVisible": false,
       "detailVisible": false,
       "overflowX": false,
-      "navMarket": true,
+      "navMarket": false,
       "navAssets": true,
       "consoleErrors": [
-        "Failed to load resource: the server responded with a status of 401 (Unauthorized)",
-        "Failed to load resource: the server responded with a status of 401 (Unauthorized)"
+        "Failed to load resource: the server responded with a status of 404 (Not Found)",
+        "Failed to load resource: the server responded with a status of 404 (Not Found)"
       ],
       "pass": false
     },
@@ -423,11 +435,11 @@
       "notFoundVisible": false,
       "detailVisible": false,
       "overflowX": false,
-      "navMarket": true,
+      "navMarket": false,
       "navAssets": true,
       "consoleErrors": [
-        "Failed to load resource: the server responded with a status of 401 (Unauthorized)",
-        "Failed to load resource: the server responded with a status of 401 (Unauthorized)"
+        "Failed to load resource: the server responded with a status of 404 (Not Found)",
+        "Failed to load resource: the server responded with a status of 404 (Not Found)"
       ],
       "pass": false
     }
@@ -454,7 +466,7 @@
         "hasRebuy": false,
         "hasUnavailable": false,
         "consoleErrors": [
-          "Failed to load resource: the server responded with a status of 401 (Unauthorized)"
+          "Failed to load resource: the server responded with a status of 404 (Not Found)"
         ],
         "pass": false
       },
@@ -477,7 +489,7 @@
         "hasRebuy": false,
         "hasUnavailable": false,
         "consoleErrors": [
-          "Failed to load resource: the server responded with a status of 401 (Unauthorized)"
+          "Failed to load resource: the server responded with a status of 404 (Not Found)"
         ],
         "pass": false
       },
@@ -500,7 +512,7 @@
         "hasRebuy": false,
         "hasUnavailable": false,
         "consoleErrors": [
-          "Failed to load resource: the server responded with a status of 401 (Unauthorized)"
+          "Failed to load resource: the server responded with a status of 404 (Not Found)"
         ],
         "pass": false
       },
@@ -523,7 +535,7 @@
         "hasRebuy": false,
         "hasUnavailable": false,
         "consoleErrors": [
-          "Failed to load resource: the server responded with a status of 401 (Unauthorized)"
+          "Failed to load resource: the server responded with a status of 404 (Not Found)"
         ],
         "pass": false
       },
@@ -546,7 +558,7 @@
         "hasRebuy": false,
         "hasUnavailable": false,
         "consoleErrors": [
-          "Failed to load resource: the server responded with a status of 401 (Unauthorized)"
+          "Failed to load resource: the server responded with a status of 404 (Not Found)"
         ],
         "pass": false
       },
@@ -570,7 +582,7 @@
         "hasRebuy": true,
         "hasUnavailable": false,
         "consoleErrors": [
-          "Failed to load resource: the server responded with a status of 401 (Unauthorized)"
+          "Failed to load resource: the server responded with a status of 404 (Not Found)"
         ],
         "pass": false
       },
@@ -582,7 +594,7 @@
         "hasLicenseBlock": false,
         "hasTiers": 1,
         "consoleErrors": [
-          "Failed to load resource: the server responded with a status of 401 (Unauthorized)"
+          "Failed to load resource: the server responded with a status of 404 (Not Found)"
         ],
         "pass": false
       }
@@ -604,6 +616,12 @@
     "pass": true
   },
   "failures": [
+    "viewport 390: overflowX=false lcp=860 cls=0 console=1",
+    "viewport 768: overflowX=false lcp=452 cls=0 console=1",
+    "viewport 1024x550: overflowX=false lcp=624 cls=0 console=1",
+    "viewport 1440: overflowX=false lcp=996 cls=0 console=1",
+    "viewport 1920: overflowX=false lcp=588 cls=0 console=1",
+    "offline: onLine=false externalSucceeded=0 splash=true/true",
     "market pages: ecosystem-1440,ecosystem-390,assets-1440,assets-390",
     "product pages: product-1440,product-390",
     "product states: not_purchased,purchased_inactive,active,update_available,refund_pending,revoked,unavailable"

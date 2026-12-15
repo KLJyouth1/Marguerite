@@ -175,6 +175,32 @@ describe('ChatHeaderActions', () => {
     }
   })
 
+  it('drops the primary action at ≤480px so the menu keeps every entry reachable', async () => {
+    // base.css 在 ≤480px 把主按钮隐藏；组件若仍按 compact 渲染它，菜单就会按
+    // 「主按钮已承载该动作」省略对应条目，交付物入口在窄屏上整体消失。
+    vi.stubGlobal('matchMedia', (query: string) => ({
+      matches: query.includes('480'),
+      media: query,
+      onchange: null,
+      addEventListener: () => {},
+      removeEventListener: () => {},
+      addListener: () => {},
+      removeListener: () => {},
+      dispatchEvent: () => false,
+    }))
+
+    const { el } = await mountHeader(400)
+    const header = el.querySelector<HTMLElement>('[data-testid="chat-header-actions"]')!
+    expect(header.dataset.layout).toBe('compact')
+    expect(el.querySelector('[data-action]')).toBeNull()
+
+    await openMenu(el)
+    const deliverablesItem = el.querySelector<HTMLButtonElement>('[data-testid="chat-session-action-deliverables"]')
+    expect(deliverablesItem?.getAttribute('role')).toBe('menuitem')
+    const actions = renderedActions(el)
+    expect(actions.sort()).toEqual(['compact-context', 'copy-session-key', 'deliverables', 'share'].sort())
+  })
+
   it('supports menu arrow navigation and restores trigger focus on Escape', async () => {
     const { el } = await mountHeader(400)
     const menuTrigger = trigger(el)

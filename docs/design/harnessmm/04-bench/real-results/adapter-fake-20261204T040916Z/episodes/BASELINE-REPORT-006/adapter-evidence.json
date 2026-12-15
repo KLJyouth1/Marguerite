@@ -1,0 +1,50 @@
+{
+  "provider_kind": "fake",
+  "session": "live-baseline-report-006-1796357367928",
+  "provider_request_count": 3,
+  "model_output_consumed": true,
+  "tool_messages": [
+    {
+      "tool_name": "write_file",
+      "tool_input": "{\"path\": \"baseline-report.md\", \"content\": \"# 基线报告（fake provider 生成）\\n\\nsource_run_id=model-free-20261107-v12\\n\\n- eligible 完成率：7/7\\n- 全集完成率：7/13\\n- 工具调用准确率：21/21\\n- 执行成功率：18/21\\n- Bad Case：tool_wrong=0，context_insufficient=1\\n\\n本报告来自真实结果文件，不包含 fake provider 的 TTFT 或 Token 数值。\\n\"}",
+      "tool_output": "wrote 332 bytes to baseline-report.md",
+      "elapsed_ms": 41
+    },
+    {
+      "tool_name": "shell_exec",
+      "tool_input": "{\"command\": \"python verify_baseline.py\", \"timeout_sec\": 90}",
+      "tool_output": "[exit 0] [shell default] [cwd D:\\Downloads\\Marguerite\\docs\\design\\harnessmm\\04-bench\\real-results\\adapter-fake-20261204T040916Z\\episodes\\BASELINE-REPORT-006\\workspace] \n--- stdout ---\nBASELINE_REPORT_VERIFY_OK\r\n\n--- stderr ---",
+      "elapsed_ms": 115
+    }
+  ],
+  "usage_rows": [
+    {
+      "prompt_tokens": 110,
+      "completion_tokens": 21,
+      "total_tokens": 131
+    },
+    {
+      "prompt_tokens": 120,
+      "completion_tokens": 22,
+      "total_tokens": 142
+    },
+    {
+      "prompt_tokens": 130,
+      "completion_tokens": 23,
+      "total_tokens": 153
+    }
+  ],
+  "expected_fake_total_tokens": 426,
+  "actual_total_tokens": 426,
+  "ttft_ms": [
+    0.389,
+    1.316,
+    0.304
+  ],
+  "client_ttft_ms": 2880.902,
+  "final_text": "已读取真实结果并生成基线报告。",
+  "judgment_reason": "模型输出被工具链消费，产物与校验均通过。",
+  "failure_category": null,
+  "source_run_id": "model-free-20261107-v12",
+  "baseline_metrics_eligible": false
+}

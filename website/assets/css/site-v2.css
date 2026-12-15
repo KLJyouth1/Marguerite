@@ -1,0 +1,474 @@
+/* ==========================================================================
+   Marguerite · 官网 v2 设计层（标本册 / Field Index）
+   --------------------------------------------------------------------------
+   只在 <body class="site v2"> 上生效：首页与开屏不受影响。
+   规则：
+   1. 只消费既有 token（--mq-* / --bg / --surface / --text / --accent /
+      --sp-* / --fs-* / --r-* / --dur-*），不新增品牌色字面量；
+   2. 布局用 grid + 断点令牌，不写裸断点；
+   3. 动效统一走 --dur-*，并遵守 prefers-reduced-motion；
+   4. 焦点环统一 :focus-visible，不靠颜色单独表达状态。
+   ========================================================================== */
+
+body.v2 {
+  --v2-rule: var(--border-2);
+  --v2-rule-soft: var(--border);
+  --v2-panel: var(--surface);
+  --v2-panel-2: var(--surface-2);
+  --v2-ink: var(--text);
+  --v2-ink-2: var(--text-2);
+  --v2-ink-3: var(--text-3);
+  --v2-accent: var(--accent);
+  --v2-strike: var(--strike);
+  --v2-gap: var(--sp-5);
+  --v2-pad: var(--sp-6);
+}
+
+/* ---------- 页面骨架：左索引 + 右正文 ------------------------------------ */
+
+.v2-shell {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--sp-6);
+  align-items: start;
+}
+
+@media (min-width: 1280px) {
+  body.v2 .v2-shell {
+    grid-template-columns: 15rem minmax(0, 1fr);
+    gap: var(--sp-8);
+  }
+}
+
+/* ---------- 页头：编号 + 标题 + 导语 + 事实条 ---------------------------- */
+
+.v2-head {
+  position: relative;
+  padding-block: var(--sp-8) var(--sp-6);
+  border-bottom: 1px solid var(--v2-rule-soft);
+  margin-bottom: var(--sp-7);
+}
+
+.v2-head__kicker {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-3);
+  font-family: var(--font-mono);
+  font-size: var(--fs-xs);
+  letter-spacing: .18em;
+  text-transform: uppercase;
+  color: var(--v2-ink-3);
+  margin: 0 0 var(--sp-4);
+}
+
+.v2-head__kicker::before {
+  content: "";
+  inline-size: var(--sp-6);
+  block-size: 1px;
+  background: var(--v2-accent);
+}
+
+.v2-head__title {
+  margin: 0;
+  font-size: clamp(var(--fs-2xl), 4.2vw, 3.25rem);
+  line-height: 1.08;
+  letter-spacing: -.02em;
+  text-wrap: balance;
+  max-inline-size: 22ch;
+}
+
+.v2-head__take {
+  margin: var(--sp-5) 0 0;
+  max-inline-size: var(--measure);
+  font-size: var(--fs-lg);
+  line-height: 1.6;
+  color: var(--v2-ink-2);
+  text-wrap: pretty;
+}
+
+.v2-facts {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr));
+  gap: var(--sp-4);
+  margin: var(--sp-6) 0 0;
+  padding: 0;
+  list-style: none;
+  border-top: 1px solid var(--v2-rule-soft);
+  padding-top: var(--sp-5);
+}
+
+.v2-facts > li {
+  display: grid;
+  gap: var(--sp-1);
+}
+
+.v2-facts b {
+  font-family: var(--font-mono);
+  font-size: var(--fs-xl);
+  font-weight: 600;
+  letter-spacing: -.01em;
+  color: var(--v2-ink);
+}
+
+.v2-facts span {
+  font-size: var(--fs-sm);
+  color: var(--v2-ink-3);
+}
+
+/* ---------- 侧栏索引（≥1280px 才显示） ---------------------------------- */
+
+.v2-index {
+  display: none;
+}
+
+@media (min-width: 1280px) {
+  body.v2 .v2-index {
+    display: block;
+    position: sticky;
+    top: calc(var(--sp-8) + 3rem);
+    padding-top: var(--sp-2);
+  }
+}
+
+.v2-index__title {
+  font-family: var(--font-mono);
+  font-size: var(--fs-xs);
+  letter-spacing: .16em;
+  text-transform: uppercase;
+  color: var(--v2-ink-3);
+  margin: 0 0 var(--sp-3);
+}
+
+.v2-index__list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  border-left: 1px solid var(--v2-rule-soft);
+}
+
+.v2-index__list a {
+  display: flex;
+  gap: var(--sp-3);
+  padding: var(--sp-2) var(--sp-4);
+  font-size: var(--fs-sm);
+  color: var(--v2-ink-3);
+  text-decoration: none;
+  border-left: 2px solid transparent;
+  margin-left: -1px;
+  transition: color var(--dur-fast) var(--ease), border-color var(--dur-fast) var(--ease);
+}
+
+.v2-index__list a:hover,
+.v2-index__list a:focus-visible {
+  color: var(--v2-ink);
+  border-left-color: var(--v2-accent);
+}
+
+.v2-index__no {
+  font-family: var(--font-mono);
+  font-size: var(--fs-xs);
+  color: var(--v2-ink-3);
+  opacity: .8;
+}
+
+/* ---------- 章节：编号 + 标题 + 内容 ------------------------------------ */
+
+.v2-section {
+  padding-block: var(--sp-7);
+  border-top: 1px solid var(--v2-rule-soft);
+  scroll-margin-top: calc(var(--sp-8) + 3rem);
+}
+
+.v2-section:first-of-type {
+  border-top: 0;
+  padding-top: 0;
+}
+
+.v2-section__head {
+  display: grid;
+  gap: var(--sp-3);
+  margin-bottom: var(--sp-5);
+  max-inline-size: 62ch;
+}
+
+.v2-section__no {
+  font-family: var(--font-mono);
+  font-size: var(--fs-xs);
+  letter-spacing: .18em;
+  color: var(--v2-accent);
+}
+
+.v2-section__title {
+  margin: 0;
+  font-size: var(--fs-xl);
+  line-height: 1.25;
+  letter-spacing: -.01em;
+  text-wrap: balance;
+}
+
+.v2-section__take {
+  margin: 0;
+  color: var(--v2-ink-2);
+  line-height: 1.65;
+  text-wrap: pretty;
+}
+
+/* ---------- 卡片：标本签头 + 正文 + 行动区 ------------------------------ */
+
+.v2-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(17rem, 1fr));
+  gap: var(--v2-gap);
+}
+
+.v2-grid--2 {
+  grid-template-columns: repeat(auto-fit, minmax(24rem, 1fr));
+}
+
+/* 窄屏：24rem 最小轨道大于可用宽度时必须收成单列，
+   否则卡片右边界溢出被 body{overflow-x:hidden} 裁切（2026-12-09 线上实测 390px 复现）。 */
+@media (max-width: 768px) {
+  .v2-grid,
+  .v2-grid--2 {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.v2-card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-3);
+  padding: var(--v2-pad);
+  background: var(--v2-panel);
+  border: 1px solid var(--v2-rule-soft);
+  border-radius: var(--r-3);
+  transition: border-color var(--dur-fast) var(--ease), transform var(--dur-base) var(--ease);
+}
+
+.v2-card:hover {
+  border-color: var(--v2-rule);
+}
+
+.v2-card--feature {
+  background: linear-gradient(180deg, var(--v2-panel-2), var(--v2-panel));
+  border-color: var(--v2-rule);
+}
+
+.v2-card__tag {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-3);
+  font-family: var(--font-mono);
+  font-size: var(--fs-xs);
+  letter-spacing: .14em;
+  text-transform: uppercase;
+  color: var(--v2-ink-3);
+}
+
+.v2-card__title {
+  margin: 0;
+  font-size: var(--fs-lg);
+  line-height: 1.35;
+}
+
+.v2-card__body {
+  margin: 0;
+  color: var(--v2-ink-2);
+  line-height: 1.65;
+  font-size: var(--fs-base);
+}
+
+.v2-card__meta {
+  margin: 0;
+  font-family: var(--font-mono);
+  font-size: var(--fs-xs);
+  color: var(--v2-ink-3);
+}
+
+.v2-card__actions {
+  margin-top: auto;
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-3);
+  padding-top: var(--sp-3);
+}
+
+/* ---------- 徽章 / 状态 -------------------------------------------------- */
+
+.v2-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-2);
+  padding: 2px var(--sp-3);
+  border-radius: var(--r-pill);
+  border: 1px solid var(--v2-rule);
+  font-size: var(--fs-xs);
+  color: var(--v2-ink-2);
+  white-space: nowrap;
+}
+
+.v2-badge--ok {
+  border-color: color-mix(in srgb, var(--st-ok) 45%, transparent);
+  color: var(--st-ok);
+}
+
+.v2-badge--warn {
+  border-color: color-mix(in srgb, var(--st-warn) 45%, transparent);
+  color: var(--st-warn);
+}
+
+.v2-badge--no {
+  border-color: color-mix(in srgb, var(--st-no) 45%, transparent);
+  color: var(--st-no);
+}
+
+/* ---------- 提示块 ------------------------------------------------------- */
+
+.v2-callout {
+  display: grid;
+  gap: var(--sp-2);
+  padding: var(--sp-5);
+  border: 1px solid var(--v2-rule-soft);
+  border-left: 3px solid var(--v2-accent);
+  border-radius: var(--r-2);
+  background: var(--v2-panel-2);
+}
+
+.v2-callout__title {
+  margin: 0;
+  font-size: var(--fs-base);
+  font-weight: 600;
+}
+
+.v2-callout__body {
+  margin: 0;
+  color: var(--v2-ink-2);
+  line-height: 1.65;
+}
+
+.v2-callout--warn { border-left-color: var(--st-warn); }
+.v2-callout--no { border-left-color: var(--st-no); }
+.v2-callout--ok { border-left-color: var(--st-ok); }
+
+/* ---------- 数据表 ------------------------------------------------------- */
+
+.v2-table-wrap {
+  overflow-x: auto;
+  border: 1px solid var(--v2-rule-soft);
+  border-radius: var(--r-2);
+  background: var(--v2-panel);
+}
+
+.v2-table {
+  inline-size: 100%;
+  border-collapse: collapse;
+  font-size: var(--fs-sm);
+}
+
+.v2-table th,
+.v2-table td {
+  padding: var(--sp-3) var(--sp-4);
+  text-align: start;
+  border-bottom: 1px solid var(--v2-rule-soft);
+  vertical-align: top;
+}
+
+.v2-table thead th {
+  position: sticky;
+  top: 0;
+  background: var(--v2-panel-2);
+  font-family: var(--font-mono);
+  font-size: var(--fs-xs);
+  letter-spacing: .1em;
+  text-transform: uppercase;
+  color: var(--v2-ink-3);
+  font-weight: 600;
+}
+
+.v2-table tbody tr:last-child td {
+  border-bottom: 0;
+}
+
+.v2-table tbody tr:hover {
+  background: color-mix(in srgb, var(--v2-accent) 5%, transparent);
+}
+
+/* ---------- 表单 --------------------------------------------------------- */
+
+.v2-form {
+  display: grid;
+  gap: var(--sp-4);
+  max-inline-size: 34rem;
+}
+
+.v2-field {
+  display: grid;
+  gap: var(--sp-2);
+}
+
+.v2-field > label {
+  font-size: var(--fs-sm);
+  color: var(--v2-ink-2);
+}
+
+.v2-field input,
+.v2-field select,
+.v2-field textarea {
+  padding: var(--sp-3) var(--sp-4);
+  background: var(--v2-panel-2);
+  border: 1px solid var(--v2-rule);
+  border-radius: var(--r-2);
+  color: var(--v2-ink);
+  font: inherit;
+  transition: border-color var(--dur-fast) var(--ease);
+}
+
+.v2-field input:focus-visible,
+.v2-field select:focus-visible,
+.v2-field textarea:focus-visible {
+  outline: 2px solid var(--v2-accent);
+  outline-offset: 2px;
+  border-color: var(--v2-accent);
+}
+
+.v2-field__hint {
+  font-size: var(--fs-xs);
+  color: var(--v2-ink-3);
+}
+
+/* ---------- 空状态（诚实口径） ------------------------------------------ */
+
+.v2-empty {
+  display: grid;
+  gap: var(--sp-2);
+  padding: var(--sp-7) var(--sp-5);
+  text-align: center;
+  border: 1px dashed var(--v2-rule);
+  border-radius: var(--r-2);
+  color: var(--v2-ink-3);
+}
+
+.v2-empty__title {
+  margin: 0;
+  font-size: var(--fs-base);
+  color: var(--v2-ink-2);
+}
+
+/* ---------- 焦点环与减动效 ---------------------------------------------- */
+
+body.v2 :focus-visible {
+  outline: 2px solid var(--v2-accent);
+  outline-offset: 3px;
+  border-radius: var(--r-1);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  body.v2 *,
+  body.v2 *::before,
+  body.v2 *::after {
+    animation: none !important;
+    transition: none !important;
+    scroll-behavior: auto !important;
+  }
+}

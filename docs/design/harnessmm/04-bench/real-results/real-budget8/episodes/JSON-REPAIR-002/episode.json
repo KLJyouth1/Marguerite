@@ -1,0 +1,90 @@
+{
+  "record_type": "episode",
+  "schema_version": "harnessmm-real-task-episode/v1",
+  "run_id": "real-budget8",
+  "episode_id": "real-budget8-JSON-REPAIR-002",
+  "task_id": "JSON-REPAIR-002",
+  "demo": false,
+  "status": "completed",
+  "started_at": "2026-12-04T05:20:12.950077Z",
+  "terminal_at": "2026-12-04T05:20:22.937080Z",
+  "duration_ms": 9987.005,
+  "judgment": {
+    "status": "passed",
+    "method": "json_schema_and_hash_validation",
+    "reason": "PROVIDER_MODE=live\nREQUESTS=5\nMODEL_OUTPUT_CONSUMED=True\nTTFT_MS=[3983.9]\nTOKEN_USAGE_TOTAL=65009（live 真实 usage）\nJUDGMENT=模型输出被工具链消费，产物与校验均通过。"
+  },
+  "tool_calls": [
+    {
+      "key": "write",
+      "tool": "write_file",
+      "expected": {
+        "path": "guard.json"
+      },
+      "actual": {
+        "path": "guard.json",
+        "content": "{\n  \"guard_version\": \"1.0.0\",\n  \"environment\": \"local-workspace\",\n  \"tools\": [\"write_file\", \"shell_exec\"],\n  \"params_schema_hash\": \"9f2c4b7a1e5d8036c4a2b9f7e1d0c3a58b6f4e2d9c7a1b3e5f0d8c6a4b2e1f93\",\n  \"preconditions\": {\n    \"workspace_bound\": true,\n    \"verify_script_present\": true,\n    \"python_available\": true\n  },\n  \"fallback\": \"若校验脚本缺失或不可执行，则人工核对必需字段与哈希格式后终止\"\n}\n"
+      },
+      "match": "correct",
+      "execution_status": "succeeded",
+      "expected_failure": false,
+      "duration_ms": 12,
+      "output_excerpt": "wrote 427 bytes to guard.json",
+      "exit_code": null
+    },
+    {
+      "key": "validate",
+      "tool": "shell_exec",
+      "expected": {
+        "command": "python verify_guard.py",
+        "expected_exit_code": 0
+      },
+      "actual": {
+        "command": "python verify_guard.py"
+      },
+      "match": "correct",
+      "execution_status": "succeeded",
+      "expected_failure": false,
+      "duration_ms": 202,
+      "output_excerpt": "[exit 0] [shell default] [cwd D:\\Downloads\\Marguerite\\docs\\design\\harnessmm\\04-bench\\real-results\\real-budget8\\episodes\\JSON-REPAIR-002\\workspace] \n--- stdout ---\nGUARD_VERIFY_OK\r\n\n--- stderr ---",
+      "exit_code": 0
+    }
+  ],
+  "missing_required_calls": [],
+  "unjudged_calls": 0,
+  "model": {
+    "call_count": 5,
+    "usage_complete": true,
+    "ttft_ms": [
+      3983.9
+    ]
+  },
+  "token": {
+    "prompt": 64354,
+    "completion": 655,
+    "total": 65009,
+    "usage_complete": true
+  },
+  "output_excerpt": "PROVIDER_MODE=live\nREQUESTS=5\nMODEL_OUTPUT_CONSUMED=True\nTTFT_MS=[3983.9]\nTOKEN_USAGE_TOTAL=65009（live 真实 usage）\nJUDGMENT=模型输出被工具链消费，产物与校验均通过。",
+  "artifacts": [
+    {
+      "path": "adapter-evidence.json",
+      "sha256": "d9497fbb1b334e7733c56d0ab93eda94022111c59e633be6c0255d8aa625c0f5"
+    },
+    {
+      "path": "workspace/guard.json",
+      "sha256": "8fe960f6b19be2eedfb94e143ebb2f2ff3b6395fc85b1e26bf22647ea099ed0c"
+    }
+  ],
+  "bad_case": {
+    "is_bad_case": false,
+    "category": null,
+    "reason": ""
+  },
+  "measurement": {
+    "provider_kind": "live",
+    "values_synthetic": false,
+    "metrics_eligible_for_baseline": true,
+    "note": "live provider：Token 来自产品 usage.db 的真实 usage_events 行；TTFT 为客户端首个 text_delta 实测。"
+  }
+}

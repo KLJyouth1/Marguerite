@@ -4,7 +4,7 @@
 // event → state mapping in isolation: normalization of both wire shapes, status
 // transitions, artifact upserts and the terminal quality gate.
 import { describe, expect, it } from 'vitest'
-import { createTaskWorkspace, normalizeTaskSteps } from '@/composables/task/useTaskWorkspace'
+import { createTaskWorkspace, normalizeTaskSteps, canClaimTaskComplete } from '@/composables/task/useTaskWorkspace'
 
 describe('normalizeTaskSteps', () => {
   it('normalizes the pipeline shape and fills stable ids', () => {
@@ -34,6 +34,27 @@ describe('normalizeTaskSteps', () => {
   it('returns an empty list for a non-array payload (never fabricates steps)', () => {
     expect(normalizeTaskSteps(undefined)).toEqual([])
     expect(normalizeTaskSteps({})).toEqual([])
+  })
+})
+
+describe('canClaimTaskComplete · /task gate projection', () => {
+  const gate = { searchValid: true, artifactsComplete: true, missing: [], verdict: 'pass' as const }
+
+  it('requires raw/display completed plus a passing complete artifact gate', () => {
+    expect(canClaimTaskComplete({ rawStatus: 'completed', status: 'completed', gate })).toBe(true)
+    expect(canClaimTaskComplete({ rawStatus: 'completed', status: 'completed', gate: null })).toBe(false)
+    expect(canClaimTaskComplete({ rawStatus: 'completed', status: 'partial', gate })).toBe(false)
+    expect(canClaimTaskComplete({ rawStatus: 'partial', status: 'completed', gate })).toBe(false)
+    expect(canClaimTaskComplete({
+      rawStatus: 'completed',
+      status: 'completed',
+      gate: { ...gate, artifactsComplete: false },
+    })).toBe(false)
+    expect(canClaimTaskComplete({
+      rawStatus: 'completed',
+      status: 'completed',
+      gate: { ...gate, missing: ['MissingArtifact'] },
+    })).toBe(false)
   })
 })
 
@@ -83,6 +104,61 @@ describe('createTaskWorkspace', () => {
     expect(ws.gate.value?.verdict).toBe('pass')
     expect(ws.gate.value?.searchValid).toBe(true)
     expect(ws.gate.value?.artifactsComplete).toBe(true)
+    expect(ws.rawStatus.value).toBe('completed')
+    expect(ws.canClaimComplete.value).toBe(true)
+  })
+
+  it('does not label a run completed when the terminal quality gate fails', () => {
+    const ws = createTaskWorkspace()
+    ws.applyDone({
+      reason: 'completed',
+      completeness: { allowed: false, verdict: 'fail', blocked_by: ['VerificationFailed'] },
+    })
+    expect(ws.status.value).toBe('failed')
+    expect(ws.gate.value?.verdict).toBe('fail')
+  })
+
+  it('downgrades completed to partial when artifacts are missing', () => {
+    const ws = createTaskWorkspace()
+    ws.applyDone({
+      reason: 'completed',
+      completeness: { allowed: false, verdict: 'partial', blocked_by: ['MissingArtifact'] },
+    })
+    expect(ws.status.value).toBe('partial')
+    expect(ws.gate.value?.artifactsComplete).toBe(false)
+    expect(ws.gate.value?.missing).toEqual(['MissingArtifact'])
+  })
+
+  it('lets an explicit fail verdict win over a contradictory allowed=true', () => {
+    const ws = createTaskWorkspace()
+    ws.applyDone({
+      reason: 'completed',
+      completeness: { allowed: true, verdict: 'fail', blocked_by: ['VerificationFailed'] },
+    })
+    expect(ws.gate.value?.verdict).toBe('fail')
+    expect(ws.status.value).toBe('failed')
+  })
+
+  it('keeps legacy completed behavior when no completeness evidence is present', () => {
+    const ws = createTaskWorkspace()
+    ws.applyDone({ reason: 'completed' })
+    expect(ws.status.value).toBe('completed')
+    expect(ws.gate.value).toBeNull()
+    // rawStatus preserves the backend's reason without upgrading absent evidence to verified.
+    expect(ws.rawStatus.value).toBe('completed')
+    expect(ws.canClaimComplete.value).toBe(false)
+  })
+
+  it('keeps raw completed but withholds the completion claim for contradictory/missing artifact evidence', () => {
+    const ws = createTaskWorkspace()
+    ws.applyDone({
+      reason: 'completed',
+      completeness: { allowed: false, verdict: 'pass', blocked_by: ['MissingArtifact'] },
+    })
+    expect(ws.rawStatus.value).toBe('completed')
+    expect(ws.status.value).toBe('partial')
+    expect(ws.canClaimComplete.value).toBe(false)
+    expect(ws.gate.value?.missing).toEqual(['MissingArtifact'])
   })
 
   it('reset() clears every field back to the idle baseline', () => {

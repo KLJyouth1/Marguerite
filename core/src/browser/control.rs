@@ -111,8 +111,8 @@ pub fn set_owner(params: &Value) -> Result<Value, String> {
         .get("owner")
         .and_then(Value::as_str)
         .unwrap_or_default();
-    let owner = Owner::parse(raw)
-        .ok_or_else(|| format!("owner 只能是 agent 或 user（收到: {raw}）"))?;
+    let owner =
+        Owner::parse(raw).ok_or_else(|| format!("owner 只能是 agent 或 user（收到: {raw}）"))?;
     let reason = params
         .get("reason")
         .and_then(Value::as_str)
@@ -203,7 +203,10 @@ mod tests {
 
         // 非法值：拒绝，且不得改动现状
         let err = set_owner(&json!({ "owner": "root" })).expect_err("非法 owner 必须失败");
-        assert!(err.contains("agent") && err.contains("user"), "错误要给出合法值: {err}");
+        assert!(
+            err.contains("agent") && err.contains("user"),
+            "错误要给出合法值: {err}"
+        );
         assert!(agent_block_reason().is_none());
     }
 }

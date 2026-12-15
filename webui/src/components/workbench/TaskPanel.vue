@@ -37,7 +37,7 @@ function onRefresh(): void {
 
 <template>
   <section :id="panelId" class="task-panel" role="region" :aria-label="title">
-    <TaskHeader :title="title" :subtitle="subtitle" :status="task.status" @refresh="onRefresh" />
+    <TaskHeader :title="title" :subtitle="subtitle" :status="task.status" :can-claim-complete="task.canClaimComplete" @refresh="onRefresh" />
     <DeliverableGateCard :gate="task.gate" />
     <StepList :steps="task.steps" :artifacts="task.artifacts" />
     <p v-if="!hasContent" class="task-panel__empty" role="status">{{ emptyLabel }}</p>
@@ -57,5 +57,5 @@ function onRefresh(): void {
 }
 .task-panel__empty { margin: 0; color: var(--text-muted); font-size: var(--fs-sm); }
 @media (max-width: 640px) { .task-panel { padding: var(--sp-3); } }
-@media (prefers-reduced-motion: reduce) { .task-panel * { transition: none !important; animation: none !important; } }
+@media (prefers-reduced-motion: reduce) { .task-panel.task-panel * { transition: none; animation: none; } }
 </style>

@@ -575,11 +575,15 @@ fn parse_questions(params: &Value) -> Result<Option<ParsedQuestions>, RpcError> 
                 }
                 out
             }
-            Some(_) => return Err(invalid_questions(format!("questions[{i}].options 必须是数组"))),
+            Some(_) => {
+                return Err(invalid_questions(format!(
+                    "questions[{i}].options 必须是数组"
+                )))
+            }
         };
         let multi_select = bool_field(obj, &["multi_select", "multiSelect"]).unwrap_or(false);
-        let allow_other = bool_field(obj, &["allow_other", "allowOther"])
-            .unwrap_or(!options.is_empty());
+        let allow_other =
+            bool_field(obj, &["allow_other", "allowOther"]).unwrap_or(!options.is_empty());
         // required 与 skippable 是同一语义的正反写法；skippable 优先表达「可跳过」。
         let required = bool_field(obj, &["required"]).unwrap_or(true)
             && !bool_field(obj, &["skippable"]).unwrap_or(false);
@@ -797,7 +801,6 @@ async fn forward_to_sidecar(method: &str, params: &Value) -> Option<Result<Value
         ),
     })
 }
-
 
 // MAGIC-NUMBERS: 以下常量替代原先散落在调用点的裸数字。
 /// 澄清后允许重试的等待时间（毫秒）。
@@ -1263,7 +1266,10 @@ mod clarify_chain_tests {
             .expect("应发布挂起载荷");
         assert_eq!(paused["kind"], "user_input");
         assert_eq!(paused["request_id"], rid);
-        assert_eq!(paused["step"], "clarify-stage-1", "任意问题集不得冒用 kickoff");
+        assert_eq!(
+            paused["step"], "clarify-stage-1",
+            "任意问题集不得冒用 kickoff"
+        );
         let schema = &paused["clarify_schema"];
         assert_eq!(schema["intro"], "先确认两件事");
         assert!(

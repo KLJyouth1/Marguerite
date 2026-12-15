@@ -536,8 +536,8 @@ defineEmits<{ toggle: [] }>()
 .assets__head {
   display: flex;
   align-items: center;
-  gap: 8px;
-  padding: 8px 12px;
+  gap: var(--sp-2);
+  padding: var(--sp-2) var(--sp-3);
   border-bottom: 1px solid var(--border);
 }
 .assets__title {
@@ -554,7 +554,7 @@ defineEmits<{ toggle: [] }>()
   border-radius: var(--radius-pill);
   color: var(--text);
   font-size: 11px;
-  padding: 4px 10px;
+  padding: var(--sp-1) var(--sp-3);
 }
 .assets__count {
   font-size: 11px;
@@ -590,8 +590,8 @@ defineEmits<{ toggle: [] }>()
   grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
   /* max-content：行高按卡片自然高度，超出滚动；auto 行在定高容器里会被压缩到看不见名字。 */
   grid-auto-rows: max-content;
-  gap: 8px;
-  padding: 8px;
+  gap: var(--sp-2);
+  padding: var(--sp-2);
   align-content: start;
 }
 .assets:has(.assets__detail) .assets__body {
@@ -602,8 +602,8 @@ defineEmits<{ toggle: [] }>()
   display: flex;
   flex-direction: column;
   align-items: flex-start;
-  gap: 6px;
-  margin: 8px;
+  gap: var(--sp-2);
+  margin: var(--sp-2);
 }
 .assets__empty-text {
   margin: 0;
@@ -664,7 +664,7 @@ defineEmits<{ toggle: [] }>()
   position: absolute;
   top: 3px;
   left: 3px;
-  padding: 0 4px;
+  padding: 0 var(--sp-1);
   border-radius: var(--radius-sm);
   font-size: 11px;
   letter-spacing: 0.02em;
@@ -677,7 +677,7 @@ defineEmits<{ toggle: [] }>()
   position: absolute;
   top: 3px;
   right: 3px;
-  padding: 0 4px;
+  padding: 0 var(--sp-1);
   border-radius: var(--radius-sm);
   font-size: 11px;
   letter-spacing: 0.02em;
@@ -688,7 +688,7 @@ defineEmits<{ toggle: [] }>()
   display: flex;
   flex-direction: column;
   gap: 2px;
-  padding: 5px 6px;
+  padding: var(--sp-1) var(--sp-2);
   /* 固定两行（name+sub）：mismatch/disp 额外行会把整行 grid 行高顶到 160px，
      超出 body 可视高导致首行被裁；详情在 footer 完整呈现，卡片靠 verdict 角标传达告警。 */
   height: 45px;
@@ -728,10 +728,10 @@ defineEmits<{ toggle: [] }>()
 }
 .assets__detail {
   border-top: 1px solid var(--border);
-  padding: 8px 12px;
+  padding: var(--sp-2) var(--sp-3);
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: var(--sp-2);
   flex: none;
   max-height: 58%;
   overflow: auto;
@@ -761,7 +761,7 @@ defineEmits<{ toggle: [] }>()
   padding: 5px 7px;
   display: flex;
   flex-direction: column;
-  gap: 4px;
+  gap: var(--sp-1);
 }
 .detail__warn {
   font-size: 11px;
@@ -780,13 +780,13 @@ defineEmits<{ toggle: [] }>()
 .detail__actions {
   display: flex;
   flex-wrap: wrap;
-  gap: 6px;
+  gap: var(--sp-2);
 }
 /* 选片主按钮 sticky 贴 footer 滚动口底边：默认与滚到底都可见，不被埋进内嵌滚动条。 */
 .detail__actions--clip {
   position: sticky;
   bottom: 0;
-  padding-top: 4px;
+  padding-top: var(--sp-1);
   background: var(--bg-surface);
 }
 .mini {

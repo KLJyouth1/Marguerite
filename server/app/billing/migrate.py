@@ -201,6 +201,15 @@ def _seed_feature_catalog(connection, at_ms: int) -> None:
             VALUES(?,?,?,?,?,?) ON CONFLICT(key) DO NOTHING""",
             (key, name, category, description, default_enabled, at_ms),
         )
+    # always_disabled 列由 prepare_tier_ladder 在 007 阶段按守卫添加；
+    # MySQL 全新库上 seed 可能先于该列落地执行（1054 Unknown column，
+    # 2026-12-07 实测），这里幂等补齐，与 prepare_tier_ladder 同构。
+    seed_dialect = getattr(connection, "dialect", "sqlite")
+    catalog_columns = _table_columns(connection, "mt_feature_catalog", seed_dialect)
+    if catalog_columns and "always_disabled" not in catalog_columns:
+        connection.execute(
+            "ALTER TABLE mt_feature_catalog ADD COLUMN always_disabled INTEGER NOT NULL DEFAULT 0"
+        )
     connection.execute(
         "UPDATE mt_feature_catalog SET name=?,description=?,default_enabled=0,always_disabled=1 "
         "WHERE key='support.commercial'",
@@ -632,12 +641,15 @@ def prepare_billing(connection, dialect: str = "sqlite") -> None:
         ):
             if column not in orders_columns:
                 connection.execute(f"ALTER TABLE mt_orders ADD COLUMN {column} {ddl}")
+        # LIKE 模式必须走参数绑定：裸 '%status%' 里的 % 会被 PyMySQL
+        # 当成 printf 格式符展开，报 not enough arguments for format string。
         for row in connection.execute(
             "SELECT cc.constraint_name AS name FROM information_schema.check_constraints cc "
             "JOIN information_schema.table_constraints tc "
             "ON cc.constraint_name = tc.constraint_name AND cc.constraint_schema = tc.table_schema "
             "WHERE tc.table_schema = DATABASE() AND tc.table_name = 'mt_orders' "
-            "AND tc.constraint_type = 'CHECK' AND cc.check_clause LIKE '%status%'"
+            "AND tc.constraint_type = 'CHECK' AND cc.check_clause LIKE ?",
+            ("%status%",),
         ).fetchall():
             connection.execute(f"ALTER TABLE mt_orders DROP CHECK {row['name']}")
         connection.execute(
@@ -781,7 +793,12 @@ def _table_columns(connection, table: str, dialect: str) -> set[str]:
                 "WHERE table_schema = DATABASE() AND table_name=?",
                 (table,),
             ).fetchall()
-            return {str(row["column_name"] if hasattr(row, "keys") else row[0]) for row in rows}
+            # MySQL 的 information_schema 结果列名按系统表定义返回大写
+            # （COLUMN_NAME），按小写键取值会 KeyError——且 hasattr(keys)
+            # 判定为真后抛错被外层 except 静默成空集，使列守卫失效
+            # （2026-12-07 实测 always_disabled 守卫因此漏判报 1054）。
+            # 统一按下标取第一列，与 sqlite 分支的 row[1] 同理。
+            return {str(row[0]) for row in rows}
         return {row[1] for row in connection.execute(f"PRAGMA table_info({table})").fetchall()}
     except Exception:
         return set()
@@ -809,8 +826,17 @@ def _ensure_tier_columns(connection, dialect: str) -> None:
 def _seed_tiers(connection, dialect: str) -> None:
     import json
 
-    if not _table_columns(connection, "license_tiers", dialect):
+    tier_columns = _table_columns(connection, "license_tiers", dialect)
+    if not tier_columns:
         return
+    # feature_denied_json 由 prepare_tier_ladder（007 阶段）按守卫添加；
+    # MySQL 全新库上 007 执行时站点表 license_tiers 尚未创建（守卫跳过
+    # 加列），而此处 seed 时表已由 CREATE TABLE IF NOT EXISTS 建好但缺列
+    # （1054 Unknown column，2026-12-07 实测），幂等补齐后再 INSERT。
+    if "feature_denied_json" not in tier_columns:
+        connection.execute(
+            "ALTER TABLE license_tiers ADD COLUMN feature_denied_json TEXT NOT NULL DEFAULT '[]'"
+        )
     connection.execute(
         """INSERT INTO license_tiers
         (id,name,price_cents,currency,scope,features_json,feature_keys_json,feature_denied_json,note,

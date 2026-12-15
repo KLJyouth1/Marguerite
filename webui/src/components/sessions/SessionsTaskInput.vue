@@ -121,7 +121,7 @@ function submit() {
   display: grid;
   gap: var(--sp-3);
   grid-template-columns: minmax(0, 1fr) auto;
-  padding: 8px 8px 8px 16px;
+  padding: var(--sp-2) var(--sp-2) var(--sp-2) var(--sp-4);
   transition: border-color var(--transition), box-shadow var(--transition);
 }
 
@@ -140,7 +140,7 @@ function submit() {
   min-height: 40px;
   outline: none;
   overflow-y: auto;
-  padding: 8px 0;
+  padding: var(--sp-2) 0;
   resize: none;
   width: 100%;
 }

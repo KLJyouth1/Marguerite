@@ -234,7 +234,7 @@ onUnmounted(() => {
   display: flex;
   flex: 0 0 14px;
   justify-content: center;
-  padding-top: 6px;
+  padding-top: var(--sp-2);
 }
 
 .shell-bottom-sheet__grip span {
@@ -301,7 +301,7 @@ onUnmounted(() => {
   cursor: pointer;
   display: inline-flex;
   font-size: var(--fs-xs);
-  gap: 4px;
+  gap: var(--sp-1);
   min-height: 28px;
   padding: 0 var(--sp-2);
   white-space: nowrap;

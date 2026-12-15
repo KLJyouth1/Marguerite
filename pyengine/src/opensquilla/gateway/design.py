@@ -166,6 +166,10 @@ class DesignValidationError(Exception):
         self.errors = errors
 
 
+class DesignRequestTooLarge(DesignValidationError):
+    """请求体超过 `MAX_BODY_BYTES`：必须在读进内存前拒绝（413）。"""
+
+
 def _now_ms() -> int:
     return int(time.time() * 1000)
 
@@ -1395,8 +1399,27 @@ def _error(message: str, status: int = 400, **extra: Any) -> JSONResponse:
     return _json({"ok": False, "error": message, **extra}, status)
 
 
+#: 单个请求体的硬上限：流式读入时超限即拒，不把整个 body 攒进内存。
+MAX_BODY_BYTES = 16 * 1024 * 1024
+
+
 async def _body(request: Request) -> dict[str, Any]:
-    raw = await request.body()
+    declared = request.headers.get("content-length")
+    if declared:
+        try:
+            declared_bytes = int(declared)
+        except ValueError:
+            raise DesignValidationError(["Content-Length 非法"]) from None
+        if declared_bytes > MAX_BODY_BYTES:
+            raise DesignRequestTooLarge([f"请求体超过 {MAX_BODY_BYTES} 字节上限"])
+    chunks: list[bytes] = []
+    total = 0
+    async for chunk in request.stream():
+        total += len(chunk)
+        if total > MAX_BODY_BYTES:
+            raise DesignRequestTooLarge([f"请求体超过 {MAX_BODY_BYTES} 字节上限"])
+        chunks.append(chunk)
+    raw = b"".join(chunks)
     if not raw:
         return {}
     payload = json.loads(raw)
@@ -1438,6 +1461,8 @@ def register_design_routes(
             return blocked
         try:
             payload = await _body(request)
+        except DesignRequestTooLarge as exc:
+            return _error(str(exc), 413)
         except (json.JSONDecodeError, UnicodeDecodeError):
             return _error("请求体必须是 JSON 对象", 400)
         except DesignValidationError as exc:
@@ -1471,6 +1496,8 @@ def register_design_routes(
         doc_id = request.path_params["doc_id"]
         try:
             payload = await _body(request)
+        except DesignRequestTooLarge as exc:
+            return _error(str(exc), 413)
         except (json.JSONDecodeError, UnicodeDecodeError):
             return _error("请求体必须是 JSON 对象", 400)
         except DesignValidationError as exc:
@@ -1550,6 +1577,8 @@ def register_design_routes(
         try:
             payload = await _body(request)
             record = await run_in_threadpool(design_store.register_actor, doc_id, payload)
+        except DesignRequestTooLarge as exc:
+            return _error(str(exc), 413)
         except (json.JSONDecodeError, UnicodeDecodeError):
             return _error("请求体必须是 JSON 对象", 400)
         except DesignValidationError as exc:
@@ -1566,6 +1595,8 @@ def register_design_routes(
         try:
             payload = await _body(request)
             record = await run_in_threadpool(design_store.update_presence, doc_id, payload)
+        except DesignRequestTooLarge as exc:
+            return _error(str(exc), 413)
         except (json.JSONDecodeError, UnicodeDecodeError):
             return _error("请求体必须是 JSON 对象", 400)
         except DesignValidationError as exc:
@@ -1600,6 +1631,8 @@ def register_design_routes(
             record = await run_in_threadpool(
                 design_store.set_lifecycle, doc_id, actor_id, str(payload.get("action") or ""), by
             )
+        except DesignRequestTooLarge as exc:
+            return _error(str(exc), 413)
         except (json.JSONDecodeError, UnicodeDecodeError):
             return _error("请求体必须是 JSON 对象", 400)
         except DesignValidationError as exc:
@@ -1617,6 +1650,8 @@ def register_design_routes(
         doc_id = request.path_params["doc_id"]
         try:
             payload = await _body(request)
+        except DesignRequestTooLarge as exc:
+            return _error(str(exc), 413)
         except (json.JSONDecodeError, UnicodeDecodeError):
             return _error("请求体必须是 JSON 对象", 400)
         except DesignValidationError as exc:
@@ -1707,6 +1742,8 @@ def register_design_routes(
                     str(payload.get("label") or ""),
                     str(payload.get("author") or ""),
                 )
+            except DesignRequestTooLarge as exc:
+                return _error(str(exc), 413)
             except (json.JSONDecodeError, UnicodeDecodeError):
                 return _error("请求体必须是 JSON 对象", 400)
             except DesignValidationError as exc:

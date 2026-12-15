@@ -174,6 +174,12 @@ export function unavailableReferenceReasonKey(code?: string): string | null {
       return 'chat.references.unavailableCodes.sessionMissing'
     case 'reference_missing':
       return 'chat.references.unavailableCodes.referenceMissing'
+    case 'session_ref_invalid':
+      return 'chat.references.unavailableCodes.sessionRefInvalid'
+    case 'session_ref_missing':
+      return 'chat.references.unavailableCodes.sessionRefMissing'
+    case 'session_ref_read_failed':
+      return 'chat.references.unavailableCodes.sessionRefReadFailed'
     default:
       return null
   }
@@ -218,6 +224,24 @@ export async function validateReferencesWithRpc(
         const found = rows<Row>(res.previews).some(preview => str(preview, 'key') === ref.id)
         return found ? available(ref) : unavailable(ref, '历史会话不存在或已移除', 'session_missing')
       }
+      if (ref.kind === 'session_ref') {
+        // 草稿只保存摘要，不保存可越过服务端校验的授权事实。恢复时按保存的变体真实回读；
+        // 失败保留卡片与原因，并标记 unavailable 阻止 snapshotSessionRefs 上行。
+        const stored = ref.sessionRef
+        if (!stored) return unavailable(ref, '会话引用状态不完整，请重新导入', 'session_ref_invalid')
+        const res = await call<import('@/api/sessionRefs').SessionRefEnvelope>(rpc, 'session_refs.get', {
+          sessionKey: stored.sessionKey || context.sessionKey,
+          packageId: stored.packageId || ref.id,
+          variant: stored.variant,
+        })
+        if (!res?.package) return unavailable(ref, '会话引用包不存在或无法读取', 'session_ref_missing')
+        const { upsertSessionRefCard } = await import('./contextRefs')
+        const restored = upsertSessionRefCard(res, {
+          sessionKey: stored.sessionKey || context.sessionKey || '',
+          workspaceId: context.workspaceId,
+        }, stored)
+        return { ...restored, unavailable: false }
+      }
       if (['file', 'folder', 'rule'].includes(ref.kind)) {
         const res = await call<Row>(rpc, 'context.references', {
           q: ref.id,
@@ -233,8 +257,11 @@ export async function validateReferencesWithRpc(
       }
       return ref
     } catch (error) {
-      // 探测失败不改变引用本身（宁可不标注，也不误判为失效），但要留下探测失败原因。
+      // 普通材料探测失败不误判删除；授权包相反：无法回读就不能视为可发送。
       console.warn('[reference-catalog] 引用可用性探测失败，保留原引用', ref.kind, ref.id, error)
+      if (ref.kind === 'session_ref') {
+        return unavailable(ref, String(error), 'session_ref_read_failed')
+      }
       return ref
     }
   }))

@@ -23,9 +23,16 @@ import StudioContinuityPanel from '@/studio/components/StudioContinuityPanel.vue
 import StudioQualityPanel from '@/studio/components/StudioQualityPanel.vue'
 import StudioSpecPanel from '@/studio/components/StudioSpecPanel.vue'
 import StudioCopilotPanel from '@/studio/components/StudioCopilotPanel.vue'
+import ReferenceFramePanel from '@/studio/components/ReferenceFramePanel.vue'
+import ShotBudgetPanel from '@/studio/components/ShotBudgetPanel.vue'
+import CandidateComparePanel from '@/studio/components/CandidateComparePanel.vue'
+import VersionRollbackPanel from '@/studio/components/VersionRollbackPanel.vue'
+import AssetCardsPanel from '@/studio/components/AssetCardsPanel.vue'
+import StudioOperationsPanel from '@/studio/components/StudioOperationsPanel.vue'
 import { useStudioStore } from '@/studio/store'
 import '@/studio/studio-stage.css'
 import { reviewFileUrl } from '@/studio/model'
+import { translateOperations } from '@/studio/operationsI18n'
 import { useActiveProject } from '@/composables/useActiveProject'
 import type { IconName } from '@/utils/icons'
 import {
@@ -36,12 +43,17 @@ import {
   type PanelChoice,
 } from '@/studio/panel-default'
 
-const { t } = useI18n()
+const { t, locale } = useI18n()
+const opT = (key: string, params: Record<string, unknown> = {}) =>
+  translateOperations(locale.value, key, params)
 const store = useStudioStore()
 const route = useRoute()
 const router = useRouter()
 const { setActiveProject, clearActiveProject } = useActiveProject()
-const tab = ref<'stage' | 'prompt' | 'spec' | 'quality'>('stage')
+const tab = computed({
+  get: () => store.inspectorTab as 'stage' | 'prompt' | 'spec' | 'quality' | 'refs' | 'budget' | 'compare' | 'versions' | 'cards',
+  set: value => { store.inspectorTab = value },
+})
 /**
  * 舞台规则（2026-11-25 画布优先）：
  * - 落台第一眼只有画布：不默认展开任何工具面板，对话以底部胶囊候着。
@@ -70,8 +82,9 @@ const inspectorOpen = computed(() => activeTool.value === 'inspect')
 
 /**
  * 灵动岛条目：`group` 为真表示从这里起另起一组（创作链路 / 素材解读 / 参数）。
- * `labeled` 为真的两件（拉片 / 资产）常驻文字标签 —— 它们是用户「找不到」的两个入口，
- * 其余四件默认只留图标，点开时才展开自己的标签，画布右上角因此不会被一排文字占满。
+ * 六枚全部图标+文字常驻（工单 B·3 补议）：纯图标让用户逐个悬停猜语义，
+ * 「拉片 / 资产」这两个曾「找不到」的入口只是最先遭殃的；宽度自适应、不截断，
+ * 极端窄档由胶囊自身横向滚动兜底。
  */
 const islandTools: ReadonlyArray<{
   tool: Tool
@@ -79,13 +92,12 @@ const islandTools: ReadonlyArray<{
   label: string
   testId: string
   group?: boolean
-  labeled?: boolean
 }> = [
   { tool: 'script', icon: 'fileText', label: 'studio.view.toolScript', testId: 'studio-island-script' },
   { tool: 'workflow', icon: 'gitBranch', label: 'studio.view.toolWorkflow', testId: 'studio-island-workflow' },
   { tool: 'continuity', icon: 'listChecks', label: 'studio.view.toolContinuity', testId: 'studio-island-continuity' },
-  { tool: 'breakdown', icon: 'listTree', label: 'studio.view.breakdownTitle', testId: 'studio-island-breakdown', group: true, labeled: true },
-  { tool: 'assets', icon: 'image', label: 'studio.view.toolAssets', testId: 'studio-island-assets', labeled: true },
+  { tool: 'breakdown', icon: 'listTree', label: 'studio.view.breakdownTitle', testId: 'studio-island-breakdown', group: true },
+  { tool: 'assets', icon: 'image', label: 'studio.view.toolAssets', testId: 'studio-island-assets' },
   { tool: 'inspect', icon: 'settings', label: 'studio.view.toolInspector', testId: 'studio-toggle-inspector', group: true },
 ]
 
@@ -96,11 +108,29 @@ function toggleTool(tool: Tool) {
 /** 画布上的模块芯片、拉片表格的跳转都落到参数面板对应的标签页。 */
 function openInspector(tabChoice: typeof tab.value = tab.value) {
   tab.value = tabChoice
+  store.setOperationsPanelVisible(false)
   activeTool.value = 'inspect'
 }
 
 function closeSheet() {
   activeTool.value = null
+}
+
+/** 任务/成本是独立的右侧停靠抽屉；与镜头检查器互斥，避免两块右板重叠。 */
+const operationsOpen = computed({
+  get: () => store.operationsPanelVisible,
+  set: (open: boolean) => {
+    if (open) activeTool.value = null
+    store.setOperationsPanelVisible(open)
+  },
+})
+
+function toggleOperations() {
+  operationsOpen.value = !operationsOpen.value
+}
+
+function onOperationsVisibility() {
+  store.setOperationsPageVisible(document.visibilityState !== 'hidden')
 }
 
 const panelOpen = ref(false)
@@ -176,6 +206,16 @@ function onCanvasModule(payload: { shotId: string; kind: string }) {
 const creating = ref(false)
 /** 统一内容检索覆盖层（与 /artifacts、画布共用同一组件与同一索引）。 */
 const searchOpen = ref(false)
+/** 起手引导第 4 步（拼接）需要展开画布内的 production bar，走画布暴露的方法。 */
+const canvasRef = ref<InstanceType<typeof StudioCanvas> | null>(null)
+
+/** 空画布起手四步：前三步直达既有工具位，第四步展开拼接清单（与画布 emits 联合一致）。 */
+function onGuideStep(step: 'script' | 'workflow' | 'prompt' | 'assemble') {
+  if (step === 'script') activeTool.value = 'script'
+  else if (step === 'workflow') activeTool.value = 'workflow'
+  else if (step === 'prompt') openInspector('prompt')
+  else canvasRef.value?.openAssembly?.()
+}
 const SPEC_PATH_STORAGE_KEY = 'marguerite.studio.lastSpecPath'
 /** 规格路径默认必须为空：写死调试用临时目录，换台机器点「导入规格」必然失败。 */
 function readLastSpecPath(): string {
@@ -191,6 +231,33 @@ const importing = ref(false)
 
 const video = computed(() => store.capabilities)
 const quota = computed(() => video.value?.quota || null)
+
+/**
+ * S-2（2026-12-03）：「生成不可用」徽标必须可点开解释，不能是死文本。
+ * reason 为空串时如实回落到能力接口报错 / 「能力信息未知」，绝不编造原因；
+ * 弹层里给「刷新」与「设置 → 模型服务」（/settings/provider，既有分区）出口。
+ */
+const genStatusOpen = ref(false)
+const genStatusRef = ref<HTMLElement | null>(null)
+const genStatusReason = computed(() => {
+  if (video.value?.available) return t('studio.view.generationReady')
+  return video.value?.reason || store.capabilitiesError || t('studio.view.capabilityUnknown')
+})
+function onGenStatusDocClick(event: MouseEvent): void {
+  if (!genStatusRef.value?.contains(event.target as Node)) genStatusOpen.value = false
+}
+function onGenStatusKeydown(event: KeyboardEvent): void {
+  if (event.key === 'Escape') genStatusOpen.value = false
+}
+watch(genStatusOpen, open => {
+  if (open) {
+    document.addEventListener('click', onGenStatusDocClick, true)
+    document.addEventListener('keydown', onGenStatusKeydown)
+  } else {
+    document.removeEventListener('click', onGenStatusDocClick, true)
+    document.removeEventListener('keydown', onGenStatusKeydown)
+  }
+})
 
 /** 「一条 10s 含三镜」这类高风险项：挂上量具实测证据，并链到审片报告。 */
 const highRiskEvidence = computed(() => {
@@ -221,6 +288,20 @@ const apiUnavailable = computed(() => !booting.value && Boolean(store.loadError)
 const showTopError = computed(
   () => bootErrors.value.length > 0 && (Boolean(store.project) || store.loading),
 )
+/**
+ * 顶栏下方只留一条堆栈提示（工单 B·1）：错误 / 导入警告 / 操作通知合并渲染，
+ * 不再叠三条横带。错误是实时状态、不可关；警告与通知可一键清。
+ */
+const hasAlerts = computed(
+  () => showTopError.value || Boolean(store.notice) || store.importWarnings.length > 0,
+)
+const hasDismissibleAlerts = computed(
+  () => Boolean(store.notice) || store.importWarnings.length > 0,
+)
+function dismissAlerts() {
+  store.notice = ''
+  store.importWarnings = []
+}
 const errorDescribedBy = computed(() => (showTopError.value ? 'studio-error' : undefined))
 const unavailableTitle = computed(() =>
   apiUnavailable.value ? t('studio.view.apiUnavailableHint') : undefined,
@@ -289,27 +370,54 @@ async function openProjectLink() {
   }
 }
 
-onMounted(async () => {
-  await store.boot()
-  // The MegVideo rail CTA lands here with ?new=1: create one fresh project and
-  // strip the flag so a later refresh does not create a second empty project.
-  if (route.query.new === '1') {
-    try {
-      await store.createProject()
-    } catch (error) {
-      store.notice = error instanceof Error ? error.message : String(error)
-    }
+/**
+ * M-3（2026-12-03）：rail CTA 推 /studio?new=1。已在 /studio 时路由复用、
+ * onMounted 不重跑，只靠挂载期处理会让 CTA 变成空操作，还留下脏 URL
+ * 让下次刷新凭空建空项目。所以 ?new=1 的消费必须同时覆盖挂载与 query 变化。
+ * 消费后（无论成败）replace 清掉 flag：成功防刷新重复建；失败已有 notice
+ * 说明原因，用户可显式点「新建项目」重试，不该留脏 URL 替用户做决定。
+ */
+const newFlagBusy = ref(false)
+async function consumeNewFlag(): Promise<void> {
+  if (route.query.new !== '1' || newFlagBusy.value) return
+  newFlagBusy.value = true
+  try {
+    await store.createProject()
+  } catch (error) {
+    store.notice = error instanceof Error ? error.message : String(error)
+  } finally {
+    newFlagBusy.value = false
+  }
+  if (route.query.new !== undefined) {
     const query = { ...route.query }
     delete query.new
     void router.replace({ query })
   }
+}
+
+watch(
+  () => route.query.new,
+  value => {
+    if (value === '1') void consumeNewFlag()
+  },
+)
+
+onMounted(async () => {
+  document.addEventListener('visibilitychange', onOperationsVisibility)
+  onOperationsVisibility()
+  await store.boot()
+  await consumeNewFlag()
   const projectId = typeof route.query.project === 'string' ? route.query.project : ''
   if (projectId) await openProjectLink()
 })
 
 onBeforeUnmount(() => {
   store.stopPolling()
+  store.setOperationsPanelVisible(false)
   clearActiveProject('studio')
+  document.removeEventListener('visibilitychange', onOperationsVisibility)
+  document.removeEventListener('click', onGenStatusDocClick, true)
+  document.removeEventListener('keydown', onGenStatusKeydown)
 })
 
 // 底栏的「当前项目」以真正打开的项目为准。
@@ -367,16 +475,64 @@ async function retryBoot() {
       <div class="studio-toolbar__identity">
         <span class="studio-toolbar__name">{{ store.project?.title || t('studio.view.title') }}</span>
         <span v-if="store.project" class="studio-save" :class="`is-${store.saveState}`">{{ saveLabel }}</span>
-        <span
-          class="studio-toolbar__status"
-          :class="video?.available ? 'is-ok' : 'is-warn'"
-          :title="video?.reason || undefined"
-        >
-          <span class="studio-toolbar__dot" />
-          {{ video?.available ? t('studio.view.generationReady') : t('studio.view.generationUnavailable') }}
-        </span>
+        <!-- S-2：徽标是可点开的解释入口（disclosure），不再是纯 StaticText。
+             弹层展示真实 reason（空串时诚实回落）+ 刷新 + 设置→模型服务。 -->
+        <div ref="genStatusRef" class="studio-genstatus">
+          <button
+            class="studio-toolbar__status"
+            :class="video?.available ? 'is-ok' : 'is-warn'"
+            type="button"
+            data-testid="studio-generation-status"
+            aria-controls="studio-genstatus-pop"
+            :aria-expanded="genStatusOpen"
+            :title="genStatusReason"
+            @click="genStatusOpen = !genStatusOpen"
+          >
+            <span class="studio-toolbar__dot" />
+            {{ video?.available ? t('studio.view.generationReady') : t('studio.view.generationUnavailable') }}
+          </button>
+          <div
+            v-if="genStatusOpen"
+            id="studio-genstatus-pop"
+            class="studio-genstatus__pop"
+            data-testid="studio-generation-status-pop"
+          >
+            <p class="studio-genstatus__reason">{{ genStatusReason }}</p>
+            <div class="studio-genstatus__actions">
+              <button
+                class="btn btn--ghost btn--sm"
+                type="button"
+                data-testid="studio-generation-refresh"
+                @click="store.loadCapabilities()"
+              >
+                {{ t('studio.view.refresh') }}
+              </button>
+              <RouterLink
+                class="btn btn--ghost btn--sm"
+                to="/settings/provider"
+                data-testid="studio-generation-settings"
+                @click="genStatusOpen = false"
+              >
+                {{ t('settings.rail.provider') }}
+              </RouterLink>
+            </div>
+          </div>
+        </div>
       </div>
       <div class="studio-toolbar__actions">
+        <button
+          class="btn btn--ghost btn--sm studio-operations-toggle"
+          :class="{ 'has-alert': store.operationsStatus === 'exceeded' || store.retryRejection }"
+          type="button"
+          data-testid="studio-operations-toggle"
+          :aria-expanded="operationsOpen"
+          aria-controls="studio-operations-drawer"
+          @click="toggleOperations"
+        >
+          <Icon name="listChecks" :size="14" />
+          <span>{{ opT('tab') }}</span>
+          <b v-if="store.activeJobs.length" class="studio-operations-count">{{ store.activeJobs.length }}</b>
+        </button>
         <button
           class="studio-icon-btn"
           type="button"
@@ -456,24 +612,38 @@ async function retryBoot() {
       @close="searchOpen = false"
     />
 
-    <p v-if="store.notice" class="studio-notice" @click="store.notice = ''">{{ store.notice }}</p>
-    <ul v-if="store.importWarnings.length" class="studio-warnings">
-      <li v-for="warning in store.importWarnings" :key="warning">{{ warning }}</li>
-    </ul>
-    <!-- 项目接口与能力接口的报错合在一处；文案相同时只留一条（见 bootErrors）。 -->
-    <div
-      v-if="showTopError"
-      id="studio-error"
-      class="studio-error"
-      role="alert"
-      data-testid="studio-error"
-    >
-      <p v-for="message in bootErrors" :key="message">{{ message }}</p>
+    <!-- 一条可关闭的堆栈提示取代原来的三条横带（notice / 警告 / 顶部报错）。
+         错误块保留 id 与 testid（aria-describedby 与 e2e 依赖它）；警告、通知可关。 -->
+    <div v-if="hasAlerts" class="studio-alerts" data-testid="studio-alerts">
+      <div
+        v-if="showTopError"
+        id="studio-error"
+        class="studio-alerts__error"
+        role="alert"
+        data-testid="studio-error"
+      >
+        <p v-for="message in bootErrors" :key="message">{{ message }}</p>
+      </div>
+      <ul v-if="store.importWarnings.length" class="studio-alerts__warnings" data-testid="studio-warnings">
+        <li v-for="warning in store.importWarnings" :key="warning">{{ warning }}</li>
+      </ul>
+      <p v-if="store.notice" class="studio-alerts__notice">{{ store.notice }}</p>
+      <button
+        v-if="hasDismissibleAlerts"
+        class="studio-alerts__close"
+        type="button"
+        data-testid="studio-alerts-dismiss"
+        :aria-label="t('studio.canvas.close')"
+        :title="t('studio.canvas.close')"
+        @click="dismissAlerts"
+      >
+        <Icon name="x" :size="13" />
+      </button>
     </div>
 
     <div
       v-if="projectLinkError"
-      class="studio-error studio-project-link-error"
+      class="studio-project-link-error"
       role="alert"
       data-testid="studio-project-link-error"
     >
@@ -531,12 +701,13 @@ async function retryBoot() {
       class="studio-body studio-stage"
       :class="{ 'is-copilot-open': panelOpen }"
     >
-      <!-- 画布铺满整个工作区；工具与对话都浮在它上面，不占栅格。 -->
+      <!-- 画布铺满整个工作区；工具与对话都浮在它上面，不占栅格。
+           画布内部自带「分镜带 + 生产条」两条常驻带，浮层一律让位（见 --studio-footer-h）。 -->
       <div class="studio-stage__canvas">
-        <StudioCanvas @module="onCanvasModule" />
+        <StudioCanvas ref="canvasRef" @module="onCanvasModule" @guide="onGuideStep" />
       </div>
 
-      <!-- 灵动岛：六件制片工具带文字标签收进一枚胶囊，互斥开合；停在画布顶部中央。 -->
+      <!-- 灵动岛：六件制片工具全部「图标+文字」常驻，互斥开合；停在画布顶部中央。 -->
       <div class="studio-island" role="toolbar" :aria-label="t('studio.view.islandLabel')">
         <template v-for="item in islandTools" :key="item.tool">
           <span v-if="item.group" class="studio-island__sep" aria-hidden="true" />
@@ -544,7 +715,7 @@ async function retryBoot() {
             class="studio-island__btn"
             type="button"
             :data-testid="item.testId"
-            :class="{ 'is-active': activeTool === item.tool, 'is-labeled': item.labeled }"
+            :class="{ 'is-active': activeTool === item.tool }"
             :aria-pressed="activeTool === item.tool"
             :aria-label="t(item.label)"
             :title="t(item.label)"
@@ -640,48 +811,125 @@ async function retryBoot() {
           >
             {{ t('studio.view.tabQuality') }}
           </button>
+          <button
+            class="tabs__btn"
+            :class="{ 'is-active': tab === 'refs' }"
+            type="button"
+            data-testid="studio-tab-refs"
+            @click="tab = 'refs'"
+          >
+            {{ t('studio.refs.title') }}
+          </button>
+          <button
+            class="tabs__btn"
+            :class="{ 'is-active': tab === 'budget' }"
+            type="button"
+            data-testid="studio-tab-budget"
+            @click="openInspector('budget')"
+          >
+            {{ t('studio.budget.title') }}
+          </button>
+          <button
+            class="tabs__btn"
+            :class="{ 'is-active': tab === 'compare' }"
+            type="button"
+            data-testid="studio-tab-compare"
+            @click="tab = 'compare'"
+          >
+            {{ t('studio.candidates.title') }}
+          </button>
+          <button
+            class="tabs__btn"
+            :class="{ 'is-active': tab === 'versions' }"
+            type="button"
+            data-testid="studio-tab-versions"
+            @click="tab = 'versions'"
+          >
+            {{ t('studio.versions.title') }}
+          </button>
+          <button
+            class="tabs__btn"
+            :class="{ 'is-active': tab === 'cards' }"
+            type="button"
+            data-testid="studio-tab-cards"
+            @click="tab = 'cards'"
+          >
+            {{ t('studio.cards.title') }}
+          </button>
         </div>
         <div class="inspector">
           <StudioStagePanel v-show="tab === 'stage'" />
           <StudioPromptPanel v-show="tab === 'prompt'" />
           <StudioSpecPanel v-show="tab === 'spec'" />
           <StudioQualityPanel v-show="tab === 'quality'" />
+          <ReferenceFramePanel v-show="tab === 'refs'" />
+          <ShotBudgetPanel v-show="tab === 'budget'" :active="inspectorOpen && tab === 'budget'" />
+          <CandidateComparePanel v-show="tab === 'compare'" />
+          <VersionRollbackPanel v-show="tab === 'versions'" />
+          <AssetCardsPanel v-show="tab === 'cards'" />
         </div>
+        <!-- 能力区降级（工单 B·5 / 任务 2）：生成态的权威真源在顶部 toolbar，
+             这里收成一行「档位·交付·配额」摘要，其余细节（就绪态、advisory、证据、
+             密钥来源、失败原因、刷新）全部进展开层，信息一条不少。 -->
         <section class="cap" :class="{ 'is-down': !video?.available }">
-        <span class="cap__pill" :class="video?.available ? 'ok' : 'warn'">
-          {{ video?.available ? t('studio.view.generationReady') : t('studio.view.generationUnavailable') }}
-        </span>
-        <span class="cap__item">
-          {{ video?.providerId || t('studio.view.noProfile') }}
-          <template v-if="video?.model">· {{ video.model }}</template>
-        </span>
-        <span class="cap__item">
-          {{ t('studio.view.delivery', {
-            aspectRatio: video?.limits.aspectRatio || '16:9',
-            size: video?.limits.nativeSize || '1280x720',
-            seconds: video?.limits.clipSeconds || 10,
-          }) }}
-        </span>
-        <span class="cap__advisory" :title="t('studio.view.advisoryTitle')">{{ t('studio.view.advisory') }}</span>
-        <span class="cap__quota">{{ quotaText }}</span>
-        <a
-          v-if="highRiskEvidence"
-          class="cap__evidence"
-          :href="highRiskUrl || undefined"
-          target="_blank"
-          rel="noreferrer"
-        >
-          {{ highRiskEvidence.id }} ·
-          HIGH_RISK ·
-          {{ highRiskEvidence.evidenceLine || t('studio.view.evidenceMeasured', { status: highRiskEvidence.status }) }}
-          <template v-if="highRiskUrl">· {{ t('studio.view.reviewReport') }}</template>
-        </a>
-        <span v-if="video?.keySource" class="cap__key">
-          {{ t('studio.view.keySource', { source: video.keySource }) }}
-        </span>
-        <span v-if="!video?.available && video?.reason" class="cap__why">{{ video.reason }}</span>
-        <button class="mini" type="button" @click="store.loadCapabilities()">{{ t('studio.view.refresh') }}</button>
-      </section>
+          <span class="cap__dot" :class="video?.available ? 'is-ok' : 'is-warn'" aria-hidden="true" />
+          <span class="cap__summary" :title="quotaText">
+            <span class="cap__who">
+              {{ video?.providerId || t('studio.view.noProfile') }}
+              <template v-if="video?.model">· {{ video.model }}</template>
+            </span>
+            <span class="cap__sep" aria-hidden="true">·</span>
+            <span class="cap__delivery">{{ t('studio.view.delivery', {
+              aspectRatio: video?.limits.aspectRatio || '16:9',
+              size: video?.limits.nativeSize || '1280x720',
+              seconds: video?.limits.clipSeconds || 10,
+            }) }}</span>
+            <template v-if="quota">
+              <span class="cap__sep" aria-hidden="true">·</span>
+              <span class="cap__pct">{{ quota.usedPct }}%</span>
+            </template>
+          </span>
+          <details class="cap__more">
+            <summary :aria-label="t('studio.view.more')" :title="t('studio.view.more')">
+              <span aria-hidden="true">⋯</span>
+            </summary>
+            <div class="cap__grid">
+              <span class="cap__pill" :class="video?.available ? 'ok' : 'warn'">
+                {{ video?.available ? t('studio.view.generationReady') : t('studio.view.generationUnavailable') }}
+              </span>
+              <span class="cap__advisory" :title="t('studio.view.advisoryTitle')">{{ t('studio.view.advisory') }}</span>
+              <span class="cap__quota">{{ quotaText }}</span>
+              <a
+                v-if="highRiskEvidence"
+                class="cap__evidence"
+                :href="highRiskUrl || undefined"
+                target="_blank"
+                rel="noreferrer"
+              >
+                {{ highRiskEvidence.id }} ·
+                HIGH_RISK ·
+                {{ highRiskEvidence.evidenceLine || t('studio.view.evidenceMeasured', { status: highRiskEvidence.status }) }}
+                <template v-if="highRiskUrl">· {{ t('studio.view.reviewReport') }}</template>
+              </a>
+              <span v-if="video?.keySource" class="cap__key">
+                {{ t('studio.view.keySource', { source: video.keySource }) }}
+              </span>
+              <span v-if="!video?.available && video?.reason" class="cap__why">{{ video.reason }}</span>
+              <button class="mini" type="button" @click="store.loadCapabilities()">{{ t('studio.view.refresh') }}</button>
+            </div>
+          </details>
+        </section>
+      </aside>
+
+      <!-- Task13 任务/成本停靠抽屉：仅打开时请求 metrics/budget，不参与 EDL 高频保存。 -->
+      <aside
+        v-if="operationsOpen"
+        id="studio-operations-drawer"
+        class="studio-float studio-float--operations"
+        :aria-label="opT('title')"
+        data-testid="studio-operations-drawer"
+      >
+        <StudioOperationsPanel @close="operationsOpen = false" />
       </aside>
 
       <!-- AI 对话胶囊：默认形态，浮在画布底部居中、成片条之上；点开才浮成对话卡片。 -->
@@ -792,7 +1040,7 @@ async function retryBoot() {
   gap: var(--sp-2);
   flex-wrap: nowrap;
   min-height: 34px;
-  padding: 4px 12px;
+  padding: var(--sp-1) var(--sp-3);
   border-bottom: 1px solid var(--hairline);
   flex: 0 0 auto;
 }
@@ -815,11 +1063,48 @@ async function retryBoot() {
 .studio-toolbar__status {
   display: inline-flex;
   align-items: center;
-  gap: 5px;
+  gap: var(--sp-1);
   padding: 2px var(--sp-2);
+  border: 0;
   border-radius: var(--radius-pill);
+  font-family: inherit;
   font-size: var(--fs-2xs);
   white-space: nowrap;
+  cursor: pointer;
+}
+.studio-toolbar__status:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+}
+/* S-2：徽标弹层。应用级浮层，z 只引用 layers.css token，不写裸数字。 */
+.studio-genstatus {
+  position: relative;
+  display: inline-flex;
+  min-width: 0;
+}
+.studio-genstatus__pop {
+  position: absolute;
+  top: calc(100% + 6px);
+  left: 0;
+  z-index: var(--layer-context-menu);
+  width: min(320px, calc(100vw - 48px));
+  padding: var(--sp-3);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-md);
+  background: var(--bg-elevated);
+  box-shadow: var(--shadow-lg);
+}
+.studio-genstatus__reason {
+  margin: 0 0 var(--sp-2);
+  color: var(--text);
+  font-size: var(--fs-2xs);
+  line-height: 1.6;
+  word-break: break-word;
+}
+.studio-genstatus__actions {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-1);
 }
 .studio-toolbar__status.is-ok {
   color: var(--ok);
@@ -936,14 +1221,55 @@ async function retryBoot() {
   padding: var(--sp-1) var(--sp-2);
   font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
 }
-.studio-warnings {
-  margin: 0;
-  padding: var(--sp-1) var(--sp-2) var(--sp-1) var(--sp-5);
-  border-radius: var(--radius-sm);
-  background: color-mix(in srgb, var(--warn) 12%, transparent);
-  color: var(--warn);
+/* 顶栏下方的唯一堆栈提示：错误（左）+ 警告（中）+ 通知（中）+ 关闭（右）。 */
+.studio-alerts {
+  display: flex;
+  align-items: flex-start;
+  flex-wrap: wrap;
+  gap: var(--sp-2);
+  padding: var(--sp-1) var(--sp-3);
+  border-bottom: 1px solid var(--hairline);
+  background: var(--bg-surface);
   font-size: var(--fs-2xs);
   line-height: 1.6;
+}
+.studio-alerts__error {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-1);
+  color: var(--danger);
+}
+.studio-alerts__error p {
+  margin: 0;
+}
+.studio-alerts__warnings {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  list-style: none;
+  color: var(--warn);
+}
+.studio-alerts__notice {
+  margin: 0;
+  color: var(--text);
+}
+.studio-alerts__close {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 auto;
+  width: 22px;
+  height: 22px;
+  margin-left: auto;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-pill);
+  background: transparent;
+  color: var(--text-muted);
+  cursor: pointer;
+}
+.studio-alerts__close:hover {
+  color: var(--text);
+  border-color: var(--border-strong);
 }
 .studio-save {
   font-size: var(--fs-2xs);
@@ -957,16 +1283,87 @@ async function retryBoot() {
 .studio-save.is-saved {
   color: var(--ok);
 }
+/* 能力区：一行摘要（状态点 + provider·model · 交付 · 配额%），其余细节进展开层。
+   生成态的权威状态只读 toolbar 那一处；这里的点只做就地呼应，展开层保留全部信息。 */
 .cap {
   display: flex;
   align-items: center;
-  flex-wrap: wrap;
   gap: var(--sp-2);
+  flex: 0 0 auto;
   padding: var(--sp-1) var(--sp-2);
   border-top: 1px solid var(--border);
   background: var(--bg-surface);
   font-size: var(--fs-2xs);
   color: var(--text-muted);
+}
+.cap__dot {
+  flex: 0 0 auto;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--text-dim);
+}
+.cap__dot.is-ok {
+  background: var(--ok);
+}
+.cap__dot.is-warn {
+  background: var(--warn);
+}
+.cap__summary {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-1);
+  flex: 1;
+  min-width: 0;
+  white-space: nowrap;
+  color: var(--text-muted);
+}
+.cap__who {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: var(--text);
+  font-weight: 600;
+}
+.cap__delivery {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.cap__sep,
+.cap__pct {
+  flex: 0 0 auto;
+}
+.cap__pct {
+  font-variant-numeric: tabular-nums;
+  color: var(--text);
+}
+.cap__more {
+  flex: 0 0 auto;
+}
+.cap__more > summary {
+  list-style: none;
+  cursor: pointer;
+  padding: 1px var(--sp-2);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-pill);
+  color: var(--text-muted);
+  font-size: var(--fs-2xs);
+  line-height: 1.4;
+}
+.cap__more > summary::-webkit-details-marker {
+  display: none;
+}
+.cap__more > summary:hover {
+  color: var(--text);
+  border-color: var(--accent);
+}
+.cap__grid {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--sp-2);
+  padding: var(--sp-2) 0 2px;
 }
 .cap__pill {
   padding: 2px var(--sp-2);
@@ -988,7 +1385,7 @@ async function retryBoot() {
   border-radius: var(--radius-sm);
   border: 1px dashed color-mix(in srgb, var(--warn) 55%, transparent);
   color: var(--warn);
-  font-size: 11px;
+  font-size: var(--fs-2xs);
 }
 .cap__quota {
   font-variant-numeric: tabular-nums;
@@ -999,7 +1396,7 @@ async function retryBoot() {
   border-radius: var(--radius-sm);
   border: 1px solid color-mix(in srgb, var(--warn) 55%, transparent);
   color: var(--warn);
-  font-size: 11px;
+  font-size: var(--fs-2xs);
   text-decoration: none;
 }
 .cap__evidence:hover {
@@ -1007,42 +1404,22 @@ async function retryBoot() {
 }
 .cap__key {
   color: var(--text-dim);
-  font-size: 11px;
+  font-size: var(--fs-2xs);
 }
 .cap__why {
   color: var(--danger);
 }
-.cap .mini {
-  margin-left: auto;
-}
-.studio-notice {
-  margin: 0;
-  padding: 6px 10px;
-  border-radius: var(--radius-sm);
-  background: color-mix(in srgb, var(--accent) 12%, transparent);
-  color: var(--text);
-  font-size: 11px;
-  cursor: pointer;
-}
-.studio-error {
-  margin: 0;
-  padding: 6px 10px;
-  border-radius: var(--radius-sm);
-  background: color-mix(in srgb, var(--danger) 12%, transparent);
-  color: var(--danger);
-  font-size: 11px;
-}
-.studio-error p {
-  margin: 0;
-}
-.studio-error p + p {
-  margin-top: var(--sp-1);
-}
+/* 深链失败条：独立于堆栈提示（带重试按钮，见 data-testid="studio-project-link-error"）。 */
 .studio-project-link-error {
   display: flex;
   align-items: center;
   flex-wrap: wrap;
   gap: var(--sp-2);
+  padding: var(--sp-2) var(--sp-3);
+  border-bottom: 1px solid var(--hairline);
+  background: color-mix(in srgb, var(--danger) 12%, transparent);
+  color: var(--danger);
+  font-size: var(--fs-2xs);
 }
 .studio-project-link-error .btn {
   margin-left: auto;
@@ -1053,7 +1430,7 @@ async function retryBoot() {
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 14px;
+  gap: var(--sp-4);
   border: 1px solid var(--border);
   border-radius: var(--radius-lg);
   background: var(--bg-surface);
@@ -1071,7 +1448,7 @@ async function retryBoot() {
   font-size: var(--fs-sm);
 }
 .studio-boot__copy p {
-  margin: 4px 0 0;
+  margin: var(--sp-1) 0 0;
   color: var(--text-muted);
   font-size: var(--fs-2xs);
 }
@@ -1081,7 +1458,12 @@ async function retryBoot() {
   }
 }
 /* 画布即工作区：不再用 grid 切出左右列。左侧脚本、右侧 AI/参数都改为
-   浮层（backdrop blur），画布始终拿满整个 .studio-body。 */
+   浮层（backdrop blur），画布始终拿满整个 .studio-body。
+   --studio-footer-h：画布底部常驻带的实测高度，自下而上是
+     序列时间线（350px，含传输条/预览/轨道/渲染摘要）
+     → 分镜带（1px 上边框 + 8 + 88 frame + 8 = 105px，仅有镜头时在场）
+   时间线高度真源在 StudioTimeline.vue；分镜带数值真源在
+   StudioStoryboardStrip.vue。窄屏由媒体池/检查器折叠按钮让出横向空间。 */
 .studio-body {
   position: relative;
   flex: 1;
@@ -1089,6 +1471,10 @@ async function retryBoot() {
   overflow: hidden;
   /* 画布直接铺到工作区边缘，不再套一层圆角卡片（圆角会把画布四角裁掉）。 */
   border-radius: 0;
+  --studio-footer-h: 350px;
+}
+.studio-body:has(.storyboard) {
+  --studio-footer-h: 455px;
 }
 .studio-stage__canvas {
   position: absolute;
@@ -1099,51 +1485,6 @@ async function retryBoot() {
   min-height: 0;
   border: 0;
   border-radius: 0;
-}
-/* 画布内部原有的「剧本 rail」与左侧悬浮脚本重复，收掉它把纵向空间还给节点。 */
-.studio-stage__canvas :deep(.script-rail) {
-  display: none;
-}
-/* 画布工具条改为浮在画布顶部：标签在左，模式/缩放工具在右，中间留白给灵动岛。 */
-.studio-stage__canvas :deep(.studio-canvas__bar) {
-  position: absolute;
-  top: 8px;
-  left: 8px;
-  right: 8px;
-  z-index: 4;
-  padding: 0;
-  border-bottom: 0;
-  background: transparent;
-  pointer-events: none;
-}
-.studio-stage__canvas :deep(.mode-switch) {
-  pointer-events: auto;
-  background: color-mix(in srgb, var(--bg-elevated) 76%, transparent);
-  backdrop-filter: blur(14px) saturate(1.15);
-}
-.studio-stage__canvas :deep(.studio-canvas__label) {
-  padding: 5px 10px;
-  border: 1px solid color-mix(in srgb, var(--border) 78%, transparent);
-  border-radius: var(--radius-pill);
-  background: color-mix(in srgb, var(--bg-elevated) 76%, transparent);
-  backdrop-filter: blur(14px) saturate(1.15);
-  pointer-events: auto;
-  font-size: var(--fs-2xs);
-}
-.studio-stage__canvas :deep(.studio-canvas__hint) {
-  display: none;
-}
-.studio-stage__canvas :deep(.studio-canvas__tools) {
-  padding: 4px 6px;
-  border: 1px solid color-mix(in srgb, var(--border) 78%, transparent);
-  border-radius: var(--radius-pill);
-  background: color-mix(in srgb, var(--bg-elevated) 76%, transparent);
-  backdrop-filter: blur(14px) saturate(1.15);
-  pointer-events: auto;
-}
-.studio-stage__canvas :deep(.studio-canvas__empty) {
-  left: 24px;
-  top: 58px;
 }
 
 /* 悬浮侧板 / 底表 / 对话卡片共用一层：半透明、细边、深阴影，明确「浮在画布上」。 */
@@ -1163,19 +1504,38 @@ async function retryBoot() {
   -webkit-backdrop-filter: blur(22px) saturate(1.2);
   backdrop-filter: blur(22px) saturate(1.2);
 }
-/* 悬浮板下沿让出画布自己的成片条（约 34px），不再被它压住一截。
-   宽度按「工具开着一侧、对话卡片停在中间」时 1440 宽仍留得出画布来定。 */
+/* 悬浮板下沿让开画布底部常驻带（分镜带 + 生产条，见 --studio-footer-h），
+   留 8px 间隙；宽度按「工具开着一侧、对话卡片停在中间」时 1440 宽仍留得出画布来定。 */
 .studio-float--left {
   top: 52px;
   left: 12px;
-  bottom: 52px;
+  bottom: calc(var(--studio-footer-h) + var(--sp-2));
   width: 296px;
 }
 .studio-float--right {
   top: 52px;
   right: 12px;
-  bottom: 52px;
+  bottom: calc(var(--studio-footer-h) + var(--sp-2));
   width: 372px;
+}
+.studio-float--operations {
+  top: 52px;
+  right: 12px;
+  bottom: calc(var(--studio-footer-h) + var(--sp-2));
+  width: min(420px, calc(100vw - 24px));
+}
+.studio-operations-toggle.has-alert {
+  color: var(--danger);
+  border-color: color-mix(in srgb, var(--danger) 42%, var(--border));
+}
+.studio-operations-count {
+  min-width: 16px;
+  padding: 0 4px;
+  border-radius: var(--radius-pill);
+  color: var(--text);
+  background: color-mix(in srgb, var(--accent) 18%, transparent);
+  font-size: 11px;
+  text-align: center;
 }
 .studio-float__head {
   display: flex;
@@ -1212,8 +1572,8 @@ async function retryBoot() {
   background: transparent;
 }
 
-/* 灵动岛：六件工具带文字标签收进一枚胶囊，悬在画布顶部中央。
-   标签让人一眼认得出「拉片」「资产」在哪，不必逐个悬停试探。 */
+/* 灵动岛：六件工具全部「图标+文字」常驻（工单 B·3），悬在画布顶部中央。
+   宽度自适应、词条不截断；极端窄档由胶囊自身横向滚动兜底，不出现「Codi…」式裁切。 */
 .studio-island {
   position: absolute;
   top: 8px;
@@ -1222,23 +1582,29 @@ async function retryBoot() {
   display: flex;
   align-items: center;
   gap: 2px;
-  padding: 4px;
+  max-width: calc(100% - 24px);
+  padding: var(--sp-1);
   border: 1px solid color-mix(in srgb, var(--border-strong) 85%, transparent);
   border-radius: var(--radius-pill);
   background: color-mix(in srgb, var(--bg-elevated) 80%, transparent);
   box-shadow: 0 10px 30px color-mix(in srgb, var(--bg) 45%, transparent);
   transform: translateX(-50%);
+  overflow-x: auto;
+  scrollbar-width: none;
   -webkit-backdrop-filter: blur(18px) saturate(1.2);
   backdrop-filter: blur(18px) saturate(1.2);
+}
+.studio-island::-webkit-scrollbar {
+  display: none;
 }
 .studio-island__btn {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 6px;
-  width: 32px;
+  gap: var(--sp-2);
+  flex: 0 0 auto;
   height: 30px;
-  padding: 0;
+  padding: 0 11px 0 9px;
   border: 0;
   border-radius: var(--radius-pill);
   background: transparent;
@@ -1257,18 +1623,7 @@ async function retryBoot() {
   color: var(--accent-foreground);
   background: var(--accent);
 }
-/* 默认只留图标；点开时才展开自己的标签，画布顶部不会被六个词条长期占满。
-   拉片与资产例外（`is-labeled`）：它们是「找不到」的两个入口，文字常驻。 */
 .studio-island__label {
-  display: none;
-}
-.studio-island__btn.is-labeled,
-.studio-island__btn.is-active {
-  width: auto;
-  padding: 0 11px 0 9px;
-}
-.studio-island__btn.is-labeled .studio-island__label,
-.studio-island__btn.is-active .studio-island__label {
   display: inline;
 }
 .studio-island__sep {
@@ -1279,19 +1634,21 @@ async function retryBoot() {
 }
 
 /* AI 对话胶囊：画布底部居中的默认形态。看起来就是一枚输入框（占位文案 + 发送键），
-   点一下才浮成对话卡片 —— 它不再占一列，也不把画布挤窄。 */
+   点一下才浮成对话卡片 —— 它不再占一列，也不把画布挤窄。
+   层序（LibTV 借鉴，自下而上）：生产条 → 分镜带 → 胶囊，间隙固定 8px；
+   生产条展开片段清单时胶囊整体上浮，绝不压在清单上。 */
 .studio-ask {
   position: absolute;
   left: 50%;
-  bottom: 48px;
+  bottom: calc(var(--studio-footer-h) + var(--sp-2));
   z-index: 9;
   display: inline-flex;
   align-items: center;
-  gap: 8px;
+  gap: var(--sp-2);
   width: clamp(240px, 32vw, 440px);
   max-width: calc(100% - 24px);
   height: 40px;
-  padding: 0 8px 0 14px;
+  padding: 0 var(--sp-2) 0 var(--sp-4);
   border: 1px solid color-mix(in srgb, var(--border-strong) 85%, transparent);
   border-radius: var(--radius-pill);
   background: color-mix(in srgb, var(--bg-elevated) 80%, transparent);
@@ -1303,7 +1660,8 @@ async function retryBoot() {
   transform: translateX(-50%);
   -webkit-backdrop-filter: blur(18px) saturate(1.2);
   backdrop-filter: blur(18px) saturate(1.2);
-  transition: left var(--dur-base) var(--ease-out), border-color var(--dur-fast) var(--ease-standard);
+  transition: left var(--dur-base) var(--ease-out), bottom var(--dur-base) var(--ease-out),
+    border-color var(--dur-fast) var(--ease-standard);
 }
 .studio-ask:hover,
 .studio-ask:focus-visible {
@@ -1341,17 +1699,18 @@ async function retryBoot() {
   box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 24%, transparent);
 }
 
-/* AI 对话卡片：从胶囊的位置浮起，与悬浮板共用同一层材质。 */
+/* AI 对话卡片：从胶囊的位置浮起，与悬浮板共用同一层材质。
+   下沿同样让开底部常驻带；max-height 保证顶部不被灵动岛裁走（岛占 top 8 + ~40 + 16 间隙）。 */
 .studio-ai {
   position: absolute;
   left: 50%;
-  bottom: 48px;
+  bottom: calc(var(--studio-footer-h) + var(--sp-2));
   z-index: 11;
   display: flex;
   flex-direction: column;
   width: min(420px, calc(100% - 24px));
   height: min(60vh, 560px);
-  min-height: 320px;
+  max-height: calc(100% - var(--studio-footer-h) - 64px);
   overflow: hidden;
   transform: translateX(-50%);
 }
@@ -1360,14 +1719,14 @@ async function retryBoot() {
   align-items: center;
   gap: var(--sp-2);
   flex: 0 0 auto;
-  padding: 6px 8px 6px var(--sp-3);
+  padding: var(--sp-2) var(--sp-2) var(--sp-2) var(--sp-3);
   border-bottom: 1px solid var(--hairline);
 }
 .studio-ai__title {
   flex: 1;
   display: inline-flex;
   align-items: center;
-  gap: 6px;
+  gap: var(--sp-2);
   min-width: 0;
   color: var(--text);
   font-size: var(--fs-xs);
@@ -1391,11 +1750,11 @@ async function retryBoot() {
 }
 
 /* 底表：资产与拉片都不再占独立页面，而是从画布底部升起。
-   下沿停在成片条与对话胶囊之上（36px 胶囊 + 12px 间距 + 44px 余量），三者互不遮挡。 */
+   下沿停在常驻带（生产条 + 分镜带）之上 8px（见 --studio-footer-h），互不遮挡。 */
 .studio-sheet {
   left: 12px;
   right: 12px;
-  bottom: 92px;
+  bottom: calc(var(--studio-footer-h) + var(--sp-2));
   z-index: 8;
 }
 .studio-sheet--assets {
@@ -1421,7 +1780,7 @@ async function retryBoot() {
   align-items: center;
   gap: var(--sp-2);
   flex: 0 0 auto;
-  padding: 6px 8px 6px var(--sp-3);
+  padding: var(--sp-2) var(--sp-2) var(--sp-2) var(--sp-3);
   border-bottom: 1px solid var(--hairline);
 }
 .studio-sheet__title {
@@ -1467,7 +1826,7 @@ async function retryBoot() {
 /* 四个标签一行放完、不折行：窄一档语言（英文）放不下时横向滚动，不把面板撑高。 */
 .tabs__btn {
   flex: 0 0 auto;
-  padding: 4px 6px;
+  padding: var(--sp-1) var(--sp-2);
   font-size: var(--fs-2xs);
   color: var(--text-dim);
   background: transparent;
@@ -1549,7 +1908,7 @@ async function retryBoot() {
   .studio-stage:has(.studio-float--right) .studio-ai {
     left: calc(50% - 180px);
   }
-  /* 窄一档的图标胶囊沿用默认规则：只有当前工具与「拉片 / 资产」展开文字。 */
+  /* 灵动岛六枚全标签，窄一档靠胶囊内横向滚动收口，不截断词条。 */
 }
 @media (max-width: 1099.98px) {
   .studio-float--left,
@@ -1557,7 +1916,7 @@ async function retryBoot() {
     top: 52px;
     left: 8px;
     right: 8px;
-    bottom: 52px;
+    bottom: calc(var(--studio-footer-h) + var(--sp-2));
     width: auto;
   }
   .studio-float--right { z-index: 9; }
@@ -1565,7 +1924,7 @@ async function retryBoot() {
   .studio-ai {
     left: 8px;
     right: 8px;
-    bottom: 52px;
+    bottom: calc(var(--studio-footer-h) + var(--sp-2));
     width: auto;
     transform: none;
   }
@@ -1582,18 +1941,21 @@ async function retryBoot() {
   }
 }
 @media (max-width: 768px) {
+  /* 灵动岛落到常驻带（生产条 + 分镜带）之上；胶囊、卡片与底表再叠高一层，
+     48 = 岛高 ~40 + 间隙 8（数值随 .studio-island 的 30px 按钮 + 8px 内边距带）。 */
   .studio-island {
     top: auto;
-    bottom: 8px;
+    bottom: calc(var(--studio-footer-h) + var(--sp-2));
   }
-  /* 灵动岛落到画布底部后，胶囊、卡片与底表都整体上移让位。 */
   .studio-ask,
-  .studio-ai { bottom: 56px; }
+  .studio-ai {
+    bottom: calc(var(--studio-footer-h) + 56px);
+  }
   .studio-sheet--assets,
   .studio-sheet--breakdown {
     left: 8px;
     right: 8px;
-    bottom: 100px;
+    bottom: calc(var(--studio-footer-h) + 56px);
   }
 }
 </style>

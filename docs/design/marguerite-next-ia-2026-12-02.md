@@ -24,6 +24,10 @@ Marguerite 将其落为两端一致的主导航，会话保持独立支柱（产
 证据、设置、账号、关于降为**子路由**（入口在 Today 卡 / Mallow 页内），不再占底栏——
 底栏五席留给五支柱，符合 muse.ai「四 tab + 会话」的心智。
 
+> 2026-12-03 补：**本地虚拟机**卡位落 Today 支柱（桌面 webui `VmConsole` 视图 + APP Today 卡片），
+> 数据源只接 `sandbox.setup.status` / `sandbox.provider.capabilities` 真实四态探测（未开通显示
+> 「可开通」入口卡，断连「—」，不造运行数字）；设定与契约见 `2026-12-03-local-vm-architecture.md`。
+
 ## §2 布局规格（照截图逐条）
 
 - **渐变头/背景**：桌面 panel 与手机角色页头用云海晨光渐变（`CloudseaGradient` /

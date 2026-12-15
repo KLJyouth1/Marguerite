@@ -1,164 +1,18 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="zh-CN">
 <head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>积分明细 — Marguerite</title>
-<meta name="description" content="看我的积分余额、流水与规则。积分是兑换层单位，底层账本仍是 token；用量接口仍是 usage（tokens）。">
-<link rel="canonical" href="credits.html">
-<meta property="og:type" content="website">
-<meta property="og:site_name" content="Marguerite">
-<meta property="og:locale" content="zh_CN">
-<meta property="og:title" content="积分明细 — Marguerite">
-<meta property="og:description" content="看我的积分余额、流水与规则。积分是兑换层单位，底层账本仍是 token；用量接口仍是 usage（tokens）。">
-<meta name="twitter:card" content="summary">
-<meta name="twitter:title" content="积分明细 — Marguerite">
-<meta name="twitter:description" content="看我的积分余额、流水与规则。积分是兑换层单位，底层账本仍是 token；用量接口仍是 usage（tokens）。">
-<link rel="icon" href="../assets/brand/favicon.ico" sizes="any">
-<link rel="icon" type="image/svg+xml" href="../assets/brand/favicon.svg">
-<link rel="apple-touch-icon" href="../assets/brand/apple-touch-icon-180.png">
-<link rel="manifest" href="../site.webmanifest">
-<meta name="theme-color" content="#0B0E14">
-<link rel="stylesheet" href="../styles.css">
-<script>document.documentElement.classList.add('js');</script>
-<link rel="stylesheet" href="../assets/nav/nav.css">
-<link rel="stylesheet" href="../assets/atlas/atlas.css">
-<link rel="stylesheet" href="account-center.css">
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex,nofollow">
+  <title>正在前往账户中心 — Marguerite</title>
+  <script>window.location.replace('/account/#usage');</script>
 </head>
 <body>
-<a class="skip" href="#main">跳到正文</a>
-<header class="nav">
-  <div class="nav__inner">
-    <a class="brand" href="../index.html" aria-label="Marguerite 首页"><img class="brand__lockup" src="../assets/brand/svg/marguerite-logo-horizontal-dark.svg" alt="Marguerite" width="240" height="56" loading="eager" decoding="async"></a>
-    <nav class="nav__links" aria-label="主导航"><a href="../index.html">首页</a><a href="../ecosystem.html" title="生态市场：技能 / 游戏 / 作品">生态市场</a>
-      <a href="../pro.html">产品</a><a href="../license.html">服务档位</a><a href="../market.html">商品市场</a><a href="../assets.html">资产库</a><a href="../docs.html">文档</a><a href="../download.html">下载</a></nav>
-    <div class="nav__auth" id="siteAuth" data-auth="guest" aria-label="账户"></div>
-    <button class="nav__toggle" id="navToggle" aria-label="打开菜单" aria-expanded="false" aria-controls="navMenu"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true" focusable="false"><path d="M4 6h16M4 12h16M4 18h16"/></svg></button>
-  </div>
-  <nav class="nav__mobile" id="navMenu" aria-label="移动端导航" hidden><a href="../index.html">首页</a><a href="../ecosystem.html" title="生态市场：技能 / 游戏 / 作品">生态市场</a>
-      <a href="../pro.html">产品</a><a href="../license.html">服务档位</a><a href="../market.html">商品市场</a><a href="../assets.html">资产库</a><a href="../docs.html">文档</a><a href="../download.html">下载</a><div class="nav__auth-mobile" id="siteAuthMobile" aria-label="账户"></div></nav>
-</header>
-<main id="main">
-  <section class="band ac-band" aria-labelledby="pageTitle">
-    <div class="wrap">
-<nav aria-label="个人中心分区"><ul class="ac-tabs">
-<li><a href="index.html">总览</a></li>
-<li><a href="profile.html">资料</a></li>
-<li><a href="subscription.html">订阅</a></li>
-<li><a href="credits.html" class="is-current" aria-current="page">积分明细</a></li>
-<li><a href="../usage.html" class="is-external">用量</a></li>
-<li><a href="achievements.html">成就</a></li>
-<li><a href="works.html">我的作品 / Skill</a></li>
-<li><a href="settings.html">设置</a></li>
-<li><a href="security.html">安全</a></li>
-<li><a href="notifications.html">通知</a></li>
-</ul></nav><p class="ac-note" data-login-host-note hidden></p>
-<header class="sec-head">
-<h1 class="sec-title" id="pageTitle">积分明细</h1>
-<p class="sec-take">看我的积分余额、流水与规则。积分是兑换层单位，底层账本仍是 token；用量接口仍是 usage（tokens）。</p>
-</header>
-<p class="ac-note">积分余额与流水接口未接通。本页只写接线关系、字段与规则，不重复写账本设计（账本设计见财务系统设计稿）。</p>
-<div class="ac-grid">
-  <div class="ac-card">
-    <h2>余额 <span class="ac-tag">未接通</span></h2>
-    <p class="ac-num">接口未返回该字段</p>
-    <p>积分按任务扣整数，每请求最少扣 1 积分；用户永远看到整齐的整数积分，不看到小数与 token。</p>
-    <p>1 积分 = 0.02 元面值（40 元 / 2000 积分）；锚：1 积分 = 0.0024 美元上游成本。换算率（1 积分 = 多少 token，因模型而异）按计费模型换算表展示。</p>
-    <p class="ac-need">需要接口：<code>GET /api/v1/account/credits</code>（未接通）</p>
-  </div>
-  <div class="ac-card">
-    <h2>与用量页的关系</h2>
-    <p>用量页（token）是底层账本口径，积分页是兑换层口径；两页在导航上并列。</p>
-    <p><a href="../usage.html">去我的用量页 →</a>（唯一已接通的页，数字只来自 <code>GET /api/v1/account/usage</code>）</p>
-  </div>
-</div>
-<section class="ac-card" style="margin-bottom:2.2rem">
-  <h2>流水 <span class="ac-tag">未接通</span></h2>
-  <p class="ac-state" data-state="empty">暂无流水记录（积分接口未接通）。</p>
-  <div class="ac-table-wrap">
-    <table class="ac-table">
-      <thead><tr><th scope="col">时间</th><th scope="col">项目 / 任务</th><th scope="col">变动（积分）</th><th scope="col">结余（积分）</th></tr></thead>
-      <tbody><tr><td colspan="4" class="ac-empty">暂无流水记录。流水表只显示真实发生的扣费，不显示示例流水。</td></tr></tbody>
-    </table>
-  </div>
-  <p class="ac-need">需要接口：<code>GET /api/v1/account/credits</code>（流水，未接通）</p>
-</section>
-<div class="ac-grid">
-  <div class="ac-card">
-    <h2>规则</h2>
-    <ul>
-      <li>积分价恒定（谷峰不传导给用户；低谷省下的钱进缓冲池）。</li>
-      <li>重定价须提前 7 天公告，绝不静默改；已购积分换算率锁定。</li>
-      <li>失败请求 0 扣。</li>
-      <li>余额不足时先做完当前任务再提示（预扣 + 宽限 −50 积分）。</li>
-      <li>中转故障回退 BYOK。</li>
-      <li>绝不中途偷换更便宜的模型、绝不截断输出。</li>
-      <li>对外口径“Marguerite 专属模型 · 极速版”即平台独家提供的模型服务，绝不声称自研 / 自训。</li>
-    </ul>
-  </div>
-  <div class="ac-card">
-    <h2>两个池子、互不兑换</h2>
-    <p>付费结算的积分（用户花钱买的）与参与奖励（投稿、教程、精选只给名声与曝光）是两个池子；“不设能量经济”指的是参与奖励，不是说没有付费积分；参与奖励永远不兑换成可抵扣算力的积分。</p>
-    <p>积分一旦消费（产生上游成本）不退；未消费部分按比例退，退款后积分同步扣回。</p>
-  </div>
-  <div class="ac-card">
-    <h2>充值方式 <span class="ac-tag ac-tag--pending">待接入</span></h2>
-    <ul>
-      <li>微信支付 —— 待接入（未接通），只做文字说明，不做支付按钮，不写上线日期</li>
-      <li>支付宝 —— 待接入（未接通），只做文字说明，不做支付按钮，不写上线日期</li>
-    </ul>
-    <p>记账主体：<strong>公司</strong>，公司有对公账户；充值经支付渠道 T+1 结算到公司对公账户（渠道接通后）。收到的钱先是负债（积分充值记预收账款），消耗时才确认为收入。</p>
-    <p class="ac-need">支付通道待接入前不能充值。商户号等敏感信息走安全输入、不进代码与文档。</p>
-  </div>
-</div>
-
-      <noscript><p class="ac-note">这个页面需要启用 JavaScript。启用后按接口返回展示；接口不可用时只显示失败原因。雏菊成长读本机 localStorage，也需要启用 JavaScript。</p></noscript>
-    </div>
-  </section>
-</main>
-<footer class="foot">
-  <div class="wrap foot__grid">
-    <div class="foot__brand">
-      <img class="foot__lockup" src="../assets/brand/svg/marguerite-logo-horizontal-dark.svg" alt="Marguerite" width="240" height="56" loading="lazy" decoding="async">
-      <p class="foot__tag">本地优先的桌面 AI Agent 工作台。片头、安装、使用，共用同一套取景。</p>
-    </div>
-    <nav class="foot__col" aria-label="站内">
-      <h2 class="foot__h">站内</h2>
-      <ul>
-        <li><a href="../ecosystem.html">生态市场</a></li>
-        <li><a href="../games.html">游戏专区</a></li>
-        <li><a href="../works.html">作品专区</a></li>
-        <li><a href="../works.html#wall">作品墙</a></li>
-        <li><a href="../control.html">控制台 / API / 权益</a></li>
-        <li><a href="../login.html">登录 / 注册</a></li>
-        <li><a href="index.html">个人中心</a></li>
-        <li><a href="../docs.html">技术文档</a></li>
-        <li><a href="../field-notes.html">案例与开发史</a></li>
-        <li><a href="../changelog.html">更新日志</a></li>
-        <li><a href="../license.html">服务档位</a></li>
-        <li><a href="../download.html">下载与校验</a></li>
-      </ul>
-    </nav>
-    <div class="foot__col">
-      <h2 class="foot__h">运行信息</h2>
-      <ul class="foot__plain">
-        <li>版本 <code data-ver>0.2.25</code></li>
-        <li>网关 <code>127.0.0.1:18790</code></li>
-        <li>CLI 路由 22 条，四入口共用</li>
-        <li>RPC 方法 541 条，内置工具 76 个</li>
-        <li>架构守卫 16 道 · 界面语言 8 种</li>
-      </ul>
-    </div>
-  </div>
-  <p class="foot__end">站内数字与口径见各节注记；没有分项的地方明确写「未分项统计」，不用 0 冒充。</p>
-  <p class="foot__status" data-backend-status data-backend-scope="status" hidden></p>
-  <!-- 页脚小屋剪影：品牌片“山顶加冕”段黑石小屋的原创描摹；装饰性，雏菊动画不受影响 -->
-  <img class="foot__cabin" src="../assets/brand/svg/cabin-silhouette.svg" alt="" aria-hidden="true" loading="lazy" decoding="async">
-</footer>
-<script src="account-center.js" defer></script>
-<script src="../login-host-guard.js" defer></script>
-<script src="../site-auth.js" defer></script>
-<script src="../assets/brand-bloom.js" defer></script>
-<script src="../assets/nav/nav.js" defer></script>
+  <main>
+    <h1>正在前往账户中心</h1>
+    <p>积分与用量信息已整合到账户中心。</p>
+    <p><a href="../index.html">返回首页</a></p>
+    <noscript><p>请启用 JavaScript 后继续，或使用上面的首页链接。</p></noscript>
+  </main>
 </body>
 </html>

@@ -475,7 +475,11 @@ mod tests {
     fn new_run_resets_previous_members() {
         let s = "sess-run-reset";
         observe(s, "run_started", &json!({ "runId": "r1", "form": "team" }));
-        observe(s, "member_started", &json!({ "runId": "r1", "memberId": "old", "role": "x" }));
+        observe(
+            s,
+            "member_started",
+            &json!({ "runId": "r1", "memberId": "old", "role": "x" }),
+        );
         observe(s, "run_started", &json!({ "runId": "r2", "form": "team" }));
         let v = snapshot(Some(s));
         let members = v["members"].as_array().unwrap();
@@ -488,7 +492,11 @@ mod tests {
     fn failed_member_is_marked_failed_not_finished() {
         let s = "sess-fail";
         observe(s, "run_started", &json!({ "runId": "r9", "form": "team" }));
-        observe(s, "member_started", &json!({ "runId": "r9", "memberId": "m", "role": "后端" }));
+        observe(
+            s,
+            "member_started",
+            &json!({ "runId": "r9", "memberId": "m", "role": "后端" }),
+        );
         observe(
             s,
             "member_completed",
@@ -505,7 +513,11 @@ mod tests {
         observe(s, "brand_new_phase", &json!({ "runId": "r" }));
         // 未见过任何帧 → 空成员，不 panic
         let v = snapshot(Some(s));
-        assert_eq!(v["members"].as_array().unwrap().len(), 1, "只有 lead 占位：{v}");
+        assert_eq!(
+            v["members"].as_array().unwrap().len(),
+            1,
+            "只有 lead 占位：{v}"
+        );
         clear(s);
     }
 
@@ -514,7 +526,11 @@ mod tests {
     #[test]
     fn member_projection_limit_reports_dropped_instead_of_silently_hiding() {
         let s = "sess-member-limit";
-        observe(s, "run_started", &json!({ "runId": "r-cap", "form": "swarm" }));
+        observe(
+            s,
+            "run_started",
+            &json!({ "runId": "r-cap", "form": "swarm" }),
+        );
         // 用 tool_call 填满缓冲：该阶段不落盘（逐帧写盘会拖慢测试/打满磁盘）。
         for i in 0..MAX_MEMBERS_PER_SESSION {
             observe(

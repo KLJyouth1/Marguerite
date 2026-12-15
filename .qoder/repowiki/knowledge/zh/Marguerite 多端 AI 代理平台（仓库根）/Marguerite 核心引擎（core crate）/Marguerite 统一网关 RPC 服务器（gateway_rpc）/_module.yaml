@@ -1,0 +1,26 @@
+schema_version: 1
+module_path: core_engine/gateway_rpc
+title: Marguerite 统一网关 RPC 服务器（gateway_rpc）
+scope:
+    - core/src/gateway/
+source_files: []
+depends_on: []
+related_to: []
+kk_module_id: 665aac2c-d58d-4c2b-a133-307c6342f14e
+kk_ordinal: 1
+kk_cards:
+    architecture_design:
+        id: 932ca4a3-9419-4688-9a06-62b182fe2820
+        title: Marguerite 统一网关 RPC 服务器（gateway_rpc）
+    coding_conventions:
+        id: d4ea0b3b-6ded-4d70-9df1-c6c3477eba2a
+        title: Marguerite 统一网关 RPC 服务器（gateway_rpc）
+    overview:
+        id: c2fb3797-2c40-4528-846c-96aef8165cd6
+        title: Marguerite 统一网关 RPC 服务器（gateway_rpc）
+    tech_stack:
+        id: f4ee6f45-0f95-404e-8a59-3278194be4d9
+        title: Marguerite 统一网关 RPC 服务器（gateway_rpc）
+    unique_setup_and_commands:
+        id: cd15f8f8-4f93-450e-98aa-72da31880a67
+        title: Marguerite 统一网关 RPC 服务器（gateway_rpc）

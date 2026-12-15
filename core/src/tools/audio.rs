@@ -43,7 +43,12 @@ use crate::tools::fs_path::RootSet;
 #[async_trait]
 pub trait AudioCloud: Send + Sync {
     /// 上传音频做转写，返回上游 JSON。
-    async fn transcribe(&self, ep: &MediaEndpoint, file: &Path, language: Option<&str>) -> Result<Value, String>;
+    async fn transcribe(
+        &self,
+        ep: &MediaEndpoint,
+        file: &Path,
+        language: Option<&str>,
+    ) -> Result<Value, String>;
     /// 合成语音，返回音频字节。
     async fn speak(&self, ep: &MediaEndpoint, body: &Value) -> Result<Vec<u8>, String>;
 }
@@ -133,9 +138,16 @@ impl AudioCloud for HttpAudioCloud {
         }
         let resp = req.send().await.map_err(|e| format!("请求失败: {e}"))?;
         let status = resp.status();
-        let text = resp.text().await.map_err(|e| format!("读取响应失败: {e}"))?;
+        let text = resp
+            .text()
+            .await
+            .map_err(|e| format!("读取响应失败: {e}"))?;
         if !status.is_success() {
-            return Err(format!("上游返回 {}：{}", status.as_u16(), tail(&text, 600)));
+            return Err(format!(
+                "上游返回 {}：{}",
+                status.as_u16(),
+                tail(&text, 600)
+            ));
         }
         serde_json::from_str(&text)
             .map_err(|e| format!("上游返回非 JSON（{e}）：{}", tail(&text, 300)))
@@ -154,7 +166,11 @@ impl AudioCloud for HttpAudioCloud {
         let status = resp.status();
         if !status.is_success() {
             let text = resp.text().await.unwrap_or_default();
-            return Err(format!("上游返回 {}：{}", status.as_u16(), tail(&text, 600)));
+            return Err(format!(
+                "上游返回 {}：{}",
+                status.as_u16(),
+                tail(&text, 600)
+            ));
         }
         resp.bytes()
             .await
@@ -178,7 +194,10 @@ fn tail(s: &str, n: usize) -> String {
 /// 等于开了一条「读任意本地音频」的旁路。只放行这三处，覆盖所有真实场景。
 fn allowed_roots(workspace: &RootSet) -> Vec<PathBuf> {
     let mut roots = workspace.all().to_vec();
-    roots.extend([std::env::temp_dir(), crate::persistence::config::Config::config_dir()]);
+    roots.extend([
+        std::env::temp_dir(),
+        crate::persistence::config::Config::config_dir(),
+    ]);
     roots
 }
 
@@ -257,8 +276,17 @@ fn local_whisper() -> Option<(PathBuf, PathBuf)> {
 fn run_powershell(script: &str) -> Result<(bool, String, String), String> {
     let mut cmd = std::process::Command::new("powershell");
     cmd.silent();
-    cmd.args(["-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-Command", script]);
-    let out = cmd.output().map_err(|e| format!("启动 PowerShell 失败: {e}"))?;
+    cmd.args([
+        "-NoProfile",
+        "-NonInteractive",
+        "-ExecutionPolicy",
+        "Bypass",
+        "-Command",
+        script,
+    ]);
+    let out = cmd
+        .output()
+        .map_err(|e| format!("启动 PowerShell 失败: {e}"))?;
     Ok((
         out.status.success(),
         String::from_utf8_lossy(&out.stdout).trim().to_string(),
@@ -282,7 +310,10 @@ pub struct AudioTranscribeTool {
 
 impl AudioTranscribeTool {
     pub fn new(workspace: impl Into<RootSet>, cloud: Arc<dyn AudioCloud>) -> Self {
-        Self { workspace: workspace.into(), cloud }
+        Self {
+            workspace: workspace.into(),
+            cloud,
+        }
     }
     pub fn with_http(workspace: impl Into<RootSet>) -> Self {
         Self::new(workspace, Arc::new(HttpAudioCloud))
@@ -353,12 +384,9 @@ impl ToolExecutor for AudioTranscribeTool {
                     // 云端失败继续走本地路径，但把原因带进最终报告（不静默吞）。
                     let fallback = self.local_paths(&file, &language).await;
                     return Ok(match fallback {
-                        Ok((text, via)) => self.finish(
-                            &text,
-                            &via,
-                            &format!("云端失败已降级：{e}"),
-                            args,
-                        ),
+                        Ok((text, via)) => {
+                            self.finish(&text, &via, &format!("云端失败已降级：{e}"), args)
+                        }
                         Err(local_err) => ToolResult::Error {
                             message: format!(
                                 "云端转写失败（{e}）；本机本地识别也不可用：{local_err}"
@@ -432,10 +460,8 @@ impl AudioTranscribeTool {
     async fn local_paths(&self, file: &Path, language: &str) -> Result<(String, String), String> {
         let mut reasons: Vec<String> = Vec::new();
         if let Some((bin, model)) = local_whisper() {
-            let out_base = std::env::temp_dir().join(format!(
-                "marguerite-asr-{}",
-                uuid::Uuid::new_v4().simple()
-            ));
+            let out_base = std::env::temp_dir()
+                .join(format!("marguerite-asr-{}", uuid::Uuid::new_v4().simple()));
             let mut cmd = std::process::Command::new(&bin);
             cmd.silent();
             cmd.args([
@@ -537,7 +563,10 @@ pub struct AudioSpeakTool {
 
 impl AudioSpeakTool {
     pub fn new(workspace: impl Into<RootSet>, cloud: Arc<dyn AudioCloud>) -> Self {
-        Self { workspace: workspace.into(), cloud }
+        Self {
+            workspace: workspace.into(),
+            cloud,
+        }
     }
     pub fn with_http(workspace: impl Into<RootSet>) -> Self {
         Self::new(workspace, Arc::new(HttpAudioCloud))
@@ -673,7 +702,11 @@ impl AudioSpeakTool {
             "$ErrorActionPreference='Stop';Add-Type -AssemblyName System.Speech;\
              $s=New-Object System.Speech.Synthesis.SpeechSynthesizer;",
         );
-        if let Some(voice) = args.get("voice").map(|s| s.trim()).filter(|s| !s.is_empty()) {
+        if let Some(voice) = args
+            .get("voice")
+            .map(|s| s.trim())
+            .filter(|s| !s.is_empty())
+        {
             script.push_str(&format!(
                 "try{{$s.SelectVoice({})}}catch{{}};",
                 ps_quote(voice)
@@ -704,7 +737,13 @@ impl AudioSpeakTool {
         Ok((bytes, "wav".to_string()))
     }
 
-    fn save(&self, bytes: &[u8], ext: &str, args: &HashMap<String, String>, via: &str) -> ToolResult {
+    fn save(
+        &self,
+        bytes: &[u8],
+        ext: &str,
+        args: &HashMap<String, String>,
+        via: &str,
+    ) -> ToolResult {
         let rel = args
             .get("out")
             .map(|s| s.trim().to_string())
@@ -752,7 +791,6 @@ impl AudioSpeakTool {
         }
     }
 }
-
 
 // MAGIC-NUMBERS: 以下常量替代原先散落在调用点的裸数字。
 /// 音频转码：输出缓冲预留 512 字节，上游超时 300s / 180s。

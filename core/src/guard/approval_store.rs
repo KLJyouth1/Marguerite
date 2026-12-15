@@ -151,17 +151,31 @@ impl ApprovalPolicyStore {
 
     /// deny 规则（wire 形状同 allow）。
     pub fn deny_patterns(&self) -> Vec<String> {
-        self.state.lock().unwrap().deny.iter().map(pattern_of).collect()
+        self.state
+            .lock()
+            .unwrap()
+            .deny
+            .iter()
+            .map(pattern_of)
+            .collect()
     }
 
     /// 精确裁决：deny 优先，其次 allow，未命中返回 `Unspecified`。
     pub fn verdict(&self, tool: &str, args_json: &str) -> ExactVerdict {
         let (tool, digest) = signature(tool, args_json);
         let state = self.state.lock().unwrap();
-        if state.deny.iter().any(|r| r.tool == tool && r.args_sha256 == digest) {
+        if state
+            .deny
+            .iter()
+            .any(|r| r.tool == tool && r.args_sha256 == digest)
+        {
             return ExactVerdict::Denied;
         }
-        if state.allow.iter().any(|r| r.tool == tool && r.args_sha256 == digest) {
+        if state
+            .allow
+            .iter()
+            .any(|r| r.tool == tool && r.args_sha256 == digest)
+        {
             return ExactVerdict::Allowed;
         }
         ExactVerdict::Unspecified

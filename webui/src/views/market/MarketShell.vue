@@ -232,7 +232,7 @@ function handleClose(): void {
 
 .market-search__input {
   background: var(--bg);
-  border: 1px solid var(--border);
+  border: 1px solid var(--border-strong);
   border-radius: var(--radius-control);
   color: var(--text);
   font-size: var(--fs-sm);

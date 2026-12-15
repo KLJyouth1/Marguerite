@@ -8,6 +8,7 @@ pub mod behavior;
 pub mod candidate;
 pub mod compact;
 pub mod cross_project;
+pub mod curve;
 pub mod embedding;
 #[cfg(feature = "real-embed")]
 pub mod embedding_real;
@@ -16,29 +17,41 @@ pub mod federated;
 pub mod flyhash;
 pub mod gateway;
 pub mod governance;
-pub mod hooks;
 pub mod home_memory;
+pub mod hooks;
+pub mod importance;
+pub mod inject;
+pub mod layers;
 pub mod lexical;
 pub mod long_term;
+pub mod maintenance;
+pub mod memstore;
+pub mod migrate;
 pub mod pages;
-pub mod promote;
 pub mod projection;
+pub mod promote;
 pub mod recall;
+pub mod retrieval;
 pub mod retrieval_intent;
+pub mod schema;
 pub mod scoring;
+pub mod segment;
 pub mod sensory;
 pub mod short_term;
 pub mod synapse;
 pub mod temporal;
 pub mod tiered;
 pub mod tiered_store;
+pub mod vector;
 pub mod writeback;
-pub mod inject;
-pub mod layers;
 
 /// 记忆检索质量的常驻离线回归（夹具 + 棘轮基线，只在 `cargo test` 里编译）。
 #[cfg(test)]
 mod recall_probe;
+
+/// #27a 基准取证（万级库索引构建 / 检索时延 / 分词与嵌入单次成本；全部 `#[ignore]`）。
+#[cfg(test)]
+mod bench27a;
 
 /// 记忆库连接策略：**WAL + busy_timeout**，三处（长期 / 短期 / 经验）共用一份。
 ///
@@ -87,11 +100,15 @@ pub use self::hooks::{MemoryHookEvent, MemoryHooks};
 pub use self::long_term::{
     HierarchicalMemory, LocalEmbedding, LongTermMemory, MemoryItem, RetrievalResult,
 };
+pub use self::memstore::{MemoryStore, NewMemory, RowView, WriteAction, WriteOutcome};
 pub use self::pages::{KnowledgePage, PageStore};
+pub use self::retrieval::{RetrievalMode, RetrievalOutcome, Retrieved, SearchRequest};
+pub use self::schema::{MEMORY_SCHEMA_VERSION, SCHEMA_VERSION_KEY};
 pub use self::sensory::SensoryMemory;
 pub use self::short_term::{SessionSummary, ShortTermMemory};
 pub use self::synapse::{SynapseEdge, SynapseGraph, SynapseStats};
 pub use self::tiered::{MemoryTierVariant, TieredEntry, TieredHit, TieredMemory};
+pub use self::vector::{ModelSpec, VectorState};
 
 /// 用同目录临时文件替换目标；Windows 的 `rename` 不能覆盖既有文件。
 pub(crate) fn replace_file(tmp: &std::path::Path, target: &std::path::Path) -> std::io::Result<()> {

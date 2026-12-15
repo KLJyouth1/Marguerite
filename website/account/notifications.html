@@ -1,145 +1,18 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="zh-CN">
 <head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>通知 — Marguerite</title>
-<meta name="description" content="通知列表（按类型分组）+ 每类开关。通知是“提醒我”，审计日志是“留痕备查”，两页不混用。">
-<link rel="canonical" href="notifications.html">
-<meta property="og:type" content="website">
-<meta property="og:site_name" content="Marguerite">
-<meta property="og:locale" content="zh_CN">
-<meta property="og:title" content="通知 — Marguerite">
-<meta property="og:description" content="通知列表（按类型分组）+ 每类开关。通知是“提醒我”，审计日志是“留痕备查”，两页不混用。">
-<meta name="twitter:card" content="summary">
-<meta name="twitter:title" content="通知 — Marguerite">
-<meta name="twitter:description" content="通知列表（按类型分组）+ 每类开关。通知是“提醒我”，审计日志是“留痕备查”，两页不混用。">
-<link rel="icon" href="../assets/brand/favicon.ico" sizes="any">
-<link rel="icon" type="image/svg+xml" href="../assets/brand/favicon.svg">
-<link rel="apple-touch-icon" href="../assets/brand/apple-touch-icon-180.png">
-<link rel="manifest" href="../site.webmanifest">
-<meta name="theme-color" content="#0B0E14">
-<link rel="stylesheet" href="../styles.css">
-<script>document.documentElement.classList.add('js');</script>
-<link rel="stylesheet" href="../assets/nav/nav.css">
-<link rel="stylesheet" href="../assets/atlas/atlas.css">
-<link rel="stylesheet" href="account-center.css">
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex,nofollow">
+  <title>正在前往账户中心 — Marguerite</title>
+  <script>window.location.replace('/account/');</script>
 </head>
 <body>
-<a class="skip" href="#main">跳到正文</a>
-<header class="nav">
-  <div class="nav__inner">
-    <a class="brand" href="../index.html" aria-label="Marguerite 首页"><img class="brand__lockup" src="../assets/brand/svg/marguerite-logo-horizontal-dark.svg" alt="Marguerite" width="240" height="56" loading="eager" decoding="async"></a>
-    <nav class="nav__links" aria-label="主导航"><a href="../index.html">首页</a><a href="../ecosystem.html" title="生态市场：技能 / 游戏 / 作品">生态市场</a>
-      <a href="../pro.html">产品</a><a href="../license.html">服务档位</a><a href="../market.html">商品市场</a><a href="../assets.html">资产库</a><a href="../docs.html">文档</a><a href="../download.html">下载</a></nav>
-    <div class="nav__auth" id="siteAuth" data-auth="guest" aria-label="账户"></div>
-    <button class="nav__toggle" id="navToggle" aria-label="打开菜单" aria-expanded="false" aria-controls="navMenu"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true" focusable="false"><path d="M4 6h16M4 12h16M4 18h16"/></svg></button>
-  </div>
-  <nav class="nav__mobile" id="navMenu" aria-label="移动端导航" hidden><a href="../index.html">首页</a><a href="../ecosystem.html" title="生态市场：技能 / 游戏 / 作品">生态市场</a>
-      <a href="../pro.html">产品</a><a href="../license.html">服务档位</a><a href="../market.html">商品市场</a><a href="../assets.html">资产库</a><a href="../docs.html">文档</a><a href="../download.html">下载</a><div class="nav__auth-mobile" id="siteAuthMobile" aria-label="账户"></div></nav>
-</header>
-<main id="main">
-  <section class="band ac-band" aria-labelledby="pageTitle">
-    <div class="wrap">
-<nav aria-label="个人中心分区"><ul class="ac-tabs">
-<li><a href="index.html">总览</a></li>
-<li><a href="profile.html">资料</a></li>
-<li><a href="subscription.html">订阅</a></li>
-<li><a href="credits.html">积分明细</a></li>
-<li><a href="../usage.html" class="is-external">用量</a></li>
-<li><a href="achievements.html">成就</a></li>
-<li><a href="works.html">我的作品 / Skill</a></li>
-<li><a href="settings.html">设置</a></li>
-<li><a href="security.html">安全</a></li>
-<li><a href="notifications.html" class="is-current" aria-current="page">通知</a></li>
-</ul></nav><p class="ac-note" data-login-host-note hidden></p>
-<header class="sec-head">
-<h1 class="sec-title" id="pageTitle">通知</h1>
-<p class="sec-take">通知列表（按类型分组）+ 每类开关。通知是“提醒我”，审计日志是“留痕备查”，两页不混用。</p>
-</header>
-<p class="ac-note">通知依赖后端事件（作品被复用、审核结果、结算到账），均未接通。开关本身也不得假装“已生效”——通知通道未接通，开关保存后待通道接通才生效。第一版只定类型与开关结构，不得伪造通知。</p>
-<section class="ac-card" style="margin-bottom:2.2rem">
-  <h2>通知列表 <span class="ac-tag">未接通</span></h2>
-  <p class="ac-state" data-state="empty">暂无通知（通知接口未接通）。通知本身是“可点开的”（点开即到相关页面），不是纯文本。</p>
-  <p class="ac-need">需要接口：<code>GET /api/v1/account/notifications</code>（未接通）</p>
-</section>
-<div class="ac-grid">
-  <div class="ac-card">
-    <h2>作品动态 <span class="ac-tag">未接通</span></h2>
-    <ul>
-      <li><label><input type="checkbox" disabled data-requires-api="notifications-toggle"> 作品被浏览 / 点赞 / 复用 / 评论</label></li>
-    </ul>
-  </div>
-  <div class="ac-card">
-    <h2>Skill 动态 <span class="ac-tag">未接通</span></h2>
-    <ul>
-      <li><label><input type="checkbox" disabled data-requires-api="notifications-toggle"> Skill 被安装 / 被评价</label></li>
-    </ul>
-  </div>
-  <div class="ac-card">
-    <h2>审核与结算 <span class="ac-tag">未接通</span></h2>
-    <ul>
-      <li><label><input type="checkbox" disabled data-requires-api="notifications-toggle"> 审核结果</label></li>
-      <li><label><input type="checkbox" disabled data-requires-api="notifications-toggle"> 结算到账</label></li>
-    </ul>
-  </div>
-  <div class="ac-card">
-    <h2>分享与公告 <span class="ac-tag">未接通</span></h2>
-    <ul>
-      <li><label><input type="checkbox" disabled data-requires-api="notifications-toggle"> 分享带来新用户（“带来新伙伴”成就）</label></li>
-      <li><label><input type="checkbox" disabled data-requires-api="notifications-toggle"> 系统公告</label></li>
-    </ul>
-  </div>
-</div>
-<p class="ac-note">每类各一个开关（按类型开关 + 按作品 / Skill 粒度，待定）。通知通道接通前，以上开关均为禁用态。</p>
-
-      <noscript><p class="ac-note">这个页面需要启用 JavaScript。启用后按接口返回展示；接口不可用时只显示失败原因。雏菊成长读本机 localStorage，也需要启用 JavaScript。</p></noscript>
-    </div>
-  </section>
-</main>
-<footer class="foot">
-  <div class="wrap foot__grid">
-    <div class="foot__brand">
-      <img class="foot__lockup" src="../assets/brand/svg/marguerite-logo-horizontal-dark.svg" alt="Marguerite" width="240" height="56" loading="lazy" decoding="async">
-      <p class="foot__tag">本地优先的桌面 AI Agent 工作台。片头、安装、使用，共用同一套取景。</p>
-    </div>
-    <nav class="foot__col" aria-label="站内">
-      <h2 class="foot__h">站内</h2>
-      <ul>
-        <li><a href="../ecosystem.html">生态市场</a></li>
-        <li><a href="../games.html">游戏专区</a></li>
-        <li><a href="../works.html">作品专区</a></li>
-        <li><a href="../works.html#wall">作品墙</a></li>
-        <li><a href="../control.html">控制台 / API / 权益</a></li>
-        <li><a href="../login.html">登录 / 注册</a></li>
-        <li><a href="index.html">个人中心</a></li>
-        <li><a href="../docs.html">技术文档</a></li>
-        <li><a href="../field-notes.html">案例与开发史</a></li>
-        <li><a href="../changelog.html">更新日志</a></li>
-        <li><a href="../license.html">服务档位</a></li>
-        <li><a href="../download.html">下载与校验</a></li>
-      </ul>
-    </nav>
-    <div class="foot__col">
-      <h2 class="foot__h">运行信息</h2>
-      <ul class="foot__plain">
-        <li>版本 <code data-ver>0.2.25</code></li>
-        <li>网关 <code>127.0.0.1:18790</code></li>
-        <li>CLI 路由 22 条，四入口共用</li>
-        <li>RPC 方法 541 条，内置工具 76 个</li>
-        <li>架构守卫 16 道 · 界面语言 8 种</li>
-      </ul>
-    </div>
-  </div>
-  <p class="foot__end">站内数字与口径见各节注记；没有分项的地方明确写「未分项统计」，不用 0 冒充。</p>
-  <p class="foot__status" data-backend-status data-backend-scope="status" hidden></p>
-  <!-- 页脚小屋剪影：品牌片“山顶加冕”段黑石小屋的原创描摹；装饰性，雏菊动画不受影响 -->
-  <img class="foot__cabin" src="../assets/brand/svg/cabin-silhouette.svg" alt="" aria-hidden="true" loading="lazy" decoding="async">
-</footer>
-<script src="account-center.js" defer></script>
-<script src="../login-host-guard.js" defer></script>
-<script src="../site-auth.js" defer></script>
-<script src="../assets/brand-bloom.js" defer></script>
-<script src="../assets/nav/nav.js" defer></script>
+  <main>
+    <h1>正在前往账户中心</h1>
+    <p>此页面已整合到账户中心。</p>
+    <p><a href="../index.html">返回首页</a></p>
+    <noscript><p>请启用 JavaScript 后继续，或使用上面的首页链接。</p></noscript>
+  </main>
 </body>
 </html>

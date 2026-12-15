@@ -512,21 +512,21 @@ onMounted(() => {
   margin: 0 auto;
   display: flex;
   flex-direction: column;
-  gap: 14px;
+  gap: var(--sp-4);
 }
 
 .tactics-card {
   border: 1px solid var(--hairline);
   border-radius: var(--radius-sm);
   background: var(--card);
-  padding: 14px 16px;
+  padding: var(--sp-4) var(--sp-4);
 }
 
 .tactics-card__head {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 10px;
+  gap: var(--sp-3);
 }
 
 .tactics-card__title {
@@ -536,7 +536,7 @@ onMounted(() => {
 }
 
 .tactics-card__subtitle {
-  margin: 14px 0 6px;
+  margin: var(--sp-4) 0 var(--sp-2);
   font-size: var(--fs-xs);
   font-weight: 600;
   letter-spacing: 0.02em;
@@ -544,13 +544,13 @@ onMounted(() => {
 }
 
 .tactics-hint {
-  margin: 4px 0 6px;
+  margin: var(--sp-1) 0 var(--sp-2);
   font-size: var(--fs-xs);
   color: var(--text-dim);
 }
 
 .tactics-note {
-  padding: 8px 10px;
+  padding: var(--sp-2) var(--sp-3);
   border: 1px solid var(--hairline);
   border-radius: var(--radius-sm);
   font-size: var(--fs-xs);
@@ -564,14 +564,14 @@ onMounted(() => {
 .tactics-table {
   width: 100%;
   border-collapse: collapse;
-  margin-top: 6px;
+  margin-top: var(--sp-2);
   font-size: var(--fs-xs);
 }
 
 .tactics-table th,
 .tactics-table td {
   text-align: left;
-  padding: 6px 8px;
+  padding: var(--sp-2) var(--sp-2);
   border-bottom: 1px solid var(--hairline);
   vertical-align: middle;
 }
@@ -603,7 +603,7 @@ onMounted(() => {
   width: 100%;
   box-sizing: border-box;
   padding: 5px 7px;
-  border: 1px solid var(--hairline);
+  border: 1px solid var(--border-strong);
   border-radius: var(--radius-sm);
   background: var(--bg);
   color: var(--text);
@@ -616,26 +616,26 @@ onMounted(() => {
 }
 
 .tactics-icon-btn {
-  padding: 4px 6px;
+  padding: var(--sp-1) var(--sp-2);
 }
 
 .tactics-grid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(170px, 1fr));
-  gap: 10px;
-  margin-top: 10px;
+  gap: var(--sp-3);
+  margin-top: var(--sp-3);
 }
 
 .tactics-field {
   display: flex;
   flex-direction: column;
-  gap: 4px;
+  gap: var(--sp-1);
   font-size: var(--fs-xs);
   color: var(--text-dim);
 }
 
 .tactics-issues {
-  margin: 10px 0 0;
+  margin: var(--sp-3) 0 0;
   padding-left: var(--sp-4);
   font-size: var(--fs-xs);
   color: var(--accent);
@@ -662,8 +662,8 @@ onMounted(() => {
 }
 
 .tactics-verdict {
-  margin-top: 10px;
-  padding: 10px 12px;
+  margin-top: var(--sp-3);
+  padding: var(--sp-3) var(--sp-3);
   border: 1px solid color-mix(in srgb, var(--accent) 35%, var(--hairline));
   border-radius: var(--radius-sm);
   background: color-mix(in srgb, var(--accent) 8%, var(--card));
@@ -680,7 +680,7 @@ onMounted(() => {
 }
 
 .tactics-verdict__reason {
-  margin-top: 4px;
+  margin-top: var(--sp-1);
   font-size: var(--fs-xs);
   color: var(--text-dim);
 }
@@ -689,8 +689,8 @@ onMounted(() => {
 .tactics-gaps {
   display: flex;
   flex-direction: column;
-  gap: 6px;
-  margin: 6px 0 0;
+  gap: var(--sp-2);
+  margin: var(--sp-2) 0 0;
   padding: 0;
   list-style: none;
 }
@@ -698,7 +698,7 @@ onMounted(() => {
 .tactics-unknown,
 .tactics-gaps li {
   display: flex;
-  gap: 8px;
+  gap: var(--sp-2);
   align-items: baseline;
   font-size: var(--fs-xs);
   color: var(--text-dim);
@@ -712,8 +712,8 @@ onMounted(() => {
 .tactics-why {
   display: flex;
   flex-direction: column;
-  gap: 6px;
-  margin: 6px 0 0;
+  gap: var(--sp-2);
+  margin: var(--sp-2) 0 0;
   padding-left: var(--sp-4);
   font-size: var(--fs-xs);
 }
@@ -721,7 +721,7 @@ onMounted(() => {
 .tactics-why-not li {
   display: flex;
   flex-wrap: wrap;
-  gap: 8px;
+  gap: var(--sp-2);
 }
 
 .tactics-why-not__reason {
@@ -736,14 +736,14 @@ onMounted(() => {
 .tactics-premortem {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
-  gap: 10px;
-  margin-top: 6px;
+  gap: var(--sp-3);
+  margin-top: var(--sp-2);
 }
 
 .tactics-premortem__item {
   border: 1px solid var(--hairline);
   border-radius: var(--radius-sm);
-  padding: 10px 12px;
+  padding: var(--sp-3) var(--sp-3);
   font-size: var(--fs-xs);
 }
 
@@ -759,20 +759,20 @@ onMounted(() => {
 }
 
 .tactics-premortem__evidence {
-  margin-top: 6px;
+  margin-top: var(--sp-2);
   color: var(--text);
 }
 
 .tactics-premortem__mitigation {
-  margin-top: 4px;
+  margin-top: var(--sp-1);
   color: var(--text-dim);
 }
 
 .tactics-replay-bar {
   display: flex;
-  gap: 8px;
+  gap: var(--sp-2);
   align-items: center;
-  margin-top: 6px;
+  margin-top: var(--sp-2);
 }
 
 .tactics-replay-bar .tactics-input {
@@ -784,7 +784,7 @@ onMounted(() => {
 }
 
 .tactics-why__item {
-  margin-bottom: 8px;
+  margin-bottom: var(--sp-2);
 }
 
 .tactics-why__question {
@@ -799,9 +799,9 @@ onMounted(() => {
 
 .tactics-why__meta {
   display: flex;
-  gap: 8px;
+  gap: var(--sp-2);
   align-items: center;
-  margin-top: 4px;
+  margin-top: var(--sp-1);
   color: var(--text-dim);
 }
 

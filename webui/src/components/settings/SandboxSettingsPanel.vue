@@ -18,6 +18,23 @@
       </span>
     </header>
 
+    <section
+      class="sandbox-runtime-evidence"
+      data-testid="sandbox-runtime-evidence"
+      :data-state="isolationEvidence.state"
+      :data-reason="isolationEvidence.reasonCode"
+      :aria-label="t('settings.sandbox.isolationTitle')"
+    >
+      <div class="sandbox-runtime-evidence__head">
+        <strong>{{ t('settings.sandbox.isolationTitle') }}</strong>
+        <span class="mcp-badge" data-testid="sandbox-isolation-state">{{ isolationStateLabel }}</span>
+      </div>
+      <p data-testid="sandbox-isolation-evidence">{{ isolationEvidenceText }}</p>
+      <p v-if="sandboxSetupStatus?.detail" data-testid="sandbox-isolation-detail">
+        {{ sandboxSetupStatus.detail }}
+      </p>
+    </section>
+
     <p v-if="capabilityIsolationNote" class="sandbox-settings__note" data-testid="sandbox-capability-note">
       {{ capabilityIsolationNote }}
     </p>
@@ -405,6 +422,7 @@ import {
 } from '@/composables/settings/useSandboxSettings'
 import { useSandboxSetupStore } from '@/stores/sandboxSetup'
 import { useRpcStore } from '@/stores/rpc'
+import { classifyIsolationRuntime } from '@/utils/settings/capabilityRuntimeState'
 import { BROWSER_BLANK_START_URL, normalizeBrowserUrl } from '@/workbench/browserItems'
 import {
   fetchSandboxProviderCapabilities,
@@ -415,6 +433,25 @@ import {
 } from '@/api/sandboxProviderCapabilities'
 
 const { t } = useI18n()
+const isolationEvidence = computed(() => classifyIsolationRuntime({
+  capability: capability.value,
+  setup: sandboxSetupStatus.value,
+  checkFailed: capabilityCheckFailed.value,
+}))
+const isolationStateLabel = computed(() => t(
+  `settings.sandbox.isolationState.${isolationEvidence.value.state}`,
+))
+const isolationEvidenceText = computed(() => {
+  const evidence = isolationEvidence.value
+  if (evidence.state === 'verified' && evidence.verificationSource) {
+    return t('settings.sandbox.isolationEvidence', {
+      source: evidence.verificationSource,
+      version: evidence.probeVersion ?? '—',
+    })
+  }
+  if (evidence.reasonCode) return evidence.reasonCode
+  return t('settings.sandbox.isolationNoEvidence')
+})
 // 诚实的能力状态：策略层（安全模式）可用，但 OS 级隔离运行时未内置 —— 分开展示，避免「安全模式不可用」误导。
 const capabilityIsolationNote = computed(() => {
   if (!capability.value) return ''
@@ -450,6 +487,7 @@ const {
   capabilityCheckFailed,
   loadError,
   capability,
+  sandboxSetupStatus,
   canRequestSandboxSetup,
   draft,
   builtinDenyWritePaths,
@@ -928,6 +966,37 @@ onMounted(() => void loadBrowserStatus())
 .sandbox-settings__status.is-ready {
   border-color: color-mix(in srgb, var(--ok) 45%, var(--border));
   color: var(--ok);
+}
+
+.sandbox-runtime-evidence {
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-1);
+  padding: var(--sp-3);
+}
+
+.sandbox-runtime-evidence[data-state='failed'] {
+  border-color: color-mix(in srgb, var(--danger) 45%, var(--border));
+}
+
+.sandbox-runtime-evidence[data-state='verified'] {
+  border-color: color-mix(in srgb, var(--ok) 40%, var(--border));
+}
+
+.sandbox-runtime-evidence__head {
+  align-items: center;
+  display: flex;
+  justify-content: space-between;
+  gap: var(--sp-3);
+}
+
+.sandbox-runtime-evidence p {
+  color: var(--text-muted);
+  font-size: var(--fs-xs);
+  margin: 0;
+  overflow-wrap: anywhere;
 }
 
 .sandbox-setup-result {

@@ -1,3 +1,4 @@
+import { isMotionReduced } from '@/composables/useMotionPreference'
 import { ref, computed, watch } from 'vue'
 import { defineStore } from 'pinia'
 import { getPlatform } from '@/platform'
@@ -259,7 +260,7 @@ export const useAppStore = defineStore('app', () => {
   // belt to this braces, so a mid-session preference change also stops the loop.
   // flush:'sync' keeps the DOM write synchronous (and directly testable).
   function applyBootAnimation() {
-    const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    const reduced = isMotionReduced()
     const mode = reduced && bootAnimation.value === 'full' ? 'minimal' : bootAnimation.value
     document.documentElement.setAttribute('data-boot', mode)
   }

@@ -54,11 +54,12 @@ describe('App sidebar chrome contract', () => {
     )
   })
 
-  it('keeps the primary rail to twelve items or fewer', () => {
+  it('keeps the Work command band to twelve items or fewer (not the first-screen rail)', () => {
+    // 2026-12-12：首屏 rail 已单独收紧为 3 路由 + 新建 + 设置 ≤5；
+    // 这里的 11 项是命令面板/“全部工具”的 Work flat 数据源，不是可见首屏。
     // 2026-11-16：/studio 与 /design 进入工作区，上限 9 → 10。
     // 2026-11-29：/modes、/miniapp、/review 三个新工作区随 muse-bridge 批次
     // 进入 primary rail，上限 10 → 12；再增需要重议。
-    // 这条守卫的意义是“不让 rail 无限膨胀”，不是“永远停在 9”。
     const workNav = getWorkNavigationSection()
     expect(workNav.length).toBeLessThanOrEqual(12)
     expect(workNav.length).toBeGreaterThan(0)

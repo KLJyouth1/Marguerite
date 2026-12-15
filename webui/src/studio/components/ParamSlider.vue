@@ -65,7 +65,7 @@ function commit(raw: string | number) {
   display: flex;
   align-items: baseline;
   justify-content: space-between;
-  gap: 8px;
+  gap: var(--sp-2);
   font-size: 11px;
   color: var(--text-muted);
 }

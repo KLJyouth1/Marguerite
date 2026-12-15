@@ -60,7 +60,7 @@ const { t } = useI18n()
   align-items: center;
   min-width: 0;
   min-height: 28px;
-  gap: 6px;
+  gap: var(--sp-2);
   margin-left: auto;
   padding: 2px 3px 2px 9px;
   border: 1px solid var(--border);

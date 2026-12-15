@@ -29,6 +29,7 @@ pub mod checkpoint;
 pub mod decision_guard;
 pub mod decision_reuse;
 pub mod dispatch;
+pub mod dispatch_contract;
 pub mod distill;
 pub mod dsh_bridge;
 pub mod dsh_plugin_host;
@@ -37,6 +38,7 @@ pub mod eval;
 pub mod evolve;
 pub mod hooks;
 pub mod ledger;
+pub mod liveness;
 pub mod meta;
 pub mod quality_gate;
 pub mod registry;
@@ -71,8 +73,7 @@ pub use eval::{
 pub use evolve::{EvolutionRecord, EvolutionRunner};
 pub use hooks::{HookContext, HookDecision, HookFn, HookOutcome, HookPhase, HookRunner};
 pub use ledger::{
-    global as global_ledger, HarnessLedger, ItemRecord, ItemRow, LedgerStatus, ReplayDigest,
-    RunRow,
+    global as global_ledger, HarnessLedger, ItemRecord, ItemRow, LedgerStatus, ReplayDigest, RunRow,
 };
 pub use meta::{
     diagnose, evaluate_candidate, extract_signals, observe_recent, plan_improvement,
@@ -87,8 +88,8 @@ pub use subagent::{
     SubagentBudget,
 };
 pub use trust::{
-    budget_gate, trust_gate, BudgetVerdict, ChangeKind, ChangeProposal, ChangeRecord,
-    EditBudget, TrustVerdict, VerificationRecord,
+    budget_gate, trust_gate, BudgetVerdict, ChangeKind, ChangeProposal, ChangeRecord, EditBudget,
+    TrustVerdict, VerificationRecord,
 };
 
 /// [`Harness`] 门面的接线状态（编译期可见，模块头 `WIRING_STATE` 与门禁登记三处一致）。
@@ -216,20 +217,15 @@ impl Harness {
         // 按配置开启 worktree 隔离；默认关闭，关闭时不调用 with_worktree，
         // 行为与改动前逐字节一致。初始化失败（非 git 仓库等）时保持关闭并
         // 记录原因，不 panic、不假装隔离成功。
-        let mut subagents = IsolatedSubagents::new(
-            manager,
-            config.data_dir.clone(),
-            config.budget_per_subagent,
-        );
+        let mut subagents =
+            IsolatedSubagents::new(manager, config.data_dir.clone(), config.budget_per_subagent);
         let mut worktree_init_error = None;
         if config.worktree_isolation {
             let session = config
                 .worktree_session
                 .clone()
                 .unwrap_or_else(|| format!("harness-{}", uuid::Uuid::new_v4().simple()));
-            if let Err(err) = subagents
-                .enable_worktree(config.workspace.clone(), &session)
-            {
+            if let Err(err) = subagents.enable_worktree(config.workspace.clone(), &session) {
                 worktree_init_error = Some(err.to_string());
             }
         }
@@ -452,7 +448,9 @@ fn infer_write_hazard(task: &str, role: &str) -> bool {
         "edit_file",
     ];
     let text = format!("{task}\n{role}").to_lowercase();
-    MARKERS.iter().any(|marker| text.contains(&marker.to_lowercase()))
+    MARKERS
+        .iter()
+        .any(|marker| text.contains(&marker.to_lowercase()))
 }
 
 #[cfg(test)]

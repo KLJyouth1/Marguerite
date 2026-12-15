@@ -169,10 +169,10 @@ mod tests {
             "8.8.8.8",
             "1.1.1.1",
             "203.0.113.9",
-            "172.32.0.1",   // just outside /12
-            "192.169.0.1",  // outside /16
-            "11.0.0.1",     // outside /8
-            "127.0.0.1",    // loopback, not LAN
+            "172.32.0.1",  // just outside /12
+            "192.169.0.1", // outside /16
+            "11.0.0.1",    // outside /8
+            "127.0.0.1",   // loopback, not LAN
             "example.com",
         ] {
             assert!(!is_private_lan(h), "expected NOT private LAN: {h}");
@@ -187,10 +187,7 @@ mod tests {
         assert_eq!(policy.allow("localhost"), Allowance::AllowedLoopback);
 
         // Private LAN is denied once air-gapped.
-        assert_eq!(
-            policy.allow("192.168.1.10"),
-            Allowance::DeniedLabeledCloud
-        );
+        assert_eq!(policy.allow("192.168.1.10"), Allowance::DeniedLabeledCloud);
         assert_eq!(policy.allow("10.0.0.5"), Allowance::DeniedLabeledCloud);
         // Public cloud denied.
         assert_eq!(policy.allow("8.8.8.8"), Allowance::DeniedLabeledCloud);
@@ -204,10 +201,7 @@ mod tests {
     fn non_airgap_allows_loopback_and_lan_but_not_cloud() {
         let policy = OutboundPolicy::new(false);
         assert_eq!(policy.allow("127.0.0.1"), Allowance::AllowedLoopback);
-        assert_eq!(
-            policy.allow("192.168.1.10"),
-            Allowance::AllowedPrivateLan
-        );
+        assert_eq!(policy.allow("192.168.1.10"), Allowance::AllowedPrivateLan);
         assert_eq!(policy.allow("10.0.0.5"), Allowance::AllowedPrivateLan);
         assert_eq!(policy.allow("172.20.4.4"), Allowance::AllowedPrivateLan);
 

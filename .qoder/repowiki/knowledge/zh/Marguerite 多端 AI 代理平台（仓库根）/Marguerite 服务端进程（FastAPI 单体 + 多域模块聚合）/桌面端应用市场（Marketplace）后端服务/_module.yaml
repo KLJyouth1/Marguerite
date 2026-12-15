@@ -1,0 +1,28 @@
+schema_version: 1
+module_path: backend_server/app_marketplace
+title: 桌面端应用市场（Marketplace）后端服务
+scope:
+    - server/app/marketplace/
+source_files: []
+depends_on: []
+related_to:
+    - path: backend_server/app_governance
+      reason: Marketplace 产品提审审核流程依赖 Governance 规则引擎的自动扫描结果进行发布裁决
+kk_module_id: a4a9de14-3aac-4a0b-b65b-48012678a8cc
+kk_ordinal: 7
+kk_cards:
+    architecture_design:
+        id: 3439c780-c1fc-43ff-9798-f6b3613a83a3
+        title: 桌面端应用市场（Marketplace）后端服务
+    coding_conventions:
+        id: bc306b03-beb3-4d3e-8ee7-debbf094ee3a
+        title: 桌面端应用市场（Marketplace）后端服务
+    overview:
+        id: d37761d9-d974-4985-9afd-9b95fc566317
+        title: 桌面端应用市场（Marketplace）后端服务
+    tech_stack:
+        id: 5e16f11f-5ad0-459b-afa3-4c2ae93b64cd
+        title: 桌面端应用市场（Marketplace）后端服务
+    unique_setup_and_commands:
+        id: 47be2be9-a9ab-4703-8f74-276d72004ecb
+        title: 桌面端应用市场（Marketplace）后端服务

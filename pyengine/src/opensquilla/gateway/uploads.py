@@ -63,6 +63,9 @@ _ALLOWED_MIMES: frozenset[str] = ALLOWED_MEDIA_TYPES
 _DEFAULT_MAX_FILE_BYTES = 30 * 1024 * 1024
 _DEFAULT_MAX_TOTAL_BYTES = 300 * 1024 * 1024
 _DEFAULT_TTL_SECONDS = 10 * 60
+#: multipart 边界与字段头的开销余量：声明长度超过「文件上限 + 余量」即在
+#: Starlette 把整个请求体落盘/spool 之前拒掉，不等数据被吃进来再判超限。
+_MULTIPART_OVERHEAD_BYTES = 64 * 1024
 
 
 class UploadStoreError(Exception):
@@ -500,6 +503,22 @@ def register_upload_routes(
                     status_code=401,
                 )
 
+        read_cap = min(store.max_file_bytes, store.max_total_bytes)
+        declared = request.headers.get("content-length")
+        if declared:
+            try:
+                declared_bytes = int(declared)
+            except ValueError:
+                return JSONResponse({"error": "invalid Content-Length"}, status_code=400)
+            if declared_bytes > read_cap + _MULTIPART_OVERHEAD_BYTES:
+                return JSONResponse(
+                    {
+                        "error": f"upload exceeds {read_cap} byte staged-upload cap",
+                        "code": "TOO_LARGE",
+                    },
+                    status_code=413,
+                )
+
         try:
             form = await request.form()
         except Exception as exc:
@@ -527,7 +546,6 @@ def register_upload_routes(
                 {"error": "missing or invalid 'mime' / content-type"}, status_code=400
             )
 
-        read_cap = min(store.max_file_bytes, store.max_total_bytes)
         payload = await upload.read(read_cap + 1)
         if not isinstance(payload, bytes) or len(payload) == 0:
             return JSONResponse(

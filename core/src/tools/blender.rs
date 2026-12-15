@@ -77,9 +77,7 @@ impl BlenderRunner for SystemBlenderRunner {
         cmd.args(args);
         cmd.stdout(std::process::Stdio::piped());
         cmd.stderr(std::process::Stdio::piped());
-        let mut child = cmd
-            .spawn()
-            .map_err(|e| anyhow!("启动 blender 失败：{e}"))?;
+        let mut child = cmd.spawn().map_err(|e| anyhow!("启动 blender 失败：{e}"))?;
         let started = std::time::Instant::now();
         loop {
             match child.try_wait() {
@@ -140,11 +138,7 @@ impl BlenderTool {
                  或设置 MARGUERITE_BLENDER 指向 blender.exe"
             )
         })?;
-        Ok(Self::new(
-            workspace,
-            Arc::new(SystemBlenderRunner),
-            binary,
-        ))
+        Ok(Self::new(workspace, Arc::new(SystemBlenderRunner), binary))
     }
 
     fn resolve_arg(&self, args: &HashMap<String, String>, key: &str) -> Result<PathBuf, String> {
@@ -299,7 +293,12 @@ impl ToolExecutor for BlenderTool {
                 self.binary.to_string_lossy().into_owned(),
                 "--version".into(),
             ];
-            return match self.runner.run(&argv[0], &argv[1..], Duration::from_secs(60), Some(self.workspace.primary())) {
+            return match self.runner.run(
+                &argv[0],
+                &argv[1..],
+                Duration::from_secs(60),
+                Some(self.workspace.primary()),
+            ) {
                 Ok(out) if out.exit_code == 0 => {
                     let version = out
                         .stdout
@@ -346,7 +345,11 @@ impl ToolExecutor for BlenderTool {
                     code: "BLENDER_INPUT_MISSING".into(),
                 });
             }
-            let blend = match args.get("blend").map(|s| s.trim()).filter(|s| !s.is_empty()) {
+            let blend = match args
+                .get("blend")
+                .map(|s| s.trim())
+                .filter(|s| !s.is_empty())
+            {
                 Some(_) => match self.resolve_arg(args, "blend") {
                     Ok(p) if p.is_file() => Some(p),
                     Ok(p) => {
@@ -370,7 +373,10 @@ impl ToolExecutor for BlenderTool {
                 .unwrap_or_default();
             let argv = Self::run_script_args(&self.binary, &script, blend.as_deref(), &passthrough);
 
-            let expect = match args.get("expect_file").map(|s| s.trim()).filter(|s| !s.is_empty())
+            let expect = match args
+                .get("expect_file")
+                .map(|s| s.trim())
+                .filter(|s| !s.is_empty())
             {
                 Some(_) => match self.resolve_arg(args, "expect_file") {
                     Ok(p) => Some(p),
@@ -467,7 +473,12 @@ impl ToolExecutor for BlenderTool {
             }
         };
         let argv = Self::render_args(&self.binary, &blend, frame, &out_prefix);
-        match self.runner.run(&argv[0], &argv[1..], Duration::from_secs(840), Some(self.workspace.primary())) {
+        match self.runner.run(
+            &argv[0],
+            &argv[1..],
+            Duration::from_secs(840),
+            Some(self.workspace.primary()),
+        ) {
             Ok(out) if out.exit_code == 0 => {
                 // blender 的 --render-output 前缀会自动补 ####/帧号后缀，精确文件名
                 // 由场景的输出设置决定；这里按「前缀 + 帧号」的常见形态与通配两种方式核对。
@@ -668,7 +679,8 @@ mod tests {
         let dd = a.iter().position(|s| s == "--").unwrap();
         assert_eq!(a[dd + 1], "--frame");
         assert!(
-            !a.iter().any(|s| s.contains("&&") || s.contains(';') || s.contains('|')),
+            !a.iter()
+                .any(|s| s.contains("&&") || s.contains(';') || s.contains('|')),
             "argv 不得含 shell 连接符：{a:?}"
         );
     }
@@ -755,10 +767,7 @@ mod tests {
     #[ignore = "需要本机 blender.exe；用 --ignored 显式运行"]
     async fn real_blender_model_export_render_end_to_end() {
         let binary = discover_blender_binary().expect("本机应已装 Blender");
-        let dir = std::env::temp_dir().join(format!(
-            "marg_blender_e2e_{}",
-            uuid::Uuid::new_v4()
-        ));
+        let dir = std::env::temp_dir().join(format!("marg_blender_e2e_{}", uuid::Uuid::new_v4()));
         std::fs::create_dir_all(&dir).unwrap();
         // 脚本：建一个带材质的立方体 → 保存 .blend → 导出 GLB
         let script = dir.join("make_asset.py");

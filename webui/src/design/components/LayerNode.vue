@@ -212,7 +212,7 @@ function cssColor(name: string): string {
   height: 100%;
   display: grid;
   place-items: center;
-  padding: 12px;
+  padding: var(--sp-3);
   box-sizing: border-box;
   color: var(--danger);
   background: var(--bg-surface);

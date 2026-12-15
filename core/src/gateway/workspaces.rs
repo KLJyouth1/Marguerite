@@ -583,7 +583,10 @@ mod tests {
         drop(data_dir);
         std::fs::remove_dir_all(&tmp).unwrap();
 
-        assert_eq!(result["ok"], false, "注册表保存失败不得冒充创建成功：{result}");
+        assert_eq!(
+            result["ok"], false,
+            "注册表保存失败不得冒充创建成功：{result}"
+        );
         assert_eq!(result["code"], "WORKSPACE_SAVE_FAILED");
         assert!(!registered, "失败后不得在内存里留下已创建工作区");
         assert!(!directory_remained, "本次新建目录在注册失败后必须清理");
@@ -617,7 +620,10 @@ mod tests {
         drop(data_dir);
         std::fs::remove_dir_all(&tmp).unwrap();
 
-        assert_eq!(result["ok"], false, "预存目录的注册失败仍须如实返回：{result}");
+        assert_eq!(
+            result["ok"], false,
+            "预存目录的注册失败仍须如实返回：{result}"
+        );
         assert_eq!(result["code"], "WORKSPACE_SAVE_FAILED");
         assert!(directory_preserved, "预存目录绝不能由失败回滚删除");
         assert_eq!(marker_contents, "user data");
@@ -660,7 +666,10 @@ mod tests {
         crate::persistence::OVERRIDE_CONFIG_DIR.with(|c| *c.borrow_mut() = old_override);
         std::fs::remove_dir_all(&tmp).unwrap();
 
-        assert_eq!(result["ok"], false, "重命名保存失败不得返回 ok:true：{result}");
+        assert_eq!(
+            result["ok"], false,
+            "重命名保存失败不得返回 ok:true：{result}"
+        );
         assert_eq!(result["code"], "WORKSPACE_SAVE_FAILED");
         assert_eq!(stored_name.as_deref(), Some("before"));
     }
@@ -702,7 +711,10 @@ mod tests {
         crate::persistence::OVERRIDE_CONFIG_DIR.with(|c| *c.borrow_mut() = old_override);
         std::fs::remove_dir_all(&tmp).unwrap();
 
-        assert_eq!(result["ok"], false, "置顶保存失败不得返回 ok:true：{result}");
+        assert_eq!(
+            result["ok"], false,
+            "置顶保存失败不得返回 ok:true：{result}"
+        );
         assert_eq!(result["code"], "WORKSPACE_SAVE_FAILED");
         assert_eq!(stored_pinned, Some(false));
     }
@@ -745,7 +757,10 @@ mod tests {
         crate::persistence::OVERRIDE_CONFIG_DIR.with(|c| *c.borrow_mut() = old_override);
         std::fs::remove_dir_all(&tmp).unwrap();
 
-        assert_eq!(result["ok"], false, "数据库初始化失败不得冒充 0 条删除：{result}");
+        assert_eq!(
+            result["ok"], false,
+            "数据库初始化失败不得冒充 0 条删除：{result}"
+        );
         assert_eq!(result["code"], "WORKSPACE_HISTORY_DELETE_FAILED");
         assert_eq!(result["deletedTaskCount"], 0);
         assert_eq!(result["deletedSessionKeys"], json!([]));
@@ -781,7 +796,10 @@ mod tests {
         crate::persistence::OVERRIDE_CONFIG_DIR.with(|c| *c.borrow_mut() = old_override);
         std::fs::remove_dir_all(&tmp).unwrap();
 
-        assert_eq!(result["ok"], false, "删除失败不得被过滤成正常结果：{result}");
+        assert_eq!(
+            result["ok"], false,
+            "删除失败不得被过滤成正常结果：{result}"
+        );
         assert_eq!(result["code"], "WORKSPACE_HISTORY_DELETE_FAILED");
         assert_eq!(result["deletedSessionKeys"], json!([]));
         assert_eq!(result["failedSessionKeys"], json!(["session-fail"]));

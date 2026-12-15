@@ -22,6 +22,11 @@ from starlette import status
 from app import buyer_identity
 from app.errors import ApiError
 from app.multitenant.api import current_identity, database
+from app.multitenant.usage_events import (
+    DEFAULT_EVENT_LIMIT,
+    MAX_EVENT_LIMIT,
+    query_events,
+)
 from app.multitenant.util import now_ms
 from app.relay_credits import (
     credits_for_tokens_limit,
@@ -36,6 +41,8 @@ router = APIRouter()
 DEFAULT_ACCOUNT_ORDER_LIMIT = 50
 ACCOUNT_ORDER_LIMIT_MAX = 200
 CURSOR_MAX_LENGTH = 200
+# 用量事件游标比订单游标多带时间/分类字段，单独给更宽的长度上限（不是另一套口径）。
+USAGE_CURSOR_MAX_LENGTH = 320
 # 多取一条用于判断「还有下一页」，不把 has_more 暴露成墙钟/计数误差。
 PAGE_PROBE_EXTRA = 1
 _CURSOR_SEPARATOR = ":"
@@ -201,6 +208,101 @@ def account_usage(request: Request, identity: dict = Depends(current_identity)):
         payload["period_start"] = _usage_date(period_start_ms)
         payload["period_end"] = _usage_date(period_end_ms - 1)
         payload["resets_at"] = _usage_datetime(period_end_ms)
+    return payload
+
+
+def _current_usage_period() -> str:
+    return datetime.now(_BUSINESS_TZ).strftime("%Y-%m")
+
+
+def _usage_event_payload(
+    request: Request,
+    identity: dict,
+    *,
+    org_id: str | None,
+    period: str | None,
+    model: str | None,
+    model_status: str | None,
+    category: str | None,
+    start_ms: int | None,
+    end_ms: int | None,
+    unit: str,
+    user_filter: str | None,
+    limit: int,
+    cursor: str | None,
+    include_events: bool,
+) -> dict:
+    # 未给任何时间条件时默认当前业务账期；显式 start/end 表示按事件发生
+    # 时间查询，不再叠加默认账期，避免历史时间范围被当前月份悄悄裁掉。
+    if period is None and start_ms is None and end_ms is None:
+        period = _current_usage_period()
+    user_id = identity["user"]["id"]
+    with database(request).connection() as connection:
+        return query_events(
+            connection,
+            user_id=user_id,
+            org_id=org_id,
+            period=period,
+            model=model,
+            model_status=model_status,
+            category=category,
+            unit=unit,
+            start_ms=start_ms,
+            end_ms=end_ms,
+            user_filter=user_filter,
+            limit=limit,
+            cursor=cursor,
+            include_events=include_events,
+        )
+
+
+@router.get("/account/usage/events")
+def account_usage_events(
+    request: Request,
+    org_id: str | None = Query(default=None, max_length=128),
+    period: str | None = Query(default=None, description="YYYY-MM，默认当前业务账期"),
+    model: str | None = Query(default=None, max_length=191),
+    model_status: str | None = Query(default=None),
+    category: str | None = Query(default=None),
+    start_ms: int | None = Query(default=None, ge=0),
+    end_ms: int | None = Query(default=None, ge=0),
+    unit: str = Query(default="token"),
+    user_filter: str | None = Query(default=None, alias="user_id", max_length=128),
+    limit: int = Query(default=DEFAULT_EVENT_LIMIT, ge=1, le=MAX_EVENT_LIMIT),
+    cursor: str | None = Query(default=None, max_length=USAGE_CURSOR_MAX_LENGTH),
+    identity: dict = Depends(current_identity),
+):
+    """可审计用量明细；授权与汇总共用 query_events 的成员关系过滤。"""
+    return _usage_event_payload(
+        request, identity, org_id=org_id, period=period, model=model,
+        model_status=model_status, category=category, start_ms=start_ms, end_ms=end_ms, unit=unit,
+        user_filter=user_filter, limit=limit, cursor=cursor, include_events=True,
+    )
+
+
+@router.get("/account/usage/summary")
+def account_usage_summary(
+    request: Request,
+    org_id: str | None = Query(default=None, max_length=128),
+    period: str | None = Query(default=None, description="YYYY-MM，默认当前业务账期"),
+    model: str | None = Query(default=None, max_length=191),
+    model_status: str | None = Query(default=None),
+    category: str | None = Query(default=None),
+    start_ms: int | None = Query(default=None, ge=0),
+    end_ms: int | None = Query(default=None, ge=0),
+    unit: str = Query(default="token"),
+    user_filter: str | None = Query(default=None, alias="user_id", max_length=128),
+    identity: dict = Depends(current_identity),
+):
+    """分类/模型/组织汇总；缺失指标保留 null，并给出覆盖事件数与原因。"""
+    payload = _usage_event_payload(
+        request, identity, org_id=org_id, period=period, model=model,
+        model_status=model_status, category=category, start_ms=start_ms, end_ms=end_ms, unit=unit,
+        user_filter=user_filter, limit=DEFAULT_EVENT_LIMIT, cursor=None,
+        include_events=False,
+    )
+    payload.pop("events", None)
+    payload.pop("next_cursor", None)
     return payload
 
 

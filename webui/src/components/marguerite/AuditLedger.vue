@@ -221,8 +221,8 @@ function formatTime(iso: string): string {
 .audit-ledger {
   display: flex;
   flex-direction: column;
-  gap: 12px;
-  padding: 16px;
+  gap: var(--sp-3);
+  padding: var(--sp-4);
   background: var(--mode-surface);
   color: var(--mode-ink);
   border: 1px solid var(--mode-border);
@@ -234,30 +234,30 @@ function formatTime(iso: string): string {
   font-size: 16px;
 }
 .audit-ledger__summary {
-  margin: 4px 0 0;
+  margin: var(--sp-1) 0 0;
   color: var(--mode-muted);
   font-size: 13px;
 }
 .audit-ledger__filters {
   display: flex;
   flex-wrap: wrap;
-  gap: 8px;
+  gap: var(--sp-2);
   align-items: center;
 }
 .audit-ledger__filter {
   font-size: 13px;
   color: var(--mode-muted);
   display: flex;
-  gap: 6px;
+  gap: var(--sp-2);
   align-items: center;
 }
 .audit-ledger__filter select {
   font: inherit;
   color: var(--mode-ink);
   background: var(--mode-surface-raised);
-  border: 1px solid var(--mode-border);
+  border: 1px solid var(--mode-border-strong);
   border-radius: var(--radius-sm);
-  padding: 4px 8px;
+  padding: var(--sp-1) var(--sp-2);
 }
 .audit-ledger__clear,
 .audit-ledger__replay {
@@ -266,7 +266,7 @@ function formatTime(iso: string): string {
   border-radius: 999px;
   background: var(--mode-surface-raised);
   color: var(--mode-ink);
-  padding: 6px 14px;
+  padding: var(--sp-2) var(--sp-4);
   font: inherit;
   font-size: 13px;
 }
@@ -280,18 +280,18 @@ function formatTime(iso: string): string {
   padding: 0;
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: var(--sp-3);
 }
 .audit-ledger__entry {
   border: 1px solid var(--mode-border);
   border-radius: var(--radius-sm);
-  padding: 12px;
+  padding: var(--sp-3);
   background: var(--mode-bg);
 }
 .audit-ledger__entry-head {
   display: flex;
   justify-content: space-between;
-  gap: 8px;
+  gap: var(--sp-2);
 }
 .audit-ledger__entry-title {
   font-weight: 600;
@@ -305,14 +305,14 @@ function formatTime(iso: string): string {
 .audit-ledger__entry-meta,
 .audit-ledger__entry-detail,
 .audit-ledger__entry-approval {
-  margin: 6px 0 0;
+  margin: var(--sp-2) 0 0;
   font-size: 13px;
   color: var(--mode-muted);
 }
 .audit-ledger__entry-shots {
   display: flex;
-  gap: 8px;
-  margin-top: 8px;
+  gap: var(--sp-2);
+  margin-top: var(--sp-2);
   flex-wrap: wrap;
 }
 .audit-ledger__shot {
@@ -327,15 +327,15 @@ function formatTime(iso: string): string {
 .audit-ledger__shot figcaption {
   font-size: 12px;
   color: var(--mode-muted);
-  margin-top: 4px;
+  margin-top: var(--sp-1);
 }
 .audit-ledger__no-shot {
   font-size: 13px;
   color: var(--mode-muted);
-  margin: 8px 0 0;
+  margin: var(--sp-2) 0 0;
 }
 .audit-ledger__replay {
-  margin-top: 10px;
+  margin-top: var(--sp-3);
 }
 .audit-ledger__empty {
   color: var(--mode-muted);
@@ -345,7 +345,7 @@ function formatTime(iso: string): string {
 .audit-ledger__replay-view {
   border: 1px solid var(--mode-accent);
   border-radius: var(--radius-sm);
-  padding: 12px;
+  padding: var(--sp-3);
   background: var(--mode-bg);
 }
 .audit-ledger__replay-title {
@@ -355,7 +355,7 @@ function formatTime(iso: string): string {
 .audit-ledger__replay-meta,
 .audit-ledger__replay-detail,
 .audit-ledger__replay-note {
-  margin: 6px 0 0;
+  margin: var(--sp-2) 0 0;
   font-size: 13px;
   color: var(--mode-muted);
 }

@@ -25,29 +25,40 @@
 <script>document.documentElement.classList.add('js');</script>
   <link rel="stylesheet" href="assets/nav/nav.css">
 <link rel="stylesheet" href="assets/atlas/atlas.css">
+<link rel="stylesheet" href="site-ds.css">
 <style>
   /* 自助购买区（W1）：只写布局与状态色，价格、币种与可购买性全部由接口返回。 */
-  .license-buy{margin:0 0 2.4rem;padding:1.35rem;border:1px solid var(--border);border-radius:var(--r);background:var(--surface);}
-  .license-buy h2{font-size:1.2rem;margin:0 0 .5rem;}
-  .license-buy__grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(15rem,1fr));gap:1rem;margin:1rem 0 0;}
-  .license-buy__card{display:flex;flex-direction:column;gap:.65rem;padding:1.1rem;border:1px solid var(--border);border-radius:var(--r);background:var(--bg);}
-  .license-buy__card h3{font-size:1.05rem;margin:0;}
-  .license-buy__price{font:700 1.45rem/1.2 var(--font-mono);color:var(--accent);}
-  .license-buy__meta{margin:0;color:var(--text-2);font-size:.88rem;line-height:1.6;}
-  .license-buy__card .btn{justify-content:center;margin-top:auto;}
-  .license-buy__status{margin:1rem 0 0;min-height:1.4em;color:var(--text-2);font-size:.9rem;line-height:1.6;}
+  .license-buy{margin:0 0 2rem;padding:clamp(1rem,1.8vw,1.5rem);border:1px solid var(--border);border-radius:20px;background:var(--surface);}
+  .license-buy h2{font-size:1.35rem;margin:0 0 .35rem;letter-spacing:-.02em;}
+  .license-buy__grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:.8rem;margin:1.1rem 0 0;}
+  .license-buy__card{display:flex;flex-direction:column;gap:.6rem;min-width:0;padding:1.05rem;border:1px solid var(--border);border-radius:15px;background:var(--bg);}
+  .license-buy__card h3{font-size:1rem;line-height:1.35;margin:0;}
+  .license-buy__price{font:700 clamp(1.25rem,1.6vw,1.6rem)/1.2 var(--font-mono);color:var(--accent);letter-spacing:-.04em;}
+  .license-buy__meta{margin:0;color:var(--text-3);font-size:.78rem;line-height:1.55;}
+  .license-buy__card .btn{justify-content:center;margin-top:auto;padding:.65rem .7rem;font-size:.84rem;white-space:nowrap;}
+  .license-buy__status{margin:1rem 0 0;min-height:1.4em;color:var(--text-3);font-size:.82rem;line-height:1.6;}
   .license-buy__status[data-state="error"]{color:var(--text);}
   .license-buy__status[data-state="ok"]{color:var(--accent);}
   .license-buy__pay{margin-top:1rem;padding:1rem;border:1px dashed var(--border-2);border-radius:var(--r);}
   .license-buy__qr{display:block;width:auto;height:auto;max-width:15rem;margin:.6rem 0;background:#fff;padding:.5rem;border-radius:.6rem;}
   .license-buy__code{display:block;margin:.5rem 0;padding:.6rem .7rem;border:1px solid var(--border-2);border-radius:var(--r-sm);background:var(--bg);color:var(--text);font-family:var(--font-mono);font-size:.8rem;overflow-wrap:anywhere;white-space:pre-wrap;}
   .license-buy__pay .btn{margin-right:.6rem;}
+  .license-legal{margin:0 0 1.4rem;color:var(--text-3);font-size:.82rem;line-height:1.7;}
+  .license-legal summary{cursor:pointer;color:var(--text-2);}
+  .license-legal p{margin:.6rem 0 0;}
+  .license-all-specs{margin:0 0 2rem;padding:1rem 1.2rem;border:1px solid var(--border);border-radius:16px;background:color-mix(in srgb,var(--surface) 55%,transparent);}
+  .license-all-specs>summary{cursor:pointer;color:var(--text-2);font-size:.9rem;font-weight:600;}
+  .license-all-specs[open]>summary{margin-bottom:1rem;color:var(--text);}
+  @media (max-width:1180px){.license-buy__grid{grid-template-columns:repeat(3,minmax(0,1fr));}}
+  @media (max-width:720px){.license-buy__grid{grid-template-columns:1fr 1fr;}}
+  @media (max-width:480px){.license-buy__grid{grid-template-columns:1fr;}}
 </style>
+<link rel="stylesheet" href="assets/css/site-v2.css">
 </head>
-<body>
+<body class="site v2">
 <a class="skip" href="#main">跳到正文</a>
 <header class="nav">
-  <div class="notice" data-notice data-campaign-mount><p class="notice__text">价格与权益以后台返回为准；Creator/Pro 可自助月付（账户余额或已配置的第三方通道），团队/企业仅登记候补或合同咨询。</p><button class="notice__close" type="button" data-notice-close aria-label="关闭公告"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true" focusable="false"><path d="M6 6 18 18M18 6 6 18"/></svg></button></div>
+  <div class="notice" data-notice data-campaign-mount><p class="notice__text">价格与权益以账户中心实际开通状态为准；Creator/Pro 可自助月付（账户余额或已配置的第三方通道），团队/企业仅登记候补或合同咨询。</p><button class="notice__close" type="button" data-notice-close aria-label="关闭公告"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true" focusable="false"><path d="M6 6 18 18M18 6 6 18"/></svg></button></div>
   <div class="nav__inner">
     <a class="brand" href="index.html" aria-label="Marguerite 首页"><img class="brand__lockup" src="assets/brand/svg/marguerite-logo-horizontal-dark.svg" alt="Marguerite" width="240" height="56" loading="eager" decoding="async"></a>
     <nav class="nav__links" aria-label="主导航"><a href="index.html">首页</a><a href="ecosystem.html" title="生态市场：技能 / 游戏 / 作品">生态市场</a>
@@ -65,22 +76,28 @@
         <h1 class="sec-title" id="licenseTitle">软件自由使用，服务明码标边界</h1>
         <p class="sec-take">本地功能永久免费；云端推理是可选服务，按订阅额度开通。个人付费档可自助月付；团队/企业为候补与合同登记，不开放自助下单。</p>
       </header>
-      <aside class="license-mit"><strong>MIT 红线：Rust/Python 内核使用 MIT 许可证；源码仓库当前尚未公开，公开后任何人可自行编译。付费不买软件本体：付费项是云端推理额度与授权档；商业咨询、技术支持、组织成员工作区尚未启用，不随档位发放。</strong></aside>
-      <p class="license-honest">金额与可购买性由后台接口返回，以按钮和账户中心实际订单状态为准；余额不足会直接拒绝，不生成待支付死单。</p>
-      <p class="license-honest"><strong>组织能力边界：</strong>成员邀请、席位与共享工作区尚未提供；团队档只登记候补，企业档只做合同咨询，后台都会拒绝自助下单。人数分档（≤20 人、&gt;20 人）只是字段说明。</p>
+      <p class="license-honest">本地功能免费；云端推理为可选服务。金额与可购买性以接口和账户订单为准。</p>
+      <details class="license-legal">
+        <summary>组织能力与许可边界</summary>
+        <p><strong>MIT 红线：</strong>Rust/Python 内核使用 MIT 许可证；源码仓库公开后可自行编译。付费购买的是云端推理额度与授权服务，不包含尚未开放的商业咨询、技术支持或组织成员工作区。</p>
+        <p><strong>组织能力：</strong>成员邀请、席位与共享工作区尚未提供；团队档仅登记需求，企业档仅合同咨询，后台会拒绝其自助下单。人数分档只是授权字段说明。</p>
+        <p><code>support.commercial</code> 恒为未启用；<code>organization.workspace</code> 仅表示组织资产可见性，不代表成员协作能力。</p>
+      </details>
 
       <!-- 自助购买区：档位、价格、币种与可购买性由 /api/license-tiers 与 /api/plans 运行时读取。 -->
       <section class="license-buy" data-license-buy aria-labelledby="licenseBuyTitle">
-        <h2 id="licenseBuyTitle">自助购买（个人付费档）</h2>
-        <p class="license-buy__meta">按钮只对后台标记为可自助购买的个人档出现；团队 / 企业档保持「候补 / 合同咨询」，这里不提供自助下单。金额与可购买性以接口返回为准，页面不写价格。</p>
+        <h2 id="licenseBuyTitle">选择你的方案</h2>
+        <p class="license-buy__meta">个人方案可在线购买；团队与企业方案请登记需求，我们会联系你。</p>
         <div class="license-buy__grid" data-license-buy-grid></div>
         <p class="license-buy__status" data-license-buy-status role="status" aria-live="polite" data-state="loading">正在读取档位与登录状态…</p>
         <div class="license-buy__pay" data-license-buy-pay hidden></div>
       </section>
 
-      <div data-license-tiers></div>
-      <p class="license-honest"><strong>保留键说明：</strong><code>support.commercial</code>（商业支持）在能力目录里恒为未启用，也不随任何档位签发。<code>organization.workspace</code> 只表示组织可见性资产，成员邀请与共享工作区尚未提供；两者都不应当作当前可用能力。</p>
-      <noscript><p class="license-honest">档位与价格由后台接口渲染，这个页面需要启用 JavaScript。启用后会按接口返回的档位与金额展示；接口不可用时只显示失败原因。</p></noscript>
+      <details class="license-all-specs">
+        <summary>查看五档完整参数与许可说明</summary>
+        <div data-license-tiers></div>
+      </details>
+      <noscript><p class="license-honest">档位与价格由接口渲染，需要启用 JavaScript；接口不可用时只显示失败原因。</p></noscript>
 
       <!-- 预登记：只在 /api/health 可用时由 pricing.js 取消 hidden。 -->
       <div class="tier-apply" id="licenseApply" data-tier-apply hidden>

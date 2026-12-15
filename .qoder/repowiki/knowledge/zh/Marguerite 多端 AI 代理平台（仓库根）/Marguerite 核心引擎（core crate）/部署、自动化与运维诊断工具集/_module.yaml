@@ -1,0 +1,31 @@
+schema_version: 1
+module_path: core_engine/deploy_devops
+title: 部署、自动化与运维诊断工具集
+scope:
+    - core/src/deploy/
+    - core/src/automation/
+    - core/src/doctor/
+    - core/src/dev/
+source_files: []
+depends_on: []
+related_to:
+    - path: core_engine/cli_and_tui
+      reason: CLI/TUI 界面通过命令参数解析调用 deploy 子命令执行一键部署任务，形成 CLI 到运维工具集的调用路径
+kk_module_id: 24695077-a1fe-41cb-91ab-64bf9495e824
+kk_ordinal: 8
+kk_cards:
+    architecture_design:
+        id: a4d11917-e291-4b08-b5cb-f9dff12001eb
+        title: 部署、自动化与运维诊断工具集
+    coding_conventions:
+        id: fa9e8958-2377-48c5-8b06-54aad2bdca6a
+        title: 部署、自动化与运维诊断工具集
+    overview:
+        id: ad3866d5-c2a8-46e1-9d07-c7b2cdca61cb
+        title: 部署、自动化与运维诊断工具集
+    tech_stack:
+        id: 0f2534e9-4703-49ad-9594-450730d4f26c
+        title: 部署、自动化与运维诊断工具集
+    unique_setup_and_commands:
+        id: 526bbeca-4b0e-48ae-ae86-7cbb90cb0e31
+        title: 部署、自动化与运维诊断工具集

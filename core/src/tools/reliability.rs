@@ -48,7 +48,7 @@
 use std::collections::{HashMap, VecDeque};
 use std::future::Future;
 use std::path::{Path, PathBuf};
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicI64, Ordering};
 use std::sync::{Arc, Mutex, OnceLock};
 use std::time::Duration;
 
@@ -60,7 +60,6 @@ use crate::agent::tool_cycle::{default_timeout_for, ToolResult};
 use crate::model::error_taxonomy::ProviderErrorClass;
 use crate::model::failure_policy::{classify, FailurePlan, FailureSignal};
 use crate::tools::timeout_policy::{
-
     self, CancellationPoint, TimeoutPolicy, ToolTimeout, TIMEOUT_CODE,
 };
 
@@ -479,6 +478,18 @@ struct LedgerInner {
     order: VecDeque<String>,
 }
 
+/// 进程内所有内存后端账本的条目总数（`mem_*` 各变更点增量维护，LS-04 / R8）。
+///
+/// 生产账本走 SQLite，此值应恒为 0；非 0 说明存在内存模式（测试/DI）账本驻留。
+static MEMORY_LEDGER_ENTRIES: AtomicI64 = AtomicI64::new(0);
+
+/// 账本长稳快照（并入既有 `doctor.status` 响应，**不新增 RPC**）。
+pub fn ledger_observability_snapshot() -> serde_json::Value {
+    serde_json::json!({
+        "inMemoryEntries": MEMORY_LEDGER_ENTRIES.load(Ordering::Relaxed).max(0),
+    })
+}
+
 /// 一次账本写操作的上下文：不存参数原文，只存由参数派生的幂等键。
 #[derive(Clone, Copy)]
 struct LedgerContext<'a> {
@@ -532,13 +543,8 @@ static PROCESS_BOOT_ID: OnceLock<String> = OnceLock::new();
 /// 换一个新 boot_id，运维读取的启动维护会把**本进程正在执行**的 Started 误提升为
 /// unknown。因此身份按进程固定：只有别的进程遗留的 Started 才会被提升。
 fn process_boot_id() -> &'static str {
-    PROCESS_BOOT_ID.get_or_init(|| {
-        format!(
-            "boot-{}-{}",
-            std::process::id(),
-            crate::cache::now_ms()
-        )
-    })
+    PROCESS_BOOT_ID
+        .get_or_init(|| format!("boot-{}-{}", std::process::id(), crate::cache::now_ms()))
 }
 
 fn owner_hostname() -> String {
@@ -1214,7 +1220,9 @@ impl LedgerStore {
                     turn: row.get(2)?,
                     tool: row.get(3)?,
                     state: row.get(4)?,
-                    attempts: row.get::<_, i64>(COL_ATTEMPTS)?.clamp(NO_ATTEMPTS, MAX_ATTEMPTS_U8) as u8,
+                    attempts: row
+                        .get::<_, i64>(COL_ATTEMPTS)?
+                        .clamp(NO_ATTEMPTS, MAX_ATTEMPTS_U8) as u8,
                     code: row.get(COL_CODE)?,
                     reason: row.get(COL_REASON)?,
                     created_ms: row.get::<_, i64>(8)?.max(0) as u64,
@@ -1808,6 +1816,7 @@ impl IdempotencyLedger {
             .unwrap_or(false);
         if expired {
             guard.entries.remove(key);
+            MEMORY_LEDGER_ENTRIES.fetch_sub(1, Ordering::Relaxed);
             if let Some(pos) = guard.order.iter().position(|k| k == key) {
                 guard.order.remove(pos);
             }
@@ -1818,7 +1827,9 @@ impl IdempotencyLedger {
 
     fn mem_remove(&self, key: &str) {
         let mut guard = self.mem.lock().unwrap_or_else(|e| e.into_inner());
-        guard.entries.remove(key);
+        if guard.entries.remove(key).is_some() {
+            MEMORY_LEDGER_ENTRIES.fetch_sub(1, Ordering::Relaxed);
+        }
         if let Some(pos) = guard.order.iter().position(|k| k == key) {
             guard.order.remove(pos);
         }
@@ -1833,7 +1844,8 @@ impl IdempotencyLedger {
         );
         let now = crate::cache::now_ms();
         let mut guard = self.mem.lock().unwrap_or_else(|e| e.into_inner());
-        if !guard.entries.contains_key(ctx.key) {
+        let is_new = !guard.entries.contains_key(ctx.key);
+        if is_new {
             guard.order.push_back(ctx.key.to_string());
         }
         guard.entries.insert(
@@ -1843,6 +1855,9 @@ impl IdempotencyLedger {
                 attempts,
             },
         );
+        if is_new {
+            MEMORY_LEDGER_ENTRIES.fetch_add(1, Ordering::Relaxed);
+        }
         self.mem_evict_locked(&mut guard);
     }
 
@@ -1855,7 +1870,8 @@ impl IdempotencyLedger {
     ) {
         let now = crate::cache::now_ms();
         let mut guard = self.mem.lock().unwrap_or_else(|e| e.into_inner());
-        if !guard.entries.contains_key(ctx.key) {
+        let is_new = !guard.entries.contains_key(ctx.key);
+        if is_new {
             guard.order.push_back(ctx.key.to_string());
         }
         guard.entries.insert(
@@ -1868,13 +1884,17 @@ impl IdempotencyLedger {
                 replayable: true,
             },
         );
+        if is_new {
+            MEMORY_LEDGER_ENTRIES.fetch_add(1, Ordering::Relaxed);
+        }
         self.mem_evict_locked(&mut guard);
     }
 
     fn mem_unknown(&self, ctx: &LedgerContext<'_>, attempts: u8, code: &str, reason: &str) {
         let now = crate::cache::now_ms();
         let mut guard = self.mem.lock().unwrap_or_else(|e| e.into_inner());
-        if !guard.entries.contains_key(ctx.key) {
+        let is_new = !guard.entries.contains_key(ctx.key);
+        if is_new {
             guard.order.push_back(ctx.key.to_string());
         }
         guard.entries.insert(
@@ -1886,6 +1906,9 @@ impl IdempotencyLedger {
                 reason: reason.to_string(),
             },
         );
+        if is_new {
+            MEMORY_LEDGER_ENTRIES.fetch_add(1, Ordering::Relaxed);
+        }
         self.mem_evict_locked(&mut guard);
     }
 
@@ -1897,7 +1920,8 @@ impl IdempotencyLedger {
             .get(key)
             .map(LedgerEntry::attempts)
             .unwrap_or(1);
-        if !guard.entries.contains_key(key) {
+        let is_new = !guard.entries.contains_key(key);
+        if is_new {
             guard.order.push_back(key.to_string());
         }
         guard.entries.insert(
@@ -1913,7 +1937,21 @@ impl IdempotencyLedger {
                 replayable: true,
             },
         );
+        if is_new {
+            MEMORY_LEDGER_ENTRIES.fetch_add(1, Ordering::Relaxed);
+        }
         self.mem_evict_locked(&mut guard);
+    }
+
+    /// 内存后端当前条目数（LS-04：单测断言条目 ≤ 上限；SQLite 后端恒为 0）。
+    /// 仅测试可见：生产计数走 `ledger_observability_snapshot` 的进程级原子量。
+    #[cfg(test)]
+    pub(crate) fn memory_entry_count(&self) -> usize {
+        self.mem
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .entries
+            .len()
     }
 
     /// 内存模式：只驱逐 `Completed`；`Started/Unknown` 是安全条目，宁可超容也不删。
@@ -1925,7 +1963,9 @@ impl IdempotencyLedger {
             match completed_pos {
                 Some(pos) => {
                     if let Some(key) = guard.order.remove(pos) {
-                        guard.entries.remove(&key);
+                        if guard.entries.remove(&key).is_some() {
+                            MEMORY_LEDGER_ENTRIES.fetch_sub(1, Ordering::Relaxed);
+                        }
                     }
                 }
                 None => {
@@ -1937,6 +1977,21 @@ impl IdempotencyLedger {
                     break;
                 }
             }
+        }
+    }
+}
+
+/// 账本实例销毁时，把其内存后端仍驻留的条目归还进程级计数（防 doctor 虚报）。
+impl Drop for IdempotencyLedger {
+    fn drop(&mut self) {
+        let remaining = self
+            .mem
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .entries
+            .len() as i64;
+        if remaining > 0 {
+            MEMORY_LEDGER_ENTRIES.fetch_sub(remaining, Ordering::Relaxed);
         }
     }
 }
@@ -2470,9 +2525,9 @@ impl ToolReliability {
                     // 避免把上一回合的命令结果当成这一回合的结果返回。
                     if !semantics.is_idempotent() && scope.turn.is_none() {
                         if let Err(error) = self.ledger.remove(&key) {
-                            return Ok(self.fail_closed_result(
-                                tool, &key, scope, semantics, 0, &error,
-                            ));
+                            return Ok(
+                                self.fail_closed_result(tool, &key, scope, semantics, 0, &error)
+                            );
                         }
                     } else {
                         self.emit(ReliabilityEvent {
@@ -2924,7 +2979,6 @@ pub fn open_ledger_for_ops() -> Result<ToolReliability, String> {
     }
 }
 
-
 // MAGIC-NUMBERS: 以下常量替代原先散落在调用点的裸数字。
 /// 可靠性记录：尝试次数上限 255（u8 上限），列下标与 SELECT 绑定。
 const MAX_ATTEMPTS_U8: i64 = 255;
@@ -3221,11 +3275,7 @@ mod tests {
             )
             .await
             .unwrap();
-        assert_eq!(
-            calls.load(Ordering::SeqCst),
-            1,
-            "无审批通道绝不自动重试"
-        );
+        assert_eq!(calls.load(Ordering::SeqCst), 1, "无审批通道绝不自动重试");
         match r {
             ToolResult::Error { code, message } => {
                 assert_eq!(code, "APPROVAL_UNAVAILABLE");
@@ -3663,8 +3713,7 @@ mod tests {
         drop(process_a);
 
         // 进程 B：重新打开同一 DB，启动时应把别的 boot_id 的 Started 提升为 Unknown。
-        let process_b =
-            ToolReliability::with_identity(cfg, true, Some("boot-test-b".to_string()));
+        let process_b = ToolReliability::with_identity(cfg, true, Some("boot-test-b".to_string()));
         assert!(process_b.ledger.unavailable().is_none(), "DB 应可正常打开");
         let probe = probe_ledger_db(&path).expect("探针可读");
         assert!(probe.initialized);
@@ -3853,14 +3902,8 @@ mod tests {
 
         let archive = path.with_extension("archive.jsonl");
         assert!(archive.exists(), "当前归档文件应存在");
-        assert!(
-            archive_with_suffix(&archive, 1).exists(),
-            "应滚动出 .1"
-        );
-        assert!(
-            archive_with_suffix(&archive, 3).exists(),
-            "应保留 .3"
-        );
+        assert!(archive_with_suffix(&archive, 1).exists(), "应滚动出 .1");
+        assert!(archive_with_suffix(&archive, 3).exists(), "应保留 .3");
         assert!(
             !archive_with_suffix(&archive, 4).exists(),
             "保留数 N=3，不得出现 .4"
@@ -3868,8 +3911,8 @@ mod tests {
         assert_eq!(rotated_rounds, 4, "第 2..5 轮各滚动一次");
         assert_eq!(deleted, 1, "第 5 轮应删除最旧的 .3");
 
-        let kept_oldest = std::fs::read_to_string(archive_with_suffix(&archive, 3))
-            .expect("读 .3 失败");
+        let kept_oldest =
+            std::fs::read_to_string(archive_with_suffix(&archive, 3)).expect("读 .3 失败");
         assert!(
             kept_oldest.contains("rot-2-"),
             ".3 应是最早保留的第 2 轮: {kept_oldest}"
@@ -3958,7 +4001,8 @@ mod tests {
         let key_a = idempotency_key(&scope_a, "shell_exec", &args(&[("command", "deploy")]));
         let ctx_a = ledger_ctx(&key_a, "shell_exec", &scope_a);
         rel.ledger.begin(&ctx_a, 1).unwrap();
-        rel.ledger.unknown(&ctx_a, 1, "TOOL_OUTCOME_UNKNOWN", "核验")
+        rel.ledger
+            .unknown(&ctx_a, 1, "TOOL_OUTCOME_UNKNOWN", "核验")
             .unwrap();
 
         let key_b = idempotency_key(&scope_b, "write_file", &args(&[("path", "b.txt")]));
@@ -4260,5 +4304,47 @@ mod tests {
             other => panic!("应为 Completed，实际 {other:?}"),
         }
         cleanup_ledger(&path);
+    }
+
+    /// LS-04（R8）：内存后端条目必须收敛到容量内；只驱逐 Completed，
+    /// Started/Unknown 是安全条目，宁可超容也不删。
+    #[test]
+    fn memory_ledger_entries_bounded_by_capacity() {
+        let cfg = ReliabilityConfig {
+            enabled: true,
+            ledger_capacity: 4,
+            ledger_path: None,
+            ..Default::default()
+        };
+        let rel = ToolReliability::new(cfg);
+        let scope = ToolExecutionScope::default();
+
+        for i in 0..50 {
+            let key = format!("ls04-done-{i}");
+            let ctx = ledger_ctx(&key, "write_file", &scope);
+            rel.ledger.complete(&ctx, 1, &success("ok"), &[]).unwrap();
+        }
+        assert!(
+            rel.ledger.memory_entry_count() <= 4,
+            "内存账本条目必须 ≤ 上限: {}",
+            rel.ledger.memory_entry_count()
+        );
+
+        // 安全条目不参与驱逐：塞入 10 个 Started 后全部保留（超容只告警）。
+        for i in 0..10 {
+            let key = format!("ls04-started-{i}");
+            let ctx = ledger_ctx(&key, "shell_exec", &scope);
+            rel.ledger.begin(&ctx, 1).unwrap();
+        }
+        assert_eq!(
+            rel.ledger.memory_entry_count(),
+            10,
+            "Started 安全条目不得被容量驱逐"
+        );
+
+        // doctor 快照字段存在、非负，且至少包含本实例仍驻留的条目。
+        let snap = ledger_observability_snapshot();
+        let total = snap["inMemoryEntries"].as_i64().unwrap_or(-1);
+        assert!(total >= 10, "inMemoryEntries 不得少报: {snap}");
     }
 }

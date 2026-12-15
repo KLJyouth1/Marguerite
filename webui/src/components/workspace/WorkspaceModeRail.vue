@@ -12,22 +12,26 @@
   deleting a single route or deep link.
 
   A-08 follow-up (2026-12-01): the call-to-action branches on the unified
-  mode ids (`video | coding | office | home`). Home is the mode chooser, not
-  a workbench, so it has no "start something" action and the button is
-  hidden there — no `workspace.new.home` i18n key exists and none is
-  invented in this batch.
+  mode ids (`video | coding | office | home`). Task 1.4 gives Home the same
+  single New task action as Office so every mode has 3 routes + 1 action;
+  the existing `workspace.new.work` label is reused, with no new i18n key.
 -->
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useI18n } from 'vue-i18n'
 import Icon from '@/components/Icon.vue'
-import { getGroupedNavigation } from '@/router/nav'
+import {
+  getGroupedNavigation,
+  getWorkNavigationSection,
+  type NavigationItem,
+  type NavGroupId,
+} from '@/router/nav'
 import { useWorkspaceModeStore } from '@/stores/workspaceMode'
 import type { IconName } from '@/utils/icons'
 
 const props = defineProps<{ showAll: boolean }>()
-const emit = defineEmits<{ 'toggle-all': [] }>()
+const emit = defineEmits<{ 'toggle-all': []; navigate: [] }>()
 
 const { t } = useI18n()
 const route = useRoute()
@@ -40,15 +44,51 @@ const primary = computed<Array<{ path: string; labelKey: string; icon: IconName 
   { path: mode.value.defaultRoute, labelKey: 'workspace.nav.home', icon: 'home' },
   { path: '/sessions', labelKey: 'workspace.nav.projects', icon: 'folder' },
   { path: '/artifacts', labelKey: 'workspace.nav.assets', icon: 'image' },
-  { path: '/market', labelKey: 'workspace.nav.plugins', icon: 'plugin' },
 ])
 
 const primaryPaths = computed(() => new Set(primary.value.map(item => item.path)))
-const createItems = computed(() =>
-  mode.value.items.filter(item => !primaryPaths.value.has(item.path)),
-)
 
-const groups = computed(() => (props.showAll ? getGroupedNavigation() : []))
+// `mode.items` remains the route-ownership/presentation data used elsewhere;
+// it is intentionally no longer rendered as a permanent second nav row.
+// Expanding “All tools” restores the Work flat band that getGroupedNavigation
+// deliberately omits, then the existing four non-Work groups. Work is inserted
+// as the first group so the stable five-group order does not change.
+const groups = computed(() => {
+  if (!props.showAll) return []
+  const skip = primaryPaths.value
+  const work = getWorkNavigationSection().filter(item => !skip.has(item.path))
+  const rest = getGroupedNavigation().map(group => ({
+    ...group,
+    items: group.items.filter(item => !skip.has(item.path)),
+  }))
+  const workTitle = rest.find(group => group.id === 'Work')?.title
+    ?? t('nav.groupWork')
+  const result: Array<{ id: NavGroupId; title: string; items: NavigationItem[] }> = [
+    { id: 'Work', title: workTitle, items: work },
+    ...rest.filter(group => group.id !== 'Work'),
+  ]
+  const seen = new Set<string>()
+  for (const group of result) {
+    group.items = group.items.filter(item => {
+      if (skip.has(item.path) || seen.has(item.path)) return false
+      seen.add(item.path)
+      return true
+    })
+  }
+  return result.filter(group => group.items.length > 0)
+})
+
+// S3 导航收敛：Observe 组默认只露出聚合宿主 /deck，其余观测页收进一个可展开的
+// 「更多观测」开关（路由一条不删，展开后与原清单逐项一致）。
+const observeExpanded = ref(false)
+const observeHub = computed<NavigationItem | null>(() => {
+  const observe = groups.value.find(group => group.id === 'Observe')
+  return observe?.items.find(item => item.path === '/deck') ?? null
+})
+const observeRest = computed<NavigationItem[]>(() => {
+  const observe = groups.value.find(group => group.id === 'Observe')
+  return observe?.items.filter(item => item.path !== '/deck') ?? []
+})
 
 const cta = computed(() => {
   if (mode.value.id === 'video') {
@@ -60,10 +100,10 @@ const cta = computed(() => {
   if (mode.value.id === 'coding') {
     return { label: t('workspace.new.code'), to: '/editor', icon: 'plus' as const }
   }
-  // Home is the mode chooser, not a workbench: there is nothing to start
-  // here, so no call-to-action. (No `workspace.new.home` key exists and
-  // none is invented in this batch.)
-  return null
+  // Home needs the same single New task action as the other modes so the
+  // first-screen destination contract remains 3 routes + 1 action (+ footer
+  // Settings in App). Reuse the existing Office/New-task i18n key and route.
+  return { label: t('workspace.new.work'), to: '/chat/new', icon: 'plus' as const }
 })
 
 function isActive(path: string): boolean {
@@ -71,6 +111,7 @@ function isActive(path: string): boolean {
 }
 
 function go(path: string) {
+  emit('navigate')
   void router.push(path)
 }
 </script>
@@ -104,23 +145,6 @@ function go(path: string) {
       </button>
     </nav>
 
-    <p v-if="createItems.length" class="workspace-rail__section">{{ t('workspace.nav.create') }}</p>
-    <nav class="workspace-rail__nav" :aria-label="t('workspace.nav.create')">
-      <button
-        v-for="item in createItems"
-        :key="item.path"
-        type="button"
-        class="workspace-rail__item"
-        :class="{ 'is-active': isActive(item.path) }"
-        :aria-current="isActive(item.path) ? 'page' : undefined"
-        :data-workspace-item="item.path"
-        @click="go(item.path)"
-      >
-        <Icon :name="item.icon" :size="16" />
-        <span class="workspace-rail__item-label">{{ t(item.labelKey) }}</span>
-      </button>
-    </nav>
-
     <button
       class="workspace-rail__all"
       type="button"
@@ -133,19 +157,66 @@ function go(path: string) {
     </button>
 
     <div v-if="showAll" class="workspace-rail__groups">
-      <section v-for="group in groups" :key="group.id" class="workspace-rail__group">
+      <section
+        v-for="group in groups"
+        :key="group.id"
+        class="workspace-rail__group"
+        :data-tools-group="group.id"
+      >
         <p class="workspace-rail__group-title">{{ group.title }}</p>
-        <button
-          v-for="item in group.items"
-          :key="item.path"
-          type="button"
-          class="workspace-rail__item workspace-rail__item--small"
-          :class="{ 'is-active': isActive(item.path) }"
-          @click="go(item.path)"
-        >
-          <Icon :name="item.icon" :size="14" />
-          <span class="workspace-rail__item-label">{{ item.title }}</span>
-        </button>
+        <template v-if="group.id === 'Observe' && observeHub">
+          <button
+            type="button"
+            class="workspace-rail__item workspace-rail__item--small"
+            :class="{ 'is-active': isActive(observeHub.path) }"
+            :data-tools-path="observeHub.path"
+            @click="go(observeHub.path)"
+          >
+            <Icon :name="observeHub.icon" :size="14" />
+            <span class="workspace-rail__item-label">{{ observeHub.title }}</span>
+          </button>
+          <button
+            v-if="observeRest.length"
+            type="button"
+            class="workspace-rail__item workspace-rail__item--small"
+            :aria-expanded="observeExpanded"
+            data-testid="workspace-observe-toggle"
+            @click="observeExpanded = !observeExpanded"
+          >
+            <Icon name="chevronDown" :size="14" :class="{ 'is-open': observeExpanded }" />
+            <span class="workspace-rail__item-label">
+              {{ observeExpanded ? t('workspace.observeLess') : t('workspace.observeMore', { count: observeRest.length }) }}
+            </span>
+          </button>
+          <template v-if="observeExpanded">
+            <button
+              v-for="item in observeRest"
+              :key="item.path"
+              type="button"
+              class="workspace-rail__item workspace-rail__item--small"
+              :class="{ 'is-active': isActive(item.path) }"
+              :data-tools-path="item.path"
+              @click="go(item.path)"
+            >
+              <Icon :name="item.icon" :size="14" />
+              <span class="workspace-rail__item-label">{{ item.title }}</span>
+            </button>
+          </template>
+        </template>
+        <template v-else>
+          <button
+            v-for="item in group.items"
+            :key="item.path"
+            type="button"
+            class="workspace-rail__item workspace-rail__item--small"
+            :class="{ 'is-active': isActive(item.path) }"
+            :data-tools-path="item.path"
+            @click="go(item.path)"
+          >
+            <Icon :name="item.icon" :size="14" />
+            <span class="workspace-rail__item-label">{{ item.title }}</span>
+          </button>
+        </template>
       </section>
     </div>
   </div>
@@ -167,7 +238,7 @@ function go(path: string) {
 .workspace-rail__mode {
   display: flex;
   align-items: baseline;
-  gap: 6px;
+  gap: var(--sp-2);
   padding: 2px 2px var(--sp-1);
   color: var(--text-dim);
   font-size: var(--fs-2xs);

@@ -28,7 +28,7 @@
 
 - [ ] `core/` (engine, CLI, gateway, agent runtime)
 - [ ] `tui/` (ratatui workbench)
-- [ ] `gui/` (Tauri desktop shell / React front end)
+- [ ] `gui/` (Tauri desktop shell; the console lives in `webui/`)
 - [ ] `webui/` (Vue 3 console)
 - [ ] `pyengine/` (Python sidecar)
 - [ ] `docs/` or `scripts/`

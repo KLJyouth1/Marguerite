@@ -876,8 +876,8 @@ impl LocalFinetuneStore {
             std::fs::create_dir_all(dir)
                 .map_err(|e| format!("创建微调台账目录失败 {}：{}", dir.display(), e))?;
         }
-        let raw = serde_json::to_string_pretty(self)
-            .map_err(|e| format!("序列化微调台账失败：{e}"))?;
+        let raw =
+            serde_json::to_string_pretty(self).map_err(|e| format!("序列化微调台账失败：{e}"))?;
         std::fs::write(&path, raw)
             .map_err(|e| format!("保存微调台账失败 {}：{}", path.display(), e))
     }
@@ -975,9 +975,9 @@ fn kill_pid(pid: i64) -> std::io::Result<()> {
         )));
     }
     let expected = format!("\"{pid}\"");
-    let still_running = String::from_utf8_lossy(&output.stdout).lines().any(|line| {
-        line.split(',').nth(1).map(str::trim) == Some(expected.as_str())
-    });
+    let still_running = String::from_utf8_lossy(&output.stdout)
+        .lines()
+        .any(|line| line.split(',').nth(1).map(str::trim) == Some(expected.as_str()));
     if still_running {
         return Err(std::io::Error::other(format!("进程 {pid} 尚未退出")));
     }
@@ -1150,13 +1150,15 @@ struct DownloadProgress {
 type ProgressMap = std::collections::HashMap<String, DownloadProgress>;
 
 fn download_progress_map() -> &'static std::sync::Mutex<ProgressMap> {
-    static PROGRESS: std::sync::OnceLock<std::sync::Mutex<ProgressMap>> = std::sync::OnceLock::new();
+    static PROGRESS: std::sync::OnceLock<std::sync::Mutex<ProgressMap>> =
+        std::sync::OnceLock::new();
     PROGRESS.get_or_init(|| std::sync::Mutex::new(ProgressMap::new()))
 }
 
 fn download_error_map() -> &'static std::sync::Mutex<std::collections::HashMap<String, String>> {
-    static ERRORS: std::sync::OnceLock<std::sync::Mutex<std::collections::HashMap<String, String>>> =
-        std::sync::OnceLock::new();
+    static ERRORS: std::sync::OnceLock<
+        std::sync::Mutex<std::collections::HashMap<String, String>>,
+    > = std::sync::OnceLock::new();
     ERRORS.get_or_init(|| std::sync::Mutex::new(std::collections::HashMap::new()))
 }
 
@@ -1479,7 +1481,10 @@ pub fn local_download(params: &Value) -> Value {
         } else if running {
             "下载已在进行中；经 models.local.status 回读台账状态".to_string()
         } else if ollama {
-            format!("未启动下载：目录缺少 Ollama tag。请从 {} 下载", entry.hf_repo)
+            format!(
+                "未启动下载：目录缺少 Ollama tag。请从 {} 下载",
+                entry.hf_repo
+            )
         } else {
             format!(
                 "未启动下载；Ollama 不可用。请安装 Ollama 后手动执行 `ollama pull {}`，或从 {} 下载",
@@ -1857,7 +1862,11 @@ fn probe_ollama_ready(root: &str, tag: &str) -> Result<Value, String> {
     use std::time::Duration;
     let (scheme, rest) = root.split_once("://").unwrap_or(("http", root));
     let authority = rest.split('/').next().unwrap_or(rest);
-    let default_port: u16 = if scheme == "https" { 443 } else { OLLAMA_DEFAULT_PORT };
+    let default_port: u16 = if scheme == "https" {
+        443
+    } else {
+        OLLAMA_DEFAULT_PORT
+    };
     let (host, port) = match authority.rsplit_once(':') {
         Some((h, p)) => (h, p.parse::<u16>().map_err(|_| format!("非法端口：{p}"))?),
         None => (authority, default_port),
@@ -1876,7 +1885,9 @@ fn probe_ollama_ready(root: &str, tag: &str) -> Result<Value, String> {
         .set_write_timeout(Some(Duration::from_secs(3)))
         .map_err(|e| e.to_string())?;
     if scheme == "https" {
-        return Ok(json!({ "addr": addr.to_string(), "tcp_connected": true, "http_checked": false }));
+        return Ok(
+            json!({ "addr": addr.to_string(), "tcp_connected": true, "http_checked": false }),
+        );
     }
     let request = format!(
         "GET /api/tags HTTP/1.1\r\nHost: {authority}\r\nAccept: application/json\r\nConnection: close\r\n\r\n"
@@ -2305,8 +2316,8 @@ fn upsert_ollama_profile(
 
     // 落盘回读：save 不报错 ≠ 档案真进了 models.json。重新加载确认该 profile 在场，
     // 避免「写成功但没落全」的假部署（deployed:true 必须是磁盘事实）。
-    let persisted = crate::model::selector::ModelSelector::load()
-        .map_err(|e| format!("档案回读失败: {e}"))?;
+    let persisted =
+        crate::model::selector::ModelSelector::load().map_err(|e| format!("档案回读失败: {e}"))?;
     let profiles = persisted.registry().list();
     if profiles.iter().all(|p| p.id != profile_id) {
         return Err(format!(
@@ -2515,7 +2526,6 @@ pub fn local_finetune_cancel(params: &Value) -> Value {
     json!({ "ok": true, "cancelled": id })
 }
 
-
 // MAGIC-NUMBERS: 以下常量替代原先散落在调用点的裸数字。
 /// 本地模型列表默认返回条数。
 const DEFAULT_MODEL_LIMIT: u32 = 4;
@@ -2676,32 +2686,30 @@ mod tests {
                 added_ms: now_ms(),
             },
         );
-        std::fs::write(
-            store_path(),
-            serde_json::to_string_pretty(&store).unwrap(),
-        )
-        .unwrap();
+        std::fs::write(store_path(), serde_json::to_string_pretty(&store).unwrap()).unwrap();
         let mut selector = crate::model::selector::ModelSelector::load().unwrap();
-        selector.registry_mut().upsert(crate::model::registry::ModelProfile {
-            id: "local-qwen3-4b".into(),
-            label: "Local Qwen".into(),
-            provider: "ollama".into(),
-            base_url: "http://localhost:11434".into(),
-            api_key: String::new(),
-            api_key_env: String::new(),
-            model: "qwen3:4b".into(),
-            kind: crate::model::registry::ProfileKind::Local,
-            builtin: false,
-            temperature: 0.7,
-            max_tokens: 4096,
-            tier: crate::model::tier::ModelTier::Balanced,
-            tier_caps: crate::model::tier::TierCaps::default(),
-            tier_caps_declared: false,
-            wire_api: crate::model::wire::WireApi::Chat,
-            capabilities: Default::default(),
-            capability: Default::default(),
-            deprecated: None,
-        });
+        selector
+            .registry_mut()
+            .upsert(crate::model::registry::ModelProfile {
+                id: "local-qwen3-4b".into(),
+                label: "Local Qwen".into(),
+                provider: "ollama".into(),
+                base_url: "http://localhost:11434".into(),
+                api_key: String::new(),
+                api_key_env: String::new(),
+                model: "qwen3:4b".into(),
+                kind: crate::model::registry::ProfileKind::Local,
+                builtin: false,
+                temperature: 0.7,
+                max_tokens: 4096,
+                tier: crate::model::tier::ModelTier::Balanced,
+                tier_caps: crate::model::tier::TierCaps::default(),
+                tier_caps_declared: false,
+                wire_api: crate::model::wire::WireApi::Chat,
+                capabilities: Default::default(),
+                capability: Default::default(),
+                deprecated: None,
+            });
         selector.save().unwrap();
         let models_path = Config::config_dir().join("models.json");
         let original_permissions = std::fs::metadata(&models_path).unwrap().permissions();
@@ -2713,7 +2721,10 @@ mod tests {
         let selector = crate::model::selector::ModelSelector::load().unwrap();
         let store = LocalModelStore::load();
 
-        assert_eq!(result["ok"], false, "档案保存失败不得返回 ok:true：{result}");
+        assert_eq!(
+            result["ok"], false,
+            "档案保存失败不得返回 ok:true：{result}"
+        );
         assert_eq!(result["code"], "local_model.profile_remove_failed");
         assert!(selector.registry().get("local-qwen3-4b").is_some());
         assert!(store.managed.contains_key("qwen3-4b"));
@@ -3004,19 +3015,20 @@ mod tests {
             assert_eq!(v["managed"], false);
             assert_eq!(v["accepted"], false);
             assert_eq!(v["status"], "not_installed");
-            assert!(v["action"]
-                .as_str()
-                .unwrap_or("")
-                .contains("未启动下载"));
+            assert!(v["action"].as_str().unwrap_or("").contains("未启动下载"));
         }
     }
 
     #[test]
     fn parse_pull_progress_line_reads_real_percent_and_bytes() {
-        let line = "pulling 8934d96d3f08:  42% ▕███████████████          ▏ 1.2 GB/2.8 GB  1.1 MB/s  2m3s";
+        let line =
+            "pulling 8934d96d3f08:  42% ▕███████████████          ▏ 1.2 GB/2.8 GB  1.1 MB/s  2m3s";
         let p = parse_pull_progress_line(line).expect("进度行应被解析");
         assert_eq!(p.percent, Some(42));
-        assert_eq!(p.completed_bytes, Some((1.2 * 1024.0 * 1024.0 * 1024.0) as u64));
+        assert_eq!(
+            p.completed_bytes,
+            Some((1.2 * 1024.0 * 1024.0 * 1024.0) as u64)
+        );
         assert_eq!(p.total_bytes, Some((2.8 * 1024.0 * 1024.0 * 1024.0) as u64));
 
         // 带 ANSI 转义与回车覆盖写时仍能取到真实值。
@@ -3108,14 +3120,15 @@ mod tests {
                 added_ms: now_ms(),
             },
         );
-        std::fs::write(
-            store_path(),
-            serde_json::to_string_pretty(&store).unwrap(),
-        )
-        .unwrap();
-        let unreachable =
-            local_set_started(&json!({ "id": "qwen3-4b", "baseUrl": "http://127.0.0.1:1" }), true);
-        assert_eq!(unreachable["ok"], false, "服务探测失败不得启动: {unreachable}");
+        std::fs::write(store_path(), serde_json::to_string_pretty(&store).unwrap()).unwrap();
+        let unreachable = local_set_started(
+            &json!({ "id": "qwen3-4b", "baseUrl": "http://127.0.0.1:1" }),
+            true,
+        );
+        assert_eq!(
+            unreachable["ok"], false,
+            "服务探测失败不得启动: {unreachable}"
+        );
         assert_eq!(unreachable["code"], "local_model.service_unreachable");
         assert!(!LocalModelStore::load().managed["qwen3-4b"].started);
 
@@ -3153,11 +3166,7 @@ mod tests {
                 added_ms: now_ms(),
             },
         );
-        std::fs::write(
-            store_path(),
-            serde_json::to_string_pretty(&store).unwrap(),
-        )
-        .unwrap();
+        std::fs::write(store_path(), serde_json::to_string_pretty(&store).unwrap()).unwrap();
         let original_permissions = std::fs::metadata(store_path()).unwrap().permissions();
         let mut blocked_permissions = original_permissions.clone();
         blocked_permissions.set_readonly(true);
@@ -3167,7 +3176,10 @@ mod tests {
         server.join().unwrap();
         std::fs::set_permissions(store_path(), original_permissions).unwrap();
         let persisted = LocalModelStore::load();
-        assert_eq!(result["ok"], false, "台账保存失败不得返回 ok:true：{result}");
+        assert_eq!(
+            result["ok"], false,
+            "台账保存失败不得返回 ok:true：{result}"
+        );
         assert_eq!(result["code"], "local_model.save_failed");
         assert!(!persisted.managed["qwen3-4b"].started);
     }
@@ -3361,7 +3373,10 @@ mod tests {
         let result = local_finetune_cancel(&json!({ "id": id }));
         let persisted = LocalFinetuneStore::load();
         let status = persisted.jobs.get(&id).map(|job| job.status.clone());
-        assert_eq!(result["ok"], false, "未确认进程退出不得报告取消成功：{result}");
+        assert_eq!(
+            result["ok"], false,
+            "未确认进程退出不得报告取消成功：{result}"
+        );
         assert_eq!(result["code"], "finetune.cancel_failed");
         assert_eq!(status.as_deref(), Some("running"));
     }

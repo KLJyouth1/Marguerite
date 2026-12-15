@@ -24,8 +24,7 @@ pub fn models_list() -> Value {
         "config.yaml"
     };
     let current = cfg.as_ref().map(|c| {
-        let (provider, model, base_url) =
-            crate::model::selector::effective_model_fields(c);
+        let (provider, model, base_url) = crate::model::selector::effective_model_fields(c);
         let effective = crate::model::selector::apply_effective_model(c);
         json!({
             "provider": provider,
@@ -132,9 +131,21 @@ pub fn models_config_drift() -> Value {
             profile.provider.trim().to_string(),
             yaml.model.provider.trim().to_string(),
         ),
-        ("model", profile.model.clone(), yaml.model.model_name.clone()),
-        ("baseUrl", profile.base_url.clone(), yaml.model.base_url.clone()),
-        ("wireApi", profile.wire_api.as_key().to_string(), yaml.model.wire_api.as_key().to_string()),
+        (
+            "model",
+            profile.model.clone(),
+            yaml.model.model_name.clone(),
+        ),
+        (
+            "baseUrl",
+            profile.base_url.clone(),
+            yaml.model.base_url.clone(),
+        ),
+        (
+            "wireApi",
+            profile.wire_api.as_key().to_string(),
+            yaml.model.wire_api.as_key().to_string(),
+        ),
     ];
     let fields: Vec<Value> = candidates
         .into_iter()
@@ -164,7 +175,10 @@ pub fn models_config_drift() -> Value {
 /// - `models_to_config`：以 models.json 为准，改写 `config.yaml` 的 model 段；
 /// - `config_to_models`：以 `config.yaml` 为准，改写 models.json 当前 active 档案。
 pub fn models_config_drift_resolve(params: &Value) -> Value {
-    let direction = params.get("direction").and_then(Value::as_str).unwrap_or("");
+    let direction = params
+        .get("direction")
+        .and_then(Value::as_str)
+        .unwrap_or("");
     if direction != "models_to_config" && direction != "config_to_models" {
         return json!({
             "ok": false,
@@ -215,9 +229,9 @@ pub fn models_config_drift_resolve(params: &Value) -> Value {
         &profile.api_key_env,
         None,
     );
-    crate::gateway::chat::publish_effective_config(
-        crate::model::selector::apply_effective_model(&yaml),
-    );
+    crate::gateway::chat::publish_effective_config(crate::model::selector::apply_effective_model(
+        &yaml,
+    ));
     crate::events::product::emit(
         "models.changed",
         "",
@@ -239,7 +253,9 @@ fn load_config_yaml_for_drift() -> Result<crate::persistence::config::Config, St
     let path = crate::persistence::config::Config::config_path();
     let raw = match std::fs::read_to_string(&path) {
         Ok(raw) => raw,
-        Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Ok(crate::persistence::config::Config::default()),
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => {
+            return Ok(crate::persistence::config::Config::default())
+        }
         Err(error) => return Err(format!("config.yaml 读取失败: {error}")),
     };
     if raw.trim().is_empty() {
@@ -467,8 +483,8 @@ pub fn models_profiles_set_active(params: &Value) -> Value {
     }
 
     let mirrored = (|| -> Result<crate::persistence::config::Config, String> {
-        let mut cfg = crate::persistence::config::Config::load()
-            .map_err(|e| format!("配置读取失败: {e}"))?;
+        let mut cfg =
+            crate::persistence::config::Config::load().map_err(|e| format!("配置读取失败: {e}"))?;
         cfg.model.provider = profile.provider.clone();
         cfg.model.model_name = profile.model.clone();
         cfg.model.base_url = profile.base_url.clone();
@@ -738,7 +754,8 @@ pub fn models_profiles_probe(params: &Value) -> Value {
         }
     }
 
-    let report = crate::model::preflight::run(&cfg, crate::model::preflight::Options { network: true });
+    let report =
+        crate::model::preflight::run(&cfg, crate::model::preflight::Options { network: true });
     let checks = serde_json::to_value(&report.checks).unwrap_or_default();
     json!({
         "ok": true,
@@ -786,19 +803,29 @@ pub fn models_profiles_remove(params: &Value) -> Value {
 
 fn parse_access_input(
     params: &Value,
-) -> Result<(crate::model::registry::ModelProfile, crate::model::access::ModelAccessRecord), Value> {
+) -> Result<
+    (
+        crate::model::registry::ModelProfile,
+        crate::model::access::ModelAccessRecord,
+    ),
+    Value,
+> {
     let profile = serde_json::from_value(params.get("profile").cloned().unwrap_or(Value::Null))
-        .map_err(|error| json!({
-            "ok": false,
-            "code": "model_access.invalid_profile",
-            "error": format!("profile 语法错误：{error}"),
-        }))?;
+        .map_err(|error| {
+            json!({
+                "ok": false,
+                "code": "model_access.invalid_profile",
+                "error": format!("profile 语法错误：{error}"),
+            })
+        })?;
     let access = serde_json::from_value(params.get("access").cloned().unwrap_or(Value::Null))
-        .map_err(|error| json!({
-            "ok": false,
-            "code": "model_access.invalid_access",
-            "error": format!("access 语法错误：{error}"),
-        }))?;
+        .map_err(|error| {
+            json!({
+                "ok": false,
+                "code": "model_access.invalid_access",
+                "error": format!("access 语法错误：{error}"),
+            })
+        })?;
     Ok((profile, access))
 }
 
@@ -839,13 +866,17 @@ pub fn models_access_save(params: &Value) -> Value {
     }
     let mut selector = match crate::model::selector::ModelSelector::load() {
         Ok(selector) => selector,
-        Err(error) => return json!({ "ok": false, "saved": false, "code": "model_access.load_failed", "error": error.to_string() }),
+        Err(error) => {
+            return json!({ "ok": false, "saved": false, "code": "model_access.load_failed", "error": error.to_string() })
+        }
     };
     let mut access_store = match crate::model::access::ModelAccessStore::load_from(
         &crate::model::access::store_path(),
     ) {
         Ok(store) => store,
-        Err(error) => return json!({ "ok": false, "saved": false, "code": "model_access.load_failed", "error": error }),
+        Err(error) => {
+            return json!({ "ok": false, "saved": false, "code": "model_access.load_failed", "error": error })
+        }
     };
     let models_path = crate::model::selector::models_path();
     let access_path = crate::model::access::store_path();
@@ -876,7 +907,9 @@ pub fn models_access_save(params: &Value) -> Value {
     };
     let fail = |code: &str, error: String| -> Value {
         match rollback() {
-            Ok(()) => json!({ "ok": false, "saved": false, "code": code, "error": error, "status": "unverified" }),
+            Ok(()) => {
+                json!({ "ok": false, "saved": false, "code": code, "error": error, "status": "unverified" })
+            }
             Err(rollback_error) => json!({
                 "ok": false,
                 "saved": false,
@@ -895,7 +928,12 @@ pub fn models_access_save(params: &Value) -> Value {
         .and_then(Value::as_str)
         .map(str::trim)
         .unwrap_or("");
-    if explicit_key.is_empty() && params.get("keepCurrentSecret").and_then(Value::as_bool).unwrap_or(true) {
+    if explicit_key.is_empty()
+        && params
+            .get("keepCurrentSecret")
+            .and_then(Value::as_bool)
+            .unwrap_or(true)
+    {
         if let Some(previous) = previous {
             profile.api_key = previous.api_key;
             if profile.api_key_env.is_empty() {
@@ -910,14 +948,20 @@ pub fn models_access_save(params: &Value) -> Value {
     if let Err(error) = selector.save() {
         return fail("model_access.profile_save_failed", error.to_string());
     }
-    access_store.profiles.insert(profile.id.clone(), access.clone());
+    access_store
+        .profiles
+        .insert(profile.id.clone(), access.clone());
     if let Err(error) = access_store.save_to(&access_path) {
         return fail("model_access.evidence_save_failed", error);
     }
     if !explicit_key.is_empty()
-        && crate::persistence::config::Config::write_env_key_slot(&profile.id, explicit_key).is_none()
+        && crate::persistence::config::Config::write_env_key_slot(&profile.id, explicit_key)
+            .is_none()
     {
-        return fail("model_access.credential_save_failed", "API Key 写入 .env 失败，档案与证据已回滚".into());
+        return fail(
+            "model_access.credential_save_failed",
+            "API Key 写入 .env 失败，档案与证据已回滚".into(),
+        );
     }
 
     let connected = access.connected(&profile, crate::model::access::now_ms());
@@ -974,14 +1018,19 @@ mod tests {
 
     #[test]
     fn access_validate_rejects_invalid_without_network_or_files() {
-        let dir = std::env::temp_dir().join(format!("mgt-access-validate-{}", uuid::Uuid::new_v4()));
+        let dir =
+            std::env::temp_dir().join(format!("mgt-access-validate-{}", uuid::Uuid::new_v4()));
         crate::persistence::config::Config::set_config_dir_override(dir.clone());
         let mut params = access_save_params("invalid");
         params["access"]["revision"] = json!("");
         let result = models_access_validate(&params);
         assert_eq!(result["ok"], true);
         assert_eq!(result["valid"], false);
-        assert!(result["issues"].as_array().unwrap().iter().any(|issue| issue["field"] == "revision"));
+        assert!(result["issues"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|issue| issue["field"] == "revision"));
         assert!(!dir.join("models.json").exists());
         assert!(!dir.join("model_access.json").exists());
     }
@@ -1003,8 +1052,12 @@ mod tests {
         assert!(!models_raw.contains("sk-access-test-secret"));
         assert!(!access_raw.contains("sk-access-test-secret"));
         let listed = models_profiles_list();
-        let row = listed["profiles"].as_array().unwrap().iter()
-            .find(|profile| profile["id"] == "saved").unwrap();
+        let row = listed["profiles"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|profile| profile["id"] == "saved")
+            .unwrap();
         assert_eq!(row["access"]["revision"], "provider:2026-11-08");
         assert_eq!(row["accessConnected"], false);
     }
@@ -1211,7 +1264,11 @@ mod tests {
                 }
             }
         });
-        std::fs::write(dir.join("models.json"), serde_json::to_vec_pretty(&models).unwrap()).unwrap();
+        std::fs::write(
+            dir.join("models.json"),
+            serde_json::to_vec_pretty(&models).unwrap(),
+        )
+        .unwrap();
 
         let result = models_profiles_set_active(&json!({ "id": "new" }));
         assert_eq!(result["ok"], true, "{result}");
@@ -1220,18 +1277,28 @@ mod tests {
         assert_eq!(mirrored.model.provider, "custom");
         assert_eq!(mirrored.model.model_name, "gpt-4o");
         assert_eq!(mirrored.model.base_url, "https://gateway.example.test/v1");
-        assert_eq!(mirrored.model.wire_api, crate::model::wire::WireApi::Responses);
+        assert_eq!(
+            mirrored.model.wire_api,
+            crate::model::wire::WireApi::Responses
+        );
         let published = crate::gateway::chat::effective_config().expect("必须发布生效快照");
         assert_eq!(published.model.provider, "custom");
-        assert_eq!(published.model.wire_api, crate::model::wire::WireApi::Responses);
+        assert_eq!(
+            published.model.wire_api,
+            crate::model::wire::WireApi::Responses
+        );
 
         let _fail_save = crate::persistence::config::fail_config_save_after_successes_for_test(0);
         let failed = models_profiles_set_active(&json!({ "id": "old" }));
         assert_eq!(failed["ok"], false, "{failed}");
-        let registry = crate::model::registry::ModelRegistry::load(&dir.join("models.json")).unwrap();
+        let registry =
+            crate::model::registry::ModelRegistry::load(&dir.join("models.json")).unwrap();
         assert_eq!(registry.active, "new", "镜像失败后必须恢复原 active");
         let published = crate::gateway::chat::effective_config().expect("失败不得清空既有快照");
-        assert_eq!(published.model.provider, "custom", "失败不得发布未激活的配置");
+        assert_eq!(
+            published.model.provider, "custom",
+            "失败不得发布未激活的配置"
+        );
 
         crate::gateway::chat::clear_effective_config();
         let _ = std::fs::remove_dir_all(&dir);
@@ -1267,7 +1334,11 @@ mod tests {
                 }
             }
         });
-        std::fs::write(dir.join("models.json"), serde_json::to_vec_pretty(&models).unwrap()).unwrap();
+        std::fs::write(
+            dir.join("models.json"),
+            serde_json::to_vec_pretty(&models).unwrap(),
+        )
+        .unwrap();
         let result = models_profiles_set_active(&json!({ "id": "nous-free" }));
         assert_eq!(result["ok"], false, "{result}");
         assert!(
@@ -1275,7 +1346,8 @@ mod tests {
             "应给出残缺档案的可读报错: {result}"
         );
         let raw: Value =
-            serde_json::from_str(&std::fs::read_to_string(dir.join("models.json")).unwrap()).unwrap();
+            serde_json::from_str(&std::fs::read_to_string(dir.join("models.json")).unwrap())
+                .unwrap();
         assert_eq!(raw["active"], "good", "拒绝激活不得改动 active");
 
         // 缺字段（serde 无默认值）→ 整个 registry 加载被拒，同样不得保存/激活。
@@ -1292,11 +1364,16 @@ mod tests {
                 "nous-free": { "provider": "custom", "base_url": "https://x.example.test/v1" }
             }
         });
-        std::fs::write(dir.join("models.json"), serde_json::to_vec_pretty(&broken).unwrap()).unwrap();
+        std::fs::write(
+            dir.join("models.json"),
+            serde_json::to_vec_pretty(&broken).unwrap(),
+        )
+        .unwrap();
         let missing = models_profiles_set_active(&json!({ "id": "nous-free" }));
         assert_eq!(missing["ok"], false, "{missing}");
         let raw: Value =
-            serde_json::from_str(&std::fs::read_to_string(dir.join("models.json")).unwrap()).unwrap();
+            serde_json::from_str(&std::fs::read_to_string(dir.join("models.json")).unwrap())
+                .unwrap();
         assert_eq!(raw["active"], "good", "加载被拒不得改动 active");
         crate::gateway::chat::clear_effective_config();
         let _ = std::fs::remove_dir_all(&dir);
@@ -1324,7 +1401,11 @@ mod tests {
                 }
             }
         });
-        std::fs::write(dir.join("models.json"), serde_json::to_vec_pretty(&models).unwrap()).unwrap();
+        std::fs::write(
+            dir.join("models.json"),
+            serde_json::to_vec_pretty(&models).unwrap(),
+        )
+        .unwrap();
     }
 
     #[test]
@@ -1342,15 +1423,24 @@ mod tests {
         assert_eq!(result["active"]["id"], "json-active");
         let fields = result["fields"].as_array().unwrap();
         assert_eq!(fields.len(), 4, "只比较激活镜像维护的四个字段: {result}");
-        let model = fields.iter().find(|field| field["field"] == "model").unwrap();
+        let model = fields
+            .iter()
+            .find(|field| field["field"] == "model")
+            .unwrap();
         assert_eq!(model["modelsJson"], "json-model");
         assert_eq!(model["configYaml"], "yaml-model");
         assert_eq!(model["effective"], "json-model");
         assert_eq!(model["effectiveSource"], "models.json");
-        let wire = fields.iter().find(|field| field["field"] == "wireApi").unwrap();
+        let wire = fields
+            .iter()
+            .find(|field| field["field"] == "wireApi")
+            .unwrap();
         assert_eq!(wire["modelsJson"], "responses");
         assert_eq!(wire["configYaml"], "chat");
-        assert!(!result.to_string().contains("apiKey"), "响应不得暴露密钥字段: {result}");
+        assert!(
+            !result.to_string().contains("apiKey"),
+            "响应不得暴露密钥字段: {result}"
+        );
 
         let _ = std::fs::remove_dir_all(&dir);
     }
@@ -1366,10 +1456,13 @@ mod tests {
 
         let result = models_config_drift_resolve(&json!({ "direction": "models_to_config" }));
         assert_eq!(result["ok"], true, "{result}");
-        assert_eq!(result["drift"]["hasDrift"], false, "覆盖后差异必须消失: {result}");
-        let yaml: crate::persistence::config::Config = serde_yaml::from_str(
-            &std::fs::read_to_string(dir.join("config.yaml")).unwrap(),
-        ).unwrap();
+        assert_eq!(
+            result["drift"]["hasDrift"], false,
+            "覆盖后差异必须消失: {result}"
+        );
+        let yaml: crate::persistence::config::Config =
+            serde_yaml::from_str(&std::fs::read_to_string(dir.join("config.yaml")).unwrap())
+                .unwrap();
         assert_eq!(yaml.model.provider, "custom");
         assert_eq!(yaml.model.model_name, "json-model");
         assert_eq!(yaml.model.base_url, "https://json.example.test/v1");
@@ -1393,8 +1486,12 @@ mod tests {
 
         let result = models_config_drift_resolve(&json!({ "direction": "config_to_models" }));
         assert_eq!(result["ok"], true, "{result}");
-        assert_eq!(result["drift"]["hasDrift"], false, "覆盖后差异必须消失: {result}");
-        let registry = crate::model::registry::ModelRegistry::load(&dir.join("models.json")).unwrap();
+        assert_eq!(
+            result["drift"]["hasDrift"], false,
+            "覆盖后差异必须消失: {result}"
+        );
+        let registry =
+            crate::model::registry::ModelRegistry::load(&dir.join("models.json")).unwrap();
         let active = registry.active_profile().unwrap();
         assert_eq!(active.provider, "yaml-provider");
         assert_eq!(active.model, "yaml-model");
@@ -1421,12 +1518,14 @@ mod tests {
         let result = models_config_drift_resolve(&json!({ "direction": "auto" }));
         assert_eq!(result["ok"], false, "{result}");
         assert_eq!(result["code"], "models.invalid_drift_direction");
-        assert_eq!(std::fs::read(dir.join("models.json")).unwrap(), before_models);
+        assert_eq!(
+            std::fs::read(dir.join("models.json")).unwrap(),
+            before_models
+        );
         assert_eq!(std::fs::read(dir.join("config.yaml")).unwrap(), before_yaml);
 
         let _ = std::fs::remove_dir_all(&dir);
     }
-
 }
 
 // ---------------------------------------------------------------------------

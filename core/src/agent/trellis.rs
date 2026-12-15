@@ -454,13 +454,9 @@ mod tests {
         assert_eq!(replay.len(), 3);
         assert_eq!(replay[0].trace_id, replay[1].trace_id);
 
-        let out = trellis_wait_all(
-            &mgr,
-            Some(bus),
-            vec![sid.to_string(), other.to_string()],
-        )
-        .await
-        .unwrap();
+        let out = trellis_wait_all(&mgr, Some(bus), vec![sid.to_string(), other.to_string()])
+            .await
+            .unwrap();
         assert_eq!(out.len(), 2, "重复 A 不得制造第三个 done: {out:?}");
         assert_eq!(
             out.iter().filter(|item| item.subagent_id == sid).count(),

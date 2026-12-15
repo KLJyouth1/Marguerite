@@ -262,14 +262,14 @@ onUnmounted(() => {
   margin: 0 auto;
   display: flex;
   flex-direction: column;
-  gap: 16px;
+  gap: var(--sp-4);
 }
 .brain-head {
   margin-bottom: 2px;
 }
 .brain-title {
   font-size: var(--fs-lg);
-  margin: 0 0 4px;
+  margin: 0 0 var(--sp-1);
 }
 .brain-sub {
   color: var(--text-muted);
@@ -293,7 +293,7 @@ onUnmounted(() => {
 .brain-hero__phi-label {
   font-size: var(--fs-xs);
   color: var(--text-muted);
-  margin-bottom: 4px;
+  margin-bottom: var(--sp-1);
 }
 .brain-hero__phi-val {
   font-size: var(--fs-xl);
@@ -303,7 +303,7 @@ onUnmounted(() => {
   line-height: 1.1;
 }
 .brain-hero__phi-track {
-  margin-top: 6px;
+  margin-top: var(--sp-2);
   height: 8px;
   border-radius: var(--radius-xs);
   background: color-mix(in srgb, var(--text) 14%, transparent);
@@ -319,13 +319,13 @@ onUnmounted(() => {
   flex: 1;
   display: flex;
   flex-direction: column;
-  gap: 5px;
+  gap: var(--sp-1);
   font-size: var(--fs-xs);
 }
 .brain-hero__mood {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: var(--sp-2);
   font-weight: 600;
 }
 .brain-hero__mood-dot {
@@ -340,7 +340,7 @@ onUnmounted(() => {
 .mood-dot--neutral { background: var(--text-dim); }
 
 .brain-card {
-  padding: 16px var(--sp-4);
+  padding: var(--sp-4) var(--sp-4);
   border-radius: var(--radius-card);
   border: 1px solid var(--border);
   background: var(--bg-surface);
@@ -348,18 +348,18 @@ onUnmounted(() => {
 .brain-card__title {
   font-size: var(--fs-md);
   font-weight: 700;
-  margin: 0 0 12px;
+  margin: 0 0 var(--sp-3);
 }
 
 .brain-bars {
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: var(--sp-2);
 }
 .brain-bar {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: var(--sp-2);
   font-size: var(--fs-xs);
 }
 .brain-bar__label {
@@ -389,11 +389,11 @@ onUnmounted(() => {
 .brain-assets {
   display: flex;
   flex-wrap: wrap;
-  gap: 12px;
+  gap: var(--sp-3);
 }
 .brain-asset {
   flex: 1 1 120px;
-  padding: 14px;
+  padding: var(--sp-4);
   border-radius: var(--radius-sm);
   background: color-mix(in srgb, var(--accent) 10%, transparent);
   text-align: center;
@@ -409,7 +409,7 @@ onUnmounted(() => {
   margin-top: 2px;
 }
 .brain-assets-note {
-  margin-top: 12px;
+  margin-top: var(--sp-3);
   font-size: var(--fs-xs);
   color: var(--text-muted);
   line-height: 1.6;
@@ -418,11 +418,11 @@ onUnmounted(() => {
 .brain-actions {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: var(--sp-3);
   flex-wrap: wrap;
 }
 .brain-btn {
-  padding: 8px 16px;
+  padding: var(--sp-2) var(--sp-4);
   border-radius: var(--radius-control);
   border: 1px solid var(--border);
   background: color-mix(in srgb, var(--accent) 12%, var(--bg-surface));

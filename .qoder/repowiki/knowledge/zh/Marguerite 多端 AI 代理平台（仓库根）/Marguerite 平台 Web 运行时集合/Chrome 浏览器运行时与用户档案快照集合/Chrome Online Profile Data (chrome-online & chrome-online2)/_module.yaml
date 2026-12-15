@@ -1,0 +1,27 @@
+schema_version: 1
+module_path: platform_web_runtime/chrome_runtime/online_profiles
+title: Chrome Online Profile Data (chrome-online & chrome-online2)
+scope:
+    - platform/runtime/chrome-online/
+    - platform/runtime/chrome-online2/
+source_files: []
+depends_on: []
+related_to: []
+kk_module_id: d4e6e87b-c9ed-41b3-a434-0e640d07d0fa
+kk_ordinal: 3
+kk_cards:
+    architecture_design:
+        id: aa5a0a2d-ff00-40a4-831a-1284c89d099e
+        title: Chrome Online Profile Data (chrome-online & chrome-online2)
+    coding_conventions:
+        id: 228c5ff9-392e-474c-949f-32c38c132a75
+        title: Chrome Online Profile Data (chrome-online & chrome-online2)
+    overview:
+        id: 334adebd-6574-4995-bbc3-465a5705feaf
+        title: Chrome Online Profile Data (chrome-online & chrome-online2)
+    tech_stack:
+        id: 562eb0e0-51b9-41ac-ac48-f28a3b1945bd
+        title: Chrome Online Profile Data (chrome-online & chrome-online2)
+    unique_setup_and_commands:
+        id: 47871238-51c7-494c-accc-9ce9248fc9d1
+        title: Chrome Online Profile Data (chrome-online & chrome-online2)

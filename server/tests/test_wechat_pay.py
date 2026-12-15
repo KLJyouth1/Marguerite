@@ -143,12 +143,17 @@ def test_wechat_order_pay_callback_and_refund(client, auth_headers, monkeypatch,
     assert detail["status"] == "paid"
     assert detail["provider_order_id"] == "4200000000200000000001"
     entitlements = client.get(f"/api/v1/orgs/{org_id}/entitlements", headers=csrf).json()
-    assert len(entitlements) == 1 and entitlements[0]["status"] == "active"
+    # 注册试用权益 + 本单权益各一条（bec1cb7f）；本单权益必须 active。
+    assert len(entitlements) == 2
+    paid_entitlements = [item for item in entitlements if item["source_order_id"] == order_body["id"]]
+    assert len(paid_entitlements) == 1 and paid_entitlements[0]["status"] == "active"
 
     # 同一事件重复投递：幂等，不重复发放。
     replay = client.post("/api/v1/payments/wechat/callback", content=body, headers=headers)
     assert replay.status_code == 200, replay.text
-    assert len(client.get(f"/api/v1/orgs/{org_id}/entitlements", headers=csrf).json()) == 1
+    replayed = client.get(f"/api/v1/orgs/{org_id}/entitlements", headers=csrf).json()
+    assert len(replayed) == 2
+    assert sum(item["source_order_id"] == order_body["id"] for item in replayed) == 1
 
     # 新事件但金额被篡改：拒绝。
     bad_headers, bad_body = _callback(platform_key, order_body["id"], 1, event_id="evt-2")
@@ -160,6 +165,38 @@ def test_wechat_order_pay_callback_and_refund(client, auth_headers, monkeypatch,
     assert refunded.status_code == 200, refunded.text
     assert refunded.json()["order"]["status"] == "refunded"
     assert any(call["url"].endswith("/v3/refund/domestic/refunds") for call in calls)
+
+
+def test_refund_payload_carries_out_refund_no_and_notify_url(monkeypatch, tmp_path):
+    """微信 v3 申请退款必填 out_refund_no；退款结果回调地址也必须给出。
+
+    官方文档：out_refund_no 为「商户退款单号」必填（同一单号多次请求只退一笔，
+    正是重试幂等所需）；notify_url 与商户平台配置至少要有一处，否则收不到
+    REFUND.* 回调，而 verify_callback 已经按 REFUND.* 分支解析。
+    """
+    merchant_path, platform_path, _ = _write_keys(tmp_path)
+    calls: list = []
+    provider = wechat_pay.WechatNativeProvider(
+        mchid="1900000109",
+        appid="wx-test-appid",
+        api_v3_key=API_V3_KEY,
+        merchant_key_path=str(merchant_path),
+        serial_no="SERIAL123",
+        notify_url="https://example.invalid/api/v1/payments/wechat/callback",
+        platform_cert_path=str(platform_path),
+        transport=_fake_transport(calls),
+    )
+    order = {"id": "a" * 32, "payable_minor": 4900, "currency": "CNY", "org_id": "org-1"}
+
+    result = provider.refund(order, 4900, "用户申请退款")
+
+    assert result["refund_id"] == "rf_test"
+    sent = json.loads(calls[-1]["body"])
+    assert sent["out_refund_no"] == f"{order['id']}-refund"
+    assert sent["notify_url"] == "https://example.invalid/api/v1/payments/wechat/callback"
+    assert sent["out_trade_no"] == order["id"]
+    assert sent["amount"] == {"refund": 4900, "total": 4900, "currency": "CNY"}
+    assert sent["reason"] == "用户申请退款"
 
 
 def test_wechat_signature_is_verified_when_platform_cert_present(client, auth_headers, monkeypatch, tmp_path):

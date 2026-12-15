@@ -502,25 +502,25 @@ defineExpose({ visibleSeeds })
 }
 .garden__title {
   margin: 0;
-  font-size: 17px;
+  font-size: var(--fs-md);
 }
 .garden__intro,
 .garden__count {
-  margin: 6px 0 0;
+  margin: var(--sp-2) 0 0;
   font-size: 13px;
   color: var(--mode-muted);
 }
 .garden__toolbar {
   display: flex;
   flex-wrap: wrap;
-  gap: 10px;
+  gap: var(--sp-3);
   align-items: center;
-  margin-top: 12px;
+  margin-top: var(--sp-3);
 }
 .garden__search {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: var(--sp-2);
   font-size: 13px;
   color: var(--mode-muted);
 }
@@ -528,7 +528,7 @@ defineExpose({ visibleSeeds })
 .garden__manifest,
 .garden__review-form input,
 .garden__ark-form input {
-  border: 1px solid var(--mode-border);
+  border: 1px solid var(--mode-border-strong);
   border-radius: var(--radius-md);
   background: var(--mode-bg);
   color: var(--mode-ink);
@@ -539,7 +539,7 @@ defineExpose({ visibleSeeds })
 .garden__chips {
   display: flex;
   flex-wrap: wrap;
-  gap: 6px;
+  gap: var(--sp-2);
 }
 .garden__chip {
   border: 1px solid var(--mode-border);
@@ -557,20 +557,20 @@ defineExpose({ visibleSeeds })
   color: var(--mode-bg);
 }
 .garden__empty {
-  margin: 16px 0 0;
+  margin: var(--sp-4) 0 0;
   color: var(--mode-muted);
   font-size: 13px;
 }
 /* 意图推荐条（find-skills 模式）：命中 packs intents 时置顶。 */
 .garden__intent {
-  margin: 14px 0 0;
-  padding: 10px 12px;
+  margin: var(--sp-4) 0 0;
+  padding: var(--sp-3) var(--sp-3);
   border: 1px solid var(--mode-border);
   border-radius: var(--radius-md);
   background: var(--mode-surface);
   display: flex;
   align-items: baseline;
-  gap: 8px;
+  gap: var(--sp-2);
   flex-wrap: wrap;
   font-size: 13px;
   color: var(--mode-ink);
@@ -589,27 +589,27 @@ defineExpose({ visibleSeeds })
 }
 .garden__list {
   list-style: none;
-  margin: 14px 0 0;
+  margin: var(--sp-4) 0 0;
   padding: 0;
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  gap: var(--sp-3);
 }
 .garden__seed {
   border: 1px solid var(--mode-border);
   border-radius: var(--radius-lg);
-  padding: 12px 14px;
+  padding: var(--sp-3) var(--sp-4);
   background: var(--mode-bg);
 }
 .garden__seed-head {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 6px;
+  gap: var(--sp-2);
 }
 .garden__seed-name {
-  margin: 0 4px 0 0;
-  font-size: 15px;
+  margin: 0 var(--sp-1) 0 0;
+  font-size: var(--fs-md);
 }
 .garden__badge {
   border: 1px solid var(--mode-border);
@@ -626,7 +626,7 @@ defineExpose({ visibleSeeds })
   color: var(--mode-muted);
 }
 .garden__seed-desc {
-  margin: 8px 0 0;
+  margin: var(--sp-2) 0 0;
   font-size: 13px;
   line-height: 1.6;
 }
@@ -634,27 +634,27 @@ defineExpose({ visibleSeeds })
 .garden__source,
 .garden__version,
 .garden__ark-note {
-  margin: 6px 0 0;
+  margin: var(--sp-2) 0 0;
   font-size: 12px;
   color: var(--mode-muted);
 }
 .garden__trust-parts {
-  margin: 4px 0 0;
-  padding-left: 16px;
+  margin: var(--sp-1) 0 0;
+  padding-left: var(--sp-4);
   font-size: 12px;
   color: var(--mode-muted);
 }
 .garden__perms {
-  margin-top: 8px;
+  margin-top: var(--sp-2);
   font-size: 12px;
 }
 .garden__perms ul {
-  margin: 4px 0 0;
-  padding-left: 16px;
+  margin: var(--sp-1) 0 0;
+  padding-left: var(--sp-4);
   line-height: 1.6;
 }
 .garden__docs {
-  margin: 6px 0 0;
+  margin: var(--sp-2) 0 0;
   font-size: 12px;
 }
 .garden__docs a {
@@ -663,8 +663,8 @@ defineExpose({ visibleSeeds })
 .garden__actions {
   display: flex;
   flex-wrap: wrap;
-  gap: 8px;
-  margin-top: 10px;
+  gap: var(--sp-2);
+  margin-top: var(--sp-3);
 }
 .garden__action {
   border: 1px solid var(--mode-accent);
@@ -673,7 +673,7 @@ defineExpose({ visibleSeeds })
   color: var(--mode-bg);
   font: inherit;
   font-size: 13px;
-  padding: 6px 12px;
+  padding: var(--sp-2) var(--sp-3);
   cursor: pointer;
   text-decoration: none;
 }
@@ -687,24 +687,24 @@ defineExpose({ visibleSeeds })
   cursor: default;
 }
 .garden__installed-note {
-  margin: 8px 0 0;
+  margin: var(--sp-2) 0 0;
   font-size: 12px;
   color: var(--mode-success);
 }
 .garden__detail {
-  margin-top: 12px;
-  padding-top: 10px;
+  margin-top: var(--sp-3);
+  padding-top: var(--sp-3);
   border-top: 1px solid var(--mode-border);
   font-size: 13px;
 }
 .garden__detail h4 {
-  margin: 0 0 6px;
+  margin: 0 0 var(--sp-2);
   font-size: 13px;
 }
 .garden__review-list,
 .garden__ark-links {
-  margin: 6px 0;
-  padding-left: 16px;
+  margin: var(--sp-2) 0;
+  padding-left: var(--sp-4);
   line-height: 1.6;
   word-break: break-word;
 }
@@ -717,17 +717,17 @@ defineExpose({ visibleSeeds })
 .garden__ark-form {
   display: flex;
   flex-wrap: wrap;
-  gap: 8px;
+  gap: var(--sp-2);
   align-items: center;
-  margin-top: 8px;
+  margin-top: var(--sp-2);
 }
 .garden__review-form select {
-  border: 1px solid var(--mode-border);
+  border: 1px solid var(--mode-border-strong);
   border-radius: var(--radius-sm);
   background: var(--mode-bg);
   color: var(--mode-ink);
   font: inherit;
-  padding: 5px 8px;
+  padding: var(--sp-1) var(--sp-2);
 }
 .garden__review-form button,
 .garden__ark-form button,
@@ -738,22 +738,22 @@ defineExpose({ visibleSeeds })
   color: var(--mode-ink);
   font: inherit;
   font-size: 13px;
-  padding: 6px 12px;
+  padding: var(--sp-2) var(--sp-3);
   cursor: pointer;
 }
 .garden__ark {
-  margin-top: 12px;
+  margin-top: var(--sp-3);
 }
 .garden__publish,
 .garden__queue {
   margin-top: 18px;
-  padding-top: 14px;
+  padding-top: var(--sp-4);
   border-top: 1px solid var(--mode-border);
 }
 .garden__publish h3,
 .garden__queue h3 {
-  margin: 0 0 6px;
-  font-size: 15px;
+  margin: 0 0 var(--sp-2);
+  font-size: var(--fs-md);
 }
 .garden__publish p,
 .garden__queue p {
@@ -764,12 +764,12 @@ defineExpose({ visibleSeeds })
 .garden__manifest {
   width: 100%;
   box-sizing: border-box;
-  margin: 8px 0;
+  margin: var(--sp-2) 0;
   font-family: var(--font-mono);
   resize: vertical;
 }
 .garden__scan ul {
-  padding-left: 16px;
+  padding-left: var(--sp-4);
   font-size: 13px;
   line-height: 1.7;
 }
@@ -777,7 +777,7 @@ defineExpose({ visibleSeeds })
   color: var(--mode-error);
 }
 .garden__queue-list {
-  padding-left: 16px;
+  padding-left: var(--sp-4);
   font-size: 13px;
   line-height: 1.7;
 }

@@ -32,10 +32,28 @@ def _error(message: str, status: int = 400) -> JSONResponse:
     return _json({"ok": False, "error": message}, status)
 
 
+#: 单个请求体的硬上限：流式读入时超限即拒，不把整个 body 攒进内存。
+MAX_BODY_BYTES = 16 * 1024 * 1024
+
+
 async def _read_json(request: Request) -> dict[str, Any] | JSONResponse:
+    declared = request.headers.get("content-length")
+    if declared:
+        try:
+            declared_bytes = int(declared)
+        except ValueError:
+            return _error("Content-Length 非法", 400)
+        if declared_bytes > MAX_BODY_BYTES:
+            return _error(f"请求体超过 {MAX_BODY_BYTES} 字节上限", 413)
+    chunks: list[bytes] = []
+    total = 0
+    async for chunk in request.stream():
+        total += len(chunk)
+        if total > MAX_BODY_BYTES:
+            return _error(f"请求体超过 {MAX_BODY_BYTES} 字节上限", 413)
+        chunks.append(chunk)
     try:
-        raw = await request.body()
-        payload = json.loads(raw or b"{}")
+        payload = json.loads(b"".join(chunks) or b"{}")
     except (json.JSONDecodeError, UnicodeDecodeError):
         return _error("请求体必须是 JSON 对象", 400)
     if not isinstance(payload, dict):

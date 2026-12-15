@@ -14,22 +14,21 @@
      surface-2 < elevated < hover) so surfaces separate by lightness AND by the
      machined --elev shadow below. Deeper/cooler than the old #121212 so raised
      surfaces read as lit. */
-  --bg: #18181A;
-  --bg-surface: #202022;
-  --bg-surface-2: #28282B;
-  --bg-elevated: #2D2D30;
-  --bg-hover: #353539;
-  --text: #F5F5F7;
-  --text-muted: #B0B0B6;
-  /* AA 4.5:1 on all four grounds (was #87878E = 3.85:1 on --bg-elevated). */
-  --text-dim: #94949B;
-  /* #303034 与 --bg-elevated(#2D2D30) 只差 1.04:1，弹层描边等于没有；
-     #3A3A40 在 elevated 上 1.22:1、surface 1.72:1，仍保持细线观感。 */
-  --border: #3A3A40;
+  --bg: #12161F;
+  --bg-surface: #1C2230;
+  --bg-surface-2: #232A36;
+  --bg-elevated: #232A36;
+  --bg-hover: #2A3140;
+  --text: #E9F0FF;
+  --text-muted: #A9B4C6;
+  /* AA 4.5:1 on all four grounds; #8E99AB remains above 5:1 on elevated. */
+  --text-dim: #8E99AB;
+  /* Fine separation stays quiet; --border-strong carries form/focus boundaries. */
+  --border: #2A3140;
   --border-strong: #767678; /* 2026-11-12: 1.68→3.59（surface）/3.03（elevated），WCAG 1.4.11 边界 3:1 */
   --border-focus: #55555B;
-  --card: #202022;
-  --hairline: #29292C;
+  --card: #1C2230;
+  --hairline: #2A3140;
 
   /* User bubble: the deeper graphite canvas needs one more step than the
      foundation's 7% default for the fill to read at a glance. */
@@ -47,11 +46,11 @@
      selected-nav, in-progress pulses and secondary emphasis. Family is
      300=#FDBA74 / 500=#F97316 / hover-50=#FB923C / deep-700=#C2410C so it
      matches the Rust theme.rs family exactly. */
-  --accent-secondary: #F97316;
-  --accent-secondary-hover: #FB923C;
+  --accent-secondary: #F9AD16;
+  --accent-secondary-hover: #FBBB3C;
   --accent-secondary-fill: #FDBA74;
-  --accent-secondary-deep: #C2410C;
-  --accent-secondary-surface: color-mix(in srgb, #F97316 16%, var(--bg-surface));
+  --accent-secondary-deep: #C2850C;
+  --accent-secondary-surface: color-mix(in srgb, #F9AD16 16%, var(--bg-surface));
   --accent-foreground: #0B1A3B;
 
   /* The spectrum — six calibrated channels (keep the existing semantic names;
@@ -63,7 +62,15 @@
   --warn-fill: #E8B23A;
   --danger: #FF6B6B;
   --info: #56C2E6;
-  --queued: #8C7DF2;
+  --queued: var(--text-dim);
+  /* dark 的 fill 角色一律别名同通道 ink（P0 契约：除 warn 外 fill === ink），
+     queued 也遵守：排队进度/覆盖条与排队文字同色，保持中性、不与强调色竞争。 */
+  --queued-fill: var(--queued);
+  --accent-soft: #1E2B4A;
+  --ok-surface: color-mix(in srgb, var(--ok) 16%, var(--bg-surface));
+  --warn-surface: color-mix(in srgb, var(--warn) 16%, var(--bg-surface));
+  --danger-surface: color-mix(in srgb, var(--danger) 16%, var(--bg-surface));
+  --info-surface: color-mix(in srgb, var(--info) 16%, var(--bg-surface));
 
   /* Syntax highlighting (chat code blocks) */
   --syntax-comment: #8B93A6;
@@ -76,6 +83,16 @@
      分别为 4.05/3.77/3.51/3.28。 */
   --focus-ring: 0 0 0 2px color-mix(in srgb, var(--accent) 78%, transparent),
                 0 0 0 4px color-mix(in srgb, var(--accent) 18%, transparent);
+
+  /* Form boundary and shell layers. The 94% glass background and 96% meta
+     background are lower bounds for readable text layers, not a contrast
+     certification over wallpaper. */
+  --field-border: var(--border-strong);
+  --shell-glass-bg: color-mix(in srgb, var(--bg-surface) 94%, transparent);
+  --shell-meta-bg: color-mix(in srgb, var(--bg-surface) 96%, transparent);
+  --shell-solid-bg: var(--bg-surface);
+  --shell-bg: var(--shell-glass-bg);
+  --shell-backdrop: blur(24px) saturate(160%);
 }
 
 /* Structural identity — dark explicitly re-asserts the foundation type + radius
@@ -86,10 +103,10 @@
 [data-theme="dark"] {
   --font-sans: var(--font-sans-default);
   --font-display: var(--font-display-default);
-  --radius-control: var(--radius-md);
-  --radius-card: var(--radius-lg);
-  --radius-panel: var(--radius-xl);
-  --radius-modal: var(--radius-2xl);
+  --radius-control: 10px;
+  --radius-card: 20px;
+  --radius-panel: 24px;
+  --radius-modal: 28px;
   --radius-pill: var(--radius-full);
 }
 
@@ -112,5 +129,5 @@
   /* 主色占屏上限（%）。 */
   --accent-area-max: 4;
   /* 消息级内容件圆角（内容件比结构卡低一档，规则见 differentiation.json → axes.radius.message-cards）。 */
-  --radius-msg: 14px;
+  --radius-msg: 18px;
 }

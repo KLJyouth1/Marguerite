@@ -120,6 +120,11 @@ METHOD_TOKEN_CLASS = {
     "memory.import.start": "exec",
     "desktop.attach": "exec",
     "desktop.launch": "exec",
+    # 窗口编排的真实语义是「在桌面壳里登记 / 创建一个窗口」，不是拉进程；
+    # 成功路径同步回读宿主窗口表（`h.list()` 里必须出现该 label，否则回 INTERNAL），
+    # 与 desktop.attach / desktop.launch「登记后回读句柄表」同范式。
+    # 处理器名 `open_view` 在 core/src/gateway 下唯一，证据读到的就是这段回读本身。
+    "window.open": "exec",
 }
 
 # ── 诚实契约声明（mark / refusal / state，reviewed） ────────────────────────

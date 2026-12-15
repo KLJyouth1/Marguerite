@@ -12,7 +12,7 @@
   /* 2026-11-12：--border-strong 原 #E9AC98 在暖白面上只有 1.89:1，悬停/强调
      边界看不见；压到 #948A94（surface 3.02:1、elevated 3.15:1），仍带暖紫倾向。 */
   --border: #F3CFC2;
-  --border-strong: #948A94;
+  --border-strong: #938893; /* 2026-12-14: #948A94 压 --bg-surface-2（表单控件底）只有 2.94:1 → 3.01:1；压 --bg 3.19:1 */
   --border-focus: #E6197E;
   --card: #FFFBF8;
   --hairline: #F7DED4;
@@ -24,7 +24,7 @@
   --accent-secondary: #077B92;
   --accent-foreground: #FFFFFF;
   --ok: #0A7F5C;
-  --warn: #B85400;
+  --warn: #966200;
   --danger: #CC1A43;
   --info: #0A73A8;
   --queued: #7A4BD1;

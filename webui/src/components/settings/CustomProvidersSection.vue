@@ -1142,7 +1142,7 @@ defineExpose({ openCreate })
 .custom-providers__desc {
   color: var(--text-muted);
   font-size: var(--fs-sm);
-  margin: 4px 0 0;
+  margin: var(--sp-1) 0 0;
 }
 .custom-providers__hint,
 .custom-providers__empty {

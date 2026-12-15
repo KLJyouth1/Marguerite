@@ -25,11 +25,7 @@ use marguerite_core::tools::macros::{
 };
 
 fn tmp_dir(tag: &str) -> PathBuf {
-    let d = std::env::temp_dir().join(format!(
-        "mq-macro-live-{}-{}",
-        tag,
-        std::process::id()
-    ));
+    let d = std::env::temp_dir().join(format!("mq-macro-live-{}-{}", tag, std::process::id()));
     let _ = std::fs::remove_dir_all(&d);
     std::fs::create_dir_all(&d).unwrap();
     d
@@ -63,7 +59,10 @@ fn record_captures_real_mouse_and_replay_runs() {
     let out = dir.join("m.jsonl");
     let sentinel = dir.join("m.stop");
     let rec_ps = dir.join("rec.ps1");
-    write_script(&rec_ps, &build_record_script(&out, &sentinel, 20_000, "all"));
+    write_script(
+        &rec_ps,
+        &build_record_script(&out, &sentinel, 20_000, "all"),
+    );
 
     let mut child = std::process::Command::new("powershell")
         .args([
@@ -102,7 +101,14 @@ public static class MqInj {
 [MqInj]::Move(640,460); Start-Sleep -Milliseconds 120
 [MqInj]::Move(900,520)"#;
     let _ = std::process::Command::new("powershell")
-        .args(["-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-Command", inject])
+        .args([
+            "-NoProfile",
+            "-NonInteractive",
+            "-ExecutionPolicy",
+            "Bypass",
+            "-Command",
+            inject,
+        ])
         .output();
     std::thread::sleep(Duration::from_millis(400));
 
@@ -117,7 +123,12 @@ public static class MqInj {
 
     let raw = std::fs::read_to_string(&out).unwrap();
     let (events, bad) = parse_events(&raw);
-    println!("录制到 {} 条事件（坏行 {}）：{:?}", events.len(), bad, &raw[..raw.len().min(400)]);
+    println!(
+        "录制到 {} 条事件（坏行 {}）：{:?}",
+        events.len(),
+        bad,
+        &raw[..raw.len().min(400)]
+    );
     assert!(
         events.iter().any(|e| e.k == "move"),
         "真实鼠标移动没有被捕获（钩子没装上或事件没落盘）"

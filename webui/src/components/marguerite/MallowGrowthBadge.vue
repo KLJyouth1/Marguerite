@@ -77,7 +77,7 @@ const ariaLabel = computed(
 .growth-badge {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
+  gap: var(--sp-2);
   padding: 2px 10px 2px 4px;
   border-radius: 999px;
   border: 1px solid var(--pet-hairline-6);

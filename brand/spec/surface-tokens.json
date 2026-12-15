@@ -1,0 +1,166 @@
+{
+  "brand": "Marguerite",
+  "version": "1.0",
+  "updated": "2026-12",
+  "authority": "brand/spec/palette.json",
+  "description": "Cross-surface brand semantic roles. One role = one authoritative hex (always taken from brand/spec/palette.json) + the name each surface uses to express it. Consumed by scripts/check-cross-surface-brand.py. Do not invent hexes here: a pinned role whose hex is absent from palette.json makes the guard fail.",
+  "surfaces": [
+    { "id": "webui", "root": "webui/src", "kind": "css" },
+    { "id": "website", "root": "website", "kind": "css" },
+    { "id": "mobile", "root": "mobile/android/src", "kind": "compose" }
+  ],
+  "roles": [
+    {
+      "role": "brand",
+      "pinned": true,
+      "hex": "#1A56DB",
+      "paletteName": "Brand Blue",
+      "note": "Brand primary anchor. Same authority as the blue role; kept as its own role because surfaces name the brand primary separately from the blue channel.",
+      "names": { "webui": "--brand-blue", "website": "--mq-blue", "mobile": "BrandBlue" }
+    },
+    {
+      "role": "strike",
+      "pinned": true,
+      "hex": "#F56600",
+      "paletteName": "The Strike",
+      "note": "Action / CTA / focus / running pulse. LOGO.md rule 2: orange is reserved for the strike, area <= 4%.",
+      "names": { "webui": "--brand-strike", "website": "--mq-strike", "mobile": "Strike" }
+    },
+    {
+      "role": "ink",
+      "pinned": true,
+      "hex": "#0B0E14",
+      "paletteName": "Ink",
+      "names": { "webui": "--brand-ink", "website": "--mq-ink", "mobile": "Ink" }
+    },
+    {
+      "role": "paper",
+      "pinned": true,
+      "hex": "#F7F7F8",
+      "paletteName": "Paper",
+      "names": { "webui": "--brand-paper", "website": "--mq-paper", "mobile": "Paper" }
+    },
+    {
+      "role": "petal",
+      "pinned": true,
+      "hex": "#E9F0FF",
+      "paletteName": "Petal",
+      "names": { "webui": "--brand-petal", "website": "--mq-petal", "mobile": "Petal" }
+    },
+    {
+      "role": "blue",
+      "pinned": true,
+      "hex": "#1A56DB",
+      "paletteName": "Brand Blue",
+      "names": { "webui": "--brand-blue", "website": "--mq-blue", "mobile": "BrandBlue" }
+    },
+    {
+      "role": "blue-bright",
+      "pinned": true,
+      "hex": "#60A5FA",
+      "paletteName": "Blue / Dark UI",
+      "names": { "webui": "--brand-blue-bright", "website": "--mq-blue-bright", "mobile": "BlueBright" }
+    },
+    {
+      "role": "ok",
+      "pinned": false,
+      "hex": null,
+      "paletteName": null,
+      "note": "palette.json carries no status spectrum, so there is no authoritative value to assert yet. The role is listed so each surface's name is registered; the guard reports it as UNPINNED and does not value-check it. Pinning it requires adding the status colours to brand/spec/palette.json first.",
+      "names": { "webui": "--ok", "website": "--ok", "mobile": "Green" }
+    },
+    {
+      "role": "warn",
+      "pinned": false,
+      "hex": null,
+      "paletteName": null,
+      "note": "See ok. Surface-owned until palette.json gains a status spectrum.",
+      "names": { "webui": "--warn", "website": "--warn", "mobile": "Amber" }
+    },
+    {
+      "role": "danger",
+      "pinned": false,
+      "hex": null,
+      "paletteName": null,
+      "note": "See ok. Surface-owned until palette.json gains a status spectrum.",
+      "names": { "webui": "--danger", "website": "--danger", "mobile": "Red" }
+    },
+    {
+      "role": "vb-brand-brown",
+      "pinned": true,
+      "hex": "#5C3A1A",
+      "paletteName": "Doc Brand Brown",
+      "source": "business-plan.pdf · 品牌棕",
+      "scope": "document",
+      "emit": true,
+      "note": "文档级调色板（Task 0.3 决策 (a)：扩 palette.json 的 documentPalette，不动 6 个品牌色）。只给文档级表面（BCA 页 / 表格 / 封面）用；控制台与官网的品牌主色仍是 --brand-blue / --mq-blue。",
+      "names": { "webui": "--vb-brand-brown", "website": "--vb-brand-brown", "mobile": "VbBrandBrown" }
+    },
+    {
+      "role": "vb-ink",
+      "pinned": true,
+      "hex": "#2B2118",
+      "paletteName": "Doc Ink",
+      "source": "business-plan.pdf · 正文墨",
+      "scope": "document",
+      "emit": true,
+      "note": "文档正文墨色。控制台正文仍用 --text 系列，不得整体替换。",
+      "names": { "webui": "--vb-ink", "website": "--vb-ink", "mobile": "VbInk" }
+    },
+    {
+      "role": "vb-muted",
+      "pinned": true,
+      "hex": "#7A6A58",
+      "paletteName": "Doc Muted",
+      "source": "business-plan.pdf · 次要灰棕",
+      "scope": "document",
+      "emit": true,
+      "note": "文档次要文字（副标题 / 图注 / 页脚 / 免责声明）。",
+      "names": { "webui": "--vb-muted", "website": "--vb-muted", "mobile": "VbMuted" }
+    },
+    {
+      "role": "vb-cream",
+      "pinned": true,
+      "hex": "#FFF9EF",
+      "paletteName": "Doc Cream",
+      "source": "business-plan.pdf · 奶油",
+      "scope": "document",
+      "emit": true,
+      "note": "表格偶数行与画布底（斑马纹另一半）。",
+      "names": { "webui": "--vb-cream", "website": "--vb-cream", "mobile": "VbCream" }
+    },
+    {
+      "role": "vb-hairline",
+      "pinned": true,
+      "hex": "#E8D9BE",
+      "paletteName": "Doc Hairline",
+      "source": "business-plan.pdf · 发丝线",
+      "scope": "document",
+      "emit": true,
+      "note": "文档全部细线与表格全网格的颜色。",
+      "names": { "webui": "--vb-hairline", "website": "--vb-hairline", "mobile": "VbHairline" }
+    },
+    {
+      "role": "vb-figure-orange",
+      "pinned": true,
+      "hex": "#D98E32",
+      "paletteName": "Doc Figure Orange",
+      "source": "business-plan.pdf · 强调橙（仅图内）",
+      "scope": "figure-only",
+      "emit": false,
+      "note": "PDF 里只出现在图内（节点描边 / 箭头）。**故意不落进任何令牌文件**：LOGO.md 规则 2 把橙色保留给 strike（#F56600，面积 ≤4%），第二个橙色进 UI 就是违规。要在图里用它，必须先在 brand/spec/visual-baseline.json 登记该图文件并说明为何不与 strike 竞争。",
+      "names": { "webui": "--vb-figure-orange", "website": "--vb-figure-orange", "mobile": "VbFigureOrange" }
+    },
+    {
+      "role": "vb-figure-rose",
+      "pinned": true,
+      "hex": "#F22F46",
+      "paletteName": "Doc Figure Rose",
+      "source": "business-plan.pdf · 强调玫红（仅图内）",
+      "scope": "figure-only",
+      "emit": false,
+      "note": "PDF 里只出现在图内（第三方节点）。**故意不落进任何令牌文件**：它与 --danger 的语义色域重叠，进 UI 会变成第二个错误色。",
+      "names": { "webui": "--vb-figure-rose", "website": "--vb-figure-rose", "mobile": "VbFigureRose" }
+    }
+  ]
+}

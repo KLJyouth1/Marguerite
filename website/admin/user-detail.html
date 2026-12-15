@@ -1,144 +1,17 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="zh-CN">
 <head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>用户详情 — Marguerite 运营后台</title>
-<meta name="description" content="全站用户管理：搜得到、看得清、处置有梯度。无真实数据源，全部标“未接通”。">
-<link rel="canonical" href="user-detail.html">
-<meta property="og:type" content="website">
-<meta property="og:site_name" content="Marguerite">
-<meta property="og:locale" content="zh_CN">
-<meta property="og:title" content="用户详情 — Marguerite 运营后台">
-<meta name="twitter:card" content="summary">
-<link rel="icon" href="../assets/brand/favicon.ico" sizes="any">
-<link rel="icon" type="image/svg+xml" href="../assets/brand/favicon.svg">
-<link rel="apple-touch-icon" href="../assets/brand/apple-touch-icon-180.png">
-<link rel="manifest" href="../site.webmanifest">
-<meta name="theme-color" content="#0B0E14">
-<link rel="stylesheet" href="../styles.css">
-<script>document.documentElement.classList.add('js');</script>
-<link rel="stylesheet" href="../assets/nav/nav.css">
-<link rel="stylesheet" href="../assets/atlas/atlas.css">
-<link rel="stylesheet" href="admin.css">
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex,nofollow">
+  <title>正在前往运营控制台 — Marguerite</title>
+  <script>window.location.replace('/admin/?view=users');</script>
 </head>
 <body>
-
-<a class="skip" href="#main">跳到正文</a>
-<header class="nav">
-  <div class="nav__inner">
-    <a class="brand" href="../index.html" aria-label="Marguerite 首页"><img class="brand__lockup" src="../assets/brand/svg/marguerite-logo-horizontal-dark.svg" alt="Marguerite" width="240" height="56" loading="eager" decoding="async"></a>
-    <nav class="nav__links" aria-label="主导航"><a href="../index.html">首页</a><a href="../ecosystem.html" title="生态市场：技能 / 游戏 / 作品">生态市场</a>
-      <a href="../pro.html">产品</a><a href="../license.html">服务档位</a><a href="../market.html">商品市场</a><a href="../assets.html">资产库</a><a href="../docs.html">文档</a><a href="../download.html">下载</a></nav>
-    <div class="nav__auth" id="siteAuth" data-auth="guest" aria-label="账户"></div>
-    <button class="nav__toggle" id="navToggle" aria-label="打开菜单" aria-expanded="false" aria-controls="navMenu"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true" focusable="false"><path d="M4 6h16M4 12h16M4 18h16"/></svg></button>
-  </div>
-  <nav class="nav__mobile" id="navMenu" aria-label="移动端导航" hidden><a href="../index.html">首页</a><a href="../ecosystem.html" title="生态市场：技能 / 游戏 / 作品">生态市场</a>
-      <a href="../pro.html">产品</a><a href="../license.html">服务档位</a><a href="../market.html">商品市场</a><a href="../assets.html">资产库</a><a href="../docs.html">文档</a><a href="../download.html">下载</a><div class="nav__auth-mobile" id="siteAuthMobile" aria-label="账户"></div></nav>
-</header>
-<main id="main">
-  <div class="wrap admin">
-
-<aside class="admin-nav" aria-label="后台导航">
-  <p class="admin-nav__kicker">运营后台</p>
-  <label class="admin-search" for="adminSearch">全局搜索
-    <input type="search" id="adminSearch" data-admin-search placeholder="搜页面名直达，例如“审核”" autocomplete="off">
-  </label>
-  <p class="admin-search__note">第一版只支持搜页面名与分区名直达；搜用户 / 订单 / Skill 对象需后端接口，对象搜索未接通。</p>
-  <div data-admin-search-results aria-live="polite"></div>
-  <nav aria-label="后台分区">
-    <ul class="admin-nav__list">
-<li><a href="index.html">总览</a></li>
-<li><a href="users.html" aria-current="page" class="is-current">用户</a></li>
-<li class="admin-nav__group" aria-label="审核"><span>审核</span><ul>
-<li><a href="review-skills.html">Skill 上架审核</a></li>
-<li><a href="review-demos.html">Demo 广场内容审核</a></li>
-<li><a href="review-appeals.html">申诉复核</a></li>
-</ul></li>
-<li class="admin-nav__group" aria-label="订单与财务"><span>订单与财务</span><ul>
-<li><a href="orders.html">订单</a></li>
-<li><a href="finance.html">财务总览</a></li>
-</ul></li>
-<li><a href="analytics.html">数据看板</a></li>
-<li><a href="audit.html">审计日志</a></li>
-<li class="admin-nav__group" aria-label="开关与公告"><span>开关与公告</span><ul>
-<li><a href="flags.html">功能开关</a></li>
-<li><a href="announcements.html">公告发布</a></li>
-</ul></li>
-<li><a href="settings.html">后台设置</a></li>
-    </ul>
-  </nav>
-  <div class="admin-nav__steward" aria-label="超级智能监管守护大管家">
-    <a class="admin-nav__steward-link" href="guardian.html">超级智能监管守护大管家</a>
-    <p>大管家指挥台：晨报、审批队列、九个子智能体名册、审计日志、模型配置、抖音分区。它的每一次自动操作都要像人一样进审计日志，不得有无日志的自动操作。</p>
-  </div>
-  <p class="admin-nav__rbac">无权限的分区在导航里不显示；直接访问无权限的分区显示“无权限”，不返回空列表冒充“暂无数据”。当前管理员身份未验证，无法按角色过滤导航；权限 enforcement 需后端，静态页面的隐藏导航不是安全边界。</p>
-</aside>
-    <div class="admin-main">
-      <p class="admin-auth" data-admin-auth role="status">正在确认登录态与角色…</p>
-      <p data-login-host-note role="status" hidden></p>
-      <div data-admin-login hidden>
-        <h2>未登录（HTTP 401）：请先登录后再查看。</h2>
-        <p>后台与个人中心是同一套登录，登录后按角色决定能看到哪些分区。<a href="../login.html">先去登录</a>。未登录时本页不渲染数据表格、不显示“暂无数据”。</p>
-      </div>
-      <div data-admin-data>
-
-<header class="sec-head">
-  <h1 class="sec-title">用户详情</h1>
-  <p class="sec-take">一对象一页：基本信息 + 关联对象 + 操作历史时间线。用查询参数 <code>?id=…</code> 打开，不用路由框架；无真实数据时只写“未接通”，不编造用户信息。</p>
-</header>
-<p class="admin-src">数据来源：<code>/api/v1/admin/users/{id}</code>（基本信息 + 治理记录 + 关联计数）、<code>/api/v1/admin/users/{id}/governance</code>（信任分 / 处置记录）。接口已在服务端实现并挂载进 main.py（管控闭环规则引擎）；服务器未部署前本页仍显示“未接通”，不编造用户信息。本页由用户列表页链接进入（<code>?id=…</code>）。</p><p class="admin-src">可见角色：所有者、管理员、审核角色（仅看处置所需的最小字段）、只读角色；财务角色不可见本页；邮箱与最后使用 IP 仅所有者与管理员可见。</p>
-<div data-gov-user-detail>
-<h2>基本信息</h2>
-<div class="admin-table-wrap"><table class="admin-table">
-<thead><tr><th scope="col">字段</th><th scope="col">值</th></tr></thead>
-<tbody data-gov-user-basic><tr><td colspan="2">未接通：接口未部署，无法读取数据。需要的接口：<code>/api/v1/admin/users/{id}</code>（用户标识、注册时间、最后活跃、状态、角色、信任等级）</td></tr></tbody>
-</table></div>
-<h2>关联对象</h2>
-<p class="admin-note">订单 / 作品 / Skill 的关联计数，接口接通后展示；逐条列表接口（<code>/orders、/works、/skills</code>）未实现，只给计数，不编造列表。</p>
-<div class="admin-table-wrap"><table class="admin-table">
-<thead><tr><th scope="col">对象</th><th scope="col">数量</th><th scope="col">最近一条</th></tr></thead>
-<tbody data-gov-user-related><tr><td colspan="3">未接通：接口未部署。需要的接口：<code>/api/v1/admin/users/{id}</code></td></tr></tbody>
-</table></div>
-<h2>操作历史时间线</h2>
-<p class="admin-note">与该用户有关的处置记录（警告 / 禁言 / 停用）按时间倒序排列，来自详情接口的 penalty_records；每条来自审计日志。按用户过滤的审计接口（<code>/api/v1/admin/audit?user_id={id}</code>）未实现，不编造。</p>
-<div class="admin-table-wrap"><table class="admin-table">
-<thead><tr><th scope="col">时间</th><th scope="col">处置</th><th scope="col">原因</th><th scope="col">状态</th></tr></thead>
-<tbody data-gov-user-timeline><tr><td colspan="4">未接通：接口未部署。</td></tr></tbody>
-</table></div>
-<h2>处置梯度</h2>
-<p class="admin-note">处置操作按梯度排列；审核角色的处置（警告 / 禁言）需管理员复核后生效。处置按钮平时禁用；详情接口返回 200 后三个按钮才可用，点的每一次操作都调真实后端接口并记审计日志。</p>
-<p><label>处置原因（必填，写入审计日志） <input type="text" data-gov-user-reason maxlength="500" placeholder="例如：退款套利模式" size="48"></label></p>
-<p class="admin-note" data-gov-result role="status"></p>
-<p><button class="btn btn--sm" type="button" disabled data-gov-user-action="warn">警告</button> <span class="admin-note">调 <code>POST /api/v1/admin/users/{id}/warn</code></span> <button class="btn btn--sm" type="button" disabled data-gov-user-action="mute">禁言</button> <span class="admin-note">调 <code>POST /api/v1/admin/users/{id}/mute</code></span> <button class="btn btn--sm" type="button" disabled data-gov-user-action="suspend">停用</button> <span class="admin-note">调 <code>POST /api/v1/admin/users/{id}/suspend</code></span></p>
-<section class="admin-danger" aria-labelledby="delTitle">
-  <h3 id="delTitle">危险区：删除用户</h3>
-  <p>删除是单独的危险区，带后果说明与二次确认，不与警告放同一屏。删除只动分发与账号，不远程删除用户本地的东西。</p>
-  <p><strong>删除用户未实现，故本页没有删除按钮。</strong>原因：删号是不可逆操作，需 Noah 单独确认（管控引擎 router.py 原文）；且没有安全的级联口径——该用户的组织（是否唯一所有者）、订单、余额、申诉记录如何处理均未定，硬删会留孤儿数据。组织成员移除（<code>DELETE /orgs/{id}/members/{user_id}</code>）只退群、不删号，不能冒充删号。当前最高处置是停用（G3）。</p>
-</section>
-</div>
-<h2>隐私边界</h2>
-<ul>
-  <li>邮箱、最后使用 IP 等非公开信息<strong>仅所有者与管理员可见</strong>，审核角色看不到用户邮箱。</li>
-  <li>举报人身份默认不对处置对象以外的角色展示；处置时向被举报方展示的永远是“举报原因分类”，不是举报人。</li>
-  <li>用户私信与方舟日志<strong>任何后台角色都不可读原文</strong>。</li>
-  <li><strong>不设冒充用户（impersonate）</strong>：任何角色都不得冒充用户登录；需要复现用户问题时走“用户授权的只读诊断视图”（接口未定）。</li>
-</ul>
-      </div>
-      <noscript><p class="admin-note">这个页面需要启用 JavaScript。启用后按接口返回展示；接口不可用时只显示失败原因；后台接口未接通时所有数据卡片只显示“未接通”。</p></noscript>
-    </div>
-  </div>
-</main>
-
-<footer class="foot"><div class="wrap"><p class="foot__tag"><a href="../index.html">返回首页</a> · <a href="../account.html">我的订单、许可与设备</a> · <a href="index.html">运营后台总览</a> · <a href="../license.html">服务档位</a> · <a href="../download.html">下载</a></p></div><!-- 页脚小屋剪影：品牌片“山顶加冕”段黑石小屋的原创描摹；装饰性，雏菊动画不受影响 -->
-<img class="foot__cabin" src="../assets/brand/svg/cabin-silhouette.svg" alt="" aria-hidden="true" loading="lazy" decoding="async">
-</footer>
-<script src="../login-host-guard.js" defer></script>
-<script src="admin.js" defer></script>
-<script src="governance.js" defer></script>
-<script src="../site-auth.js" defer></script>
-<script src="../assets/brand-bloom.js" defer></script>
-<script src="../assets/nav/nav.js" defer></script>
-
+  <main>
+    <h1>正在前往运营控制台</h1>
+    <p>该分区已并入 <a href="/admin/?view=users">运营控制台</a>；旧静态页不再单独维护。</p>
+    <noscript><p>请启用 JavaScript 后继续，或直接打开 <a href="/admin/">运营控制台</a>。</p></noscript>
+  </main>
 </body>
 </html>

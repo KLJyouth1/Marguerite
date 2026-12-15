@@ -28,7 +28,6 @@ use crate::security::CommandGuard;
 
 use super::path_guard;
 use super::{
-
     SandboxCapabilities, SandboxExecRequest, SandboxExecResult, SandboxHandle, SandboxProvider,
     SandboxSpec, SnapshotInfo, SnapshotOptions, BACKEND_LOCAL_PROCESS,
 };
@@ -248,7 +247,6 @@ pub async fn local_scope(
         .await?;
     Ok(super::SandboxScope { provider, handle })
 }
-
 
 // MAGIC-NUMBERS: 以下常量替代原先散落在调用点的裸数字。
 /// 沙箱提供方探活的默认超时（秒）。

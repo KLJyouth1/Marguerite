@@ -138,3 +138,68 @@
   判据签名（先查环境再查代码）：**大面积失败集中在同一 TypeError/import 面、失败横跨互不相关的测试族、断言语义与失败面不吻合**。
   同族：verify.sh L339 注释的「解释器选错」是本坑的兄弟——那个选错解释器，这个解释器对了但包版本漂移。
   遗留改进方向（未实施）：`require_python` 可加「关键包版本 vs requirements.lock」对账，把这类漂移在门禁第一秒拦成 `[SKIP]+重装命令` 而不是 105 个假红。
+
+<!-- 新增条目（2026-12-05），非原册搬运 -->
+- **🕳️ 磁盘满（ENOSPC）会瘫痪整条工具链，症状伪装成「工具坏了」**（2026-12-05 实测）。
+  D 盘 0 字节可用时，Bash 工具自身报 `Error: ENOSPC … write`（连命令都发不出）；此时 PowerShell 通道
+  尚可用（Windows TEMP 在 C 盘）——先切 PowerShell 取证再谈清理。大体积后台任务（cargo 全量编译、
+  打包、审计产物落盘）**启动前先查 `df -h`**；本仓 target 曾累积 40 GB（deps 18.9 + incremental 12.4）、
+  artifacts 21.8 GB（内含整份旧 target 副本）。删除类操作先量化构成并取得明确授权。
+  清除含长路径残留的目录：`Remove-Item -Recurse` 会半途而废且 exit 1 无输出；标准法是 robocopy 镜像
+  空目录（`robocopy <空目录> <目标> /MIR`）后再删空壳；经 bash 调 cmd 会被安全策略挡。
+  判据签名：工具报 ENOSPC + `df` 显示 0 available；**清理期间剩余空间不升反降 = 存在活跃写入者，
+  先找写入者再继续删**（本仓案例：并行会话正在构建）。
+- **🕳️ `git ls-files` 默认 quotePath 会把非 ASCII 路径输出成八进制转义死路径**（2026-12-05 实测）。
+  本仓 13,470 tracked 中 **667 个中文路径文件**在默认输出里是 `\346\224\271…` 形态——按这份清单去
+  打开/统计/批处理，这 667 个文件从第一步就不可达（曾有全量审计据此漏读整批设计与审计文档）。
+  唯一正确口径：`git -c core.quotePath=false ls-files`。实测该 667 个文件本体全部健康
+  （UTF-8 有效、无空文件、无 GBK 伪装），**坑在清单层不在文件层**。判据签名：文件清单里出现
+  `md"` / `html"` 这类带引号的「扩展名」。
+- **🕳️ 本仓 Bash 环境里 `git ls-files … | xargs grep` 静默失效**（2026-12-05 实测）：
+  xargs 收到清单后 grep 返回空（非零退出被吞），全仓扫描得到「0 命中」假阴性。改用
+  `grep -r --include=…` 或 ripgrep。判据签名：可疑的整仓 0 命中 → 先拿一个已知命中文件验证管道再下结论。
+- **🕳️ 并行会话在编文件时，lib 编译错误未必是树的问题，更不能代改**（2026-12-05 实测）。
+  `cargo test` 报 `unclosed delimiter` 于 `core/src/gateway/session_refs/parser/structured.rs:661`——
+  该文件是**未跟踪新文件且 mtime 在数分钟内**：另一个智能体正在实时编写该模块，语法错误是它编辑到
+  一半的中间态。处置：`git status --porcelain <路径>` 看未跟踪目录 + mtime 确认在编状态后，
+  **只取证、不触碰、不做等待性重试**；「树当前编译不过」期间一切门禁/打包声明都不成立。
+  同族：并行会话往 D 盘 target 构建会让「磁盘清不掉」——先找活跃写入者。
+- **🕳️ 本机 Bash 直接 `cargo build` 会连环撞三个 MSVC 环境缺失，报错全部伪装成「代码错误」**（2026-12-06 实测）。
+  ① PATH 里 `/usr/bin/link.exe` 是 **PortableGit coreutils 的 `link`**，会顶掉 MSVC 链接器，报
+  `error: linking with link.exe failed` + `link: missing operand after '\377\376'`
+  （`\377\376` 是 UTF-16 BOM；**判据：报错是 GNU coreutils 口吻而不是 `LINK : fatal error LNK####`**）。
+  ② `LIB`/`INCLUDE` 未设置 → 链接器找不到 `kernel32.lib`、cc-rs 找不到头文件。
+  ③ 即使把 MSVC `bin/Hostx64/x64` 前置进 PATH，cc-rs 仍 `failed to find tool "cl.exe"`（MSYS PATH 转换），
+  必须显式 `CC`/`CXX`/`AR` 绝对路径。
+  修复模板（本机实测 1m21s 构建通过）：
+  ```bash
+  M="C:/Program Files (x86)/Microsoft Visual Studio/2022/BuildTools/VC/Tools/MSVC/14.44.35207"
+  S="C:/Program Files (x86)/Windows Kits/10"
+  export CC="$M/bin/Hostx64/x64/cl.exe" CXX="$M/bin/Hostx64/x64/cl.exe" AR="$M/bin/Hostx64/x64/lib.exe"
+  export PATH="/c/Program Files (x86)/Microsoft Visual Studio/2022/BuildTools/VC/Tools/MSVC/14.44.35207/bin/Hostx64/x64:/c/Program Files (x86)/Windows Kits/10/bin/10.0.26100.0/x64:$PATH:/c/Users/Administrator/.cargo/bin"
+  export INCLUDE="$M/include;$S/Include/10.0.26100.0/ucrt;$S/Include/10.0.26100.0/um;$S/Include/10.0.26100.0/shared"
+  export LIB="$M/lib/x64;$S/Lib/10.0.26100.0/ucrt/x64;$S/Lib/10.0.26100.0/um/x64"
+  ```
+  同族：假 `env` shim（见上）、`cmd //c`/`cmd /c` 在工具层被禁（vcvars 提取法不可用，只能手拼）。
+  ⚠️ 每次 `cargo` 调用必须**整套**带上 `CC/CXX/AR/INCLUDE/LIB` 与一致的 `CARGO_PROFILE_*`：
+  少一个就会触发 build-script 重跑并以 `cl.exe exit code 2` 失败——这会伪装成「测试失败」。
+- **🕳️ PowerShell 5.1 按 cp936 读无 BOM 的 `.ps1` / `.cmd`，中文注释行会吞掉紧随其后的那一行**（2026-12-14 实测）。
+  现象：临时脚本里 `# 中文注释` 后面跟一行 `python xxx.py 2>&1 | Tee-Object ...`，脚本照常往下跑，
+  但那一行**没有执行** —— 没有输出、`$LASTEXITCODE` 为空、`Tee-Object` 的日志文件也没生成；
+  把注释换成 ASCII 后，同一份脚本立刻正常。判据：脚本其余部分都在执行，只有紧跟中文注释的那一行消失。
+  处置：临时 `.ps1` / `.cmd` 注释用英文（ASCII），或整文件存成 **UTF-8 with BOM**。
+  同族：`.cmd` 首行含中文会被 cp936 拆行（见本册上文）。
+- **🕳️ Git Bash 下 MSVC 的 PATH 条目写成 `C:/Program Files (x86)/…` 会让该目录不可检索，`link.exe` 静默落到 GNU coreutils**（2026-12-14 实测，两侧读数）。
+  现象：`export PATH="C:/Program Files (x86)/…/bin/Hostx64/x64:$PATH"` 之后 `command -v cl.exe` 仍报找不到，
+  `command -v link.exe` 落到 `/usr/bin/link.exe`（PortableGit coreutils 的 `link`）。后果是 C 依赖能编过
+  （cc-rs 走 `CC`/`CXX`/`AR` 的绝对路径，不查 PATH），但 rustc 的链接步骤以
+  `error: linking with link.exe failed` + `link: extra operand '…'` 或 `link: missing operand after '\xff\xfe'` 失败。
+  **判据：报错是 GNU coreutils 口吻，不是 `LINK : fatal error LNK####`**；同一棵树把条目改成 `/c/Program Files (x86)/…`
+  后，`command -v cl.exe` 与 `command -v link.exe` 同时指向 MSVC。
+  为什么 `C:/` 不行：MSYS 的 PATH 以 `:` 分隔，`C:` 里的冒号与分隔符同形，该条目无法被检索。
+  ⚠️ 别用 `ls "<该路径>/cl.exe"` 当判据 —— 直连路径能找到文件，PATH 检索仍然找不到。
+  处置：PATH 用 `/c/` 风格；`CC`/`CXX`/`AR` 仍给绝对路径；跑之前先 `echo "RESOLVED_CL=$(command -v cl.exe)"` 自检。
+  ⚠️ 同族并发坑：两个 `verify.sh --clean --all` 同时跑在同一个 `CARGO_TARGET_DIR` 与同一个日志文件上，会互相截断日志、
+  并让 gradle 报 `Unable to delete directory …output.bin`；跑之前先确认没有第二个门禁进程。
+  ⚠️ 另一族：`check-silent-failures.mjs` 不在 `npm run check:architecture` 链里，只在 `--all` 的
+  「webui 类型+架构+静默失败」项跑 —— 定向门禁全绿不代表这一条过了。

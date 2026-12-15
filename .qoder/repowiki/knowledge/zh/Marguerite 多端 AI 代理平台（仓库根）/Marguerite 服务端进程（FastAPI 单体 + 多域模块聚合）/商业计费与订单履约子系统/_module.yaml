@@ -1,0 +1,29 @@
+schema_version: 1
+module_path: backend_server/app_billing
+title: 商业计费与订单履约子系统
+scope:
+    - server/app/billing/
+source_files: []
+depends_on: []
+related_to:
+    - path: backend_server/app_pricing
+      reason: 定价卡 schema 与汇率配置为商业计费子系统提供数据源，二者构成“配置注册表↔消费方”关系
+    - path: backend_server/app_marketplace
+      reason: Marketplace 桌面端应用市场的支付回调与订单状态流转由商业计费与订单履约子系统承接
+kk_module_id: 5ced84c2-0cf1-4dfc-b645-a773d79589e8
+kk_cards:
+    architecture_design:
+        id: 6de27e71-58bc-45e9-95a1-27668b9b9924
+        title: 商业计费与订单履约子系统
+    coding_conventions:
+        id: 9fa38038-f191-4191-85a2-fd690a8387ca
+        title: 商业计费与订单履约子系统
+    overview:
+        id: 74455af7-e970-4a43-ac7a-d2e4858ff141
+        title: 商业计费与订单履约子系统
+    tech_stack:
+        id: b89c3590-4196-4ca9-b913-ea1d32026d85
+        title: 商业计费与订单履约子系统
+    unique_setup_and_commands:
+        id: 2ff55874-57be-467f-a6a4-02bc4a14accb
+        title: 商业计费与订单履约子系统

@@ -1,0 +1,26 @@
+schema_version: 1
+module_path: platform_web_runtime/chrome_runtime/fixtures_windows
+title: Windows 平台 CPython 标准库运行时快照
+scope:
+    - platform/runtime/windows/
+source_files: []
+depends_on: []
+related_to: []
+kk_module_id: aa8b9d2c-c162-4e6f-ae22-3b8cfd4bc7f1
+kk_ordinal: 4
+kk_cards:
+    architecture_design:
+        id: 57362a88-e9d5-42c5-a075-5ed3ca4df4e8
+        title: Windows 平台 CPython 标准库运行时快照
+    coding_conventions:
+        id: 9e82a676-6ee1-4c23-ad66-6a46ced21ef7
+        title: Windows 平台 CPython 标准库运行时快照
+    overview:
+        id: 68da3159-cce9-4e2a-a5a9-d4e6bb28dbad
+        title: Windows 平台 CPython 标准库运行时快照
+    tech_stack:
+        id: 751f240f-9f91-4bac-b159-70b31fddba49
+        title: Windows 平台 CPython 标准库运行时快照
+    unique_setup_and_commands:
+        id: d3b3bcf5-4793-4e09-8c2a-35299711b643
+        title: Windows 平台 CPython 标准库运行时快照

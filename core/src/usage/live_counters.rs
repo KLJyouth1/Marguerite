@@ -133,7 +133,9 @@ fn registry() -> &'static Mutex<BTreeMap<String, RunCounters>> {
 }
 
 /// 锁中毒时的标准收口（与仓库其它 OnceLock<Mutex<..>> 用法一致）。
-fn lock(map: &Mutex<BTreeMap<String, RunCounters>>) -> std::sync::MutexGuard<'_, BTreeMap<String, RunCounters>> {
+fn lock(
+    map: &Mutex<BTreeMap<String, RunCounters>>,
+) -> std::sync::MutexGuard<'_, BTreeMap<String, RunCounters>> {
     map.lock().unwrap_or_else(|e| e.into_inner())
 }
 
@@ -298,7 +300,8 @@ pub fn finalize(run_id: &str) -> Value {
         let mut payload = counter.to_json();
         let reconciliation = match ledger_run_totals(run_id) {
             Some((calls, prompt, total)) => {
-                let delta_calls = i64::try_from(counter.llm_calls).unwrap_or(i64::MAX) - i64::try_from(calls).unwrap_or(i64::MAX);
+                let delta_calls = i64::try_from(counter.llm_calls).unwrap_or(i64::MAX)
+                    - i64::try_from(calls).unwrap_or(i64::MAX);
                 let delta_prompt = i64::try_from(counter.prompt_tokens).unwrap_or(i64::MAX)
                     - i64::try_from(prompt).unwrap_or(i64::MAX);
                 let delta_total = i64::try_from(counter.total_tokens).unwrap_or(i64::MAX)
@@ -324,7 +327,11 @@ pub fn finalize(run_id: &str) -> Value {
         (counter.session.clone(), payload)
     };
     let (session, payload) = payload;
-    let session = if session.is_empty() { run_id.to_string() } else { session };
+    let session = if session.is_empty() {
+        run_id.to_string()
+    } else {
+        session
+    };
     publish(&session, payload.clone());
     json!({ "ok": true, "counters": payload })
 }
@@ -332,13 +339,20 @@ pub fn finalize(run_id: &str) -> Value {
 /// 发布一帧 `session.event.run_counters`（总线未注册时静默跳过）。
 fn publish(session: &str, payload: Value) {
     if let Some(bus) = global_bus() {
-        bus.publish(Envelope::new(crate::events::EventType::RunCounters, payload, session));
+        bus.publish(Envelope::new(
+            crate::events::EventType::RunCounters,
+            payload,
+            session,
+        ));
     }
 }
 
 /// `usage.runLive` RPC：按 `runId`（优先）或 `session`（最近更新）取实时快照。
 pub fn rpc_run_live(params: &Value) -> Value {
-    let run_id = params.get("runId").or_else(|| params.get("run_id")).and_then(Value::as_str);
+    let run_id = params
+        .get("runId")
+        .or_else(|| params.get("run_id"))
+        .and_then(Value::as_str);
     let session = params.get("session").and_then(Value::as_str);
     let counters = match (run_id, session) {
         (Some(run_id), _) => snapshot(run_id),
@@ -380,7 +394,9 @@ mod tests {
     static SERIAL: std::sync::Mutex<()> = std::sync::Mutex::new(());
 
     fn serial_reset() -> std::sync::MutexGuard<'static, ()> {
-        let guard = SERIAL.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
+        let guard = SERIAL
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner());
         reset_for_tests();
         guard
     }
@@ -389,7 +405,12 @@ mod tests {
     fn start_and_observe_advance_counters() {
         let _serial = serial_reset();
         start_run("run-obs-1", "ws.s1", Some(1_000));
-        observe(Some("run-obs-1"), "ws.s1", "deepseek-v4-flash", &usage(100, 20));
+        observe(
+            Some("run-obs-1"),
+            "ws.s1",
+            "deepseek-v4-flash",
+            &usage(100, 20),
+        );
         let snap = snapshot("run-obs-1").expect("run 已登记");
         assert_eq!(snap["llmCalls"], 1);
         assert_eq!(snap["totalTokens"], 120);
@@ -458,7 +479,10 @@ mod tests {
         let recon = out["counters"]["reconciliation"].clone();
         match recon["ledgerAvailable"].as_bool() {
             Some(true) => {
-                assert_eq!(recon["ledgerTotalTokens"], 0, "本测试未向台账写 run-final 行");
+                assert_eq!(
+                    recon["ledgerTotalTokens"], 0,
+                    "本测试未向台账写 run-final 行"
+                );
                 assert_eq!(recon["tailDeltaTotalTokens"], 42, "尾差必须等于计数器用量");
                 assert_eq!(recon["zeroTailDelta"], false);
             }
@@ -474,7 +498,9 @@ mod tests {
             .as_u64()
             .unwrap();
         observe(Some("run-final"), "ws.s1", "m", &usage(1, 1));
-        let after = snapshot("run-final").unwrap()["totalTokens"].as_u64().unwrap();
+        let after = snapshot("run-final").unwrap()["totalTokens"]
+            .as_u64()
+            .unwrap();
         assert_eq!(before, after, "终态 run 不得再推进计数");
     }
 

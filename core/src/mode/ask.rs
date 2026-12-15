@@ -288,8 +288,14 @@ mod tests {
             custom: None,
         });
         let batch = q.ready_batch();
-        assert!(batch.iter().any(|it| it.id == "software"), "A 分支应追问软件");
-        assert!(batch.iter().any(|it| it.id == "outline"), "两分支都要确认大纲");
+        assert!(
+            batch.iter().any(|it| it.id == "software"),
+            "A 分支应追问软件"
+        );
+        assert!(
+            batch.iter().any(|it| it.id == "outline"),
+            "两分支都要确认大纲"
+        );
         // 队列不因 ready 展示而消费 pending：回答后才移除
         assert_eq!(q.pending_count(), 2);
         q.answer(Answer {
@@ -317,8 +323,14 @@ mod tests {
             custom: None,
         });
         let batch = q.ready_batch();
-        assert_eq!(batch.iter().map(|it| it.id.as_str()).collect::<Vec<_>>(), vec!["outline"]);
-        assert!(q.answer_of("software").is_none(), "丢弃 ≠ 回答：不能伪造一条回答记录");
+        assert_eq!(
+            batch.iter().map(|it| it.id.as_str()).collect::<Vec<_>>(),
+            vec!["outline"]
+        );
+        assert!(
+            q.answer_of("software").is_none(),
+            "丢弃 ≠ 回答：不能伪造一条回答记录"
+        );
         q.answer(Answer {
             id: "outline".into(),
             selected: vec!["按需求中的大纲".into()],
@@ -337,6 +349,9 @@ mod tests {
             custom: Some("用在线协作工具做".into()),
         });
         let batch = q.ready_batch();
-        assert_eq!(batch.iter().map(|it| it.id.as_str()).collect::<Vec<_>>(), vec!["outline"]);
+        assert_eq!(
+            batch.iter().map(|it| it.id.as_str()).collect::<Vec<_>>(),
+            vec!["outline"]
+        );
     }
 }

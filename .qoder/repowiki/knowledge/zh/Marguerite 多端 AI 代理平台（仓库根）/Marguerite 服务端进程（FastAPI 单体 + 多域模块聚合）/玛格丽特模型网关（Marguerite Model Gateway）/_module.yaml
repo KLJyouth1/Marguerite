@@ -1,0 +1,28 @@
+schema_version: 1
+module_path: backend_server/app_gateway
+title: 玛格丽特模型网关（Marguerite Model Gateway）
+scope:
+    - server/app/gateway/
+source_files: []
+depends_on: []
+related_to:
+    - path: core_engine/model_provider_layer/provider_wire_protocol
+      reason: 模型提供者抽象层通过 ProviderWireProtocol 决定 Chat 或 Responses 协议形态后向网关请求转发模块提交调用
+kk_module_id: 34b84ac8-a76d-40c5-864c-1dd6dc294cdc
+kk_ordinal: 3
+kk_cards:
+    architecture_design:
+        id: d4aa2339-e9b8-4609-bfef-51a426f8b120
+        title: 玛格丽特模型网关（Marguerite Model Gateway）
+    coding_conventions:
+        id: 21f83d9a-d94d-4a03-a649-128babb4a534
+        title: 玛格丽特模型网关（Marguerite Model Gateway）
+    overview:
+        id: 1b4debc2-eaf9-4741-8740-d0fec3552d73
+        title: 玛格丽特模型网关（Marguerite Model Gateway）
+    tech_stack:
+        id: eb98306c-b6c3-499b-924c-c867a92c13e2
+        title: 玛格丽特模型网关（Marguerite Model Gateway）
+    unique_setup_and_commands:
+        id: f76bf0e4-d02d-47a6-ac52-1b13c9dcd8df
+        title: 玛格丽特模型网关（Marguerite Model Gateway）

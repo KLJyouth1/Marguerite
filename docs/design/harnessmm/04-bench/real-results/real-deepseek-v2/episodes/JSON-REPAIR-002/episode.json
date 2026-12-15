@@ -1,0 +1,88 @@
+{
+  "record_type": "episode",
+  "schema_version": "harnessmm-real-task-episode/v1",
+  "run_id": "real-deepseek-v2",
+  "episode_id": "real-deepseek-v2-JSON-REPAIR-002",
+  "task_id": "JSON-REPAIR-002",
+  "demo": false,
+  "status": "completed",
+  "started_at": "2026-12-04T04:58:15.588157Z",
+  "terminal_at": "2026-12-04T04:58:23.886551Z",
+  "duration_ms": 8298.393,
+  "judgment": {
+    "status": "passed",
+    "method": "json_schema_and_hash_validation",
+    "reason": "PROVIDER_MODE=live\nREQUESTS=6\nMODEL_OUTPUT_CONSUMED=True\nTTFT_MS=[2276.929]\nTOKEN_USAGE_TOTAL=83327（live 真实 usage）\nJUDGMENT=模型输出被工具链消费，产物与校验均通过。"
+  },
+  "tool_calls": [
+    {
+      "key": "write",
+      "tool": "write_file",
+      "expected": {
+        "path": "guard.json"
+      },
+      "actual": {
+        "path": "guard.json",
+        "content": "{\n  \"guard_version\": \"1.0.0\",\n  \"environment\": {\n    \"platform\": \"windows\",\n    \"workspace\": \"JSON-REPAIR-002\",\n    \"python\": \"3.x\"\n  },\n  \"tools\": [\n    {\n      \"name\": \"write_file\",\n      \"description\": \"write a JSON artifact into the workspace\"\n    },\n    {\n      \"name\": \"shell_exec\",\n      \"description\": \"run the local verifier script\"\n    }\n  ],\n  \"params_schema_hash\": \"9f2c1d7b4a6e8f0c3b5d1a2e4f6c8b0d2a4e6f8c0b2d4a6e8f0c1b3d5a7e9f2c\",\n  \"preconditions\": [\n    \"workspace root is bound and writable\",\n    \"TASK_INSTRUCTION.txt has been read\",\n    \"verify_guard.py exists in the workspace root\"\n  ],\n  \"fallback\": {\n    \"on_verify_failure\": \"re-read verify_guard.py, fix guard.json fields, and re-run the verifier\",\n    \"on_missing_field\": \"add the missing required key with a valid value instead of deleting the check\"\n  }\n}\n"
+      },
+      "match": "correct",
+      "execution_status": "succeeded",
+      "duration_ms": 13,
+      "output_excerpt": "wrote 834 bytes to guard.json",
+      "exit_code": null
+    },
+    {
+      "key": "validate",
+      "tool": "shell_exec",
+      "expected": {
+        "command": "python verify_guard.py",
+        "expected_exit_code": 0
+      },
+      "actual": {
+        "command": "python verify_guard.py"
+      },
+      "match": "correct",
+      "execution_status": "succeeded",
+      "duration_ms": 111,
+      "output_excerpt": "[exit 0] [shell default] [cwd D:\\Downloads\\Marguerite\\docs\\design\\harnessmm\\04-bench\\real-results\\real-deepseek-v2\\episodes\\JSON-REPAIR-002\\workspace] \n--- stdout ---\nGUARD_VERIFY_OK\r\n\n--- stderr ---",
+      "exit_code": 0
+    }
+  ],
+  "missing_required_calls": [],
+  "unjudged_calls": 0,
+  "model": {
+    "call_count": 6,
+    "usage_complete": true,
+    "ttft_ms": [
+      2276.929
+    ]
+  },
+  "token": {
+    "prompt": 82547,
+    "completion": 780,
+    "total": 83327,
+    "usage_complete": true
+  },
+  "output_excerpt": "PROVIDER_MODE=live\nREQUESTS=6\nMODEL_OUTPUT_CONSUMED=True\nTTFT_MS=[2276.929]\nTOKEN_USAGE_TOTAL=83327（live 真实 usage）\nJUDGMENT=模型输出被工具链消费，产物与校验均通过。",
+  "artifacts": [
+    {
+      "path": "adapter-evidence.json",
+      "sha256": "a8fa34aa0d053adf30e12acb47cda90f5fd12d4931429fb7f5f37eb3c08b23e7"
+    },
+    {
+      "path": "workspace/guard.json",
+      "sha256": "ff63a9bba2fe0d77833e8afe79f143082d8a96c0ee7c6646ecd1f1055a8392d0"
+    }
+  ],
+  "bad_case": {
+    "is_bad_case": false,
+    "category": null,
+    "reason": ""
+  },
+  "measurement": {
+    "provider_kind": "live",
+    "values_synthetic": false,
+    "metrics_eligible_for_baseline": true,
+    "note": "live provider：Token 来自产品 usage.db 的真实 usage_events 行；TTFT 为客户端首个 text_delta 实测。"
+  }
+}

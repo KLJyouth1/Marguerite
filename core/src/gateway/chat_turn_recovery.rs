@@ -317,7 +317,6 @@ fn interrupt_turn_checkpoint(db_path: &Path, session: &str, turn: &str) -> Resul
         .map_err(|e| e.to_string())
 }
 
-
 // MAGIC-NUMBERS: 以下常量替代原先散落在调用点的裸数字。
 /// 恢复库的锁等待上限（秒）。
 use crate::timeouts::BUSY_TIMEOUT_SECS;

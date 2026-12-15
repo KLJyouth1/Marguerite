@@ -175,7 +175,7 @@
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, toRef, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import Icon from '@/components/Icon.vue'
-import ApprovalCard from './ApprovalCard.vue'
+import ApprovalCard from './turn/interrupt/ApprovalCard.vue'
 import { useRpcStore } from '@/stores/rpc'
 import {
   useChatApprovals,
@@ -430,7 +430,7 @@ watch(
   display: inline-flex;
   align-items: center;
   align-self: flex-start;
-  gap: 4px;
+  gap: var(--sp-1);
   max-width: 100%;
   padding: 3px 9px;
   border: 1px solid var(--border);
@@ -484,7 +484,7 @@ watch(
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 8px;
+  gap: var(--sp-2);
   padding: 28px 14px;
   color: var(--text-dim);
   text-align: center;
@@ -501,12 +501,12 @@ watch(
   padding: 0;
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: var(--sp-2);
 }
 .sc__msg {
   display: flex;
   align-items: flex-start;
-  gap: 6px;
+  gap: var(--sp-2);
   min-width: 0;
 }
 .sc__avatar {
@@ -556,7 +556,7 @@ watch(
 .sc__streaming {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: var(--sp-2);
   padding: 2px 4px;
   color: var(--text-muted);
   font-size: var(--fs-xs);
@@ -574,7 +574,7 @@ watch(
   50% { opacity: 0.25; }
 }
 .sc__tool {
-  padding: 0 5px;
+  padding: 0 var(--sp-1);
   border-radius: var(--radius-xs);
   background: color-mix(in srgb, var(--accent) 12%, transparent);
   color: var(--accent);
@@ -587,8 +587,8 @@ watch(
 .sc__error {
   display: flex;
   align-items: center;
-  gap: 6px;
-  padding: 6px 8px;
+  gap: var(--sp-2);
+  padding: var(--sp-2) var(--sp-2);
   border: 1px solid color-mix(in srgb, var(--danger) 38%, transparent);
   border-radius: var(--radius-md);
   background: color-mix(in srgb, var(--danger) 8%, transparent);
@@ -622,13 +622,13 @@ watch(
 .sc__approvals {
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: var(--sp-2);
   min-width: 0;
 }
 .sc__banner {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: var(--sp-2);
   padding: 6px 9px;
   border: 1px solid color-mix(in srgb, var(--warn) 40%, transparent);
   border-radius: var(--radius-md);
@@ -642,7 +642,7 @@ watch(
 .sc__composer {
   display: flex;
   align-items: flex-end;
-  gap: 6px;
+  gap: var(--sp-2);
   padding-top: 2px;
   border-top: 1px solid var(--hairline);
 }
@@ -652,7 +652,7 @@ watch(
   min-height: 34px;
   max-height: 120px;
   padding: 7px 9px;
-  border: 1px solid var(--border);
+  border: 1px solid var(--border-strong);
   border-radius: var(--radius-md);
   background: var(--bg-surface);
   color: var(--text);

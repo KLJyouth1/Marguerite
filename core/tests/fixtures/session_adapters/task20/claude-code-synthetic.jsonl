@@ -1,0 +1,4 @@
+{"synthetic":true,"type":"session_meta","sessionId":"synthetic-claude-task20","timestamp":"2026-12-05T04:00:00Z"}
+{"synthetic":true,"type":"assistant","timestamp":"2026-12-05T04:01:00Z","parentUuid":"synthetic-parent","message":{"id":"msg_synthetic_1","role":"assistant","content":[{"type":"text","text":"SYNTHETIC_CLAUDE_ASSISTANT: calling a fictional read tool"},{"type":"tool_use","id":"tool_synthetic_1","name":"SyntheticRead","input":{"file_path":"synthetic-only.txt","marker":"SYNTHETIC_CLAUDE_TOOL"}}]}}
+{"synthetic":true,"type":"user","timestamp":"2026-12-05T04:02:00Z","message":{"role":"user","content":[{"type":"tool_result","tool_use_id":"tool_synthetic_1","content":"SYNTHETIC_CLAUDE_TOOL_RESULT: fictitious file body"}]}}
+{"synthetic":true,"type":"synthetic_progress","timestamp":"2026-12-05T04:03:00Z","progress":{"marker":"SYNTHETIC_CLAUDE_RAW","opaque":true}}

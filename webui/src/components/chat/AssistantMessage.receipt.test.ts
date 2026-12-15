@@ -5,7 +5,7 @@ import { createPinia } from 'pinia'
 import i18n from '@/i18n'
 import type { ChatRenderedMessage, ChatToolCall } from '@/types/chat'
 import AssistantMessage from './AssistantMessage.vue'
-import DeliveryReceiptCard from './DeliveryReceiptCard.vue'
+import DeliveryReceiptCard from './turn/receipt/DeliveryReceiptCard.vue'
 
 const rpc = vi.hoisted(() => ({
   isConnected: true,

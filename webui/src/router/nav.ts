@@ -52,6 +52,55 @@ export interface NavGroup {
   items: NavigationItem[]
 }
 
+/** Explicit advanced/hub destinations that deliberately have no meta.group. */
+export interface RegisteredDeepLink {
+  path: '/overview' | '/agents' | '/graph'
+  titleKey: string
+  icon: IconName
+  group: Extract<NavGroupId, 'Observe' | 'Settings'>
+  keywords: string
+  entry: string
+  returnPath: string
+}
+
+// These routes intentionally stay out of getGroupedNavigation(): adding a
+// group would duplicate Overview's hub semantics or revive the rejected
+// Agents/Graph sidebar rows. The palette and reachability contract use this
+// explicit registry instead; no route metadata is changed.
+export const REGISTERED_DEEP_LINKS: readonly RegisteredDeepLink[] = [
+  {
+    path: '/overview',
+    titleKey: 'nav.overview',
+    icon: 'home',
+    group: 'Observe',
+    keywords: 'status health overview 状态 健康 概览',
+    entry: 'hub:/usage + settings:/settings/insights + mobile-tab',
+    returnPath: '/usage',
+  },
+  {
+    path: '/agents',
+    titleKey: 'nav.agents',
+    icon: 'agents',
+    group: 'Settings',
+    keywords: 'agent persona 智能体 代理 角色',
+    entry: 'settings:/settings/agentPresets + settings-library-card',
+    returnPath: '/settings/agentPresets',
+  },
+  {
+    path: '/graph',
+    titleKey: 'nav.graph',
+    icon: 'gitBranch',
+    group: 'Settings',
+    keywords: 'graph knowledge 图谱 知识',
+    entry: 'settings:/settings/graph + settings-library-card',
+    returnPath: '/settings/graph',
+  },
+]
+
+export function getRegisteredDeepLinks(): RegisteredDeepLink[] {
+  return REGISTERED_DEEP_LINKS.map(item => ({ ...item }))
+}
+
 // Stable display order of the collapsible groups.
 const GROUP_ORDER: NavGroupId[] = ['Work', 'Operate', 'Observe', 'Settings', 'Extras']
 
@@ -123,25 +172,19 @@ export function getNavigationItems(slot: NavigationSlot): NavigationItem[] {
 }
 
 /**
- * 左栏常驻入口（信息架构收敛，2026-11-14 增补市场）。
+ * 左栏首屏主路由（2026-12-12 Task 1.4：4 → 3）。
  *
- * 常驻入口只回答五个问题：「从哪开始」「上次做到哪」「这次交付什么」
- * 「系统怎么配」「去哪找新能力」。前四问对应 /sessions、/task、/artifacts 与设置；
- * 第五问对应 /market —— 技能、工具、MCP、智能体、主题与桌面构建都从这里获取，
- * 它是供给侧 / 营收入口，必须在首屏可达，否则用户只能靠设置深处的目的地卡片
- * 或命令面板才能发现它。
+ * 首屏目的地采用可审计口径：3 条主路由 + 新建 + 设置 = 5。
+ * 四个模式 tab 是独立工作区轴，不计入目的地，但组件测试单独报告其数量。
+ * /market 让出 pinned 位，仍保留在 Settings 分组、设置资源库卡和命令面板；
+ * 其余目的地由「全部工具」五分组、设置分区与命令面板承载，路由一个不删。
  *
- * 其余所有目的地（编辑器/终端/浏览器驾驶舱/日志/引擎健康/技能/定时/插件/实验玩具…）
- * 不再直接占用左栏，改由 **设置分区**（设置 → 工作区 / 运行观测 / 资源库）与
- * **命令面板/对话内能力包** 承载 —— 路由本身一个都不删，深链全部保留。
- *
- * 计数口径：新建任务按钮 + 4 条路由行 + 设置 = 6。守卫见
- * `webui/src/router/primaryRail.test.ts`（超过即红）。
+ * 计数守卫见 `webui/src/router/primaryRail.test.ts`（超过 5 即红）。
  */
-export const PRIMARY_RAIL_PATHS = ['/sessions', '/task', '/artifacts', '/market'] as const
+export const PRIMARY_RAIL_PATHS = ['/sessions', '/task', '/artifacts'] as const
 
-/** 左栏常驻入口上限（含「新建任务」与「设置」两个非路由入口）。 */
-export const PRIMARY_SIDEBAR_ENTRY_LIMIT = 6
+/** 左栏首屏目的地上限（含「新建任务」与「设置」两个非路由入口）。 */
+export const PRIMARY_SIDEBAR_ENTRY_LIMIT = 5
 
 export function getPrimaryRail(): NavigationItem[] {
   const byPath = new Map(

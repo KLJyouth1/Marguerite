@@ -3,12 +3,15 @@
 from __future__ import annotations
 
 import hashlib
+import logging
 import os
 import secrets
 from pathlib import Path
 from typing import Any
 
 from opensquilla.paths import native_io_path
+
+logger = logging.getLogger(__name__)
 
 ATTACHMENT_REF_KIND = "attachment_ref"
 TRANSCRIPT_MATERIAL_STORE = "transcript"
@@ -51,7 +54,8 @@ def _media_disk_usage_bytes(media_root: Path) -> int:
         try:
             if path.is_file():
                 total += path.stat().st_size
-        except OSError:
+        except OSError as exc:
+            logger.debug("transcript disk usage scan skipped %s: %s", path, exc)
             continue
     return total
 
@@ -68,8 +72,8 @@ def _atomic_write_bytes(path: Path, data: bytes) -> None:
     except BaseException:
         try:
             native_io_path(tmp_path).unlink(missing_ok=True)
-        except OSError:
-            pass
+        except OSError as cleanup_exc:
+            logger.debug("material temp cleanup failed for %s: %s", tmp_path, cleanup_exc)
         raise
 
 
@@ -87,8 +91,8 @@ def _link_or_copy(src: Path, dst: Path) -> None:
     try:
         os.link(native_io_path(src), native_io_path(dst))
         return
-    except OSError:
-        pass
+    except OSError as link_exc:
+        logger.debug("hardlink unavailable for %s -> %s: %s", src, dst, link_exc)
     _atomic_write_bytes(dst, native_io_path(src).read_bytes())
 
 
@@ -161,7 +165,8 @@ def copy_transcript_material(
             continue
         try:
             _link_or_copy(source_path, target_path)
-        except OSError:
+        except OSError as copy_exc:
+            logger.debug("material copy skipped for %s: %s", name, copy_exc)
             continue
         copied += 1
     return copied

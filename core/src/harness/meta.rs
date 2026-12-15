@@ -33,8 +33,8 @@ use std::path::{Path, PathBuf};
 use anyhow::Result;
 use serde::{Deserialize, Serialize};
 
-use crate::memory::behavior::BehaviorEvent;
 use super::trust::{budget_gate, trust_gate, ChangeProposal, EditBudget};
+use crate::memory::behavior::BehaviorEvent;
 
 /// 计划闸：裁决通过、登记快照之前运行；返回 `Err` 表示拒绝合并。
 ///
@@ -106,12 +106,19 @@ pub struct FailureSignal {
 /// - 同一 `user_message` 重复 ≥ [`REPEAT_ASK_THRESHOLD`] 次且其后无成功回复 → 能力缺口。
 pub fn extract_signals(events: &[BehaviorEvent]) -> Vec<FailureSignal> {
     const TOOL_ERR: &[&str] = &[
-        "error", "failed", "失败", "超时", "timeout", "panic", "not found",
-        "permission denied", "拒绝访问", "unavailable", "不可用",
+        "error",
+        "failed",
+        "失败",
+        "超时",
+        "timeout",
+        "panic",
+        "not found",
+        "permission denied",
+        "拒绝访问",
+        "unavailable",
+        "不可用",
     ];
-    const SELF_ERR: &[&str] = &[
-        "无法", "失败", "未产出", "降级", "不可用", "中止", "缺失",
-    ];
+    const SELF_ERR: &[&str] = &["无法", "失败", "未产出", "降级", "不可用", "中止", "缺失"];
 
     let mut signals: Vec<FailureSignal> = Vec::new();
     // 工具 → 失败次数（用于「能力不足」判定）
@@ -167,9 +174,7 @@ pub fn extract_signals(events: &[BehaviorEvent]) -> Vec<FailureSignal> {
             "user_message" => {
                 let key = ev.detail.trim().to_string();
                 if !key.is_empty() {
-                    let slot = asks
-                        .entry(key)
-                        .or_insert((0, ev.at_ms, ev.session.clone()));
+                    let slot = asks.entry(key).or_insert((0, ev.at_ms, ev.session.clone()));
                     slot.0 += 1;
                     slot.1 = ev.at_ms;
                 }
@@ -301,10 +306,7 @@ pub fn diagnose(signals: &[FailureSignal]) -> Option<Diagnosis> {
         evidence.push(format!("[{}] {}", s.kind.as_str(), s.detail));
     }
 
-    let cause = if signals
-        .iter()
-        .any(|s| s.kind == SignalKind::CapabilityGap)
-    {
+    let cause = if signals.iter().any(|s| s.kind == SignalKind::CapabilityGap) {
         RootCause::CapabilityMissing
     } else if signals
         .iter()
@@ -312,9 +314,7 @@ pub fn diagnose(signals: &[FailureSignal]) -> Option<Diagnosis> {
     {
         RootCause::ToolScriptDefect
     } else if signals.iter().any(|s| {
-        s.kind == SignalKind::ToolFault
-            && s.tool.is_some()
-            && looks_like_param_error(&s.detail)
+        s.kind == SignalKind::ToolFault && s.tool.is_some() && looks_like_param_error(&s.detail)
     }) {
         RootCause::ToolParamWrong
     } else {
@@ -343,8 +343,18 @@ pub fn diagnose(signals: &[FailureSignal]) -> Option<Diagnosis> {
 /// 参数类错误词表（决定「工具参数错」与「工具脚本缺陷」的分流）
 fn looks_like_param_error(detail: &str) -> bool {
     const PARAM_WORDS: &[&str] = &[
-        "invalid", "missing", "required", "argument", "parameter", "参数", "缺少", "格式",
-        "timeout", "超时", "retry", "重试",
+        "invalid",
+        "missing",
+        "required",
+        "argument",
+        "parameter",
+        "参数",
+        "缺少",
+        "格式",
+        "timeout",
+        "超时",
+        "retry",
+        "重试",
     ];
     let t = detail.to_lowercase();
     PARAM_WORDS.iter().any(|w| t.contains(w))
@@ -621,7 +631,11 @@ pub enum PromotionVerdict {
     /// 红线任务退化 —— 无论总分涨多少都拒
     RejectProtectedTask { task: String },
     /// 单任务损失超过上限（回归门控）
-    RejectTaskRegression { task: String, lost: usize, limit: usize },
+    RejectTaskRegression {
+        task: String,
+        lost: usize,
+        limit: usize,
+    },
     /// 成本超涨
     RejectCostRegression { growth: f64, limit: f64 },
     /// 时延超涨
@@ -664,8 +678,10 @@ pub fn task_level_gate(
     candidate: &[TaskOutcome],
     criteria: &PromotionCriteria,
 ) -> Option<PromotionVerdict> {
-    let cand: std::collections::HashMap<&str, usize> =
-        candidate.iter().map(|t| (t.id.as_str(), t.passed)).collect();
+    let cand: std::collections::HashMap<&str, usize> = candidate
+        .iter()
+        .map(|t| (t.id.as_str(), t.passed))
+        .collect();
 
     // 1) 红线任务：基线有成功、候选变少 → 直接拒，不看总分
     for id in &criteria.protected_tasks {
@@ -968,7 +984,14 @@ impl MetaAgent {
         baseline_tasks: &[TaskOutcome],
         candidate_tasks: &[TaskOutcome],
     ) -> MetaCycleReport {
-        self.run_cycle_gated(signals, baseline, candidate, baseline_tasks, candidate_tasks, None)
+        self.run_cycle_gated(
+            signals,
+            baseline,
+            candidate,
+            baseline_tasks,
+            candidate_tasks,
+            None,
+        )
     }
 
     /// 带 Trust 锁的循环 —— 合并前强制链的推荐入口（路线图 §5.3 机制 1 + 3）。
@@ -1269,10 +1292,16 @@ impl MetaAgent {
         let allowed = match stage {
             RolloutStage::Approved => source.stage == RolloutStage::Proposed,
             RolloutStage::Rejected => {
-                matches!(source.stage, RolloutStage::Proposed | RolloutStage::Approved)
+                matches!(
+                    source.stage,
+                    RolloutStage::Proposed | RolloutStage::Approved
+                )
             }
             RolloutStage::Canary => {
-                matches!(source.stage, RolloutStage::Proposed | RolloutStage::Approved)
+                matches!(
+                    source.stage,
+                    RolloutStage::Proposed | RolloutStage::Approved
+                )
             }
             RolloutStage::Live => source.stage == RolloutStage::Canary,
             _ => false,
@@ -1333,7 +1362,12 @@ mod tests {
         let events = vec![
             ev(1, "s1", "user_message", "帮我抓一下这个页面"),
             ev(2, "s1", "tool_call", "web_fetch(url)"),
-            ev(3, "s1", "tool_result", "web_fetch(url): error timeout after 30s"),
+            ev(
+                3,
+                "s1",
+                "tool_result",
+                "web_fetch(url): error timeout after 30s",
+            ),
             ev(4, "s1", "aborted", "用户取消"),
         ];
         let sigs = extract_signals(&events);
@@ -1347,7 +1381,12 @@ mod tests {
     fn extract_signals_escalates_repeated_tool_failure_to_insufficient() {
         let mut events = vec![ev(1, "s1", "user_message", "解析表格")];
         for i in 0..TOOL_DEFECT_THRESHOLD {
-            events.push(ev(2 + i as u64, "s1", "tool_result", "parse_xlsx(): error 库缺失"));
+            events.push(ev(
+                2 + i as u64,
+                "s1",
+                "tool_result",
+                "parse_xlsx(): error 库缺失",
+            ));
         }
         let sigs = extract_signals(&events);
         assert!(
@@ -1371,7 +1410,12 @@ mod tests {
         // 重复提出但已有成功回复 → **不**误报能力缺口
         let healthy = vec![
             ev(1, "s2", "user_message", "做一份竞品分析报告"),
-            ev(2, "s2", "assistant_reply", "报告已生成，产物写入 report.html"),
+            ev(
+                2,
+                "s2",
+                "assistant_reply",
+                "报告已生成，产物写入 report.html",
+            ),
             ev(3, "s2", "user_message", "做一份竞品分析报告"),
         ];
         assert!(
@@ -1442,7 +1486,10 @@ mod tests {
             detail: "parse 反复失败".into(),
             at_ms: 1,
         }];
-        assert_eq!(diagnose(&script).unwrap().cause, RootCause::ToolScriptDefect);
+        assert_eq!(
+            diagnose(&script).unwrap().cause,
+            RootCause::ToolScriptDefect
+        );
     }
 
     #[test]
@@ -1486,7 +1533,11 @@ mod tests {
         // 每条 as_str 必须唯一，否则台账里无法区分改动对象
         let mut seen = std::collections::HashSet::new();
         for t in all {
-            assert!(seen.insert(t.as_str()), "改动目标字符串重复：{}", t.as_str());
+            assert!(
+                seen.insert(t.as_str()),
+                "改动目标字符串重复：{}",
+                t.as_str()
+            );
         }
     }
 
@@ -1686,7 +1737,10 @@ mod tests {
             tokens: 1100,
             ms: 11_000,
         };
-        assert_eq!(evaluate_candidate(&base, &good, &crit()), PromotionVerdict::Promote);
+        assert_eq!(
+            evaluate_candidate(&base, &good, &crit()),
+            PromotionVerdict::Promote
+        );
     }
 
     #[test]
@@ -1715,7 +1769,10 @@ mod tests {
             tokens: 1000,
             ms: 10_000,
         };
-        assert_eq!(evaluate_candidate(&base, &same, &crit()), PromotionVerdict::RejectNoGain);
+        assert_eq!(
+            evaluate_candidate(&base, &same, &crit()),
+            PromotionVerdict::RejectNoGain
+        );
         // 未达成功率（新用例大量失败，但通过数仍 > 基线）
         let weak = EvalOutcome {
             passed: 9,
@@ -1846,7 +1903,9 @@ mod tests {
 
     // ── Trust 锁接线（run_cycle_with_trust，§5.3 机制 1 + 3）────────────────
 
-    use crate::harness::trust::{ChangeKind, ChangeProposal, ChangeRecord, EditBudget, VerificationRecord};
+    use crate::harness::trust::{
+        ChangeKind, ChangeProposal, ChangeRecord, EditBudget, VerificationRecord,
+    };
 
     /// 与 `plan_improvement` 对 PlanLogicWeak 产出的提案**逐字一致** ——
     /// trust_gate 的身份检查按全字段比较，差一个字就是 RejectPlanMismatch。
@@ -1856,7 +1915,8 @@ mod tests {
                 target: ChangeTarget::SystemPrompt,
                 cause: RootCause::PlanLogicWeak,
                 risk: RiskLevel::Low,
-                mutation: "在系统提示词中补入失败驱动的拆解与校验规则（固定小节 + 结果自检）".to_string(),
+                mutation: "在系统提示词中补入失败驱动的拆解与校验规则（固定小节 + 结果自检）"
+                    .to_string(),
                 rationale: "信号集中在规划/产出侧，未指向具体工具参数或脚本".to_string(),
             },
             changes: vec![ChangeRecord {
@@ -2031,7 +2091,9 @@ mod tests {
         assert!(r2.message.contains("待人工审核"));
 
         // 人工批准 → 灰度 → 全量
-        let approved = agent.approve(r2.version, Some("同意先灰度".into())).unwrap();
+        let approved = agent
+            .approve(r2.version, Some("同意先灰度".into()))
+            .unwrap();
         assert_eq!(approved.stage, RolloutStage::Approved);
         let canary = agent.promote_canary(approved.version).unwrap();
         assert_eq!(canary.stage, RolloutStage::Canary);
@@ -2040,7 +2102,10 @@ mod tests {
 
         let st = agent.status();
         assert_eq!(st["active_stage"], "live");
-        assert_eq!(st["active_version"], r2.version, "生效的是被推进的那个版本本身");
+        assert_eq!(
+            st["active_version"], r2.version,
+            "生效的是被推进的那个版本本身"
+        );
         assert_eq!(st["pending_approvals"], 1); // 第一条仍挂待审
         let _ = std::fs::remove_dir_all(&dir);
     }
@@ -2132,7 +2197,10 @@ mod tests {
         assert_eq!(rb.stage, RolloutStage::RolledBack);
         assert_eq!(rb.version, r2.version, "回滚是同一版本的阶段变更");
         assert!(rb.note.unwrap().contains("灰度指标回落"));
-        assert!(agent.status()["active_version"].is_null(), "无更早全量版则无生效版本");
+        assert!(
+            agent.status()["active_version"].is_null(),
+            "无更早全量版则无生效版本"
+        );
         let _ = std::fs::remove_dir_all(&dir);
     }
 

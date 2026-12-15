@@ -538,15 +538,13 @@ onBeforeUnmount(() => {
 }
 
 /* Two global rules pin this chip to a 32px square: `.btn--icon` (base.css) and
-   the surface-specific `#app .chat .chat-input-panel .btn--icon`
-   (apple-modern.css). Its contents — shield glyph + NEW badge + the mode summary
-   label — are ~190px wide, so the label used to overflow the circle and print
-   across the neighbouring composer button. This is a labelled chip, not an icon
-   button, so opt out of both; `!important` is the same escape hatch
-   ChatComposer.vue uses against that id-scoped surface rule. */
-.run-mode-panel__chip.btn--icon {
-  width: auto !important;
-  min-width: 0 !important;
+   the surface-specific `.chat .chat-input-panel .btn--icon` (apple-modern.css).
+   Its contents — shield glyph + NEW badge + the mode summary label — are wider
+   than an icon, so the labelled chip needs the root-qualified specificity below
+   instead of an important declaration. */
+.run-mode-panel .run-mode-panel__chip.btn--icon {
+  width: auto;
+  min-width: 0;
   flex: 0 0 auto;
 }
 

@@ -50,7 +50,9 @@ def _ensure_columns(connection: sqlite3.Connection) -> None:
         ("eco_listings", "sha256", "TEXT NOT NULL DEFAULT ''"),
         ("eco_listings", "size_bytes", "INTEGER NOT NULL DEFAULT 0"),
         ("eco_entitlements", "used_seconds", "INTEGER NOT NULL DEFAULT 0"),
-        ("eco_orders", "revoked_reason", "TEXT NOT NULL DEFAULT ''"),
+        ("eco_orders", "revoked_reason", "VARCHAR(500) NOT NULL DEFAULT ''"),
+        # 钱包支付实际扣款组织；历史行留空，退款时只能从原扣款分录回查。
+        ("eco_orders", "payment_org_id", "VARCHAR(191) NOT NULL DEFAULT ''"),
         ("eco_wallet_ledger", "amount_minor", "INTEGER NOT NULL DEFAULT 0"),
     )
     for table, column, ddl in additions:
@@ -75,11 +77,14 @@ def _purge_demo_data(connection: sqlite3.Connection) -> None:
     旧版迁移写入过 demo-studio 与 13 条 example.com 占位商品；这些行在非生产
     环境会直接出现在货架上。清理是幂等的：没有匹配行时什么也不做。
     """
+    # LIKE 通配符走参数绑定：裸 % 会被 PyMySQL 当成 printf 格式符展开
+    # （not enough arguments for format string，2026-12-07 实测）。
     demo_ids = [
         row[0]
         for row in connection.execute(
             "SELECT id FROM eco_listings "
-            "WHERE is_demo=1 OR id LIKE 'demo-%' OR external_url LIKE '%example.com%'"
+            "WHERE is_demo=1 OR id LIKE ? OR external_url LIKE ?",
+            ("demo-%", "%example.com%"),
         ).fetchall()
     ]
     if demo_ids:
@@ -99,11 +104,13 @@ def _purge_demo_data(connection: sqlite3.Connection) -> None:
             f"DELETE FROM eco_listings WHERE id IN ({placeholders})", demo_ids
         )
     connection.execute(
-        "DELETE FROM eco_payouts WHERE creator_id='demo-studio' OR creator_id LIKE 'demo-%'"
+        "DELETE FROM eco_payouts WHERE creator_id='demo-studio' OR creator_id LIKE ?",
+        ("demo-%",),
     )
     connection.execute(
         "DELETE FROM eco_creators "
-        "WHERE id='demo-studio' OR id LIKE 'demo-%' OR email='studio@marguerite.local'"
+        "WHERE id='demo-studio' OR id LIKE ? OR email='studio@marguerite.local'",
+        ("demo-%",),
     )
 
 

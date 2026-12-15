@@ -75,22 +75,25 @@ PAYMENT_ORDER_COLUMNS = (
     ("market_orders", "buyer_identity_id", "TEXT"),
     ("market_orders", "provider_order_id", "TEXT"),
 )
+BUYER_TOKEN_COLUMNS = (
+    ("market_buyer_tokens", "order_id", "VARCHAR(191) NOT NULL DEFAULT ''"),
+)
 PAYMENT_SCHEMA = """
 CREATE TABLE IF NOT EXISTS market_payment_events (
     provider TEXT NOT NULL,
     event_id TEXT NOT NULL,
-    order_id TEXT NOT NULL DEFAULT '',
-    payload_hash TEXT NOT NULL DEFAULT '',
+    order_id VARCHAR(191) NOT NULL DEFAULT '',
+    payload_hash VARCHAR(191) NOT NULL DEFAULT '',
     received_at TEXT NOT NULL,
     PRIMARY KEY (provider, event_id)
 );
 CREATE TABLE IF NOT EXISTS market_settings_events (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     setting TEXT NOT NULL,
-    old_value TEXT NOT NULL DEFAULT '',
-    new_value TEXT NOT NULL DEFAULT '',
+    old_value VARCHAR(191) NOT NULL DEFAULT '',
+    new_value VARCHAR(191) NOT NULL DEFAULT '',
     at TEXT NOT NULL,
-    actor TEXT NOT NULL DEFAULT ''
+    actor VARCHAR(191) NOT NULL DEFAULT ''
 );
 CREATE INDEX IF NOT EXISTS idx_market_payment_events_order
     ON market_payment_events (order_id, received_at DESC);
@@ -109,6 +112,18 @@ def ensure_payment_schema(connection: sqlite3.Connection) -> None:
         if column in columns:
             continue
         connection.execute(f"ALTER TABLE {table} ADD COLUMN {column} {ddl}")
+    token_columns = {
+        row[1] for row in connection.execute("PRAGMA table_info(market_buyer_tokens)").fetchall()
+    }
+    for table, column, ddl in BUYER_TOKEN_COLUMNS:
+        if column not in token_columns:
+            connection.execute(f"ALTER TABLE {table} ADD COLUMN {column} {ddl}")
+            # 与 db._ensure_columns 相同：无法区分旧匿名令牌和账号级令牌，
+            # 首次补列时全部吊销，避免继续持有邮箱级权限。
+            connection.execute(
+                "UPDATE market_buyer_tokens "
+                "SET revoked_at=COALESCE(revoked_at, CURRENT_TIMESTAMP) WHERE order_id=''"
+            )
     connection.executescript(PAYMENT_SCHEMA)
 
 
@@ -142,11 +157,16 @@ def privacy_digest(settings, value: str) -> str:
     return hashlib.sha256((settings.privacy_salt + (value or "")).encode("utf-8")).hexdigest()
 
 
-def issue_buyer_token(connection: sqlite3.Connection, buyer_email: str, at: str | None = None) -> str:
+def issue_buyer_token(
+    connection: sqlite3.Connection, buyer_email: str, at: str | None = None,
+    order_id: str | None = None,
+) -> str:
+    """签发买家令牌；匿名新订单必须绑定 order_id，登录且邮箱匹配的流程可使用账号级令牌。"""
     raw = secrets.token_urlsafe(32)
     connection.execute(
-        "INSERT INTO market_buyer_tokens (id, buyer_email, token_hash, created_at) VALUES (?, ?, ?, ?)",
-        (new_id("mkt_btok"), buyer_email, token_digest(raw), at or now_shanghai()),
+        "INSERT INTO market_buyer_tokens (id, buyer_email, token_hash, created_at, order_id) "
+        "VALUES (?, ?, ?, ?, ?)",
+        (new_id("mkt_btok"), buyer_email, token_digest(raw), at or now_shanghai(), order_id or ""),
     )
     return raw
 
@@ -163,14 +183,23 @@ def buyer_by_token(connection: sqlite3.Connection, raw_token: str) -> sqlite3.Ro
     return row
 
 
-def download_entitlement(connection: sqlite3.Connection, buyer_email: str, product_id: str):
-    """买家对某商品的有效下载权益；退款中/已吊销不返回。"""
+def download_entitlement(
+    connection: sqlite3.Connection, buyer_email: str, product_id: str,
+    order_id: str | None = None,
+):
+    """买家对某商品的有效下载权益；退款中/已吊销不返回。
+
+    ``order_id`` 非空时表示匿名订单级令牌，只能检查该订单的许可。
+    """
+    order_clause = " AND l.order_id=?" if order_id else ""
+    params = (buyer_email, product_id, order_id) if order_id else (buyer_email, product_id)
     row = connection.execute(
         """SELECT l.*, o.status AS order_status, o.refund_requested_at
         FROM market_licenses l JOIN market_orders o ON o.id=l.order_id
-        WHERE l.buyer_email=? AND l.product_id=? AND l.status='active'
-        ORDER BY l.issued_at DESC LIMIT 1""",
-        (buyer_email, product_id),
+        WHERE l.buyer_email=? AND l.product_id=? AND l.status='active'"""
+        + order_clause
+        + " ORDER BY l.issued_at DESC LIMIT 1",
+        params,
     ).fetchone()
     if row is None or row["refund_requested_at"]:
         return None
@@ -1027,12 +1056,20 @@ def create_order(
         "INSERT INTO market_order_events (order_id, at, action, actor, detail_json) VALUES (?, ?, 'create', ?, ?)",
         (order_id, at, buyer, json.dumps({"tier_id": tier["id"]}, ensure_ascii=False)),
     )
-    buyer_token = issue_buyer_token(connection, buyer, at)
+    # 只有已登录且邮箱匹配的会话才能拿账号级令牌。匿名下单的邮箱尚未验证，
+    # 令牌仅限本次订单，不能凭填写的邮箱读取该买家的其他订单与许可。
+    token_order_id = None if identity_email else order_id
+    buyer_token = issue_buyer_token(connection, buyer, at, order_id=token_order_id)
     connection.commit()
     row = connection.execute("SELECT * FROM market_orders WHERE id=?", (order_id,)).fetchone()
     result = order_view(row, connection)
     result["buyer_token"] = buyer_token
-    result["buyer_token_note"] = "buyer_token 只返回一次，请立即保存；购买态接口需要它"
+    result["buyer_token_scope"] = "account" if token_order_id is None else "order"
+    result["buyer_token_note"] = (
+        "buyer_token 只返回一次，请立即保存；购买态接口需要它"
+        if token_order_id is None else
+        "buyer_token 仅适用于本次订单；邮箱所有权验证后可通过登录会话管理全部购买"
+    )
     result["payment_provider"] = "sandbox"
     result["payment_note"] = "沙箱订单：真实支付未接入"
     return result, False
@@ -1597,11 +1634,17 @@ def purchase_state_view(connection: sqlite3.Connection, order: sqlite3.Row, prod
     }
 
 
-def purchase_status(connection: sqlite3.Connection, buyer_email: str, product_id: str) -> dict:
+def purchase_status(
+    connection: sqlite3.Connection, buyer_email: str, product_id: str,
+    order_id: str | None = None,
+) -> dict:
     product = get_product(connection, product_id)
+    order_clause = " AND id=?" if order_id else ""
+    params = (buyer_email, product_id, order_id) if order_id else (buyer_email, product_id)
     orders = connection.execute(
-        "SELECT * FROM market_orders WHERE buyer_email=? AND product_id=? ORDER BY created_at DESC, id DESC",
-        (buyer_email, product_id),
+        "SELECT * FROM market_orders WHERE buyer_email=? AND product_id=?"
+        + order_clause + " ORDER BY created_at DESC, id DESC",
+        params,
     ).fetchall()
     if not orders:
         return _not_purchased_view(product)
@@ -1609,11 +1652,15 @@ def purchase_status(connection: sqlite3.Connection, buyer_email: str, product_id
     return min(views, key=lambda item: PURCHASE_STATE_PRIORITY.get(item["state"], 9))
 
 
-def list_purchases(connection: sqlite3.Connection, buyer_email: str) -> list[dict]:
+def list_purchases(
+    connection: sqlite3.Connection, buyer_email: str, order_id: str | None = None,
+) -> list[dict]:
+    order_clause = " AND id=?" if order_id else ""
+    params = (buyer_email, order_id) if order_id else (buyer_email,)
     orders = connection.execute(
-        "SELECT * FROM market_orders WHERE buyer_email=? AND status IN ('paid', 'refunded') "
-        "ORDER BY created_at DESC, id DESC",
-        (buyer_email,),
+        "SELECT * FROM market_orders WHERE buyer_email=? AND status IN ('paid', 'refunded')"
+        + order_clause + " ORDER BY created_at DESC, id DESC",
+        params,
     ).fetchall()
     items: list[dict] = []
     for order in orders:

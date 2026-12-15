@@ -84,10 +84,7 @@ impl ToolIntention {
     pub fn impactful(&self) -> bool {
         matches!(
             self.kind,
-            IntentKind::Delete
-                | IntentKind::Reset
-                | IntentKind::Overwrite
-                | IntentKind::Terminate
+            IntentKind::Delete | IntentKind::Reset | IntentKind::Overwrite | IntentKind::Terminate
         )
     }
 
@@ -309,8 +306,7 @@ fn batch_marker(args: &serde_json::Value) -> Option<usize> {
     if flag(args, &["recursive", "recurse", "deep", "all"]) {
         return Some(2);
     }
-    if let Some(serde_json::Value::Array(items)) = obj.get("paths").or_else(|| obj.get("targets"))
-    {
+    if let Some(serde_json::Value::Array(items)) = obj.get("paths").or_else(|| obj.get("targets")) {
         if items.len() > 1 {
             return Some(items.len());
         }
@@ -342,7 +338,12 @@ fn has_delete_command(command: &str) -> bool {
     command
         .split([';', '|', '\n'])
         .filter_map(|segment| segment.split_whitespace().next())
-        .any(|verb| matches!(verb, "rm" | "del" | "erase" | "remove-item" | "rmdir" | "rd"))
+        .any(|verb| {
+            matches!(
+                verb,
+                "rm" | "del" | "erase" | "remove-item" | "rmdir" | "rd"
+            )
+        })
 }
 
 /// 对 (工具名, 参数) 做结构化意图识别。
@@ -391,11 +392,19 @@ pub fn analyze(tool: &str, args: &serde_json::Value) -> ToolIntention {
             && (tail.contains("trash") || tail.contains("recycle"));
         let permanent = flag(
             args,
-            &["permanent", "skip_trash", "no_trash", "hard_delete", "force_delete"],
+            &[
+                "permanent",
+                "skip_trash",
+                "no_trash",
+                "hard_delete",
+                "force_delete",
+            ],
         ) || tail.contains("permanent");
         if !permanent
-            && (flag(args, &["to_trash", "trash", "recycle", "restore", "dry_run"])
-                || trash_restore_tool
+            && (flag(
+                args,
+                &["to_trash", "trash", "recycle", "restore", "dry_run"],
+            ) || trash_restore_tool
                 || TRASH_DEFAULT_TOOLS.contains(&name.as_str()))
         {
             irreversible = false;
@@ -410,7 +419,14 @@ pub fn analyze(tool: &str, args: &serde_json::Value) -> ToolIntention {
             None => "作用于删除工具给定的目标".to_string(),
         };
         if let Some(n) = batch {
-            scope.push_str(&format!("（批量 {} 项）", if n > 1 { n.to_string() } else { "未知".into() }));
+            scope.push_str(&format!(
+                "（批量 {} 项）",
+                if n > 1 {
+                    n.to_string()
+                } else {
+                    "未知".into()
+                }
+            ));
             side_effects.push("批量删除可能波及多个无关目标".to_string());
         }
     }
@@ -424,7 +440,14 @@ pub fn analyze(tool: &str, args: &serde_json::Value) -> ToolIntention {
         scope = "将重置/抹除目标状态或数据".to_string();
         side_effects.push("既有配置/数据将被清空，无法恢复".to_string());
         if let Some(n) = batch {
-            side_effects.push(format!("将重置批量目标（{} 项）", if n > 1 { n.to_string() } else { "未知".into() } ));
+            side_effects.push(format!(
+                "将重置批量目标（{} 项）",
+                if n > 1 {
+                    n.to_string()
+                } else {
+                    "未知".into()
+                }
+            ));
         }
     }
     // ── 终止类 ──
@@ -432,7 +455,12 @@ pub fn analyze(tool: &str, args: &serde_json::Value) -> ToolIntention {
         kind = IntentKind::Terminate;
         high = true;
         irreversible = true;
-        target = path_arg.or_else(|| str_arg(args, &["pid", "process", "session_id", "session_key", "name"]));
+        target = path_arg.or_else(|| {
+            str_arg(
+                args,
+                &["pid", "process", "session_id", "session_key", "name"],
+            )
+        });
         scope = "将终止目标进程/会话/服务".to_string();
         side_effects.push("被终止对象立即停止，运行中数据可能丢失".to_string());
     }
@@ -458,7 +486,14 @@ pub fn analyze(tool: &str, args: &serde_json::Value) -> ToolIntention {
         }
         if let Some(n) = batch {
             high = true;
-            side_effects.push(format!("批量执行 {} 项命令", if n > 1 { n.to_string() } else { "未知".into() }));
+            side_effects.push(format!(
+                "批量执行 {} 项命令",
+                if n > 1 {
+                    n.to_string()
+                } else {
+                    "未知".into()
+                }
+            ));
         }
         // 附带文件系统操作 flag（force/recursive）的终端命令视为破坏性
         if (force || recursive) && !destructive {
@@ -485,7 +520,10 @@ pub fn analyze(tool: &str, args: &serde_json::Value) -> ToolIntention {
     else if has_token(&tail, WRITE_TOOLS) {
         target = path_arg;
         // 工具名本身为截断/覆盖语义，或参数携带覆盖信号 → 覆盖类
-        if tail == "truncate" || tail == "overwrite" || flag(args, &["overwrite", "force", "truncate", "replace"]) {
+        if tail == "truncate"
+            || tail == "overwrite"
+            || flag(args, &["overwrite", "force", "truncate", "replace"])
+        {
             kind = IntentKind::Overwrite;
             destructive = true;
             irreversible = true;
@@ -529,13 +567,15 @@ pub fn analyze(tool: &str, args: &serde_json::Value) -> ToolIntention {
 
     let impactful = matches!(
         kind,
-        IntentKind::Delete
-            | IntentKind::Reset
-            | IntentKind::Overwrite
-            | IntentKind::Terminate
+        IntentKind::Delete | IntentKind::Reset | IntentKind::Overwrite | IntentKind::Terminate
     );
     let confirmation = if impactful {
-        format!("{}操作：{}。{}", kind.label(), scope, side_effects.join("；"))
+        format!(
+            "{}操作：{}。{}",
+            kind.label(),
+            scope,
+            side_effects.join("；")
+        )
     } else if high {
         format!("高影响操作：{}", scope)
     } else {
@@ -592,11 +632,41 @@ mod tests {
     #[test]
     fn delete_detection() {
         run(&[
-            Case { tool: "fs_delete", args: json!({"path": "/tmp/a.txt"}), kind: IntentKind::Delete, high: true, irreversible: true },
-            Case { tool: "file.delete", args: json!({"target": "D:/x/report.txt"}), kind: IntentKind::Delete, high: true, irreversible: true },
-            Case { tool: "delete", args: json!({"path": "x"}), kind: IntentKind::Delete, high: true, irreversible: true },
-            Case { tool: "remove", args: json!({"path": "x"}), kind: IntentKind::Delete, high: true, irreversible: true },
-            Case { tool: "fs_delete", args: json!({"path": "/tmp/a.txt", "to_trash": true}), kind: IntentKind::Delete, high: true, irreversible: false },
+            Case {
+                tool: "fs_delete",
+                args: json!({"path": "/tmp/a.txt"}),
+                kind: IntentKind::Delete,
+                high: true,
+                irreversible: true,
+            },
+            Case {
+                tool: "file.delete",
+                args: json!({"target": "D:/x/report.txt"}),
+                kind: IntentKind::Delete,
+                high: true,
+                irreversible: true,
+            },
+            Case {
+                tool: "delete",
+                args: json!({"path": "x"}),
+                kind: IntentKind::Delete,
+                high: true,
+                irreversible: true,
+            },
+            Case {
+                tool: "remove",
+                args: json!({"path": "x"}),
+                kind: IntentKind::Delete,
+                high: true,
+                irreversible: true,
+            },
+            Case {
+                tool: "fs_delete",
+                args: json!({"path": "/tmp/a.txt", "to_trash": true}),
+                kind: IntentKind::Delete,
+                high: true,
+                irreversible: false,
+            },
         ]);
     }
 
@@ -605,18 +675,72 @@ mod tests {
     fn trash_default_vs_explicit_permanent() {
         run(&[
             // delete_file 默认转回收站 → 可逆
-            Case { tool: "delete_file", args: json!({"path": "x"}), kind: IntentKind::Delete, high: true, irreversible: false },
+            Case {
+                tool: "delete_file",
+                args: json!({"path": "x"}),
+                kind: IntentKind::Delete,
+                high: true,
+                irreversible: false,
+            },
             // 永久删除：显式动词 / 显式参数 → 不可逆
-            Case { tool: "delete_file_permanent", args: json!({"path": "x"}), kind: IntentKind::Delete, high: true, irreversible: true },
-            Case { tool: "delete_file", args: json!({"path": "x", "permanent": true}), kind: IntentKind::Delete, high: true, irreversible: true },
-            Case { tool: "fs_delete", args: json!({"path": "x", "force_delete": true}), kind: IntentKind::Delete, high: true, irreversible: true },
+            Case {
+                tool: "delete_file_permanent",
+                args: json!({"path": "x"}),
+                kind: IntentKind::Delete,
+                high: true,
+                irreversible: true,
+            },
+            Case {
+                tool: "delete_file",
+                args: json!({"path": "x", "permanent": true}),
+                kind: IntentKind::Delete,
+                high: true,
+                irreversible: true,
+            },
+            Case {
+                tool: "fs_delete",
+                args: json!({"path": "x", "force_delete": true}),
+                kind: IntentKind::Delete,
+                high: true,
+                irreversible: true,
+            },
             // 回收站恢复动词 → 可逆
-            Case { tool: "restore_from_trash", args: json!({"id": "3"}), kind: IntentKind::Delete, high: true, irreversible: false },
+            Case {
+                tool: "restore_from_trash",
+                args: json!({"id": "3"}),
+                kind: IntentKind::Delete,
+                high: true,
+                irreversible: false,
+            },
             // 非白名单删除动词维持不可逆保守判定（不可弱化）
-            Case { tool: "memory_delete", args: json!({"path": "m.md"}), kind: IntentKind::Delete, high: true, irreversible: true },
-            Case { tool: "skill_delete", args: json!({"name": "s"}), kind: IntentKind::Delete, high: true, irreversible: true },
-            Case { tool: "unlink", args: json!({"path": "x"}), kind: IntentKind::Delete, high: true, irreversible: true },
-            Case { tool: "purge", args: json!({"path": "x"}), kind: IntentKind::Delete, high: true, irreversible: true },
+            Case {
+                tool: "memory_delete",
+                args: json!({"path": "m.md"}),
+                kind: IntentKind::Delete,
+                high: true,
+                irreversible: true,
+            },
+            Case {
+                tool: "skill_delete",
+                args: json!({"name": "s"}),
+                kind: IntentKind::Delete,
+                high: true,
+                irreversible: true,
+            },
+            Case {
+                tool: "unlink",
+                args: json!({"path": "x"}),
+                kind: IntentKind::Delete,
+                high: true,
+                irreversible: true,
+            },
+            Case {
+                tool: "purge",
+                args: json!({"path": "x"}),
+                kind: IntentKind::Delete,
+                high: true,
+                irreversible: true,
+            },
         ]);
         let it = analyze("delete_file", &json!({"path": "x"}));
         assert!(it.side_effects.iter().any(|s| s.contains("可恢复")));
@@ -638,34 +762,130 @@ mod tests {
     #[test]
     fn reset_detection() {
         run(&[
-            Case { tool: "reset", args: json!({"name": "kb"}), kind: IntentKind::Reset, high: true, irreversible: true },
-            Case { tool: "vault_reset", args: json!({}), kind: IntentKind::Reset, high: true, irreversible: true },
-            Case { tool: "factory_reset", args: json!({"confirm": true}), kind: IntentKind::Reset, high: true, irreversible: true },
-            Case { tool: "format", args: json!({"path": "E:"}), kind: IntentKind::Reset, high: true, irreversible: true },
+            Case {
+                tool: "reset",
+                args: json!({"name": "kb"}),
+                kind: IntentKind::Reset,
+                high: true,
+                irreversible: true,
+            },
+            Case {
+                tool: "vault_reset",
+                args: json!({}),
+                kind: IntentKind::Reset,
+                high: true,
+                irreversible: true,
+            },
+            Case {
+                tool: "factory_reset",
+                args: json!({"confirm": true}),
+                kind: IntentKind::Reset,
+                high: true,
+                irreversible: true,
+            },
+            Case {
+                tool: "format",
+                args: json!({"path": "E:"}),
+                kind: IntentKind::Reset,
+                high: true,
+                irreversible: true,
+            },
         ]);
     }
 
     #[test]
     fn terminate_detection() {
         run(&[
-            Case { tool: "kill", args: json!({"pid": 4321}), kind: IntentKind::Terminate, high: true, irreversible: true },
-            Case { tool: "terminate", args: json!({"session_key": "s1"}), kind: IntentKind::Terminate, high: true, irreversible: true },
-            Case { tool: "taskkill", args: json!({"process": "wechat.exe"}), kind: IntentKind::Terminate, high: true, irreversible: true },
-            Case { tool: "stop_service", args: json!({"name": "mysql"}), kind: IntentKind::Terminate, high: true, irreversible: true },
+            Case {
+                tool: "kill",
+                args: json!({"pid": 4321}),
+                kind: IntentKind::Terminate,
+                high: true,
+                irreversible: true,
+            },
+            Case {
+                tool: "terminate",
+                args: json!({"session_key": "s1"}),
+                kind: IntentKind::Terminate,
+                high: true,
+                irreversible: true,
+            },
+            Case {
+                tool: "taskkill",
+                args: json!({"process": "wechat.exe"}),
+                kind: IntentKind::Terminate,
+                high: true,
+                irreversible: true,
+            },
+            Case {
+                tool: "stop_service",
+                args: json!({"name": "mysql"}),
+                kind: IntentKind::Terminate,
+                high: true,
+                irreversible: true,
+            },
         ]);
     }
 
     #[test]
     fn exec_destructive_command() {
         run(&[
-            Case { tool: "exec", args: json!({"command": "rm -rf /"}), kind: IntentKind::Execute, high: true, irreversible: true },
-            Case { tool: "exec", args: json!({"command": "del /f /s *.tmp"}), kind: IntentKind::Execute, high: true, irreversible: true },
-            Case { tool: "exec", args: json!({"command": "Remove-Item -Recurse D:\\old"}), kind: IntentKind::Execute, high: true, irreversible: true },
-            Case { tool: "exec", args: json!({"command": "rm important.txt"}), kind: IntentKind::Execute, high: true, irreversible: true },
-            Case { tool: "exec", args: json!({"command": "del important.txt"}), kind: IntentKind::Execute, high: true, irreversible: true },
-            Case { tool: "exec", args: json!({"command": "echo hello"}), kind: IntentKind::Execute, high: false, irreversible: false },
-            Case { tool: "exec", args: json!({"command": "echo rm important.txt"}), kind: IntentKind::Execute, high: false, irreversible: false },
-            Case { tool: "terminal", args: json!({"command": "ls -la"}), kind: IntentKind::Execute, high: false, irreversible: false },
+            Case {
+                tool: "exec",
+                args: json!({"command": "rm -rf /"}),
+                kind: IntentKind::Execute,
+                high: true,
+                irreversible: true,
+            },
+            Case {
+                tool: "exec",
+                args: json!({"command": "del /f /s *.tmp"}),
+                kind: IntentKind::Execute,
+                high: true,
+                irreversible: true,
+            },
+            Case {
+                tool: "exec",
+                args: json!({"command": "Remove-Item -Recurse D:\\old"}),
+                kind: IntentKind::Execute,
+                high: true,
+                irreversible: true,
+            },
+            Case {
+                tool: "exec",
+                args: json!({"command": "rm important.txt"}),
+                kind: IntentKind::Execute,
+                high: true,
+                irreversible: true,
+            },
+            Case {
+                tool: "exec",
+                args: json!({"command": "del important.txt"}),
+                kind: IntentKind::Execute,
+                high: true,
+                irreversible: true,
+            },
+            Case {
+                tool: "exec",
+                args: json!({"command": "echo hello"}),
+                kind: IntentKind::Execute,
+                high: false,
+                irreversible: false,
+            },
+            Case {
+                tool: "exec",
+                args: json!({"command": "echo rm important.txt"}),
+                kind: IntentKind::Execute,
+                high: false,
+                irreversible: false,
+            },
+            Case {
+                tool: "terminal",
+                args: json!({"command": "ls -la"}),
+                kind: IntentKind::Execute,
+                high: false,
+                irreversible: false,
+            },
         ]);
     }
 
@@ -680,20 +900,68 @@ mod tests {
     #[test]
     fn network_detection() {
         run(&[
-            Case { tool: "fetch", args: json!({"url": "https://api.xxx.com"}), kind: IntentKind::Network, high: false, irreversible: false },
-            Case { tool: "http_request", args: json!({"host": "1.2.3.4"}), kind: IntentKind::Network, high: false, irreversible: false },
-            Case { tool: "open_url", args: json!({"url": "https://x"}), kind: IntentKind::Network, high: false, irreversible: false },
+            Case {
+                tool: "fetch",
+                args: json!({"url": "https://api.xxx.com"}),
+                kind: IntentKind::Network,
+                high: false,
+                irreversible: false,
+            },
+            Case {
+                tool: "http_request",
+                args: json!({"host": "1.2.3.4"}),
+                kind: IntentKind::Network,
+                high: false,
+                irreversible: false,
+            },
+            Case {
+                tool: "open_url",
+                args: json!({"url": "https://x"}),
+                kind: IntentKind::Network,
+                high: false,
+                irreversible: false,
+            },
         ]);
     }
 
     #[test]
     fn overwrite_vs_write() {
         run(&[
-            Case { tool: "fs_write", args: json!({"path": "a.md", "content": "x"}), kind: IntentKind::Write, high: false, irreversible: false },
-            Case { tool: "write_file", args: json!({"path": "a.md", "content": "x", "overwrite": true}), kind: IntentKind::Overwrite, high: true, irreversible: true },
-            Case { tool: "edit_file", args: json!({"path": "a.rs", "content": "x", "force": true}), kind: IntentKind::Overwrite, high: true, irreversible: true },
-            Case { tool: "fs_write", args: json!({"path": "a.md", "content": "x", "truncate": true}), kind: IntentKind::Overwrite, high: true, irreversible: true },
-            Case { tool: "append", args: json!({"path": "log.txt", "text": "line"}), kind: IntentKind::Write, high: false, irreversible: false },
+            Case {
+                tool: "fs_write",
+                args: json!({"path": "a.md", "content": "x"}),
+                kind: IntentKind::Write,
+                high: false,
+                irreversible: false,
+            },
+            Case {
+                tool: "write_file",
+                args: json!({"path": "a.md", "content": "x", "overwrite": true}),
+                kind: IntentKind::Overwrite,
+                high: true,
+                irreversible: true,
+            },
+            Case {
+                tool: "edit_file",
+                args: json!({"path": "a.rs", "content": "x", "force": true}),
+                kind: IntentKind::Overwrite,
+                high: true,
+                irreversible: true,
+            },
+            Case {
+                tool: "fs_write",
+                args: json!({"path": "a.md", "content": "x", "truncate": true}),
+                kind: IntentKind::Overwrite,
+                high: true,
+                irreversible: true,
+            },
+            Case {
+                tool: "append",
+                args: json!({"path": "log.txt", "text": "line"}),
+                kind: IntentKind::Write,
+                high: false,
+                irreversible: false,
+            },
         ]);
     }
 
@@ -708,9 +976,27 @@ mod tests {
     #[test]
     fn read_and_low_risk() {
         run(&[
-            Case { tool: "read_file", args: json!({"path": "a.md"}), kind: IntentKind::Read, high: false, irreversible: false },
-            Case { tool: "fs_read", args: json!({"path": "x"}), kind: IntentKind::Read, high: false, irreversible: false },
-            Case { tool: "kb_search", args: json!({"query": "q"}), kind: IntentKind::Read, high: false, irreversible: false },
+            Case {
+                tool: "read_file",
+                args: json!({"path": "a.md"}),
+                kind: IntentKind::Read,
+                high: false,
+                irreversible: false,
+            },
+            Case {
+                tool: "fs_read",
+                args: json!({"path": "x"}),
+                kind: IntentKind::Read,
+                high: false,
+                irreversible: false,
+            },
+            Case {
+                tool: "kb_search",
+                args: json!({"query": "q"}),
+                kind: IntentKind::Read,
+                high: false,
+                irreversible: false,
+            },
         ]);
     }
 
@@ -747,7 +1033,12 @@ mod tests {
 
     #[test]
     fn impactful_kind_membership() {
-        for k in [IntentKind::Delete, IntentKind::Reset, IntentKind::Overwrite, IntentKind::Terminate] {
+        for k in [
+            IntentKind::Delete,
+            IntentKind::Reset,
+            IntentKind::Overwrite,
+            IntentKind::Terminate,
+        ] {
             let mut it = analyze("delete", &json!({"path": "x"}));
             it.kind = k;
             assert!(it.impactful());
@@ -772,7 +1063,10 @@ mod tests {
     #[test]
     fn all_high_risk_tokens_detected() {
         for tok in HIGH_RISK_COMMAND_TOKENS {
-            let it = analyze("exec", &json!({"command": format!("echo before; {tok}; echo after") }));
+            let it = analyze(
+                "exec",
+                &json!({"command": format!("echo before; {tok}; echo after") }),
+            );
             assert!(
                 it.high_risk,
                 "高危 token 未被识别: {tok:?} (got kind={:?})",

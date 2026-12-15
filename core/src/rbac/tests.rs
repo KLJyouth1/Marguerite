@@ -35,9 +35,7 @@ fn guest_and_developer_are_denied_admin_methods() {
 
 #[test]
 fn unknown_methods_default_to_deny() {
-    let err = Policy
-        .check("ops.unknown.danger", Role::Admin)
-        .unwrap_err();
+    let err = Policy.check("ops.unknown.danger", Role::Admin).unwrap_err();
     assert_eq!(err.code, RBAC_FORBIDDEN);
     assert_eq!(err.method, "ops.unknown.danger");
 }

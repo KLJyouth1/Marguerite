@@ -199,6 +199,10 @@ fn tool_guide_text(tools: &[ToolDef]) -> String {
          \x20 - 上下文里已有的信息不要重复检索；一次检索/一次读文件就够时，不要连搜多次；\n\
          \x20 - 证据已足够支撑结论时立即停止调用并给出答案，不要为了「多做几步」继续调工具；\n\
          \x20 - 需要的能力不在工具列表里 → 按第 7 条先发现，绝不声称该能力不存在。\n\
+         \x20 - 用户问「你能不能做 X / 有没有 X 能力」时，**先对照本轮工具清单与能力自述作答**：\n\
+         \x20   清单里有就说能做并直接开始做；确认清单里没有才说没有，同时给出替代路径。\n\
+         \x20   不许凭记忆或印象宣称「我没有这个能力」（2026-10-27 实测事故：声称不能生图，\n\
+         \x20   同日 image_generate 实际可用）。\n\
          1. **仅当任务确实需要外部实时信息**（新闻/天气/股价/最新文档/需要联网核实的\n\
          \x20 事实）时，才调用 web_search 或 web_research；其余情况一律不要联网。\n\
          \x20 **创建/生成/整理/转换本地文件**（如「做一个 Excel/Word/PPT/HTML/报告并保存」）\n\
@@ -301,7 +305,9 @@ fn face_identity_matches(
     model_key: &str,
     narrowed: bool,
 ) -> bool {
-    current.key == *session && current.mode == mode && current.model_key == model_key
+    current.key == *session
+        && current.mode == mode
+        && current.model_key == model_key
         && current.narrowed == narrowed
 }
 
@@ -349,6 +355,10 @@ pub struct AgentRuntime {
     /// Track A 路由决策（思维模式档 + prompt 策略）：由 RealEngine/Gateway 注入，
     /// 在系统消息装配点注入 P1 策略片段（不污染可见会话历史）。默认 None（不注入）。
     route_decision: Option<RouteDecision>,
+    /// 用户显式人格覆盖；None = 按本轮消息自动选择。
+    persona_override: std::sync::Mutex<Option<crate::persona::dynamic::PersonaOverride>>,
+    /// 最近一次实际注入的人格决策，供网关/前端读取；不写进可见聊天历史。
+    last_persona_decision: std::sync::Mutex<Option<crate::persona::dynamic::PersonaDecision>>,
     /// 锚定首轮输出预算（bootstrap，一次性）：Some = 首个 LLM 请求注入 `max_tokens`
     /// 上限，请求发出后立即剥离（对齐梁神 bootstrapMaxTokens：晋升后绝不残留）。
     /// `Mutex` 内部可变：`run_tool_loop` 等 `&self` 路径需一次性 take（保持 Sync）。
@@ -394,6 +404,18 @@ impl Clone for AgentRuntime {
             experience_hint: self.experience_hint.clone(),
             stable_prefix: self.stable_prefix.clone(),
             route_decision: self.route_decision.clone(),
+            persona_override: std::sync::Mutex::new(
+                self.persona_override
+                    .lock()
+                    .unwrap_or_else(|e| e.into_inner())
+                    .clone(),
+            ),
+            last_persona_decision: std::sync::Mutex::new(
+                self.last_persona_decision
+                    .lock()
+                    .unwrap_or_else(|e| e.into_inner())
+                    .clone(),
+            ),
             bootstrap_max_tokens: std::sync::Mutex::new(
                 *self
                     .bootstrap_max_tokens
@@ -455,6 +477,8 @@ impl AgentRuntime {
             experience_hint: None,
             stable_prefix: None,
             route_decision: None,
+            persona_override: std::sync::Mutex::new(None),
+            last_persona_decision: std::sync::Mutex::new(None),
             bootstrap_max_tokens: std::sync::Mutex::new(None),
             defer_skill_catalog: std::sync::Mutex::new(false),
             mode_section: None,
@@ -524,6 +548,29 @@ impl AgentRuntime {
     /// 注入 Track A 路由决策（思维模式档 + prompt 策略）：作为系统消息前置 P1 策略片段。
     pub fn set_route_decision(&mut self, d: RouteDecision) {
         self.route_decision = Some(d);
+    }
+
+    /// 设置/清除用户人格覆盖。未知画像与非法维度在设置时即拒绝，避免轮次中途才失败。
+    pub fn set_persona_override(
+        &self,
+        value: Option<crate::persona::dynamic::PersonaOverride>,
+    ) -> Result<(), crate::persona::dynamic::PersonaError> {
+        if let Some(over) = &value {
+            // 用一次空消息选择完成画像/维度校验，不保存这个临时决策。
+            let _ = crate::persona::dynamic::select_persona("", Some(over))?;
+        }
+        *self
+            .persona_override
+            .lock()
+            .unwrap_or_else(|e| e.into_inner()) = value;
+        Ok(())
+    }
+
+    pub fn last_persona_decision(&self) -> Option<crate::persona::dynamic::PersonaDecision> {
+        self.last_persona_decision
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .clone()
     }
 
     /// 锚定首轮输出预算（一次性）：Some = 首个 LLM 请求注入 `max_tokens` 上限，
@@ -838,6 +885,7 @@ impl AgentRuntime {
             + usize::from(self.workspace.is_some())
             + usize::from(self.experience_hint.as_ref().is_some_and(|h| !h.is_empty()))
             + usize::from(self.route_decision.is_some())
+            + 1
             + usize::from(!intent_hint.is_empty())
             // 不可信内容声明是常开段，不在上面的可选列表里。
             + 1;
@@ -978,6 +1026,47 @@ impl AgentRuntime {
                 });
             }
         }
+        // 动态人格：只在明确职业/情感场景或用户手动覆盖时注入，且放在 volatile 区。
+        // 普通闲聊不额外加人格段落，避免改变既有稳定前缀与每轮 prompt。
+        let latest_user_text = history
+            .iter()
+            .rev()
+            .find_map(|message| match message {
+                Message::User { content, .. } => Some(content.as_str()),
+                _ => None,
+            })
+            .unwrap_or("");
+        let persona_override = self
+            .persona_override
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .clone();
+        let gateway_already_injected = self
+            .experience_hint
+            .as_deref()
+            .is_some_and(|hint| hint.contains(crate::persona::dynamic::PROMPT_MARKER));
+        match crate::persona::dynamic::select_persona(latest_user_text, persona_override.as_ref()) {
+            Ok(decision) => {
+                let injected = !gateway_already_injected
+                    && (persona_override.is_some() || decision.confidence >= 60);
+                if injected {
+                    dynamic_tokens =
+                        dynamic_tokens.saturating_add(token_count(&decision.prompt_fragment));
+                    model_messages.push(Message::System {
+                        content: decision.prompt_fragment.clone(),
+                        timestamp: Utc::now(),
+                    });
+                }
+                *self
+                    .last_persona_decision
+                    .lock()
+                    .unwrap_or_else(|e| e.into_inner()) = Some(decision);
+            }
+            Err(error) => {
+                // 设置入口已校验；运行中配置被外部改坏时必须可见，不能静默降级。
+                tracing::warn!(%error, "dynamic persona selection rejected");
+            }
+        }
         // 意图澄清提示随本轮输入逐轮变化：只能落在 volatile 尾部，进静态前缀会摧毁 KV 复用。
         if !intent_hint.is_empty() {
             dynamic_tokens = dynamic_tokens.saturating_add(token_count(&intent_hint));
@@ -1014,14 +1103,21 @@ impl AgentRuntime {
         messages: &[Message],
         tools: &[ToolDef],
     ) -> Option<crate::context::budget_ledger::BudgetLedger> {
-        let retrieval_tokens = self.stable_prefix.as_ref().map_or(0, |prefix| match prefix {
-            Message::System { content, .. }
-            | Message::User { content, .. }
-            | Message::Assistant { content, .. } => crate::context::session::estimate_tokens(content),
-            Message::Tool { output, .. } => crate::context::session::estimate_tokens(output),
-        }) + self.experience_hint.as_ref().map_or(0, |hint| {
-            crate::context::session::estimate_tokens(hint)
-        });
+        let retrieval_tokens = self
+            .stable_prefix
+            .as_ref()
+            .map_or(0, |prefix| match prefix {
+                Message::System { content, .. }
+                | Message::User { content, .. }
+                | Message::Assistant { content, .. } => {
+                    crate::context::session::estimate_tokens(content)
+                }
+                Message::Tool { output, .. } => crate::context::session::estimate_tokens(output),
+            })
+            + self
+                .experience_hint
+                .as_ref()
+                .map_or(0, |hint| crate::context::session::estimate_tokens(hint));
         crate::context::budget_ledger::record_model_messages(
             session,
             messages,
@@ -1057,7 +1153,12 @@ impl AgentRuntime {
         });
     }
 
-    fn enforce_context_budget(&self, session: &str, messages: &[Message], tools: &[ToolDef]) -> Result<()> {
+    fn enforce_context_budget(
+        &self,
+        session: &str,
+        messages: &[Message],
+        tools: &[ToolDef],
+    ) -> Result<()> {
         let Some(ledger) = self.record_budget_ledger(session, messages, tools) else {
             return Ok(());
         };
@@ -1067,8 +1168,11 @@ impl AgentRuntime {
                 Err(anyhow!(user_message))
             }
             crate::context::budget_ledger::BudgetAction::Compact { user_message, .. } => {
-                let boundary = crate::context::session::turn_boundary(session, self.events.as_deref(), None);
-                Err(anyhow!("{user_message}；已执行上下文压缩，请重试本轮：{boundary}"))
+                let boundary =
+                    crate::context::session::turn_boundary(session, self.events.as_deref(), None);
+                Err(anyhow!(
+                    "{user_message}；已执行上下文压缩，请重试本轮：{boundary}"
+                ))
             }
         }
     }
@@ -1654,77 +1758,79 @@ impl AgentRuntime {
                 }
             }
             if !parallel_done {
-            for (i, tc) in resp.tool_calls.iter().enumerate() {
-                // 矩阵拒绝 / 需确认但无宿主 → 不执行（fail-closed），结果里写明真实原因。
-                if let Some(a) = approvals.get(i).and_then(|a| a.as_ref()) {
-                    if a.status == "denied" {
-                        results.push(ToolResult::Error {
-                            message: format!(
-                                "审批拒绝（denied）：{}",
-                                a.reason.as_deref().unwrap_or("权限矩阵拒绝")
-                            ),
-                            code: "APPROVAL_DENIED".to_string(),
-                        });
-                        continue;
-                    }
-                    if a.status == "pending"
-                        && !crate::guard::gateway::agent_approval_host_present()
-                    {
-                        results.push(ToolResult::Error {
-                            message: format!(
+                for (i, tc) in resp.tool_calls.iter().enumerate() {
+                    // 矩阵拒绝 / 需确认但无宿主 → 不执行（fail-closed），结果里写明真实原因。
+                    if let Some(a) = approvals.get(i).and_then(|a| a.as_ref()) {
+                        if a.status == "denied" {
+                            results.push(ToolResult::Error {
+                                message: format!(
+                                    "审批拒绝（denied）：{}",
+                                    a.reason.as_deref().unwrap_or("权限矩阵拒绝")
+                                ),
+                                code: "APPROVAL_DENIED".to_string(),
+                            });
+                            continue;
+                        }
+                        if a.status == "pending"
+                            && !crate::guard::gateway::agent_approval_host_present()
+                        {
+                            results.push(ToolResult::Error {
+                                message: format!(
                                 "没有可用的审批通道（无人可裁决）：{}；已按 fail-closed 拒绝执行，\
                                  这不是用户拒绝。",
                                 a.reason.as_deref().unwrap_or("需要人工确认")
                             ),
-                            code: "APPROVAL_UNAVAILABLE".to_string(),
-                        });
-                        continue;
+                                code: "APPROVAL_UNAVAILABLE".to_string(),
+                            });
+                            continue;
+                        }
                     }
-                }
-                if disclosure.is_discovery_tool(&tc.name) {
-                    let args = serde_json::from_str::<serde_json::Value>(&tc.arguments)
-                        .unwrap_or(serde_json::Value::Null);
-                    let output = discovery_query(&args)
-                        .map(|query| disclosure.discover(query))
-                        .unwrap_or_else(|| "发现工具需要提供字符串参数 query。".to_string());
-                    results.push(ToolResult::Success {
-                        data: output,
-                        metadata: HashMap::new(),
-                    });
-                } else if !disclosure.permits(&tc.name) {
-                    results.push(ToolResult::Error {
+                    if disclosure.is_discovery_tool(&tc.name) {
+                        let args = serde_json::from_str::<serde_json::Value>(&tc.arguments)
+                            .unwrap_or(serde_json::Value::Null);
+                        let output = discovery_query(&args)
+                            .map(|query| disclosure.discover(query))
+                            .unwrap_or_else(|| "发现工具需要提供字符串参数 query。".to_string());
+                        results.push(ToolResult::Success {
+                            data: output,
+                            metadata: HashMap::new(),
+                        });
+                    } else if !disclosure.permits(&tc.name) {
+                        results.push(ToolResult::Error {
                         message: format!(
                             "工具 `{}` 尚未加载参数 schema。请先调用 `{}` 并描述所需能力，再在下一轮调用该工具。",
                             tc.name, DISCOVER_TOOLS_NAME
                         ),
                         code: "TOOL_SCHEMA_NOT_LOADED".to_string(),
                     });
-                } else if let Some((code, message)) = crate::agent::introspection::self_probe_denial(
-                    &request_text,
-                    &tc.name,
-                    &tc.arguments,
-                ) {
-                    // A1：直答轮里禁止用 shell 探测本机（netstat / Get-Process / ps），
-                    // 结果直接写回模型并要求它直接作答，而不是执行后再等下一轮重试。
-                    results.push(ToolResult::Error { message, code });
-                } else if let Some(blocked) = crate::agent::capability_guard::check(
-                    &tc.name,
-                    &parse_tool_args(&tc.arguments),
-                    &active_tools
-                        .iter()
-                        .map(|tool| tool.name.clone())
-                        .collect::<Vec<_>>(),
-                    &mut corrected_capabilities,
-                ) {
-                    results.push(blocked);
-                } else {
-                    results.extend(
-                        cycle
-                            .execute_sequential(vec![cycle_calls[i].clone()])
-                            .await?,
-                    );
+                    } else if let Some((code, message)) =
+                        crate::agent::introspection::self_probe_denial(
+                            &request_text,
+                            &tc.name,
+                            &tc.arguments,
+                        )
+                    {
+                        // A1：直答轮里禁止用 shell 探测本机（netstat / Get-Process / ps），
+                        // 结果直接写回模型并要求它直接作答，而不是执行后再等下一轮重试。
+                        results.push(ToolResult::Error { message, code });
+                    } else if let Some(blocked) = crate::agent::capability_guard::check(
+                        &tc.name,
+                        &parse_tool_args(&tc.arguments),
+                        &active_tools
+                            .iter()
+                            .map(|tool| tool.name.clone())
+                            .collect::<Vec<_>>(),
+                        &mut corrected_capabilities,
+                    ) {
+                        results.push(blocked);
+                    } else {
+                        results.extend(
+                            cycle
+                                .execute_sequential(vec![cycle_calls[i].clone()])
+                                .await?,
+                        );
+                    }
                 }
-            }
             }
             // A1-4：记录本批工具调用与进展；审批拒绝签名留给下一轮检查。
             let any_progress = results
@@ -1788,7 +1894,9 @@ impl AgentRuntime {
                         )
                     });
                 let message = if paused.is_some() {
-                    format!("工具回路已暂停（可回滚）：checkpoint_id={checkpoint_id}；原因：{reason}")
+                    format!(
+                        "工具回路已暂停（可回滚）：checkpoint_id={checkpoint_id}；原因：{reason}"
+                    )
                 } else {
                     format!("工具回路已暂停，但回滚点写入失败：checkpoint_id={checkpoint_id}；原因：{reason}")
                 };
@@ -2063,7 +2171,11 @@ impl AgentRuntime {
                 );
                 async move {
                     if let Some(session) = self.event_session.as_deref() {
-                        self.inject_context_budget_hint(session, &mut model_messages, &active_tools);
+                        self.inject_context_budget_hint(
+                            session,
+                            &mut model_messages,
+                            &active_tools,
+                        );
                         self.enforce_context_budget(session, &model_messages, &active_tools)?;
                     }
                     router
@@ -2989,6 +3101,10 @@ mod tests {
             timestamp: Utc::now(),
         }];
         let msgs = runtime.build_model_messages(&history, Some("工具指引"), None);
+        assert!(
+            runtime.last_persona_decision().is_some(),
+            "人格选择必须可观测"
+        );
         let expected =
             crate::governance::intent_reading::IntentReading::analyze("这个页面不好看").to_hint();
         assert!(expected.contains("先复述再动手"));
@@ -3001,7 +3117,10 @@ mod tests {
             .iter()
             .position(|m| matches!(m, Message::System { content, .. } if content == "经验提示"))
             .expect("缺少经验提示");
-        let user_pos = msgs.iter().position(|m| m.role() == "user").expect("缺少历史");
+        let user_pos = msgs
+            .iter()
+            .position(|m| m.role() == "user")
+            .expect("缺少历史");
         assert!(
             user_pos < hint_pos && hint_pos < intent_pos,
             "意图提示必须在历史与经验提示之后（volatile 区）"
@@ -3066,7 +3185,11 @@ mod tests {
                 .all(|t| !t.contains("白话理解与推进纪律")),
             "寒暄 to_hint 为空 → 不得注入任何意图提示"
         );
-        assert_eq!(clear.len(), chit.len() + 1, "清晰实质输入仅多一条常开分层提示");
+        assert_eq!(
+            clear.len(),
+            chit.len() + 1,
+            "清晰实质输入仅多一条常开分层提示"
+        );
     }
 
     /// 静态前缀稳定性：模糊/清晰/寒暄/隐含轮次切换，开头连续 System 段逐字节一致、
@@ -3079,7 +3202,8 @@ mod tests {
         runtime.set_mode_section(Some("模式规则段".into()));
         let guide = "工具指引".to_string();
         let mut prefixes: Vec<Vec<String>> = Vec::new();
-        for text in ["这个页面不好看", "把标题改成蓝色", "你好", "附件要能发"] {
+        for text in ["这个页面不好看", "把标题改成蓝色", "你好", "附件要能发"]
+        {
             let history = vec![Message::User {
                 content: text.into(),
                 timestamp: Utc::now(),
@@ -3089,7 +3213,12 @@ mod tests {
                 matches!(m, Message::System { content, .. } if content.contains("白话理解与推进纪律"))
             });
             assert_eq!(injected, text != "你好", "除寒暄外每轮都应有意图提示");
-            prefixes.push(leading_stable_prefix(&msgs).iter().map(content_of).collect());
+            prefixes.push(
+                leading_stable_prefix(&msgs)
+                    .iter()
+                    .map(content_of)
+                    .collect(),
+            );
         }
         assert!(
             prefixes.windows(2).all(|w| w[0] == w[1]),
@@ -3220,7 +3349,11 @@ mod tests {
 
         // 锚定期：工具指引被扣住，工作区指引与不可信声明都不得跟着消失
         let anchored = runtime.build_model_messages(&history, None, None);
-        assert_eq!(anchored.len(), 5, "mode + workspace + notice + history + intent");
+        assert_eq!(
+            anchored.len(),
+            5,
+            "mode + workspace + notice + history + intent"
+        );
         assert!(
             content_of(&anchored[1]).contains("【工作区】"),
             "扣住工具指引时必须保留工作区指引"
@@ -3238,7 +3371,11 @@ mod tests {
         // 但不可信内容声明是**安全常开段**，任何装配路径都要有。
         let bare = AgentRuntime::new(Config::default());
         let out = bare.build_model_messages(&history, Some("工具指引"), None);
-        assert_eq!(out.len(), 4, "notice + guide + history + intent，不得注入目录信息");
+        assert_eq!(
+            out.len(),
+            4,
+            "notice + guide + history + intent，不得注入目录信息"
+        );
         assert_eq!(
             content_of(&out[0]),
             crate::security::spotlight::UNTRUSTED_NOTICE,

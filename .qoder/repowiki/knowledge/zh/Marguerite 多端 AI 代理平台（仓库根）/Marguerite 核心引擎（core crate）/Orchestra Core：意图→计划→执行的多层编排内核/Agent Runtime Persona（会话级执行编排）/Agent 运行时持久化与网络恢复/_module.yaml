@@ -1,0 +1,28 @@
+schema_version: 1
+module_path: core_engine/orchestra_core/agent_runtime_persona/task_checkpoint_store
+title: Agent 运行时持久化与网络恢复
+scope:
+    - core/src/agent/task_checkpoint.rs
+    - core/src/agent/store.rs
+    - core/src/agent/network_recovery.rs
+source_files: []
+depends_on: []
+related_to: []
+kk_module_id: a1f52fac-5181-4f15-b75d-776e65ac3063
+kk_ordinal: 2
+kk_cards:
+    architecture_design:
+        id: 98b0222f-e949-4344-b167-3b9535ee4e49
+        title: Agent 运行时持久化与网络恢复
+    coding_conventions:
+        id: c22b5157-62be-4a2a-ae61-d370ce946777
+        title: Agent 运行时持久化与网络恢复
+    overview:
+        id: 874611ae-bd7f-4c8b-9db7-13af603656ca
+        title: Agent 运行时持久化与网络恢复
+    tech_stack:
+        id: 9ec3f3f8-92f9-4d83-8abb-90426656a4e1
+        title: Agent 运行时持久化与网络恢复
+    unique_setup_and_commands:
+        id: 3ae885c5-5c6f-4c97-a973-acb1c1454d8e
+        title: Agent 运行时持久化与网络恢复

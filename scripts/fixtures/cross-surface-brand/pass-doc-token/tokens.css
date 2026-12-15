@@ -1,0 +1,12 @@
+/* Fixture (positive): document-palette colours appear only as registered token
+   definitions, each bound to its authoritative value. No rule may use them. */
+:root {
+  --vb-brand-brown: #5C3A1A;
+  --vb-ink: #2B2118;
+  --vb-muted: #7A6A58;
+  --vb-surface-white: #FFFFFF;
+  --vb-cream: #FFF9EF;
+  --vb-hairline: #E8D9BE;
+  --vb-table-grid-color: var(--vb-hairline);
+  --vb-fs-9pt: 12px;
+}

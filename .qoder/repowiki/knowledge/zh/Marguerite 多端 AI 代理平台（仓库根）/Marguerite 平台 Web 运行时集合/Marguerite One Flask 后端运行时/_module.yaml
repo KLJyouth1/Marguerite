@@ -1,0 +1,32 @@
+schema_version: 1
+module_path: platform_web_runtime/app_flask_api
+title: Marguerite One Flask 后端运行时
+scope:
+    - platform/app/
+    - platform/config/
+source_files: []
+depends_on: []
+related_to:
+    - path: backend_server/app_gateway
+      reason: 模型网关 OpenAI 兼容数据面与后端侧车 Flask API 在同一进程中通过 `/v1/*` 路由与 `app.main` 挂载的侧车共享运行期配置
+    - path: core_engine/gateway_rpc/gateway_sidecar_loopback
+      reason: loopback 模块将 `/api/*` 请求转发给本地 Flask 侧车作为未实现端点的兜底
+    - path: gui_tauri
+      reason: GUI Tauri 壳层调用 Gateway JSON-RPC/WebSocket 端点作为本地代理，将 WebUI 请求转发到 Python 侧车以复用后端能力
+kk_module_id: 16b75f4e-8fe3-4fee-977a-e7595140ed3b
+kk_cards:
+    architecture_design:
+        id: a5c7780d-bcd0-444c-827c-c0775983437f
+        title: Marguerite One Flask 后端运行时
+    coding_conventions:
+        id: a52bbde1-90fb-487c-a150-28b8fe6b528b
+        title: Marguerite One Flask 后端运行时
+    overview:
+        id: f560cac6-b3b4-4764-9d59-c52c1fa41691
+        title: Marguerite One Flask 后端运行时
+    tech_stack:
+        id: 0ddc0c99-7463-4ebd-8c13-6d2a2f78f06c
+        title: Marguerite One Flask 后端运行时
+    unique_setup_and_commands:
+        id: 2d18765e-55fb-4cbb-a16d-b62b7a0e6652
+        title: Marguerite One Flask 后端运行时

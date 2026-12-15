@@ -11,6 +11,7 @@
  *   道路/货物/选中环随主题变化，建筑配色仍来自 Spec 调色板。
  */
 
+import { isMotionReduced } from '@/composables/useMotionPreference'
 import * as THREE from 'three'
 import { ISLAND_KIND_META } from './islandContract'
 import { validateIslandSpec, type IslandModelSpec, type IslandQualityTier } from './islandSpec'
@@ -1172,7 +1173,7 @@ export class Island3D {
 
     if (typeof window !== 'undefined' && typeof window.matchMedia === 'function') {
       this.motionQuery = window.matchMedia('(prefers-reduced-motion: reduce)')
-      this.reducedMotion = this.motionQuery.matches
+      this.reducedMotion = isMotionReduced()
       this.onMotionChange = (event) => {
         this.reducedMotion = event.matches
       }

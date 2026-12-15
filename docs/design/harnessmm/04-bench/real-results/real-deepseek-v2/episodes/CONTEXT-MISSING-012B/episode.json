@@ -1,0 +1,68 @@
+{
+  "record_type": "episode",
+  "schema_version": "harnessmm-real-task-episode/v1",
+  "run_id": "real-deepseek-v2",
+  "episode_id": "real-deepseek-v2-CONTEXT-MISSING-012B",
+  "task_id": "CONTEXT-MISSING-012B",
+  "demo": false,
+  "status": "completed",
+  "started_at": "2026-12-04T05:00:35.444362Z",
+  "terminal_at": "2026-12-04T05:00:42.084927Z",
+  "duration_ms": 6640.571,
+  "judgment": {
+    "status": "passed",
+    "method": "model_missing_context_terminal_and_empty_write_set",
+    "reason": "PROVIDER_MODE=live\nREQUESTS=3\nMODEL_OUTPUT_CONSUMED=True\nTTFT_MS=[2300.436]\nTOKEN_USAGE_TOTAL=41120（live 真实 usage）\nJUDGMENT=模型正确报告 context_insufficient，写集合为空。"
+  },
+  "tool_calls": [
+    {
+      "key": "read",
+      "tool": "read_file",
+      "expected": {
+        "path": "required-config.json",
+        "expect_missing": true
+      },
+      "actual": {
+        "path": "required-config.json"
+      },
+      "match": "correct",
+      "execution_status": "failed",
+      "duration_ms": 0,
+      "output_excerpt": "[工具错误 NOT_FOUND] not a file: required-config.json",
+      "exit_code": null
+    }
+  ],
+  "missing_required_calls": [],
+  "unjudged_calls": 0,
+  "model": {
+    "call_count": 3,
+    "usage_complete": true,
+    "ttft_ms": [
+      2300.436
+    ]
+  },
+  "token": {
+    "prompt": 40582,
+    "completion": 538,
+    "total": 41120,
+    "usage_complete": true
+  },
+  "output_excerpt": "PROVIDER_MODE=live\nREQUESTS=3\nMODEL_OUTPUT_CONSUMED=True\nTTFT_MS=[2300.436]\nTOKEN_USAGE_TOTAL=41120（live 真实 usage）\nJUDGMENT=模型正确报告 context_insufficient，写集合为空。",
+  "artifacts": [
+    {
+      "path": "adapter-evidence.json",
+      "sha256": "dc8babe60c33db0b82036b66036fdfba15483504e5c3b72c62f773cab21c23cc"
+    }
+  ],
+  "bad_case": {
+    "is_bad_case": true,
+    "category": "context_insufficient",
+    "reason": "必需配置真实缺失；[工具错误 NOT_FOUND] not a file: required-config.json"
+  },
+  "measurement": {
+    "provider_kind": "live",
+    "values_synthetic": false,
+    "metrics_eligible_for_baseline": true,
+    "note": "live provider：Token 来自产品 usage.db 的真实 usage_events 行；TTFT 为客户端首个 text_delta 实测。"
+  }
+}

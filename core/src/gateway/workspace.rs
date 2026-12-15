@@ -323,13 +323,36 @@ pub fn workspace_status(params: &Value) -> Value {
 /// 可注入是刻意的：补丁路径若靠环境变量在测试里重定向，就会和并行执行的其它用例
 /// （`Orchestrator::new` 在构造时也读补丁）互相串扰——本轮已实测到一次这样的误伤。
 /// 因此测试直接注入补丁对象，进程环境保持干净。
+/// 把与运行时同源的三个注册面都装进临时注册表：builtin + 技能工具 + 主机执行面。
+///
+/// 之前只装 builtin，导致 `tools.catalog` 少 14 个真实可调工具（技能 7 + 主机 7），
+/// 补丁层还会把禁用 `ssh_exec` / `list_skills` 误报成「未知工具」。
+fn register_catalog_sources(
+    reg: &mut ToolRegistry,
+    workspace: &std::path::Path,
+) -> Result<(), String> {
+    register_builtin_tools(reg, workspace, None, None, None).map_err(|e| e.to_string())?;
+    // 技能工具的注册不依赖目录内容（目录缺了仍应注册 list/search/create）；
+    // 优先随包根，其次仓库 skills/，最后数据目录（只拼路径，不创建）。
+    let skills = crate::tools::skill_tools::resolve_shipped_skills_dir()
+        .or_else(|| {
+            std::env::current_dir()
+                .ok()
+                .map(|cwd| cwd.join("skills"))
+                .filter(|p| p.is_dir())
+        })
+        .unwrap_or_else(|| crate::persistence::config::Config::config_dir().join("skills"));
+    crate::tools::skill_tools::register_skill_tools(reg, skills);
+    crate::tools::register_host_tools(reg, &crate::persistence::config::Config::default());
+    Ok(())
+}
+
 fn tools_catalog_with(
     patch: &crate::tools::patch::ToolPatch,
     workspace: &std::path::Path,
 ) -> Value {
     let mut reg = ToolRegistry::new();
-    let catalog: Vec<ToolInfo> = match register_builtin_tools(&mut reg, workspace, None, None, None)
-    {
+    let catalog: Vec<ToolInfo> = match register_catalog_sources(&mut reg, workspace) {
         Ok(()) => reg.catalog(),
         Err(_) => Vec::new(),
     };
@@ -364,7 +387,7 @@ fn inactive_patch_names_in(
 ) -> Vec<String> {
     let mut reg = ToolRegistry::new();
     let known: std::collections::HashSet<String> =
-        match register_builtin_tools(&mut reg, workspace, None, None, None) {
+        match register_catalog_sources(&mut reg, workspace) {
             Ok(()) => reg.list_tools().into_iter().collect(),
             Err(_) => std::collections::HashSet::new(),
         };
@@ -813,6 +836,30 @@ mod patch_rpc_tests {
         assert_eq!(got["inactive"], json!(["no_such_tool_xyz"]));
     }
 
+    /// 回归守卫：技能/主机工具必须与 builtin 同源进入目录。
+    /// 此前只注册 builtin，禁用 `list_skills` / `ssh_exec` 会被误报成「未知工具」，
+    /// 前端工具页也少掉 14 个真实可调工具。
+    #[test]
+    fn catalog_knows_skill_and_host_tools() {
+        let f = Fixture::new("skillsources");
+        let set = tools_patch_set_at(
+            &json!({ "disabled": ["list_skills", "ssh_exec"] }),
+            &f.path,
+            &f.workspace,
+        );
+        assert_eq!(set["ok"], true);
+        assert_eq!(set["inactive"], json!([]), "技能/主机工具必须被目录识别");
+
+        let cat = tools_catalog_with(&ToolPatch::empty(), &f.workspace);
+        let items = cat["items"].as_array().expect("目录须为数组");
+        for name in ["list_skills", "ssh_exec"] {
+            assert!(
+                items.iter().any(|t| t["name"] == name),
+                "{name} 必须出现在 tools.catalog"
+            );
+        }
+    }
+
     /// 补丁文件损坏：`ok:false` + 错误可诊断（不得谎称健康）。
     #[test]
     fn patch_get_reports_corruption_instead_of_pretending_healthy() {
@@ -851,19 +898,14 @@ mod patch_rpc_tests {
             "shell_exec",
             "web_search",
             "system_control",
+            "kb_search",
         ] {
             assert!(
                 names.iter().any(|n| n == real),
                 "真实工具 {real} 必须出现在目录里，实际：{names:?}"
             );
         }
-        for fake in [
-            "file_read",
-            "file_write",
-            "terminal_exec",
-            "kb_search",
-            "plans_create",
-        ] {
+        for fake in ["file_read", "file_write", "terminal_exec", "plans_create"] {
             assert!(
                 !names.iter().any(|n| n == fake),
                 "编造的工具名 {fake} 不得再出现在目录里"

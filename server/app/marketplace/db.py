@@ -46,16 +46,26 @@ def _column_names(connection: sqlite3.Connection, table: str) -> set[str]:
 
 def _ensure_columns(connection: sqlite3.Connection) -> None:
     """旧库补列：CREATE TABLE IF NOT EXISTS 不会给已存在的表加字段。"""
+    buyer_token_columns = _column_names(connection, "market_buyer_tokens")
     additions = (
         ("market_products", "first_published_at", "TEXT"),
         ("market_orders", "refund_requested_at", "TEXT"),
-        ("market_orders", "refund_request_note", "TEXT NOT NULL DEFAULT ''"),
-        ("market_licenses", "version", "TEXT NOT NULL DEFAULT ''"),
+        ("market_orders", "refund_request_note", "VARCHAR(500) NOT NULL DEFAULT ''"),
+        ("market_licenses", "version", "VARCHAR(191) NOT NULL DEFAULT ''"),
+        # 匿名下单令牌只能访问签发它的订单；历史令牌首次补列时统一吊销。
+        ("market_buyer_tokens", "order_id", "VARCHAR(191) NOT NULL DEFAULT ''"),
     )
     for table, column, ddl in additions:
         if column in _column_names(connection, table):
             continue
         connection.execute(f"ALTER TABLE {table} ADD COLUMN {column} {ddl}")
+    if "order_id" not in buyer_token_columns:
+        # 旧令牌全部由匿名下单签发，无法证明邮箱所有权。加列后统一吊销，
+        # 已登录用户可通过站点会话继续管理购买；新账号级令牌在此之后签发。
+        connection.execute(
+            "UPDATE market_buyer_tokens SET revoked_at=COALESCE(revoked_at, CURRENT_TIMESTAMP) "
+            "WHERE order_id=''"
+        )
 
 
 def _backfill_market_columns(connection: sqlite3.Connection) -> None:

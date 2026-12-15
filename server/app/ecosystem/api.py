@@ -117,6 +117,8 @@ class PayInput(BaseModel):
     # 只保留真实资金渠道与显式沙箱；「free」曾被用来给付费订单零元交付，
     # 零元订单在下单时已自动 finalize，API 层不再需要该渠道。
     provider: Literal["wallet", "sandbox"] = "sandbox"
+    # 多组织账户使用余额时必须显式选择组织；单一合格组织可省略。
+    org_id: str = Field(default="", max_length=100)
 
 
 class RefundInput(BaseModel):
@@ -128,6 +130,7 @@ class ExchangeInput(BaseModel):
     direction: Literal["credits_to_points"]
     amount: int = Field(ge=1, le=100_000_000)
     idempotency_key: str = Field(default="", max_length=120)
+    org_id: str = Field(default="", max_length=100)
 
 
 class GameEnterInput(BaseModel):
@@ -291,7 +294,8 @@ def pay_order(order_id: str, payload: PayInput, request: Request):
     identity = _write_identity(request)
     with closing(_conn(request)) as connection:
         data = service.pay_order(
-            connection, request.app.state.settings, identity, order_id, payload.provider
+            connection, request.app.state.settings, identity, order_id, payload.provider,
+            org_id=payload.org_id,
         )
         connection.commit()
         return data
@@ -341,9 +345,11 @@ def wallet_exchange(payload: ExchangeInput, request: Request):
     with closing(_conn(request)) as connection:
         data = service.exchange_wallet(
             connection, identity, payload.direction, payload.amount,
-            payload.idempotency_key,
+            payload.idempotency_key, org_id=payload.org_id,
         )
-        data["wallet"] = service.wallet_view(connection, identity)
+        data["wallet"] = service.wallet_view(
+            connection, identity, org_id=data.get("org_id", "")
+        )
         connection.commit()
         return data
 

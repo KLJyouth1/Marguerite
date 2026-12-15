@@ -110,7 +110,7 @@ function formatDuration(ms: number): string {
 }
 .test-results__table th { color: var(--slate-400); font-weight: 400; }
 .test-results__table code { color: var(--slate-200); overflow-wrap: anywhere; }
-.test-results__suite { display: block; color: var(--slate-400); font-size: 10px; overflow-wrap: anywhere; }
+.test-results__suite { display: block; color: var(--slate-400); font-size: 11px; overflow-wrap: anywhere; }
 .test-results__status { padding: 1px 6px; border-radius: 999px; border: 1px solid currentColor; white-space: nowrap; }
 .test-results__status--passed { color: var(--mint); }
 .test-results__status--failed { color: var(--red-missing); }
@@ -118,6 +118,6 @@ function formatDuration(ms: number): string {
 .test-results__row--failed { background: color-mix(in srgb, var(--red-missing) 6%, transparent); }
 .test-results__failure {
   margin: 0; max-width: 320px; max-height: 120px; overflow: auto;
-  white-space: pre-wrap; word-break: break-word; color: var(--slate-400); font-size: 10px;
+  white-space: pre-wrap; word-break: break-word; color: var(--slate-400); font-size: 11px;
 }
 </style>

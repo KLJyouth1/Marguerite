@@ -375,7 +375,7 @@ onBeforeUnmount(() => {
 .nav-btn:disabled { opacity: var(--state-disabled-opacity); cursor: not-allowed; }
 
 .twin-device-call { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2); margin: 0 0 var(--sp-3); }
-.twin-device-call__input { flex: 1 1 180px; min-height: 34px; padding: 0 var(--sp-2); border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--bg-elevated); color: var(--text); }
+.twin-device-call__input { flex: 1 1 180px; min-height: 34px; padding: 0 var(--sp-2); border: 1px solid var(--border-strong); border-radius: var(--radius-sm); background: var(--bg-elevated); color: var(--text); }
 .twin-device-call__note { color: var(--text-muted); font-size: var(--fs-xs); }
 .twin-body {
   display: grid;

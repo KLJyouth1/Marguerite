@@ -355,9 +355,7 @@ pub fn governance_audit() -> Vec<crate::memory::governance::GovernanceRow> {
 ///
 /// 时间必须由调用方给出：遗忘是策略，不是墙钟的副产品；测试要能钉住时间。
 /// 开关关闭时返回 `None`（不写库，也不产生「看起来做了维护」的假记录）。
-pub fn maintain_governance(
-    now_ms: u64,
-) -> Option<crate::memory::governance::MaintenanceReport> {
+pub fn maintain_governance(now_ms: u64) -> Option<crate::memory::governance::MaintenanceReport> {
     if !crate::memory::governance::feature_enabled() {
         return None;
     }
@@ -830,8 +828,16 @@ mod tests {
         };
         assert_eq!(recalled.citations.len(), 2);
         let block = recalled.citation_block().expect("有引用必须成块");
-        assert_eq!(block.matches(CITATION_OPEN).count(), 1, "块必须唯一: {block}");
-        assert_eq!(block.matches(CITATION_CLOSE).count(), 1, "块必须闭合: {block}");
+        assert_eq!(
+            block.matches(CITATION_OPEN).count(),
+            1,
+            "块必须唯一: {block}"
+        );
+        assert_eq!(
+            block.matches(CITATION_CLOSE).count(),
+            1,
+            "块必须闭合: {block}"
+        );
         assert_eq!(MemoryCitation::parse_block(&block).len(), 2);
         for citation in &recalled.citations {
             assert!(!citation.id.is_empty());

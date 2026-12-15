@@ -9,7 +9,7 @@
     :style="{ height: `${topPad}px` }"
     aria-hidden="true"
   />
-  <template v-for="{ item: message, index, key: rowKey } in renderedRows" :key="rowKey">
+  <template v-for="{ item: message, index, key: rowKey, group, memberKeys } in renderedRows" :key="rowKey">
     <!-- 单一阅读列：历史水合与实时气泡共用同一行容器。行内容器（.msg-ai /
          .msg-user / .chat-compaction-event）在自己的 scoped 规则里就是左对齐的
          「上限宽度 + 左起点」，本组件不再叠加任何 `>` 覆盖（覆盖只在某一种 DOM
@@ -20,7 +20,7 @@
         'chat-turn-row--group-start': message.showHeader,
         'chat-turn-row--group-cont': !message.showHeader
           && (message.displayRole === 'user' || message.displayRole === 'assistant'),
-        'chat-turn-row--message-target': highlightedMessageId === rowKey,
+        'chat-turn-row--message-target': isMessageTarget(rowKey, memberKeys),
       }"
       :data-chat-turn-row="rowKey"
       :ref="bindRowRef(rowKey)"
@@ -81,6 +81,7 @@
         :show-turn-outcome="isTurnTip(index)"
         :show-turn-summary="index === lastAssistantIndex"
         :turn-started-at="turnStartTs(index)"
+        :task-panel-available="taskPanelAvailable"
         @fork="$emit('forkConversation', forkThroughTurnId(index))"
         @regenerate="$emit('regenerateMessage', $event)"
         @toggle-share="$emit('toggleShareMessage', $event)"
@@ -101,11 +102,13 @@
         @show-full-message="$emit('showFullMessage', $event)"
         @turn-change-stats="$emit('turnChangeStats', $event)"
         @turn-changes-reverted="$emit('turnChangesReverted', $event)"
+        @open-task-panel="$emit('openTaskPanel')"
       />
       <SystemMessage
         v-else
         :message="message"
         :can-replan="canReplan"
+        :subagent-group="group"
         @resume="$emit('resumeSandbox')"
         @open-settings="$emit('openAuthSettings')"
         @retry="$emit('retryAuthFailure')"
@@ -177,6 +180,8 @@ const props = defineProps<{
   virtualEstimateHeight?: number
   /** 消息跳转目标（revealMessageTarget）：命中的行容器加 --message-target 修饰类。 */
   highlightedMessageId?: string
+  /** 宿主是否接了统一任务面板（产物摘要条据此决定是否折叠 + 给入口）。 */
+  taskPanelAvailable?: boolean
 }>()
 
 // ── 虚拟滚动（useDynamicWindow）────────────────────────────────────────────
@@ -185,30 +190,88 @@ const props = defineProps<{
 // 视口不被顶走。短会话不启用（见 VIRTUAL_MIN_ROWS 注释）。
 const VIRTUAL_MIN_ROWS = 50
 
+interface RenderedRow {
+  item: ChatRenderedMessage
+  /** 在 props.messages 里的下标（模板里的 index 语义不变）。 */
+  index: number
+  key: string
+  /** 连续子智能体回报合成一组：首行渲染组卡，成员不再单独成行。 */
+  group?: ChatRenderedMessage[]
+  /** 组内成员的消息下标（跳转定位用）。 */
+  memberIndices?: number[]
+  /** 组内成员的行键（跳转高亮命中任一成员都点亮本行）。 */
+  memberKeys?: string[]
+}
+
+/**
+ * 渲染行模型：模板与虚拟窗口共用同一份。
+ *
+ * 连续多条子智能体回报（设计稿 §4.5）在**行模型里合并成一行** —— 组卡渲染在
+ * 锚点行，成员消息不再各占一行。为什么不在模板里「把非首行藏起来」：虚拟窗口按
+ * 行实测高度，藏起来的行高度为 0 永远不会被记录（useDynamicWindow 忽略 0），
+ * 窗口几何会按预估行高高估，滚动时出现空白跳变。合并成一行后行高是真实值。
+ */
+const rows = computed<RenderedRow[]>(() => {
+  const out: RenderedRow[] = []
+  let run: number[] = []
+  const flush = () => {
+    if (!run.length) return
+    const first = run[0]
+    const anchor = props.messages[first]
+    if (run.length > 1) {
+      out.push({
+        item: anchor,
+        index: first,
+        key: chatMessageKey(anchor, first),
+        group: run.map(i => props.messages[i]),
+        memberIndices: [...run],
+        memberKeys: run.map(i => chatMessageKey(props.messages[i], i)),
+      })
+    } else {
+      out.push({ item: anchor, index: first, key: chatMessageKey(anchor, first) })
+    }
+    run = []
+  }
+  props.messages.forEach((message, index) => {
+    if (message?.displayRole === 'subagent') {
+      run.push(index)
+      return
+    }
+    flush()
+    out.push({ item: message, index, key: chatMessageKey(message, index) })
+  })
+  flush()
+  return out
+})
+
 const dynamicWindow = useDynamicWindow({
-  items: computed(() => props.messages),
+  items: rows,
   scrollContainer: computed(() => props.scrollContainer ?? null),
-  getKey: chatMessageKey,
+  getKey: (row: RenderedRow) => row.key,
   estimateHeight: computed(() => props.virtualEstimateHeight ?? 72),
   overscan: computed(() => props.virtualOverscan ?? 6),
 })
 
 const virtualEnabled = computed(
-  () => !!props.scrollContainer && props.messages.length > VIRTUAL_MIN_ROWS,
+  () => !!props.scrollContainer && rows.value.length > VIRTUAL_MIN_ROWS,
 )
-
-interface RenderedRow {
-  item: ChatRenderedMessage
-  index: number
-  key: string
-}
 
 /** 窗口内行（虚拟模式）或全部行（普通模式）：模板只认这一份行数据。 */
 const renderedRows = computed<RenderedRow[]>(() => {
-  if (!virtualEnabled.value) {
-    return props.messages.map((item, index) => ({ item, index, key: chatMessageKey(item, index) }))
-  }
-  return dynamicWindow.visible.value.map(row => ({ item: row.item, index: row.index, key: row.key }))
+  if (!virtualEnabled.value) return rows.value
+  return dynamicWindow.visible.value.map(row => row.item)
+})
+
+/** 消息下标 → 行下标：组内成员映射到锚点行（它的内容在组卡里）。 */
+const rowIndexByMessageIndex = computed(() => {
+  const map = new Map<number, number>()
+  rows.value.forEach((row, rowIndex) => {
+    map.set(row.index, rowIndex)
+    row.memberIndices?.forEach(memberIndex => {
+      if (!map.has(memberIndex)) map.set(memberIndex, rowIndex)
+    })
+  })
+  return map
 })
 
 const topPad = computed(() => dynamicWindow.topPad.value)
@@ -226,9 +289,19 @@ function bindRowRef(key: string): (el: Element | ComponentPublicInstance | null)
   return handler
 }
 
+/** 跳转高亮：命中锚点行或组内任一成员都点亮这一行。 */
+function isMessageTarget(rowKey: string, memberKeys?: string[]): boolean {
+  const target = props.highlightedMessageId
+  if (!target) return false
+  return rowKey === target || (memberKeys?.includes(target) ?? false)
+}
+
 defineExpose({
-  /** 滚动容器对准第 index 行（消息跳转用；无容器时为空操作）。 */
-  scrollToIndex: (index: number) => dynamicWindow.scrollToIndex(index),
+  /** 滚动容器对准第 index 条消息（消息下标，不是行下标；组内成员定位到组卡）。 */
+  scrollToIndex: (index: number) => {
+    const rowIndex = rowIndexByMessageIndex.value.get(index)
+    dynamicWindow.scrollToIndex(rowIndex ?? index)
+  },
 })
 
 defineEmits<{
@@ -264,6 +337,8 @@ defineEmits<{
   /** 本回合变更清单的统计（驱动「下一步建议」的可回退信号）。 */
   turnChangeStats: [payload: { files: number, canRevert: boolean }]
   turnChangesReverted: [count: number]
+  /** 产物摘要条的「全部 N 项 · 在任务面板查看」：由宿主打开统一任务面板。 */
+  openTaskPanel: []
 }>()
 
 // Legacy transcripts can only use the whole-conversation fallback at the

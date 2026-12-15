@@ -1,0 +1,545 @@
+/*
+ * styles/vm.css — 本地虚拟机控制台（/vm-console）的共享样式。
+ *
+ * 组织法与本目录既有文件一致（settings-forms.css / control-visual-system.css）：
+ * 全局引入一次（由 VmConsoleView.vue 以 `import '@/styles/vm.css'` 挂载），
+ * 类名统一 `vm-` 前缀，不依赖 scoped。颜色/圆角/动效全部走 base.css 与
+ * foundation.css 的设计令牌（var(--…) / color-mix），无硬编码值 ——
+ * check-webui-colors / -radius / -motion 三道守卫对这里同样生效。
+ */
+
+/* ── 页面骨架（复用 control-stage 头部体系，仅补四区栅格） ─────────────────── */
+.vm-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
+  gap: var(--sp-4);
+  align-items: start;
+}
+
+@media (max-width: 1100px) {
+  .vm-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.vm-panel {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-3);
+  padding: var(--sp-4);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-card);
+  background: var(--bg-surface);
+  min-width: 0;
+}
+
+.vm-panel__head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--sp-3);
+  flex-wrap: wrap;
+}
+
+.vm-panel__title {
+  margin: 0;
+  font-size: var(--fs-sm);
+  font-weight: 600;
+  color: var(--text);
+}
+
+.vm-panel__hint {
+  margin: 0;
+  font-size: var(--fs-xs);
+  line-height: 1.55;
+  color: var(--text-muted);
+}
+
+/* ── 状态卡：状态环 + 生命周期按钮 ─────────────────────────────────────────── */
+.vm-status {
+  display: flex;
+  gap: var(--sp-5);
+  align-items: center;
+  flex-wrap: wrap;
+}
+
+.vm-ring {
+  position: relative;
+  flex: 0 0 auto;
+  width: 92px;
+  height: 92px;
+  border-radius: 50%; /* 状态环本体是几何圆，非圆角档位 */
+  background: conic-gradient(from 0deg, var(--vm-ring-color, var(--text-dim)), transparent 62%);
+  display: grid;
+  place-items: center;
+}
+
+.vm-ring::after {
+  content: '';
+  position: absolute;
+  inset: 9px;
+  border-radius: 50%;
+  background: var(--bg-surface);
+  border: 1px solid var(--hairline);
+}
+
+.vm-ring__core {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  place-items: center;
+  color: var(--vm-ring-color, var(--text-dim));
+}
+
+/* 过渡态（starting/pausing）与 running 用慢速呼吸；absent/error 静止。 */
+.vm-ring.is-spinning {
+  animation: vm-ring-spin var(--dur-pulse) linear infinite;
+}
+
+.vm-ring.is-breathing {
+  animation: vm-ring-breath var(--dur-pulse) var(--ease-standard) infinite;
+}
+
+@keyframes vm-ring-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes vm-ring-breath {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.55;
+  }
+}
+
+/* 状态色以局部自定义属性注入，规则里只引用令牌。 */
+.vm-status-block[data-vm-state='absent'] .vm-ring { --vm-ring-color: var(--text-dim); }
+.vm-status-block[data-vm-state='stopped'] .vm-ring { --vm-ring-color: var(--text-muted); }
+.vm-status-block[data-vm-state='starting'] .vm-ring { --vm-ring-color: var(--info); }
+.vm-status-block[data-vm-state='running'] .vm-ring { --vm-ring-color: var(--ok); }
+.vm-status-block[data-vm-state='pausing'] .vm-ring { --vm-ring-color: var(--warn); }
+.vm-status-block[data-vm-state='paused'] .vm-ring { --vm-ring-color: var(--warn); }
+.vm-status-block[data-vm-state='error'] .vm-ring { --vm-ring-color: var(--danger); }
+
+.vm-status-block[data-vm-state='absent'] .vm-ring::after,
+.vm-status-block[data-vm-state='stopped'] .vm-ring::after,
+.vm-status-block[data-vm-state='error'] .vm-ring::after {
+  animation: none;
+}
+
+.vm-status-block[data-vm-state='absent'] .vm-ring,
+.vm-status-block[data-vm-state='stopped'] .vm-ring,
+.vm-status-block[data-vm-state='error'] .vm-ring {
+  animation: none;
+  background: conic-gradient(from 0deg, var(--vm-ring-color, var(--text-dim)) 0 25%, var(--hairline) 25%);
+}
+
+.vm-status__meta {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-1);
+  min-width: 0;
+}
+
+.vm-status__label {
+  font-size: var(--fs-lg);
+  font-weight: 650;
+  color: var(--text);
+}
+
+.vm-status__hint {
+  font-size: var(--fs-xs);
+  line-height: 1.55;
+  color: var(--text-muted);
+  max-width: 46ch;
+}
+
+.vm-status__detail {
+  font-family: var(--font-mono);
+  font-size: var(--fs-2xs);
+  color: var(--text-dim);
+  overflow-wrap: anywhere;
+}
+
+/* 隔离后端边界探针行（sandbox.provider.capabilities 真实数据，非合成）。 */
+.vm-boundary {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  margin-top: var(--sp-2);
+  padding: var(--sp-2) var(--sp-3);
+  border: 1px dashed var(--hairline);
+  border-radius: var(--radius-sm);
+  font-size: var(--fs-xs);
+  color: var(--text-muted);
+  line-height: 1.5;
+}
+
+.vm-boundary.is-probed {
+  border-style: solid;
+  border-color: var(--hairline-strong, var(--hairline));
+}
+
+.vm-boundary__time {
+  margin-left: auto;
+  font-family: var(--font-mono);
+  font-size: var(--fs-2xs);
+  color: var(--text-dim);
+  white-space: nowrap;
+}
+
+.vm-lifecycle {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-2);
+}
+
+.vm-lifecycle .btn[disabled] {
+  cursor: not-allowed;
+}
+
+.vm-disabled-note {
+  margin: 0;
+  font-size: var(--fs-xs);
+  line-height: 1.55;
+  color: var(--text-muted);
+  border-left: 3px solid var(--hairline);
+  padding-left: var(--sp-3);
+}
+
+/* ── 资源仪表 + 预算 ──────────────────────────────────────────────────────── */
+.vm-gauges {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--sp-3);
+}
+
+@media (max-width: 768px) {
+  .vm-gauges {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.vm-gauge {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-2);
+  padding: var(--sp-3);
+  border: 1px solid var(--hairline);
+  border-radius: var(--radius-control);
+  background: var(--bg-elevated, var(--bg-surface));
+}
+
+.vm-gauge__head {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: var(--sp-2);
+  font-size: var(--fs-xs);
+  color: var(--text-muted);
+}
+
+.vm-gauge__value {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  font-size: var(--fs-sm);
+  color: var(--text);
+}
+
+.vm-gauge__track {
+  height: 6px; /* radius-allow: 进度条几何高度，圆角仍走令牌 */
+  border-radius: var(--radius-full);
+  background: var(--bg-hover);
+  overflow: hidden;
+}
+
+.vm-gauge__fill {
+  height: 100%;
+  border-radius: var(--radius-full);
+  background: var(--ok-fill, var(--ok));
+  transition: width var(--dur-base) var(--ease-standard);
+}
+
+.vm-gauge__fill.is-hot {
+  background: var(--warn-fill, var(--warn));
+}
+
+.vm-gauge__empty {
+  font-size: var(--fs-xs);
+  color: var(--text-dim);
+}
+
+.vm-budget {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-3);
+  border-top: 1px solid var(--hairline);
+  padding-top: var(--sp-3);
+}
+
+.vm-budget__row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--sp-3);
+}
+
+.vm-budget__label {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  font-size: var(--fs-xs);
+  color: var(--text);
+}
+
+.vm-budget__caption {
+  color: var(--text-dim);
+  font-size: var(--fs-2xs);
+  line-height: 1.5;
+}
+
+.vm-input {
+  width: 110px;
+  padding: var(--sp-1) var(--sp-2);
+  /* 2026-12-14：--border 压 --bg-elevated 实测最低 dark 1.11:1，虚拟机面板里的输入框
+     边界不可见（WCAG 1.4.11 控件边界需 ≥3:1）；改用 --border-strong。 */
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-control);
+  background: var(--bg-elevated, var(--bg-surface));
+  color: var(--text);
+  font-family: var(--font-mono);
+  font-size: var(--fs-xs);
+}
+
+.vm-input:disabled {
+  color: var(--text-dim);
+  cursor: not-allowed;
+}
+
+.vm-input--wide {
+  width: 200px;
+}
+
+/* ── 会话监管 ─────────────────────────────────────────────────────────────── */
+.vm-table-wrap {
+  overflow-x: auto;
+}
+
+.vm-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--fs-xs);
+}
+
+.vm-table th,
+.vm-table td {
+  text-align: left;
+  padding: var(--sp-2);
+  border-bottom: 1px solid var(--hairline);
+  color: var(--text-muted);
+  vertical-align: top;
+}
+
+.vm-table th {
+  font-weight: 600;
+  color: var(--text-dim);
+  white-space: nowrap;
+}
+
+.vm-table td {
+  color: var(--text);
+}
+
+.vm-session-id {
+  font-family: var(--font-mono);
+  font-size: var(--fs-2xs);
+  color: var(--text-muted);
+}
+
+.vm-thumb {
+  width: 96px;
+  aspect-ratio: 16 / 10;
+  border: 1px dashed var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--bg-hover);
+  display: grid;
+  place-items: center;
+  text-align: center;
+  padding: var(--sp-1);
+  font-size: var(--fs-2xs);
+  color: var(--text-dim);
+}
+
+.vm-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-1);
+  padding: 0 var(--sp-2);
+  border-radius: var(--radius-pill, var(--radius-full));
+  background: var(--bg-hover);
+  color: var(--text-muted);
+  font-size: var(--fs-2xs);
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.vm-badge--ok {
+  background: color-mix(in srgb, var(--ok) 16%, transparent);
+  color: var(--ok);
+}
+
+.vm-badge--warn {
+  background: color-mix(in srgb, var(--warn) 16%, transparent);
+  color: var(--warn);
+}
+
+.vm-badge--danger {
+  background: color-mix(in srgb, var(--danger) 14%, transparent);
+  color: var(--danger);
+}
+
+.vm-approvals {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-2);
+}
+
+.vm-approval-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-3);
+  flex-wrap: wrap;
+  padding: var(--sp-2);
+  border: 1px solid var(--hairline);
+  border-radius: var(--radius-control);
+  background: var(--bg-elevated, var(--bg-surface));
+}
+
+.vm-approval-row__copy {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  font-size: var(--fs-xs);
+  color: var(--text);
+}
+
+.vm-approval-row__meta {
+  font-family: var(--font-mono);
+  font-size: var(--fs-2xs);
+  color: var(--text-dim);
+}
+
+.vm-policy {
+  display: flex;
+  gap: var(--sp-2);
+  flex-wrap: wrap;
+}
+
+.vm-policy__option {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-2);
+  padding: var(--sp-1) var(--sp-3);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-pill, var(--radius-full));
+  font-size: var(--fs-xs);
+  color: var(--text-muted);
+  cursor: pointer;
+  transition: border-color var(--dur-fast) var(--ease-standard),
+    color var(--dur-fast) var(--ease-standard);
+}
+
+.vm-policy__option.is-active {
+  border-color: var(--accent);
+  color: var(--accent);
+  font-weight: 600;
+}
+
+.vm-policy__option input {
+  accent-color: var(--accent);
+}
+
+/* ── 事件日志 ─────────────────────────────────────────────────────────────── */
+.vm-timeline {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.vm-timeline__item {
+  display: flex;
+  gap: var(--sp-3);
+  padding: var(--sp-2) 0;
+  border-bottom: 1px solid var(--hairline);
+  font-size: var(--fs-xs);
+  color: var(--text);
+}
+
+.vm-timeline__item:last-child {
+  border-bottom: none;
+}
+
+.vm-timeline__time {
+  flex: 0 0 auto;
+  font-family: var(--font-mono);
+  font-size: var(--fs-2xs);
+  color: var(--text-dim);
+  font-variant-numeric: tabular-nums;
+  padding-top: 2px;
+}
+
+.vm-timeline__dot {
+  flex: 0 0 auto;
+  width: 8px;
+  height: 8px;
+  margin-top: 5px;
+  border-radius: 50%;
+  background: var(--text-dim);
+}
+
+.vm-timeline__dot[data-kind='status'] { background: var(--info-fill, var(--info)); }
+.vm-timeline__dot[data-kind='session-start'],
+.vm-timeline__dot[data-kind='session-end'] { background: var(--accent); }
+.vm-timeline__dot[data-kind='approval-allow'] { background: var(--ok-fill, var(--ok)); }
+.vm-timeline__dot[data-kind='approval-deny'] { background: var(--danger-fill, var(--danger)); }
+.vm-timeline__dot[data-kind='snapshot'],
+.vm-timeline__dot[data-kind='snapshot-restore'] { background: var(--warn-fill, var(--warn)); }
+.vm-timeline__dot[data-kind='error'],
+.vm-timeline__dot[data-kind='gateway-missing'] { background: var(--danger-fill, var(--danger)); }
+.vm-timeline__dot[data-kind='setting'] { background: var(--text-dim); }
+
+.vm-timeline__text {
+  min-width: 0;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+.vm-empty {
+  font-size: var(--fs-xs);
+  color: var(--text-dim);
+  line-height: 1.6;
+  padding: var(--sp-2) 0;
+}
+
+.vm-contract-note {
+  font-size: var(--fs-2xs);
+  color: var(--text-dim);
+  line-height: 1.6;
+  border-top: 1px dashed var(--hairline);
+  padding-top: var(--sp-2);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .vm-ring.is-spinning,
+  .vm-ring.is-breathing {
+    animation: none;
+  }
+}

@@ -173,7 +173,7 @@ fn build_capabilities() -> Vec<Capability> {
         cap!("auto.uia", "UIA 跨应用桥", CapabilityGroup::Automation, CapabilityTier::Exclusive, "已实装两条真实路径：① WPS Presentation（desktop_automation/com.rs：cfg(windows) COM/OLE，CoCreateInstance(Kwpp.Application)/IDispatch/VARIANT 生成 .pptx）；② 通用跨应用 UIA（desktop_automation/windows_uia.rs 真实 COM 后端 + uia_driver.rs 占 AppKind::Generic：snapshot 读前台窗口控件树、click 按 ref_id/name 走 Invoke/Toggle/Select/SetFocus）。仍未接通：非前台窗口、Browser/Jianying/ThreeD 专属驱动未注册；键鼠级兜底另走 tool.desktop_control，且 UIA 效果取决于目标程序是否暴露控件树", Partial),
 
         // ── 知识与检索（独家）──
-        cap!("kb.rag", "RAG 检索", CapabilityGroup::Knowledge, CapabilityTier::Exclusive, "本地向量检索 + 重排，零外部依赖", Real, "nexustar kb_rag"),
+        cap!("kb.rag", "RAG 检索", CapabilityGroup::Knowledge, CapabilityTier::Exclusive, "本地知识库支持 BM25 检索（`kb.search` RPC / `kb_search` 工具）、聊天主链路自动召回（`auto_recall`），以及 BM25 + 向量 RRF 融合检索（`search_hybrid` / `kb.search.hybrid`）：默认使用 256 维特征哈希离线向量，配置 model 且启用 real-embed 时才使用真实向量模型；语料超过 2000 块时降级为纯 BM25。未接入独立 cross-encoder 重排模型，RRF 只做名次融合", Real, "nexustar kb_rag"),
         cap!("kb.graph", "知识图谱", CapabilityGroup::Knowledge, CapabilityTier::Exclusive, "实体关系图谱，支撑跨文件推理", Real, "nexustar knowledge_graph"),
         cap!("kb.denoiser", "去噪层", CapabilityGroup::Knowledge, CapabilityTier::Exclusive, "实体关系去噪 + Jaccard 去重（本会话实装，已补登记）", Real),
         cap!("kb.integrity", "完整性审计", CapabilityGroup::Knowledge, CapabilityTier::Exclusive, "知识入库完整性审计（本会话实装，已补登记）", Real),
@@ -454,6 +454,38 @@ mod tests {
                 "tool.fps_assistant".to_string(),
             ],
             "纯叙事能力应为真实立项清单（本地量化模型 + 两条零实现的 DSH 运行时探针 + 只有测试实现的 FPS 视觉循环）"
+        );
+    }
+
+    /// `kb.rag` 的文案必须区分 BM25、向量 RRF 与独立重排模型。
+    ///
+    /// 旧文案「本地向量检索 + 重排，零外部依赖」会让人以为聊天主链路已经使用
+    /// 向量检索和重排模型；实际主链路 `auto_recall` 是 BM25，向量融合由
+    /// `search_hybrid` 的独立 RPC/页面提供，RRF 也不是 cross-encoder 重排。
+    #[test]
+    fn kb_rag_claims_only_the_real_retrieval_paths() {
+        let cap = registry()
+            .iter()
+            .find(|c| c.id.0 == "kb.rag")
+            .expect("kb.rag 应登记一次");
+        assert_eq!(cap.maturity, CapabilityMaturity::Real);
+        for path in ["auto_recall", "search_hybrid", "kb.search.hybrid"] {
+            assert!(
+                cap.description.contains(path),
+                "kb.rag 必须点名真实调用路径 {path}: {}",
+                cap.description
+            );
+        }
+        assert!(
+            cap.description
+                .contains("未接入独立 cross-encoder 重排模型"),
+            "kb.rag 必须明确没有独立重排模型: {}",
+            cap.description
+        );
+        assert!(
+            !cap.description.contains("本地向量检索 + 重排"),
+            "kb.rag 不得再宣称未接入的默认向量检索与重排: {}",
+            cap.description
         );
     }
 

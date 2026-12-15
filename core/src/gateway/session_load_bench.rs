@@ -36,7 +36,9 @@ fn seed_synthetic_database(dir: &Path) {
     drop(manager);
 
     let conn = Connection::open(&db_path).expect("open benchmark database");
-    let tx = conn.unchecked_transaction().expect("begin seed transaction");
+    let tx = conn
+        .unchecked_transaction()
+        .expect("begin seed transaction");
     let ts = "2026-11-03T00:00:00Z";
     for index in 0..LIST_SESSIONS {
         // 1/3 是不可寻址探针行，钉住“先过滤再截断”的既有语义。
@@ -131,7 +133,10 @@ fn memory_sample() -> (u64, u64) {
             std::mem::size_of::<PROCESS_MEMORY_COUNTERS>() as u32,
         );
         assert!(result.is_ok(), "GetProcessMemoryInfo failed");
-        (counters.WorkingSetSize as u64, counters.PeakWorkingSetSize as u64)
+        (
+            counters.WorkingSetSize as u64,
+            counters.PeakWorkingSetSize as u64,
+        )
     }
 }
 
@@ -191,7 +196,10 @@ fn session_load_three_metrics() {
         sessions_list(&ctx, &json!({ "limit": 50 }))
     });
     measure("open_large", 50, || {
-        chat_history(&ctx, &json!({ "sessionKey": "agent:main:webchat:synthetic-large", "limit": 50 }))
+        chat_history(
+            &ctx,
+            &json!({ "sessionKey": "agent:main:webchat:synthetic-large", "limit": 50 }),
+        )
     });
     measure_indexed_search(&dir);
     measure("search_10000", 1, || {

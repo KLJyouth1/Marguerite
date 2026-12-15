@@ -837,7 +837,7 @@ onMounted(() => {
 .review-base__input {
   width: 180px;
   padding: 0.35rem 0.5rem;
-  border: 1px solid var(--border);
+  border: 1px solid var(--border-strong);
   border-radius: var(--radius-sm);
   background: var(--bg-surface);
   color: var(--text);

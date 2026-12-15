@@ -1,0 +1,28 @@
+schema_version: 1
+module_path: core_engine/orchestra_core/agent_runtime_persona/multi_strategy_election
+title: Agent 运行时：多策略选举、意图选举与稳定前缀共享缓存
+scope:
+    - core/src/agent/multi_strategy.rs
+    - core/src/agent/intent_election.rs
+    - core/src/agent/prefix_scope.rs
+source_files: []
+depends_on: []
+related_to: []
+kk_module_id: 20fb5814-01d1-47c3-9e65-569e47a2793f
+kk_ordinal: 3
+kk_cards:
+    architecture_design:
+        id: a72e47d1-f04f-4e2f-98ef-6ed5547c305b
+        title: Agent 运行时：多策略选举、意图选举与稳定前缀共享缓存
+    coding_conventions:
+        id: 21cab259-0bca-4dd2-bbdd-cc049657c11f
+        title: Agent 运行时：多策略选举、意图选举与稳定前缀共享缓存
+    overview:
+        id: 3c86c314-588f-4564-91cb-4980a9cdd5da
+        title: Agent 运行时：多策略选举、意图选举与稳定前缀共享缓存
+    tech_stack:
+        id: 5314f3d2-4e3b-440a-b1d9-949abbf921b7
+        title: Agent 运行时：多策略选举、意图选举与稳定前缀共享缓存
+    unique_setup_and_commands:
+        id: 338a6b20-28bf-4985-8d68-91cf4f5056ad
+        title: Agent 运行时：多策略选举、意图选举与稳定前缀共享缓存

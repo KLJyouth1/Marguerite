@@ -132,11 +132,12 @@ pub fn write_patch_at(path: &Path, disabled: &BTreeSet<String>) -> Result<ToolPa
         std::fs::create_dir_all(dir)
             .map_err(|e| format!("创建工具补丁目录失败（{}）：{e}", dir.display()))?;
     }
-    let text = serde_json::to_string_pretty(&patch)
-        .map_err(|e| format!("序列化工具补丁失败：{e}"))?;
+    let text =
+        serde_json::to_string_pretty(&patch).map_err(|e| format!("序列化工具补丁失败：{e}"))?;
     // 先写临时文件再原子替换：读者永远看不到半份 JSON。
     let tmp = path.with_extension("json.tmp");
-    std::fs::write(&tmp, &text).map_err(|e| format!("写入工具补丁失败（{}）：{e}", tmp.display()))?;
+    std::fs::write(&tmp, &text)
+        .map_err(|e| format!("写入工具补丁失败（{}）：{e}", tmp.display()))?;
     std::fs::rename(&tmp, path).map_err(|e| {
         let _ = std::fs::remove_file(&tmp);
         format!("替换工具补丁失败（{}）：{e}", path.display())
@@ -288,11 +289,7 @@ mod tests {
     #[test]
     fn unsupported_version_is_rejected() {
         let p = tmp_path("version");
-        std::fs::write(
-            &p,
-            r#"{"version":99,"updated_at":0,"disabled":["shell"]}"#,
-        )
-        .unwrap();
+        std::fs::write(&p, r#"{"version":99,"updated_at":0,"disabled":["shell"]}"#).unwrap();
         let err = read_patch_at(&p).expect_err("不认识的版本必须拒绝");
         assert!(err.contains("版本不支持"), "实际：{err}");
         let _ = std::fs::remove_file(&p);
@@ -332,7 +329,11 @@ mod tests {
         let p = tmp_path("blank");
         let patch = write_patch_at(
             &p,
-            &normalize_names(vec!["  shell  ".to_string(), "   ".to_string(), String::new()]),
+            &normalize_names(vec![
+                "  shell  ".to_string(),
+                "   ".to_string(),
+                String::new(),
+            ]),
         )
         .expect("写入应成功");
         assert_eq!(patch.disabled_names(), vec!["shell".to_string()]);
@@ -360,7 +361,10 @@ mod tests {
             .expect("内置工具注册应成功");
 
         let before = reg.list_tools();
-        assert!(before.contains(&"shell_exec".to_string()), "基线应含 shell_exec");
+        assert!(
+            before.contains(&"shell_exec".to_string()),
+            "基线应含 shell_exec"
+        );
         let baseline = before.len();
 
         let mut patch = ToolPatch::empty();
@@ -369,7 +373,11 @@ mod tests {
         patch.disabled.insert("no_such_tool_xyz".to_string());
 
         let removed = apply_to_registry(&mut reg, &patch);
-        assert_eq!(removed, vec!["shell_exec".to_string()], "只应报告真正被移除的工具");
+        assert_eq!(
+            removed,
+            vec!["shell_exec".to_string()],
+            "只应报告真正被移除的工具"
+        );
 
         let after = reg.list_tools();
         assert!(

@@ -1149,10 +1149,7 @@ mod tests {
             !section.contains("ask_user_question"),
             "不得引用不存在的工具 ask_user_question（提示词要求不存在的能力＝假能力）"
         );
-        assert!(
-            section.contains("假设"),
-            "须写明「想问就先说明假设再继续」"
-        );
+        assert!(section.contains("假设"), "须写明「想问就先说明假设再继续」");
         assert!(section.contains("3 项"), "须含「最多 3 项」约束");
         assert!(
             section.contains("跳过") && section.contains("默认值"),

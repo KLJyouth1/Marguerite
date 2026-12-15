@@ -210,12 +210,12 @@ pub async fn materialize(
             Payload::Inline(bytes) => (bytes, item.mime),
             Payload::Staged(uuid) => {
                 let (bytes, mime_from_sidecar) = fetch_staged(ctx, &uuid).await?;
-                let mime = if item.mime == "application/octet-stream" && !mime_from_sidecar.is_empty()
-                {
-                    mime_from_sidecar
-                } else {
-                    item.mime
-                };
+                let mime =
+                    if item.mime == "application/octet-stream" && !mime_from_sidecar.is_empty() {
+                        mime_from_sidecar
+                    } else {
+                        item.mime
+                    };
                 (bytes, mime)
             }
         };
@@ -295,7 +295,9 @@ pub fn render_for_turn(items: &[MaterializedAttachment]) -> Option<String> {
                     Ok((text, remaining)) if !text.trim().is_empty() => {
                         injected_any = true;
                         budget = budget.saturating_sub(text.chars().count());
-                        lines.push("--- content start (extracted from PDF text layer) ---".to_string());
+                        lines.push(
+                            "--- content start (extracted from PDF text layer) ---".to_string(),
+                        );
                         lines.push(text);
                         lines.push("--- content end ---".to_string());
                         if remaining > 0 {
@@ -349,8 +351,10 @@ pub fn render_for_turn(items: &[MaterializedAttachment]) -> Option<String> {
                     ));
                     continue;
                 }
-                match crate::vision::system_ocr::recognize_file_with_timeout(&item.path, OCR_TIMEOUT)
-                {
+                match crate::vision::system_ocr::recognize_file_with_timeout(
+                    &item.path,
+                    OCR_TIMEOUT,
+                ) {
                     Ok(out) if !out.text.trim().is_empty() => {
                         injected_any = true;
                         let total = out.text.chars().count();
@@ -368,10 +372,7 @@ pub fn render_for_turn(items: &[MaterializedAttachment]) -> Option<String> {
                         lines.push(slice);
                         lines.push("--- content end ---".to_string());
                         if total > take {
-                            lines.push(format!(
-                                "[内容已截断：剩余 {} 字符未注入。]",
-                                total - take
-                            ));
+                            lines.push(format!("[内容已截断：剩余 {} 字符未注入。]", total - take));
                         }
                         lines.push(
                             "[OCR 文本可能有个别识别错误；精确像素内容请按上面的绝对路径读取。]"
@@ -513,7 +514,8 @@ fn is_text_like(mime: &str, name: &str) -> bool {
         .unwrap_or_default();
     matches!(
         ext.as_str(),
-        "txt" | "md"
+        "txt"
+            | "md"
             | "markdown"
             | "csv"
             | "tsv"
@@ -619,7 +621,11 @@ fn find_sub(haystack: &[u8], needle: &[u8], from: usize) -> Option<usize> {
 
 fn inflate_stream(raw: &[u8]) -> Vec<u8> {
     let mut out = Vec::new();
-    if flate2::read::ZlibDecoder::new(raw).read_to_end(&mut out).is_ok() && !out.is_empty() {
+    if flate2::read::ZlibDecoder::new(raw)
+        .read_to_end(&mut out)
+        .is_ok()
+        && !out.is_empty()
+    {
         return out;
     }
     raw.to_vec()
@@ -938,7 +944,9 @@ fn write_one(
         ));
         std::fs::write(&staging, bytes).map_err(write_failed)?;
         std::fs::rename(&staging, &target).map_err(|e| {
-            let _ = std::fs::remove_file(&staging);
+            if let Err(cleanup_err) = std::fs::remove_file(&staging) {
+                tracing::debug!(error = %cleanup_err, path = %staging.display(), "附件暂存文件清理失败");
+            }
             write_failed(e)
         })?;
     }
@@ -1072,7 +1080,6 @@ fn human_size(bytes: usize) -> String {
         format!("{bytes} B")
     }
 }
-
 
 // MAGIC-NUMBERS: 以下常量替代原先散落在调用点的裸数字。
 /// 渲染预算：每条附件 4 行 + 2 行表头/表尾。
@@ -1222,7 +1229,13 @@ mod tests {
     #[test]
     fn write_one_strips_directory_components_from_untrusted_names() {
         let root = temp_root("strip");
-        let item = write_one(&root, r"C:\fakepath\报告.pptx", "application/pdf", b"payload").unwrap();
+        let item = write_one(
+            &root,
+            r"C:\fakepath\报告.pptx",
+            "application/pdf",
+            b"payload",
+        )
+        .unwrap();
         assert_eq!(item.name, "报告.pptx");
         assert_eq!(item.path.parent().unwrap(), root.as_path());
         assert_eq!(std::fs::read(&item.path).unwrap(), b"payload");
@@ -1236,7 +1249,11 @@ mod tests {
         let second = write_one(&root, "a.pdf", "application/pdf", b"same-bytes").unwrap();
         assert_eq!(first.path, second.path);
         let files: Vec<_> = std::fs::read_dir(&root).unwrap().flatten().collect();
-        assert_eq!(files.len(), 1, "identical bytes must not create a second file");
+        assert_eq!(
+            files.len(),
+            1,
+            "identical bytes must not create a second file"
+        );
         let _ = std::fs::remove_dir_all(&root);
     }
 
@@ -1346,9 +1363,7 @@ mod tests {
         use std::io::Write as _;
         let mut encoder =
             flate2::write::ZlibEncoder::new(Vec::new(), flate2::Compression::default());
-        encoder
-            .write_all(b"BT (MARGUERITE-FLATE-9) Tj ET")
-            .unwrap();
+        encoder.write_all(b"BT (MARGUERITE-FLATE-9) Tj ET").unwrap();
         let compressed = encoder.finish().unwrap();
         let mut pdf = Vec::new();
         pdf.extend_from_slice(b"%PDF-1.5\n1 0 obj<<>>stream\n");
@@ -1485,7 +1500,8 @@ mod tests {
     }
 
     #[test]
-    fn image_detection_covers_mime_and_extension_channels() {        assert!(is_image_like("image/png", "shot.bin"));
+    fn image_detection_covers_mime_and_extension_channels() {
+        assert!(is_image_like("image/png", "shot.bin"));
         assert!(is_image_like("IMAGE/JPEG", "shot"));
         // 浏览器常把 png 标成 octet-stream，扩展名必须兜底。
         assert!(is_image_like("application/octet-stream", "screen.PNG"));
@@ -1505,9 +1521,7 @@ mod tests {
             .collect();
         let rendered = render_for_turn(&files).expect("renders");
         assert!(
-            rendered.contains(&format!(
-                "本轮最多识别 {MAX_OCR_IMAGES_PER_TURN} 张图片"
-            )),
+            rendered.contains(&format!("本轮最多识别 {MAX_OCR_IMAGES_PER_TURN} 张图片")),
             "超过上限的图片必须写明原因与上限: {rendered}"
         );
         let _ = std::fs::remove_dir_all(&root);

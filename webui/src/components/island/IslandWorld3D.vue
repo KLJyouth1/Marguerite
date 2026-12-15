@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { isMotionReduced } from '@/composables/useMotionPreference'
 /**
  * 3D 开放世界容器（P0 主交付物）。
  *
@@ -54,10 +55,7 @@ const emit = defineEmits<{
 // ── WebGL 探测（复用桌宠探测器；不可用 → 2D fallback）──────────────
 const gl = detectWebGL()
 const use3d = gl !== 'none'
-const reduceMotion =
-  typeof window !== 'undefined' &&
-  typeof window.matchMedia === 'function' &&
-  window.matchMedia('(prefers-reduced-motion: reduce)').matches
+const reduceMotion = isMotionReduced()
 
 // ── 四档模型档位（tierProfile 消费）─────────────────────────────────
 const TIERS: World3dTier[] = ['flagship', 'efficient', 'sprint', 'omni']
@@ -318,7 +316,7 @@ const focusedProp = computed<FocusedProp | null>(() => hud.value.focus)
 .world3d {
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  gap: var(--sp-3);
 }
 
 .world3d__stage {
@@ -340,15 +338,15 @@ const focusedProp = computed<FocusedProp | null>(() => hud.value.focus)
   position: absolute;
   inset: 0;
   pointer-events: none;
-  padding: 12px;
+  padding: var(--sp-3);
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: var(--sp-2);
 }
 
 .hud__stats {
   display: flex;
-  gap: 6px;
+  gap: var(--sp-2);
   flex-wrap: wrap;
 }
 
@@ -367,7 +365,7 @@ const focusedProp = computed<FocusedProp | null>(() => hud.value.focus)
   font-size: var(--fs-xs);
   color: var(--text-secondary);
   background: var(--scrim);
-  padding: 4px 8px;
+  padding: var(--sp-1) var(--sp-2);
   border-radius: var(--radius-xs);
 }
 
@@ -376,19 +374,19 @@ const focusedProp = computed<FocusedProp | null>(() => hud.value.focus)
 }
 
 .world3d__note {
-  margin-top: 8px;
+  margin-top: var(--sp-2);
   font-size: var(--fs-xs);
   color: var(--text-secondary);
 }
 
 .world3d__tiers {
-  padding: 12px;
+  padding: var(--sp-3);
   background: var(--bg-surface);
   border-radius: var(--radius-card);
 }
 
 .tiers__title {
-  margin: 0 0 8px 0;
+  margin: 0 0 var(--sp-2) 0;
   font-size: var(--fs-sm);
   font-weight: 600;
 }
@@ -396,14 +394,14 @@ const focusedProp = computed<FocusedProp | null>(() => hud.value.focus)
 .tiers__grid {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
-  gap: 8px;
+  gap: var(--sp-2);
 }
 
 .tier__btn {
   display: flex;
   flex-direction: column;
   gap: 2px;
-  padding: 10px;
+  padding: var(--sp-3);
   background: var(--bg-elevated);
   border: 1px solid var(--border);
   border-radius: var(--radius-sm);
@@ -417,12 +415,12 @@ const focusedProp = computed<FocusedProp | null>(() => hud.value.focus)
 }
 
 .world3d__npc {
-  padding: 12px;
+  padding: var(--sp-3);
   background: var(--bg-surface);
   border-radius: var(--radius-card);
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: var(--sp-2);
 }
 
 .npc__title {
@@ -432,8 +430,8 @@ const focusedProp = computed<FocusedProp | null>(() => hud.value.focus)
 }
 
 .npc__input {
-  padding: 8px;
-  border: 1px solid var(--border);
+  padding: var(--sp-2);
+  border: 1px solid var(--border-strong);
   border-radius: var(--radius-sm);
   background: var(--bg-elevated);
 }
@@ -441,8 +439,8 @@ const focusedProp = computed<FocusedProp | null>(() => hud.value.focus)
 .npc__dialogue {
   display: flex;
   flex-direction: column;
-  gap: 4px;
-  padding: 8px;
+  gap: var(--sp-1);
+  padding: var(--sp-2);
   background: var(--bg-elevated);
   border-radius: var(--radius-sm);
 }
@@ -453,7 +451,7 @@ const focusedProp = computed<FocusedProp | null>(() => hud.value.focus)
 }
 
 .npc__disclaimer {
-  margin-top: 4px;
+  margin-top: var(--sp-1);
   font-size: var(--fs-2xs);
   color: var(--text-dim);
 }

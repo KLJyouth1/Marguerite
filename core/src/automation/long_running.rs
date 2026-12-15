@@ -32,6 +32,19 @@ pub const QUIET_LOG_SECS: i64 = 600;
 pub const QUIET_POKE_SECS: i64 = 900;
 /// 静默三档·第三档：静默 1800s 记为 stuck，必须落到 `blockedOn`。
 pub const QUIET_STUCK_SECS: i64 = 1800;
+/// 终态长任务默认保留条数（按 started_at_ms 保留最新启动的 N 条，仅清理 completed/failed）。
+pub const DEFAULT_TERMINAL_TASK_RETENTION: usize = 500;
+/// 单个长任务默认保留的 checkpoint 条数（末尾最新恢复点必须保留）。
+pub const DEFAULT_CHECKPOINT_RETENTION: usize = 50;
+/// 终态长任务默认保留天数：超过此天数的 completed/failed 行按时间窗清理。
+///
+/// 与条数上限 [`DEFAULT_TERMINAL_TASK_RETENTION`] **并存**（取更严格者）：
+/// 条数上限管「有多少行」，时间窗管「行有多老」，两者互不替代。
+pub const DEFAULT_TERMINAL_RETENTION_DAYS: i64 = 30;
+/// 一天的毫秒数（时间窗换算用）。
+const MS_PER_DAY: i64 = 86_400_000;
+/// SQLite 淘汰删除的分批 id 数，兼容较小的 SQL 变量上限。
+const SQLITE_DELETE_BATCH_SIZE: usize = 500;
 
 /// 合法阶段
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -286,7 +299,7 @@ impl LongRunningTask {
         self.last_heartbeat_ms = Utc::now().timestamp_millis();
     }
 
-    /// 保存检查点
+    /// 保存检查点（仅保留最近 [`DEFAULT_CHECKPOINT_RETENTION`] 条）
     pub fn save_checkpoint(&mut self, stage: Stage, state: serde_json::Value) {
         let now = Utc::now().timestamp_millis();
         self.checkpoints.push(Checkpoint {
@@ -294,8 +307,18 @@ impl LongRunningTask {
             state,
             timestamp_ms: now,
         });
+        self.truncate_checkpoints(DEFAULT_CHECKPOINT_RETENTION);
         // 检查点就是真实产出：静默档位的「输出」信号随之刷新（心跳不刷新）。
         self.note_output(now);
+    }
+
+    /// 删除最旧检查点，但至少保留末尾一条（最新恢复点绝不能被裁掉）。
+    fn truncate_checkpoints(&mut self, retention: usize) -> usize {
+        let excess = self.checkpoints.len().saturating_sub(retention.max(1));
+        if excess > 0 {
+            self.checkpoints.drain(..excess);
+        }
+        excess
     }
 
     /// 记录一次可见产出（有输出但还没到检查点时调用）。
@@ -309,7 +332,7 @@ impl LongRunningTask {
 
     /// 心跳是否超时（now_ms - last_heartbeat_ms > interval_s * 倍数 * 1000ms）
     /// 注意：右侧须把「秒×倍数」换算成毫秒，与左侧 now_ms/last_heartbeat_ms 同单位。
-    /// 此前漏乘 1000，导致 90ms 不心跳即误判超时（生产也会误暂停实时任务）。
+    /// 秒必须乘 1000 换算成毫秒；漏掉会导致 90ms 无心跳即误判超时。
     pub fn is_heartbeat_stale(&self, now_ms: i64) -> bool {
         now_ms - self.last_heartbeat_ms
             > self.heartbeat_interval_s * HEARTBEAT_TIMEOUT_MULTIPLIER * 1000
@@ -354,16 +377,169 @@ impl LongRunningTask {
 }
 
 /// 长时任务调度器
-#[derive(Debug, Default)]
+#[derive(Debug)]
 pub struct LongRunningScheduler {
     /// 任务表
     pub tasks: HashMap<String, LongRunningTask>,
+    /// completed/failed 任务保留上限（运行中/暂停等状态不参与淘汰）
+    terminal_task_retention: usize,
+    /// 终态任务保留天数；`None` = 时间窗关闭（只按条数上限淘汰）。
+    ///
+    /// 生产单例 [`global`] 设为 [`DEFAULT_TERMINAL_RETENTION_DAYS`]；关闭态只给
+    /// 「只验条数上限」的夹具用，避免真实时钟把 1970 年播种的终态行全裁掉。
+    terminal_retention_days: Option<i64>,
+    /// 每个任务保留的最近 checkpoint 上限（至少 1，保护最新恢复点）
+    checkpoint_retention: usize,
+}
+
+impl Default for LongRunningScheduler {
+    fn default() -> Self {
+        Self {
+            tasks: HashMap::new(),
+            terminal_task_retention: DEFAULT_TERMINAL_TASK_RETENTION,
+            terminal_retention_days: None,
+            checkpoint_retention: DEFAULT_CHECKPOINT_RETENTION,
+        }
+    }
+}
+
+#[derive(Default)]
+struct RetentionChanges {
+    removed_task_ids: Vec<String>,
+    trimmed_checkpoint_task_ids: Vec<String>,
+    removed_checkpoints: usize,
 }
 
 impl LongRunningScheduler {
     /// 创建空调度器
     pub fn new() -> Self {
         Self::default()
+    }
+
+    /// 裁剪 checkpoint 与超额终态任务（无参包装：真实时钟）。
+    ///
+    /// 只自动清理 completed/failed。本类型没有 cancelled 状态，interrupted 仍可能需要
+    /// 人工追溯，因此与 pending/running/paused/resumed 一样不参与自动淘汰。
+    ///
+    /// 生产入口一律经 [`Self::enforce_retention_at`] / [`Self::persist_quiet_at`] 走真实
+    /// 时钟；本包装只保留给既有回归用例（`checkpoint_retention_is_bounded_*` 直接调用它）。
+    #[cfg(test)]
+    fn enforce_retention(&mut self) -> RetentionChanges {
+        self.enforce_retention_at(Utc::now().timestamp_millis())
+    }
+
+    /// 带注入时钟的保留清理（测试用固定 `now_ms`，避免墙钟口径做判据）。
+    fn enforce_retention_at(&mut self, now_ms: i64) -> RetentionChanges {
+        let mut changes = RetentionChanges::default();
+        let checkpoint_limit = self.checkpoint_retention.max(1);
+        for task in self.tasks.values_mut() {
+            let excess = task.checkpoints.len().saturating_sub(checkpoint_limit);
+            if excess > 0 {
+                task.checkpoints.drain(..excess);
+                changes.removed_checkpoints += excess;
+                changes
+                    .trimmed_checkpoint_task_ids
+                    .push(task.task_id.clone());
+            }
+        }
+
+        let task_limit = self.terminal_task_retention.max(1);
+        // 时间窗先跑：超期终态行直接出局，剩下的才轮到条数上限（两者并存，取更严格者）。
+        let expired_ids = self.expired_terminal_task_ids(now_ms);
+        for id in &expired_ids {
+            self.tasks.remove(id);
+        }
+        let mut terminal: Vec<&LongRunningTask> = self
+            .tasks
+            .values()
+            .filter(|task| matches!(task.status, TaskStatus::Completed | TaskStatus::Failed))
+            .collect();
+        // 最旧在前；时间相同时以 task_id 保证删除集合稳定，不依赖 HashMap 迭代顺序。
+        terminal.sort_by(|a, b| {
+            (a.started_at_ms, a.last_heartbeat_ms, &a.task_id).cmp(&(
+                b.started_at_ms,
+                b.last_heartbeat_ms,
+                &b.task_id,
+            ))
+        });
+        let excess = terminal.len().saturating_sub(task_limit);
+        let mut removed_ids: Vec<String> = terminal[..excess]
+            .iter()
+            .map(|task| task.task_id.clone())
+            .collect();
+        for id in &removed_ids {
+            self.tasks.remove(id);
+        }
+        if !removed_ids.is_empty() || !expired_ids.is_empty() || changes.removed_checkpoints > 0 {
+            tracing::info!(
+                terminal_tasks_removed = removed_ids.len(),
+                expired_tasks_removed = expired_ids.len(),
+                checkpoints_removed = changes.removed_checkpoints,
+                terminal_task_limit = task_limit,
+                checkpoint_limit,
+                "长任务台账保留策略已裁剪旧记录"
+            );
+        }
+        removed_ids.extend(expired_ids);
+        changes.removed_task_ids = removed_ids;
+        changes
+    }
+
+    /// 按时间窗应清理的终态任务 id（`now_ms` 由调用方注入）。
+    ///
+    /// 锚点取 `last_heartbeat_ms` —— 任务最后一次存活信号，最接近「何时终结」。
+    /// `terminal_retention_days` 为 `None`（或 ≤0）时时间窗关闭，返回空集：只按条数
+    /// 上限淘汰。`now_ms` 早于锚点（时钟回拨）时差值为负，不会被误判为超期。
+    fn expired_terminal_task_ids(&self, now_ms: i64) -> Vec<String> {
+        let Some(days) = self.terminal_retention_days else {
+            return Vec::new();
+        };
+        if days <= 0 {
+            return Vec::new();
+        }
+        let window_ms = days.saturating_mul(MS_PER_DAY);
+        let mut ids: Vec<String> = self
+            .tasks
+            .values()
+            .filter(|task| matches!(task.status, TaskStatus::Completed | TaskStatus::Failed))
+            .filter(|task| now_ms.saturating_sub(task.last_heartbeat_ms) > window_ms)
+            .map(|task| task.task_id.clone())
+            .collect();
+        ids.sort();
+        ids
+    }
+
+    /// 当前内存状态下将被淘汰的终态任务 id（条数上限 + 时间窗）。
+    ///
+    /// `persist(&self)` 不能直接改 HashMap，但必须跳过这些行，否则刚删除的任务会在
+    /// 同一次 upsert 中被写回；正常变更路径则由 [`Self::persist_quiet`] 先真正移除。
+    fn stale_terminal_task_ids_at(&self, now_ms: i64) -> std::collections::HashSet<String> {
+        let limit = self.terminal_task_retention.max(1);
+        // 超期行无论是否在保留条数内都要删；条数上限只对剩下的终态行排序取余。
+        let expired: std::collections::HashSet<String> =
+            self.expired_terminal_task_ids(now_ms).into_iter().collect();
+        let mut terminal: Vec<&LongRunningTask> = self
+            .tasks
+            .values()
+            .filter(|task| {
+                matches!(task.status, TaskStatus::Completed | TaskStatus::Failed)
+                    && !expired.contains(&task.task_id)
+            })
+            .collect();
+        terminal.sort_by(|a, b| {
+            (b.started_at_ms, b.last_heartbeat_ms, &b.task_id).cmp(&(
+                a.started_at_ms,
+                a.last_heartbeat_ms,
+                &a.task_id,
+            ))
+        });
+        let mut ids: std::collections::HashSet<String> = terminal
+            .iter()
+            .skip(limit)
+            .map(|task| task.task_id.clone())
+            .collect();
+        ids.extend(expired);
+        ids
     }
 
     /// 注册长时任务，返回 task_id
@@ -429,15 +605,19 @@ impl LongRunningScheduler {
 
     /// 自动续跑并返回「从哪个检查点接着干」。
     ///
-    /// 与 [`Self::resume`] 同一判据（paused + 有检查点 + 未达上限），额外把检查点
-    /// 还给调用方：恢复不只是改状态，还必须知道从哪一阶段、用什么状态续跑。
+    /// 判据：`paused` **或 `interrupted`**（两者都表示「不在跑」）+ 有检查点 +
+    /// 未达重试上限。审计 CTL-08：重启恢复会把上次 Running 一律标成 `Interrupted`，
+    /// 而此处只认 `paused` → 带检查点的中断任务永远无法续跑。
     pub fn resume_from_checkpoint(&mut self, id: &str) -> Result<Checkpoint> {
         let t = self
             .tasks
             .get_mut(id)
             .ok_or_else(|| anyhow!("未找到长时任务: {id}"))?;
-        if t.status != TaskStatus::Paused {
-            return Err(anyhow!("任务非 paused 状态，无法续跑: {:?}", t.status));
+        if !matches!(t.status, TaskStatus::Paused | TaskStatus::Interrupted) {
+            return Err(anyhow!(
+                "任务非 paused/interrupted 状态，无法续跑: {:?}",
+                t.status
+            ));
         }
         let checkpoint = t
             .latest_checkpoint()
@@ -591,6 +771,9 @@ pub fn global() -> &'static std::sync::Mutex<LongRunningScheduler> {
         std::sync::OnceLock::new();
     S.get_or_init(|| {
         let mut s = LongRunningScheduler::new();
+        // 生产台账开启终态时间窗（`new()` 默认关闭，只给「只验条数上限」的夹具用）：
+        // 只靠条数上限时，一张久未变动的库会把最老的终态行一直留着。
+        s.terminal_retention_days = Some(DEFAULT_TERMINAL_RETENTION_DAYS);
         // 启动恢复：跨会话把 running 但心跳超时的任务转 paused（内存态恢复，
         // 同时从 SQLite 拉回已完成/未完成任务，保证 RPC 列表跨重启完整）。
         if let Err(e) = s.restore_from_sqlite() {
@@ -691,10 +874,26 @@ impl LongRunningScheduler {
     /// 台账涨到数千条后单次重写要几十秒（见 [`open_db`] 的实测数据）。所有行共用
     /// 一条事务后只剩一次提交，全量重写在 WAL 下 <0.3s。
     pub fn persist(&self) -> Result<()> {
+        self.persist_inner_at(Utc::now().timestamp_millis(), &[])
+    }
+
+    /// `pruned_task_ids` 是已从内存移除、需要在同一事务里删除的行。
+    ///
+    /// `now_ms` 同时决定「哪些行按保留策略该被淘汰」与 `updated_at_ms` 口径，
+    /// 两者必须同源，否则注入时钟的用例会出现「按注入时钟淘汰、按墙钟写时间戳」。
+    fn persist_inner_at(&self, now_ms: i64, pruned_task_ids: &[String]) -> Result<()> {
         let mut db = open_db()?;
-        let now = Utc::now().timestamp_millis();
+        let now = now_ms;
+        let mut deleted_tasks = self.stale_terminal_task_ids_at(now_ms);
+        deleted_tasks.extend(pruned_task_ids.iter().cloned());
         let tx = db.transaction()?;
         for t in self.tasks.values() {
+            if deleted_tasks.contains(&t.task_id) {
+                continue;
+            }
+            let checkpoint_limit = self.checkpoint_retention.max(1);
+            let checkpoint_start = t.checkpoints.len().saturating_sub(checkpoint_limit);
+            let checkpoints = checkpoint_json(&t.checkpoints[checkpoint_start..]);
             tx.execute(
                 "INSERT INTO long_running_tasks
                     (task_id, goal, status, started_at_ms, last_heartbeat_ms,
@@ -718,9 +917,50 @@ impl LongRunningScheduler {
                     t.max_duration_hours,
                     t.retry_count,
                     t.max_retries,
-                    checkpoint_json(&t.checkpoints),
+                    checkpoints,
                     now,
                 ],
+            )?;
+        }
+        // 只删除本轮明确淘汰的 id。不能按「库里存在、内存不存在」做 NOT IN 全量删除：
+        // 新建但尚未 restore 的调度器可能只持有少量任务，那会误删其他仍需保留的记录。
+        tx.commit()?;
+        let ids: Vec<String> = deleted_tasks.into_iter().collect();
+        let deleted_rows = self.delete_sqlite_tasks(&ids)?;
+        if deleted_rows > 0 {
+            tracing::info!(deleted_rows, "长任务持久化已删除淘汰的 SQLite 行");
+        }
+        Ok(())
+    }
+
+    fn delete_sqlite_tasks(&self, task_ids: &[String]) -> Result<usize> {
+        if task_ids.is_empty() {
+            return Ok(0);
+        }
+        let mut db = open_db()?;
+        let tx = db.transaction()?;
+        let mut deleted_rows = 0usize;
+        for batch in task_ids.chunks(SQLITE_DELETE_BATCH_SIZE) {
+            let placeholders = vec!["?"; batch.len()].join(",");
+            let sql = format!("DELETE FROM long_running_tasks WHERE task_id IN ({placeholders})");
+            deleted_rows += tx.execute(&sql, rusqlite::params_from_iter(batch.iter()))?;
+        }
+        tx.commit()?;
+        Ok(deleted_rows)
+    }
+
+    /// 启动裁剪只更新确实超长的 checkpoint JSON；不重写其他列、不把解析失败的
+    /// 原始 JSON 静默替换成 `[]`（那些任务没有成功反序列化出可裁剪的 Vec）。
+    fn update_trimmed_checkpoints(&self, task_ids: &[String]) -> Result<()> {
+        let mut db = open_db()?;
+        let tx = db.transaction()?;
+        for id in task_ids {
+            let Some(task) = self.tasks.get(id) else {
+                continue;
+            };
+            tx.execute(
+                "UPDATE long_running_tasks SET checkpoints_json = ?1 WHERE task_id = ?2",
+                rusqlite::params![checkpoint_json(&task.checkpoints), id],
             )?;
         }
         tx.commit()?;
@@ -729,6 +969,11 @@ impl LongRunningScheduler {
 
     /// 从 SQLite 恢复全部任务（跨会话恢复；内存态为空时加载，已有则不覆盖）。
     pub fn restore_from_sqlite(&mut self) -> Result<()> {
+        self.restore_from_sqlite_at(Utc::now().timestamp_millis())
+    }
+
+    /// 带注入时钟的恢复（启动保留清理用 `now_ms` 判定时间窗）。
+    pub fn restore_from_sqlite_at(&mut self, now_ms: i64) -> Result<()> {
         let db = open_db()?;
         let mut stmt = db.prepare(
             "SELECT task_id, goal, status, started_at_ms, last_heartbeat_ms,
@@ -786,16 +1031,39 @@ impl LongRunningScheduler {
                 },
             );
         }
-        // 跨会话恢复语义：上次未完成（running）的长任务在重启后标记为中断
-        if !self.tasks.is_empty() {
+        // 后续恢复/保留清理会重新打开同一 SQLite 库；先释放语句和连接
+        // （`rows` 已在上面的 for 循环中消耗，无需再 drop）。
+        drop(stmt);
+        drop(db);
+        // 跨会话恢复语义：上次未完成（running）的长任务在重启后标记为中断。
+        if self
+            .tasks
+            .values()
+            .any(|task| task.status == TaskStatus::Running)
+        {
             self.recover_unfinished_on_startup();
+        }
+        // 旧版本积累的超额终态任务 / 超长 checkpoints 在启动时也要收敛；否则仅靠
+        // 后续新写入，历史大行仍会在每次全量 upsert 中被反复读取和序列化。
+        let changes = self.enforce_retention_at(now_ms);
+        if !changes.removed_task_ids.is_empty() {
+            self.delete_sqlite_tasks(&changes.removed_task_ids)?;
+        }
+        if !changes.trimmed_checkpoint_task_ids.is_empty() {
+            self.update_trimmed_checkpoints(&changes.trimmed_checkpoint_task_ids)?;
         }
         Ok(())
     }
 
-    /// 便捷：持久化当前状态（供 RPC/runner 变更后调用）。
-    pub fn persist_quiet(&self) {
-        if let Err(e) = self.persist() {
+    /// 便捷：先执行有界保留，再持久化当前状态（供 RPC/runner 变更后调用）。
+    pub fn persist_quiet(&mut self) {
+        self.persist_quiet_at(Utc::now().timestamp_millis())
+    }
+
+    /// 带注入时钟的 `persist_quiet`（测试用固定 `now_ms`）。
+    pub fn persist_quiet_at(&mut self, now_ms: i64) {
+        let changes = self.enforce_retention_at(now_ms);
+        if let Err(e) = self.persist_inner_at(now_ms, &changes.removed_task_ids) {
             tracing::warn!(err = %e, "长时任务持久化失败（忽略，继续内存态）");
         }
     }
@@ -843,7 +1111,6 @@ pub fn task_view_at(t: &LongRunningTask, now_ms: i64) -> serde_json::Value {
     }
     view
 }
-
 
 // MAGIC-NUMBERS: 以下常量替代原先散落在调用点的裸数字。
 /// 长任务库的锁等待上限（秒）。
@@ -1021,6 +1288,28 @@ mod tests {
         let _ = std::fs::remove_dir_all(&tmp);
     }
 
+    /// 审计 CTL-08：重启后 Running → Interrupted；带检查点的中断任务必须可续跑，
+    /// 否则 `long_running.resume` 对这些任务永远报「非 paused」。
+    #[test]
+    fn resume_accepts_interrupted_task_with_checkpoint() {
+        let _g = lock_tests();
+        let (tmp, _db_path, _db_env) = with_temp_db("long-running-resume-interrupted");
+        let mut s = LongRunningScheduler::new();
+        let id = s.register("x", 30);
+        s.save_checkpoint(&id, Stage::Execute, json!({"cursor": 3}))
+            .unwrap();
+        s.tasks.get_mut(&id).unwrap().status = TaskStatus::Interrupted;
+
+        let checkpoint = s
+            .resume_from_checkpoint(&id)
+            .expect("中断且带检查点的任务必须可续跑");
+        assert_eq!(checkpoint.stage, Stage::Execute);
+        let t = s.get(&id).unwrap();
+        assert_eq!(t.status, TaskStatus::Resumed);
+        assert_eq!(t.retry_count, 1, "续跑必须计入一次重试");
+        let _ = std::fs::remove_dir_all(&tmp);
+    }
+
     #[test]
     fn recover_stuck_pokes_alive_and_pauses_dead() {
         let _g = lock_tests();
@@ -1160,7 +1449,9 @@ mod tests {
             "长任务台账必须用 WAL；DELETE+FULL 的逐行 autocommit 会随行数退化到分钟级"
         );
         let rows: i64 = db
-            .query_row("SELECT COUNT(*) FROM long_running_tasks", [], |row| row.get(0))
+            .query_row("SELECT COUNT(*) FROM long_running_tasks", [], |row| {
+                row.get(0)
+            })
             .unwrap();
         assert_eq!(rows, 120, "单事务批量 upsert 必须写全全部任务");
         drop(db);
@@ -1375,5 +1666,482 @@ mod tests {
         let snapshot = t.silence_snapshot(now);
         assert_eq!(snapshot.level, SilenceLevel::Active);
         assert!(snapshot.blocked_on().is_none());
+    }
+
+    fn seed_task(scheduler: &mut LongRunningScheduler, id: &str, status: TaskStatus, at_ms: i64) {
+        let mut task = LongRunningTask::new(id, id, 30);
+        task.started_at_ms = at_ms;
+        task.last_heartbeat_ms = at_ms;
+        task.status = status;
+        scheduler.tasks.insert(id.to_string(), task);
+    }
+
+    fn sqlite_task_ids() -> std::collections::HashSet<String> {
+        let db = open_db().unwrap();
+        let mut stmt = db
+            .prepare("SELECT task_id FROM long_running_tasks")
+            .unwrap();
+        let ids = stmt
+            .query_map([], |row| row.get::<_, String>(0))
+            .unwrap()
+            .map(|row| row.unwrap())
+            .collect();
+        ids
+    }
+
+    fn sqlite_checkpoint_states(task_id: &str) -> Vec<serde_json::Value> {
+        let db = open_db().unwrap();
+        let raw: String = db
+            .query_row(
+                "SELECT checkpoints_json FROM long_running_tasks WHERE task_id = ?1",
+                [task_id],
+                |row| row.get(0),
+            )
+            .unwrap();
+        let checkpoints = checkpoint_from_json(&raw);
+        checkpoints
+            .into_iter()
+            .map(|checkpoint| checkpoint.state)
+            .collect()
+    }
+
+    #[test]
+    fn terminal_retention_prunes_only_completed_and_failed_and_deletes_sqlite_rows() {
+        let _g = lock_tests();
+        let (tmp, _db_path, _db_env) = with_temp_db("long-running-terminal-retention");
+        let mut s = LongRunningScheduler::new();
+        s.terminal_task_retention = 2;
+
+        for i in 0..4 {
+            let status = if i % 2 == 0 {
+                TaskStatus::Completed
+            } else {
+                TaskStatus::Failed
+            };
+            seed_task(&mut s, &format!("terminal-{i}"), status, 1_000 + i);
+        }
+        let protected = [
+            ("pending", TaskStatus::Pending),
+            ("running", TaskStatus::Running),
+            ("paused", TaskStatus::Paused),
+            ("resumed", TaskStatus::Resumed),
+            ("interrupted", TaskStatus::Interrupted),
+        ];
+        for (id, status) in protected {
+            seed_task(&mut s, id, status, 500);
+        }
+
+        s.persist().unwrap();
+        let db_after_direct_persist = sqlite_task_ids();
+        assert!(!db_after_direct_persist.contains("terminal-0"));
+        assert!(!db_after_direct_persist.contains("terminal-1"));
+        assert_eq!(
+            s.tasks.len(),
+            9,
+            "直接 persist(&self) 不改内存，但必须删除超额 SQLite 行"
+        );
+
+        s.persist_quiet();
+
+        assert_eq!(
+            s.tasks
+                .values()
+                .filter(|task| matches!(task.status, TaskStatus::Completed | TaskStatus::Failed))
+                .count(),
+            2,
+            "终态任务只保留最新 2 条"
+        );
+        for (id, _) in protected {
+            assert!(s.tasks.contains_key(id), "活跃/中断任务不得被清理: {id}");
+        }
+        assert!(!s.tasks.contains_key("terminal-0"));
+        assert!(!s.tasks.contains_key("terminal-1"));
+        assert!(s.tasks.contains_key("terminal-2"));
+        assert!(s.tasks.contains_key("terminal-3"));
+
+        let db_ids = sqlite_task_ids();
+        assert!(!db_ids.contains("terminal-0"));
+        assert!(!db_ids.contains("terminal-1"));
+        assert!(db_ids.contains("terminal-2"));
+        assert!(db_ids.contains("terminal-3"));
+        for (id, _) in protected {
+            assert!(
+                db_ids.contains(id),
+                "SQLite 中的活跃/中断任务不得被删除: {id}"
+            );
+        }
+
+        let _ = std::fs::remove_dir_all(&tmp);
+    }
+
+    #[test]
+    fn startup_retention_deletes_old_rows_and_pruned_tasks_do_not_revive() {
+        let _g = lock_tests();
+        let (tmp, _db_path, _db_env) = with_temp_db("long-running-retention-restart");
+
+        {
+            let mut source = LongRunningScheduler::new();
+            for i in 0..4 {
+                seed_task(
+                    &mut source,
+                    &format!("old-terminal-{i}"),
+                    TaskStatus::Completed,
+                    10_000 + i,
+                );
+            }
+            seed_task(&mut source, "still-running", TaskStatus::Running, 20_000);
+            source.persist().unwrap();
+        }
+
+        {
+            let mut restarted = LongRunningScheduler::new();
+            restarted.terminal_task_retention = 2;
+            restarted.restore_from_sqlite().unwrap();
+            assert!(!restarted.tasks.contains_key("old-terminal-0"));
+            assert!(!restarted.tasks.contains_key("old-terminal-1"));
+            assert!(restarted.tasks.contains_key("old-terminal-2"));
+            assert!(restarted.tasks.contains_key("old-terminal-3"));
+            assert_eq!(
+                restarted.get("still-running").unwrap().status,
+                TaskStatus::Interrupted,
+                "既有重启恢复语义不能被保留策略改变"
+            );
+        }
+
+        // 第二次独立恢复模拟再次重启：已删除的 SQLite 行不得被全量 upsert 复活。
+        let mut again = LongRunningScheduler::new();
+        again.terminal_task_retention = 2;
+        again.restore_from_sqlite().unwrap();
+        assert_eq!(again.tasks.len(), 3, "2 个较新终态 + 1 个 interrupted");
+        assert!(!again.tasks.contains_key("old-terminal-0"));
+        assert!(!again.tasks.contains_key("old-terminal-1"));
+        assert_eq!(sqlite_task_ids().len(), 3);
+
+        let _ = std::fs::remove_dir_all(&tmp);
+    }
+
+    #[test]
+    fn startup_prunes_large_terminal_backlog_in_batches() {
+        let _g = lock_tests();
+        let (tmp, _db_path, _db_env) = with_temp_db("long-running-retention-batches");
+        let total = 1_005usize;
+
+        {
+            let mut source = LongRunningScheduler::new();
+            source.terminal_task_retention = total;
+            for i in 0..total {
+                seed_task(
+                    &mut source,
+                    &format!("backlog-{i:04}"),
+                    TaskStatus::Failed,
+                    1_000 + i as i64,
+                );
+            }
+            source.persist().unwrap();
+            assert_eq!(sqlite_task_ids().len(), total);
+        }
+
+        {
+            let mut restarted = LongRunningScheduler::new();
+            restarted.terminal_task_retention = 100;
+            restarted.restore_from_sqlite().unwrap();
+            assert_eq!(restarted.tasks.len(), 100);
+            assert!(restarted.tasks.contains_key("backlog-0905"));
+            assert!(restarted.tasks.contains_key("backlog-1004"));
+            assert!(!restarted.tasks.contains_key("backlog-0904"));
+        }
+        assert_eq!(sqlite_task_ids().len(), 100);
+
+        let _ = std::fs::remove_dir_all(&tmp);
+    }
+
+    #[test]
+    fn startup_checkpoint_prune_does_not_overwrite_corrupt_raw_payload() {
+        let _g = lock_tests();
+        let (tmp, _db_path, _db_env) = with_temp_db("long-running-corrupt-checkpoint-prune");
+        let trimmed_id = "trimmed-checkpoints";
+        let corrupt_id = "corrupt-checkpoints";
+
+        {
+            let mut source = LongRunningScheduler::new();
+            seed_task(&mut source, trimmed_id, TaskStatus::Paused, 1_000);
+            for seq in 0..20 {
+                source
+                    .tasks
+                    .get_mut(trimmed_id)
+                    .unwrap()
+                    .save_checkpoint(Stage::Execute, json!({"seq": seq}));
+            }
+            seed_task(&mut source, corrupt_id, TaskStatus::Paused, 2_000);
+            source.persist().unwrap();
+        }
+        let corrupt_raw = "{this-is-not-valid-json";
+        {
+            let db = open_db().unwrap();
+            db.execute(
+                "UPDATE long_running_tasks SET checkpoints_json = ?1 WHERE task_id = ?2",
+                rusqlite::params![corrupt_raw, corrupt_id],
+            )
+            .unwrap();
+        }
+
+        let mut restarted = LongRunningScheduler::new();
+        restarted.checkpoint_retention = 5;
+        restarted.restore_from_sqlite().unwrap();
+        assert_eq!(restarted.get(trimmed_id).unwrap().checkpoints.len(), 5);
+        assert!(restarted.get(corrupt_id).unwrap().checkpoints.is_empty());
+
+        let db = open_db().unwrap();
+        let raw_after: String = db
+            .query_row(
+                "SELECT checkpoints_json FROM long_running_tasks WHERE task_id = ?1",
+                [corrupt_id],
+                |row| row.get(0),
+            )
+            .unwrap();
+        assert_eq!(
+            raw_after, corrupt_raw,
+            "未成功解析的原始断点不得被清理逻辑覆盖"
+        );
+
+        let _ = std::fs::remove_dir_all(&tmp);
+    }
+
+    /// 时间窗：超过保留天数的终态行必须从内存与 SQLite 一起清理，未超期的必须留下。
+    ///
+    /// 时钟是**注入**的固定值（不用墙钟做判据）；条数上限放到最大，让时间窗单独说话。
+    #[test]
+    fn expired_terminal_rows_are_purged_and_fresh_rows_survive() {
+        let _g = lock_tests();
+        let (tmp, _db_path, _db_env) = with_temp_db("long-running-retention-window");
+        let now = 1_800_000_000_000i64;
+        let mut s = LongRunningScheduler::new();
+        s.terminal_retention_days = Some(DEFAULT_TERMINAL_RETENTION_DAYS);
+        s.terminal_task_retention = DEFAULT_TERMINAL_TASK_RETENTION;
+
+        seed_task(
+            &mut s,
+            "expired-completed",
+            TaskStatus::Completed,
+            now - 31 * MS_PER_DAY,
+        );
+        seed_task(
+            &mut s,
+            "expired-failed",
+            TaskStatus::Failed,
+            now - 400 * MS_PER_DAY,
+        );
+        seed_task(
+            &mut s,
+            "fresh-completed",
+            TaskStatus::Completed,
+            now - 29 * MS_PER_DAY,
+        );
+        seed_task(&mut s, "fresh-failed", TaskStatus::Failed, now - MS_PER_DAY);
+        // 非终态再老也不参与淘汰（interrupted/paused 同理）。
+        seed_task(
+            &mut s,
+            "old-but-running",
+            TaskStatus::Running,
+            now - 400 * MS_PER_DAY,
+        );
+
+        s.persist_quiet_at(now);
+
+        for id in ["expired-completed", "expired-failed"] {
+            assert!(
+                !s.tasks.contains_key(id),
+                "超过保留天数的终态行必须被清理: {id}"
+            );
+        }
+        for id in ["fresh-completed", "fresh-failed", "old-but-running"] {
+            assert!(
+                s.tasks.contains_key(id),
+                "未超期或非终态的行不得被清理: {id}"
+            );
+        }
+
+        let db_ids = sqlite_task_ids();
+        assert!(
+            !db_ids.contains("expired-completed"),
+            "清理必须落库：超期终态行要从 SQLite 删除"
+        );
+        assert!(
+            !db_ids.contains("expired-failed"),
+            "清理必须落库：超期终态行要从 SQLite 删除"
+        );
+        assert!(db_ids.contains("fresh-completed"));
+        assert!(db_ids.contains("fresh-failed"));
+        assert!(db_ids.contains("old-but-running"));
+
+        let _ = std::fs::remove_dir_all(&tmp);
+    }
+
+    /// 时间窗与条数上限并存：时间窗只清超期行，条数上限仍对未超期行生效。
+    ///
+    /// 第一段证明「超期行被清、未超期行一条不少」（条数上限放到最大，只让时间窗说话）；
+    /// 第二段证明时间窗跑完之后条数上限照旧收敛未超期行（两者互不替代）。
+    #[test]
+    fn time_window_and_count_cap_coexist_without_over_pruning() {
+        let _g = lock_tests();
+        let (tmp, _db_path, _db_env) = with_temp_db("long-running-retention-window-cap");
+        let now = 1_800_000_000_000i64;
+        let mut s = LongRunningScheduler::new();
+        s.terminal_retention_days = Some(DEFAULT_TERMINAL_RETENTION_DAYS);
+        s.terminal_task_retention = DEFAULT_TERMINAL_TASK_RETENTION;
+
+        seed_task(
+            &mut s,
+            "expired",
+            TaskStatus::Completed,
+            now - 400 * MS_PER_DAY,
+        );
+        for i in 0..4 {
+            seed_task(
+                &mut s,
+                &format!("fresh-{i}"),
+                TaskStatus::Completed,
+                now - (5 - i) * MS_PER_DAY,
+            );
+        }
+
+        s.persist_quiet_at(now);
+
+        assert!(!s.tasks.contains_key("expired"), "超期行必须被时间窗清掉");
+        for i in 0..4 {
+            assert!(
+                s.tasks.contains_key(&format!("fresh-{i}")),
+                "未超期且在保留条数内的行不得被时间窗裁掉: fresh-{i}"
+            );
+        }
+        let db_ids = sqlite_task_ids();
+        assert_eq!(db_ids.len(), 4, "超期行必须落库删除，其余 4 行必须留下");
+        assert!(!db_ids.contains("expired"));
+
+        // 条数上限仍然生效：把上限收紧到 2，最旧的未超期行必须被裁掉。
+        s.terminal_task_retention = 2;
+        s.persist_quiet_at(now);
+        assert_eq!(s.tasks.len(), 2, "条数上限必须继续约束未超期行");
+        assert!(s.tasks.contains_key("fresh-2"));
+        assert!(s.tasks.contains_key("fresh-3"));
+        assert!(!s.tasks.contains_key("fresh-0"));
+        assert!(!s.tasks.contains_key("fresh-1"));
+        assert_eq!(sqlite_task_ids().len(), 2);
+
+        let _ = std::fs::remove_dir_all(&tmp);
+    }
+
+    /// 启动恢复：历史库里超期的终态行必须被时间窗收敛并落库删除。
+    #[test]
+    fn startup_restore_purges_expired_terminal_rows_with_injected_clock() {
+        let _g = lock_tests();
+        let (tmp, _db_path, _db_env) = with_temp_db("long-running-retention-window-startup");
+        let now = 1_800_000_000_000i64;
+
+        {
+            // 源调度器关闭时间窗：模拟旧版本写下的历史行（它们从未被时间窗看过）。
+            let mut source = LongRunningScheduler::new();
+            seed_task(
+                &mut source,
+                "expired-completed",
+                TaskStatus::Completed,
+                now - 31 * MS_PER_DAY,
+            );
+            seed_task(
+                &mut source,
+                "fresh-completed",
+                TaskStatus::Completed,
+                now - 29 * MS_PER_DAY,
+            );
+            seed_task(
+                &mut source,
+                "still-running",
+                TaskStatus::Running,
+                now - 400 * MS_PER_DAY,
+            );
+            source.persist_quiet_at(now);
+            assert_eq!(sqlite_task_ids().len(), 3, "源库必须写下 3 行");
+        }
+
+        let mut restarted = LongRunningScheduler::new();
+        restarted.terminal_retention_days = Some(DEFAULT_TERMINAL_RETENTION_DAYS);
+        restarted.restore_from_sqlite_at(now).unwrap();
+
+        assert!(!restarted.tasks.contains_key("expired-completed"));
+        assert!(restarted.tasks.contains_key("fresh-completed"));
+        assert!(restarted.tasks.contains_key("still-running"));
+
+        let db_ids = sqlite_task_ids();
+        assert!(!db_ids.contains("expired-completed"), "启动清理必须落库");
+        assert!(db_ids.contains("fresh-completed"));
+        assert!(db_ids.contains("still-running"));
+        assert_eq!(db_ids.len(), 2);
+
+        let _ = std::fs::remove_dir_all(&tmp);
+    }
+
+    #[test]
+    fn checkpoint_retention_is_bounded_and_always_keeps_latest_recovery_point() {
+        let _g = lock_tests();
+        let (tmp, _db_path, _db_env) = with_temp_db("long-running-checkpoint-retention");
+        let task_id = "checkpoint-heavy";
+
+        let mut s = LongRunningScheduler::new();
+        seed_task(&mut s, task_id, TaskStatus::Paused, 1_000);
+        for seq in 0..(DEFAULT_CHECKPOINT_RETENTION + 25) {
+            s.tasks
+                .get_mut(task_id)
+                .unwrap()
+                .save_checkpoint(Stage::Execute, json!({"seq": seq}));
+        }
+        {
+            let task = s.get(task_id).unwrap();
+            assert_eq!(task.checkpoints.len(), DEFAULT_CHECKPOINT_RETENTION);
+            assert_eq!(
+                task.latest_checkpoint().unwrap().state["seq"],
+                (DEFAULT_CHECKPOINT_RETENTION + 24) as i64
+            );
+            assert_eq!(task.checkpoints.first().unwrap().state["seq"], 25);
+        }
+        s.persist().unwrap();
+        assert_eq!(sqlite_checkpoint_states(task_id).len(), 50);
+
+        // 模拟旧库/更小保留配置：启动恢复时裁剪到 10 条，并把裁剪后的 JSON 写回。
+        let mut restarted = LongRunningScheduler::new();
+        restarted.checkpoint_retention = 10;
+        restarted.restore_from_sqlite().unwrap();
+        let task = restarted.get(task_id).unwrap();
+        assert_eq!(task.checkpoints.len(), 10);
+        assert_eq!(
+            task.latest_checkpoint().unwrap().state["seq"],
+            74,
+            "最新恢复点绝不能丢"
+        );
+        assert_eq!(task.checkpoints.first().unwrap().state["seq"], 65);
+        let stored = sqlite_checkpoint_states(task_id);
+        assert_eq!(
+            stored.len(),
+            10,
+            "恢复时的裁剪必须删除 SQLite 中的旧 checkpoint"
+        );
+        assert_eq!(stored.last().unwrap()["seq"], 74);
+
+        // 保留上限配置为 0 也不能把唯一恢复点清空。
+        let mut zero_limit = LongRunningScheduler::new();
+        zero_limit.checkpoint_retention = 0;
+        zero_limit.restore_from_sqlite().unwrap();
+        zero_limit.enforce_retention();
+        assert_eq!(zero_limit.get(task_id).unwrap().checkpoints.len(), 1);
+        assert_eq!(
+            zero_limit
+                .get(task_id)
+                .unwrap()
+                .latest_checkpoint()
+                .unwrap()
+                .state["seq"],
+            74
+        );
+
+        let _ = std::fs::remove_dir_all(&tmp);
     }
 }

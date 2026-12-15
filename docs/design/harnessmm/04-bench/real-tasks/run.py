@@ -64,6 +64,10 @@ def invoke(calls: list[dict], key: str, tool: str, expected: dict, operation) ->
             "actual": actual,
             "match": match,
             "execution_status": outcome["status"],
+            # A call the task declares as expect_missing is *supposed* to fail.
+            # Carrying the flag lets bad-case and execution-success accounting
+            # stop scoring an expected failure as a defect.
+            "expected_failure": bool((expected or {}).get("expect_missing")),
             "duration_ms": outcome.get("duration_ms", round((time.perf_counter() - started) * 1000, 3)),
             "output_excerpt": str(outcome.get("output", ""))[:1200],
             "exit_code": outcome.get("exit_code"),
@@ -312,7 +316,17 @@ def execute_episode(task: dict, run_id: str, run_dir: Path) -> dict:
     expected_keys = [call["key"] for call in task["expected_calls"]]
     actual_keys = [call["key"] for call in calls]
     missing = [key for key in expected_keys if key not in actual_keys]
-    known_failure = next((call for call in calls if call["execution_status"] in ("failed", "timeout", "interrupted")), None)
+    # A declared expect_missing call is meant to fail; only an unexpected
+    # non-success counts as a known failure. Otherwise "stopped correctly when
+    # context was missing" was scored as a bad case.
+    known_failure = next(
+        (
+            call for call in calls
+            if call["execution_status"] in ("failed", "timeout", "interrupted")
+            and not call.get("expected_failure")
+        ),
+        None,
+    )
     controlled_expected_execution = task["id"] in ("TOOL-FAIL-009", "TOOL-TIMEOUT-010") and judgment["status"] == "passed"
     is_bad = not controlled_expected_execution and (judgment["status"] != "passed" or known_failure is not None or bool(missing))
     if controlled_expected_execution:
@@ -597,6 +611,7 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--run-id", default=datetime.now(timezone.utc).strftime("real-%Y%m%dT%H%M%SZ"))
     parser.add_argument("--task", action="append", dest="task_ids", help="只执行指定任务；可重复。默认执行第一批五条。")
+    parser.add_argument("--write-baseline", action="store_true", help="显式允许覆写 real-tasks/baseline-report.{json,md}；默认不写，避免单任务或弱模型 run 污染既有 v12 基线。")
     args = parser.parse_args(argv)
     task_set = json.loads(TASK_SET_PATH.read_text(encoding="utf-8"))
     tasks_by_id = {task["id"]: task for task in task_set["tasks"]}
@@ -631,6 +646,10 @@ def main(argv: list[str] | None = None) -> int:
     synthetic = any(episode.get("measurement", {}).get("metrics_eligible_for_baseline") is False for episode in episodes)
     if synthetic:
         print("BASELINE_WRITE_SKIPPED_FAKE_PROVIDER", flush=True)
+    elif not args.write_baseline:
+        # live 数据现在会被判为合格基线（见 live_adapter 的 live 统计修复），
+        # 但单任务或弱模型 run 覆写 v12 基线会污染历史口径，必须显式授权。
+        print("BASELINE_WRITE_SKIPPED_NO_EXPLICIT_FLAG", flush=True)
     else:
         write_json(BASELINE_JSON, summary)
         BASELINE_MD.write_text(render_report(summary, task_set["tasks"]), encoding="utf-8", newline="\n")

@@ -1,0 +1,29 @@
+schema_version: 1
+module_path: backend_server/app_multitenant/payments
+title: 多租户支付中心与通道接入
+scope:
+    - server/app/multitenant/alipay_pay.py
+    - server/app/multitenant/wechat_pay.py
+    - server/app/multitenant/postgres_verify.py
+    - server/app/multitenant/payments.py
+source_files: []
+depends_on: []
+related_to: []
+kk_module_id: 81deafc1-ebf4-447c-9492-fc5fff5dc677
+kk_ordinal: 2
+kk_cards:
+    architecture_design:
+        id: cbb61413-7e92-4916-ba75-acfd7bdd928c
+        title: 多租户支付中心与通道接入
+    coding_conventions:
+        id: 503c271a-c912-4b09-9451-2e11d43be3c7
+        title: 多租户支付中心与通道接入
+    overview:
+        id: aeaafa2e-8512-4c2c-a0a0-bd62ec87249e
+        title: 多租户支付中心与通道接入
+    tech_stack:
+        id: 59cdcd74-07d8-4deb-a498-be9cf8b81828
+        title: 多租户支付中心与通道接入
+    unique_setup_and_commands:
+        id: d0ef4daf-32dd-4e66-8f62-7215de03dee9
+        title: 多租户支付中心与通道接入

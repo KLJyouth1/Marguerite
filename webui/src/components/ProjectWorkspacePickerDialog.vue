@@ -910,7 +910,7 @@ useDialogA11y(
   display: flex;
   align-items: center;
   justify-content: flex-end;
-  padding: 5px var(--sp-2);
+  padding: var(--sp-1) var(--sp-2);
   border-bottom: 1px solid color-mix(in srgb, var(--border) 76%, transparent);
   background: color-mix(in srgb, var(--bg-elevated) 60%, var(--bg-surface));
 }

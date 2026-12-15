@@ -127,11 +127,7 @@ pub fn capability_from_state(state: &serde_json::Value) -> Result<Capability, Ad
 #[async_trait]
 pub trait HttpClient: Send + Sync + 'static {
     /// GET 并把响应体解析为 JSON（带 HA 长期令牌 Bearer 认证）。
-    async fn get_json(
-        &self,
-        url: &str,
-        token: &str,
-    ) -> Result<serde_json::Value, AdapterError>;
+    async fn get_json(&self, url: &str, token: &str) -> Result<serde_json::Value, AdapterError>;
     /// POST JSON body 并把响应体解析为 JSON。
     async fn post_json(
         &self,
@@ -156,11 +152,7 @@ impl ReqwestClient {
 
 #[async_trait]
 impl HttpClient for ReqwestClient {
-    async fn get_json(
-        &self,
-        url: &str,
-        token: &str,
-    ) -> Result<serde_json::Value, AdapterError> {
+    async fn get_json(&self, url: &str, token: &str) -> Result<serde_json::Value, AdapterError> {
         let resp = Self::client()?
             .get(url)
             .bearer_auth(token)
@@ -259,11 +251,7 @@ impl HomeAssistantAdapter<ReqwestClient> {
 
 impl<H: HttpClient> HomeAssistantAdapter<H> {
     /// 注入自定义（测试用）HTTP 客户端。
-    pub fn with_client(
-        base_url: impl Into<String>,
-        token: impl Into<String>,
-        client: H,
-    ) -> Self {
+    pub fn with_client(base_url: impl Into<String>, token: impl Into<String>, client: H) -> Self {
         Self {
             base_url: base_url.into(),
             token: token.into(),
@@ -320,11 +308,7 @@ impl StubClient {
 #[cfg(test)]
 #[async_trait]
 impl HttpClient for StubClient {
-    async fn get_json(
-        &self,
-        _url: &str,
-        _token: &str,
-    ) -> Result<serde_json::Value, AdapterError> {
+    async fn get_json(&self, _url: &str, _token: &str) -> Result<serde_json::Value, AdapterError> {
         Ok(self.states.clone())
     }
 
@@ -432,11 +416,11 @@ mod tests {
 
         assert_eq!(by_id["light.living_room"].hazard, HazardLevel::SafeAuto);
         assert!(by_id["light.living_room"].write);
-        assert_eq!(by_id["lock.front_door"].hazard, HazardLevel::PhysicalActuation);
         assert_eq!(
-            by_id["sensor.outside_temp"].hazard,
-            HazardLevel::ReadOnly
+            by_id["lock.front_door"].hazard,
+            HazardLevel::PhysicalActuation
         );
+        assert_eq!(by_id["sensor.outside_temp"].hazard, HazardLevel::ReadOnly);
         assert!(!by_id["sensor.outside_temp"].write);
         assert_eq!(
             by_id["climate.bedroom"].hazard,
@@ -448,11 +432,16 @@ mod tests {
     #[tokio::test]
     async fn ha_adapter_call_service_posts_to_domain_service_url() {
         let stub = StubClient::new(serde_json::json!([]));
-        let adapter =
-            HomeAssistantAdapter::with_client("http://ha.local:8123", "tok", stub);
-        let _ = adapter.call_service("lock.front_door", "unlock").await.unwrap();
+        let adapter = HomeAssistantAdapter::with_client("http://ha.local:8123", "tok", stub);
+        let _ = adapter
+            .call_service("lock.front_door", "unlock")
+            .await
+            .unwrap();
         let posted = adapter.client.last_post_url.lock().unwrap().clone();
-        assert_eq!(posted.as_deref(), Some("http://ha.local:8123/api/services/lock/unlock"));
+        assert_eq!(
+            posted.as_deref(),
+            Some("http://ha.local:8123/api/services/lock/unlock")
+        );
     }
 
     #[test]
@@ -462,19 +451,31 @@ mod tests {
         assert!(validate_base_url("http://192.168.1.10:8123", false).is_ok());
         assert!(validate_base_url("http://10.0.0.5:8123", false).is_ok());
         assert!(validate_base_url("http://172.20.4.4:8123", false).is_ok());
-        assert!(matches!(validate_base_url("https://ha.example.com:8123", false), Err(AdapterError::TransportForbidden)));
-        assert!(matches!(validate_base_url("http://8.8.8.8:8123", false), Err(AdapterError::TransportForbidden)));
+        assert!(matches!(
+            validate_base_url("https://ha.example.com:8123", false),
+            Err(AdapterError::TransportForbidden)
+        ));
+        assert!(matches!(
+            validate_base_url("http://8.8.8.8:8123", false),
+            Err(AdapterError::TransportForbidden)
+        ));
     }
 
     #[test]
     fn validate_base_url_airgap_blocks_lan() {
         assert!(validate_base_url("http://127.0.0.1:8123", true).is_ok());
-        assert!(matches!(validate_base_url("http://192.168.1.10:8123", true), Err(AdapterError::TransportForbidden)));
+        assert!(matches!(
+            validate_base_url("http://192.168.1.10:8123", true),
+            Err(AdapterError::TransportForbidden)
+        ));
     }
 
     #[test]
     fn try_new_rejects_cloud_base_url() {
-        assert!(matches!(HomeAssistantAdapter::try_new("https://ha.example.com:8123", "tok", false), Err(AdapterError::TransportForbidden)));
+        assert!(matches!(
+            HomeAssistantAdapter::try_new("https://ha.example.com:8123", "tok", false),
+            Err(AdapterError::TransportForbidden)
+        ));
         assert!(HomeAssistantAdapter::try_new("http://192.168.1.10:8123", "tok", false).is_ok());
     }
 

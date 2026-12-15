@@ -158,7 +158,7 @@ async function taskOp(method: TaskOp) {
 
 <template>
   <section class="task-view" role="region" :aria-label="viewLabel">
-    <TaskHeader :status="task.status" @refresh="onRefresh" />
+    <TaskHeader :status="task.status" :can-claim-complete="task.canClaimComplete" @refresh="onRefresh" />
     <ModeImpactCard
       :mode-kind="modeKind"
       :mode-route="task.modeRoute"
@@ -217,11 +217,11 @@ async function taskOp(method: TaskOp) {
 .task-ops { display: grid; gap: var(--sp-2); padding: var(--sp-3); border: 1px solid var(--border); border-radius: var(--radius-md); background: var(--bg-surface); }
 .task-ops__title { margin: 0; font-size: var(--fs-sm); color: var(--text-muted); }
 .task-ops__row { display: flex; flex-wrap: wrap; gap: var(--sp-2); align-items: center; }
-.task-ops__input { flex: 1 1 200px; min-height: 36px; padding: 0 var(--sp-2); border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--bg-elevated); color: var(--text); }
+.task-ops__input { flex: 1 1 200px; min-height: 36px; padding: 0 var(--sp-2); border: 1px solid var(--border-strong); border-radius: var(--radius-sm); background: var(--bg-elevated); color: var(--text); }
 .task-ops__row button { min-height: 36px; padding: 0 var(--sp-2); border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--bg-elevated); color: var(--text-muted); cursor: pointer; font-family: var(--font-mono); font-size: var(--fs-xs); }
 .task-ops__row button:hover:not(:disabled) { background: var(--bg-hover); color: var(--text); }
 .task-ops__row button:disabled { opacity: var(--state-disabled-opacity); cursor: not-allowed; }
 .task-ops__result { margin: 0; color: var(--text-muted); font-size: var(--fs-xs); white-space: pre-wrap; word-break: break-word; }
 @media (max-width: 640px) { .task-view { padding: var(--sp-3); } }
-@media (prefers-reduced-motion: reduce) { .task-view * { transition: none !important; animation: none !important; } }
+@media (prefers-reduced-motion: reduce) { .task-view.task-view * { transition: none; animation: none; } }
 </style>

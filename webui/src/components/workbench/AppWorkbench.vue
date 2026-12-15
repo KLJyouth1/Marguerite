@@ -801,7 +801,7 @@ onBeforeUnmount(() => {
   width: min(150px, 24vw);
   min-width: 84px;
   height: 30px;
-  padding: 0 24px 0 var(--sp-2);
+  padding: 0 var(--sp-5) 0 var(--sp-2);
   border: 1px solid transparent;
   border-radius: var(--radius-md);
   background-color: transparent;

@@ -33,50 +33,16 @@
             </button>
           </div>
         </div>
-        <div
-          class="chat-context-status-row"
-          :class="{ 'chat-context-status-row--quiet': !contextStatusAlert }"
-        >
-          <ChatContextMeter
-            :status="contextStatus ?? null"
-            :capability="capability ?? null"
-            :busy="contextWindowBusy"
-            @activate-window="emit('activateContextWindow', $event)"
-          />
-          <!-- 缓存指标复用上下文条：不新增页面/入口，明细收进角标弹层，默认收起。 -->
-          <div class="chat-settings-anchor chat-context-cache-anchor">
-            <button
-              type="button"
-              class="chat-context-cache-toggle"
-              :aria-expanded="cacheOpen"
-              @click="toggleCacheMetrics"
-            >{{ t('chat.cacheStrip.toggle') }}</button>
-            <div
-              v-if="cacheOpen"
-              class="chat-context-cache-detail"
-              role="dialog"
-              :aria-label="t('chat.cacheStrip.toggle')"
-            >
-              <CacheStrip
-                :coverage-pct="cacheMetrics.coveragePct"
-                :request-hit-rate-pct="cacheMetrics.requestHitRatePct"
-                :client-hit-rate-pct="cacheMetrics.clientHitRatePct"
-                :client-hit-rate-no-sample="cacheMetrics.clientHitRateNoSample"
-                :client-lookups="cacheMetrics.clientLookups"
-                :client-hits="cacheMetrics.clientHits"
-                :legacy="cacheMetrics.legacy"
-                :ledger="contextStatus?.budget_ledger ?? null"
-              />
-            </div>
-          </div>
-        </div>
         <ComposerReferenceChips
-          :references="contextRefs"
+          :references="ordinaryContextRefs"
           :attachments="attachments"
           @remove-reference="removeRef"
           @remove-attachment="emit('removeAttachment', $event)"
           @retry-attachment="emit('retryAttachment', $event)"
         />
+        <p v-if="sessionRefBudgetText" class="session-ref-budget" data-testid="session-ref-budget">
+          {{ sessionRefBudgetText }}
+        </p>
         <!-- 新会话落地页还没有本轮估算，这一行只会显示「… · 等待本轮估算」的开发期占位，
              对用户没有信息量；有会话且有真实状态（`auto_1m`）之后再显示。 -->
         <ChatContextAutoStatus
@@ -97,11 +63,15 @@
           :run-mode-label="runModeChipLabel"
           :run-mode-locked="runModeLocked"
           :run-mode-lock-message="runModeLockMessage"
+          :permission="permissionTiers.length
+            ? { current: permissionTierValue, options: permissionTiers, disabled: runModeLocked || permissionTiersBusy }
+            : null"
           @choose-project="emit('chooseProject')"
           @close-project="emit('closeProject')"
           @add-project-root="projectRootsOpen = true"
           @remove-project-root="emit('removeProjectRoot', $event)"
           @toggle-run-mode="toggleRunModeChip"
+          @set-permission="applyPermissionTier"
         >
           <template #model>
             <slot name="context-model" />
@@ -141,7 +111,57 @@
             >{{ t('chat.composerAffordance.plugins') }}</button>
           </div>
         </div>
-        <div class="chat-input-wrap">
+        <!-- 输入卡：页面唯一视觉主角。三段式——顶部安静 meta 行（上下文压力 + 缓存）、
+             中部文本域、底部工具行。辅助选择（工作区 / 权限 / 工作位置）收在卡外的
+             上下文细条，不进卡；卡内不再叠第二层边框。 -->
+        <div class="chat-input-card">
+          <div
+            class="chat-context-status-row"
+            :class="{
+              'chat-context-status-row--quiet': !contextStatusAlert,
+              'chat-context-status-row--has-session-refs': hasSessionRefCards,
+            }"
+          >
+            <SessionRefComposer
+              ref="sessionRefComposerEl"
+              :session-key="sessionKey || ''"
+              :workspace-id="projectWorkspace?.id || null"
+              @notice="onSessionRefNotice"
+            />
+            <ChatContextMeter
+              :status="contextStatus ?? null"
+              :capability="capability ?? null"
+              :busy="contextWindowBusy"
+              @activate-window="emit('activateContextWindow', $event)"
+            />
+            <!-- 缓存指标复用上下文条：不新增页面/入口，明细收进角标弹层，默认收起。 -->
+            <div class="chat-settings-anchor chat-context-cache-anchor">
+              <button
+                type="button"
+                class="chat-context-cache-toggle"
+                :aria-expanded="cacheOpen"
+                @click="toggleCacheMetrics"
+              >{{ t('chat.cacheStrip.toggle') }}</button>
+              <div
+                v-if="cacheOpen"
+                class="chat-context-cache-detail"
+                role="dialog"
+                :aria-label="t('chat.cacheStrip.toggle')"
+              >
+                <CacheStrip
+                  :coverage-pct="cacheMetrics.coveragePct"
+                  :request-hit-rate-pct="cacheMetrics.requestHitRatePct"
+                  :client-hit-rate-pct="cacheMetrics.clientHitRatePct"
+                  :client-hit-rate-no-sample="cacheMetrics.clientHitRateNoSample"
+                  :client-lookups="cacheMetrics.clientLookups"
+                  :client-hits="cacheMetrics.clientHits"
+                  :legacy="cacheMetrics.legacy"
+                  :ledger="contextStatus?.budget_ledger ?? null"
+                />
+              </div>
+            </div>
+          </div>
+          <div class="chat-input-wrap">
           <textarea
             ref="textareaEl"
             v-model="inputText"
@@ -202,6 +222,18 @@
               @click="openReferencePicker('all')"
             >
               <span class="chat-mobile-quick__at" aria-hidden="true">@</span>
+            </button>
+            <!-- / 命令：桌面工具行的常驻入口（原只在「+」菜单与空输入教学 chip 里）。 -->
+            <button
+              type="button"
+              class="btn btn--icon btn--ghost chat-composer-inline-action chat-composer-slash-btn"
+              data-testid="composer-slash-commands"
+              v-tip="t('chat.composerAffordance.commands')"
+              :aria-label="t('chat.composerAffordance.commands')"
+              @mousedown.prevent
+              @click="emit('openCommands')"
+            >
+              <span class="chat-mobile-quick__at" aria-hidden="true">/</span>
             </button>
             <!-- 能力托盘：把编排 / 团队 / 蜂群 / 模式 / 能力 / 缓存 / 上下文明细收进浮层，
                  常驻只留附件、@、模型、发送。⌘ 为唯一开关。 -->
@@ -569,7 +601,32 @@
                     </small>
                   </span>
                 </button>
+                <!-- task #20：生成任务简报 —— 把当前输入原样交给 brief.distill。
+                     复用本菜单既有条目样式（keepalive 同型），不新增弹层。 -->
+                <button
+                  v-if="briefActionAvailable"
+                  type="button"
+                  role="menuitem"
+                  data-testid="chat-composer-action-brief"
+                  v-tip="briefActionEnabled
+                    ? t('chat.brief.trigger')
+                    : t('chat.brief.triggerDisabledHint')"
+                  :aria-label="t('chat.brief.trigger')"
+                  :disabled="!briefActionEnabled || briefActionPending"
+                  @click="triggerBriefDistill"
+                >
+                  <Icon name="listChecks" :size="16" />
+                  <span class="chat-more-actions-menu__copy">
+                    <span>{{ briefActionPending
+                      ? t('chat.brief.working.distill')
+                      : t('chat.brief.trigger') }}</span>
+                    <small v-if="!briefActionEnabled && !briefActionPending">
+                      {{ t('chat.brief.triggerDisabledHint') }}
+                    </small>
+                  </span>
+                </button>
               </div>
+            </div>
             </div>
             <div class="chat-effort-slot">
               <ChatEffortSlider
@@ -585,7 +642,6 @@
                 @update:auto-upgrade="emit('setEffortAutoUpgrade', $event)"
                 @reset-auto="emit('resetEffort')"
               />
-            </div>
             </div>
           </div>
           <div class="chat-input-actions chat-input-actions--right">
@@ -630,11 +686,11 @@
                 v-else
                 key="send"
                 class="btn btn--icon btn--primary chat-send-btn"
-                :class="{ 'is-ready': hasSendContent && !sendBlockedMessage && !inputDisabled }"
-                v-tip="sendBlockedMessage || sendButtonTitle"
+                :class="{ 'is-ready': hasSendContent && !effectiveSendBlockedMessage && !inputDisabled }"
+                v-tip="effectiveSendBlockedMessage || sendButtonTitle"
                 :aria-label="replanActive ? t('chat.plan.reviseSend') : t('chat.send')"
-                :aria-describedby="sendBlockedMessage ? 'chat-composer-send-status' : undefined"
-                :disabled="Boolean(sendBlockedMessage) || inputDisabled || !hasSendContent"
+                :aria-describedby="effectiveSendBlockedMessage ? 'chat-composer-send-status' : undefined"
+                :disabled="Boolean(effectiveSendBlockedMessage) || inputDisabled || !hasSendContent"
                 @click="submitFromButton"
               >
                 <Icon name="arrowUp" :size="17" />
@@ -646,6 +702,7 @@
             {{ t('chat.composer.keyHint') }}
           </p>
           </div>
+        </div>
         </div>
       </div>
       <!-- 推理档是否真的落到了 provider：只承接用户能据以行动的回显。
@@ -661,7 +718,7 @@
           @click="openModelPicker()"
         >{{ t('chat.effort.wireUnsupportedAction') }}</button>
       </p>
-      <div v-if="sendBlockedMessage" class="chat-collapse-region">
+      <div v-if="effectiveSendBlockedMessage" class="chat-collapse-region">
         <p
           id="chat-composer-send-status"
           class="chat-composer-send-status"
@@ -669,7 +726,7 @@
           aria-live="polite"
           aria-atomic="true"
           :title="sendBlockedDetail || undefined"
-        >{{ sendBlockedMessage }}</p>
+        >{{ effectiveSendBlockedMessage }}</p>
       </div>
       <div class="chat-collapse-region chat-collapse-region--disclaimer">
         <p class="chat-ai-disclaimer" role="note">{{ t('chat.aiDisclaimer') }}</p>
@@ -717,6 +774,8 @@ import type { ReferenceCategory } from '@/composables/chat/referenceCatalog'
 import {
   addContextRef,
   removeContextRef,
+  sessionRefBudgetReceipts,
+  sessionRefSendBlockedReason,
   useContextRefs,
   type ContextRefItem,
 } from '@/composables/chat/contextRefs'
@@ -726,6 +785,7 @@ import ChatContextAutoStatus from '@/components/chat/ChatContextAutoStatus.vue'
 import CacheStrip from '@/components/chat/CacheStrip.vue'
 import { useCacheMetrics } from '@/composables/chat/useCacheMetrics'
 import ComposerReferenceChips from '@/components/chat/ComposerReferenceChips.vue'
+import SessionRefComposer from '@/components/chat/SessionRefComposer.vue'
 import type { ContextStatus } from '@/composables/chat/useChatUsageWidget'
 import ProjectWorkspacePickerDialog from '@/components/ProjectWorkspacePickerDialog.vue'
 import MaterialSourcePicker from '@/components/multimodal/MaterialSourcePicker.vue'
@@ -742,6 +802,11 @@ import type { ModelCapabilityContract } from '@/types/modelCapability'
 import type { ModelRoutingMode } from '@/types/modelRouting'
 import { normalizeSandboxRunMode, type SandboxRunMode, type SandboxSetupState } from '@/types/sandbox'
 import type { CollaborationMode } from '@/types/plans'
+import {
+  changesForTier,
+  permissionTier,
+  type PermissionTier,
+} from '@/composables/chat/permissionTier'
 import type { PromptCacheKeepaliveStatus } from '@/types/promptCacheKeepalive'
 import type { WorkspaceGitSummary } from '@/composables/sessions/useWorkspaceStatus'
 import { useActiveMode } from '@/composables/useActiveMode'
@@ -751,6 +816,7 @@ interface ChatComposerExpose {
   composerElement: () => HTMLElement | null
   canCollapse: () => boolean
   focusTextarea: () => void
+  restoreSelection: () => void
   isTextareaFocused: () => boolean
   resizeTextarea: () => void
   openModelPicker: () => void
@@ -830,6 +896,13 @@ const props = withDefaults(defineProps<{
   promptCacheKeepaliveAvailable?: boolean
   promptCacheKeepaliveSessionReady?: boolean
   promptCacheKeepaliveStatus?: PromptCacheKeepaliveStatus | null
+  /**
+   * task #20：「生成任务简报」菜单项。available 只控显隐（会话键就绪），
+   * enabled 要求输入框已有文字；pending 期间条目禁用并显示蒸馏进行中文案。
+   */
+  briefActionAvailable?: boolean
+  briefActionEnabled?: boolean
+  briefActionPending?: boolean
   /** Collapsed to a single-line input (floating-composer retract). */
   collapsed?: boolean
   /** Floating-composer toggle: false docks the panel (solid surface, no
@@ -906,6 +979,8 @@ const emit = defineEmits<{
   exploreReferences: [category: ReferenceCategory]
   openPromptCacheKeepalive: []
   refreshPromptCacheKeepalive: []
+  /** task #20：请求把当前输入提交给 brief.distill。 */
+  distillBrief: []
 /** Request the parent to restore the full (expanded) composer. */
   expand: []
   /** P2·E：编排状态补丁（面板单选/开关 → 父级合并）。form 推导在本组件 handler 完成。 */
@@ -944,6 +1019,7 @@ watch(
 
 const inputText = defineModel<string>({ required: true })
 const selectionStart = defineModel<number>('selectionStart', { default: 0 })
+const selectionEnd = defineModel<number>('selectionEnd', { default: 0 })
 const composerEl = ref<HTMLElement | null>(null)
 const textareaEl = ref<HTMLTextAreaElement | null>(null)
 // 输入框自身焦点：键位提示只跟它走（不跟 popover / 按钮的 focus-within 混同）。
@@ -1045,6 +1121,7 @@ function onCompositionEnd() {
 }
 function syncSelection() {
   selectionStart.value = textareaEl.value?.selectionStart ?? inputText.value.length
+  selectionEnd.value = textareaEl.value?.selectionEnd ?? selectionStart.value
 }
 
 function openReferencePicker(category: ReferenceCategory) {
@@ -1104,9 +1181,47 @@ function exploreReferences(category: ReferenceCategory) {
 }
 
 const contextRefs = useContextRefs()
+const ordinaryContextRefs = computed(() => contextRefs.value.filter(ref => ref.kind !== 'session_ref'))
+const hasSessionRefCards = computed(() => contextRefs.value.some(ref =>
+  ref.kind === 'session_ref' && ref.sessionRef?.sessionKey === props.sessionKey,
+))
+const sessionRefComposerEl = ref<InstanceType<typeof SessionRefComposer> | null>(null)
+const sessionRefBudgetText = computed(() => {
+  if (!props.sessionKey) return ''
+  const receipts = sessionRefBudgetReceipts(props.sessionKey)
+  if (!receipts.length) return ''
+  const omitted = receipts.reduce((sum, item) => sum + item.omittedRanges.length, 0)
+  return [
+    t('chat.sessionRefs.sendBudget', {
+      cards: receipts.length,
+      chars: receipts.reduce((sum, item) => sum + item.chars, 0),
+    }),
+    omitted ? t('chat.sessionRefs.omittedCount', { count: omitted }) : '',
+  ].filter(Boolean).join(' · ')
+})
 function removeRef(kind: string, id: string) {
   removeContextRef(kind, id)
 }
+function onSessionRefNotice(message: string, tone: 'info' | 'danger') {
+  // 卡片自身保留错误；这里复用现有发送状态区，不新增全局通知中心。
+  if (tone === 'danger') sessionRefNotice.value = message
+}
+const sessionRefNotice = ref('')
+watch(contextRefs, () => { sessionRefNotice.value = '' }, { deep: true })
+const sessionRefBlockedMessage = computed(() => {
+  if (!props.sessionKey) return ''
+  return sessionRefComposerEl.value?.blockedSendMessage(
+    props.sessionKey,
+    props.projectWorkspace?.id || null,
+  ) || ''
+})
+const effectiveSendBlockedMessage = computed(() =>
+  props.sendBlockedMessage
+  || sessionRefBlockedMessage.value
+  || (props.sessionKey ? sessionRefSendBlockedReason(props.sessionKey) : '')
+  || sessionRefNotice.value,
+)
+watch(sessionRefBlockedMessage, (value) => { if (value) sessionRefNotice.value = '' })
 /** 教学 chip 只服务「空会话」首次输入：进入既有对话后不再占用输入区。 */
 const showAffordanceChips = computed(() =>
   props.isNewLanding
@@ -1153,6 +1268,34 @@ function toggleRunModeChip() {
   const next: SandboxRunMode = current === 'safe' ? 'full' : 'safe'
   if (!props.allowedRunModes.includes(next)) return
   emit('setRunMode', next)
+}
+
+/* 权限三段（只读 / 沙箱内可写 / 完全访问）：由 permissionTier(runMode, 协作模式)
+   推导当前档，切换只回落到既有的 setRunMode / setCollaborationMode emit ——
+   不新增状态，也不新增写入路径（与 RunModePanel 同一真源）。 */
+const permissionTierValue = computed(() =>
+  permissionTier(normalizeSandboxRunMode(props.runMode), props.collaborationMode || 'default'),
+)
+const permissionTiers = computed(() => {
+  if (!props.allowedRunModes?.length) return [] as PermissionTier[]
+  const tiers: PermissionTier[] = ['readonly', 'workspace', 'full']
+  return tiers.filter(tier => (
+    tier === 'readonly'
+      ? props.planModeAvailable === true
+      : props.allowedRunModes.includes(tier === 'workspace' ? 'safe' : 'full')
+  ))
+})
+const permissionTiersBusy = computed(() => props.planModeBusy === true || props.planModeDisabled === true)
+
+function applyPermissionTier(tier: PermissionTier) {
+  if (props.runModeLocked || permissionTierValue.value === tier) return
+  const changes = changesForTier(
+    normalizeSandboxRunMode(props.runMode),
+    props.collaborationMode || 'default',
+    tier,
+  )
+  if (changes.collaborationMode) emit('setCollaborationMode', changes.collaborationMode)
+  if (changes.runMode) emit('setRunMode', changes.runMode)
 }
 const promptCacheKeepaliveStatusText = computed(() => {
   const status = props.promptCacheKeepaliveStatus
@@ -1276,6 +1419,7 @@ function closeAllPopovers() {
 /// 用户以为「卡片没显示全」，实际是被浮层遮住了。
 function submitFromButton() {
   closeAllPopovers()
+  // 真正的 render 预检在 useChatSend 统一发送路径中执行，回车/自动发送也会经过。
   emit('send')
 }
 
@@ -1481,6 +1625,14 @@ function openPromptCacheKeepalive() {
   emit('openPromptCacheKeepalive')
 }
 
+// task #20：把当前输入交给 brief.distill（重入守卫在 createBriefController 里，
+// 这里只做入口级门禁：无文字/在飞时直接不响应）。
+function triggerBriefDistill() {
+  if (!props.briefActionEnabled || props.briefActionPending) return
+  moreActionsOpen.value = false
+  emit('distillBrief')
+}
+
 function composerElement(): HTMLElement | null {
   return composerEl.value
 }
@@ -1499,6 +1651,19 @@ function documentCanReceiveFocus(): boolean {
   return document.visibilityState === 'visible' && document.hasFocus()
 }
 
+function applySelectionRange() {
+  const textarea = textareaEl.value
+  if (!textarea) return
+  const textLength = inputText.value.length
+  const start = Math.min(Math.max(0, selectionStart.value), textLength)
+  const end = Math.min(Math.max(start, selectionEnd.value), textLength)
+  textarea.setSelectionRange(start, end)
+}
+
+function restoreSelection() {
+  void nextTick(applySelectionRange)
+}
+
 function focusTextarea() {
   // Programmatic focus must never reactivate a background/minimized browser
   // window. Recheck inside nextTick because the page can lose focus between
@@ -1506,10 +1671,8 @@ function focusTextarea() {
   if (!documentCanReceiveFocus()) return
   nextTick(() => {
     if (!documentCanReceiveFocus()) return
-    const textarea = textareaEl.value
-    textarea?.focus()
-    const caret = Math.min(Math.max(0, selectionStart.value), inputText.value.length)
-    textarea?.setSelectionRange(caret, caret)
+    textareaEl.value?.focus()
+    applySelectionRange()
   })
 }
 
@@ -1539,6 +1702,7 @@ defineExpose<ChatComposerExpose>({
   composerElement,
   canCollapse,
   focusTextarea,
+  restoreSelection,
   isTextareaFocused,
   resizeTextarea,
   openModelPicker,
@@ -1546,8 +1710,8 @@ defineExpose<ChatComposerExpose>({
 </script>
 
 <style scoped>
-.hidden {
-  display: none !important;
+.chat-composer .hidden {
+  display: none;
 }
 
 .chat-composer {
@@ -1583,7 +1747,7 @@ defineExpose<ChatComposerExpose>({
   max-width: min(220px, 42vw);
   display: inline-flex;
   align-items: center;
-  gap: 5px;
+  gap: var(--sp-1);
   min-height: 30px;
   padding: 3px 6px;
   border: 0;
@@ -1640,7 +1804,7 @@ defineExpose<ChatComposerExpose>({
   min-height: 30px;
   display: inline-flex;
   align-items: center;
-  gap: 4px;
+  gap: var(--sp-1);
   padding: 3px 7px 3px 9px;
   border: 1px solid color-mix(in srgb, var(--accent) 28%, transparent);
   border-radius: var(--radius-full);
@@ -1675,7 +1839,7 @@ defineExpose<ChatComposerExpose>({
   max-width: 100%;
   display: inline-flex;
   align-items: center;
-  gap: 5px;
+  gap: var(--sp-1);
   min-height: 30px;
   padding: 3px 7px;
   border: 0;
@@ -1852,7 +2016,19 @@ defineExpose<ChatComposerExpose>({
   color: var(--text);
 }
 
+/* 面板本体退居**容器**：辅助行（引用 chip / 上下文条 / 教学 chip）排在其内、
+   卡之外；边框/底色/阴影全部集中在下面这张 `.chat-input-card`，页面因此
+   只有一块主角面板，而不是套了两层的灰框。 */
 .chat-input-panel {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-1);
+  position: relative;
+}
+
+/* 输入卡：ChatGPT/Codex 式「一张卡」——顶部安静 meta 行、中部文本域、
+   底部工具行；圆角/描边/投影由 --composer-* token 供主题覆写。 */
+.chat-input-card {
   display: flex;
   flex-direction: column;
   min-height: var(--composer-min-height);
@@ -1863,7 +2039,7 @@ defineExpose<ChatComposerExpose>({
   position: relative;
 }
 
-.chat-input-panel:focus-within {
+.chat-input-card:focus-within {
   background: var(--composer-bg-focus);
   border-color: var(--composer-border-focus);
   box-shadow: var(--composer-shadow-focus);
@@ -1872,17 +2048,17 @@ defineExpose<ChatComposerExpose>({
 .chat-context-status-row {
   display: flex;
   align-items: center;
-  justify-content: space-between;
+  justify-content: flex-end;
   flex-wrap: wrap;
   gap: var(--sp-2);
-  min-height: 30px;
-  padding: var(--sp-2) var(--sp-3) 0;
+  min-height: 22px;
+  padding: var(--sp-1) var(--sp-3) 0;
+  color: var(--text-dim);
+  font-size: var(--fs-xs);
 }
 /* 无告警时把上下文条压成单行并降低视觉权重；告警态沿用完整展示。 */
 .chat-context-status-row--quiet {
   flex-wrap: nowrap;
-  min-height: 22px;
-  padding-top: var(--sp-1);
   opacity: 0.72;
 }
 .chat-context-status-row--quiet:hover,
@@ -1894,6 +2070,30 @@ defineExpose<ChatComposerExpose>({
 }
 .chat-context-status-row .ctx-meter {
   flex: 0 0 auto;
+}
+
+/* 无引用卡片时，“引用会话”只是 meta 行里的一枚 24px 胶囊，不另占一行。
+   旧实现带 8px 上内边距、28px 高度和 4px 下外边距，再叠加 panel gap，
+   会在展开/收起态都多占 44px。已有卡片时切到下面的整行布局，自然增高。 */
+.chat-context-status-row > :deep(.session-refs) {
+  flex: 0 1 auto;
+  min-width: 0;
+  padding: 0;
+}
+.chat-context-status-row :deep(.session-refs__empty-add) {
+  min-height: 24px;
+  margin-bottom: 0;
+  padding: 2px 8px;
+}
+.chat-context-status-row--has-session-refs {
+  flex-wrap: wrap;
+}
+.chat-context-status-row--has-session-refs > :deep(.session-refs) {
+  flex: 1 1 100%;
+  margin-bottom: var(--sp-1);
+}
+.chat-context-status-row--has-session-refs :deep(.session-refs__cards) {
+  flex-wrap: wrap;
 }
 
 /* 缓存指标收起为角标，明细在浮层里展开：默认不占输入区高度。 */
@@ -1936,26 +2136,26 @@ defineExpose<ChatComposerExpose>({
 }
 
 /* Glass is opt-in. ChatComposer is also reused outside ChatView, where an
-   opaque panel remains the compatibility-safe default. */
-.chat-composer--floating .chat-input-panel {
+   opaque card remains the compatibility-safe default. */
+.chat-composer--floating .chat-input-card {
   background: var(--composer-bg-floating);
   -webkit-backdrop-filter: blur(var(--composer-blur)) saturate(var(--composer-saturate));
   backdrop-filter: blur(var(--composer-blur)) saturate(var(--composer-saturate));
   box-shadow: var(--composer-shadow-floating);
 }
 
-.chat-composer--floating .chat-input-panel:focus-within {
+.chat-composer--floating .chat-input-card:focus-within {
   background: var(--composer-bg-floating-focus);
 }
 
 @supports not ((-webkit-backdrop-filter: blur(1px)) or (backdrop-filter: blur(1px))) {
-  .chat-composer--floating .chat-input-panel {
+  .chat-composer--floating .chat-input-card {
     background: var(--composer-bg-docked);
   }
 }
 
 @media (prefers-reduced-transparency: reduce) {
-  .chat-composer--floating .chat-input-panel {
+  .chat-composer--floating .chat-input-card {
     background: var(--composer-bg-docked);
     -webkit-backdrop-filter: none;
     backdrop-filter: none;
@@ -2011,11 +2211,13 @@ defineExpose<ChatComposerExpose>({
   box-shadow: var(--focus-ring);
 }
 
-.chat-composer--new-landing .chat-input-panel {
-  min-height: 168px;
-  border-color: var(--border);
-  border-radius: var(--radius-modal);
-  box-shadow: var(--shadow-lg);
+/* 落地页 composer 是「一张正常卡片」，不是 168px 的大空盒：收到 120px，
+   桌面媒体查询再收到 96px。边框/圆角/投影沿用卡片档（--composer-radius 桌面 20px）。 */
+.chat-composer--new-landing .chat-input-card {
+  min-height: 120px;
+  border-color: var(--composer-border);
+  border-radius: var(--composer-radius);
+  box-shadow: var(--composer-shadow);
 }
 
 /* Floating-composer retract: collapse to a single-line input with nothing
@@ -2029,10 +2231,10 @@ defineExpose<ChatComposerExpose>({
   padding-bottom: 0.5rem;
 }
 
-/* Floating-composer toggle off (docked layout): the panel is a solid surface
+/* Floating-composer toggle off (docked layout): the card is a solid surface
    — no glass to read the transcript through. Theme authority is the token,
    not an !important race against apple-modern. */
-.chat-composer--docked .chat-input-panel {
+.chat-composer--docked .chat-input-card {
   background: var(--composer-bg-docked);
   -webkit-backdrop-filter: none;
   backdrop-filter: none;
@@ -2077,17 +2279,15 @@ defineExpose<ChatComposerExpose>({
     visibility 0s linear var(--dur-enter);
 }
 
-.chat-input-panel {
-  /* !important: theme files (apple-modern) declare their own min-height and
-     transition with higher specificity; the retract must win either way. */
+.chat-composer .chat-input-card {
   transition:
     min-height var(--dur-enter) cubic-bezier(0.4, 0, 0.2, 1),
     border-color var(--dur-base) var(--ease-out),
-    box-shadow var(--dur-base) var(--ease-out) !important;
+    box-shadow var(--dur-base) var(--ease-out);
 }
 
-.chat-composer--collapsed .chat-input-panel {
-  min-height: 0 !important;
+.chat-composer.chat-composer--collapsed .chat-input-card {
+  min-height: 0;
 }
 
 .chat-textarea {
@@ -2104,7 +2304,7 @@ defineExpose<ChatComposerExpose>({
   overflow-y: hidden;
 }
 
-.chat-composer--new-landing .chat-input-panel:focus-within {
+.chat-composer--new-landing .chat-input-card:focus-within {
   border-color: var(--border-focus);
   box-shadow: var(--shadow-xl);
 }
@@ -2155,7 +2355,7 @@ defineExpose<ChatComposerExpose>({
   transition: opacity var(--dur-fast) var(--ease-standard);
 }
 
-.chat-input-panel:focus-within .chat-composer-keyhint {
+.chat-input-card:focus-within .chat-composer-keyhint {
   opacity: 1;
 }
 
@@ -2166,12 +2366,19 @@ defineExpose<ChatComposerExpose>({
 }
 
 /* 上一轮推理参数的真实回显：在输入面板之外单独一行，不占输入区预算。 */
+.session-ref-budget {
+  margin: 0;
+  padding: 0 var(--sp-3) var(--sp-1);
+  color: var(--text-dim);
+  font-size: var(--fs-2xs);
+  line-height: 1.45;
+}
 .chat-composer-wire-hint {
   display: flex;
   align-items: baseline;
   justify-content: flex-end;
-  gap: 6px;
-  margin: 4px 0 0;
+  gap: var(--sp-2);
+  margin: var(--sp-1) 0 0;
   color: var(--text-dim);
   font-size: var(--fs-2xs);
   line-height: 1.4;
@@ -2215,7 +2422,7 @@ defineExpose<ChatComposerExpose>({
 }
 .chat-effort-slot :deep(.effort-picker__trigger) {
   padding-inline: 6px;
-  gap: 4px;
+  gap: var(--sp-1);
 }
 
 .chat-settings-anchor {
@@ -2261,7 +2468,7 @@ defineExpose<ChatComposerExpose>({
 .chat-mode-cluster__trigger {
   display: inline-flex;
   align-items: center;
-  gap: 4px;
+  gap: var(--sp-1);
   min-height: 30px;
   padding: 3px 8px;
   border: 0;
@@ -2291,7 +2498,7 @@ defineExpose<ChatComposerExpose>({
 
 .chat-mode-cluster__badge {
   min-width: 15px;
-  padding: 0 4px;
+  padding: 0 var(--sp-1);
   border-radius: var(--radius-pill);
   background: color-mix(in srgb, var(--accent) 14%, transparent);
   color: var(--accent);
@@ -2312,7 +2519,7 @@ defineExpose<ChatComposerExpose>({
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 5px;
+  gap: var(--sp-1);
   width: 30px;
   height: 30px;
   padding: 0;
@@ -2429,9 +2636,9 @@ defineExpose<ChatComposerExpose>({
   font-size: var(--fs-xs);
 }
 
-.chat-more-actions-menu__keepalive-status {
+.chat-more-actions-menu__copy .chat-more-actions-menu__keepalive-status {
   align-items: center;
-  display: flex !important;
+  display: flex;
   gap: 0.375rem;
 }
 
@@ -2532,10 +2739,9 @@ defineExpose<ChatComposerExpose>({
   box-shadow: none;
 }
 
-.chat-input-panel:focus-within {
-  border-color: var(--border-focus);
-  box-shadow: var(--shadow-sm);
-}
+/* 聚焦环由 `.chat-input-card:focus-within` 负责（见上方卡样式）。旧的
+   `.chat-input-panel:focus-within` 面板已退为无框容器，再套 box-shadow 会在
+   卡外缘投出一圈多余阴影，故移除。 */
 
 .btn--icon {
   width: 34px;
@@ -2785,10 +2991,13 @@ defineExpose<ChatComposerExpose>({
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .chat-composer,
-  .chat-collapse-region,
-  .chat-input-panel,
-  .chat-textarea {
+  .chat-composer.chat-composer,
+  .chat-composer .chat-collapse-region,
+  .chat-composer .chat-input-panel,
+  .chat-composer .chat-input-card,
+  .chat-composer .chat-textarea {
+    /* base.css 的全局 reduced-motion kill-switch 含两个 :has(#app) ID，
+       普通组件选择器无法覆盖其 0.01ms；这里必须保留 !important。 */
     transition: none !important;
   }
 
@@ -2833,8 +3042,11 @@ defineExpose<ChatComposerExpose>({
     padding: 0.5rem 0.625rem calc(0.5rem + env(safe-area-inset-bottom, 0px));
   }
 
-  .chat-input-panel,
-  .chat-composer--new-landing .chat-input-panel {
+  /* 手机：卡片的强制最小高度让位给文本域自身高度，避免小屏上一条输入框
+     被撑成大半屏。结构改造后 min-height 落在 `.chat-input-card`（面板已退为
+     无框容器），故这里从 panel 改指 card。 */
+  .chat-input-card,
+  .chat-composer--new-landing .chat-input-card {
     min-height: 0;
   }
 
@@ -2853,7 +3065,7 @@ defineExpose<ChatComposerExpose>({
     display: grid;
     grid-template-columns: minmax(0, 1fr) auto;
     align-items: end;
-    gap: 6px;
+    gap: var(--sp-2);
     padding: 0.25rem 0.5rem 0.5rem;
   }
 
@@ -2862,7 +3074,7 @@ defineExpose<ChatComposerExpose>({
     grid-column: 1 / -1;
     grid-row: 1;
     flex-wrap: wrap;
-    gap: 6px;
+    gap: var(--sp-2);
   }
 
   .chat-composer--mobile-more .chat-input-actions--left {
@@ -2879,7 +3091,7 @@ defineExpose<ChatComposerExpose>({
     grid-row: 2;
     justify-self: end;
     align-self: end;
-    gap: 6px;
+    gap: var(--sp-2);
   }
 
   .chat-mobile-more-btn,
@@ -2932,8 +3144,8 @@ defineExpose<ChatComposerExpose>({
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 8px;
-  padding: 10px 12px;
+  gap: var(--sp-2);
+  padding: var(--sp-3) var(--sp-3);
   border: 1px solid var(--border);
   border-radius: var(--radius-modal);
   background: color-mix(in srgb, var(--bg-elevated) 88%, transparent);
@@ -2969,57 +3181,45 @@ defineExpose<ChatComposerExpose>({
   }
 }
 
-/* 桌面/平板：输入区收成单行胶囊。手机（<768）保持原有抽屉式布局。 */
+/* 桌面/平板：输入卡是**三段式卡片**——顶部 quiet meta 行 / 中部文本域 /
+   底部工具行，圆角走 20px 档。
+
+   此前这里给 `.chat-input-panel` 套了 `--composer-radius: 999px` 的单行胶囊，
+   并把 footer 打散成 `display: contents`、用 order 把 wrap/actions 拼成一行。
+   三段式改造后，文本域与工具行都嵌进了卡内的 `.chat-input-card`，
+   `.chat-input-panel > *:not(.chat-input-wrap)…` 已匹配不到它们——于是 999px
+   圆角被硬套在多行面板上，边框渲染成巨型透镜/椭圆：「缓存指标」「37.3k/128k」
+   被椭圆边裁切、占位符压在椭圆下沿外、图标簇悬浮在框内空白处。这是布局级 bug。
+
+   现在把圆角与布局重新指向卡内正确的层级：卡片保持列布局（三段各占一行），
+   只有折叠态（retract）才收成单行胶囊。 */
 @media (min-width: 768px) {
-  .chat-input-panel {
-    --composer-radius: 999px;
-    flex-direction: row;
-    flex-wrap: wrap;
-    align-items: flex-end;
-    padding: 6px 10px;
+  .chat-input-card {
+    --composer-radius: 20px;
   }
 
-  /* 状态/上下文/引用等辅助行仍各占一行，只有输入行参与胶囊。 */
-  .chat-input-panel > *:not(.chat-input-wrap):not(.chat-input-actions):not(.chat-composer-keyhint):not(.chat-composer-tray) {
-    flex: 0 0 100%;
-  }
-
+  /* 底部工具行：左簇 + 右簇同一行（base 已是 flex），桌面只收紧内边距。 */
   .chat-input-footer {
-    display: contents;
+    padding: var(--sp-1) var(--sp-3) var(--sp-3);
   }
 
-  .chat-input-wrap {
-    order: 2;
-    flex: 1 1 200px;
-    min-width: 120px;
+  /* 落地页 composer 是「一张正常卡片」，不是 168px 的大空盒。 */
+  .chat-composer--new-landing .chat-input-card {
+    min-height: 96px;
   }
-
-  .chat-input-actions--left {
-    order: 1;
-    flex: 0 0 auto;
-    flex-wrap: nowrap;
-    gap: 2px;
-  }
-
-  .chat-input-actions--right {
-    order: 3;
-    flex: 0 0 auto;
-    flex-wrap: nowrap;
-    align-items: center;
-    margin-left: auto;
-  }
-
-  .chat-textarea,
   .chat-composer--new-landing .chat-textarea {
-    min-height: 24px;
-    max-height: 66px;
-    padding: 10px 6px;
+    min-height: 56px;
+    padding: var(--sp-3);
   }
 
-  /* 新会话落地页也收成胶囊，而不是 168px 的大输入框。 */
-  .chat-composer--new-landing .chat-input-panel {
-    min-height: 0;
-    border-radius: 999px;
+  /* 折叠态保留胶囊感：卡内只留文本域一行，圆角回到 999px，
+     隐藏卡内 meta 行，避免两行内容又被 999px 挤成透镜。 */
+  .chat-composer--collapsed .chat-input-card {
+    --composer-radius: 999px;
+  }
+
+  .chat-composer--collapsed .chat-context-status-row {
+    display: none;
   }
 }
 </style>

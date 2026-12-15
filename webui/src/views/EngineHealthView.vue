@@ -84,6 +84,10 @@
       <div class="engine-note">{{ t('engineHealth.diagnostics.note') }}</div>
     </section>
 
+    <!-- 运行与诊断：run.liveness.list/get + run.control + run.selfcheck + cache.stats
+         + context.inspect + kb.rebuild(.status) 的真实生产调用点。 -->
+    <RunDiagnosticsPanel />
+
     <!-- DeepSeek recipe 诊断：render 看发出去的 prompt，parse 看收回来的原始输出。 -->
     <section class="engine-card" data-testid="engine-deepseek-recipe">
       <div class="engine-card__title">{{ t('engineHealth.tools.title') }}</div>
@@ -462,6 +466,7 @@ import { useI18n } from 'vue-i18n'
 import { sidecarDegradedText, type SidecarHealth } from '@/utils/engine/sidecarHealth'
 import { ioAvailable, ioRows, type IoHealth } from '@/utils/engine/ioHealth'
 import Icon from '@/components/Icon.vue'
+import RunDiagnosticsPanel from '@/components/engine/RunDiagnosticsPanel.vue'
 import GateReport from '@/components/model/GateReport.vue'
 import type { GateReport as GateReportData } from '@/components/model/gateTypes'
 import { useRpcStore } from '@/stores/rpc'
@@ -718,6 +723,9 @@ const DIAGNOSTIC_METHODS = [
   'tasks.checkpoint.list',
   'plans.list',
   'devices.status',
+  // 长稳量具（台账 LS-01 / 审计 R16）：事件总线丢帧 + 网关响应通道溢出的只读快照。
+  // 没有消费端的 RPC 等于装饰接通，所以读数在这里接线。
+  'events.health',
 ] as const
 
 /**
@@ -737,6 +745,7 @@ const DIAGNOSTIC_LABELS: Record<string, string> = {
   'tasks.checkpoint.list': '任务检查点',
   'plans.list': '计划列表',
   'devices.status': '设备状态',
+  'events.health': '事件总线',
 }
 
 function diagnosticLabel(method: string): string {
@@ -1236,24 +1245,24 @@ onMounted(loadAll)
 
 <style scoped>
 .engine-stage { padding: 24px 28px; max-width: 1100px; margin: 0 auto; }
-.engine-error { margin: 16px 0; padding: 10px 14px; background: color-mix(in srgb, var(--danger) 10%, var(--card)); border: 1px solid color-mix(in srgb, var(--danger) 30%, transparent); border-radius: var(--radius-sm); color: var(--danger); font-size: var(--fs-xs); }
-.engine-card { margin-top: 16px; padding: 14px; background: var(--card); border: 1px solid var(--border); border-radius: var(--radius-md); }
+.engine-error { margin: var(--sp-4) 0; padding: var(--sp-3) var(--sp-4); background: color-mix(in srgb, var(--danger) 10%, var(--card)); border: 1px solid color-mix(in srgb, var(--danger) 30%, transparent); border-radius: var(--radius-sm); color: var(--danger); font-size: var(--fs-xs); }
+.engine-card { margin-top: var(--sp-4); padding: var(--sp-4); background: var(--card); border: 1px solid var(--border); border-radius: var(--radius-md); }
 /* 降级不是错误：用 warn 色描边而不是 danger 底色，避免与真正的加载失败混淆。 */
 .engine-card--warn {
   border-color: color-mix(in srgb, var(--warn) 40%, var(--border));
   background: color-mix(in srgb, var(--warn) 6%, var(--card));
 }
 .engine-card--warn .engine-card__title { color: var(--warn); }
-.engine-card__title { font-size: var(--fs-xs); font-weight: 600; margin-bottom: 10px; }
-.engine-pills { display: flex; flex-wrap: wrap; gap: 8px; }
-.engine-pill { padding: 4px 10px; border-radius: 999px; background: color-mix(in srgb, var(--text) 8%, var(--card)); font-size: var(--fs-xs); }
+.engine-card__title { font-size: var(--fs-xs); font-weight: 600; margin-bottom: var(--sp-3); }
+.engine-pills { display: flex; flex-wrap: wrap; gap: var(--sp-2); }
+.engine-pill { padding: var(--sp-1) var(--sp-3); border-radius: 999px; background: color-mix(in srgb, var(--text) 8%, var(--card)); font-size: var(--fs-xs); }
 .engine-pill--accent { color: var(--accent); }
 .engine-pill--dim { color: var(--text-dim); }
-.engine-note { margin-top: 8px; font-size: var(--fs-xs); color: var(--text-dim); }
+.engine-note { margin-top: var(--sp-2); font-size: var(--fs-xs); color: var(--text-dim); }
 .engine-table { width: 100%; border-collapse: collapse; font-size: var(--fs-xs); }
 /* 表格里有 MCP url / 解释器绝对路径这类无空格长串：允许任意断行，否则
    1440 宽也会把右侧列推出容器（B7 长文本溢出）。内边距回 4px 栅格。 */
-.engine-table th, .engine-table td { text-align: left; padding: 8px; border-bottom: 1px solid var(--hairline); overflow-wrap: anywhere; }
+.engine-table th, .engine-table td { text-align: left; padding: var(--sp-2); border-bottom: 1px solid var(--hairline); overflow-wrap: anywhere; }
 .engine-code { display: block; font-family: var(--font-mono); font-size: var(--fs-2xs); color: var(--text-dim); }
 /* 写入量读数：等宽便于纵向对比，warn 只上色不加底色（与「降级不是错误」同一口径）。 */
 .engine-io { font-family: var(--font-mono); font-size: var(--fs-2xs); color: var(--text-dim); }
@@ -1262,22 +1271,22 @@ onMounted(loadAll)
 .engine-silence { color: var(--text-dim); font-size: var(--fs-2xs); }
 .engine-silence--poke { color: var(--warn); }
 .engine-silence--warn { color: var(--danger); font-weight: 600; }
-.engine-actions { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
-.engine-actions--footer { margin-top: 12px; }
-.runtime-row { border-top: 1px solid var(--hairline); padding: 10px 0; }
-.runtime-row__head { display: flex; gap: 10px; align-items: center; }
+.engine-actions { display: flex; gap: var(--sp-2); flex-wrap: wrap; align-items: center; }
+.engine-actions--footer { margin-top: var(--sp-3); }
+.runtime-row { border-top: 1px solid var(--hairline); padding: var(--sp-3) 0; }
+.runtime-row__head { display: flex; gap: var(--sp-3); align-items: center; }
 .runtime-badge { padding: 2px 8px; border-radius: 999px; background: color-mix(in srgb, var(--accent) 12%, var(--card)); color: var(--accent); font-size: var(--fs-2xs); }
 .runtime-engine { font-size: var(--fs-xs); color: var(--text-dim); }
-.runtime-download { margin: 6px 0 4px; font-size: var(--fs-xs); word-break: break-all; }
+.runtime-download { margin: var(--sp-2) 0 var(--sp-1); font-size: var(--fs-xs); word-break: break-all; }
 .runtime-link { color: var(--accent); text-decoration: none; }
 .runtime-note { margin: 0; font-size: var(--fs-xs); color: var(--text-dim); }
-.engine-form { margin-top: 12px; border-top: 1px solid var(--hairline); padding-top: 10px; }
-.engine-form__title { font-size: var(--fs-xs); font-weight: 600; margin-bottom: 8px; }
-.engine-form__row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
-.engine-form__checks { display: flex; flex-wrap: wrap; gap: 14px; align-items: center; margin-top: 8px; font-size: var(--fs-xs); color: var(--text-dim); }
-.engine-check { display: inline-flex; align-items: center; gap: 6px; cursor: pointer; }
+.engine-form { margin-top: var(--sp-3); border-top: 1px solid var(--hairline); padding-top: var(--sp-3); }
+.engine-form__title { font-size: var(--fs-xs); font-weight: 600; margin-bottom: var(--sp-2); }
+.engine-form__row { display: flex; gap: var(--sp-2); flex-wrap: wrap; align-items: center; }
+.engine-form__checks { display: flex; flex-wrap: wrap; gap: var(--sp-4); align-items: center; margin-top: var(--sp-2); font-size: var(--fs-xs); color: var(--text-dim); }
+.engine-check { display: inline-flex; align-items: center; gap: var(--sp-2); cursor: pointer; }
 .engine-check input { width: 14px; height: 14px; accent-color: var(--accent); }
 .engine-input { --field-border: var(--border-strong); flex: 1; min-width: 140px; padding: 7px 9px; border: 1px solid var(--field-border); border-radius: var(--radius-sm); background: var(--bg-surface-2); color: var(--text); font-size: var(--fs-xs); }
 .engine-input--sm { flex: 1 1 240px; min-width: 200px; }
-.engine-pills--score { margin-top: 8px; }
+.engine-pills--score { margin-top: var(--sp-2); }
 </style>

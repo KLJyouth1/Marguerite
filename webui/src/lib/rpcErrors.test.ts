@@ -2,6 +2,7 @@
 import { describe, it, expect, beforeEach } from 'vitest'
 import i18n, { loadLocaleMessages } from '@/i18n'
 import { desktopActionFailure, localizeRpcError, requireRpcSuccess, saveFailedMessage } from '@/lib/rpcErrors'
+import { describeError } from '@/lib/describeError'
 
 beforeEach(() => {
   i18n.global.locale.value = 'en'
@@ -29,6 +30,22 @@ describe('localizeRpcError', () => {
     await loadLocaleMessages('zh-Hans')
     i18n.global.locale.value = 'zh-Hans'
     expect(localizeRpcError(rpcErr('onboarding.channel.not_found', 'gone'))).toContain('该渠道已不存在')
+  })
+})
+
+describe('describeError sidecar availability', () => {
+  it.each(['SIDECAR_STARTING', 'SIDECAR_UNAVAILABLE'])('%s is retryable availability, not an unsupported version', code => {
+    const out = describeError(rpcErr(code, 'engine reconnecting'))
+    expect(out.title).toMatch(/Python engine/i)
+    expect(out.title).not.toMatch(/doesn.t support|does not support|unsupported|不支持/i)
+    expect(`${out.title} ${out.hint}`).toMatch(/starting|not ready|interrupted|reconnect|retry|启动|未就绪|中断|重试/i)
+    expect(out.detail).toContain('engine reconnecting')
+  })
+
+  it('keeps METHOD_NOT_FOUND as the unsupported-version control', () => {
+    const out = describeError(rpcErr('METHOD_NOT_FOUND', 'missing'))
+    expect(out.title).toMatch(/doesn.t support|does not support|不支持/i)
+    expect(out.hint).toMatch(/upgrade|升级/i)
   })
 })
 

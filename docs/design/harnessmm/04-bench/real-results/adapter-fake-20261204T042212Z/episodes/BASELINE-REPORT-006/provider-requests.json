@@ -1,0 +1,162 @@
+[
+  {
+    "stream_requested": true,
+    "stage": "model_write",
+    "response": {
+      "id": "fake-live-adapter",
+      "object": "chat.completion",
+      "created": 1796358149,
+      "model": "scripted-no-model",
+      "choices": [
+        {
+          "index": 0,
+          "message": {
+            "role": "assistant",
+            "content": "",
+            "tool_calls": [
+              {
+                "id": "call-model_write",
+                "type": "function",
+                "function": {
+                  "name": "write_file",
+                  "arguments": "{\"path\": \"baseline-report.md\", \"content\": \"# 基线报告（fake provider 生成）\\n\\nsource_run_id=model-free-20261107-v12\\n\\n- eligible 完成率：7/7\\n- 全集完成率：7/13\\n- 工具调用准确率：21/21\\n- 执行成功率：18/21\\n- Bad Case：tool_wrong=0，context_insufficient=1\\n\\n本报告来自真实结果文件，不包含 fake provider 的 TTFT 或 Token 数值。\\n\"}"
+                }
+              }
+            ]
+          },
+          "finish_reason": "tool_calls"
+        }
+      ],
+      "usage": {
+        "prompt_tokens": 110,
+        "completion_tokens": 21,
+        "total_tokens": 131
+      }
+    },
+    "tool_results": [],
+    "ttft_ms": 0.344
+  },
+  {
+    "stream_requested": true,
+    "stage": "model_verify",
+    "response": {
+      "id": "fake-live-adapter",
+      "object": "chat.completion",
+      "created": 1796358149,
+      "model": "scripted-no-model",
+      "choices": [
+        {
+          "index": 0,
+          "message": {
+            "role": "assistant",
+            "content": "",
+            "tool_calls": [
+              {
+                "id": "call-model_verify",
+                "type": "function",
+                "function": {
+                  "name": "shell_exec",
+                  "arguments": "{\"command\": \"python verify_baseline.py\", \"timeout_sec\": 90}"
+                }
+              }
+            ]
+          },
+          "finish_reason": "tool_calls"
+        }
+      ],
+      "usage": {
+        "prompt_tokens": 120,
+        "completion_tokens": 22,
+        "total_tokens": 142
+      }
+    },
+    "tool_results": [
+      {
+        "role": "tool",
+        "name": "write_file",
+        "content": "wrote 332 bytes to baseline-report.md"
+      }
+    ],
+    "ttft_ms": 1.531
+  },
+  {
+    "stream_requested": true,
+    "stage": "model_final",
+    "response": {
+      "first": {
+        "id": "fake-final",
+        "object": "chat.completion.chunk",
+        "created": 1796358149,
+        "model": "scripted-no-model",
+        "choices": [
+          {
+            "index": 0,
+            "delta": {
+              "role": "assistant",
+              "content": "已读取真实结果并生成基线报告。"
+            },
+            "finish_reason": null
+          }
+        ]
+      },
+      "final": {
+        "id": "fake-final",
+        "object": "chat.completion.chunk",
+        "created": 1796358149,
+        "model": "scripted-no-model",
+        "choices": [
+          {
+            "index": 0,
+            "delta": {},
+            "finish_reason": "stop"
+          }
+        ],
+        "usage": {
+          "prompt_tokens": 130,
+          "completion_tokens": 23,
+          "total_tokens": 153
+        }
+      }
+    },
+    "tool_results": [
+      {
+        "role": "tool",
+        "name": "write_file",
+        "content": "wrote 332 bytes to baseline-report.md"
+      },
+      {
+        "role": "tool",
+        "name": "shell_exec",
+        "content": "[exit 0] [shell default] [cwd D:\\Downloads\\Marguerite\\docs\\design\\harnessmm\\04-bench\\real-results\\adapter-fake-20261204T042212Z\\episodes\\BASELINE-REPORT-006\\workspace] \n--- stdout ---\nBASELINE_REPORT_VERIFY_OK\r\n\n--- stderr ---\n"
+      }
+    ],
+    "ttft_ms": 0.459
+  },
+  {
+    "stream_requested": false,
+    "auxiliary": true,
+    "response": {
+      "id": "fake-live-adapter",
+      "object": "chat.completion",
+      "created": 1796358149,
+      "model": "scripted-no-model",
+      "choices": [
+        {
+          "index": 0,
+          "message": {
+            "role": "assistant",
+            "content": ""
+          },
+          "finish_reason": "stop"
+        }
+      ],
+      "usage": {
+        "prompt_tokens": 0,
+        "completion_tokens": 0,
+        "total_tokens": 0
+      }
+    },
+    "tool_results": [],
+    "ttft_ms": 0.032
+  }
+]

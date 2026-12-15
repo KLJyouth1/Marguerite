@@ -8,8 +8,8 @@
 //! 另有主智能体可靠性引擎（[`reliability_engine`]）：任务完成契约 + 场景策略矩阵 +
 //! 降级阶梯 + 质量指标。它默认关闭（`MARGUERITE_RELIABILITY_ENGINE`），不接管现有编排回路。
 
-pub mod brief;
 pub mod blueprint;
+pub mod brief;
 pub mod completion_gate;
 pub mod constitution;
 pub mod critic;
@@ -32,20 +32,13 @@ pub use brief::{
     BriefGap, BriefReport, HardConstraint, HardConstraintChecker, HardConstraintKind,
     HardConstraintViolation, RequirementBrief,
 };
-pub use decompose::{decompose, Difficulty, RiskLevel, TaskDag, TaskNode, MVP_SLICE_THRESHOLD};
-pub use intent_reading::{
-    ClarificationDecision, ClarificationGate, ClarificationMode, ImplicitRequirement,
-    IntentReading, PremiseConflict, TrailingKind, TrailingSignal, VagueReading,
-};
-pub use wish::{TaskKind, WishDraft, WishParser};
 pub use completion_gate::{
     BlockReason, CompletionClaim, CompletionGate, CompletionVerdict, Criterion, ShellRunner,
     VerificationCtx, VerificationOutcome, VerificationStatus, VerificationSummary,
 };
 pub use constitution::{Constitution, Rule, RuleKind, RuleSeverity, Violation};
 pub use decisions::{DecisionLog, DecisionOutcome, DecisionRecord};
-pub use review::{AutoReview, ReviewIssue, ReviewSeverity, ReviewVerdict};
-pub use verifier::{OsShellRunner, Verdict, Verifier, VerifyRun, VerifyRunner, VerifySpec};
+pub use decompose::{decompose, Difficulty, RiskLevel, TaskDag, TaskNode, MVP_SLICE_THRESHOLD};
 pub use degradation_ladder::{
     AttemptGuidance, DegradationLadder, DowngradeRecord, FallbackPackage, LadderError, LadderLevel,
     MAX_SAME_STRATEGY_ATTEMPTS,
@@ -53,6 +46,10 @@ pub use degradation_ladder::{
 pub use independent_review::{
     replay_artifacts, run_with_timeout as run_review_with_timeout, settle_with_review,
     ReviewArtifact, ReviewOutcome, ReviewPacket,
+};
+pub use intent_reading::{
+    ClarificationDecision, ClarificationGate, ClarificationMode, ImplicitRequirement,
+    IntentReading, PremiseConflict, TrailingKind, TrailingSignal, VagueReading,
 };
 pub use persona_charter::{
     CharterAction, CharterDecision, CharterError, CharterItem, CharterSource, DecisionRule,
@@ -63,6 +60,7 @@ pub use reliability_engine::{
     enabled_from_env, flag_enabled, ReliabilityEngine, TaskOutcome, TaskSession,
     RELIABILITY_ENGINE_ENV,
 };
+pub use review::{AutoReview, ReviewIssue, ReviewSeverity, ReviewVerdict};
 pub use scenario_policy::{
     Condition, PolicyCoverage, PolicyError, ScenarioAction, ScenarioDecision, ScenarioPolicy,
     ScenarioRule, TaskType,
@@ -75,6 +73,8 @@ pub use task_contract::{
     AcceptanceCriterion, CompletionAssessment, CompletionInput, ContractError, CriterionAssessment,
     EvidenceKind, EvidenceMethod, EvidenceOrigin, EvidenceRecord, Gap, TaskContract, TaskStatus,
 };
+pub use verifier::{OsShellRunner, Verdict, Verifier, VerifyRun, VerifyRunner, VerifySpec};
+pub use wish::{TaskKind, WishDraft, WishParser};
 
 use std::fmt;
 

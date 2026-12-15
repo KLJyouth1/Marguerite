@@ -1,0 +1,23 @@
+schema_version: 1
+module_path: backend_server/app_governance
+title: 管控闭环规则引擎（Governance）
+scope:
+    - server/app/governance/
+source_files: []
+depends_on: []
+related_to: []
+kk_module_id: cb67fc37-92b7-42ee-8a26-4795183f10dc
+kk_ordinal: 4
+kk_cards:
+    architecture_design:
+        id: 88361842-189f-43a5-b7f5-8a0cd46d4cc4
+        title: 管控闭环规则引擎（Governance）
+    coding_conventions:
+        id: 128b1a81-1875-433f-988c-34022d5a7813
+        title: 管控闭环规则引擎（Governance）
+    overview:
+        id: 61de2291-4bc7-43a6-9668-bb64a04d622b
+        title: 管控闭环规则引擎（Governance）
+    tech_stack:
+        id: d748c66d-a5b3-4586-989a-339b62bf36b7
+        title: 管控闭环规则引擎（Governance）

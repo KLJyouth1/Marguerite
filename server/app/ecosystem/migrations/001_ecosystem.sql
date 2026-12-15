@@ -121,13 +121,14 @@ CREATE TABLE IF NOT EXISTS eco_orders (
     amount_cents INTEGER NOT NULL DEFAULT 0,
     currency TEXT NOT NULL DEFAULT 'CNY',
     status TEXT NOT NULL DEFAULT 'created',
-    payment_provider TEXT NOT NULL DEFAULT '',
+    payment_provider VARCHAR(191) NOT NULL DEFAULT '',
+    payment_org_id VARCHAR(191) NOT NULL DEFAULT '',
     idempotency_key TEXT NOT NULL DEFAULT '',
     consent_json TEXT NOT NULL DEFAULT '[]',
     created_at TEXT NOT NULL,
     paid_at TEXT,
     refunded_at TEXT,
-    revoked_reason TEXT NOT NULL DEFAULT ''
+    revoked_reason VARCHAR(500) NOT NULL DEFAULT ''
 );
 
 CREATE INDEX IF NOT EXISTS idx_eco_orders_buyer

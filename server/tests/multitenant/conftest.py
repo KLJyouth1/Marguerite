@@ -5,6 +5,7 @@ import json
 from pathlib import Path
 import sqlite3
 import sys
+import zlib
 
 import pytest
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
@@ -82,7 +83,7 @@ def mt_client(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
         yield client
 
 
-def register(db, email: str = "owner@example.invalid", org_name: str = "Org"):
+def register(db, email: str = "owner@example.invalid", org_name: str = "Org", at_ms: int | None = None):
     from app.ecosystem.service import current_agreements
     from app.multitenant.auth import AuthService
 
@@ -91,12 +92,19 @@ def register(db, email: str = "owner@example.invalid", org_name: str = "Org"):
             {"code": item["code"], "version": item["version"]}
             for item in current_agreements(connection, "register")
         ]
+    # 注册限流按 IP 计（5 次/小时，产品契约见 test_register_is_rate_limited_per_ip）。
+    # 夹具模拟的是互不相同的真实用户（如 ERP 六角色各建独立租户），不能共用一个
+    # 来源 IP，否则第 6 个用户起被 429 误伤。按邮箱派生确定性 IP：同邮箱同 IP，
+    # 跨邮箱互不占用限流窗口。
+    crc = zlib.crc32(email.encode("utf-8")) & 0xFFFFFF
+    client_ip = f"10.{(crc >> 16) & 0xFF}.{(crc >> 8) & 0xFF}.{crc & 0xFF}"
     return AuthService(db, privacy_salt="test-privacy-salt", mail_mode="sandbox").register(
         email=email,
         password=PASSWORD,
         org_name=org_name,
         device_name="pytest",
-        client_ip="127.0.0.1",
+        client_ip=client_ip,
         base_url="http://127.0.0.1",
         agreements=agreements,
+        at_ms=at_ms,
     )

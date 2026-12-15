@@ -26,8 +26,9 @@ def _seed(db):
 
 
 def test_line_total_integer_rounding_is_deterministic() -> None:
-    # 1.5 件 × 333 分 × 13% 税：整数毫分四舍五入，方向确定。
-    assert line_total_minor(1500, 333, 1300) == (1500 * 333 * 11300 + 5000) // 10000
+    # 1.5 件 × 333 分 × 13% 税 = 564.435 分：金额一律 minor（012_erp_mvp.sql），
+    # 整数分四舍五入（中间量 1e-7 分，+5_000_000/10_000_000 即五入），方向确定。
+    assert line_total_minor(1500, 333, 1300) == (1500 * 333 * 11300 + 5000000) // 10000000
     assert line_total_minor(1000, 10000, 0) == 10000
 
 

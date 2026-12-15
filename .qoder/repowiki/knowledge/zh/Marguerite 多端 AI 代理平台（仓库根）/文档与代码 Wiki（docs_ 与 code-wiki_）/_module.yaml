@@ -1,0 +1,27 @@
+schema_version: 1
+module_path: docs_and_wiki
+title: 文档与代码 Wiki（docs/ 与 code-wiki/）
+scope:
+    - docs/
+    - code-wiki/
+source_files: []
+depends_on: []
+related_to: []
+kk_module_id: 06686cac-23f3-4ff6-85ad-1845c722d034
+kk_ordinal: 13
+kk_cards:
+    architecture_design:
+        id: 67933c1e-d29c-4604-9337-0b2d0339fa96
+        title: 文档与代码 Wiki（docs/ 与 code-wiki/）
+    coding_conventions:
+        id: 363cb4f7-46b7-461c-b32d-b74c8b758cc6
+        title: 文档与代码 Wiki（docs/ 与 code-wiki/）
+    overview:
+        id: 694cdf6b-9cbd-4b80-881a-3ae0c27d4c23
+        title: 文档与代码 Wiki（docs/ 与 code-wiki/）
+    tech_stack:
+        id: 9faca953-4bdd-4f02-842f-fe2830b29e51
+        title: 文档与代码 Wiki（docs/ 与 code-wiki/）
+    unique_setup_and_commands:
+        id: d0f57421-e080-4afe-815d-0ef8e2395f19
+        title: 文档与代码 Wiki（docs/ 与 code-wiki/）

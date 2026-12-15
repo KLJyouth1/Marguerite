@@ -48,7 +48,14 @@ pub fn checkpoint_list() -> Value {
     let items: Vec<Value> = interrupted.iter().map(view).collect();
     let (turn_checkpoints, turn_checkpoint_error) =
         match crate::agent::turn_checkpoint::TurnCheckpointStore::open_default() {
-            Ok(turn_store) => (turn_store.list_running().iter().map(turn_view).collect::<Vec<_>>(), Value::Null),
+            Ok(turn_store) => (
+                turn_store
+                    .list_running()
+                    .iter()
+                    .map(turn_view)
+                    .collect::<Vec<_>>(),
+                Value::Null,
+            ),
             Err(error) => (Vec::new(), json!(error)),
         };
     json!({

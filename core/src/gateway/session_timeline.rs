@@ -1112,7 +1112,6 @@ pub fn revert_range(params: &Value) -> Value {
     result
 }
 
-
 // MAGIC-NUMBERS: 以下常量替代原先散落在调用点的裸数字。
 /// 事件表的列下标与返回条数上下界。
 const COL_ATTEMPT: usize = 0;

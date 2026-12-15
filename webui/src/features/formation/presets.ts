@@ -1,5 +1,6 @@
-/** 三种编队预设：只描述开关，不包含任何运行数据。 */
+/** 三种编队预设：只描述开关，不包含任何运行数据。展示名/说明走六语 locale（getter 响应式）。 */
 
+import { presetHint, presetLabel } from './copy'
 import type { FormationConfig, FormationPreset } from './types'
 
 function config(partial: Partial<FormationConfig>): FormationConfig {
@@ -20,14 +21,22 @@ function config(partial: Partial<FormationConfig>): FormationConfig {
 export const PRESETS: FormationPreset[] = [
   {
     id: 'solo',
-    label: '单主控',
-    hint: '一个主控角色直接执行任务。',
+    get label() {
+      return presetLabel('solo')
+    },
+    get hint() {
+      return presetHint('solo')
+    },
     config: config({ memory: true, knowledgeBase: true, toolDomain: true }),
   },
   {
     id: 'trio',
-    label: '主控 + 3 子体',
-    hint: '三个子体任务并行执行，主控侧不额外建节点。',
+    get label() {
+      return presetLabel('trio')
+    },
+    get hint() {
+      return presetHint('trio')
+    },
     config: config({
       multiModel: true,
       subAgents: 3,
@@ -38,8 +47,12 @@ export const PRESETS: FormationPreset[] = [
   },
   {
     id: 'expert-swarm',
-    label: '主控 + 专家 + 蜂群',
-    hint: '三个执行节点 + 一个审查节点 + 三个只读蜂群节点。',
+    get label() {
+      return presetLabel('expert-swarm')
+    },
+    get hint() {
+      return presetHint('expert-swarm')
+    },
     config: config({
       multiModel: true,
       subAgents: 3,

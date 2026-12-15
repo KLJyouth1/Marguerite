@@ -1,0 +1,28 @@
+schema_version: 1
+module_path: core_engine/gateway_rpc/gateway_workspaces_kb_skills
+title: Gateway Workspaces / Knowledge Graph / Skills RPC
+scope:
+    - core/src/gateway/workspaces.rs
+    - core/src/gateway/kb.rs
+    - core/src/gateway/skills.rs
+source_files: []
+depends_on: []
+related_to: []
+kk_module_id: 3c71e4ef-1906-4b0b-b373-75e9d6ac6b41
+kk_ordinal: 11
+kk_cards:
+    architecture_design:
+        id: 16f78ddd-91c4-4053-81f9-58c2733a47c3
+        title: Gateway Workspaces / Knowledge Graph / Skills RPC
+    coding_conventions:
+        id: 536b9a88-23ef-4906-a0e2-1bf1fd24ed42
+        title: Gateway Workspaces / Knowledge Graph / Skills RPC
+    overview:
+        id: 634fa467-fd70-4bde-9506-b72f710d9df3
+        title: Gateway Workspaces / Knowledge Graph / Skills RPC
+    tech_stack:
+        id: 70c1fcfc-9bda-4dc2-b34a-75840b6c5c96
+        title: Gateway Workspaces / Knowledge Graph / Skills RPC
+    unique_setup_and_commands:
+        id: 96b1f6d8-4bc2-45ce-80a1-eaee24271fad
+        title: Gateway Workspaces / Knowledge Graph / Skills RPC

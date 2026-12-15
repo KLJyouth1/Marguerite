@@ -192,7 +192,11 @@ mod tests {
         let text = "hello world, 你好世界";
         let exact = count_exact(text).expect("词表在就应能分词");
         assert!(exact > 0, "非空文本的 token 数必须大于 0");
-        assert_eq!(count_exact("").expect("空串也应可分词"), 0, "空串应为 0 token");
+        assert_eq!(
+            count_exact("").expect("空串也应可分词"),
+            0,
+            "空串应为 0 token"
+        );
         let estimate = crate::context::session::estimate_tokens(text);
         assert!(
             exact <= estimate * 2,

@@ -484,7 +484,9 @@ mod tests {
         assert_eq!(hy3.context_tokens, 0);
         assert_eq!(hy3.cost_per_1m_out, 0.0);
         let routes = RoleCapRouter::new(offerings).acceptable(&RoleKind::Custom("general".into()));
-        assert!(routes.iter().any(|route| route.offering_id == "hunyuan-hy3-preview"));
+        assert!(routes
+            .iter()
+            .any(|route| route.offering_id == "hunyuan-hy3-preview"));
     }
 
     #[test]

@@ -234,9 +234,7 @@ pub(crate) fn ensure_schema(db: &Connection) -> Result<()> {
             .map_err(anyhow::Error::msg)?;
     }
     // 主题键上的取代查询每次写入都会跑；没有索引就是全表扫描。
-    db.execute_batch(
-        "CREATE INDEX IF NOT EXISTS idx_tiered_topic ON tiered_memory(topic_key);",
-    )?;
+    db.execute_batch("CREATE INDEX IF NOT EXISTS idx_tiered_topic ON tiered_memory(topic_key);")?;
     Ok(())
 }
 
@@ -268,12 +266,7 @@ pub fn topic_key(text: &str) -> Option<String> {
 ///
 /// `last_hit_at_ms` 是「最近一次命中」；从未命中过的行应由调用方传入**写入时刻**
 /// （见 [`maintain`] 的锚点规则），否则新行会被立刻当成陈旧。
-pub fn down_rank(
-    hit_count: u64,
-    last_hit_at_ms: u64,
-    confidence: Confidence,
-    now_ms: u64,
-) -> f64 {
+pub fn down_rank(hit_count: u64, last_hit_at_ms: u64, confidence: Confidence, now_ms: u64) -> f64 {
     let base = confidence.weight();
     let age = now_ms.saturating_sub(last_hit_at_ms);
     let recency = if age <= STALE_AFTER_MS {
@@ -554,8 +547,14 @@ mod tests {
     /// 自由文本不得被猜成同一主题；只有显式 ASCII 键才是主题键。
     #[test]
     fn topic_key_only_comes_from_explicit_ascii_scope() {
-        assert_eq!(topic_key("deploy_target = windows"), Some("deploy_target".into()));
-        assert_eq!(topic_key("Deploy-Target: linux"), Some("deploy-target".into()));
+        assert_eq!(
+            topic_key("deploy_target = windows"),
+            Some("deploy_target".into())
+        );
+        assert_eq!(
+            topic_key("Deploy-Target: linux"),
+            Some("deploy-target".into())
+        );
         assert_eq!(topic_key("记住：发布前先跑 verify.sh"), None);
         assert_eq!(topic_key("普通的一句话没有主题"), None);
         assert_eq!(topic_key("= 只有值没有键"), None);
@@ -604,13 +603,16 @@ mod tests {
         let new_text = "deploy_target = kubernetes arm cluster ubuntu";
 
         {
-            let mut store =
-                TieredStore::open_with_governance(&path, true).expect("打开治理记忆库");
+            let mut store = TieredStore::open_with_governance(&path, true).expect("打开治理记忆库");
             let old = store
                 .remember(
                     old_text,
                     "agent:main:webchat:1",
-                    Some(&provenance("agent:main:webchat:1", BASE_MS, Confidence::High)),
+                    Some(&provenance(
+                        "agent:main:webchat:1",
+                        BASE_MS,
+                        Confidence::High,
+                    )),
                 )
                 .expect("写入旧值");
             assert!(old.inserted, "{old:?}");
@@ -618,7 +620,11 @@ mod tests {
                 .remember(
                     new_text,
                     "agent:main:webchat:1",
-                    Some(&provenance("agent:main:webchat:1", BASE_MS + 1, Confidence::High)),
+                    Some(&provenance(
+                        "agent:main:webchat:1",
+                        BASE_MS + 1,
+                        Confidence::High,
+                    )),
                 )
                 .expect("写入新值");
             assert!(new.inserted, "{new:?}");
@@ -759,13 +765,16 @@ mod tests {
         let path = dir.join("tiered.sqlite");
         let mut store = TieredStore::open_with_governance(&path, false).expect("打开记忆库");
 
-        for column in ["source", "at_ms", "confidence", "topic_key", "governance_rank"] {
-            let present = crate::bot::migration::column_present(
-                store.test_db(),
-                TIERED_TABLE,
-                column,
-            )
-            .expect("读取列信息");
+        for column in [
+            "source",
+            "at_ms",
+            "confidence",
+            "topic_key",
+            "governance_rank",
+        ] {
+            let present =
+                crate::bot::migration::column_present(store.test_db(), TIERED_TABLE, column)
+                    .expect("读取列信息");
             assert!(!present, "开关关闭时不得新增列 {column}");
         }
 
@@ -791,4 +800,3 @@ mod tests {
         std::fs::remove_dir_all(&dir).expect("清理隔离测试目录");
     }
 }
-

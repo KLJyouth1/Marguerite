@@ -129,10 +129,7 @@ fn project_graph_from_params(
                 graph.nodes.push(crate::kb::project_graph::GraphNode {
                     id: id.to_string(),
                     kind: kind.to_string(),
-                    label: node
-                        .get("label")
-                        .and_then(Value::as_str)
-                        .map(String::from),
+                    label: node.get("label").and_then(Value::as_str).map(String::from),
                 });
             }
         }
@@ -180,9 +177,7 @@ pub fn graph_project_save(params: &Value) -> Value {
     }
     let graph = match project_graph_from_params(params, project) {
         Ok(graph) => graph,
-        Err(error) => {
-            return json!({ "ok": false, "code": "GRAPH_INVALID_PARAMS", "error": error })
-        }
+        Err(error) => return json!({ "ok": false, "code": "GRAPH_INVALID_PARAMS", "error": error }),
     };
     match crate::kb::project_graph::save(&graph) {
         Ok(()) => json!({ "ok": true, "nodes": graph.nodes.len(), "edges": graph.edges.len() }),

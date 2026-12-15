@@ -840,9 +840,7 @@ impl PluginManifest {
             .capabilities
             .iter()
             .map(String::as_str)
-            .filter(|c| {
-                c.starts_with("fs.") || c.starts_with("exec.") || c.starts_with("net.")
-            })
+            .filter(|c| c.starts_with("fs.") || c.starts_with("exec.") || c.starts_with("net."))
             .collect();
         if self.permissions.is_empty() && !side_effects.is_empty() {
             diags.push(ManifestDiagnostic::new(
@@ -1567,16 +1565,15 @@ mod tests {
         assert_eq!(m.permissions.len(), 5);
         assert!(!m.is_declarative_only());
         assert!(
-            m.validate().iter().all(|d| d.code != "manifest.exec_without_decl"),
+            m.validate()
+                .iter()
+                .all(|d| d.code != "manifest.exec_without_decl"),
             "已声明 exec. 能力时不应报 exec_without_decl"
         );
         // 内部标签序列化 → 反序列化保持同一形态
         let text = serde_json::to_string(&m.permissions).unwrap();
         let back: Vec<Permission> = serde_json::from_str(&text).unwrap();
-        assert!(matches!(
-            back[0],
-            Permission::Fs { write: true, .. }
-        ));
+        assert!(matches!(back[0], Permission::Fs { write: true, .. }));
         assert!(matches!(back[4], Permission::Slot { order: true, .. }));
     }
 
@@ -1612,7 +1609,10 @@ mod tests {
             r#"{"name":"legacy","version":"0.1.0","description":"旧清单","capabilities":["x.run"]}"#,
         )
         .unwrap();
-        assert_eq!(m.interface, None, "缺 `interface` 必须是 None，不得变成必填");
+        assert_eq!(
+            m.interface, None,
+            "缺 `interface` 必须是 None，不得变成必填"
+        );
         assert_eq!(m.interface_kind(), None);
         assert_eq!(m.author, None, "缺 `author` 必须仍是 None");
         // 显式 null 与缺字段同义（不因 null 报错）
@@ -1638,7 +1638,11 @@ mod tests {
             assert_eq!(m.interface_kind(), Some(kind), "映射字面量必须与 v1 一致");
             assert_eq!(parsed.as_v1_kind(), kind);
         }
-        assert_eq!(PluginInterface::parse_v1_kind("Tool"), None, "不做大小写宽容");
+        assert_eq!(
+            PluginInterface::parse_v1_kind("Tool"),
+            None,
+            "不做大小写宽容"
+        );
         assert_eq!(PluginInterface::parse_v1_kind(""), None);
     }
 
@@ -1667,8 +1671,7 @@ mod tests {
     /// P1-2：不写 `presentation` 的既有清单必须照旧加载，且回落取 `name`/`description`。
     #[test]
     fn presentation_absent_keeps_backward_compatibility() {
-        let json =
-            r#"{"name":"legacy","version":"0.1.0","description":"老清单","capabilities":["x.run"]}"#;
+        let json = r#"{"name":"legacy","version":"0.1.0","description":"老清单","capabilities":["x.run"]}"#;
         let m = PluginManifest::from_json(json).expect("无 presentation 必须可解析");
         assert!(m.presentation.is_none());
         let empty = PluginPresentation::default();
@@ -1738,7 +1741,11 @@ mod tests {
 
         let report = PluginManifest::load_dir_reporting(&dir).unwrap();
         let loaded: Vec<&str> = report.manifests.iter().map(|m| m.name.as_str()).collect();
-        assert_eq!(loaded, vec!["ok-declared", "ok-legacy"], "好清单必须照常装载");
+        assert_eq!(
+            loaded,
+            vec!["ok-declared", "ok-legacy"],
+            "好清单必须照常装载"
+        );
 
         let hits: Vec<(&str, &str, &str)> = report
             .issues
@@ -1767,10 +1774,18 @@ mod tests {
             .iter()
             .find(|i| i.code == "manifest.interface_unknown")
             .unwrap();
-        assert!(unknown.file.ends_with("bad-unknown.plugin.json"), "{}", unknown.file);
+        assert!(
+            unknown.file.ends_with("bad-unknown.plugin.json"),
+            "{}",
+            unknown.file
+        );
         assert_eq!(unknown.item, "interface");
         assert!(unknown.message.contains("galaxy"), "{}", unknown.message);
-        assert!(unknown.message.contains("interceptor"), "应列出合法值：{}", unknown.message);
+        assert!(
+            unknown.message.contains("interceptor"),
+            "应列出合法值：{}",
+            unknown.message
+        );
 
         std::fs::remove_dir_all(&dir).ok();
     }
@@ -1813,7 +1828,10 @@ mod tests {
                 "slash_commands",
                 r#""slash_commands":[{"name":"/review","description":"d"}]"#,
             ),
-            ("subagents", r#""subagents":[{"name":"s","description":"d"}]"#),
+            (
+                "subagents",
+                r#""subagents":[{"name":"s","description":"d"}]"#,
+            ),
             ("skills", r#""skills":[{"name":"echo"}]"#),
             ("events", r#""events":["agent.*"]"#),
             ("mcp", r#""mcp":{"command":"python","args":["-m","echo"]}"#),
@@ -1829,9 +1847,8 @@ mod tests {
                 PluginManifest::CONTENT_FIELDS.contains(&field),
                 "`declares_content` 漏了能力块 `{field}`"
             );
-            let json = format!(
-                r#"{{"name":"only-{field}","version":"0.1.0","description":"d",{block}}}"#
-            );
+            let json =
+                format!(r#"{{"name":"only-{field}","version":"0.1.0","description":"d",{block}}}"#);
             let m = PluginManifest::from_json(&json)
                 .unwrap_or_else(|e| panic!("`{field}` 夹具解析失败: {e:#}"));
             assert!(m.declares_content(), "`{field}` 非空却判成空壳");

@@ -124,7 +124,7 @@
 
 [data-theme="marguerite-night"] .btn,
 [data-theme="marguerite-night"] .control-segmented,
-[data-theme="marguerite-night"] input,
+[data-theme="marguerite-night"] input:not([type="radio"]):not([type="checkbox"]),
 [data-theme="marguerite-night"] select,
 [data-theme="marguerite-night"] textarea {
   border-radius: var(--radius-control);
@@ -323,11 +323,11 @@
  *   · CSS 版雪脊剪影（body::after）退场，极光（body::before）减淡到 35%，
  *     避免和 3D 的晨曦抢同一个焦点。
  */
-html[data-ridge="1"][data-theme="marguerite-night"] .main,
-html[data-ridge="1"][data-theme="marguerite-night"] .main--chat,
-html[data-ridge="1"][data-theme="marguerite-night"] .chat,
-html[data-ridge="1"][data-theme="marguerite-night"] .chat-body {
-  background: transparent !important;
+html[data-ridge="1"][data-theme="marguerite-night"] #app .main,
+html[data-ridge="1"][data-theme="marguerite-night"] #app .main--chat,
+html[data-ridge="1"][data-theme="marguerite-night"] #app .chat,
+html[data-ridge="1"][data-theme="marguerite-night"] #app .chat-body {
+  background: transparent;
 }
 
 html[data-ridge="1"][data-theme="marguerite-night"] body::after {

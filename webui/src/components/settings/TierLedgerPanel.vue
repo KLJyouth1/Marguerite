@@ -238,7 +238,7 @@ onMounted(load)
   background: color-mix(in srgb, var(--danger) 8%, transparent);
   color: var(--danger);
   border-radius: var(--radius-sm);
-  padding: 8px 10px;
+  padding: var(--sp-2) var(--sp-3);
   font-size: var(--fs-xs);
 }
 .tierledger__intro {
@@ -262,7 +262,7 @@ onMounted(load)
 .tierledger__tier {
   display: flex;
   align-items: baseline;
-  gap: 8px;
+  gap: var(--sp-2);
 }
 .tierledger__tier-label,
 .tierledger__lock {
@@ -288,7 +288,7 @@ onMounted(load)
   border-radius: var(--radius-xs);
   background: var(--bg-elevated);
   overflow: hidden;
-  margin: 8px 0;
+  margin: var(--sp-2) 0;
 }
 .tierledger__bar-fill {
   display: block;
@@ -306,7 +306,7 @@ onMounted(load)
   margin: 0 0 var(--sp-2);
   font-size: var(--fs-xs);
 }
-.tierledger__nums > div { display: flex; justify-content: space-between; gap: 8px; }
+.tierledger__nums > div { display: flex; justify-content: space-between; gap: var(--sp-2); }
 .tierledger__nums dt { color: var(--text-dim); }
 .tierledger__nums dd { margin: 0; font-variant-numeric: tabular-nums; }
 .tierledger__reasons {
@@ -319,7 +319,7 @@ onMounted(load)
   font-weight: 600;
 }
 .tierledger__reasons ul {
-  margin: 4px 0 0;
+  margin: var(--sp-1) 0 0;
   padding-left: var(--sp-4);
   display: flex;
   flex-direction: column;
@@ -328,7 +328,7 @@ onMounted(load)
 .tierledger__lock-actions {
   display: flex;
   flex-wrap: wrap;
-  gap: 6px;
+  gap: var(--sp-2);
   margin-bottom: var(--sp-2);
 }
 .tierledger__lock-actions .btn.is-active {
@@ -338,13 +338,13 @@ onMounted(load)
 .tierledger__chains {
   display: flex;
   flex-direction: column;
-  gap: 4px;
+  gap: var(--sp-1);
   font-size: var(--fs-xs);
 }
 .tierledger__chain {
   display: grid;
   grid-template-columns: 42px 1fr;
-  gap: 8px;
+  gap: var(--sp-2);
   align-items: baseline;
 }
 .tierledger__chain-name { color: var(--text-dim); }

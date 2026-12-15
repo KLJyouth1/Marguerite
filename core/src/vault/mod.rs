@@ -95,7 +95,10 @@ pub fn load_master_key() -> Result<String> {
     let state: VaultState = serde_json::from_str(&text)
         .map_err(|e| anyhow!("vault 状态文件损坏（{}）: {e}", p.display()))?;
     if state.kdf != KDF_NAME {
-        return Err(anyhow!("vault KDF 不受支持: {}（期望 {KDF_NAME}）", state.kdf));
+        return Err(anyhow!(
+            "vault KDF 不受支持: {}（期望 {KDF_NAME}）",
+            state.kdf
+        ));
     }
     if state.key.is_empty() {
         return Err(anyhow!("vault 主密钥字段为空（状态文件未正确写入）"));
@@ -148,10 +151,7 @@ mod tests {
     /// 为每个用例注入独立临时目录作为 config_dir（线程局部），互不串扰，
     /// 且**绝**不写入真实 `~/.marguerite/`。
     fn tmp_dir(name: &str) -> PathBuf {
-        let dir = std::env::temp_dir().join(format!(
-            "mgt_vault_{name}_{}",
-            uuid::Uuid::new_v4()
-        ));
+        let dir = std::env::temp_dir().join(format!("mgt_vault_{name}_{}", uuid::Uuid::new_v4()));
         std::fs::create_dir_all(&dir).unwrap();
         Config::set_config_dir_override(dir.clone());
         dir
@@ -165,15 +165,22 @@ mod tests {
             derive::key_b64(&derive::derive_key("pw", &salt_b64, DEFAULT_ITERATIONS).unwrap());
         let token = byok::encrypt_with_key("sk-roundtrip", &key_b64).unwrap();
         assert!(byok::is_encrypted(&token));
-        assert_eq!(byok::decrypt_with_key(&token, &key_b64).unwrap(), "sk-roundtrip");
+        assert_eq!(
+            byok::decrypt_with_key(&token, &key_b64).unwrap(),
+            "sk-roundtrip"
+        );
     }
 
     #[test]
     fn wrong_passphrase_key_fails_with_diagnostic() {
         let salt = derive::generate_salt();
         let salt_b64 = derive::salt_b64(&salt);
-        let k_a = derive::key_b64(&derive::derive_key("right-pw", &salt_b64, DEFAULT_ITERATIONS).unwrap());
-        let k_b = derive::key_b64(&derive::derive_key("wrong-pw", &salt_b64, DEFAULT_ITERATIONS).unwrap());
+        let k_a = derive::key_b64(
+            &derive::derive_key("right-pw", &salt_b64, DEFAULT_ITERATIONS).unwrap(),
+        );
+        let k_b = derive::key_b64(
+            &derive::derive_key("wrong-pw", &salt_b64, DEFAULT_ITERATIONS).unwrap(),
+        );
         let token = byok::encrypt_with_key("topsecret", &k_a).unwrap();
         let err = byok::decrypt_with_key(&token, &k_b).unwrap_err();
         assert!(

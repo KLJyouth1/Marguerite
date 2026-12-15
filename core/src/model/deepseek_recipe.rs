@@ -52,8 +52,8 @@ pub fn render_v41_prompt(messages: &Value, model: Option<&str>) -> Result<String
         "model": model.unwrap_or("DeepSeek-V4.1-Flash"),
         "messages": messages,
     });
-    let req: ChatCompletionRequest =
-        serde_json::from_value(body).map_err(|e| format!("请求体不符合 Chat Completions 形状: {e}"))?;
+    let req: ChatCompletionRequest = serde_json::from_value(body)
+        .map_err(|e| format!("请求体不符合 Chat Completions 形状: {e}"))?;
     let converted = req
         .convert(ConversionOptions::default())
         .map_err(|e| format!("协议转换失败: {e}"))?;
@@ -374,8 +374,14 @@ mod tests {
             {"role": "user", "content": "帮我查一下缓存命中率"}
         ]);
         let prompt = render_v41_prompt(&msgs, Some("DeepSeek-V4.1-Flash")).expect("应渲染成功");
-        assert!(prompt.contains("帮我查一下缓存命中率"), "用户原话必须出现在 prompt: {prompt}");
-        assert!(prompt.contains("你是严工"), "系统提示必须进入 prompt: {prompt}");
+        assert!(
+            prompt.contains("帮我查一下缓存命中率"),
+            "用户原话必须出现在 prompt: {prompt}"
+        );
+        assert!(
+            prompt.contains("你是严工"),
+            "系统提示必须进入 prompt: {prompt}"
+        );
         assert!(prompt.len() > 20, "prompt 不应退化成空壳");
     }
 
@@ -431,7 +437,10 @@ mod tests {
             "<｜Assistant｜>",
             "<｜end▁of▁sentence｜>",
         ] {
-            assert!(tokens.iter().any(|t| t == expected), "缺少标记 {expected}: {v}");
+            assert!(
+                tokens.iter().any(|t| t == expected),
+                "缺少标记 {expected}: {v}"
+            );
         }
     }
 
@@ -441,7 +450,10 @@ mod tests {
         let raw = "<|begin_of_sentence|>你是严工。<|User|>hi<|Assistant|>meow<|end_of_sentence|>";
         let v = parse_v41_response(raw).expect("应解析成功");
         let messages = v["messages"].as_array().expect("messages 应为数组");
-        assert_eq!(messages[0]["content"], "你是严工。", "BOS 不应进入正文: {v}");
+        assert_eq!(
+            messages[0]["content"], "你是严工。",
+            "BOS 不应进入正文: {v}"
+        );
         assert_eq!(messages[2]["content"], "meow", "EOS 不应进入正文: {v}");
         let tokens = tokens_of(&v);
         assert!(tokens.iter().any(|t| t == "<|begin_of_sentence|>"));
@@ -451,12 +463,16 @@ mod tests {
     /// 含 reasoning 的 assistant 段：思考内容单独抽出，正文不含思考。
     #[test]
     fn extracts_reasoning_from_assistant_turn() {
-        let raw = "<｜User｜>1+1=?<｜Assistant｜><think>先做加法</think>等于 2。<｜end▁of▁sentence｜>";
+        let raw =
+            "<｜User｜>1+1=?<｜Assistant｜><think>先做加法</think>等于 2。<｜end▁of▁sentence｜>";
         let v = parse_v41_response(raw).expect("应解析成功");
         let messages = v["messages"].as_array().expect("messages 应为数组");
         assert_eq!(messages.len(), 2);
         assert_eq!(messages[1]["role"], "assistant");
-        assert_eq!(messages[1]["content"], "等于 2。", "思考内容不应混入正文: {v}");
+        assert_eq!(
+            messages[1]["content"], "等于 2。",
+            "思考内容不应混入正文: {v}"
+        );
         assert_eq!(v["reasoning"], "先做加法");
         assert_eq!(v["answer"], "等于 2。");
         let tokens = tokens_of(&v);

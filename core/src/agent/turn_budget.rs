@@ -294,7 +294,9 @@ pub enum BudgetDecision {
         expansions: u32,
     },
     /// 接近软上限但无进展：给一次「该收口」提示，不扩容。
-    Warn { hint: String },
+    Warn {
+        hint: String,
+    },
     /// 终止（携带结构化 breach，供前端展示与错误码回传）。
     Stop {
         reason: BudgetStopReason,
@@ -490,10 +492,7 @@ impl AdaptiveBudget {
             if idle >= Duration::from_secs(self.limits.no_progress_secs as u64) {
                 return self.stop(
                     BudgetStopReason::NoProgressTimeout,
-                    &format!(
-                        "连续 {} 秒没有任何状态变化",
-                        self.limits.no_progress_secs
-                    ),
+                    &format!("连续 {} 秒没有任何状态变化", self.limits.no_progress_secs),
                 );
             }
         }
@@ -501,10 +500,7 @@ impl AdaptiveBudget {
         if self.limits.max_secs > 0 {
             let elapsed = now.saturating_duration_since(self.started_at);
             if elapsed >= Duration::from_secs(self.limits.max_secs as u64) {
-                return self.stop(
-                    BudgetStopReason::WallClock,
-                    "绝对时长预算已耗尽",
-                );
+                return self.stop(BudgetStopReason::WallClock, "绝对时长预算已耗尽");
             }
         }
         // 4) 硬顶：任一维度达到当前上限。
@@ -546,20 +542,14 @@ impl AdaptiveBudget {
     }
 
     /// 病态循环立即终止入口（同一工具+同参 3 次 / 审批后重试）。
-    pub fn stop_pathological(
-        &mut self,
-        reason: BudgetStopReason,
-        detail: &str,
-    ) -> BudgetDecision {
+    pub fn stop_pathological(&mut self, reason: BudgetStopReason, detail: &str) -> BudgetDecision {
         self.stop(reason, detail)
     }
 
     fn stop(&mut self, reason: BudgetStopReason, detail: &str) -> BudgetDecision {
         let (limit, used) = match reason {
             BudgetStopReason::Steps => (self.step_cap as u64, self.steps_used as u64),
-            BudgetStopReason::ToolCalls => {
-                (self.tool_call_cap as u64, self.tool_calls_used as u64)
-            }
+            BudgetStopReason::ToolCalls => (self.tool_call_cap as u64, self.tool_calls_used as u64),
             BudgetStopReason::Tokens => (self.token_cap, self.tokens_used),
             BudgetStopReason::WallClock => (
                 self.limits.max_secs as u64,
@@ -626,11 +616,7 @@ impl AdaptiveBudget {
             ));
         }
         if self.token_cap > 0 && self.tokens_used >= self.token_cap {
-            return Some((
-                BudgetStopReason::Tokens,
-                self.token_cap,
-                self.tokens_used,
-            ));
+            return Some((BudgetStopReason::Tokens, self.token_cap, self.tokens_used));
         }
         None
     }
@@ -640,8 +626,7 @@ impl AdaptiveBudget {
         (self.step_cap > 0 && self.steps_used as f64 >= self.step_cap as f64 * ratio)
             || (self.tool_call_cap > 0
                 && self.tool_calls_used as f64 >= self.tool_call_cap as f64 * ratio)
-            || (self.token_cap > 0
-                && self.tokens_used as f64 >= self.token_cap as f64 * ratio)
+            || (self.token_cap > 0 && self.tokens_used as f64 >= self.token_cap as f64 * ratio)
     }
 
     fn wrap_up_hint(&self) -> String {
@@ -707,10 +692,9 @@ fn format_breach(breach: &BudgetBreach, budget: &AdaptiveBudget) -> String {
             "{tier}token 预算耗尽（{}/{}），已终止本轮",
             breach.used, breach.limit
         ),
-        BudgetStopReason::WallClock => format!(
-            "本轮绝对时长预算（{} 秒）已耗尽，已终止本轮",
-            breach.limit
-        ),
+        BudgetStopReason::WallClock => {
+            format!("本轮绝对时长预算（{} 秒）已耗尽，已终止本轮", breach.limit)
+        }
     }
 }
 
@@ -909,12 +893,18 @@ mod tests {
         let chat = tier_for(ModeKind::Agent, "你好", true, false);
         assert_eq!(chat, BudgetTier::Chat);
         // 无工具 → 问答档
-        assert_eq!(tier_for(ModeKind::Agent, "重构支付模块", false, true), BudgetTier::Chat);
+        assert_eq!(
+            tier_for(ModeKind::Agent, "重构支付模块", false, true),
+            BudgetTier::Chat
+        );
         // 编码信号 → 长程/编码（拿不准取中间档）
         let coding = tier_for(ModeKind::Agent, "帮我改一下这个文件", true, false);
         assert!(matches!(coding, BudgetTier::Coding | BudgetTier::LongRun));
         // 绑定工作区时问答档抬到中间档
-        assert_eq!(tier_for(ModeKind::Agent, "你好", true, true), BudgetTier::Coding);
+        assert_eq!(
+            tier_for(ModeKind::Agent, "你好", true, true),
+            BudgetTier::Coding
+        );
         // Bloom + 非 Simple → 长程
         assert_eq!(
             tier_for(ModeKind::Bloom, "帮我改一下这个文件", true, false),
@@ -931,7 +921,11 @@ mod tests {
         budget.progress_since_expansion = true;
         let decision = budget.decide(Instant::now());
         match decision {
-            BudgetDecision::Expanded { step_cap, expansions, .. } => {
+            BudgetDecision::Expanded {
+                step_cap,
+                expansions,
+                ..
+            } => {
                 assert_eq!(step_cap, 40);
                 assert_eq!(expansions, 1);
             }
@@ -941,7 +935,11 @@ mod tests {
         budget.steps_used = 32;
         budget.progress_since_expansion = true;
         match budget.decide(Instant::now()) {
-            BudgetDecision::Expanded { step_cap, expansions, .. } => {
+            BudgetDecision::Expanded {
+                step_cap,
+                expansions,
+                ..
+            } => {
                 assert_eq!(step_cap, 60);
                 assert_eq!(expansions, 2);
             }

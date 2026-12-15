@@ -191,12 +191,15 @@ const SECRET_ASSIGNMENTS: &[&str] = &[
 /// （`std::env::var("TOKEN")` / `process.env.TOKEN` 不含 `token=`）。
 fn looks_like_secret(text: &str) -> bool {
     let trimmed = text.trim_start();
-    let is_comment = trimmed.starts_with("//") || trimmed.starts_with('#') || trimmed.starts_with('*');
+    let is_comment =
+        trimmed.starts_with("//") || trimmed.starts_with('#') || trimmed.starts_with('*');
     if is_comment {
         return false;
     }
     // 形如 `let token = std::env::var(...)` 的取值式不是硬编码
-    if trimmed.contains("env::var") || trimmed.contains("process.env") || trimmed.contains("os.environ")
+    if trimmed.contains("env::var")
+        || trimmed.contains("process.env")
+        || trimmed.contains("os.environ")
     {
         return false;
     }
@@ -223,16 +226,14 @@ pub fn scan_lines(path: &str, lang: &str, lines: &[DiffLine]) -> Vec<Finding> {
     for dl in lines {
         let text = dl.text.as_str();
 
-        if rule_applies("unwrap-in-lib", lang)
-            && !is_test
-            && text.contains(".unwrap()")
-        {
+        if rule_applies("unwrap-in-lib", lang) && !is_test && text.contains(".unwrap()") {
             out.push(Finding {
                 rule: "unwrap-in-lib",
                 line: dl.line,
                 severity: "error",
                 message: "库代码里 unwrap() 会在 None/Err 上 panic".to_string(),
-                suggestion: "改用 ? 传播，或 unwrap_or_default() / expect(\"<不变量>\")".to_string(),
+                suggestion: "改用 ? 传播，或 unwrap_or_default() / expect(\"<不变量>\")"
+                    .to_string(),
             });
         }
 
@@ -263,11 +264,13 @@ pub fn scan_lines(path: &str, lang: &str, lines: &[DiffLine]) -> Vec<Finding> {
                 line: dl.line,
                 severity: "error",
                 message: "疑似硬编码密钥/口令（会随仓库一起泄露）".to_string(),
-                suggestion: "改从环境变量或凭据库读取（env::var / process.env / secrets.*）".to_string(),
+                suggestion: "改从环境变量或凭据库读取（env::var / process.env / secrets.*）"
+                    .to_string(),
             });
         }
 
-        if rule_applies("dbg-println", lang) && (text.contains("dbg!(") || text.contains("println!("))
+        if rule_applies("dbg-println", lang)
+            && (text.contains("dbg!(") || text.contains("println!("))
         {
             out.push(Finding {
                 rule: "dbg-println",
@@ -478,8 +481,12 @@ pub fn session_of(params: &Value) -> Option<String> {
 /// `INTERNAL`（数据源返回了畸形载荷）。**没有**语义类失败码 ——
 /// 「没有可修项」是 `ok:true` + 空数组，理由写进 `notes`（契约 §1）。
 pub fn build_report(params: &Value) -> Result<Report, (String, String)> {
-    let session = session_of(params)
-        .ok_or_else(|| ("INVALID_REQUEST".to_string(), "review 需要 session（会话键）".to_string()))?;
+    let session = session_of(params).ok_or_else(|| {
+        (
+            "INVALID_REQUEST".to_string(),
+            "review 需要 session（会话键）".to_string(),
+        )
+    })?;
 
     // 唯一数据源：同一次调用，绝不二次读取。
     let changes_value = session_changes::file_changes(&json!({ "session": session }));
@@ -562,8 +569,8 @@ pub fn build_report(params: &Value) -> Result<Report, (String, String)> {
         let id = format!("rev-{:04}", idx + 1);
         // `build_fix_patch` 返回 None 有两种语义（规则本就无机械改法 / 生成后先验失败），
         // 两者对外都是「这条没有补丁」，线格式统一为 `""`；差异已经写进 `notes`。
-        let fix_patch = apply::build_fix_patch(&root, &file, f.line, f.rule, &mut notes)
-            .unwrap_or_default();
+        let fix_patch =
+            apply::build_fix_patch(&root, &file, f.line, f.rule, &mut notes).unwrap_or_default();
         issues.push(Issue {
             id,
             file,
@@ -782,11 +789,19 @@ mod tests {
         let rules: Vec<&str> = hits.iter().map(|h| h.rule).collect();
         assert_eq!(
             rules,
-            vec!["panic-in-lib", "todo-macro", "hardcoded-secret", "dbg-println"],
+            vec![
+                "panic-in-lib",
+                "todo-macro",
+                "hardcoded-secret",
+                "dbg-println"
+            ],
             "{hits:?}"
         );
         assert_eq!(hits[0].severity, "error", "panic 是确定性的，可 error");
-        assert_eq!(hits[1].severity, "warn", "todo 可机械改写，但语义上仍是未完成");
+        assert_eq!(
+            hits[1].severity, "warn",
+            "todo 可机械改写，但语义上仍是未完成"
+        );
     }
 
     #[test]
@@ -867,7 +882,12 @@ mod tests {
 
     fn seed(session: &str, path: &str, before: &str, after: &str) {
         crate::tools::file_change::record_file_change_for(
-            session, path, "modify", before, after, "write_file",
+            session,
+            path,
+            "modify",
+            before,
+            after,
+            "write_file",
         );
     }
 
@@ -877,8 +897,18 @@ mod tests {
         let (_cfg, ws) = env("stats");
         write_ws_file(&ws, "core/src/a.rs", "fn a() {}\n");
         let session = format!("rev-stats-{}", std::process::id());
-        seed(&session, "core/src/a.rs", "fn a() {}\n", "fn a() { let v = x.unwrap(); }\n");
-        seed(&session, "core/src/b.rs", "fn b() {}\n", "fn b() { let w = y.unwrap(); }\n");
+        seed(
+            &session,
+            "core/src/a.rs",
+            "fn a() {}\n",
+            "fn a() { let v = x.unwrap(); }\n",
+        );
+        seed(
+            &session,
+            "core/src/b.rs",
+            "fn b() {}\n",
+            "fn b() { let w = y.unwrap(); }\n",
+        );
 
         let v = review_diff(&json!({ "session": session }));
         assert_eq!(v["ok"], true, "{v}");
@@ -891,7 +921,10 @@ mod tests {
             expected,
             "stats.files_changed 必须等于 sessions.fileChanges 的条数: {v}"
         );
-        assert_eq!(v["data"]["stats"]["files_changed"], v["stats"]["files_changed"]);
+        assert_eq!(
+            v["data"]["stats"]["files_changed"],
+            v["stats"]["files_changed"]
+        );
         // 顶层与 data 是同一份内容（别名，不是二次计算）
         assert_eq!(v["issues"], v["data"]["issues"]);
     }
@@ -951,7 +984,10 @@ mod tests {
                 .collect()
         };
         assert_eq!(ids(&one), ids(&two), "同一输入重复调用必须给同一批 id");
-        assert_eq!(ids(&one), vec!["rev-0001".to_string(), "rev-0002".to_string()]);
+        assert_eq!(
+            ids(&one),
+            vec!["rev-0001".to_string(), "rev-0002".to_string()]
+        );
     }
 
     #[test]
@@ -982,16 +1018,31 @@ mod tests {
         write_ws_file(&ws, "core/src/e.rs", "fn e() {}\n");
         write_ws_file(&ws, "webui/src/e.ts", "export const e = 1\n");
         let session = format!("rev-include-{}", std::process::id());
-        seed(&session, "core/src/e.rs", "fn e() {}\n", "fn e() { a.unwrap(); }\n");
-        seed(&session, "webui/src/e.ts", "export const e = 1\n", "export const e = 2\n");
+        seed(
+            &session,
+            "core/src/e.rs",
+            "fn e() {}\n",
+            "fn e() { a.unwrap(); }\n",
+        );
+        seed(
+            &session,
+            "webui/src/e.ts",
+            "export const e = 1\n",
+            "export const e = 2\n",
+        );
 
         let v = review_diff(&json!({ "session": session.clone(), "include": ["rust"] }));
-        assert_eq!(v["stats"]["files_changed"], 2, "数据源条数不受过滤器影响: {v}");
+        assert_eq!(
+            v["stats"]["files_changed"], 2,
+            "数据源条数不受过滤器影响: {v}"
+        );
         assert_eq!(v["stats"]["skipped"], 1, "TS 文件应被跳过并计数: {v}");
         assert_eq!(v["stats"]["issues"], 1, "只应报 rust 那条: {v}");
         let notes = v["notes"].as_array().unwrap();
         assert!(
-            notes.iter().any(|n| n.as_str().unwrap().contains("include")),
+            notes
+                .iter()
+                .any(|n| n.as_str().unwrap().contains("include")),
             "跳过必须留痕: {v}"
         );
     }
@@ -1053,7 +1104,10 @@ mod tests {
         assert!(apply::verify_patch(&ws, patch), "补丁必须先验通过: {patch}");
 
         // 不可机械改写的规则不给补丁，但仍要留一句说明
-        let unwrap = issues.iter().find(|i| i["rule"] == "unwrap-in-lib").unwrap();
+        let unwrap = issues
+            .iter()
+            .find(|i| i["rule"] == "unwrap-in-lib")
+            .unwrap();
         assert_eq!(unwrap["fix_patch"], "", "unwrap 没有机械改法");
     }
 

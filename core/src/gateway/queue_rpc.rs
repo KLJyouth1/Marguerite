@@ -35,7 +35,19 @@ pub fn queue_enqueue(params: &Value) -> Value {
     let mut q = task_queue::global()
         .lock()
         .unwrap_or_else(|e| e.into_inner());
-    let id = q.enqueue(title, goal, mode, session, priority);
+    let id = match q.enqueue(title, goal, mode, session, priority) {
+        Ok(id) => id,
+        Err(error) => {
+            // 拒绝必须可见：backlog 已满时不能返回「看起来成功」的 id。
+            return json!({
+                "ok": false,
+                "code": "QUEUE_BACKLOG_FULL",
+                "error": error.to_string(),
+                "total": q.len(),
+                "cap": task_queue::MAX_QUEUE_ITEMS,
+            });
+        }
+    };
     let item = item_view(q.get(&id).expect("刚入队的任务必须存在"));
     if let Err(error) = q.persist() {
         return json!({
@@ -150,7 +162,9 @@ pub fn queue_move(params: &Value) -> Value {
     let up = match dir {
         "up" => true,
         "down" => false,
-        _ => return json!({ "ok": false, "code": "INVALID_REQUEST", "error": "direction 须为 up/down" }),
+        _ => {
+            return json!({ "ok": false, "code": "INVALID_REQUEST", "error": "direction 须为 up/down" })
+        }
     };
     let mut q = task_queue::global()
         .lock()
@@ -252,6 +266,9 @@ mod tests {
             .find(|i| i["id"] == json!(id))
             .cloned()
             .expect("任务仍在队列里");
-        assert_eq!(item["status"], "queued", "拒绝启动后状态必须保持排队: {item}");
+        assert_eq!(
+            item["status"], "queued",
+            "拒绝启动后状态必须保持排队: {item}"
+        );
     }
 }

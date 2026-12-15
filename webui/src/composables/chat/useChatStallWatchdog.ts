@@ -1,5 +1,5 @@
 import { computed, onScopeDispose, ref, watch, type Ref } from 'vue'
-import { taskTerminalStatus } from '@/utils/chat/streamEvents'
+import { frameSessionKey, taskTerminalStatus } from '@/utils/chat/streamEvents'
 
 // Soft content-silence watchdog for the live chat stream.
 //
@@ -50,6 +50,41 @@ const APPROVAL_RESOLVED_EVENTS = new Set([
 ])
 
 export type StallSuspendReason = 'tool-running' | 'approval-pending' | 'ensemble-running' | null
+
+/**
+ * Backend liveness verdict for one supervised run, projected from
+ * `session.event.run_liveness`. `noEvidence` is the honest "cannot prove it is
+ * running" state: the four evidence pieces (proc / log / files / tool) are all
+ * missing or unobserved, so the UI must not present the run as running.
+ */
+export interface RunLivenessVerdict {
+  runId: string
+  kind: string
+  state: string
+  badge: string
+  stallCode: string
+  stallReason: string
+  transition: string
+  noEvidence: boolean
+  atMs: number | null
+}
+
+function textField(record: Record<string, unknown>, key: string): string {
+  const raw = record[key]
+  return typeof raw === 'string' ? raw.trim() : ''
+}
+
+/**
+ * Mirrors `run_registry::is_no_evidence_payload`: an unknown process reading plus
+ * no log / files / tool observation means there is nothing to prove liveness.
+ */
+function evidenceProvesNothing(evidence: unknown): boolean {
+  if (!evidence || typeof evidence !== 'object') return true
+  const record = evidence as Record<string, unknown>
+  const procUnknown = typeof record.proc === 'string' ? record.proc === 'unknown' : true
+  const observed = (key: string) => record[key] !== undefined && record[key] !== null
+  return procUnknown && !observed('log') && !observed('files') && !observed('tool')
+}
 
 export interface UseChatStallWatchdogOptions {
   /** Live-turn flag from useChatStream; the watchdog only runs while true. */
@@ -111,6 +146,7 @@ export function useChatStallWatchdog(options: UseChatStallWatchdogOptions) {
   const activeEnsembleMemberIds = ref<ReadonlySet<string>>(new Set())
   const ensemblePhaseActive = ref(false)
   const dismissedEpisode = ref(false)
+  const runLiveness = ref<RunLivenessVerdict | null>(null)
   let lastContentAt = now()
   let currentEnsemblePhase: 'proposers' | 'aggregator' | '' = ''
   let lastEvaluatedAt = 0
@@ -242,6 +278,7 @@ export function useChatStallWatchdog(options: UseChatStallWatchdogOptions) {
     lastContentAt = now()
     stallActive.value = false
     stallSeconds.value = 0
+    runLiveness.value = null
   }
 
   /**
@@ -295,6 +332,42 @@ export function useChatStallWatchdog(options: UseChatStallWatchdogOptions) {
     noteContent()
   }
 
+  /**
+   * Feed one `session.event.run_liveness` frame. The frame carries its session
+   * only in the WS `meta`, so a run supervised for another session must never
+   * drive this page's watchdog.
+   *
+   * Semantics match `gateway/run_registry.rs::project`: a liveness frame proves
+   * the process is alive, not that it produced anything, so only
+   * `transition === 'recovered'` restarts the content-silence clock. A
+   * `stalled` frame leaves the clock alone — otherwise a wedged run would look
+   * freshly active — and only refreshes the backend verdict shown on the banner.
+   */
+  function noteRunLiveness(payload: unknown, meta: unknown, sessionKey: string) {
+    const frameKey = frameSessionKey(payload, meta)
+    if (frameKey && sessionKey && frameKey !== sessionKey) return
+
+    const record = (payload && typeof payload === 'object' ? payload : {}) as Record<string, unknown>
+    const explicitNoEvidence = record.noEvidence
+    const atMs = record.at_ms
+    runLiveness.value = {
+      runId: textField(record, 'run_id') || textField(record, 'runId'),
+      kind: textField(record, 'kind'),
+      state: textField(record, 'state'),
+      badge: textField(record, 'badge'),
+      stallCode: textField(record, 'code'),
+      stallReason: textField(record, 'reason'),
+      transition: textField(record, 'transition'),
+      noEvidence: typeof explicitNoEvidence === 'boolean'
+        ? explicitNoEvidence
+        : evidenceProvesNothing(record.evidence),
+      atMs: typeof atMs === 'number' && Number.isFinite(atMs) ? atMs : null,
+    }
+
+    if (runLiveness.value.transition === 'recovered') noteContent()
+    else evaluate()
+  }
+
   /** Full reset (session switch): forget every gate, clock, and dismissal. */
   function reset() {
     clearTurn()
@@ -315,15 +388,18 @@ export function useChatStallWatchdog(options: UseChatStallWatchdogOptions) {
 
   watch(options.isStreaming, streaming => {
     if (streaming) {
-      // New turn: silence is measured from the turn start.
+      // New turn: silence is measured from the turn start, and a verdict about
+      // the previous turn's run must not be shown on this turn's banner.
       lastContentAt = now()
       dismissedEpisode.value = false
       stallActive.value = false
+      runLiveness.value = null
       if (!ticker) ticker = setInterval(evaluate, CHECK_INTERVAL_MS)
     } else {
       stopTicker()
       stallActive.value = false
       dismissedEpisode.value = false
+      runLiveness.value = null
       // Unfinished tools and approvals from an ended turn must not suspend the
       // next one — a missed approval.resolved (e.g. across a WS reconnect)
       // would otherwise gate the watchdog forever.
@@ -342,7 +418,9 @@ export function useChatStallWatchdog(options: UseChatStallWatchdogOptions) {
     stallSeconds,
     suspendReason,
     effectiveThresholdMs,
+    runLiveness,
     noteEvent,
+    noteRunLiveness,
     reset,
     dismiss,
   }

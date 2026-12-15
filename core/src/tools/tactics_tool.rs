@@ -43,10 +43,11 @@ const DESCRIPTION: &str = "协作战术推演（solo / 星型子智能体 / 专�
 
 /// 工具入口：与界面共用 `tactics.*` 处理函数，纯计算、无副作用（Plan 模式可用）。
 pub fn tactics_tool() -> Box<dyn ToolExecutor> {
-    let run: crate::tools::builtin::ToolFn = std::sync::Arc::new(|args: &HashMap<String, String>| {
-        let args = args.clone();
-        Box::pin(async move { run_tactics_tool(args).await })
-    });
+    let run: crate::tools::builtin::ToolFn =
+        std::sync::Arc::new(|args: &HashMap<String, String>| {
+            let args = args.clone();
+            Box::pin(async move { run_tactics_tool(args).await })
+        });
     crate::tools::builtin::make_local_tool(
         "tactics",
         DESCRIPTION,
@@ -83,7 +84,9 @@ pub fn tactics_tool() -> Box<dyn ToolExecutor> {
 }
 
 fn arg_str(args: &HashMap<String, String>, key: &str) -> String {
-    args.get(key).map(|s| s.trim().to_string()).unwrap_or_default()
+    args.get(key)
+        .map(|s| s.trim().to_string())
+        .unwrap_or_default()
 }
 
 fn arg_u64(args: &HashMap<String, String>, key: &str) -> Option<u64> {
@@ -120,7 +123,11 @@ fn num(v: &Value, key: &str) -> f64 {
 
 fn fmt_ms(ms: f64) -> String {
     if ms >= 60_000.0 {
-        format!("{:.0}m{:02.0}s", (ms / 60_000.0).floor(), (ms % 60_000.0) / 1000.0)
+        format!(
+            "{:.0}m{:02.0}s",
+            (ms / 60_000.0).floor(),
+            (ms % 60_000.0) / 1000.0
+        )
     } else if ms >= 1000.0 {
         format!("{:.1}s", ms / 1000.0)
     } else {
@@ -236,7 +243,11 @@ fn render_plan(v: &Value) -> String {
     ));
 
     let recommended = rationale.get("recommended").and_then(Value::as_str);
-    let results = v.get("results").and_then(Value::as_array).cloned().unwrap_or_default();
+    let results = v
+        .get("results")
+        .and_then(Value::as_array)
+        .cloned()
+        .unwrap_or_default();
     let winner = recommended.and_then(|id| {
         results
             .iter()
@@ -276,7 +287,8 @@ fn render_plan(v: &Value) -> String {
             .get("verdicts")
             .and_then(Value::as_array)
             .and_then(|vs| {
-                vs.iter().find(|x| x.get("tactic").and_then(Value::as_str) == Some(id))
+                vs.iter()
+                    .find(|x| x.get("tactic").and_then(Value::as_str) == Some(id))
             })
         {
             let checks: Vec<String> = verdict
@@ -296,11 +308,12 @@ fn render_plan(v: &Value) -> String {
                                 "deadline" => fmt_ms(num(c, "threshold")),
                                 _ => fmt_pct(num(c, "threshold")),
                             };
-                            let state = if c.get("violated").and_then(Value::as_bool).unwrap_or(false) {
-                                "违反"
-                            } else {
-                                "通过"
-                            };
+                            let state =
+                                if c.get("violated").and_then(Value::as_bool).unwrap_or(false) {
+                                    "违反"
+                                } else {
+                                    "通过"
+                                };
                             format!("{id}: {unit} vs 上限 {threshold}（{state}）")
                         })
                         .collect()
@@ -398,7 +411,10 @@ fn render_replay(v: &Value) -> String {
         .get("scenarioSource")
         .and_then(Value::as_str)
         .unwrap_or("unknown");
-    if v.get("insufficientEvidence").and_then(Value::as_bool).unwrap_or(false) {
+    if v.get("insufficientEvidence")
+        .and_then(Value::as_bool)
+        .unwrap_or(false)
+    {
         out.push_str(&format!(
             "反事实回放：这次运行没有可折算的条目（场景来源 {source}），未做任何模拟。\n"
         ));
@@ -408,7 +424,10 @@ fn render_replay(v: &Value) -> String {
     out.push_str(&format!(
         "反事实回放：run={} · 实测 {} {} · {} tok · 场景来源 {source}\n",
         observed.get("runId").and_then(Value::as_str).unwrap_or("?"),
-        observed.get("status").and_then(Value::as_str).unwrap_or("?"),
+        observed
+            .get("status")
+            .and_then(Value::as_str)
+            .unwrap_or("?"),
         fmt_ms(num(observed, "elapsedMs")),
         fmt_tokens(num(observed, "tokens")),
     ));
@@ -430,7 +449,11 @@ fn render_replay(v: &Value) -> String {
     let rationale = &v["rationale"];
     if let Some(id) = rationale.get("recommended").and_then(Value::as_str) {
         out.push_str(&format!("裁决：推荐 {id}\n"));
-    } else if rationale.get("noViableTactic").and_then(Value::as_bool).unwrap_or(false) {
+    } else if rationale
+        .get("noViableTactic")
+        .and_then(Value::as_bool)
+        .unwrap_or(false)
+    {
         out.push_str("裁决：没有任何战术满足判据\n");
     }
     if let Some(why) = v.get("whyChain").and_then(Value::as_array) {
@@ -458,7 +481,10 @@ fn render_replay(v: &Value) -> String {
                     )
                 })
                 .collect();
-            out.push_str(&format!("台账没记录、因此未采信的字段：{}\n", fields.join("；")));
+            out.push_str(&format!(
+                "台账没记录、因此未采信的字段：{}\n",
+                fields.join("；")
+            ));
         }
     }
     out.push_str("回放用实测运行做对照，但依赖形状等未入账字段是显式假设，见上。\n");
@@ -491,15 +517,8 @@ async fn run_tactics_tool(args: HashMap<String, String>) -> Result<ToolResult> {
             }
             let mut params = match serde_json::from_str::<Value>(&raw) {
                 Ok(Value::Object(m)) => Value::Object(m),
-                Ok(_) => {
-                    return err("scenario 必须是 JSON 对象".to_string(), "INVALID_PARAMS")
-                }
-                Err(e) => {
-                    return err(
-                        format!("scenario 不是合法 JSON：{e}"),
-                        "INVALID_PARAMS",
-                    )
-                }
+                Ok(_) => return err("scenario 必须是 JSON 对象".to_string(), "INVALID_PARAMS"),
+                Err(e) => return err(format!("scenario 不是合法 JSON：{e}"), "INVALID_PARAMS"),
             };
             if let Some(n) = arg_u64(&args, "trials") {
                 params["trials"] = json!(n);
@@ -591,7 +610,10 @@ mod tests {
         })
         .to_string();
         let out = tool
-            .execute(&args(&[("action", "plan"), ("scenario", scenario.as_str())]))
+            .execute(&args(&[
+                ("action", "plan"),
+                ("scenario", scenario.as_str()),
+            ]))
             .await
             .unwrap();
         match out {
@@ -615,10 +637,7 @@ mod tests {
     #[tokio::test]
     async fn bad_scenarios_fail_with_stable_codes() {
         let tool = tactics_tool();
-        let out = tool
-            .execute(&args(&[("action", "plan")]))
-            .await
-            .unwrap();
+        let out = tool.execute(&args(&[("action", "plan")])).await.unwrap();
         match out {
             ToolResult::Error { code, .. } => assert_eq!(code, "INVALID_PARAMS"),
             other => panic!("缺 scenario 应报 INVALID_PARAMS，实际 {other:?}"),

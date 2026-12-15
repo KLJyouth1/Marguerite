@@ -657,7 +657,23 @@ impl ProgressReporter {
         })
     }
 
+    /// 监管面主体（#33）：成员级上报器对应**被监管的子代理 run**（`member_id` 就是
+    /// `spawn_supervised` 用的 agent_id）；run 级上报器落到 run_id —— 它没登记探针，
+    /// `liveness` 侧一律 no-op，不会凭空造活性记录。
+    fn supervision_subject(&self) -> &str {
+        if self.member_id.is_empty() {
+            &self.run_id
+        } else {
+            &self.member_id
+        }
+    }
+
     fn emit_tool_call(&self, step_index: usize, tc: &ToolCall) {
+        // 工具开跑即是一次「有产出」的活动（§8.2 E4 前置），并把「在等哪个工具」
+        // 交给阈值表 —— learned 超时只有知道工具名才取得到（§8.3 工具行）。
+        let subject = self.supervision_subject();
+        crate::harness::liveness::note_activity(subject);
+        crate::harness::liveness::note_current_tool(subject, Some(&tc.name));
         let mut payload = self.tool_trace_fields(step_index, &tc.name, None);
         let obj = payload.as_object_mut().expect("工具 trace 字段必须是对象");
         obj.insert("tool".into(), serde_json::json!(tc.name));
@@ -677,6 +693,14 @@ impl ProgressReporter {
         elapsed_ms: u64,
     ) {
         let mut payload = self.tool_trace_fields(step_index, &tc.name, Some(output.len()));
+        // 回执到账 = 一次可核对的活动，同时把这一步记进断点载荷（§8.5-2）：
+        // 续跑时「哪些步骤已经做完」由此而来，而不是让模型自己回忆。
+        crate::harness::liveness::note_tool_result(
+            self.supervision_subject(),
+            &tc.name,
+            ok,
+            elapsed_ms,
+        );
         let obj = payload.as_object_mut().expect("工具 trace 字段必须是对象");
         obj.insert("tool".into(), serde_json::json!(tc.name));
         obj.insert("ok".into(), serde_json::json!(ok));
@@ -881,6 +905,106 @@ pub struct SubAgentManager {
     unattended: bool,
     /// 可选审批门注入，沿子代理异步执行链传入工具回路。
     approval_gate: Option<Arc<crate::guard::gateway::ApprovalGate>>,
+    /// 子代理转录根目录（§8.2 的 E2 证据来源；由 `harness::subagent` 注入）。
+    /// 没注入 = 转录不落在已知位置，E2 必须留「无观测」而不是猜一个路径。
+    /// 用 `OnceLock` 是为了让 setter 收 `&self`：`IsolatedSubagents` 只持有
+    /// `Arc<SubAgentManager>`，没有 `&mut` 通道。
+    transcript_root: std::sync::OnceLock<std::path::PathBuf>,
+    /// 监督面登记（#33）：`agent_id → 终止信号`。
+    ///
+    /// 与编排级 [`crate::orchestration::cancel::CancelSignal`]（整会话「停止」）分开的理由：
+    /// 状态卡的「终止」只该打死被点名的那一个 run，不能顺手掐掉同回合的兄弟成员。
+    terminations:
+        Arc<std::sync::Mutex<HashMap<String, Arc<crate::orchestration::cancel::CancelSignal>>>>,
+    /// 本次派发声明的分发契约（§8.8）。`None` = 没有契约（审计会记「七字段全缺」），
+    /// 而不是「契约完整」—— 缺席必须可观测。
+    declared_contract:
+        Arc<std::sync::RwLock<Option<crate::harness::dispatch_contract::DispatchContract>>>,
+    /// 父 run（监督树的上一条边）；缺省回落到 `usage::current_run()`。
+    parent_run: Arc<std::sync::RwLock<Option<String>>>,
+    /// 重发/续跑所需的原始派发参数（`agent_id → spec`，终态即清，避免无界增长）。
+    retry_specs: Arc<std::sync::Mutex<HashMap<String, RetrySpec>>>,
+}
+
+/// 一次可重发派发的原始参数（§8.4 重试 / §8.5-2 断点续跑的输入面）。
+#[derive(Debug, Clone)]
+struct RetrySpec {
+    task: String,
+    context: String,
+    role_prompt: String,
+    intent: IntentType,
+    complexity: Complexity,
+    timeout: Duration,
+    /// 续跑来源（`Some(old_run_id)` = 这条是从断点续出来的，不是首发）
+    resumed_from: Option<String>,
+}
+
+/// 终态收口的自由函数版：spawn 出来的任务体里没有 `&self`，只能把槽位克隆进去。
+///
+/// 三件事必须一起做，漏一件就是「卡片说谎」的原料：
+/// 1. 台账状态轴落终态（`harness::liveness::finish_run`，同时摘掉活跃探针）；
+/// 2. 终止信号登记表清掉（否则 `terminate` 会对一个已结束的 run 再打一次信号）；
+/// 3. 重发参数清掉（有界，避免 manager 生命周期内无界增长）。
+fn supervise_finish(
+    agent_id: &str,
+    ok: bool,
+    error_code: Option<&str>,
+    summary: &str,
+    events: Option<&Arc<EventBus>>,
+    terminations: &std::sync::Mutex<
+        HashMap<String, Arc<crate::orchestration::cancel::CancelSignal>>,
+    >,
+    retry_specs: &std::sync::Mutex<HashMap<String, RetrySpec>>,
+) {
+    crate::harness::liveness::finish_run(
+        crate::harness::ledger::global(),
+        events,
+        agent_id,
+        ok,
+        error_code,
+        summary,
+    );
+    terminations
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .remove(agent_id);
+    retry_specs
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .remove(agent_id);
+}
+
+/// 续跑时给子代理的「已完成步骤」上下文（来自断点载荷，不重新推断）。
+fn checkpoint_context(run_id: &str, completed: usize) -> Option<String> {
+    let cp = crate::harness::liveness::run_checkpoint(run_id)?;
+    if cp.completed_steps.is_empty() && completed == 0 {
+        return None;
+    }
+    let lines: Vec<String> = cp
+        .completed_steps
+        .iter()
+        .take(20)
+        .map(|step| {
+            let kind = step
+                .get("kind")
+                .and_then(serde_json::Value::as_str)
+                .unwrap_or("step");
+            let tool = step
+                .get("tool")
+                .and_then(serde_json::Value::as_str)
+                .unwrap_or("");
+            format!("- {kind} {tool}").trim_end().to_string()
+        })
+        .collect();
+    Some(format!(
+        "[断点续跑] 此前已完成 {} 步：\n{}\n请勿重复执行已完成步骤，从下一个未完成步骤继续。",
+        cp.completed_steps.len(),
+        if lines.is_empty() {
+            "（无明细）".to_string()
+        } else {
+            lines.join("\n")
+        }
+    ))
 }
 
 impl SubAgentManager {
@@ -910,6 +1034,11 @@ impl SubAgentManager {
             timeout_cap: None,
             unattended: false,
             approval_gate: None,
+            transcript_root: std::sync::OnceLock::new(),
+            terminations: Arc::new(std::sync::Mutex::new(HashMap::new())),
+            declared_contract: Arc::new(std::sync::RwLock::new(None)),
+            parent_run: Arc::new(std::sync::RwLock::new(None)),
+            retry_specs: Arc::new(std::sync::Mutex::new(HashMap::new())),
         }
     }
 
@@ -944,7 +1073,260 @@ impl SubAgentManager {
         manager.timeout_cap = self.timeout_cap;
         manager.unattended = self.unattended;
         manager.approval_gate = self.approval_gate.clone();
+        // 监管面同样继承：worktree 派生出来的管理器不能变成「没有状态卡的影子执行体」
+        if let Some(root) = self.transcript_root.get() {
+            if manager.transcript_root.set(root.clone()).is_err() {
+                tracing::debug!("派生 manager 已注入转录根，沿用先注入的路径");
+            }
+        }
+        manager.terminations = self.terminations.clone();
+        manager.declared_contract = self.declared_contract.clone();
+        manager.parent_run = self.parent_run.clone();
+        manager.retry_specs = self.retry_specs.clone();
         manager
+    }
+
+    // ==================== #33 监管接线（设计册 §⑧）====================
+
+    /// 注入子代理转录根目录（§8.2 的 E2 证据来源）。
+    ///
+    /// 由 `harness::subagent::IsolatedSubagents` 调用：它知道真实落盘位置，
+    /// 本模块不猜 `Config::data_dir()`（猜错会让证据列永远显示「无观测」而不报错）。
+    pub fn set_transcript_root(&self, root: impl Into<std::path::PathBuf>) {
+        // 已注入过就不覆盖：同一个 manager 派生出的 scoped 实例共享转录根目录
+        if self.transcript_root.set(root.into()).is_err() {
+            tracing::debug!("转录根已注入，保留首次路径（不覆盖）");
+        }
+    }
+
+    /// 声明本次派发使用的分发契约（§8.8）。不声明 = 审计记「七字段全缺」。
+    pub fn set_dispatch_contract(
+        &self,
+        contract: Option<crate::harness::dispatch_contract::DispatchContract>,
+    ) {
+        *self
+            .declared_contract
+            .write()
+            .unwrap_or_else(|e| e.into_inner()) = contract;
+    }
+
+    /// 读取已声明的契约（克隆，不持锁跨 await）。
+    pub fn dispatch_contract(&self) -> Option<crate::harness::dispatch_contract::DispatchContract> {
+        self.declared_contract
+            .read()
+            .unwrap_or_else(|e| e.into_inner())
+            .clone()
+    }
+
+    /// 指定父 run（监督树的一条边）。缺省回落到 `usage::current_run()`。
+    pub fn set_parent_run(&self, run_id: Option<String>) {
+        *self.parent_run.write().unwrap_or_else(|e| e.into_inner()) = run_id;
+    }
+
+    fn parent_run_id(&self) -> Option<String> {
+        let declared = self
+            .parent_run
+            .read()
+            .unwrap_or_else(|e| e.into_inner())
+            .clone();
+        declared.or_else(crate::usage::current_run)
+    }
+
+    /// 脱离托管（§8.5-1）：台账转 `daemon` 监督，执行体不再随父回合取消。
+    ///
+    /// 两条腿都必须落地才算成功：台账写 `detached_at` + 进程内标记（竞速分支查它）。
+    pub fn detach(&self, agent_id: &str, actor: &str) -> crate::harness::liveness::DetachReceipt {
+        let receipt = crate::harness::liveness::detach_run(
+            crate::harness::ledger::global(),
+            self.events.as_ref(),
+            agent_id,
+            actor,
+        );
+        if !crate::harness::liveness::is_detached(agent_id) {
+            // 兜底：台账不可用时也要让执行体真的脱离
+            crate::harness::liveness::detach_run(None, self.events.as_ref(), agent_id, actor);
+        }
+        receipt
+    }
+
+    /// 终止一个子代理 run（§8.4「先取终态位再 kill」）。
+    ///
+    /// `kill` 走真取消：触发该 run 自己的终止信号 → 竞速分支立刻丢弃模型/工具
+    /// future（不是等它自己跑完），回执里写明信号是否找到。
+    pub async fn terminate(
+        &self,
+        agent_id: &str,
+        actor: &str,
+    ) -> crate::harness::liveness::TerminateReceipt {
+        let signal = self
+            .terminations
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .get(agent_id)
+            .cloned();
+        let receipt = crate::harness::liveness::terminate_run(
+            crate::harness::ledger::global(),
+            self.events.as_ref(),
+            agent_id,
+            actor,
+            &mut || match &signal {
+                Some(signal) => {
+                    signal.cancel();
+                    Ok(format!(
+                        "cancel_signal=set engine_pid={} future_dropped=true",
+                        std::process::id()
+                    ))
+                }
+                // 没有信号量 = 这次并没有真的取消掉什么：按 `Err` 交回，
+                // 让回执落成 `kill_failed: cancel_signal=absent…` 而不是假装干净。
+                None => Err("cancel_signal=absent（执行体已收尾或未经监管入口启动）".to_string()),
+            },
+        );
+        // 状态轴之外的既有语义收口：manager 内部状态也要落终态（`wait_for` 依赖它）
+        if let Err(error) = self.cancel(agent_id).await {
+            tracing::debug!(agent_id, %error, "终止回执发出后，manager 内部取消未收敛");
+        }
+        receipt
+    }
+
+    /// 断点续跑（§8.5-2）：用台账里存的原始输入重新派发，并把已完成步骤写进上下文。
+    ///
+    /// 与 [`Self::retry`] 的分界就是 §8.4 的副作用红线：已经解析/执行过工具调用的
+    /// 回合**不允许**整回合重发，只能从断点继续。
+    pub async fn resume(&self, agent_id: &str, actor: &str) -> Result<String, String> {
+        let ledger = crate::harness::ledger::global();
+        let plan = crate::harness::liveness::plan_resume(ledger, agent_id);
+        let task = match &plan {
+            crate::harness::liveness::ResumePlan::Resumable {
+                task,
+                completed_steps,
+                ..
+            } => {
+                let context = match checkpoint_context(agent_id, *completed_steps) {
+                    Some(extra) => extra,
+                    None => format!("[断点续跑] 已完成 {completed_steps} 步，从断点继续。"),
+                };
+                (task.clone(), context)
+            }
+            crate::harness::liveness::ResumePlan::Unsupported { reason, .. } => {
+                return Err(reason.clone())
+            }
+        };
+        let spec = self
+            .retry_specs
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .get(agent_id)
+            .cloned();
+        let (role_prompt, intent, complexity, timeout) = match &spec {
+            Some(s) => (
+                s.role_prompt.clone(),
+                s.intent.clone(),
+                s.complexity.clone(),
+                s.timeout,
+            ),
+            None => (
+                String::new(),
+                IntentType::General,
+                Complexity::Medium,
+                subagent_timeout(),
+            ),
+        };
+        let new_id = self
+            .spawn_supervised(
+                &task.0,
+                &task.1,
+                &role_prompt,
+                intent,
+                complexity,
+                timeout,
+                crate::harness::liveness::is_detached(agent_id),
+            )
+            .await
+            .map_err(|e| e.to_string())?;
+        if let Some(mut stored) = self
+            .retry_specs
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .get(agent_id)
+            .cloned()
+        {
+            stored.resumed_from = Some(agent_id.to_string());
+            self.retry_specs
+                .lock()
+                .unwrap_or_else(|e| e.into_inner())
+                .insert(new_id.clone(), stored);
+        }
+        crate::harness::liveness::resume_run(ledger, self.events.as_ref(), agent_id, actor, &plan);
+        crate::harness::liveness::retry_run(ledger, self.events.as_ref(), agent_id, &new_id, actor);
+        // 旧 run 的监管面收口（§8.4）：台账与探针已由 `retry_run` 落终态，这里只清
+        // **管理器侧**的两张登记表的旧键——不然旧 run 的终止信号会一直留在表里，
+        // 既无界增长，又让「终止」能对一条已结束的 run 再打一次信号。
+        self.supervise_finish(
+            agent_id,
+            false,
+            Some("retried"),
+            &format!("resumed_as={new_id}"),
+        );
+        Ok(new_id)
+    }
+
+    /// 整回合重发（§8.4）：只有「没解析出工具调用、也没有执行结果」才允许。
+    ///
+    /// 被红线挡住时返回 `Err(RetryGate)`，调用方必须把原因回给用户并改走 [`Self::resume`]，
+    /// **不得**自行重发（那会让已发生的副作用再发生一遍）。
+    pub async fn retry(&self, agent_id: &str, actor: &str) -> Result<String, String> {
+        let ledger = crate::harness::ledger::global();
+        let gate = crate::harness::liveness::retry_gate(ledger, agent_id);
+        if !gate.allowed {
+            return Err(format!("{} | {}", gate.code, gate.reason));
+        }
+        let Some(spec) = self
+            .retry_specs
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .get(agent_id)
+            .cloned()
+        else {
+            return Err(
+                "RETRY_SPEC_LOST: 原始派发参数不在本进程（重启后只能走断点续跑）".to_string(),
+            );
+        };
+        let new_id = self
+            .spawn_supervised(
+                &spec.task,
+                &spec.context,
+                &spec.role_prompt,
+                // `IntentType`/`Complexity` 都不是 Copy：整份 spec 还要在随后存回 retry 表，
+                // 这里按值传参必须克隆而不是搬走字段（否则 `stored = spec` 半移动）。
+                spec.intent.clone(),
+                spec.complexity.clone(),
+                spec.timeout,
+                crate::harness::liveness::is_detached(agent_id),
+            )
+            .await
+            .map_err(|e| e.to_string())?;
+        let mut stored = spec;
+        stored.resumed_from = None;
+        self.retry_specs
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .insert(new_id.clone(), stored);
+        crate::harness::liveness::retry_run(ledger, self.events.as_ref(), agent_id, &new_id, actor);
+        // 同 [`Self::resume`]：旧 run 的台账由 `retry_run` 收口，管理器侧的终止信号与
+        // 重发参数必须由这里摘掉（新 run 的参数已在上面另存一份）。
+        self.supervise_finish(
+            agent_id,
+            false,
+            Some("retried"),
+            &format!("retried_as={new_id}"),
+        );
+        Ok(new_id)
+    }
+
+    /// 某个子代理 run 的活性状态卡（`runs.liveness.get` 的数据源）。
+    pub fn liveness_card(&self, agent_id: &str) -> Option<serde_json::Value> {
+        crate::harness::liveness::get_card(agent_id, crate::harness::ledger::global())
     }
 
     /// 标记本子代理组是否无人值守执行。
@@ -1107,10 +1489,11 @@ impl SubAgentManager {
             &crate::model::thinking::RoleOverrides::default(),
             task,
         );
-        let inherited_effort = crate::model::thinking::current_turn_effort()
-            .or(role_context.effort);
-        // run 归因同理：成员内工具/模型调用要记到与顶层同一个 run（成本可归集）。
-        let inherited_run = crate::usage::current_run();
+        let inherited_effort =
+            crate::model::thinking::current_turn_effort().or(role_context.effort);
+        // run 归因：成员内的模型/工具调用记到**成员自己的 run**（台账行的
+        // parent_run_id 在 supervise_before_spawn 已指回父 run）——归到父 run 会让
+        // 成员行 tokens/model 恒为 0（桌面端执行复盘 2026-12-11）。
         let metric_session = session_for_task.clone().unwrap_or_default();
         let queued_at = std::time::Instant::now();
         // 「停止」/团队超时要把**在飞的模型请求**也停掉：只有 drop 掉请求 future 才会
@@ -1133,7 +1516,9 @@ impl SubAgentManager {
                         agent.completed_at = Some(Utc::now());
                     }
                     drop(agents);
-                    let _ = completion_tx.send(agent_id_clone);
+                    if let Err(err) = completion_tx.send(agent_id_clone) {
+                        tracing::debug!(error = %err, "子代理完成通知投递失败（接收端已关闭）");
+                    }
                     return;
                 }
             };
@@ -1184,13 +1569,11 @@ impl SubAgentManager {
                         None => scoped.await,
                     }
                 };
-                // run 归因：与顶层同一个 run，成员内工具/模型调用才能被成本归集。
-                let costed = async move {
-                    match inherited_run {
-                        Some(run) => crate::usage::RUN_ID.scope(run, session_scoped).await,
-                        None => session_scoped.await,
-                    }
-                };
+                // run 归因：成员调用记到成员自己的 run（父边已在台账登记），
+                // 这样成员行收尾时能回填真实 tokens/model。
+                let own_run = agent_id_clone.clone();
+                let costed =
+                    async move { crate::usage::RUN_ID.scope(own_run, session_scoped).await };
                 let run = async move {
                     match inherited_effort {
                         Some(effort) => {
@@ -1256,7 +1639,9 @@ impl SubAgentManager {
                 bus.publish(Envelope::subagent_end(&agent_id_clone, ok, &summary));
             }
 
-            let _ = completion_tx.send(agent_id_clone);
+            if let Err(err) = completion_tx.send(agent_id_clone) {
+                tracing::debug!(error = %err, "子代理完成通知投递失败（接收端已关闭）");
+            }
         });
 
         Ok(agent_id)
@@ -1286,6 +1671,121 @@ impl SubAgentManager {
     }
 
     /// 生成角色感知的子代理（带自定义超时）
+    /// 派发前的监管面动作（同步、可失败）：契约审计 → 登记 queued → 断点载荷 →
+    /// 登记重发参数与终止信号。
+    ///
+    /// 返回 `Err(缺口清单)` 表示 `enforce` 策略下拒绝派发；此时**不留下任何 run 行**
+    /// （没有一次没发生的执行该占台账），但审计流水已经记下缺了什么。
+    #[allow(clippy::too_many_arguments)]
+    fn supervise_before_spawn(
+        &self,
+        agent_id: &str,
+        task: &str,
+        context: &str,
+        role_prompt: &str,
+        intent: &IntentType,
+        complexity: &Complexity,
+        timeout: Duration,
+        detached: bool,
+    ) -> Result<(), String> {
+        use crate::harness::{dispatch_contract, ledger as harness_ledger, liveness};
+
+        let ledger = harness_ledger::global();
+        let session = self.session.clone().unwrap_or_default();
+        let contract = crate::harness::dispatch_contract::current_contract()
+            .or_else(|| self.dispatch_contract());
+        let at_ms = chrono::Utc::now().timestamp_millis();
+        let audit = dispatch_contract::audit_dispatch(
+            agent_id,
+            &session,
+            contract.as_ref(),
+            None,
+            self.events.as_ref(),
+            at_ms,
+        );
+        if !audit.allowed {
+            return Err(audit.missing_summary().join(" "));
+        }
+
+        let spec = liveness::RunSpec {
+            target: task.to_string(),
+            parent_run_id: self.parent_run_id(),
+            transcript_path: self
+                .transcript_root
+                .get()
+                .map(|root| root.join(format!("{agent_id}.jsonl"))),
+            expected_artifacts: contract
+                .as_ref()
+                .map(|c| c.expected_artifact_patterns())
+                .unwrap_or_default(),
+            lease_owner: Some(if detached { "daemon" } else { "turn" }.to_string()),
+            contract_hash: audit.contract_hash.clone(),
+            ..liveness::RunSpec::new(agent_id, session.clone(), liveness::RunKind::Subagent)
+        };
+        liveness::register(spec, liveness::RunState::Queued, ledger);
+        if let Some(c) = contract.as_ref() {
+            // 台账里补写一条完整契约的活动（audit_dispatch 在没有 run 行时已写过流水，
+            // 这里只是把哈希钉到行上，供 §11.1 返工率按契约归组）
+            if let Some(ledger) = ledger {
+                if let Err(error) =
+                    ledger.set_run_liveness(&crate::harness::ledger::LivenessUpdate {
+                        run_id: agent_id,
+                        contract_hash: Some(c.hash().as_str()),
+                        ..Default::default()
+                    })
+                {
+                    tracing::debug!(agent_id, %error, "契约哈希写回活动行失败");
+                }
+            }
+        }
+        if detached {
+            liveness::detach_run(ledger, self.events.as_ref(), agent_id, "lead");
+        }
+        // §8.5-2「补齐载荷让 replay 真能跑」：原始输入全文 + 空步骤表落断点。
+        // 载荷存的就是这条 run 的 task 原文，因此重启后 plan_resume 给得出可重发输入。
+        if let Err(error) =
+            liveness::save_run_checkpoint(agent_id, &session, task, Vec::new(), 0, ledger)
+        {
+            tracing::debug!(agent_id, %error, "断点续跑载荷落盘失败");
+        }
+        self.retry_specs
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .insert(
+                agent_id.to_string(),
+                RetrySpec {
+                    task: task.to_string(),
+                    context: context.to_string(),
+                    role_prompt: role_prompt.to_string(),
+                    intent: intent.clone(),
+                    complexity: complexity.clone(),
+                    timeout,
+                    resumed_from: None,
+                },
+            );
+        self.terminations
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .insert(
+                agent_id.to_string(),
+                Arc::new(crate::orchestration::cancel::CancelSignal::default()),
+            );
+        Ok(())
+    }
+
+    /// 终态收口 + 重发参数清理（§8.1b 状态轴；达成与否仍由 `verdict` 表达）。
+    fn supervise_finish(&self, agent_id: &str, ok: bool, error_code: Option<&str>, summary: &str) {
+        supervise_finish(
+            agent_id,
+            ok,
+            error_code,
+            summary,
+            self.events.as_ref(),
+            &self.terminations,
+            &self.retry_specs,
+        )
+    }
+
     pub async fn spawn_spec_with_timeout(
         &self,
         task: &str,
@@ -1295,7 +1795,48 @@ impl SubAgentManager {
         complexity: Complexity,
         timeout: Duration,
     ) -> Result<String> {
+        self.spawn_supervised(
+            task,
+            context,
+            role_prompt,
+            intent,
+            complexity,
+            timeout,
+            false,
+        )
+        .await
+    }
+
+    /// #33 监管接线的入口：登记 → 契约审计 → 派发 → 心跳/判定 → 终态收口。
+    ///
+    /// `detached_at_start=true` 时该 run 一出生就归 daemon 监督，父回合的「停止」
+    /// 不会再掐它（§8.5-1）。这是「后台任务被移到后台后失去监督」那个环境坑的
+    /// 产品化落点：脱离托管是**显式声明**，默认语义仍是随父取消，避免静默泄漏孤儿。
+    #[allow(clippy::too_many_arguments)] // 监督接线的一次性派发参数，拆结构体反而遮住调用点差异
+    pub async fn spawn_supervised(
+        &self,
+        task: &str,
+        context: &str,
+        role_prompt: &str,
+        intent: IntentType,
+        complexity: Complexity,
+        timeout: Duration,
+        detached_at_start: bool,
+    ) -> Result<String> {
         let agent_id = Uuid::new_v4().to_string();
+        // 监督面前置：契约不完整时在**启动前**就拒绝（§8.8），
+        // 而不是派下去跑了一半再回头补验收标准。
+        self.supervise_before_spawn(
+            &agent_id,
+            task,
+            context,
+            role_prompt,
+            &intent,
+            &complexity,
+            timeout,
+            detached_at_start,
+        )
+        .map_err(|e| anyhow!("空泛派发被拒绝：{e}"))?;
         let subagent = SubAgent::new(
             agent_id.clone(),
             task.to_string(),
@@ -1330,8 +1871,8 @@ impl SubAgentManager {
         // 思考档位同理：`TURN_EFFORT` 是 task-local，spawn 后子代理会退回“自适应档”，
         // 表现为“用户拖到 max，子代理/团队仍然不深思”。在父任务里取值，进子任务再 scope。
         let inherited_effort = crate::model::thinking::current_turn_effort();
-        // run 归因同理：成员内工具/模型调用要记到与顶层同一个 run（成本可归集）。
-        let inherited_run = crate::usage::current_run();
+        // run 归因：成员调用记到成员自己的 run（父边由 supervise_before_spawn 登记），
+        // 否则成员行 tokens/model 在收尾时恒为 0（桌面端执行复盘 2026-12-11）。
         // P2·E：成员级可见性上报器（角色标签取人设首句，避免把整段 prompt 塞给前端）
         // 先从共享槽里克隆出 Option，再映射 —— 读锁不能跨进 spawned task。
         let member_progress = self
@@ -1358,6 +1899,16 @@ impl SubAgentManager {
         let inherited_effort = inherited_effort.or(role_context.effort);
         let metric_session = session_for_task.clone().unwrap_or_default();
         let queued_at = std::time::Instant::now();
+        // #33：spawn 体内没有 `&self`，监管面槽位与观测参数先克隆出来。
+        let terminations = self.terminations.clone();
+        let retry_specs = self.retry_specs.clone();
+        let supervise_session = session_for_task.clone().unwrap_or_default();
+        let terminate_signal = self
+            .terminations
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .get(&agent_id)
+            .cloned();
         tokio::spawn(async move {
             // 并发闸门：限制同时运行的子代理数量，使 max_concurrent 真正生效。
             let _permit = match concurrency_gate.clone().acquire_owned().await {
@@ -1374,7 +1925,20 @@ impl SubAgentManager {
                         agent.completed_at = Some(Utc::now());
                     }
                     drop(agents);
-                    let _ = completion_tx.send(agent_id_clone);
+                    // 监管面同样收口（§8.1b）：闸门关闭是「没跑成」，
+                    // 留在 queued 就是卡片上的「说在跑但其实没人跑」。
+                    supervise_finish(
+                        &agent_id_clone,
+                        false,
+                        Some("gate_closed"),
+                        "concurrency_gate_closed",
+                        events.as_ref(),
+                        &terminations,
+                        &retry_specs,
+                    );
+                    if let Err(err) = completion_tx.send(agent_id_clone) {
+                        tracing::debug!(error = %err, "子代理完成通知投递失败（接收端已关闭）");
+                    }
                     return;
                 }
             };
@@ -1390,6 +1954,11 @@ impl SubAgentManager {
                     agent.status = SubAgentStatus::Running;
                 }
             }
+            // 拿到并发许可 = 真的开跑：状态轴 queued → running（§8.1b 的进入条件）。
+            crate::harness::liveness::mark_running(
+                &agent_id_clone,
+                crate::harness::ledger::global(),
+            );
             let member_started_ms = std::time::Instant::now();
             if let Some(p) = &member_progress {
                 p.emit(
@@ -1398,9 +1967,17 @@ impl SubAgentManager {
                 );
             }
 
-            // 执行体与取消信号竞速：用户点「停止」时直接丢弃模型/工具的 future，
-            // 而不是等它自己跑完（否则后台继续烧 token，卡片也不会结束）。
+            // 执行体与取消/终止信号竞速 + 心跳/活性观测（#33 · §8.3）。
+            //
+            // 三条与旧行为等价、一条是新增：
+            // · 「停止」仍然立刻丢弃执行 future（后台不再继续烧 token）；
+            // · 新增**每子代理**的终止信号：状态卡点「终止」只打死被点名的那一个；
+            // · 新增 **detach**：已脱离托管的 run 收到父级取消时继续跑完（§8.5-1）；
+            // · 新增心跳：同一个循环里每 `heartbeat_interval` 观测一次证据四件套并冒泡，
+            //   不另起常驻任务 —— 定时器随本 future 一起销毁，跑掉的执行体不会留下
+            //   「还在发心跳」的幽灵（那正是本轨要消灭的反面）。
             let mut cancelled = false;
+            let mut terminated = false;
             let result = {
                 let exec = async {
                     tokio::time::timeout(timeout, async {
@@ -1434,12 +2011,11 @@ impl SubAgentManager {
                                 None => scoped.await,
                             }
                         };
-                        // run 归因：与顶层同一个 run，成员内工具/模型调用才能被成本归集。
+                        // run 归因：成员调用记到成员自己的 run（父边已在台账登记），
+                        // 收尾时才能回填真实 tokens/model。
+                        let own_run = agent_id_clone.clone();
                         let costed = async move {
-                            match inherited_run {
-                                Some(run) => crate::usage::RUN_ID.scope(run, session_scoped).await,
-                                None => session_scoped.await,
-                            }
+                            crate::usage::RUN_ID.scope(own_run, session_scoped).await
                         };
                         match inherited_effort {
                             Some(effort) => {
@@ -1452,20 +2028,50 @@ impl SubAgentManager {
                     })
                     .await
                 };
-                match &cancel_signal {
-                    Some(signal) => tokio::select! {
+                tokio::pin!(exec);
+                let mut ticker =
+                    tokio::time::interval(crate::harness::liveness::heartbeat_interval());
+                ticker.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Delay);
+                let mut out: Option<
+                    Result<Result<String, anyhow::Error>, tokio::time::error::Elapsed>,
+                > = None;
+                loop {
+                    tokio::select! {
                         biased;
-                        _ = signal.cancelled() => {
-                            cancelled = true;
-                            None
+                        // 1) 状态卡的「终止」：任何情况下都生效（detach 也不例外）
+                        _ = wait_cancel(terminate_signal.clone()) => {
+                            terminated = true;
+                            break;
                         }
-                        r = exec => Some(r),
-                    },
-                    None => Some(exec.await),
+                        // 2) 整回合「停止」：已脱离托管的 run 不受它影响（§8.5-1）
+                        _ = wait_cancel(cancel_signal.clone()),
+                            if !crate::harness::liveness::is_detached(&agent_id_clone) =>
+                        {
+                            cancelled = true;
+                            break;
+                        }
+                        // 3) 心跳 + 证据四件套观测 + 卡住判定（可冒泡 run_liveness）
+                        _ = ticker.tick() => {
+                            supervise_heartbeat(
+                                &agent_id_clone,
+                                &supervise_session,
+                                events.as_ref(),
+                            );
+                        }
+                        // 4) 执行体自己收尾
+                        r = &mut exec => {
+                            out = Some(r);
+                            break;
+                        }
+                    }
                 }
+                // 收尾前补一次观测：终态之前的最后一段静默也要留在台账里
+                supervise_heartbeat(&agent_id_clone, &supervise_session, events.as_ref());
+                out
             };
 
             let (mut ok, mut summary) = match &result {
+                None if terminated => (false, "Terminated by supervision".to_string()),
                 None => (false, "已取消".to_string()),
                 Some(Ok(Ok(o))) => (true, o.clone()),
                 Some(Ok(Err(e))) => (false, e.to_string()),
@@ -1548,6 +2154,41 @@ impl SubAgentManager {
             // 终态已写入；别持着 agents 锁做事件扇出（订阅方可能反查管理器）。
             drop(agents);
 
+            // 额度/余额耗尽（HTTP 402 / insufficient_quota / balance）不是「子代理自己失败」：
+            // 之前一律记 subagent_failed，UI 只能看到「执行失败」，真实原因被吞。
+            // 这里按错误文本归类（模型层已把 402 归 Quota；子代理这条路拿到的是原始报文），
+            // 让台账能直接回答「是模型额度断了，不是活干错了」。
+            let quota_exhausted = {
+                let s = summary.to_lowercase();
+                !ok && (s.contains("quota")
+                    || s.contains("insufficient")
+                    || s.contains("balance")
+                    || s.contains("402"))
+            };
+            // #33 监管收口：状态轴落终态 + 摘探针 + 清登记 + 冒泡一帧 `run_liveness`。
+            // 终因子因进 `error_code`（§8.1b），达成与否仍由 `verdict` 表达（这里恒
+            // `unverified`：子代理自述「我做完了」不是证据）。
+            let supervise_code: Option<&str> = if ok {
+                None
+            } else if cancelled || cancelled_by_user || terminated {
+                Some("cancelled")
+            } else if timed_out {
+                Some("timeout")
+            } else if quota_exhausted {
+                Some("provider_quota_exhausted")
+            } else {
+                Some("subagent_failed")
+            };
+            supervise_finish(
+                &agent_id_clone,
+                ok,
+                supervise_code,
+                &summary,
+                events.as_ref(),
+                &terminations,
+                &retry_specs,
+            );
+
             if let Some(p) = &member_progress {
                 // 产物清单是「分工协同」唯一可核的交接证据：摘要可以写得漂亮却是空的，
                 // 文件路径不能。截断与否如实上报，前端不得把「条数少」当成「没交付」。
@@ -1583,7 +2224,9 @@ impl SubAgentManager {
                 bus.publish(Envelope::subagent_end(&agent_id_clone, ok, &summary));
             }
 
-            let _ = completion_tx.send(agent_id_clone);
+            if let Err(err) = completion_tx.send(agent_id_clone) {
+                tracing::debug!(error = %err, "子代理完成通知投递失败（接收端已关闭）");
+            }
         });
 
         Ok(agent_id)
@@ -2323,6 +2966,60 @@ fn truncate_chars(text: &str, max: usize) -> String {
         out.push('…');
     }
     out
+}
+
+/// `Option<CancelSignal>` 的统一等待：没有信号时永远不 ready（保持既有「无停止按钮」语义）。
+async fn wait_cancel(signal: Option<Arc<crate::orchestration::cancel::CancelSignal>>) {
+    match signal {
+        Some(signal) => signal.cancelled().await,
+        None => std::future::pending::<()>().await,
+    }
+}
+
+/// 一次心跳：发 `run_heartbeat`（只证明活着）+ 跑一遍活性判定（§8.3）。
+///
+/// 心跳 payload 按 §8.3 带 `{run_id, state, step, last_tool, evidence_digest}` ——
+/// 前端据此区分「还在跳但没产出」（黄）与「跳都不跳」（红），只发空帧就退化成转圈动画。
+/// `tick` 内部去抖：状态没变就不重复冒泡 `run_liveness`，所以每 15s 调一次
+/// 不会把事件流刷成噪音。
+fn supervise_heartbeat(run_id: &str, session: &str, bus: Option<&Arc<EventBus>>) {
+    use crate::harness::liveness;
+    let at_ms = chrono::Utc::now().timestamp_millis();
+    let ledger = crate::harness::ledger::global();
+    let tick = liveness::tick(
+        run_id,
+        bus,
+        ledger,
+        &liveness::StallThresholds::from_env(),
+        at_ms,
+    );
+    let Some(bus) = bus.filter(|_| !session.trim().is_empty()) else {
+        return;
+    };
+    let row = ledger.and_then(|l| l.get_run_liveness(run_id).ok().flatten());
+    let state = tick
+        .as_ref()
+        .map(|t| t.state.as_str().to_string())
+        .or_else(|| row.as_ref().map(|r| r.state.clone()))
+        .unwrap_or_default();
+    let digest = row
+        .as_ref()
+        .map(|r| liveness::LivenessEvidence::from_json(&r.evidence, at_ms).digest())
+        .unwrap_or_else(|| "unobserved".to_string());
+    bus.publish(Envelope::new(
+        crate::events::envelope::EventType::RunHeartbeat,
+        serde_json::json!({
+            "session_key": session,
+            "task_id": run_id,
+            "run_id": run_id,
+            "phase": "subagent",
+            "state": state,
+            "step": row.as_ref().and_then(|r| r.step),
+            "last_tool": liveness::current_tool(run_id),
+            "evidence_digest": digest,
+        }),
+        session,
+    ));
 }
 
 #[cfg(test)]
@@ -3371,10 +4068,7 @@ mod tests {
         );
 
         let digest = member.accept_products();
-        let recorded = digest
-            .files
-            .get(&path)
-            .expect("登记的产物必须进验收账本");
+        let recorded = digest.files.get(&path).expect("登记的产物必须进验收账本");
         assert_ne!(recorded, DIGEST_ABSENT);
         assert_eq!(recorded.len(), 64, "sha256 hex 应为 64 字符");
         assert_eq!(digest.reverify(), ProductReverify::Unchanged);
@@ -3404,7 +4098,10 @@ mod tests {
             "还没验收不能拿空表冒充账本"
         );
         let member = run.for_member("m-1", "写手");
-        member.note_artifact("write_file", &serde_json::json!({ "path": path }).to_string());
+        member.note_artifact(
+            "write_file",
+            &serde_json::json!({ "path": path }).to_string(),
+        );
         run.merge_run_products(&member.accept_products());
 
         let merged = run
@@ -3442,7 +4139,10 @@ mod tests {
             ..RoleContext::none()
         };
         let out = with_role_context(base, &ctx);
-        assert!(out.starts_with("base-contract\n\n"), "上下文必须追加在契约之后");
+        assert!(
+            out.starts_with("base-contract\n\n"),
+            "上下文必须追加在契约之后"
+        );
         let perm = out.find("沙箱：read-only").expect("权限段缺失");
         let mem = out.find("## 相关记忆").expect("记忆段缺失");
         assert!(perm < mem, "权限段必须排在记忆段之前: {out}");
@@ -3546,7 +4246,10 @@ mod tests {
         );
         let ctx_pos = body.find("probe-context-7f3a").unwrap();
         let contract_pos = body.find("派单契约").unwrap();
-        assert!(ctx_pos < contract_pos, "契约应追加在任务/上下文之后而非取代它们");
+        assert!(
+            ctx_pos < contract_pos,
+            "契约应追加在任务/上下文之后而非取代它们"
+        );
     }
 
     /// 非角色遗留路径也必须收到同一份派单契约（此前只有英文人设＋任务，无任何约束）。

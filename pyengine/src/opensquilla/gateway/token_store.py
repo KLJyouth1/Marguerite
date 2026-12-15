@@ -10,7 +10,7 @@ import secrets
 import sqlite3
 import threading
 import time
-from collections import defaultdict, deque
+from collections import OrderedDict, deque
 from collections.abc import Callable, Iterable
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -20,6 +20,20 @@ _TOKEN_PATTERN = re.compile(
 )
 _DUMMY_DIGEST = hashlib.sha256(b"opensquilla-invalid-token").digest()
 _BACKOFF_SECONDS = (1.0, 2.0, 4.0, 8.0, 16.0, 30.0)
+# 限流 key 的取值必须是短且只含安全字符的标识（IPv4/IPv6、token public_id 等）；
+# 超长或含控制字符/空白的输入一律哈希，既保证 key 长度有界，也不会把不同来源
+# 合并进同一个桶（合并等于给攻击者共享配额）。
+_KEY_VALUE_PATTERN = re.compile(r"\A[A-Za-z0-9._:%\[\]-]{1,128}\Z")
+_MAX_TRACKED_KEYS = 4096
+
+
+def _throttle_key(prefix: str, value: object) -> str:
+    text = "" if value is None else str(value).strip()
+    if not text:
+        return f"{prefix}:<unknown>"
+    if _KEY_VALUE_PATTERN.fullmatch(text):
+        return f"{prefix}:{text}"
+    return f"{prefix}:sha256:{hashlib.sha256(text.encode('utf-8')).hexdigest()}"
 
 
 @dataclass(frozen=True)
@@ -224,7 +238,12 @@ class TokenStore:
 
 
 class AuthFailureLimiter:
-    """Sliding-window failure limiter keyed by socket peer and public Token ID."""
+    """Sliding-window failure limiter keyed by socket peer and public Token ID.
+
+    Keys are normalized to a bounded length and the table has a hard cap with
+    least-recently-used eviction, so a flood of random keys cannot grow memory
+    without bound.
+    """
 
     def __init__(
         self,
@@ -232,28 +251,41 @@ class AuthFailureLimiter:
         clock: Callable[[], float] = time.monotonic,
         window_seconds: float = 60.0,
         burst: int = 5,
+        max_entries: int = _MAX_TRACKED_KEYS,
     ) -> None:
         self._clock = clock
         self._window_seconds = float(window_seconds)
         self._burst = int(burst)
-        self._failures: dict[str, deque[float]] = defaultdict(deque)
+        self._max_entries = max(1, int(max_entries))
+        self._failures: OrderedDict[str, deque[float]] = OrderedDict()
         self._lock = threading.Lock()
+
+    def entry_count(self) -> int:
+        """Number of tracked keys; observable for tests and operators."""
+        with self._lock:
+            return len(self._failures)
 
     def record_failure(self, peer_ip: str | None, public_id: str | None) -> float:
         now = self._clock()
         keys = (
-            f"peer:{peer_ip or '<unknown>'}",
-            f"token:{public_id or 'legacy'}",
+            _throttle_key("peer", peer_ip),
+            _throttle_key("token", public_id),
         )
         with self._lock:
             counts: list[int] = []
             for key in keys:
-                failures = self._failures[key]
+                failures = self._failures.get(key)
+                if failures is None:
+                    failures = deque()
+                    self._failures[key] = failures
+                self._failures.move_to_end(key)
                 cutoff = now - self._window_seconds
                 while failures and failures[0] <= cutoff:
                     failures.popleft()
                 failures.append(now)
                 counts.append(len(failures))
+            while len(self._failures) > self._max_entries:
+                self._failures.popitem(last=False)
         overflow = max(counts) - self._burst
         if overflow <= 0:
             return 0.0

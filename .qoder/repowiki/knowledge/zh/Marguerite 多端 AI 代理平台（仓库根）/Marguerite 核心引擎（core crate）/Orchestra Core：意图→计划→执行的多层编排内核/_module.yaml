@@ -1,0 +1,30 @@
+schema_version: 1
+module_path: core_engine/orchestra_core
+title: Orchestra Core：意图→计划→执行的多层编排内核
+scope:
+    - core/src/agent/
+    - core/src/team/
+    - core/src/intent/
+    - core/src/plan/
+    - core/src/goal/
+    - core/src/workflow/
+source_files: []
+depends_on: []
+related_to: []
+kk_module_id: 697a96fc-71c7-45fc-aa51-c91bc08da041
+kk_cards:
+    architecture_design:
+        id: 482a0315-2476-410d-ac3e-14f6123171ba
+        title: Orchestra Core：意图→计划→执行的多层编排内核
+    coding_conventions:
+        id: 7d09dc8e-a4de-427d-a380-23325715e80f
+        title: Orchestra Core：意图→计划→执行的多层编排内核
+    overview:
+        id: 36934ac8-d6fb-456a-8f0f-bdb491c5a9d4
+        title: Orchestra Core：意图→计划→执行的多层编排内核
+    tech_stack:
+        id: e18b1d25-5501-4f51-bd27-3dcd9c335454
+        title: Orchestra Core：意图→计划→执行的多层编排内核
+    unique_setup_and_commands:
+        id: 11b2a1ab-c90b-43d8-afdd-2241e9726fde
+        title: Orchestra Core：意图→计划→执行的多层编排内核

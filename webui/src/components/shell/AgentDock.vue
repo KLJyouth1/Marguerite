@@ -144,7 +144,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown))
   align-items: center;
   gap: var(--sp-2);
   height: 38px;
-  padding: 0 14px;
+  padding: 0 var(--sp-4);
   border: 1px solid color-mix(in srgb, var(--accent) 38%, var(--border));
   border-radius: 999px;
   background: color-mix(in srgb, var(--bg-elevated) 88%, transparent);
@@ -208,7 +208,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown))
 .agent-dock__title {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
+  gap: var(--sp-2);
   color: var(--text);
   font-size: var(--fs-xs);
   font-weight: 650;

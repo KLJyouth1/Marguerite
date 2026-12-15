@@ -299,8 +299,16 @@ impl Model {
             &self.throughput_k_per_min,
             "耗时排序可能失真，但战术之间的相对次序通常仍成立",
         );
-        push("pricePerMTokUsd", &self.price_per_mtok_usd, "成本绝对值不可引用");
-        push("selfDetect", &self.self_detect, "无闸门战术的失败传播率不确定");
+        push(
+            "pricePerMTokUsd",
+            &self.price_per_mtok_usd,
+            "成本绝对值不可引用",
+        );
+        push(
+            "selfDetect",
+            &self.self_detect,
+            "无闸门战术的失败传播率不确定",
+        );
         push("retryBackoff", &self.retry_backoff, "重试成本的量级不确定");
         out
     }
@@ -551,7 +559,10 @@ mod tests {
         ]);
         let err = s.validate().unwrap_err();
         assert!(err.contains("成环"), "{err}");
-        assert!(err.contains('a') && err.contains('b') && err.contains('c'), "{err}");
+        assert!(
+            err.contains('a') && err.contains('b') && err.contains('c'),
+            "{err}"
+        );
     }
 
     #[test]

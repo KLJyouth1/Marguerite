@@ -1,0 +1,27 @@
+schema_version: 1
+module_path: desktop_installer
+title: 桌面安装器与宝塔 MCP 工具集
+scope:
+    - installer/
+    - btpanel-mcp/
+source_files: []
+depends_on: []
+related_to: []
+kk_module_id: 4e66fc78-0e8f-4af1-8d03-684284b39c6d
+kk_ordinal: 9
+kk_cards:
+    architecture_design:
+        id: 6beb85c9-6eda-4c2a-827d-66be129a42ff
+        title: 桌面安装器与宝塔 MCP 工具集
+    coding_conventions:
+        id: fefd7f13-7e4f-4735-a982-7ac9ea9d19fb
+        title: 桌面安装器与宝塔 MCP 工具集
+    overview:
+        id: 3f02243e-1372-40d8-9f25-80096a7b0e0e
+        title: 桌面安装器与宝塔 MCP 工具集
+    tech_stack:
+        id: 544cd63c-729b-484c-b963-a1cc5f26cc01
+        title: 桌面安装器与宝塔 MCP 工具集
+    unique_setup_and_commands:
+        id: 3d787fa9-ce8e-4d11-b2c1-96afbab451e0
+        title: 桌面安装器与宝塔 MCP 工具集

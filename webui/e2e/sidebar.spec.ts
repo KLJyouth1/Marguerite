@@ -450,7 +450,8 @@ test.describe('Sidebar', () => {
   test('Agent administration deep links without reappearing in the primary rail', async ({ page }) => {
     await openControl(page, 'agents')
     await expect(page).toHaveURL(/\/agents$/)
-    await expect(page.locator('.sidebar-core').getByText('Agents', { exact: true })).toHaveCount(0)
+    await page.getByTestId('workspace-all-tools').click()
+    await expect(page.locator('[data-tools-path="/agents"]')).toHaveCount(0)
     await expect(page.locator('.sidebar-nav-group-toggle')).toHaveCount(0)
   })
 
@@ -470,7 +471,7 @@ test.describe('Sidebar', () => {
       }
       return {
         sidebar: pick('.sidebar'),
-        core: pick('.sidebar-core'),
+        core: pick('.workspace-rail'),
         list: pick('.sidebar-history-list'),
       }
     })

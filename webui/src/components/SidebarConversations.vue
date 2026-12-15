@@ -85,7 +85,7 @@ const emit = defineEmits<{
 }>()
 
 const { confirm } = useConfirm()
-const { t } = useI18n()
+const { t, te } = useI18n()
 
 const TASK_ATTENTION_LABEL_KEYS: Record<Exclude<SessionTaskAttention, 'none'>, string> = {
   running: 'shared.sidebar.taskRunning',
@@ -415,6 +415,90 @@ const totalRows = computed(() =>
 const hasFilterMatches = computed(() =>
   visibleSections.value.some(section => section.rows.some(row => !isWorkspaceRow(row))),
 )
+
+/* ── Date grouping (Ekko-style checklist) ─────────────────────────── */
+
+type DateBucket = 'today' | 'yesterday' | 'week' | 'earlier'
+
+/**
+ * 分组头文案优先复用既有 key：
+ *   · 今天 / 昨天 → 聊天日分隔符 `chat.daySep.*`（六语齐全）；
+ *   · 过去 7 天 → 内容检索的时间档 `contentSearch.last7d`（"近 7 天"，六语齐全）；
+ *   · 更早 → `shared.sidebar.groupEarlier`（待主代理落盘六语；`te()` 兜底成
+ *     英文 "Earlier"，绝不让分组头渲染成裸 key 路径）。
+ */
+const DATE_GROUP_KEYS: Record<DateBucket, string> = {
+  today: 'chat.daySep.today',
+  yesterday: 'chat.daySep.yesterday',
+  week: 'contentSearch.last7d',
+  earlier: 'shared.sidebar.groupEarlier',
+}
+
+const DATE_GROUP_FALLBACK: Record<DateBucket, string> = {
+  today: 'Today',
+  yesterday: 'Yesterday',
+  week: 'Last 7 days',
+  earlier: 'Earlier',
+}
+
+function startOfDayMs(ms: number): number {
+  const d = new Date(ms)
+  d.setHours(0, 0, 0, 0)
+  return d.getTime()
+}
+
+/**
+ * 落到四个**自然日**桶之一（今天 / 昨天 / 过去 7 天 / 更早）。用自然日而不是
+ * 24 小时滚动窗口：昨天 23:00 的会话不满 24 小时，但绝不能落进「今天」。
+ * Math.round 消化 DST 造成的 ±1 小时日长抖动；未来时钟偏差按今天处理。
+ */
+function dateBucketOf(ts: number | null | undefined, now = Date.now()): DateBucket {
+  if (ts == null || !Number.isFinite(ts)) return 'earlier'
+  const dayDiff = Math.round((startOfDayMs(now) - startOfDayMs(Number(ts))) / 86_400_000)
+  if (dayDiff <= 0) return 'today'
+  if (dayDiff === 1) return 'yesterday'
+  if (dayDiff < 7) return 'week'
+  return 'earlier'
+}
+
+function dateBucketOfRow(row: SidebarConversationItem): DateBucket {
+  // 与行尾时间同一把锚（最后活跃时刻），分组头与行尾读数永不互相矛盾。
+  return dateBucketOf(idleAnchorMs(row) ?? row.updatedAt)
+}
+
+/**
+ * 只有 recents 区的顶层会话行参与日期分组：项目任务行（depth > 0 或属于
+ * workspace 账本）继续归项目头管，空项目占位也不是会话。
+ */
+function isDateGroupable(row: SidebarConversationItem): boolean {
+  return row.rowKind === 'session'
+    && row.depth === 0
+    && !projectRowKeys.value.has(row.key)
+}
+
+/** row.key → 应渲染在该行**上方**的日期分组头（桶变化时才记一次）。 */
+const dateGroupAbove = computed(() => {
+  const map = new Map<string, DateBucket>()
+  for (const section of visibleSections.value) {
+    let lastBucket: DateBucket | null = null
+    for (const row of section.rows) {
+      if (!isDateGroupable(row)) continue
+      const bucket = dateBucketOfRow(row)
+      if (bucket !== lastBucket) map.set(row.key, bucket)
+      lastBucket = bucket
+    }
+  }
+  return map
+})
+
+function dateGroupAboveRow(rowKey: string): DateBucket | undefined {
+  return dateGroupAbove.value.get(rowKey)
+}
+
+function dateGroupLabel(bucket: DateBucket): string {
+  const key = DATE_GROUP_KEYS[bucket]
+  return te(key) ? t(key) : DATE_GROUP_FALLBACK[bucket]
+}
 
 /* ── Session drag ordering ────────────────────────────────────────── */
 
@@ -987,15 +1071,25 @@ function onSelectRow(row: SidebarConversationItem) {
           tag="div"
           class="sidebar-group__body"
         >
+          <template v-for="row in section.rows" :key="row.key">
+            <!-- Ekko-style checklist: a calendar-bucket header (今天 / 昨天 /
+                 过去 7 天 / 更早) whenever the bucket changes. Only recents-zone
+                 top-level session rows get one; project rows stay under their
+                 workspace header. -->
+            <div
+              v-if="dateGroupAboveRow(row.key)"
+              class="sidebar-date-group"
+              :data-bucket="dateGroupAboveRow(row.key)"
+              data-testid="sidebar-date-group"
+            >{{ dateGroupLabel(dateGroupAboveRow(row.key)!) }}</div>
           <div
-            v-for="row in section.rows"
-            :key="row.key"
             class="sidebar-history-row"
             :class="{
               'is-selected': row.rowKind === 'session' && isRowSelected(row.key),
               'sidebar-history-row--workspace': row.rowKind === 'workspace',
               'sidebar-history-row--workspace-empty': row.rowKind === 'workspace-empty',
               'sidebar-history-row--recent-start': row.key === firstRecentRowKey,
+              'has-date-group-above': Boolean(dateGroupAboveRow(row.key)),
               'is-unavailable': row.rowKind === 'workspace' && row.workspaceAvailable === false,
               'is-reorderable': canDragRow(row),
               'is-dragging': draggedRowKey === row.key,
@@ -1324,6 +1418,7 @@ function onSelectRow(row: SidebarConversationItem) {
               {{ agentInitial(row.agentName) }}
             </button>
           </div>
+          </template>
         </TransitionGroup>
       </div>
       <!-- A1：默认只渲染最近 N 条会话，其余收在这里（可展开/收起），
@@ -1352,3 +1447,38 @@ function onSelectRow(row: SidebarConversationItem) {
     </div>
   </div>
 </template>
+
+<style scoped>
+/* 日期分组头（今天 / 昨天 / 过去 7 天 / 更早）：muted 小字 + 发丝线，
+   与 eyebrow 同层级但更安静，让会话行成为视觉主角。 */
+.sidebar-date-group {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  margin: var(--sp-3) var(--sp-2) 0;
+  padding: 0 var(--sp-1);
+  color: var(--sidebar-text-soft);
+  font-size: var(--fs-2xs);
+  font-weight: 600;
+  letter-spacing: 0.05em;
+  user-select: none;
+}
+
+.sidebar-date-group::after {
+  flex: 1;
+  height: 1px;
+  background: var(--border);
+  content: "";
+}
+
+/* 首个 recents 行由日期头领起时，日期头就是该区的标签：base.css 的
+   「Recents」伪元素（::before, top:-35px）与 43px 区隔边距会正好压在日期头
+   位置上，两者只能留一个。data-zone-label 属性本身保留（测试与读屏仍可用）。 */
+.sidebar-history-row--recent-start.has-date-group-above {
+  margin-top: 1px;
+}
+
+.sidebar-history-row--recent-start.has-date-group-above::before {
+  content: none;
+}
+</style>

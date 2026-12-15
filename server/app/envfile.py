@@ -11,9 +11,16 @@ def env_path() -> Path:
     return Path(os.environ.get("SITE_ENV_FILE", str(ROOT / ".env")))
 
 
-def read_env() -> dict[str, str]:
+def read_env(path: str | Path | None = None) -> dict[str, str]:
+    """读取 env 文件为字典；不存在一律返回空。
+
+    省略 `path` 时读 [`env_path`]；显式给定时读该文件
+    （运维端点要读 systemd 的 `/etc/marguerite-site.env`，不能落到默认位置）。
+    """
     result: dict[str, str] = {}
-    path = env_path()
+    if path is None:
+        path = env_path()
+    path = Path(path)
     if not path.is_file():
         return result
     for raw_line in path.read_text(encoding="utf-8").splitlines():

@@ -79,7 +79,11 @@ impl App {
             status.tier_label = format!(
                 "{}({}) 剩{:.0}%",
                 s.effective_tier().as_str(),
-                if s.locked_tier.is_some() { "锁" } else { "自" },
+                if s.locked_tier.is_some() {
+                    "锁"
+                } else {
+                    "自"
+                },
                 remaining * 100.0
             );
         }

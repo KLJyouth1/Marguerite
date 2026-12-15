@@ -56,19 +56,31 @@ fn errors_have_stable_codes() {
     assert_eq!(OpsError::invalid("x").code(), "OPS_INVALID_REQUEST");
     assert_eq!(OpsError::forbidden_write().code(), "OPS_FORBIDDEN_WRITE");
     assert_eq!(OpsError::unsafe_path("x").code(), "OPS_UNSAFE_PATH");
-    assert_eq!(OpsError::credential_required().code(), "OPS_CREDENTIAL_REQUIRED");
+    assert_eq!(
+        OpsError::credential_required().code(),
+        "OPS_CREDENTIAL_REQUIRED"
+    );
 }
 
 #[test]
 fn serialization_is_deterministic() {
     let req = ReadOnlyRequest::new("status").with_host(HostRef::new("h", "a", "c").unwrap());
-    assert_eq!(serde_json::to_string(&req).unwrap(), serde_json::to_string(&req).unwrap());
+    assert_eq!(
+        serde_json::to_string(&req).unwrap(),
+        serde_json::to_string(&req).unwrap()
+    );
 }
 
 #[test]
 fn empty_input_is_rejected() {
-    assert_eq!(ReadOnlyRequest::new("").validate().unwrap_err().code(), "OPS_INVALID_REQUEST");
-    assert_eq!(HostRef::new(" ", "h", "c").unwrap_err().code(), "OPS_INVALID_REQUEST");
+    assert_eq!(
+        ReadOnlyRequest::new("").validate().unwrap_err().code(),
+        "OPS_INVALID_REQUEST"
+    );
+    assert_eq!(
+        HostRef::new(" ", "h", "c").unwrap_err().code(),
+        "OPS_INVALID_REQUEST"
+    );
 }
 
 #[test]

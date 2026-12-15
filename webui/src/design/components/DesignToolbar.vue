@@ -97,9 +97,9 @@ const tools: { value: Tool; labelKey: string; hint: string; path: string }[] = [
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 4px;
+  gap: var(--sp-1);
   width: 44px;
-  padding: 6px 0;
+  padding: var(--sp-2) 0;
   background: var(--bg-surface);
   border-right: 1px solid var(--border);
   flex-shrink: 0;
@@ -115,7 +115,7 @@ const tools: { value: Tool; labelKey: string; hint: string; path: string }[] = [
   width: 20px;
   height: 1px;
   background: var(--border);
-  margin: 4px 0;
+  margin: var(--sp-1) 0;
 }
 
 .rail__btn {
@@ -157,7 +157,7 @@ const tools: { value: Tool; labelKey: string; hint: string; path: string }[] = [
   flex-direction: column;
   align-items: center;
   gap: 2px;
-  padding-top: 4px;
+  padding-top: var(--sp-1);
   border-top: 1px solid var(--border);
   width: 100%;
 }

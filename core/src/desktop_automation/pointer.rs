@@ -51,7 +51,9 @@ mod imp {
         unsafe { SetCursorPos(x, y) }.map_err(|e| format!("SetCursorPos({x},{y}) 失败：{e}"))
     }
 
-    fn send(flags: windows::Win32::UI::Input::KeyboardAndMouse::MOUSE_EVENT_FLAGS) -> Result<(), String> {
+    fn send(
+        flags: windows::Win32::UI::Input::KeyboardAndMouse::MOUSE_EVENT_FLAGS,
+    ) -> Result<(), String> {
         let inputs = [INPUT {
             r#type: INPUT_MOUSE,
             Anonymous: INPUT_0 {

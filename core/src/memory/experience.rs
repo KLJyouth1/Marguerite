@@ -265,12 +265,9 @@ impl ExperienceLedger {
                 ) {
                     // 跨进程并发迁移：两个连接可能同时通过上面的存在性检查。
                     // 后到者会收到 duplicate column；只要列最终存在，迁移目标就已满足。
-                    let present_now = crate::bot::migration::column_present(
-                        db,
-                        "experience_ledger",
-                        name,
-                    )
-                    .map_err(anyhow::Error::msg)?;
+                    let present_now =
+                        crate::bot::migration::column_present(db, "experience_ledger", name)
+                            .map_err(anyhow::Error::msg)?;
                     if !present_now {
                         return Err(e.into());
                     }
@@ -1544,10 +1541,7 @@ mod tests {
         );
 
         // 旧上下文（Legacy）看不到任何 bot 文档。
-        assert!(
-            legacy.is_empty(),
-            "无 bot 的旧上下文不得看到 bot 私有文档"
-        );
+        assert!(legacy.is_empty(), "无 bot 的旧上下文不得看到 bot 私有文档");
 
         let _ = std::fs::remove_file(&p);
     }

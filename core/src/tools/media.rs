@@ -78,7 +78,8 @@ pub struct SystemMediaRunner;
 impl MediaRunner for SystemMediaRunner {
     fn run(&self, program: &str, args: &[String], timeout: Duration) -> Result<MediaOutput> {
         // 内置优先：安装包自带 ffmpeg 时不再依赖用户 PATH（见 ffmpeg_bin 的优先级链）。
-        let bin = crate::tools::ffmpeg_bin::resolve(program).unwrap_or_else(|| PathBuf::from(program));
+        let bin =
+            crate::tools::ffmpeg_bin::resolve(program).unwrap_or_else(|| PathBuf::from(program));
         let mut cmd = Command::new(&bin);
         cmd.silent();
         cmd.args(args);
@@ -96,7 +97,10 @@ impl MediaRunner for SystemMediaRunner {
                     if started.elapsed() > timeout {
                         let _ = child.kill();
                         let _ = child.wait();
-                        return Err(anyhow!("TIMEOUT:{program} 超过 {}s 未完成", timeout.as_secs()));
+                        return Err(anyhow!(
+                            "TIMEOUT:{program} 超过 {}s 未完成",
+                            timeout.as_secs()
+                        ));
                     }
                     std::thread::sleep(Duration::from_millis(80));
                 }
@@ -223,11 +227,12 @@ pub fn classify_web_material(url: &str) -> MaterialResult<String> {
         }
         return Ok(v.to_string());
     }
-    let parsed = reqwest::Url::parse(v)
-        .map_err(|e| MaterialError::new(
+    let parsed = reqwest::Url::parse(v).map_err(|e| {
+        MaterialError::new(
             "MATERIAL_URL_INVALID",
             format!("material_ref 不是合法 URL：{v}（{e}）"),
-        ))?;
+        )
+    })?;
     if !matches!(parsed.scheme(), "http" | "https") {
         return Err(MaterialError::new(
             "MATERIAL_URL_SCHEME",
@@ -238,23 +243,23 @@ pub fn classify_web_material(url: &str) -> MaterialResult<String> {
         ));
     }
     // 逐跳复检在 fetch_material_bytes 的 client 里；这里是**初始 URL** 的那一道。
-    SsrfGuard::new()
-        .check(v)
-        .map_err(|e| MaterialError::new(
+    SsrfGuard::new().check(v).map_err(|e| {
+        MaterialError::new(
             "MATERIAL_URL_BLOCKED",
             format!("素材 URL 被 SSRF 防护拒绝：{e}"),
-        ))?;
+        )
+    })?;
     Ok(v.to_string())
 }
 
 /// 把用户给的路径收口到工作区（**绝对路径也必须在登记根内**）。
 fn contained_path(workspace: &RootSet, raw: &str) -> MaterialResult<PathBuf> {
-    workspace
-        .resolve(raw)
-        .map_err(|e| MaterialError::new(
+    workspace.resolve(raw).map_err(|e| {
+        MaterialError::new(
             "MATERIAL_PATH_ESCAPE",
             format!("素材路径必须落在工作区（或会话附加根）内：{e}"),
-        ))
+        )
+    })
 }
 
 /// 解析工具参数里的素材源。
@@ -380,7 +385,11 @@ pub fn parse_material_source(
 pub fn is_material_image_ext(path: &Path) -> bool {
     path.extension()
         .and_then(|e| e.to_str())
-        .map(|e| MATERIAL_IMAGE_EXTS.iter().any(|x| x.eq_ignore_ascii_case(e)))
+        .map(|e| {
+            MATERIAL_IMAGE_EXTS
+                .iter()
+                .any(|x| x.eq_ignore_ascii_case(e))
+        })
         .unwrap_or(false)
 }
 
@@ -407,26 +416,26 @@ pub fn list_material_files(dir: &Path, exts: &[&str]) -> Vec<PathBuf> {
         a.file_name()
             .map(|n| n.to_string_lossy().to_lowercase())
             .unwrap_or_default()
-            .cmp(&b.file_name().map(|n| n.to_string_lossy().to_lowercase()).unwrap_or_default())
+            .cmp(
+                &b.file_name()
+                    .map(|n| n.to_string_lossy().to_lowercase())
+                    .unwrap_or_default(),
+            )
     });
     files
 }
 
 /// 从目录里按 `material_index`（0 起，缺省 0）取一个素材。
-pub fn pick_material_in_dir(
-    dir: &Path,
-    exts: &[&str],
-    index_arg: &str,
-) -> MaterialResult<PathBuf> {
+pub fn pick_material_in_dir(dir: &Path, exts: &[&str], index_arg: &str) -> MaterialResult<PathBuf> {
     let index: usize = if index_arg.is_empty() {
         0
     } else {
-        index_arg
-            .parse::<usize>()
-            .map_err(|_| MaterialError::new(
+        index_arg.parse::<usize>().map_err(|_| {
+            MaterialError::new(
                 "INVALID_PARAMS",
                 format!("material_index 必须是非负整数（0 起），实际：{index_arg}"),
-            ))?
+            )
+        })?
     };
     let files = list_material_files(dir, exts);
     if files.is_empty() {
@@ -483,12 +492,12 @@ pub fn sniff_image_ext(bytes: &[u8]) -> Option<&'static str> {
 
 /// 读取素材字节（先查体积再读，避免超限文件进内存）。
 pub fn read_material_bytes(path: &Path) -> MaterialResult<Vec<u8>> {
-    let len = std::fs::metadata(path)
-        .map(|m| m.len())
-        .map_err(|e| MaterialError::new(
+    let len = std::fs::metadata(path).map(|m| m.len()).map_err(|e| {
+        MaterialError::new(
             "MATERIAL_READ_FAILED",
             format!("读不到素材 {}：{e}", path.display()),
-        ))?;
+        )
+    })?;
     if len > MATERIAL_MAX_BYTES {
         return Err(MaterialError::new(
             "MATERIAL_TOO_LARGE",
@@ -525,13 +534,9 @@ pub fn image_bytes_to_data_uri(bytes: &[u8]) -> MaterialResult<String> {
 
 /// `data:` URI → 字节（带体积上限与解码错误如实上报）。
 pub fn data_uri_to_bytes(uri: &str) -> MaterialResult<Vec<u8>> {
-    let rest = uri
-        .split_once(',')
-        .map(|(_, r)| r)
-        .ok_or_else(|| MaterialError::new(
-            "MATERIAL_URL_INVALID",
-            "data URI 缺少 `,` 分隔的载荷部分。",
-        ))?;
+    let rest = uri.split_once(',').map(|(_, r)| r).ok_or_else(|| {
+        MaterialError::new("MATERIAL_URL_INVALID", "data URI 缺少 `,` 分隔的载荷部分。")
+    })?;
     if rest.len() > MATERIAL_DATA_URI_MAX_CHARS {
         return Err(MaterialError::new(
             "MATERIAL_TOO_LARGE",
@@ -540,10 +545,12 @@ pub fn data_uri_to_bytes(uri: &str) -> MaterialResult<Vec<u8>> {
     }
     base64::engine::general_purpose::STANDARD
         .decode(rest.trim())
-        .map_err(|e| MaterialError::new(
-            "MATERIAL_URL_INVALID",
-            format!("data URI 的 base64 载荷解码失败：{e}"),
-        ))
+        .map_err(|e| {
+            MaterialError::new(
+                "MATERIAL_URL_INVALID",
+                format!("data URI 的 base64 载荷解码失败：{e}"),
+            )
+        })
 }
 
 /// 网络素材的取回通道（可注入：单测不联网，生产用 reqwest）。
@@ -974,10 +981,13 @@ impl MediaTool {
         let mut paths: Vec<PathBuf> = Vec::new();
         if !listed.is_empty() {
             for raw in listed {
-                let p = self.workspace.resolve(&raw).map_err(|e| ToolResult::Error {
-                    message: format!("inputs 中的路径无法收口到工作区：{raw}（{e}）"),
-                    code: "MEDIA_BAD_PATH".into(),
-                })?;
+                let p = self
+                    .workspace
+                    .resolve(&raw)
+                    .map_err(|e| ToolResult::Error {
+                        message: format!("inputs 中的路径无法收口到工作区：{raw}（{e}）"),
+                        code: "MEDIA_BAD_PATH".into(),
+                    })?;
                 if !p.is_file() {
                     return Err(ToolResult::Error {
                         message: format!("inputs 中的素材不存在或不是文件：{}", p.display()),
@@ -991,17 +1001,24 @@ impl MediaTool {
             .map(|s| s.trim())
             .filter(|s| !s.is_empty())
         {
-            let input = self.workspace.resolve(input).map_err(|e| ToolResult::Error {
-                message: e.to_string(),
-                code: "MEDIA_BAD_PATH".into(),
-            })?;
+            let input = self
+                .workspace
+                .resolve(input)
+                .map_err(|e| ToolResult::Error {
+                    message: e.to_string(),
+                    code: "MEDIA_BAD_PATH".into(),
+                })?;
             if input.is_dir() {
                 paths = list_material_files(&input, exts);
                 if paths.is_empty() {
                     return Err(ToolResult::Error {
                         message: format!(
                             "目录里没有可用的{}素材：{}（只认扩展名 {}）",
-                            if action == "slideshow" { "图片" } else { "视频" },
+                            if action == "slideshow" {
+                                "图片"
+                            } else {
+                                "视频"
+                            },
                             input.display(),
                             exts.join(" / ")
                         ),
@@ -1115,10 +1132,7 @@ impl MediaTool {
         }
 
         let argv = if action == "slideshow" {
-            let canvas = match (
-                Self::arg_num(args, "width"),
-                Self::arg_num(args, "height"),
-            ) {
+            let canvas = match (Self::arg_num(args, "width"), Self::arg_num(args, "height")) {
                 (Ok(Some(w)), Ok(Some(h))) if w > 0.0 && h > 0.0 => (w as u32, h as u32),
                 (Ok(None), Ok(None)) => (1280, 720),
                 _ => {
@@ -1289,10 +1303,7 @@ impl ToolExecutor for MediaTool {
             .unwrap_or_default();
         if !ACTIONS.contains(&action.as_str()) {
             return Ok(ToolResult::Error {
-                message: format!(
-                    "不支持的 action「{action}」；可用：{}",
-                    ACTIONS.join(" / ")
-                ),
+                message: format!("不支持的 action「{action}」；可用：{}", ACTIONS.join(" / ")),
                 code: "MEDIA_UNSUPPORTED_ACTION".into(),
             });
         }
@@ -1351,10 +1362,7 @@ impl ToolExecutor for MediaTool {
                         let summary = summarize_probe(&out.stdout);
                         if summary.get("ok").and_then(|v| v.as_bool()) == Some(false) {
                             return Ok(ToolResult::Error {
-                                message: format!(
-                                    "ffprobe 退出码为 0，但输出无法解析：{}",
-                                    summary
-                                ),
+                                message: format!("ffprobe 退出码为 0，但输出无法解析：{}", summary),
                                 code: "MEDIA_PROBE_BAD_OUTPUT".into(),
                             });
                         }
@@ -1384,13 +1392,8 @@ impl ToolExecutor for MediaTool {
                         })
                     }
                 };
-                let scale = match (
-                    num!("width"),
-                    num!("height"),
-                ) {
-                    (Some(w), Some(h)) if w > 0.0 && h > 0.0 => {
-                        Some((w as u32, h as u32))
-                    }
+                let scale = match (num!("width"), num!("height")) {
+                    (Some(w), Some(h)) if w > 0.0 && h > 0.0 => Some((w as u32, h as u32)),
                     (None, None) => None,
                     _ => {
                         return Ok(ToolResult::Error {
@@ -1409,7 +1412,14 @@ impl ToolExecutor for MediaTool {
                     num!("start"),
                     num!("duration"),
                 );
-                self.finish_file_op("ffmpeg", &args_v, &output, false, timeout, "MEDIA_CONVERT_FAILED")
+                self.finish_file_op(
+                    "ffmpeg",
+                    &args_v,
+                    &output,
+                    false,
+                    timeout,
+                    "MEDIA_CONVERT_FAILED",
+                )
             }
             "thumbnail" => {
                 let output = match self.resolve_arg(args, "output") {
@@ -1432,7 +1442,14 @@ impl ToolExecutor for MediaTool {
                     "1".into(),
                     output.to_string_lossy().into_owned(),
                 ];
-                self.finish_file_op("ffmpeg", &args_v, &output, false, timeout, "MEDIA_THUMBNAIL_FAILED")
+                self.finish_file_op(
+                    "ffmpeg",
+                    &args_v,
+                    &output,
+                    false,
+                    timeout,
+                    "MEDIA_THUMBNAIL_FAILED",
+                )
             }
             "frames" => {
                 let output = match self.resolve_arg(args, "output") {
@@ -1465,15 +1482,19 @@ impl ToolExecutor for MediaTool {
                     format!("{count}"),
                     output.to_string_lossy().into_owned(),
                 ];
-                self.finish_file_op("ffmpeg", &args_v, &output, true, timeout, "MEDIA_FRAMES_FAILED")
+                self.finish_file_op(
+                    "ffmpeg",
+                    &args_v,
+                    &output,
+                    true,
+                    timeout,
+                    "MEDIA_FRAMES_FAILED",
+                )
             }
             // 理论上不可达（前面已返回），但**绝不能**用 `unreachable!()`：
             // 白名单与分派一旦再次漂移，这里必须是可行动的结构化错误，而不是进程 panic。
             other => Ok(ToolResult::Error {
-                message: format!(
-                    "不支持的 action「{other}」；可用：{}",
-                    ACTIONS.join(" / ")
-                ),
+                message: format!("不支持的 action「{other}」；可用：{}", ACTIONS.join(" / ")),
                 code: "MEDIA_UNSUPPORTED_ACTION".into(),
             }),
         }
@@ -1544,8 +1565,7 @@ impl MediaTool {
                         code: "MEDIA_EMPTY_OUTPUT".into(),
                     });
                 }
-                let first_output = frame_sequence
-                    .then(|| delivered.to_string_lossy().to_string());
+                let first_output = frame_sequence.then(|| delivered.to_string_lossy().to_string());
                 Ok(ToolResult::Success {
                     data: json!({
                         "ok": true,
@@ -1638,7 +1658,6 @@ pub fn summarize_probe(raw: &str) -> serde_json::Value {
         "audio_streams": audio_count,
     })
 }
-
 
 // MAGIC-NUMBERS: 以下常量替代原先散落在调用点的裸数字。
 /// 媒体下载：连接超时 15s、总超时 120s、最多重试 5 次。
@@ -1735,7 +1754,8 @@ mod tests {
         assert_eq!(a.last().unwrap(), "out.mp4");
         // 参数是离散元素，不存在 `;`/`&&`/`|` 之类的拼接面
         assert!(
-            !a.iter().any(|s| s.contains("&&") || s.contains(';') || s.contains('|')),
+            !a.iter()
+                .any(|s| s.contains("&&") || s.contains(';') || s.contains('|')),
             "参数不得包含 shell 连接符：{a:?}"
         );
     }
@@ -1796,10 +1816,7 @@ mod tests {
         });
         let tool = MediaTool::new(dir.clone(), with_json);
         let r = tool
-            .execute(&args_of(&[
-                ("action", "probe"),
-                ("input", "sample.mp4"),
-            ]))
+            .execute(&args_of(&[("action", "probe"), ("input", "sample.mp4")]))
             .await
             .unwrap();
         let data = r.data().expect("probe 应成功");
@@ -1859,7 +1876,9 @@ mod tests {
             ]))
             .await
             .unwrap();
-        let data = r.data().unwrap_or_else(|| panic!("slideshow 应成功：{r:?}"));
+        let data = r
+            .data()
+            .unwrap_or_else(|| panic!("slideshow 应成功：{r:?}"));
         assert!(data.contains("\"inputs\":2"), "{data}");
         assert!(data.contains("concat-list.txt"), "{data}");
         assert!(dir.join("show.mp4").is_file(), "产物应真的落盘");
@@ -1869,7 +1888,10 @@ mod tests {
         assert_eq!(manifest.matches("duration 2.5").count(), 2, "{manifest}");
         assert_eq!(manifest.matches("file '").count(), 3, "{manifest}");
         // 清单给人看：不得泄漏 canonicalize 的 `\\?\` 前缀（否则写成 `//?/E:/…`）。
-        assert!(!manifest.contains("//?/"), "清单含 verbatim 前缀：{manifest}");
+        assert!(
+            !manifest.contains("//?/"),
+            "清单含 verbatim 前缀：{manifest}"
+        );
 
         let calls = runner.calls.lock().unwrap();
         assert_eq!(calls.len(), 1, "应只起一次 ffmpeg");
@@ -1909,12 +1931,18 @@ mod tests {
 
         let manifest = std::fs::read_to_string(manifest_path_for(&dir.join("joined.mp4"))).unwrap();
         assert_eq!(manifest.matches("file '").count(), 2, "{manifest}");
-        assert!(!manifest.contains("duration"), "纯视频接片不应有 duration：{manifest}");
+        assert!(
+            !manifest.contains("duration"),
+            "纯视频接片不应有 duration：{manifest}"
+        );
 
         let calls = runner.calls.lock().unwrap();
         assert_eq!(calls[0].0, "ffmpeg");
         assert!(
-            calls[0].1.windows(2).any(|w| w[0] == "-c" && w[1] == "copy"),
+            calls[0]
+                .1
+                .windows(2)
+                .any(|w| w[0] == "-c" && w[1] == "copy"),
             "默认应无损 copy：{:?}",
             calls[0].1
         );
@@ -2020,12 +2048,23 @@ mod tests {
                 .expect("启动 ffmpeg");
             assert!(out.status.success(), "生成素材失败：{:?}", out.stderr);
         };
-        for (name, color) in [("red.png", "red"), ("green.png", "green"), ("blue.png", "blue")] {
+        for (name, color) in [
+            ("red.png", "red"),
+            ("green.png", "green"),
+            ("blue.png", "blue"),
+        ] {
             let src = format!("color=c={color}:s=320x240:d=1");
             let out = dir.join(name);
             let out_s = out.to_string_lossy();
             gen(&[
-                "-y", "-f", "lavfi", "-i", &src, "-frames:v", "1", out_s.as_ref(),
+                "-y",
+                "-f",
+                "lavfi",
+                "-i",
+                &src,
+                "-frames:v",
+                "1",
+                out_s.as_ref(),
             ]);
         }
         for name in ["a.mp4", "b.mp4"] {

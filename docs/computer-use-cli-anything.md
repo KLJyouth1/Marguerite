@@ -227,4 +227,4 @@ test ... ok
 - 超时：`core/src/agent/tool_cycle.rs`
 - 技能：`skills/cli-anything-computer-use/SKILL.md`
 - 上游：`third_party/external/CLI-Anything`（commit `34f5195`）
-- 本机测试日志：`artifacts/cli-anything-*.log`（`artifacts/` 的 `.log` 被 `.gitignore` 放行，作为验收证据可跟踪）
+- 本机测试日志：`artifacts/cli-anything-*.log`（本机会话产物，不随仓库发布；`artifacts/` 的 `.log` 虽被 `.gitignore` 放行可跟踪，但这批日志当前未入库，clone 后不可得）

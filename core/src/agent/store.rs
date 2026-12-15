@@ -261,7 +261,8 @@ fn builtin_agents() -> Vec<AgentRecord> {
         "vision",
         "research",
         "list_skills",
-        "use_skill", "reuse_search",
+        "use_skill",
+        "reuse_search",
         "create_skill",
         "automation",
         "json_query",
@@ -876,7 +877,10 @@ mod tests {
         assert!(
             MAIN_AGENT_SYSTEM_PROMPT.starts_with("你是严工"),
             "人设首行应为身份声明，实际：{}",
-            MAIN_AGENT_SYSTEM_PROMPT.chars().take(20).collect::<String>()
+            MAIN_AGENT_SYSTEM_PROMPT
+                .chars()
+                .take(20)
+                .collect::<String>()
         );
         assert!(
             MAIN_AGENT_SYSTEM_PROMPT.len() > 3000,
@@ -937,8 +941,12 @@ mod tests {
             );
         }
         // 门禁必须在**正文前部**（用户批评的是"动手太快"，条款埋在尾部等于没有）
-        let intake_pos = MAIN_AGENT_SYSTEM_PROMPT.find("第 0 条：先读完").unwrap_or(usize::MAX);
-        let first_capability = MAIN_AGENT_SYSTEM_PROMPT.find("核心能力").unwrap_or(usize::MAX);
+        let intake_pos = MAIN_AGENT_SYSTEM_PROMPT
+            .find("第 0 条：先读完")
+            .unwrap_or(usize::MAX);
+        let first_capability = MAIN_AGENT_SYSTEM_PROMPT
+            .find("核心能力")
+            .unwrap_or(usize::MAX);
         assert!(
             intake_pos < first_capability,
             "读题条款必须排在「核心能力」之前，否则模型会先动手后读题"
@@ -986,7 +994,10 @@ mod tests {
         let create_err = created
             .commit(&path, |s| s.agents.push(original.clone()))
             .expect_err("建目录失败必须向上返回");
-        assert!(create_err.contains("agents.json"), "错误应带路径: {create_err}");
+        assert!(
+            create_err.contains("agents.json"),
+            "错误应带路径: {create_err}"
+        );
         assert!(created.agents.is_empty(), "创建落盘失败后必须回滚内存");
 
         let mut updated = AgentStore {
@@ -1014,10 +1025,8 @@ mod tests {
 
     #[test]
     fn corrupt_load_state_blocks_overwriting_user_agents() {
-        let root = std::env::temp_dir().join(format!(
-            "mgt-agent-store-corrupt-{}",
-            uuid::Uuid::new_v4()
-        ));
+        let root =
+            std::env::temp_dir().join(format!("mgt-agent-store-corrupt-{}", uuid::Uuid::new_v4()));
         std::fs::create_dir_all(&root).expect("创建测试目录");
         let path = root.join("agents.json");
         let mut damaged = AgentStore {

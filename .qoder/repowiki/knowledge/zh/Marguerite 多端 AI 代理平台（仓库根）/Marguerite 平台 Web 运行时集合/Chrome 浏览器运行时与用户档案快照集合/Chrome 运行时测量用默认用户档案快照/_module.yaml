@@ -1,0 +1,32 @@
+schema_version: 1
+module_path: platform_web_runtime/chrome_runtime/measure_profiles
+title: Chrome 运行时测量用默认用户档案快照
+scope:
+    - platform/runtime/chrome-measure/
+    - platform/runtime/chrome-measure2/
+source_files: []
+depends_on: []
+related_to: []
+version_of:
+    - path: platform_web_runtime/chrome_runtime/chrome_cdp_session
+      reason: chrome_cdp_session 与 measure_profiles 同属 Chrome 运行态默认用户档案快照，分别用于测试执行与性能测量两种版本场景
+    - path: platform_web_runtime/chrome_runtime/online_profiles
+      reason: online_profiles 提供在线构建时所需的 Chrome 用户态数据快照，与离线用的 measure_profiles 互为在线/离线版本的相同职能变体
+kk_module_id: 479f5baf-b9d2-42c8-aa18-8fdb2fafbcc8
+kk_ordinal: 2
+kk_cards:
+    architecture_design:
+        id: 0424f347-27e9-4fff-b4cd-1714c59e2661
+        title: Chrome 运行时测量用默认用户档案快照
+    coding_conventions:
+        id: 72079cdf-9f45-48df-948f-4b6039d5a365
+        title: Chrome 运行时测量用默认用户档案快照
+    overview:
+        id: 640ba221-06a7-481e-904d-e3b2f5d9be47
+        title: Chrome 运行时测量用默认用户档案快照
+    tech_stack:
+        id: fb62fb2e-55d4-4b99-acbe-0af8d3386594
+        title: Chrome 运行时测量用默认用户档案快照
+    unique_setup_and_commands:
+        id: 0c73f396-6215-42db-aa87-84f37f55a5e5
+        title: Chrome 运行时测量用默认用户档案快照

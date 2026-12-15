@@ -19,12 +19,16 @@
  *    When the OS/browser asks for less motion, collapse animations and
  *    transitions to near-instant. This is the WCAG 2.3.3 safe-harbour. */
 @media (prefers-reduced-motion: reduce) {
-  *,
-  *::before,
-  *::after {
-    animation: none !important;
-    transition: none !important;
-    scroll-behavior: auto !important;
+  html #app#app *,
+  html #app#app *::before,
+  html #app#app *::after,
+  html:has(#app) body:has(#app) > [class][class],
+  html:has(#app) body:has(#app) > [class][class] *,
+  html:has(#app) body:has(#app) > [class][class] *::before,
+  html:has(#app) body:has(#app) > [class][class] *::after {
+    animation: none;
+    transition: none;
+    scroll-behavior: auto;
   }
 }
 

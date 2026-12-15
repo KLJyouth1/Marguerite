@@ -1,0 +1,32 @@
+schema_version: 1
+module_path: core_engine/tools_registry
+title: 工具注册与技能/MCP 发现中心
+scope:
+    - core/src/tools/
+    - core/src/skills/
+    - core/src/mcp/
+source_files: []
+depends_on: []
+related_to:
+    - path: skills_library
+      reason: 技能注册中心在发现 SKILL.md 描述时读取 skills_library 中的技能清单与示例 server 完成能力注册
+    - path: core_engine/gateway_rpc/gateway_plugins_mcp
+      reason: 插件运行时与 MCP 客户端在工具发现、注册与调用时依赖 ToolsRegistry 统一工具暴露面
+kk_module_id: 15d08406-50c8-46b6-88e1-f49d2064aea8
+kk_ordinal: 5
+kk_cards:
+    architecture_design:
+        id: c2b4b2fe-1b5e-4424-92cf-cc617656d49d
+        title: 工具注册与技能/MCP 发现中心
+    coding_conventions:
+        id: c6eb204f-5762-432b-8351-5748fdf533d1
+        title: 工具注册与技能/MCP 发现中心
+    overview:
+        id: a23deeea-1ab6-4b70-a7c4-b659c8a33f45
+        title: 工具注册与技能/MCP 发现中心
+    tech_stack:
+        id: b85e5727-2e9e-4c74-84b8-a47240b61ada
+        title: 工具注册与技能/MCP 发现中心
+    unique_setup_and_commands:
+        id: 5e1ff307-bb9e-4d05-a447-a7af22a8fbb2
+        title: 工具注册与技能/MCP 发现中心

@@ -1035,3 +1035,41 @@ def test_strict_mime_rejection_takes_precedence_over_full_store(tmp_path: Path) 
     )
     with pytest.raises(UploadUnsupportedMimeError):
         asyncio.run(strict.put("x.sh", "application/x-shellscript", b"#!/bin/sh\n"))
+
+
+def test_upload_route_rejects_oversized_body_before_parsing_form(
+    tmp_path: Path, monkeypatch
+) -> None:
+    """超限请求体必须在 Starlette 落盘/spool 之前就拒，不能等吃进来再判。"""
+    from starlette.requests import Request
+
+    from opensquilla.gateway.uploads import UploadStore
+
+    store = UploadStore(
+        marker_dir=tmp_path / "inbound",
+        ttl_seconds=600,
+        max_file_bytes=1024,
+        max_total_bytes=2048,
+    )
+    parsed: list[str] = []
+
+    async def _form_must_not_run(self, *args, **kwargs):
+        parsed.append("form")
+        raise AssertionError("超限请求上不得调用 request.form()")
+
+    monkeypatch.setattr(Request, "form", _form_must_not_run)
+    with _route_client(store=store) as client:
+        response = client.post(
+            "/api/v1/files/upload",
+            files={
+                "file": (
+                    "big.bin",
+                    b"a" * (1024 + 64 * 1024 + 4096),
+                    "application/octet-stream",
+                )
+            },
+        )
+
+    assert response.status_code == 413
+    assert response.json()["code"] == "TOO_LARGE"
+    assert parsed == []

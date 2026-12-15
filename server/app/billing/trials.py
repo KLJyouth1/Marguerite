@@ -1,6 +1,8 @@
 """试用：按组织发放带到期时间的配额与能力，到期或撤销时回收。"""
 from __future__ import annotations
 
+import json
+
 from app.errors import ApiError
 from app.multitenant.audit import write_audit
 from app.multitenant.quota import period_bounds
@@ -11,9 +13,97 @@ from . import state as order_state
 
 DAY_MS = 24 * 60 * 60 * 1000
 
-# 注册试用：30 天；授予方固定写 system:register，与人工发放的试用区分开。
+# 注册试用的出厂缺省：30 天；授予方固定写 system:register，与人工发放区分开。
+# 运营在后台改的是 mt_runtime_settings.registration_gift，未配置时才用这组缺省。
 TRIAL_DAYS = 30
+TRIAL_PLAN_CODE = "trial"
+REGISTRATION_GIFT_KEY = "registration_gift"
+REGISTRATION_GIFT_FEATURE_LIMIT = 50
 TRIAL_GRANTED_BY = "system:register"
+
+
+def default_registration_gift() -> dict:
+    return {
+        "enabled": True,
+        "days": TRIAL_DAYS,
+        "plan_code": TRIAL_PLAN_CODE,
+        "feature_keys": [],
+    }
+
+
+def registration_gift_settings(connection) -> dict:
+    """读注册赠礼；没有配置行时返回出厂缺省。
+
+    配置行损坏时必须显式报错：静默回退 30 天会让管理员以为自己已经关掉或
+    改掉了赠礼，实际仍在按旧值发放，属于运营事故。
+    """
+    row = connection.execute(
+        "SELECT value_json,updated_by,updated_at_ms FROM mt_runtime_settings WHERE key=?",
+        (REGISTRATION_GIFT_KEY,),
+    ).fetchone()
+    if row is None:
+        return {**default_registration_gift(), "updated_by": "", "updated_at_ms": None}
+    try:
+        value = json.loads(row["value_json"])
+    except (TypeError, ValueError) as exc:
+        raise ApiError(500, "REGISTRATION_GIFT_CONFIG_INVALID", "注册赠礼配置不是合法 JSON") from exc
+    if not isinstance(value, dict):
+        raise ApiError(500, "REGISTRATION_GIFT_CONFIG_INVALID", "注册赠礼配置必须是对象")
+    settings = {**default_registration_gift(), **value}
+    settings["feature_keys"] = list(dict.fromkeys(settings.get("feature_keys") or []))
+    settings["updated_by"] = row["updated_by"]
+    settings["updated_at_ms"] = row["updated_at_ms"]
+    return settings
+
+
+def validate_registration_gift(connection, value: dict) -> dict:
+    enabled = bool(value.get("enabled", True))
+    days = value.get("days", TRIAL_DAYS)
+    if not isinstance(days, int) or isinstance(days, bool) or not 1 <= days <= 3650:
+        raise ApiError(422, "REGISTRATION_GIFT_DAYS_INVALID", "注册赠礼天数需在 1–3650 之间")
+    plan_code = str(value.get("plan_code") or "").strip()
+    if not plan_code:
+        raise ApiError(422, "REGISTRATION_GIFT_PLAN_REQUIRED", "注册赠礼必须选择计划")
+    if plan_code == TRIAL_PLAN_CODE:
+        ensure_trial_plan(connection)
+    plan = connection.execute("SELECT code FROM mt_plans WHERE code=?", (plan_code,)).fetchone()
+    if plan is None:
+        raise ApiError(404, "PLAN_NOT_FOUND", "注册赠礼所用计划不存在")
+    raw_keys = value.get("feature_keys") or []
+    if not isinstance(raw_keys, list) or len(raw_keys) > REGISTRATION_GIFT_FEATURE_LIMIT:
+        raise ApiError(422, "REGISTRATION_GIFT_FEATURES_INVALID", "附加能力最多 50 项")
+    feature_keys: list[str] = []
+    for key in raw_keys:
+        if not isinstance(key, str) or not key.strip():
+            raise ApiError(422, "REGISTRATION_GIFT_FEATURES_INVALID", "附加能力键非法")
+        key = key.strip()
+        if connection.execute(
+            "SELECT 1 FROM mt_feature_catalog WHERE key=?", (key,),
+        ).fetchone() is None:
+            raise ApiError(404, "FEATURE_NOT_FOUND", f"能力未登记：{key}")
+        if key not in feature_keys:
+            feature_keys.append(key)
+    return {"enabled": enabled, "days": days, "plan_code": plan_code, "feature_keys": feature_keys}
+
+
+def update_registration_gift(connection, *, value: dict, actor_id: str, reason: str = "",
+                             at_ms: int | None = None) -> dict:
+    at = at_ms if at_ms is not None else now_ms()
+    before = registration_gift_settings(connection)
+    clean = validate_registration_gift(connection, value)
+    connection.execute(
+        """INSERT INTO mt_runtime_settings(key,value_json,updated_by,updated_at_ms)
+        VALUES(?,?,?,?) ON CONFLICT(key) DO UPDATE SET
+        value_json=excluded.value_json,updated_by=excluded.updated_by,updated_at_ms=excluded.updated_at_ms""",
+        (REGISTRATION_GIFT_KEY, json_text(clean), actor_id, at),
+    )
+    after = registration_gift_settings(connection)
+    write_audit(
+        connection, org_id=None, actor_type="admin", actor_id=actor_id,
+        action="billing.registration_gift.update", object_type="runtime_setting",
+        object_id=REGISTRATION_GIFT_KEY, before=before, after={**clean, "reason": reason}, at_ms=at,
+    )
+    return after
 
 
 def ensure_trial_plan(connection, at_ms: int | None = None):
@@ -47,7 +137,8 @@ def ensure_trial_plan(connection, at_ms: int | None = None):
 
 
 def grant_at_registration(connection, *, org_id: str, user_id: str, base_url: str = "",
-                          at_ms: int | None = None) -> dict:
+                          at_ms: int | None = None,
+                          gift_settings: dict | None = None) -> dict:
     """注册时授试用：与付费组织同形，缺一不可——
 
     mt_trials 行 + $0 试用订单 + mt_entitlements 行。只调现成的 grant 不够：
@@ -60,13 +151,27 @@ def grant_at_registration(connection, *, org_id: str, user_id: str, base_url: st
     trial_id 排除逻辑）。本函数只写订单/权益/额度/能力/审计五类行。
     """
     at = at_ms if at_ms is not None else now_ms()
-    plan = ensure_trial_plan(connection, at_ms=at)
+    gift = gift_settings if gift_settings is not None else registration_gift_settings(connection)
+    if not gift["enabled"]:
+        # 关闭赠礼时不建 $0 订单/权益/额度行：注册仍成功，组织进入无试用状态，
+        # 后续可由管理员按用户赠送或正常下单。
+        return {"trial": None, "order": None, "entitlement": None,
+                "quota_grants": {}, "feature_keys": [], "disabled": True}
+    days = int(gift["days"])
+    plan_code = gift["plan_code"]
+    if plan_code == TRIAL_PLAN_CODE:
+        plan = ensure_trial_plan(connection, at_ms=at)
+    else:
+        plan = connection.execute("SELECT * FROM mt_plans WHERE code=?", (plan_code,)).fetchone()
+        if plan is None:
+            raise ApiError(500, "REGISTRATION_GIFT_PLAN_MISSING",
+                           f"注册赠礼计划 {plan_code} 不存在，请后台修改赠礼配置")
     trial_id = new_id()
-    ends = at + TRIAL_DAYS * DAY_MS
+    ends = at + days * DAY_MS
     connection.execute(
         """INSERT INTO mt_trials(id,org_id,plan_code,plan_version,days,status,starts_at_ms,ends_at_ms,
         granted_by,revoked_at_ms,created_at_ms) VALUES(?,?,?,?,?,'active',?,?,?,NULL,?)""",
-        (trial_id, org_id, plan["code"], plan["version"], TRIAL_DAYS, at, ends, TRIAL_GRANTED_BY, at),
+        (trial_id, org_id, plan["code"], plan["version"], days, at, ends, TRIAL_GRANTED_BY, at),
     )
     order_id = new_id()
     snapshot = (base_url or "").rstrip("/")
@@ -114,9 +219,18 @@ def grant_at_registration(connection, *, org_id: str, user_id: str, base_url: st
         connection, org_id=org_id, plan=plan, source_type="trial", source_id=trial_id,
         granted_by=TRIAL_GRANTED_BY, ends_at_ms=ends, at_ms=at,
     )
+    for feature_key in gift.get("feature_keys") or []:
+        row = features.grant(
+            connection, subject_type="org", subject_id=org_id, feature_key=feature_key,
+            value={"enabled": True}, source_type="trial", source_id=trial_id,
+            ends_at_ms=ends, granted_by=TRIAL_GRANTED_BY, actor_type="system",
+            actor_id=TRIAL_GRANTED_BY, reason="注册赠礼附加能力", at_ms=at,
+        )
+        if row["feature_key"] not in feature_keys:
+            feature_keys.append(row["feature_key"])
     write_audit(connection, org_id=org_id, actor_type="system", actor_id=TRIAL_GRANTED_BY,
                 action="trial.grant", object_type="trial", object_id=trial_id,
-                after={"plan_code": plan["code"], "days": TRIAL_DAYS, "ends_at_ms": ends,
+                after={"plan_code": plan["code"], "days": days, "ends_at_ms": ends,
                        "quota": grants, "features": feature_keys, "reason": "register"}, at_ms=at)
     write_audit(connection, org_id=org_id, actor_type="system", actor_id=TRIAL_GRANTED_BY,
                 action="entitlement.grant", object_type="entitlement", object_id=entitlement["id"],
@@ -145,16 +259,16 @@ def _active_trial(connection, org_id: str, at: int):
 
 def grant(connection, *, org_id: str, plan_code: str, days: int, granted_by: str,
           actor_type: str = "admin", actor_id: str | None = None, reason: str = "",
-          at_ms: int | None = None) -> dict:
+          at_ms: int | None = None, allow_concurrent: bool = False) -> dict:
     at = at_ms if at_ms is not None else now_ms()
-    if days <= 0 or days > 365:
-        raise ApiError(422, "TRIAL_DAYS_INVALID", "试用天数需在 1–365 之间")
+    if days <= 0 or days > 3650:
+        raise ApiError(422, "TRIAL_DAYS_INVALID", "赠送天数需在 1–3650 之间")
     if connection.execute("SELECT 1 FROM mt_orgs WHERE id=?", (org_id,)).fetchone() is None:
         raise ApiError(404, "ORG_NOT_FOUND", "组织不存在")
     plan = connection.execute("SELECT * FROM mt_plans WHERE code=?", (plan_code,)).fetchone()
     if plan is None:
-        raise ApiError(404, "PLAN_NOT_FOUND", "试用所用计划不存在")
-    if _active_trial(connection, org_id, at) is not None:
+        raise ApiError(404, "PLAN_NOT_FOUND", "赠送所用计划不存在")
+    if not allow_concurrent and _active_trial(connection, org_id, at) is not None:
         raise ApiError(409, "TRIAL_ALREADY_ACTIVE", "该组织已有进行中的试用")
     trial_id = new_id()
     ends = at + days * DAY_MS
@@ -170,7 +284,8 @@ def grant(connection, *, org_id: str, plan_code: str, days: int, granted_by: str
         granted_by=granted_by, ends_at_ms=ends, at_ms=at,
     )
     write_audit(connection, org_id=org_id, actor_type=actor_type, actor_id=actor_id or granted_by,
-                action="trial.grant", object_type="trial", object_id=trial_id,
+                action="membership.gift" if allow_concurrent else "trial.grant",
+                object_type="trial", object_id=trial_id,
                 after={"plan_code": plan_code, "days": days, "ends_at_ms": ends,
                        "quota": grants, "features": feature_keys, "reason": reason}, at_ms=at)
     return {

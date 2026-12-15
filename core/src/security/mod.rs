@@ -10,6 +10,7 @@
 
 pub mod command_guard;
 pub mod exec;
+pub mod exec_policy;
 pub mod os_sandbox;
 pub mod preflight;
 pub mod scanner_l2;
@@ -24,6 +25,9 @@ pub use command_guard::CommandGuard;
 pub use exec::{
     exec_with, exec_with_scoped, sandboxed_exec, ExecOutput, ExecRequest, ExecShell,
     DEFAULT_MAX_OUTPUT, DEFAULT_TIMEOUT,
+};
+pub use exec_policy::{
+    ExecPolicyDenied, APPROVAL_REQUIRED_CODE, POLICY_UNAVAILABLE_CODE, RUNTIME_DISABLED_CODE,
 };
 pub use os_sandbox::{
     apply_for_current_platform, kernel_isolation_available, platform_sandbox, IsolationLevel,

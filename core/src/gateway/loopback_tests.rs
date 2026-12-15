@@ -416,7 +416,10 @@ fn session_thinking_clear_reverts_to_auto_and_stays_reversible() {
 
     let read_back = dispatch_sync(&ctx, "session.thinking.get", &json!({ "sessionKey": key }))
         .expect("get 应可调用");
-    assert!(read_back["effort"].is_null(), "清除后不得复活旧档位: {read_back}");
+    assert!(
+        read_back["effort"].is_null(),
+        "清除后不得复活旧档位: {read_back}"
+    );
     assert_eq!(read_back["mode"], "auto", "{read_back}");
     assert_eq!(
         read_back["auto_effort"], "normal",
@@ -504,9 +507,12 @@ fn session_acceptance_is_human_decision_not_completion() {
     );
 
     // 没有 since/until 无法定位回合 → 响亮拒绝，不写垃圾记录。
-    let no_window =
-        dispatch_sync(&ctx, "session.acceptance.set", &json!({ "sessionKey": key }))
-            .expect_err("缺时间窗必须被拒绝");
+    let no_window = dispatch_sync(
+        &ctx,
+        "session.acceptance.set",
+        &json!({ "sessionKey": key }),
+    )
+    .expect_err("缺时间窗必须被拒绝");
     assert_eq!(no_window.code, "INVALID_REQUEST", "{no_window:?}");
 
     let cleared = dispatch_sync(&ctx, "session.acceptance.clear", &window).expect("clear 应成功");

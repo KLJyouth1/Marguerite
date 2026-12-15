@@ -329,7 +329,7 @@ onUnmounted(() => {
 }
 
 .fleet-kicker {
-  margin: 0 0 4px;
+  margin: 0 0 var(--sp-1);
   font-family: var(--font-mono);
   font-size: var(--fs-2xs);
   letter-spacing: 0.22em;
@@ -368,7 +368,7 @@ onUnmounted(() => {
   inset: 0;
   display: grid;
   place-items: center;
-  gap: 8px;
+  gap: var(--sp-2);
 }
 
 .fleet-hero__brand {
@@ -388,8 +388,8 @@ onUnmounted(() => {
 }
 
 .fleet-error {
-  margin: 16px 0;
-  padding: 10px 14px;
+  margin: var(--sp-4) 0;
+  padding: var(--sp-3) var(--sp-4);
   background: color-mix(in srgb, var(--danger) 10%, var(--card));
   border: 1px solid color-mix(in srgb, var(--danger) 30%, transparent);
   border-radius: var(--radius-sm);
@@ -400,14 +400,14 @@ onUnmounted(() => {
 .fleet-grid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
-  gap: 12px;
-  margin-top: 8px;
+  gap: var(--sp-3);
+  margin-top: var(--sp-2);
 }
 
 .fleet-role-card--skeleton {
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: var(--sp-2);
   min-height: 148px;
   padding: var(--sp-4);
   background: var(--card);
@@ -428,29 +428,29 @@ onUnmounted(() => {
 .fleet-skeleton--short { width: 60%; }
 
 .fleet-route {
-  margin-top: 8px;
+  margin-top: var(--sp-2);
   background:
     linear-gradient(160deg, color-mix(in srgb, var(--accent) 8%, transparent), transparent 50%),
     var(--card);
   border: 1px solid var(--hairline);
   border-radius: var(--radius-panel);
-  padding: 16px;
+  padding: var(--sp-4);
 }
 
 .fleet-section-title {
   font-size: var(--fs-xs);
   font-weight: 600;
-  margin: 0 0 12px;
+  margin: 0 0 var(--sp-3);
   color: var(--text-dim);
 }
 
-.fleet-route__form { display: flex; gap: 8px; }
+.fleet-route__form { display: flex; gap: var(--sp-2); }
 
 .fleet-input {
   flex: 1;
   padding: 9px 12px;
   border-radius: var(--radius-sm);
-  border: 1px solid var(--hairline);
+  border: 1px solid var(--border-strong);
   background: var(--bg);
   color: var(--text);
   font-size: var(--fs-xs);
@@ -462,9 +462,9 @@ onUnmounted(() => {
 .fleet-recommendation {
   display: flex;
   align-items: center;
-  gap: 8px;
-  margin-top: 12px;
-  padding: 10px 14px;
+  gap: var(--sp-2);
+  margin-top: var(--sp-3);
+  padding: var(--sp-3) var(--sp-4);
   background: color-mix(in srgb, var(--ok) 8%, var(--card));
   border: 1px solid color-mix(in srgb, var(--ok) 25%, transparent);
   border-radius: var(--radius-sm);

@@ -192,7 +192,7 @@ async function openDownloader() {
 .settings-update__meta strong {
   color: var(--text-dim);
   font-weight: 600;
-  margin-right: 4px;
+  margin-right: var(--sp-1);
 }
 
 .settings-update__actions {

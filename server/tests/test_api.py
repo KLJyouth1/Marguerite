@@ -133,7 +133,10 @@ def test_pages_whitelist_rebuilt_from_live_site(client: TestClient, auth_headers
     server = Path(__file__).resolve().parents[1]
     config = server / "config" / "pages.json"
     whitelist = json.loads(config.read_text(encoding="utf-8"))
-    live = {"/" + item.name for item in (server.parent / "website").glob("*.html")}
+    site = server.parent / "website"
+    live = {"/" + item.name for item in site.glob("*.html")}
+    # BCA 子页（项目页 + 每条列表各自成页）同样属于活动页，纳入白名单对账。
+    live |= {"/" + item.relative_to(site).as_posix() for item in (site / "bca").rglob("*.html")}
     live.discard("/index.en.html")  # 已退役的重定向壳，不再是活动页
     assert set(whitelist) == live
     assert "/index.en.html" not in whitelist
@@ -210,6 +213,60 @@ def test_download_rejects_database_hash_mismatch(client: TestClient, tmp_path, a
     response = client.get("/api/assets/offline-test/download")
     assert response.status_code == 409
     assert response.json()["code"] == "ASSET_HASH_MISMATCH"
+
+
+def test_health_returns_503_when_required_tables_missing_without_auto_migrate(client, monkeypatch):
+    database = client.app.state.settings.database_url.removeprefix("sqlite:///")
+    with sqlite3.connect(database) as connection:
+        connection.execute("PRAGMA foreign_keys=OFF")
+        connection.execute("DROP TABLE mt_sessions")
+        connection.commit()
+    monkeypatch.setenv("MARGUERITE_AUTO_MIGRATE", "false")
+    from app.main import create_app
+
+    with TestClient(create_app()) as incomplete:
+        response = incomplete.get("/api/health")
+    assert response.status_code == 503, response.text
+    body = response.json()
+    assert body["db"] == "schema_incomplete"
+    assert "mt_sessions" in body["missing_tables"]
+
+
+def test_health_postgres_does_not_require_unsupported_site_tables(monkeypatch):
+    from app import main as main_module
+
+    class FakeConnection:
+        dialect = "postgres"
+
+        def execute(self, sql, params=()):
+            class Result:
+                def fetchone(self):
+                    return (1,)
+            return Result()
+
+        def close(self):
+            return None
+
+    present = {
+        "mt_users", "mt_orgs", "mt_memberships", "mt_sessions",
+        "mt_orders", "mt_entitlements", "gw_channels", "gw_schema_migrations",
+    }
+    monkeypatch.setattr(main_module, "_run_startup_migrations", lambda settings, db: None)
+    monkeypatch.setattr(main_module, "ensure_owner", lambda settings: None)
+    monkeypatch.setattr(main_module, "connect", lambda url: FakeConnection())
+    monkeypatch.setattr(main_module, "table_names", lambda connection: present)
+    monkeypatch.setenv("DATABASE_URL", "postgresql://user:pass@example.invalid/marguerite")
+    monkeypatch.setenv("ADMIN_TOKEN", "test-admin-token")
+    app = main_module.create_app()
+    health_route = next(route for route in app.routes if getattr(route, "path", "") == "/api/health")
+    response = health_route.endpoint()
+    assert response["status"] == "ok"
+    assert response["db"] == "ok"
+
+    present.remove("mt_sessions")
+    missing_response = health_route.endpoint()
+    assert missing_response.status_code == 503
+    assert "mt_sessions" in missing_response.body.decode("utf-8")
 
 
 def test_health_returns_503_when_database_is_unavailable(tmp_path, monkeypatch):

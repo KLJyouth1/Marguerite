@@ -27,10 +27,7 @@ pub struct LearningCandidate {
 /// 质量分为有限值且过阈值 **且** 观测样本达标 **且** 尚未提升。任一不满足即不提升。
 #[must_use]
 pub fn should_promote(c: &LearningCandidate) -> bool {
-    c.score.is_finite()
-        && c.score >= PROMOTE_THRESHOLD
-        && c.seen >= MIN_SAMPLES
-        && !c.promoted
+    c.score.is_finite() && c.score >= PROMOTE_THRESHOLD && c.seen >= MIN_SAMPLES && !c.promoted
 }
 
 /// 是否应闸门拦截（不进缓存 / 不回模型）。

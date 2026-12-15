@@ -445,10 +445,10 @@ defineExpose({
   user-select: none;
 }
 
-:global(html.is-sidebar-resizing),
-:global(html.is-sidebar-resizing *) {
-  cursor: col-resize !important;
-  user-select: none !important;
+:global(html.is-sidebar-resizing:has(#app)),
+:global(html.is-sidebar-resizing:has(#app) body:has(#app) *) {
+  cursor: col-resize;
+  user-select: none;
 }
 
 .sidebar-resizer.is-collapse-armed::before {

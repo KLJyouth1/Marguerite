@@ -1,0 +1,5 @@
+/* Fixture (negative): a registered document token bound to the wrong document
+   colour. Both the binding detector and the doc-hex drift detector must fire. */
+:root {
+  --vb-ink: #5C3A1A;
+}

@@ -171,7 +171,10 @@ async fn main() {
         "48000",
         "-ac",
         "2",
-        workspace_dir.join("audio/music.wav").to_string_lossy().as_ref(),
+        workspace_dir
+            .join("audio/music.wav")
+            .to_string_lossy()
+            .as_ref(),
     ]);
 
     let tool = MediaTool::with_system_runner(workspace_dir.clone());
@@ -184,7 +187,10 @@ async fn main() {
         .await
         .unwrap();
     let analyze_json: Value = serde_json::from_str(analyze.data().unwrap()).unwrap();
-    println!("ANALYZE_OK {}", serde_json::to_string_pretty(&analyze_json).unwrap());
+    println!(
+        "ANALYZE_OK {}",
+        serde_json::to_string_pretty(&analyze_json).unwrap()
+    );
 
     let cut = tool
         .execute(&args_of(&[
@@ -205,11 +211,17 @@ async fn main() {
         .await
         .unwrap();
     let cut_json: Value = serde_json::from_str(cut.data().unwrap()).unwrap();
-    println!("CUT_OK {}", serde_json::to_string_pretty(&cut_json).unwrap());
+    println!(
+        "CUT_OK {}",
+        serde_json::to_string_pretty(&cut_json).unwrap()
+    );
     let project_id = cut_json["projectId"].as_str().unwrap().to_string();
     let plan = cut_json["plan"].clone();
     let segments = plan["segments"].as_array().unwrap();
-    let seg2 = segments.iter().find(|s| s["id"] == "seg-02").expect("应有 seg-02");
+    let seg2 = segments
+        .iter()
+        .find(|s| s["id"] == "seg-02")
+        .expect("应有 seg-02");
     let old_in = seg2["sourceInS"].as_f64().unwrap();
     let new_start = old_in + 1.0;
 
@@ -225,7 +237,10 @@ async fn main() {
         .await
         .unwrap();
     let revise_json: Value = serde_json::from_str(revise.data().unwrap()).unwrap();
-    println!("REVISE_OK {}", serde_json::to_string_pretty(&revise_json).unwrap());
+    println!(
+        "REVISE_OK {}",
+        serde_json::to_string_pretty(&revise_json).unwrap()
+    );
 
     let rollback = tool
         .execute(&args_of(&[
@@ -236,7 +251,10 @@ async fn main() {
         .await
         .unwrap();
     let rollback_json: Value = serde_json::from_str(rollback.data().unwrap()).unwrap();
-    println!("ROLLBACK_OK {}", serde_json::to_string_pretty(&rollback_json).unwrap());
+    println!(
+        "ROLLBACK_OK {}",
+        serde_json::to_string_pretty(&rollback_json).unwrap()
+    );
 
     let project_json_path = workspace_dir
         .join(".marguerite/media-edit")
@@ -275,7 +293,11 @@ async fn main() {
         "capabilities": analyze_json["capabilities"],
     });
     let evidence_path = demo_root.join("demo-evidence.json");
-    std::fs::write(&evidence_path, serde_json::to_string_pretty(&evidence).unwrap()).unwrap();
+    std::fs::write(
+        &evidence_path,
+        serde_json::to_string_pretty(&evidence).unwrap(),
+    )
+    .unwrap();
     println!("EVIDENCE_JSON={}", evidence_path.display());
     println!("DEMO_ROOT={}", demo_root.display());
 }

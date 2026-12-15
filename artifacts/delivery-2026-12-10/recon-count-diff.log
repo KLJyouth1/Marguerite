@@ -1,0 +1,72 @@
+=== downloads/latest ===
+total 12
+drwxr-xr-x 2 root root 4096 Dec  4 08:23 .
+drwxr-xr-x 3 root root 4096 Dec  9 06:39 ..
+lrwxrwxrwx 1 root root   34 Dec  4 08:23 Marguerite-Setup-x64.exe -> ../Marguerite_0.2.25_x64-setup.exe
+lrwxrwxrwx 1 root root   34 Dec  4 08:23 Marguerite-x64.msi -> ../Marguerite_0.2.25_x64_en-US.msi
+lrwxrwxrwx 1 root root   30 Dec  4 08:23 MargueritePhone.apk -> ../MargueritePhone-release.apk
+-rw-r--r-- 1 root root  262 Dec  9 06:39 SHA256SUMS.txt
+=== bca states count ===
+45
+=== all top-level ===
+total 1260
+drwxrwxrwx  9 root root   4096 Dec  9 16:46 .
+drwxr-xr-x  4 root root   4096 Dec  4 07:21 ..
+-rw-rw-rw-  1 root root    158 Oct 27 04:52 .nojekyll
+-rw-rw-rw-  1 root root   3333 Dec  9 10:03 404.html
+-rw-rw-rw-  1 root root   3803 Nov 27 13:08 README.md
+-rw-rw-rw-  1 root root    463 Nov 27 13:08 THIRD_PARTY_NOTICES.md
+drwxrwxrwx  2 root root   4096 Dec  6 16:44 account
+-rw-rw-rw-  1 root root   9455 Dec  9 10:03 account.html
+-rw-rw-rw-  1 root root   8817 Dec  9 11:11 account.js
+-rw-rw-rw-  1 root root  30809 Dec  9 10:03 activate.html
+drwxrwxrwx  2 root root   4096 Dec  9 12:33 admin
+drwxrwxrwx 14 root root   4096 Dec  9 16:44 assets
+-rw-rw-rw-  1 root root   5765 Dec  9 10:03 assets.html
+-rw-r--r--  1 root root  44644 Dec  9 16:46 bca.html
+-rw-rw-rw-  1 root root   3005 Nov 27 13:08 beat-map.js
+-rw-rw-rw-  1 root root  52379 Nov 14 16:44 beat-map.json
+-rw-rw-rw-  1 root root    670 Nov 27 13:08 campaigns.json
+-rw-rw-rw-  1 root root  18748 Dec  9 10:03 changelog.html
+-rw-rw-rw-  1 root root  35009 Dec  9 10:03 checkout.html
+-rw-rw-rw-  1 root root  16073 Oct 27 06:15 cine.js
+-rw-rw-rw-  1 root root  19479 Dec  9 10:03 community-rules.html
+-rw-rw-rw-  1 root root   8172 Dec  9 10:03 control.html
+-rw-rw-rw-  1 root root  99350 Dec  9 10:03 docs.html
+-rw-rw-rw-  1 root root  15074 Dec  9 10:06 download.html
+drwxr-xr-x  3 root root   4096 Dec  9 06:39 downloads
+-rw-rw-rw-  1 root root  12233 Dec  9 10:03 ecosystem.html
+-rw-rw-rw-  1 root root  29525 Dec  9 10:03 field-notes.html
+-rw-rw-rw-  1 root root  12607 Dec  9 10:03 games.html
+-rw-rw-rw-  1 root root   1452 Nov 27 13:08 index.en.html
+-rw-rw-rw-  1 root root  20702 Dec  7 12:58 index.html
+-rw-r--r--  1 root root  20318 Dec  6 18:00 kb-wiki.css
+-rw-rw-rw-  1 root root  24269 Dec  9 10:03 kb-wiki.html
+-rw-r--r--  1 root root   3529 Dec  6 18:01 kb-wiki.js
+-rw-rw-rw-  1 root root  11687 Dec  9 10:03 legal.html
+-rw-rw-rw-  1 root root  10241 Nov 27 13:08 license-tiers.json
+-rw-rw-rw-  1 root root  11424 Dec  9 10:03 license.html
+-rw-rw-rw-  1 root root  17246 Dec  6 11:53 license.js
+-rw-rw-rw-  1 root root   4206 Dec  2 01:57 login-host-guard.js
+-rw-rw-rw-  1 root root   3171 Nov 30 07:05 login-host-guard.test.mjs
+-rw-rw-rw-  1 root root  28862 Dec  9 10:03 login.html
+-rw-rw-rw-  1 root root  52905 Dec  9 02:14 main.js
+-rw-rw-rw-  1 root root   3880 Dec  9 10:03 market.html
+-rw-rw-rw-  1 root root   7150 Dec  6 11:53 market.js
+-rw-rw-rw-  1 root root   8486 Dec  9 10:03 mcp-apply.html
+-rw-rw-rw-  1 root root   7734 Dec  6 19:35 mcp-apply.js
+-rw-rw-rw-  1 root root   3536 Dec  9 10:03 mcp-claim.html
+-rw-rw-rw-  1 root root   3712 Dec  6 19:35 mcp-claim.js
+-rw-rw-rw-  1 root root  15885 Dec  9 10:05 mcp.html
+-rw-rw-rw-  1 root root   9018 Nov 27 13:08 motion.js
+-rw-rw-rw-  1 root root   9522 Dec  4 10:45 motion2.css
+-rw-rw-rw-  1 root root   6790 Dec  4 10:43 motion2.js
+-rw-rw-rw-  1 root root  12563 Dec  9 10:03 omnipilot.html
+-rw-rw-rw-  1 root root   4563 Nov 30 07:05 ops-status.js
+-rw-rw-rw-  1 root root  38138 Dec  6 11:53 pricing.js
+-rw-rw-rw-  1 root root  12926 Nov 27 13:08 pro-catalog.json
+-rw-rw-rw-  1 root root  34540 Dec  5 03:00 pro.css
+-rw-rw-rw-  1 root root  23150 Dec  9 10:03 pro.html
+-rw-rw-rw-  1 root root  30681 Dec  5 02:38 pro.js
+-rw-rw-rw-  1 root root  43673 Dec  9 10:03 product.html
+EXIT=0

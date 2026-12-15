@@ -25,13 +25,13 @@ pub mod projection;
 pub mod scope;
 
 pub use brief::{build_brief, compose_brief, BriefInput, DEFAULT_MAX_CHARS};
+pub use proactive::{
+    decide as decide_proactive, Attention, Decision as ProactiveDecision, EventSource, InboxItem,
+    ProactivePolicy, ProactiveState,
+};
 pub use profile::UserProfile;
 pub use projection::{
     project, Layer, ProjectionInput, ProjectionOutcome, MIN_FACT_SCORE, POLICY_L1, POLICY_L2,
-};
-pub use proactive::{
-    decide as decide_proactive, Attention, Decision as ProactiveDecision, EventSource,
-    InboxItem, ProactivePolicy, ProactiveState,
 };
 pub use scope::{AssistantScope, AssistantScopeState};
 

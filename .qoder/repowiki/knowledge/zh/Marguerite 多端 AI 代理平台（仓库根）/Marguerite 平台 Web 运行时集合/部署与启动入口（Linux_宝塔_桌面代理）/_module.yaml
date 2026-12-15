@@ -1,0 +1,33 @@
+schema_version: 1
+module_path: platform_web_runtime/deploy_launcher
+title: 部署与启动入口（Linux/宝塔/桌面代理）
+scope:
+    - platform/deploy/baota/
+    - platform/desktop/
+    - platform/start.cmd
+    - platform/start.sh
+source_files: []
+depends_on: []
+related_to:
+    - path: desktop_installer
+      reason: Windows 桌面安装器与 Linux/宝塔部署入口同为平台安装包产物，分别面向 Win 与类 Unix 环境的同一分发目标
+    - path: platform_web_runtime/static_web_assets
+      reason: 平台静态官网资源由 deploy_launcher 的一键安装脚本分发部署，二者构成构建产物与服务入口的关系
+kk_module_id: 4c05d47c-60d7-4102-acd8-2d2e92b811af
+kk_ordinal: 3
+kk_cards:
+    architecture_design:
+        id: 9006f01c-b0ef-4393-b0a0-aae6c187d2c3
+        title: 部署与启动入口（Linux/宝塔/桌面代理）
+    coding_conventions:
+        id: 919d33d3-4111-4daf-931e-12039057faa4
+        title: 部署与启动入口（Linux/宝塔/桌面代理）
+    overview:
+        id: 59ecc20e-5c01-4b18-9589-8b877076f888
+        title: 部署与启动入口（Linux/宝塔/桌面代理）
+    tech_stack:
+        id: cc87fc8f-5133-4c4e-94d9-42cdaaa46164
+        title: 部署与启动入口（Linux/宝塔/桌面代理）
+    unique_setup_and_commands:
+        id: 12d806bb-509e-444c-bae9-d48d8e34131e
+        title: 部署与启动入口（Linux/宝塔/桌面代理）

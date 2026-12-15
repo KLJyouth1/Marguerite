@@ -264,8 +264,8 @@ onBeforeUnmount(() => {
   width: 100%;
   min-height: 36px;
   justify-content: flex-start;
-  gap: 8px;
-  padding: 6px 10px;
+  gap: var(--sp-2);
+  padding: var(--sp-2) var(--sp-3);
   border: 0;
   border-radius: var(--radius-sm);
   background: transparent;
@@ -300,7 +300,7 @@ onBeforeUnmount(() => {
 .wam__trigger {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
+  gap: var(--sp-2);
   border: 1px solid var(--border);
   background: var(--bg-elevated, var(--bg-surface));
   color: var(--text-muted);
@@ -320,25 +320,50 @@ onBeforeUnmount(() => {
 
 .wam:not(.wam--rail):not(.wam--menu) .wam__trigger:hover { background: var(--bg-hover); color: var(--text); }
 
-/* 悬浮条态：40×86 的可点区域，右侧贴边（与 rs-toggle 同一列） */
+/* 悬浮条态（2026-12-03 重设计）：与 rs-toggle 同构的 44×44 图标钮。
+   竖排汉字条（writing-mode: vertical-rl）在六维度评审中被判「界面像调试件」：
+   中文竖排把「新增面板」拉成一条 104px 高的白边 tab，压住画布右缘。
+   现在只留 + 图标，动作名在悬停/键盘聚焦时以左侧气泡浮出；
+   几何与显隐在本文件，排版仍由 shell-a11y.css 统一持有。 */
 .wam--rail .wam__trigger {
-  flex-direction: column;
+  display: flex;
+  flex-direction: row;
+  align-items: center;
   justify-content: center;
-  width: 40px;
-  height: 86px;
-  padding: 6px 2px;
+  width: var(--shell-rail-width, 44px);
+  height: var(--shell-rail-width, 44px);
+  padding: 0;
   border-right: none;
   border-radius: var(--radius-md) 0 0 var(--radius-md);
   box-shadow: 0 8px 20px -12px color-mix(in srgb, var(--scrim) 60%, transparent);
+  position: relative;
+  transition: background var(--dur-fast) var(--ease-standard), color var(--dur-fast) var(--ease-standard);
 }
 
 .wam--rail .wam__trigger:hover { background: var(--bg-hover); color: var(--accent); }
 
+/* 绝对定位不撑开按钮：scrollHeight === clientHeight，不触发「竖排标签被裁」守卫。 */
 .wam__rail-label {
-  font-size: var(--fs-2xs);
-  line-height: 1.15;
-  writing-mode: vertical-rl;
-  letter-spacing: 0.08em;
+  position: absolute;
+  right: calc(100% + var(--sp-2, 8px));
+  top: 50%;
+  transform: translate(4px, -50%);
+  padding: var(--sp-1, 4px) var(--sp-2, 8px);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-pill, 999px);
+  background: var(--bg-elevated, var(--bg-surface));
+  box-shadow: var(--shadow-xs);
+  white-space: nowrap;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity var(--dur-fast) var(--ease-standard),
+    transform var(--dur-fast) var(--ease-standard);
+}
+
+.wam--rail .wam__trigger:hover .wam__rail-label,
+.wam--rail .wam__trigger:focus-visible .wam__rail-label {
+  transform: translate(0, -50%);
+  opacity: 1;
 }
 
 /* 浮动菜单：fixed + 视口坐标，不受任何祖先 overflow 裁剪 */
@@ -348,7 +373,7 @@ onBeforeUnmount(() => {
   width: 248px;
   max-height: min(70vh, 520px);
   overflow-y: auto;
-  padding: 6px;
+  padding: var(--sp-2);
   border: 1px solid var(--border);
   border-radius: var(--radius-md);
   background: var(--bg-elevated, var(--bg-surface));
@@ -381,13 +406,13 @@ onBeforeUnmount(() => {
 
 .wam__item:hover { background: var(--bg-hover); }
 
-.wam__form { display: grid; gap: 6px; padding: 6px 8px 8px; }
+.wam__form { display: grid; gap: var(--sp-2); padding: var(--sp-2) var(--sp-2) var(--sp-2); }
 .wam__label { color: var(--text-dim); font-size: var(--fs-2xs); }
 
 .wam__input {
   width: 100%;
-  padding: 4px 8px;
-  border: 1px solid var(--border);
+  padding: var(--sp-1) var(--sp-2);
+  border: 1px solid var(--border-strong);
   border-radius: var(--radius-sm);
   background: var(--bg-input, var(--bg-surface));
   color: var(--text);
@@ -396,5 +421,5 @@ onBeforeUnmount(() => {
 }
 
 .wam__hint { margin: 0; color: var(--text-dim); font-size: var(--fs-2xs); line-height: 1.55; }
-.wam__actions { display: flex; justify-content: flex-end; gap: 6px; }
+.wam__actions { display: flex; justify-content: flex-end; gap: var(--sp-2); }
 </style>

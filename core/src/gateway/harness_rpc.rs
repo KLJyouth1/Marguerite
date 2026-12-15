@@ -571,7 +571,10 @@ mod tests {
     #[test]
     fn harness_status_reports_facade_wiring_state() {
         let v = harness_status();
-        assert_eq!(v["facade"]["wiring"], crate::harness::FACADE_WIRING.as_str());
+        assert_eq!(
+            v["facade"]["wiring"],
+            crate::harness::FACADE_WIRING.as_str()
+        );
         assert_eq!(v["facade"]["wired"], false);
     }
 

@@ -573,7 +573,7 @@ function ensembleModelElapsed(model: ChatEnsembleMetaModel): string {
 .router-fx {
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: var(--sp-2);
   width: min(calc(100% - 48px), 620px);
   margin: 0.375rem auto 0.25rem;
   padding: 0;
@@ -592,7 +592,7 @@ function ensembleModelElapsed(model: ChatEnsembleMetaModel): string {
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 16px;
+  gap: var(--sp-4);
   padding: 2px 0 0;
   color: var(--router-muted);
   font-family: var(--font-mono);
@@ -605,7 +605,7 @@ function ensembleModelElapsed(model: ChatEnsembleMetaModel): string {
 
 @media (max-width: 480px) {
   .router-fx-header {
-    gap: 8px;
+    gap: var(--sp-2);
     font-size: var(--fs-2xs);
     letter-spacing: 0.18em;
   }
@@ -630,8 +630,8 @@ function ensembleModelElapsed(model: ChatEnsembleMetaModel): string {
   display: grid;
   grid-template-columns: repeat(var(--router-fx-cols, 2), 1fr);
   grid-auto-rows: 34px;
-  gap: 4px;
-  padding: 8px;
+  gap: var(--sp-1);
+  padding: var(--sp-2);
   background:
     radial-gradient(color-mix(in srgb, var(--router-text) 8%, transparent) 0.7px, transparent 1.2px) 0 0 / 8px 8px,
     var(--router-surface);
@@ -646,7 +646,7 @@ function ensembleModelElapsed(model: ChatEnsembleMetaModel): string {
   align-items: center;
   justify-content: center;
   min-width: 0;
-  padding: 0 6px;
+  padding: 0 var(--sp-2);
   background: var(--router-cell-bg);
   border: 1px solid var(--router-hairline);
   border-radius: var(--radius-sm);
@@ -703,7 +703,7 @@ function ensembleModelElapsed(model: ChatEnsembleMetaModel): string {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 10px;
+  gap: var(--sp-3);
   min-height: 44px;
   width: 100%;
   padding: 9px 11px;
@@ -796,7 +796,7 @@ function ensembleModelElapsed(model: ChatEnsembleMetaModel): string {
 .router-fx-ensemble__badge {
   display: inline-flex;
   align-items: center;
-  gap: 4px;
+  gap: var(--sp-1);
   margin-left: auto;
   padding: 2px 7px;
   border-radius: var(--radius-sm);
@@ -826,8 +826,8 @@ function ensembleModelElapsed(model: ChatEnsembleMetaModel): string {
 .router-fx-route-badge {
   display: inline-flex;
   align-items: center;
-  gap: 4px;
-  margin-left: 6px;
+  gap: var(--sp-1);
+  margin-left: var(--sp-2);
   padding: 1px 6px;
   border-radius: var(--radius-sm);
   background: color-mix(in srgb, var(--accent) 10%, transparent);
@@ -838,8 +838,8 @@ function ensembleModelElapsed(model: ChatEnsembleMetaModel): string {
 .router-fx-failover {
   display: inline-flex;
   align-items: center;
-  gap: 4px;
-  margin-left: 6px;
+  gap: var(--sp-1);
+  margin-left: var(--sp-2);
   padding: 1px 6px;
   border-radius: var(--radius-sm);
   background: color-mix(in srgb, var(--warn) 14%, transparent);
@@ -866,8 +866,8 @@ function ensembleModelElapsed(model: ChatEnsembleMetaModel): string {
 
 .router-fx-inspector {
   position: relative;
-  margin-top: 6px;
-  padding: 10px;
+  margin-top: var(--sp-2);
+  padding: var(--sp-3);
   border: 1px solid color-mix(in srgb, var(--router-accent) 26%, var(--router-hairline));
   border-radius: var(--radius-md);
   background:
@@ -891,11 +891,11 @@ function ensembleModelElapsed(model: ChatEnsembleMetaModel): string {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 10px;
+  gap: var(--sp-3);
 }
 
 .router-fx-inspector__head {
-  padding-bottom: 8px;
+  padding-bottom: var(--sp-2);
   border-bottom: 1px solid color-mix(in srgb, var(--router-hairline) 78%, transparent);
 }
 
@@ -915,8 +915,8 @@ function ensembleModelElapsed(model: ChatEnsembleMetaModel): string {
 
 .router-fx-inspector__rows {
   display: grid;
-  gap: 5px;
-  margin-top: 8px;
+  gap: var(--sp-1);
+  margin-top: var(--sp-2);
 }
 
 .router-fx-inspector__row {
@@ -925,7 +925,7 @@ function ensembleModelElapsed(model: ChatEnsembleMetaModel): string {
   align-items: center;
   gap: 7px;
   min-height: 24px;
-  padding: 0 8px;
+  padding: 0 var(--sp-2);
   border: 1px solid color-mix(in srgb, var(--router-hairline) 80%, transparent);
   border-radius: var(--radius-sm);
   background: color-mix(in srgb, var(--router-bg) 64%, transparent);
@@ -997,7 +997,7 @@ function ensembleModelElapsed(model: ChatEnsembleMetaModel): string {
 }
 
 .router-fx-inspector__foot {
-  margin-top: 8px;
+  margin-top: var(--sp-2);
 }
 
 .router-fx[data-panel="legacy-grid"] .router-fx-grid {
@@ -1098,14 +1098,14 @@ function ensembleModelElapsed(model: ChatEnsembleMetaModel): string {
   background: linear-gradient(90deg, transparent, color-mix(in srgb, var(--router-danger) 92%, transparent), transparent);
 }
 
-.router-fx[data-settled="true"] .router-fx-cell,
-.router-fx[data-settled="true"] .router-fx-cell.win,
-.router-fx[data-settled="true"] .router-fx-cell.win::before,
-.router-fx[data-settled="true"] .router-fx-cell.win::after,
-.router-fx[data-settled="true"] .router-fx-cell .nm-base,
-.router-fx[data-settled="true"] .router-fx-cell .nm-win,
-.router-fx[data-settled="true"] .router-fx-header .glyph {
-  animation: none !important;
+.router-fx.router-fx[data-settled="true"] .router-fx-cell,
+.router-fx.router-fx[data-settled="true"] .router-fx-cell.win,
+.router-fx.router-fx[data-settled="true"] .router-fx-cell.win::before,
+.router-fx.router-fx[data-settled="true"] .router-fx-cell.win::after,
+.router-fx.router-fx[data-settled="true"] .router-fx-cell .nm-base,
+.router-fx.router-fx[data-settled="true"] .router-fx-cell .nm-win,
+.router-fx.router-fx[data-settled="true"] .router-fx-header .glyph {
+  animation: none;
 }
 
 .router-fx[data-settled="true"] .router-fx-cell.win {
@@ -1205,7 +1205,7 @@ function ensembleModelElapsed(model: ChatEnsembleMetaModel): string {
 
 .router-fx[data-observe="true"] .router-fx-header::after {
   content: 'observe';
-  margin-left: 12px;
+  margin-left: var(--sp-3);
   padding: 1px 6px;
   border-radius: var(--radius-sm);
   background: color-mix(in srgb, var(--router-muted) 16%, transparent);
@@ -1273,17 +1273,17 @@ function ensembleModelElapsed(model: ChatEnsembleMetaModel): string {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .router-fx-cell,
-  .router-fx-cell::before,
-  .router-fx-cell::after,
-  .router-fx-cell .nm-base,
-  .router-fx-cell .nm-win,
-  .router-fx-selector,
-  .router-fx-ensemble__dot,
-  .router-fx-ensemble__scan,
-  .router-fx-inspector__spin {
-    animation: none !important;
-    transition: none !important;
+  .router-fx .router-fx-cell,
+  .router-fx .router-fx-cell::before,
+  .router-fx .router-fx-cell::after,
+  .router-fx .router-fx-cell .nm-base,
+  .router-fx .router-fx-cell .nm-win,
+  .router-fx .router-fx-selector,
+  .router-fx .router-fx-ensemble__dot,
+  .router-fx .router-fx-ensemble__scan,
+  .router-fx .router-fx-inspector__spin {
+    animation: none;
+    transition: none;
   }
 }
 
@@ -1295,13 +1295,13 @@ function ensembleModelElapsed(model: ChatEnsembleMetaModel): string {
   .router-fx-grid {
     grid-template-columns: repeat(var(--router-fx-mobile-cols, var(--router-fx-cols, 2)), 1fr);
     grid-auto-rows: 30px;
-    padding: 6px;
+    padding: var(--sp-2);
     gap: 3px;
   }
 
   .router-fx-cell {
     font-size: var(--fs-2xs);
-    padding: 0 5px;
+    padding: 0 var(--sp-1);
   }
 
   .router-fx-header {
@@ -1312,7 +1312,7 @@ function ensembleModelElapsed(model: ChatEnsembleMetaModel): string {
   .router-fx-ensemble {
     align-items: flex-start;
     flex-direction: column;
-    gap: 5px;
+    gap: var(--sp-1);
   }
 
   .router-fx-inspector__row {

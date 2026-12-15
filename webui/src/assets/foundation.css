@@ -175,9 +175,12 @@
   /* 边影策略：走线（border）/ 走影（shadow）/ 纯色分层（两者都空） */
   --edge-card-border: var(--border);
   --edge-card-shadow: none;
-  /* 表单字段的静息描边。默认 transparent 沿用「填充面承载层级、描边留给焦点」
-     的控制语言；需要可辨识边界（WCAG 1.4.11 3:1）的高密度表单在组件内覆写。 */
-  --field-border: transparent;
+  /* 表单字段的静息描边。2026-12-14：原为 transparent —— 但 apple-modern 的
+     input/textarea/select 用它当 border-color，15 个主题的控件边界因此不可见
+     （check-webui-colors.mjs Pass 6 实测 1.00:1）；控件描边走 --border-strong。
+     light/dark 仍显式覆写（light 用 --border-focus，dark 用 --border-strong）。 */
+  --field-border: var(--border-strong);
+  --accent-soft: color-mix(in srgb, var(--accent) 14%, var(--bg-surface));
   /* 强调色占屏上限（百分比数字，不是长度）：由运行时审计脚本实测比对 */
   --accent-area-max: 6;
 
@@ -211,10 +214,12 @@
   --dur-ambient-2000: 2000ms;
   --dur-ambient-2200: 2200ms;
   --dur-ambient-2300: 2300ms;
+  --dur-ambient-2400: 2400ms;
   --dur-ambient-2600: 2600ms;
   --dur-ambient-2800: 2800ms;
   --dur-ambient-3200: 3200ms;
   --dur-ambient-3800: 3800ms;
+  --dur-ambient-4800: 4800ms;
   --dur-ambient-5200: 5200ms;
   --dur-ambient-6000: 6000ms;
   --dur-ambient-9000: 9000ms;
@@ -251,6 +256,28 @@
   /* Back-compat aliases — existing rules read these. */
   --transition: var(--dur-fast) var(--ease-standard);
   --ease-press: var(--ease-out);
+
+  /* Motion amplitude (Task 1.4) — how far / how much a surface may move.
+     Durations and easings above say *when*; these say *how much*, so a位移 is
+     never a number typed into a keyframe. 登记在 brand/spec/motion-tokens.json，
+     由 webui/scripts/check-webui-motion.mjs 逐字对账。
+     取值刻意对齐既有实现（attn-arrive 6px / attn-refuse 1px / 货架按压 0.975），
+     因此把裸值换成令牌是**逐值等价**的重构，不改任何像素。 */
+  --motion-shift-xs: 1px;      /* 抖动 / 拒斥反馈 */
+  --motion-shift-sm: 4px;      /* 提示条、徽标入场 */
+  --motion-shift-md: 6px;      /* 列表项 / 货架条目入场 */
+  --motion-shift-lg: 12px;     /* 抽屉、面板滑入 */
+  --motion-shift-xl: 24px;     /* 全屏级转场 */
+  --motion-scale-press: 0.975; /* 按压反馈（唯一被批准的缩小） */
+  --motion-scale-pop: 1.04;    /* 弹出（唯一被批准的放大） */
+
+  /* Motion roles — 入口转场 / 状态切换 / 微交互 的唯一写法。取值仍由上面的档位
+     拥有，这里只做语义绑定：写 `transition: var(--motion-state)` 而不是把时长与
+     缓动各写一遍，「退场比入场快一档」这类纪律才只有一个地方可改。 */
+  --motion-enter: var(--dur-enter) var(--ease-out);     /* 入口转场：入场减速 */
+  --motion-exit: var(--dur-base) var(--ease-in);        /* 退场：比入场快一档 */
+  --motion-state: var(--dur-base) var(--ease-standard); /* 状态切换 */
+  --motion-micro: var(--dur-fast) var(--ease-press);    /* 微交互：hover / press / focus */
 
   /* Shadows */
   --shadow-color: rgba(0,0,0,0.1);
@@ -312,7 +339,7 @@
      budget (<=2 accents per screen). */
   --artifact-doc: #8AB4F8;
   --artifact-sheet: #39D7A2;
-  --artifact-deck: #F2A65A;
+  --artifact-deck: #F2BF5A;
   --artifact-image: #56C2E6;
   --artifact-code: #93C5FD;
   --artifact-pdf: #FF6B6B;
@@ -326,7 +353,19 @@
   --danger-fill: var(--danger);
   --info-fill: var(--info);
   --queued-fill: var(--queued);
+  --ok-surface: color-mix(in srgb, var(--ok) 16%, var(--bg-surface));
+  --warn-surface: color-mix(in srgb, var(--warn) 16%, var(--bg-surface));
+  --danger-surface: color-mix(in srgb, var(--danger) 16%, var(--bg-surface));
+  --info-surface: color-mix(in srgb, var(--info) 16%, var(--bg-surface));
   --chart-2: color-mix(in srgb, var(--accent) 42%, var(--bg-surface));
+
+  /* Shell surface fallbacks: non-light/dark themes stay solid and opt-in only.
+     light/dark override glass + solid values in their own token blocks. */
+  --shell-glass-bg: var(--sidebar-bg);
+  --shell-meta-bg: var(--bg-surface);
+  --shell-solid-bg: var(--sidebar-bg);
+  --shell-bg: var(--shell-solid-bg);
+  --shell-backdrop: none;
 
   /* Message surfaces — the conversation's container grammar: the user-bubble
      fill (one legible step off the chat canvas) and the 1px object border for
@@ -371,4 +410,27 @@
      this instead of their solid surface. 74% opaque keeps body text contrast
      ≥ 4.5:1 over the aurora scrim; colour-mix keeps every theme in one place. */
   --glass-panel-bg: color-mix(in srgb, var(--bg-elevated) 74%, transparent);
+}
+
+/* Solid shell opt-in and automatic platform fallbacks. Specificity stays above
+   [data-theme] blocks so a theme cannot accidentally restore blur after the
+   user asks to reduce surface effects. These rules intentionally affect only
+   shell tokens; non-shell blur and App ambience remain separate work. */
+html[data-surface-effects='reduced'] {
+  --shell-bg: var(--shell-solid-bg);
+  --shell-backdrop: none;
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  html:root {
+    --shell-bg: var(--shell-solid-bg);
+    --shell-backdrop: none;
+  }
+}
+
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  html:root {
+    --shell-bg: var(--shell-solid-bg);
+    --shell-backdrop: none;
+  }
 }

@@ -371,3 +371,7 @@ mobile/android/local.properties
 .work/
 .zwork_check.py
 .zwork_i18n.py
+
+# 2026-12-15: 大型游戏分发包是构建产物（287 MB），不进入 git 发布面；
+# 线上由 /var/www/marguerite/downloads/ 承载，本地保留在 website/downloads/ 供部署同步。
+/website/downloads/RiftStrikeUE5_*.zip

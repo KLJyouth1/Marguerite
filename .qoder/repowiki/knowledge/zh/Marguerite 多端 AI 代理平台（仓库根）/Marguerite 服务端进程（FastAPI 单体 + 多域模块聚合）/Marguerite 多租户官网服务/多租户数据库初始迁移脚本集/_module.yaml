@@ -1,0 +1,26 @@
+schema_version: 1
+module_path: backend_server/app_multitenant/migrations
+title: 多租户数据库初始迁移脚本集
+scope:
+    - server/app/multitenant/migrations/
+source_files: []
+depends_on: []
+related_to: []
+kk_module_id: 0181e67b-a8da-4776-98dd-73b6e22095cf
+kk_ordinal: 5
+kk_cards:
+    architecture_design:
+        id: 5068fe2b-d478-44f4-acd3-4cc65d569619
+        title: 多租户数据库初始迁移脚本集
+    coding_conventions:
+        id: 3d27bd09-8c05-4f75-99e9-74d8d063b07b
+        title: 多租户数据库初始迁移脚本集
+    overview:
+        id: 4f28a025-b4a1-4b61-b4e6-84f5fe21cebb
+        title: 多租户数据库初始迁移脚本集
+    tech_stack:
+        id: 1a80256e-6bbe-4941-b21c-9cf8ff9bebeb
+        title: 多租户数据库初始迁移脚本集
+    unique_setup_and_commands:
+        id: e4749a20-4752-4ae4-8eae-084ca487f860
+        title: 多租户数据库初始迁移脚本集

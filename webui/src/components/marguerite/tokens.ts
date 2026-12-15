@@ -37,6 +37,8 @@ export interface ModeColors {
   muted: string
   /** Borders, dividers, grid lines. */
   border: string
+  /** Control boundary (inputs / selects): >= 3:1 against the mode grounds (WCAG 1.4.11). */
+  borderStrong: string
   /** Success / ready state. Kept gentle in every mode. */
   success: string
   /** Error / stuck state. Soft, never alarming red. */
@@ -210,6 +212,7 @@ export const modeTokens: Record<ModeId, ModeTokens> = {
       ink: '#f7efe4',
       muted: '#b8a894',
       border: 'rgba(247, 239, 228, 0.14)',
+      borderStrong: '#77726b',
       success: '#7fb069',
       error: '#d98a7a',
     },
@@ -259,6 +262,7 @@ export const modeTokens: Record<ModeId, ModeTokens> = {
       ink: '#e6f4ee',
       muted: '#8fb3a6',
       border: 'rgba(230, 244, 238, 0.12)',
+      borderStrong: '#6f7c7b',
       success: '#34d399',
       error: '#e0a08a',
     },
@@ -308,6 +312,7 @@ export const modeTokens: Record<ModeId, ModeTokens> = {
       ink: '#1d2433',
       muted: '#667085',
       border: 'rgba(29, 36, 51, 0.12)',
+      borderStrong: '#86888b',
       success: '#2e7d5b',
       error: '#b07a5e',
     },
@@ -357,6 +362,7 @@ export const modeTokens: Record<ModeId, ModeTokens> = {
       ink: '#3d2c2e',
       muted: '#9a7d7a',
       border: 'rgba(61, 44, 46, 0.10)',
+      borderStrong: '#928582',
       success: '#7fb069',
       error: '#c98a6b',
     },
@@ -418,6 +424,7 @@ export function modeCssVars(mode: ModeId): Record<string, string> {
     '--mode-ink': t.colors.ink,
     '--mode-muted': t.colors.muted,
     '--mode-border': t.colors.border,
+    '--mode-border-strong': t.colors.borderStrong,
     '--mode-success': t.colors.success,
     '--mode-error': t.colors.error,
     '--mode-breathe': t.motion.breathe,

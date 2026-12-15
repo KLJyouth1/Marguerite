@@ -107,7 +107,11 @@ pub fn publish_to(bus: &crate::events::EventBus, event: &EscalationEvent) {
     let mut payload = event.to_payload();
     payload["session_key"] = json!(event.session);
     payload["key"] = json!(event.session);
-    bus.publish(Envelope::new(EventType::Escalation, payload, &event.session));
+    bus.publish(Envelope::new(
+        EventType::Escalation,
+        payload,
+        &event.session,
+    ));
 }
 
 /// 升级判定策略（可配置阈值）
@@ -191,7 +195,10 @@ impl EscalationPolicy {
     }
 
     /// 生成升级事件；无命中时返回 `Proceed`。
-    pub fn evaluate(&self, signal: &EscalationSignal) -> (EscalationDecision, Option<EscalationEvent>) {
+    pub fn evaluate(
+        &self,
+        signal: &EscalationSignal,
+    ) -> (EscalationDecision, Option<EscalationEvent>) {
         let triggers = self.evaluate_triggers(signal);
         if triggers.is_empty() {
             return (EscalationDecision::Proceed, None);
@@ -204,7 +211,12 @@ impl EscalationPolicy {
             EscalationTrigger::Timeout => 3,
             EscalationTrigger::BudgetExceeded => 2,
         };
-        let reason = build_reason(primary, signal, self.step_timeout_secs, self.cost_budget_usd);
+        let reason = build_reason(
+            primary,
+            signal,
+            self.step_timeout_secs,
+            self.cost_budget_usd,
+        );
         let context = json!({
             "operation": signal.operation,
             "triggers": triggers.iter().map(|t| t.as_str()).collect::<Vec<_>>(),
@@ -383,8 +395,7 @@ mod tests {
         let (_, event) = policy.evaluate(&signal);
         let event = event.unwrap();
         assert_eq!(event.trigger, EscalationTrigger::HighImpactSideEffect);
-        let triggers: Vec<&str> = event
-            .context["triggers"]
+        let triggers: Vec<&str> = event.context["triggers"]
             .as_array()
             .unwrap()
             .iter()
@@ -501,7 +512,7 @@ mod tests {
         let _singleton_guard = crate::tests::test_serialization::lock().await;
         use crate::events::EventBus;
         use crate::guard::escalation_registry::{
-            reset_global, global_registry, EscalationAck, EscalationRegistry, EscalationResolution,
+            global_registry, reset_global, EscalationAck, EscalationRegistry, EscalationResolution,
         };
         let bus = std::sync::Arc::new(EventBus::default());
         let mut rx = bus.subscribe("sess.escalation");

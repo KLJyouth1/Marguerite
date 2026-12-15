@@ -865,7 +865,9 @@ mod tests {
         let result = &resp["result"];
 
         assert!(
-            result["scope"].as_str().is_some_and(|s| s.contains("sandbox.terminal")),
+            result["scope"]
+                .as_str()
+                .is_some_and(|s| s.contains("sandbox.terminal")),
             "scope 必须写明覆盖 sandbox.terminal.*（否则调用方会误以为它不受保护）"
         );
 

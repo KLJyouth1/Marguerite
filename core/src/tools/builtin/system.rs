@@ -393,14 +393,13 @@ pub(crate) async fn run_web_search(q: &str, max: usize) -> Result<Vec<SearchResu
     let now_ms = chrono::Utc::now().timestamp_millis();
     // 先在**块内**取完判断并放锁，再决定是否 await（guard 绝不可跨 await 存活）。
     let (skipping, consecutive_bad) = {
-        let circuit = browser_search_circuit().lock().unwrap_or_else(|e| e.into_inner());
+        let circuit = browser_search_circuit()
+            .lock()
+            .unwrap_or_else(|e| e.into_inner());
         (circuit.should_skip(now_ms), circuit.consecutive_bad())
     };
     if skipping {
-        tracing::debug!(
-            consecutive_bad,
-            "浏览器通道处于熔断冷却期，直接走直连引擎"
-        );
+        tracing::debug!(consecutive_bad, "浏览器通道处于熔断冷却期，直接走直连引擎");
         return run_web_search_direct(q, max).await;
     }
 
@@ -433,7 +432,9 @@ pub(crate) async fn run_web_search(q: &str, max: usize) -> Result<Vec<SearchResu
 
 /// 记录一次浏览器通道结果（取锁 → 写入 → 立即放锁）。
 fn record_browser_outcome(adoptable: bool, now_ms: i64) {
-    let mut circuit = browser_search_circuit().lock().unwrap_or_else(|e| e.into_inner());
+    let mut circuit = browser_search_circuit()
+        .lock()
+        .unwrap_or_else(|e| e.into_inner());
     circuit.record(adoptable, now_ms);
 }
 
@@ -450,4 +451,3 @@ fn browser_search_circuit(
         std::sync::Mutex::new(crate::tools::builtin::search_quality::BrowserSearchCircuit::new())
     })
 }
-

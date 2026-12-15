@@ -228,7 +228,6 @@ impl Moli {
     }
 }
 
-
 // MAGIC-NUMBERS: 以下常量替代原先散落在调用点的裸数字。
 /// 人格渲染的预分配容量。
 const PERSONA_BUFFER_BYTES: usize = 2048;

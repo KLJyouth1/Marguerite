@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { isMotionReduced } from '@/composables/useMotionPreference'
 /**
  * 岛屿开放世界 MVP（路由 /control/island-game）。
  *
@@ -45,10 +46,7 @@ const { t } = useI18n()
 
 // ── 运行能力探测（复用桌宠 detectWebGL）──────────────────────────────
 const gl = detectWebGL()
-const reduceMotion =
-  typeof window !== 'undefined' &&
-  typeof window.matchMedia === 'function' &&
-  window.matchMedia('(prefers-reduced-motion: reduce)').matches
+const reduceMotion = isMotionReduced()
 const tier: IslandGameTier = gl === 'webgl2' ? (reduceMotion ? 'medium' : 'high') : gl === 'webgl1' ? 'low' : 'low'
 const use3d = gl !== 'none'
 
@@ -473,7 +471,7 @@ watch([snapshot, phase], syncScene)
   width: 100%;
   box-sizing: border-box;
   border-radius: var(--radius-sm);
-  border: 1px solid var(--border);
+  border: 1px solid var(--border-strong);
   padding: 0.4rem;
   font: inherit;
   font-size: var(--fs-xs);

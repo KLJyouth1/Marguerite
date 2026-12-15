@@ -33,6 +33,23 @@ pub const DISCOVER_TOOLS_NAME: &str = "_marguerite_discover_tools";
 pub const TOOL_SCHEMA_CONTEXT_WINDOW: usize = 128 * 1024;
 /// 目标：首轮工具 schema 占用不超过工具回路上下文的四分之一。
 pub const TOOL_SCHEMA_BUDGET_FRACTION: usize = 4;
+
+/// 预算分数的实验覆盖：`MARGUERITE_TOOL_SCHEMA_BUDGET_FRACTION`。
+///
+/// 真实评测（`docs/design/harnessmm/04-bench/real-results/real-deepseek-v2`）显示
+/// 首轮 schema 底座占每轮 prompt 的约 80%：21 个暴露工具的 schema 估算 10,750 token，
+/// 而一次本地文件任务实际只调用 4 个（read_file / list_dir / write_file / shell_exec）。
+/// 预算 16,384 高于实际占用，因此 `fit_budget` 从未触发压缩。
+///
+/// 该变量只用于成本比 A/B：调大分数会压低预算，触发非常驻工具裁剪与常驻描述收敛。
+/// 默认沿用常量，未设置时行为逐字节不变。
+pub fn budget_fraction() -> usize {
+    std::env::var("MARGUERITE_TOOL_SCHEMA_BUDGET_FRACTION")
+        .ok()
+        .and_then(|raw| raw.trim().parse::<usize>().ok())
+        .filter(|value| *value >= 1)
+        .unwrap_or(TOOL_SCHEMA_BUDGET_FRACTION)
+}
 /// 首轮至多暴露的真实工具数（另加一个轻量发现工具）。
 ///
 /// W4.3：固定高频面（不再按本轮请求词预热）——工具面逐轮变化会破坏 KV 前缀，
@@ -225,11 +242,7 @@ impl SessionToolFace {
     /// `CORE_TOOL_NAMES ∩ available`（读写/终端/技能发现等）裁出首轮面。
     /// 曾经 Bloom 冷启动只暴露 `shell_exec` + `str_replace_editor` 两件，
     /// 模型因此自述“没有 read_file / use_skill”，只能先花一轮去发现。
-    pub fn bootstrap_narrowed(
-        catalog: Vec<ToolDef>,
-        visible: &[ToolDef],
-        mode: ModeKind,
-    ) -> Self {
+    pub fn bootstrap_narrowed(catalog: Vec<ToolDef>, visible: &[ToolDef], mode: ModeKind) -> Self {
         let mut face = Self {
             // 关键：目录保持全量。收窄只作用于首轮可见面，发现器才有东西可加载。
             available: normalize_available(catalog, mode),
@@ -284,12 +297,7 @@ impl SessionToolFace {
     ///
     /// 路由在会话内冻结，所以同一阶段不会反复扩展；真正扩展只发生在阶段边界，
     /// 与“工具数组只增不减”的 W4.2 契约一致（不撤回已暴露的工具）。
-    pub fn extend_scoped(
-        &mut self,
-        session: &str,
-        task_text: &str,
-        skills: &[(String, String)],
-    ) {
+    pub fn extend_scoped(&mut self, session: &str, task_text: &str, skills: &[(String, String)]) {
         use crate::agent::sparse_activation::{Candidate, TOP_K_SKILLS, TOP_K_TOOLS};
 
         if !self.discovery_enabled || !crate::agent::sparse_activation::enabled() {
@@ -485,8 +493,8 @@ impl SessionToolFace {
     /// 每次裁剪都留一条 `tool_face_budget_trim` 告警（裁了谁、剩多少预算），
     /// 不做静默截断。
     fn fit_budget(&mut self) {
-        let budget = crate::agent::turn_budget::context_window_tokens() as usize
-            / TOOL_SCHEMA_BUDGET_FRACTION;
+        let budget =
+            crate::agent::turn_budget::context_window_tokens() as usize / budget_fraction();
         let mut trimmed: Vec<String> = Vec::new();
         loop {
             let used = estimate_tool_schema_tokens(&self.active_tools());
@@ -509,9 +517,7 @@ impl SessionToolFace {
                         })
                 })
                 .collect();
-            ranked.sort_by(|a, b| {
-                b.0.cmp(&a.0).then_with(|| b.1.cmp(&a.1))
-            });
+            ranked.sort_by(|a, b| b.0.cmp(&a.0).then_with(|| b.1.cmp(&a.1)));
             match ranked.first() {
                 Some((_, name)) => {
                     if self.visible.remove(name) {
@@ -849,7 +855,7 @@ impl ToolDisclosure {
             full_estimated_tokens: estimate_tool_schema_tokens(&available),
             initial_estimated_tokens: estimate_tool_schema_tokens(&active),
             budget_tokens: crate::agent::turn_budget::context_window_tokens() as usize
-                / TOOL_SCHEMA_BUDGET_FRACTION,
+                / budget_fraction(),
             direct_answer,
         };
 
@@ -1606,10 +1612,7 @@ mod tests {
                 .any(|tool| tool.name == "special_0"),
             "下一轮请求必须包含 special_0"
         );
-        assert!(
-            !disclosure.permits("__not_a_tool"),
-            "目录外工具不得被放行"
-        );
+        assert!(!disclosure.permits("__not_a_tool"), "目录外工具不得被放行");
     }
 
     /// 截断提示点名的 `tool_output_retrieve` 必须在首轮可见。
@@ -1787,14 +1790,22 @@ mod tests {
             &skills,
         );
         let first_names = names(&face.active_tools());
-        assert_eq!(first_names.len(), 15, "首轮必须是 8 核心 + 6 top-k + 1 发现器");
+        assert_eq!(
+            first_names.len(),
+            15,
+            "首轮必须是 8 核心 + 6 top-k + 1 发现器"
+        );
         let first_hash = hash_names(&first_names);
 
         for round in 2..=3 {
             face.extend_scoped("test-hash-15", task, &skills);
             let names_now = names(&face.active_tools());
             assert_eq!(names_now, first_names, "第 {round} 轮工具集发生变化");
-            assert_eq!(hash_names(&names_now), first_hash, "第 {round} 轮 hash 抖动");
+            assert_eq!(
+                hash_names(&names_now),
+                first_hash,
+                "第 {round} 轮 hash 抖动"
+            );
         }
         println!("tool_hash_15={first_hash}");
     }

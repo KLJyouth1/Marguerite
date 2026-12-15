@@ -125,16 +125,17 @@ test.describe('外壳视口矩阵：不裁切 / 不重叠 / 可操作', () => {
       // 底栏头部：快捷键提示与关闭按钮互不重叠。
       expect(overlaps(rects.dockHint, rects.dockClose), '底栏提示与关闭按钮互压').toBe(false)
 
-      // 顶栏优先级折叠：聊天路由不重复渲染模型 chip；≤1080 必须出现「更多」。
+      // 顶栏优先级折叠：聊天路由不重复渲染模型 chip；「更多」在所有档位常驻
+      // （语言/主题/音乐统一收进溢出菜单，横条不再摊开九枚操作胶囊）。
+      // 模型信息全应用只出现一次，且唯一入口是输入框右簇的模型选择器：
+      // 顶栏状态带与只读回显胶囊都不允许再出现第二个模型显示位。
       await expect(page.locator('[data-testid="status-band-model"]')).toHaveCount(0)
-      await expect(page.locator('.model-indicator').first()).toBeVisible()
+      await expect(page.locator('.model-indicator')).toHaveCount(0)
+      await expect(page.locator('.model-picker__trigger')).toHaveCount(1)
+      await expect(page.locator('.model-picker__trigger')).toBeVisible()
       const overflow = page.locator('[data-testid="topbar-overflow-trigger"]')
-      if (viewport.topbarFull) {
-        await expect(overflow).toHaveCount(0)
-      } else {
-        await expect(overflow).toBeVisible()
-        await expect(page.locator('[data-testid="language-switcher-trigger"]')).toBeHidden()
-      }
+      await expect(overflow).toBeVisible()
+      await expect(page.locator('[data-testid="language-switcher-trigger"]')).toBeHidden()
 
       // 左栏：1024 自动图标轨；键盘可展开/再收起。
       const sidebar = page.locator('.sidebar')

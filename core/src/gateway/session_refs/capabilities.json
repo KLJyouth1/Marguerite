@@ -1,0 +1,475 @@
+{
+  "schema": "AgentCapabilityRegistry/v1",
+  "reviewedAt": "2026-12-05",
+  "reviewMethod": "查阅公开官方文档/更新日志；本轮未运行第三方 CLI、未登录账号、未读取任何真实私有会话库。",
+  "statusValues": ["verified", "official-beta", "import-only", "unavailable"],
+  "statusDefinitions": {
+    "verified": "Marguerite 已接通并用真实官方导出、实际命令或协议运行证据验证；本轮没有任何产品达到该状态。",
+    "official-beta": "官方文档或更新日志证明上游能力存在（含灰度/实验功能），但 Marguerite 尚未接通或未做真实运行验证。",
+    "import-only": "只能走用户主动选择内容的通用文件/JSON/JSONL/ZIP/粘贴导入或人工复制；不代表官方完整格式已认证。",
+    "unavailable": "未确认合法官方路径，或当前没有可支持该能力的证据；不得显示为在线、已连接或可委派。"
+  },
+  "capabilityKeys": [
+    "importFile",
+    "importShare",
+    "importPaste",
+    "sessionRead",
+    "sessionResume",
+    "delegate",
+    "messaging",
+    "tools",
+    "pluginsSkills",
+    "knowledgeMemory",
+    "commands"
+  ],
+  "integrationValues": {
+    "generic-parser": "已接入 Task19/Task20 通用内存解析；仅处理调用方提供的字节。",
+    "manual-copy-only": "不抓取分享 URL；只能由用户复制可见内容后粘贴导入。",
+    "not-implemented": "Marguerite 尚无实时读取、恢复或委派调用点；Task23 另行实现和实测。",
+    "not-confirmed": "没有足够证据，不得启动连接或委派。"
+  },
+  "evidence": {
+    "local-import": {
+      "kind": "synthetic-test",
+      "checkedAt": "2026-12-05",
+      "command": "cargo test -p marguerite-core --test session_adapters_task20",
+      "note": "九份明确 synthetic 的内存/测试夹具；只证明通用解析与来源标记，不证明任何厂商官方格式或真实导出兼容。"
+    },
+    "local-safety": {
+      "kind": "synthetic-test",
+      "checkedAt": "2026-12-05",
+      "command": "cargo test -p marguerite-core --test session_adapters_task20 sensitive",
+      "note": "敏感文件名与 ZIP 条目拒绝测试；不扫描目录、Cookie、浏览器资料、私有数据库或凭据。"
+    },
+    "wb-share": {
+      "kind": "official-doc",
+      "url": "https://www.workbuddy.cn/docs/workbuddyapp/features/Share",
+      "checkedAt": "2026-12-05",
+      "note": "只确认产物文件预览、分享和导出 PDF/DOCX/Markdown；不是完整对话 transcript 导出。"
+    },
+    "wb-memory": {
+      "kind": "official-doc",
+      "url": "https://www.workbuddy.ai/docs/zh/workbuddy/From-Beginner-to-Expert-Guide/Function-Description/System-Settings",
+      "checkedAt": "2026-12-05",
+      "note": "官方说明本地记忆、对话记忆、管理记忆和从其他 AI 导入记忆；不是 Marguerite 记忆读写接口。"
+    },
+    "wb-skills": {
+      "kind": "official-doc",
+      "url": "https://www.workbuddy.ai/docs/zh/workbuddy/From-Beginner-to-Expert-Guide/Function-Description/Skills",
+      "checkedAt": "2026-12-05",
+      "note": "WorkBuddy 技能功能官方文档入口；未据此声称第三方插件或会话可被 Marguerite 调用。"
+    },
+    "ag-cli": {
+      "kind": "official-doc",
+      "url": "https://antigravity.google/docs/cli/reference/",
+      "checkedAt": "2026-12-05",
+      "note": "官方命令表含 --continue、--conversation、/resume、agy conversations、agy acp、mcp、plugin 等；未在本机执行。"
+    },
+    "ag-overview": {
+      "kind": "official-doc",
+      "url": "https://antigravity.google/docs/cli/overview/",
+      "checkedAt": "2026-12-05",
+      "note": "官方说明 CLI 与桌面端之间可导出活动对话；未给出本仓已验证的机器格式。"
+    },
+    "ag-mcp": {
+      "kind": "official-doc",
+      "url": "https://antigravity.google/docs/cli/mcp/",
+      "checkedAt": "2026-12-05",
+      "note": "官方说明 CLI MCP 配置与管理；不等于 Marguerite 已连接。"
+    },
+    "codex-cli": {
+      "kind": "official-doc",
+      "url": "https://developers.openai.com/codex/cli/reference/",
+      "checkedAt": "2026-12-05",
+      "note": "官方列出 codex exec --json、exec resume、codex resume、mcp 与 mcp-server；未做真实运行。"
+    },
+    "codex-skills": {
+      "kind": "official-doc",
+      "url": "https://developers.openai.com/codex/skills/",
+      "checkedAt": "2026-12-05",
+      "note": "官方 Agent Skills 目录与调用说明。"
+    },
+    "codex-agents": {
+      "kind": "official-doc",
+      "url": "https://developers.openai.com/codex/guides/agents-md/",
+      "checkedAt": "2026-12-05",
+      "note": "官方说明 AGENTS.md 持久指令；也提到排查时的 session-*.jsonl 日志，但未承诺稳定完整导出格式。"
+    },
+    "claude-cli": {
+      "kind": "official-doc",
+      "url": "https://code.claude.com/docs/en/cli-reference",
+      "checkedAt": "2026-12-05",
+      "note": "官方列出 --continue 与 --resume；未在本机执行。"
+    },
+    "claude-sessions": {
+      "kind": "official-doc",
+      "url": "https://code.claude.com/docs/en/sessions",
+      "checkedAt": "2026-12-05",
+      "note": "官方会话恢复说明；不是完整 transcript 导出格式保证。"
+    },
+    "claude-sdk-sessions": {
+      "kind": "official-doc",
+      "url": "https://code.claude.com/docs/en/agent-sdk/sessions",
+      "checkedAt": "2026-12-05",
+      "note": "官方 Agent SDK 按 ID 恢复会话；Marguerite 未接入该 SDK。"
+    },
+    "claude-skills": {
+      "kind": "official-doc",
+      "url": "https://code.claude.com/docs/en/skills",
+      "checkedAt": "2026-12-05",
+      "note": "官方 Skills、自定义命令和插件目录说明。"
+    },
+    "claude-memory": {
+      "kind": "official-doc",
+      "url": "https://code.claude.com/docs/en/memory",
+      "checkedAt": "2026-12-05",
+      "note": "官方 CLAUDE.md、规则与自动记忆说明。"
+    },
+    "cursor-cli": {
+      "kind": "official-doc",
+      "url": "https://cursor.com/docs/cli/using",
+      "checkedAt": "2026-12-05",
+      "note": "官方说明 --resume、agent resume、--continue 和 /resume；未做真实运行。"
+    },
+    "cursor-acp": {
+      "kind": "official-doc",
+      "url": "https://cursor.com/docs/cli/acp",
+      "checkedAt": "2026-12-05",
+      "note": "官方 ACP stdio/JSON-RPC 流程含 session/new、session/load、session/prompt 和 session/cancel；本仓未实现该适配器。"
+    },
+    "cursor-skills": {
+      "kind": "official-doc",
+      "url": "https://cursor.com/docs/context/skills",
+      "checkedAt": "2026-12-05",
+      "note": "官方说明 Agent Skills，且当时标注仅 nightly channel；因此保留 official-beta。"
+    },
+    "cursor-rules": {
+      "kind": "official-doc",
+      "url": "https://cursor.com/docs/context/rules",
+      "checkedAt": "2026-12-05",
+      "note": "规则/项目上下文官方文档；不能等同于完整聊天历史或双向记忆接口。"
+    },
+    "codebuddy-cli": {
+      "kind": "official-doc",
+      "url": "https://www.codebuddy.ai/docs/zh/cli/cli-reference",
+      "checkedAt": "2026-12-05",
+      "note": "CodeBuddy/WorkBuddy Code CLI 官方参考，含会话 ID、继续/恢复、插件目录等参数；未在本机执行。"
+    },
+    "codebuddy-slash": {
+      "kind": "official-doc",
+      "url": "https://www.codebuddy.ai/docs/cli/slash-commands",
+      "checkedAt": "2026-12-05",
+      "note": "官方斜杠命令表含 /resume、/memory 等；未做真实运行。"
+    },
+    "codebuddy-mcp": {
+      "kind": "official-doc",
+      "url": "https://www.codebuddy.ai/docs/cli/mcp",
+      "checkedAt": "2026-12-05",
+      "note": "官方 MCP 工具集成说明；不代表已授权 Marguerite 调用。"
+    },
+    "doubao-chats": {
+      "kind": "official-doc",
+      "url": "https://www.doubao.com/work/docs/zh-cn/articles/628589138051-chats",
+      "checkedAt": "2026-12-05",
+      "note": "官方说明复制回复、转发飞书、选择消息生成分享链接（内测、仅部分用户）、历史搜索和在新对话中继续；未说明可下载完整会话 JSON，也未提供公开 API。"
+    },
+    "trae-changelog": {
+      "kind": "official-doc",
+      "url": "https://docs.trae.cn/ide_changelog",
+      "checkedAt": "2026-12-05",
+      "note": "2026-03-26 更新记录说明 SOLO/IDE 可导出历史对话；未提供导出 schema，未取得真实导出文件。"
+    },
+    "trae-cli": {
+      "kind": "official-doc",
+      "url": "https://docs.trae.cn/cli_command-line-parameters",
+      "checkedAt": "2026-12-05",
+      "note": "官方列出 traecli exec --json、resume/fork、mcp、mcp-server、plugin、acp；未在本机执行。"
+    },
+    "trae-slash": {
+      "kind": "official-doc",
+      "url": "https://docs.trae.cn/cli_slash-command",
+      "checkedAt": "2026-12-05",
+      "note": "官方 /new、/resume、/compact 等斜杠命令说明。"
+    },
+    "grok-doc-gap": {
+      "kind": "official-search-gap",
+      "url": "https://docs.x.ai/",
+      "checkedAt": "2026-12-05",
+      "note": "本轮检索未取得可核验的 Grok 会话导出/恢复/委派一手文档；这不是证明功能不存在，只是不足以标 official-beta。第三方账号 ZIP、Grok Build、插件、记忆和导出命令均未采信为已核实事实。"
+    }
+  },
+  "reviewEvidenceByProduct": {
+    "workbuddy": ["wb-share", "wb-memory", "wb-skills"],
+    "antigravity": ["ag-cli", "ag-overview", "ag-mcp"],
+    "codex": ["codex-cli", "codex-skills", "codex-agents"],
+    "claude-code": ["claude-cli", "claude-sessions", "claude-sdk-sessions", "claude-skills", "claude-memory"],
+    "cursor": ["cursor-cli", "cursor-acp", "cursor-skills", "cursor-rules"],
+    "grok": ["grok-doc-gap", "local-import"],
+    "codebuddy": ["codebuddy-cli", "codebuddy-slash", "codebuddy-mcp"],
+    "doubao": ["doubao-chats", "local-import"],
+    "trae": ["trae-changelog", "trae-cli", "trae-slash"]
+  },
+  "products": [
+    {
+      "id": "workbuddy",
+      "displayName": "WorkBuddy",
+      "overallStatus": "import-only",
+      "lastReviewedAt": "2026-12-05",
+      "lastRuntimeVerifiedAt": null,
+      "testedVersion": null,
+      "verifiedVersion": null,
+      "importAdapter": "universal-session-import/task20-v1",
+      "delegation": {
+        "enabled": false,
+        "implementation": "not-implemented",
+        "reason": "Task23 未实现；未确认可供 Marguerite 使用的官方会话读取/委派 API，不得假启动。"
+      },
+      "evidenceGaps": ["未找到完整对话 transcript 的官方导出格式或公开分享 URL 读取 API。", "未实测桌面端记忆、技能或远程控制的外部接口。"],
+      "capabilities": {
+        "importFile": {"status": "import-only", "integration": "generic-parser", "reason": "可导入用户主动选择的 Markdown/JSON/JSONL/ZIP/TXT；官方文档只确认产物文件导出，不是完整会话导出。", "evidence": ["local-import", "wb-share"]},
+        "importShare": {"status": "unavailable", "integration": "not-confirmed", "reason": "已核实的是产物分享而非对话分享；不自动请求分享链接，也不把产物链接当会话原文。", "evidence": ["wb-share"]},
+        "importPaste": {"status": "import-only", "integration": "generic-parser", "reason": "用户可复制可见对话后粘贴；角色不清的段落保留为 unknown 并产生警告。", "evidence": ["local-import"]},
+        "sessionRead": {"status": "unavailable", "integration": "not-implemented", "reason": "没有已核实的官方 transcript 读取 API；禁止扫描本地缓存或私有数据库。", "evidence": ["wb-memory"]},
+        "sessionResume": {"status": "unavailable", "integration": "not-implemented", "reason": "未确认可按外部会话 ID 恢复的公开 CLI/API；产品内继续任务不等于 Marguerite 恢复。", "evidence": []},
+        "delegate": {"status": "unavailable", "integration": "not-implemented", "reason": "无实测官方委派协议，Task23 也未接入；仅可人工交接。", "evidence": []},
+        "messaging": {"status": "unavailable", "integration": "not-implemented", "reason": "未确认公开双向消息接口；不得显示在线或已连接。", "evidence": []},
+        "tools": {"status": "unavailable", "integration": "not-implemented", "reason": "产品内工具存在，但未核实可供外部委派使用的授权协议；不继承任何工具权限。", "evidence": ["wb-skills"]},
+        "pluginsSkills": {"status": "official-beta", "integration": "not-implemented", "reason": "官方文档确认技能功能；Marguerite 未读取、安装或调用 WorkBuddy 技能。", "evidence": ["wb-skills"]},
+        "knowledgeMemory": {"status": "official-beta", "integration": "not-implemented", "reason": "官方确认本地/对话记忆及记忆导入设置；不是完整聊天导出，也未向 Marguerite 开放读写。", "evidence": ["wb-memory"]},
+        "commands": {"status": "unavailable", "integration": "not-implemented", "reason": "未取得可核验的 WorkBuddy 桌面端外部命令/斜杠命令协议；不能借用 CodeBuddy 文档替代。", "evidence": []}
+      }
+    },
+    {
+      "id": "antigravity",
+      "displayName": "Antigravity",
+      "overallStatus": "import-only",
+      "lastReviewedAt": "2026-12-05",
+      "lastRuntimeVerifiedAt": null,
+      "testedVersion": null,
+      "verifiedVersion": null,
+      "importAdapter": "universal-session-import/task20-v1",
+      "delegation": {
+        "enabled": false,
+        "implementation": "not-implemented",
+        "reason": "官方 CLI/ACP 文档存在，但本机未实测且 Task23 未接入；不允许假委派。"
+      },
+      "evidenceGaps": ["未取得桌面端对话导出文件的实际 schema。", "未执行 agy、ACP 握手或会话加载。"],
+      "capabilities": {
+        "importFile": {"status": "official-beta", "integration": "generic-parser", "reason": "官方说明 CLI 与桌面端可导出活动对话，但格式未验证；Marguerite 仅按用户选择文件通用解析。", "evidence": ["ag-overview", "local-import"]},
+        "importShare": {"status": "unavailable", "integration": "not-confirmed", "reason": "未核实公开对话分享链接或其内容读取接口。", "evidence": []},
+        "importPaste": {"status": "import-only", "integration": "generic-parser", "reason": "可粘贴用户复制的文本并保守识别角色、时间、代码与工具标记。", "evidence": ["local-import"]},
+        "sessionRead": {"status": "official-beta", "integration": "not-implemented", "reason": "agy conversations list 等命令被官方列出，但未证明可导出完整消息正文；Marguerite 未调用。", "evidence": ["ag-cli"]},
+        "sessionResume": {"status": "official-beta", "integration": "not-implemented", "reason": "官方列出 --continue、--conversation 和 /resume；未实测版本兼容性或外部恢复接口。", "evidence": ["ag-cli"]},
+        "delegate": {"status": "official-beta", "integration": "not-implemented", "reason": "官方列出 agy acp 与非交互参数，具备调研价值；当前无 Marguerite 适配器和运行证据。", "evidence": ["ag-cli"]},
+        "messaging": {"status": "official-beta", "integration": "not-implemented", "reason": "ACP/CLI 可作为候选双向协议，但未完成 initialize/session/prompt/cancel 实测。", "evidence": ["ag-cli"]},
+        "tools": {"status": "official-beta", "integration": "not-implemented", "reason": "官方列出工具确认、权限和 MCP 管理；外部调用的只读/写权限映射尚未验证。", "evidence": ["ag-cli", "ag-mcp"]},
+        "pluginsSkills": {"status": "official-beta", "integration": "not-implemented", "reason": "官方列出 /skills、/plugin 与定制能力；未导入或执行其插件/技能。", "evidence": ["ag-cli"]},
+        "knowledgeMemory": {"status": "official-beta", "integration": "not-implemented", "reason": "/learn 可把纠正沉淀为规则或技能，但不能据此声称存在完整聊天记忆导出或统一记忆 API。", "evidence": ["ag-cli"]},
+        "commands": {"status": "official-beta", "integration": "not-implemented", "reason": "官方命令表可核验；Marguerite 尚未注册或执行这些命令。", "evidence": ["ag-cli"]}
+      }
+    },
+    {
+      "id": "codex",
+      "displayName": "Codex",
+      "overallStatus": "import-only",
+      "lastReviewedAt": "2026-12-05",
+      "lastRuntimeVerifiedAt": null,
+      "testedVersion": null,
+      "verifiedVersion": null,
+      "importAdapter": "universal-session-import/task20-v1",
+      "delegation": {
+        "enabled": false,
+        "implementation": "not-implemented",
+        "reason": "codex exec/resume/mcp-server 仅为官方候选证据；Task23 未做真实端到端验证，当前禁止委派。"
+      },
+      "evidenceGaps": ["session-*.jsonl 仅在官方排查文档中被提及，未核实为稳定公开的完整导出契约。", "未运行 codex --version、exec --json 或 resume。"],
+      "capabilities": {
+        "importFile": {"status": "import-only", "integration": "generic-parser", "reason": "可解析用户选择的 Codex 风格 JSON/JSONL 常见 payload、response_item 与消息；不声称覆盖全部版本或官方私有日志格式。", "evidence": ["codex-agents", "local-import"]},
+        "importShare": {"status": "unavailable", "integration": "not-confirmed", "reason": "未核实官方公开对话分享链接导入路径；不自动下载 URL。", "evidence": []},
+        "importPaste": {"status": "import-only", "integration": "generic-parser", "reason": "可粘贴 JSONL 片段或对话文本；坏行与未识别记录保留原文并警告。", "evidence": ["local-import"]},
+        "sessionRead": {"status": "import-only", "integration": "generic-parser", "reason": "只能解析用户主动提供的 JSONL；没有已批准的实时 transcript 读取命令，不扫描 ~/.codex。", "evidence": ["codex-agents", "local-import"]},
+        "sessionResume": {"status": "official-beta", "integration": "not-implemented", "reason": "官方列出 codex resume、exec resume、SESSION_ID 与 --last；Marguerite 尚未接入。", "evidence": ["codex-cli"]},
+        "delegate": {"status": "official-beta", "integration": "not-implemented", "reason": "codex exec 与 mcp-server 是官方候选接口；未实测，不能显示为可委派。", "evidence": ["codex-cli"]},
+        "messaging": {"status": "official-beta", "integration": "not-implemented", "reason": "exec --json 可作为输入/事件流候选，但双向会话控制、取消和审计尚未接通。", "evidence": ["codex-cli"]},
+        "tools": {"status": "official-beta", "integration": "not-implemented", "reason": "官方有 sandbox、approval 与 MCP 配置；权限和工具事件尚未映射到 Marguerite 审批。", "evidence": ["codex-cli"]},
+        "pluginsSkills": {"status": "official-beta", "integration": "not-implemented", "reason": "官方 Agent Skills 文档可核验；技能不是插件执行授权，本仓未调用。", "evidence": ["codex-skills"]},
+        "knowledgeMemory": {"status": "official-beta", "integration": "not-implemented", "reason": "AGENTS.md 是持久项目/全局指令，不等同完整会话记忆或知识库 API；未接入读写。", "evidence": ["codex-agents"]},
+        "commands": {"status": "official-beta", "integration": "not-implemented", "reason": "CLI 命令和参数有官方参考；Marguerite 没有执行这些命令的生产调用点。", "evidence": ["codex-cli"]}
+      }
+    },
+    {
+      "id": "claude-code",
+      "displayName": "Claude Code",
+      "overallStatus": "import-only",
+      "lastReviewedAt": "2026-12-05",
+      "lastRuntimeVerifiedAt": null,
+      "testedVersion": null,
+      "verifiedVersion": null,
+      "importAdapter": "universal-session-import/task20-v1",
+      "delegation": {
+        "enabled": false,
+        "implementation": "not-implemented",
+        "reason": "官方 CLI/SDK 恢复证据不等于本仓已实测适配器；Task23 前不能启动或恢复委派。"
+      },
+      "evidenceGaps": ["未取得真实 Claude Code transcript 并逐字段对账。", "未运行 claude --version、--resume 或 Agent SDK。"],
+      "capabilities": {
+        "importFile": {"status": "import-only", "integration": "generic-parser", "reason": "通用 JSONL 支持嵌套 message、tool_use/tool_result 和 sourceLine；未宣称覆盖全部 Claude Code 版本字段。", "evidence": ["claude-sessions", "local-import"]},
+        "importShare": {"status": "unavailable", "integration": "not-confirmed", "reason": "未核实官方公开分享链接作为可导入 transcript 的路径；不抓取分享 URL。", "evidence": []},
+        "importPaste": {"status": "import-only", "integration": "generic-parser", "reason": "用户粘贴 JSONL 或 Markdown 后可解析；未知记录保留原文。", "evidence": ["local-import"]},
+        "sessionRead": {"status": "official-beta", "integration": "not-implemented", "reason": "Agent SDK 会话文档是候选读取/恢复入口；本仓未接入，也不会扫描 ~/.claude/projects。", "evidence": ["claude-sdk-sessions"]},
+        "sessionResume": {"status": "official-beta", "integration": "not-implemented", "reason": "官方 --continue/--resume 与 SDK resume 可核验；未实测本机版本。", "evidence": ["claude-cli", "claude-sessions", "claude-sdk-sessions"]},
+        "delegate": {"status": "official-beta", "integration": "not-implemented", "reason": "CLI/SDK 具备候选非交互与恢复能力；Marguerite 尚未实现进程、预算、取消和审计。", "evidence": ["claude-cli", "claude-sdk-sessions"]},
+        "messaging": {"status": "official-beta", "integration": "not-implemented", "reason": "SDK/CLI prompt 与 resume 是候选消息通道；未完成双向协议实测。", "evidence": ["claude-cli", "claude-sdk-sessions"]},
+        "tools": {"status": "official-beta", "integration": "not-implemented", "reason": "官方工具、权限和技能 allowed-tools 可核验；外部工具事件仍是不可信数据，不继承授权。", "evidence": ["claude-skills"]},
+        "pluginsSkills": {"status": "official-beta", "integration": "not-implemented", "reason": "官方 Skills、commands 与插件目录文档可核验；本仓未安装或调用。", "evidence": ["claude-skills"]},
+        "knowledgeMemory": {"status": "official-beta", "integration": "not-implemented", "reason": "CLAUDE.md/rules/auto memory 是官方持久上下文机制；不是完整会话导出，未接入 Marguerite。", "evidence": ["claude-memory"]},
+        "commands": {"status": "official-beta", "integration": "not-implemented", "reason": "官方斜杠命令与自定义命令文档可核验；未由 Marguerite 执行。", "evidence": ["claude-cli", "claude-skills"]}
+      }
+    },
+    {
+      "id": "cursor",
+      "displayName": "Cursor",
+      "overallStatus": "import-only",
+      "lastReviewedAt": "2026-12-05",
+      "lastRuntimeVerifiedAt": null,
+      "testedVersion": null,
+      "verifiedVersion": null,
+      "importAdapter": "universal-session-import/task20-v1",
+      "delegation": {
+        "enabled": false,
+        "implementation": "not-implemented",
+        "reason": "ACP 文档完整但未实际握手；Task23 未实现，不能显示在线或可委派。"
+      },
+      "evidenceGaps": ["未核实 IDE 对话官方导出/分享格式。", "未运行 agent acp、session/load 或 session/cancel。"],
+      "capabilities": {
+        "importFile": {"status": "import-only", "integration": "generic-parser", "reason": "可接收用户选择的 JSON/JSONL/Markdown/TXT；未认证 Cursor 私有状态库或 bubble 结构，禁止直接扫描。", "evidence": ["local-import"]},
+        "importShare": {"status": "unavailable", "integration": "not-confirmed", "reason": "本轮未找到官方对话分享/导出文档；不通过浏览器 Cookie 或私有数据库补齐。", "evidence": []},
+        "importPaste": {"status": "import-only", "integration": "generic-parser", "reason": "用户主动复制的对话可粘贴导入；无法识别的角色和字段明确保留为 unknown。", "evidence": ["local-import"]},
+        "sessionRead": {"status": "official-beta", "integration": "not-implemented", "reason": "ACP session/load 是候选官方协议；尚未验证可读取的历史范围，也未接入。", "evidence": ["cursor-acp"]},
+        "sessionResume": {"status": "official-beta", "integration": "not-implemented", "reason": "官方 --resume、agent resume、--continue 与 ACP session/load 可核验；未实测。", "evidence": ["cursor-cli", "cursor-acp"]},
+        "delegate": {"status": "official-beta", "integration": "not-implemented", "reason": "官方 ACP 支持 session/new/prompt/cancel，但 Marguerite 无适配器调用点。", "evidence": ["cursor-acp"]},
+        "messaging": {"status": "official-beta", "integration": "not-implemented", "reason": "ACP JSON-RPC 消息流程有官方文档；未完成真实 initialize/authenticate/prompt 验证。", "evidence": ["cursor-acp"]},
+        "tools": {"status": "official-beta", "integration": "not-implemented", "reason": "ACP 权限请求和 CLI 工具能力是候选证据；未映射审批或工具范围。", "evidence": ["cursor-acp"]},
+        "pluginsSkills": {"status": "official-beta", "integration": "not-implemented", "reason": "Agent Skills 官方文档当时标注 nightly；不能视为稳定或已接入。", "evidence": ["cursor-skills"]},
+        "knowledgeMemory": {"status": "official-beta", "integration": "not-implemented", "reason": "可核验的是 Rules/项目上下文，不是完整聊天记忆或双向记忆 API；未接入。", "evidence": ["cursor-rules"]},
+        "commands": {"status": "official-beta", "integration": "not-implemented", "reason": "CLI 斜杠命令有官方参考；Marguerite 未执行或镜像其命令。", "evidence": ["cursor-cli"]}
+      }
+    },
+    {
+      "id": "grok",
+      "displayName": "Grok",
+      "overallStatus": "import-only",
+      "lastReviewedAt": "2026-12-05",
+      "lastRuntimeVerifiedAt": null,
+      "testedVersion": null,
+      "verifiedVersion": null,
+      "importAdapter": "universal-session-import/task20-v1",
+      "delegation": {
+        "enabled": false,
+        "implementation": "not-implemented",
+        "reason": "未取得 xAI 一手会话/CLI/ACP 证据；不采信第三方 Grok Build 说法，不提供委派入口。"
+      },
+      "evidenceGaps": ["未找到可核验的 xAI 官方 Grok 完整会话导出、分享读取或 CLI 会话文档。", "第三方关于账号 ZIP、grok export、插件和记忆的描述均未提升为注册表事实。"],
+      "capabilities": {
+        "importFile": {"status": "import-only", "integration": "generic-parser", "reason": "用户可选择自行取得的 JSON/JSONL/ZIP/Markdown/TXT；只走通用保守解析，不宣称官方格式支持。", "evidence": ["local-import"]},
+        "importShare": {"status": "unavailable", "integration": "not-confirmed", "reason": "未核实官方公开分享链接的内容和授权；不自动抓取 URL。", "evidence": []},
+        "importPaste": {"status": "import-only", "integration": "generic-parser", "reason": "用户主动复制的 Grok 对话可粘贴；Grok 角色名按助手头保守识别，其余内容保留 unknown。", "evidence": ["local-import"]},
+        "sessionRead": {"status": "unavailable", "integration": "not-confirmed", "reason": "无已核实官方读取接口；不扫描浏览器 profile、Cookie 或账号数据。", "evidence": []},
+        "sessionResume": {"status": "unavailable", "integration": "not-confirmed", "reason": "未取得官方按会话 ID 恢复的证据。", "evidence": []},
+        "delegate": {"status": "unavailable", "integration": "not-confirmed", "reason": "无可核验官方 CLI/ACP/API 且未实测；禁止假启动。", "evidence": []},
+        "messaging": {"status": "unavailable", "integration": "not-confirmed", "reason": "未确认公开双向会话消息协议。", "evidence": []},
+        "tools": {"status": "unavailable", "integration": "not-confirmed", "reason": "未取得可核验的外部工具授权/MCP 官方证据。", "evidence": []},
+        "pluginsSkills": {"status": "unavailable", "integration": "not-confirmed", "reason": "第三方插件说法未获一手官方资料确认，不标 official-beta。", "evidence": []},
+        "knowledgeMemory": {"status": "unavailable", "integration": "not-confirmed", "reason": "第三方记忆说法未获一手官方资料确认。", "evidence": []},
+        "commands": {"status": "unavailable", "integration": "not-confirmed", "reason": "未取得一手官方命令参考；不把第三方 cheatsheet 当实测版本。", "evidence": []}
+      }
+    },
+    {
+      "id": "codebuddy",
+      "displayName": "CodeBuddy",
+      "overallStatus": "import-only",
+      "lastReviewedAt": "2026-12-05",
+      "lastRuntimeVerifiedAt": null,
+      "testedVersion": null,
+      "verifiedVersion": null,
+      "importAdapter": "universal-session-import/task20-v1",
+      "delegation": {
+        "enabled": false,
+        "implementation": "not-implemented",
+        "reason": "官方 CLI 文档只证明上游候选能力；未做命令/协议实测，Task23 未接入。"
+      },
+      "evidenceGaps": ["未核实官方完整对话导出格式或公开分享导入。", "未运行 codebuddy --version、--resume、MCP 或插件命令。"],
+      "capabilities": {
+        "importFile": {"status": "import-only", "integration": "generic-parser", "reason": "通用 JSON/JSONL/Markdown 可解析；未认证 CodeBuddy 私有会话存储，不扫描数据库。", "evidence": ["local-import", "codebuddy-cli"]},
+        "importShare": {"status": "unavailable", "integration": "not-confirmed", "reason": "本轮未找到官方对话分享/导出文档；不自动下载分享页。", "evidence": []},
+        "importPaste": {"status": "import-only", "integration": "generic-parser", "reason": "用户复制的文本或 JSONL 可粘贴导入，未知字段和坏行不静默丢弃。", "evidence": ["local-import"]},
+        "sessionRead": {"status": "unavailable", "integration": "not-implemented", "reason": "官方恢复命令不等于完整 transcript 读取 API；Marguerite 未读取实时会话。", "evidence": ["codebuddy-slash"]},
+        "sessionResume": {"status": "official-beta", "integration": "not-implemented", "reason": "官方 CLI 参考和 /resume 文档列出会话 ID/交互式恢复；未实测。", "evidence": ["codebuddy-cli", "codebuddy-slash"]},
+        "delegate": {"status": "official-beta", "integration": "not-implemented", "reason": "CLI 具备候选非交互/会话参数，但无本仓委派、取消、预算或审计实现。", "evidence": ["codebuddy-cli"]},
+        "messaging": {"status": "official-beta", "integration": "not-implemented", "reason": "继续/恢复和 CLI prompt 是候选消息路径；未完成双向流式协议验证。", "evidence": ["codebuddy-cli", "codebuddy-slash"]},
+        "tools": {"status": "official-beta", "integration": "not-implemented", "reason": "官方 MCP 文档可核验；工具权限和审计未接入 Marguerite。", "evidence": ["codebuddy-mcp"]},
+        "pluginsSkills": {"status": "official-beta", "integration": "not-implemented", "reason": "官方 CLI 参考含插件目录参数，另有 skills 文档入口；未安装或调用。", "evidence": ["codebuddy-cli"]},
+        "knowledgeMemory": {"status": "official-beta", "integration": "not-implemented", "reason": "官方 /memory 命令说明可核验；未确认记忆文件格式或开放读写 API。", "evidence": ["codebuddy-slash"]},
+        "commands": {"status": "official-beta", "integration": "not-implemented", "reason": "官方斜杠命令与 CLI 参数可核验；Marguerite 未执行。", "evidence": ["codebuddy-cli", "codebuddy-slash"]}
+      }
+    },
+    {
+      "id": "doubao",
+      "displayName": "豆包",
+      "overallStatus": "import-only",
+      "lastReviewedAt": "2026-12-05",
+      "lastRuntimeVerifiedAt": null,
+      "testedVersion": null,
+      "verifiedVersion": null,
+      "importAdapter": "universal-session-import/task20-v1",
+      "delegation": {
+        "enabled": false,
+        "implementation": "not-implemented",
+        "reason": "官方对话文档未给出公开 CLI/API 委派证据；仅支持用户复制或手动交接，不能假启动。"
+      },
+      "evidenceGaps": ["分享链接处于内测且仅部分用户可用；未验证公开链接正文能否合法、完整取得。", "未找到完整会话导出、会话读取、恢复指定 ID 或委派的公开 API。", "未找到可核验的记忆/技能/命令外部接口。"],
+      "capabilities": {
+        "importFile": {"status": "import-only", "integration": "generic-parser", "reason": "可导入用户主动选择的文本、Markdown、JSON/JSONL 或 ZIP；官方文档未承诺完整会话文件导出。", "evidence": ["local-import", "doubao-chats"]},
+        "importShare": {"status": "official-beta", "integration": "manual-copy-only", "reason": "官方说明可选择消息生成分享链接，但为内测/部分用户；Marguerite 不抓取 URL，只接收用户复制或选择的内容。", "evidence": ["doubao-chats"]},
+        "importPaste": {"status": "import-only", "integration": "generic-parser", "reason": "官方确认可复制回复/选择消息；粘贴后按通用 Markdown/文本保守解析，不声称保留未复制部分。", "evidence": ["doubao-chats", "local-import"]},
+        "sessionRead": {"status": "unavailable", "integration": "not-confirmed", "reason": "历史搜索和摘要存在于产品内，但没有公开 transcript 读取 API；禁止扫描本地缓存。", "evidence": ["doubao-chats"]},
+        "sessionResume": {"status": "unavailable", "integration": "not-confirmed", "reason": "官方只说明可在新对话中继续，并非按原会话 ID 恢复或向外部开放恢复。", "evidence": ["doubao-chats"]},
+        "delegate": {"status": "unavailable", "integration": "not-confirmed", "reason": "无已核实的官方 CLI/ACP/REST 委派接口；不显示假在线或假任务状态。", "evidence": ["doubao-chats"]},
+        "messaging": {"status": "unavailable", "integration": "not-confirmed", "reason": "飞书转发/分享是产品内转发，不是 Marguerite 与豆包的双向消息协议。", "evidence": ["doubao-chats"]},
+        "tools": {"status": "unavailable", "integration": "not-confirmed", "reason": "官方文档提到产品内工具/终端行为，但未给出外部委派和授权接口，不能标为可调用。", "evidence": ["doubao-chats"]},
+        "pluginsSkills": {"status": "unavailable", "integration": "not-confirmed", "reason": "对话摘要可显示调用的技能，但本轮未取得技能/插件管理或外部调用的官方接口证据。", "evidence": ["doubao-chats"]},
+        "knowledgeMemory": {"status": "unavailable", "integration": "not-confirmed", "reason": "本轮未找到可核验的外部知识库/记忆读写文档；不把历史搜索当记忆 API。", "evidence": []},
+        "commands": {"status": "unavailable", "integration": "not-confirmed", "reason": "未找到官方公开斜杠命令/CLI 命令协议；产品按钮不能当作外部命令接口。", "evidence": []}
+      }
+    },
+    {
+      "id": "trae",
+      "displayName": "Trae",
+      "overallStatus": "import-only",
+      "lastReviewedAt": "2026-12-05",
+      "lastRuntimeVerifiedAt": null,
+      "testedVersion": null,
+      "verifiedVersion": null,
+      "importAdapter": "universal-session-import/task20-v1",
+      "delegation": {
+        "enabled": false,
+        "implementation": "not-implemented",
+        "reason": "Trae CLI 的 exec/acp 等仅为官方候选证据；未实测且 Task23 未接入，不读取加密私有数据库。"
+      },
+      "evidenceGaps": ["历史对话导出的实际文件格式与字段未取得。", "未运行 traecli、ACP、resume 或 JSONL exec。", "未确认外部记忆/知识库读写接口。"],
+      "capabilities": {
+        "importFile": {"status": "official-beta", "integration": "generic-parser", "reason": "官方更新日志确认 SOLO/IDE 可导出历史对话，但未公开 schema；当前仅通用解析用户选择文件，需真实导出对账。", "evidence": ["trae-changelog", "local-import"]},
+        "importShare": {"status": "unavailable", "integration": "not-confirmed", "reason": "本轮未核实官方对话分享链接的机器可读导入路径；不自动访问 URL。", "evidence": []},
+        "importPaste": {"status": "import-only", "integration": "generic-parser", "reason": "用户可复制导出文本或可见对话；无法识别的部分以 unknown 原文保留并警告。", "evidence": ["local-import"]},
+        "sessionRead": {"status": "unavailable", "integration": "not-implemented", "reason": "官方 CLI resume 不是 transcript 读取 API；既往本机数据库还存在非 SQLite/加密情况，禁止扫描或解密。", "evidence": ["trae-cli"]},
+        "sessionResume": {"status": "official-beta", "integration": "not-implemented", "reason": "官方 resume/fork、--resume 与 /resume 可核验；未实测或接入 Marguerite。", "evidence": ["trae-cli", "trae-slash"]},
+        "delegate": {"status": "official-beta", "integration": "not-implemented", "reason": "官方 exec、mcp-server、acp 是候选协议；当前无真实适配器、任务状态、取消和审计。", "evidence": ["trae-cli"]},
+        "messaging": {"status": "official-beta", "integration": "not-implemented", "reason": "exec --json/ACP 是候选消息通道；未完成握手与双向事件验证。", "evidence": ["trae-cli"]},
+        "tools": {"status": "official-beta", "integration": "not-implemented", "reason": "官方沙箱、审批、允许/禁止工具和 MCP 参数可核验；尚未映射到本仓审批。", "evidence": ["trae-cli"]},
+        "pluginsSkills": {"status": "official-beta", "integration": "not-implemented", "reason": "官方 CLI 列出 plugin，更新日志包含插件/Skill 界面；未读取、安装或调用真实插件。", "evidence": ["trae-cli", "trae-changelog"]},
+        "knowledgeMemory": {"status": "unavailable", "integration": "not-confirmed", "reason": "本轮未找到可核验的 Trae 外部记忆/知识库读写接口；历史引用不等于记忆 API。", "evidence": []},
+        "commands": {"status": "official-beta", "integration": "not-implemented", "reason": "官方斜杠命令和 CLI 子命令可核验；Marguerite 未执行这些命令。", "evidence": ["trae-cli", "trae-slash"]}
+      }
+    }
+  ]
+}

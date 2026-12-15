@@ -200,7 +200,14 @@ async function invokeCommand<T>(command: string, args?: Record<string, unknown>)
 }
 
 async function checkRecovery(): Promise<boolean> {
-  const state = await invokeCommand<RecoveryState>('update_recovery_state')
+  let state: RecoveryState | null = null
+  try {
+    state = await invokeCommand<RecoveryState>('update_recovery_state')
+  } catch (error) {
+    // 没有这条命令的窗口（例如多屏视图窗口）不发恢复弹窗：恢复态只在主窗口有意义。
+    console.warn('[update] recovery state unavailable', error)
+    return false
+  }
   if (!state) return false
   recovery.value = state
   if (state.pending) {
@@ -808,7 +815,7 @@ onBeforeUnmount(() => {
 }
 
 .update-dialog__eyebrow {
-  margin: 0 0 4px;
+  margin: 0 0 var(--sp-1);
   font-size: var(--fs-xs);
   font-weight: 600;
   text-transform: uppercase;
@@ -817,7 +824,7 @@ onBeforeUnmount(() => {
 }
 
 .update-dialog__version {
-  margin: 0 0 4px;
+  margin: 0 0 var(--sp-1);
   font-size: var(--fs-xl);
   font-weight: 700;
 }

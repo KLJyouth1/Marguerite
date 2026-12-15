@@ -906,6 +906,39 @@ def test_http_paused_agent_is_409(client):
     _run(run())
 
 
+def test_http_body_over_limit_is_rejected_before_buffering(client, monkeypatch):
+    """请求体超限必须 413 拒掉，不能先把整个 body 读进内存。"""
+    from opensquilla.gateway import design as design_mod
+
+    monkeypatch.setattr(design_mod, "MAX_BODY_BYTES", 1024)
+
+    async def run():
+        declared = await client.post(
+            "/api/design/docs",
+            content=b"x" * 4096,
+            headers={"content-type": "application/json"},
+        )
+        assert declared.status_code == 413, declared.text
+        assert declared.json()["ok"] is False
+
+        async def chunks():
+            for _ in range(4):
+                yield b"x" * 1024
+
+        chunked = await client.post(
+            "/api/design/docs",
+            content=chunks(),
+            headers={"content-type": "application/json"},
+        )
+        assert chunked.status_code == 413, chunked.text
+
+        # 未超限的正常请求不能被误伤
+        created = await client.post("/api/design/docs", json={"title": "正常稿", "seed": False})
+        assert created.status_code == 200, created.text
+
+    _run(run())
+
+
 def test_http_agent_command_then_export_tokens(client):
     async def run():
         doc_id = (

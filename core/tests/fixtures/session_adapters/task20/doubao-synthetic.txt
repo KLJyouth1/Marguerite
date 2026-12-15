@@ -1,0 +1,7 @@
+User: 2026-12-05T08:00:00Z
+SYNTHETIC_DOUBAO_USER: 这是用户主动复制的 synthetic 虚构豆包对话，不是分享链接抓取结果。
+
+Assistant: 2026-12-05T08:01:00Z
+SYNTHETIC_DOUBAO_ASSISTANT: 这是虚构回答；没有访问真实知识库或记忆。
+
+Unknown: SYNTHETIC_DOUBAO_RAW: 分享时未选中的上下文不会出现在这段文本中。

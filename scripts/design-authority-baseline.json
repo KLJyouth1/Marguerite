@@ -4,7 +4,8 @@
     "css_files": 40,
     "vue_style_files": 345,
     "rust_files": 713,
-    "pyengine_py_files": 1091
+    "pyengine_py_files": 1091,
+    "website_css_files": 13
   },
   "policy": "baseline only ratchets toward the target; worse measurements are never written",
   "metrics": [
@@ -142,6 +143,87 @@
       "unit": "consts",
       "first_measured": 16,
       "baseline": 14
+    },
+    {
+      "id": "webui_raw_font_size_declarations",
+      "description": "webui/src 里 font-size 用裸 px/rem/em（未走 var(--*) 令牌）的声明数",
+      "direction": "lower",
+      "cap": 0,
+      "unit": "decls",
+      "first_measured": 469,
+      "baseline": 469
+    },
+    {
+      "id": "webui_raw_radius_declarations",
+      "description": "webui/src 里 border*-radius 用裸长度的声明数（0/999px/9999px、calc(var()) 与 /* radius-allow */ 除外）",
+      "direction": "lower",
+      "cap": 0,
+      "unit": "decls",
+      "first_measured": 0,
+      "baseline": 0
+    },
+    {
+      "id": "webui_raw_shadow_declarations",
+      "description": "webui/src 里 box-shadow 用裸长度且不含 var(--*) 的声明数",
+      "direction": "lower",
+      "cap": 0,
+      "unit": "decls",
+      "first_measured": 7,
+      "baseline": 7
+    },
+    {
+      "id": "webui_raw_motion_displacement_declarations",
+      "description": "webui/src 里 transform 的 translate*/scale* 用裸长度/裸倍数（未走 var(--motion-*) 令牌）的声明数",
+      "direction": "lower",
+      "cap": 0,
+      "unit": "decls",
+      "first_measured": 221,
+      "baseline": 221
+    },
+    {
+      "id": "webui_raw_motion_delay_declarations",
+      "description": "webui/src 里 transition-delay/animation-delay 用裸时间（0 除外）的声明数",
+      "direction": "lower",
+      "cap": 0,
+      "unit": "decls",
+      "first_measured": 60,
+      "baseline": 60
+    },
+    {
+      "id": "website_raw_hex_declarations",
+      "description": "website/**/*.css 里不在自定义属性声明内的 hex 字面量数",
+      "direction": "lower",
+      "cap": 0,
+      "unit": "literals",
+      "first_measured": 141,
+      "baseline": 141
+    },
+    {
+      "id": "website_raw_font_size_declarations",
+      "description": "website/**/*.css 里 font-size 用裸 px/rem/em 的声明数",
+      "direction": "lower",
+      "cap": 0,
+      "unit": "decls",
+      "first_measured": 672,
+      "baseline": 672
+    },
+    {
+      "id": "website_raw_radius_declarations",
+      "description": "website/**/*.css 里 border*-radius 用裸长度的声明数",
+      "direction": "lower",
+      "cap": 0,
+      "unit": "decls",
+      "first_measured": 96,
+      "baseline": 96
+    },
+    {
+      "id": "website_raw_shadow_declarations",
+      "description": "website/**/*.css 里 box-shadow 用裸长度且不含 var(--*) 的声明数",
+      "direction": "lower",
+      "cap": 0,
+      "unit": "decls",
+      "first_measured": 28,
+      "baseline": 28
     }
   ]
 }

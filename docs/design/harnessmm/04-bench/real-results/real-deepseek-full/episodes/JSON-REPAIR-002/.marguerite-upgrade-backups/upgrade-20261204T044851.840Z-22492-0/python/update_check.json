@@ -1,0 +1,10 @@
+{
+  "cache_scope": "stable",
+  "checked_at": "2026-11-16T10:25:14Z",
+  "checked_ts": 1794824714,
+  "last_attempt_ts": 1794824714,
+  "last_error": null,
+  "latest_version": "0.5.8",
+  "release_url": "https://github.com/opensquilla/opensquilla/releases/tag/v0.5.8",
+  "schema_version": 2
+}

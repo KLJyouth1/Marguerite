@@ -122,7 +122,7 @@ HarnessMM 的现场记录（`docs/design/harnessmm/03-dual-store-ddl.md:800-804`
 E:\agent-work\pgsql\bin\initdb.exe -D E:\agent-work\mt-pg-data -U postgres --auth=trust --encoding=UTF8
 E:\agent-work\pgsql\bin\pg_ctl.exe -D E:\agent-work\mt-pg-data -o "-p 55432 -h 127.0.0.1" -l E:\agent-work\mt-pg.log start
 $env:MT_POSTGRES_DSN="postgresql://postgres@127.0.0.1:55432/postgres"
-$env:PYTHONPATH="d:\Downloads\Marguerite\server"
+$env:PYTHONPATH="<仓库根>\server"
 python -m app.multitenant.postgres_verify
 ```
 

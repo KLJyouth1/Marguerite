@@ -589,6 +589,17 @@ export interface ChatSendParams {
    * 落库的用户消息仍是原文，避免把整份文件内容写进会话台账。
    */
   contextRefs?: Array<{ kind: string; id: string; label?: string; path?: string }>
+  /**
+   * 外部会话引用包的精确修订与授权摘要；不是 contextRefs 的展示 chip。
+   * core 在用户消息落盘/模型调用前校验 hash、context:use、变体读取授权与工作区。
+   */
+  sessionRefs?: Array<{
+    packageId: string
+    variant: 'raw' | 'redacted'
+    revision: number
+    packageSha256: string
+    grantId: string
+  }>
   /** 本轮显式启用的能力实体；core 预载技能、展开插件技能并限定 MCP 服务范围。 */
   capabilityRefs?: Array<{
     kind: 'skill' | 'mcp' | 'plugin'
@@ -1108,6 +1119,36 @@ export interface MetaRunCompletedPayload extends SessionEventPayload {
   skipped_steps?: string[]
 }
 
+/** §8.2 活性证据四件套（`LivenessEvidence::to_json` 的形状）。 */
+export interface RunLivenessEvidence {
+  proc?: string
+  procDetail?: string
+  log?: { mtime_ms?: number; bytes?: number; delta?: number } | null
+  files?: { changed?: number; present?: number; max_mtime_ms?: number } | null
+  tool?: { ledger_rows?: number; delta?: number; last_state?: string } | null
+  observed_at?: number
+  [key: string]: unknown
+}
+
+/** `session.event.run_liveness` 帧（`harness::liveness::publish_liveness` / `publish_disposition`）。 */
+export interface RunLivenessPayload extends SessionEventPayload {
+  run_id?: string
+  kind?: string
+  state?: string
+  badge?: string
+  transition?: string
+  idle_ms?: number
+  heartbeat_idle_ms?: number
+  threshold_ms?: number
+  factor?: number
+  stale_pieces?: number
+  silent_pieces?: number
+  unknown_pieces?: number
+  evidence?: RunLivenessEvidence | null
+  noEvidence?: boolean
+  at_ms?: number
+}
+
 export interface RpcEventMap {
   'session.event.text_delta': TextDeltaPayload
   'session.event.tool_use_start': ToolUsePayload
@@ -1119,6 +1160,7 @@ export interface RpcEventMap {
   'session.event.router_control_replay': SessionEventPayload
   'session.event.state_change': SessionEventPayload
   'session.event.run_heartbeat': SessionEventPayload
+  'session.event.run_liveness': RunLivenessPayload
   'session.event.compaction': CompactionPayload
   'session.event.warning': SessionEventPayload
   'session.event.input_disposition': InputDispositionPayload
@@ -1138,4 +1180,89 @@ export interface RpcEventMap {
   'session.event.memory_recall': MemoryRecallPayload
   'session.event.step_start': StepLoopPayload
   'session.event.step_finish': StepLoopPayload
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// vm.* 契约草案（本地虚拟机 · 2026-12-02）
+//
+// 背景：电脑操控的执行环境从「7×24 云电脑」改为「桌面端自带的本地虚拟机」。
+// 网关目前**没有**实现任何 vm.* 方法（core/src/gateway/protocol.rs 的
+// SUPPORTED_METHODS 里没有 vm.* 条目），因此前端一律按「等待网关」如实呈现，
+// 绝不伪造在线状态。本块是前端 `stores/vm.ts` 读取回包时使用的形状定义，
+// 也是未来 Rust 侧实现 vm.* 时的对齐基准（命名与 `sandbox.*` / `ops.*` 同风格）。
+//
+// 方法清单（草案，均未上线）：
+//   vm.status           → { state, vmId?, backend?, detail?, updatedAtMs? }
+//   vm.start / vm.stop  → { ok, state }
+//   vm.pause / vm.resume→ { ok, state }
+//   vm.telemetry        → { cpuPercent?, memUsedMb?, memTotalMb?, diskUsedGb?, diskTotalGb? }
+//   vm.snapshots.list   → { snapshots: VmSnapshotInfo[] }
+//   vm.snapshot.create  → { ok, snapshot: VmSnapshotInfo }        params: { name }
+//   vm.snapshot.restore → { ok, state }                           params: { id }
+//   vm.sessions.list    → { sessions: VmControlSessionInfo[] }
+//   vm.approvals.list   → { approvals: VmApprovalRequest[] }
+//   vm.approval.decide  → { ok }                                  params: { id, decision }
+//
+// 注意：这里只声明类型，不改动上方任何既有方法/事件映射；
+// 前端门控走 `rpc.methods.includes('vm.*')`（握手帧 features.methods），
+// 不写 `supportsMethod('vm.*')` 字面量 —— 那会被 check-rpc-contract 判红
+// （方法尚未在 SUPPORTED_METHODS 声明，正是「等待网关」的事实）。
+// ─────────────────────────────────────────────────────────────────────────────
+
+/** 与 `stores/vm.ts` 的 VmLifecycle 对齐：absent 表示网关尚未提供 vm.*，不是网关报错。 */
+export type VmStateWire =
+  | 'absent'
+  | 'stopped'
+  | 'starting'
+  | 'running'
+  | 'pausing'
+  | 'paused'
+  | 'error'
+
+/** `vm.status` 回包（草案）。 */
+export interface VmStatusPayload {
+  state?: string
+  vmId?: string
+  /** 后端引擎名（hyperv / qemu / vmware…），仅展示，不参与状态机。 */
+  backend?: string
+  detail?: string
+  updatedAtMs?: number
+}
+
+/** `vm.telemetry` 回包（草案）；字段缺失就显示「暂无遥测」，不得补 0。 */
+export interface VmTelemetryPayload {
+  cpuPercent?: number | null
+  memUsedMb?: number | null
+  memTotalMb?: number | null
+  diskUsedGb?: number | null
+  diskTotalGb?: number | null
+}
+
+/** `vm.snapshots.list` 条目（草案）。 */
+export interface VmSnapshotInfo {
+  id: string
+  name: string
+  createdAtMs?: number
+}
+
+/** `vm.sessions.list` 条目（草案）：一条电脑操控会话。 */
+export interface VmControlSessionInfo {
+  id: string
+  startedAtMs?: number
+  endedAtMs?: number | null
+  /** 目标应用名（VM 内），网关未给则为空串。 */
+  app?: string
+  status?: 'running' | 'finished' | 'blocked' | string
+  needsApproval?: boolean
+  /** 最近一帧缩略图的产物 id；缺登记通道时为 null。 */
+  thumbnailArtifactId?: string | null
+}
+
+/** `vm.approvals.list` 条目（草案）：等待人工裁决的一次操作。 */
+export interface VmApprovalRequest {
+  id: string
+  sessionId?: string
+  action?: string
+  target?: string
+  requestedAtMs?: number
 }

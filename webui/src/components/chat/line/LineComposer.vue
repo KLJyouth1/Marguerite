@@ -237,8 +237,14 @@ const blocked = computed(() => props.blockingErrors)
 const warnList = computed(() => props.warnings)
 const gate = computed(() => props.gateDecision)
 
-const labelOf = (pattern: LinePattern): string =>
-  props.catalog.patterns.find((p) => p.id === pattern)?.label ?? pattern
+// 形状名优先走语言包（EN 界面不露后端中文标签）；缺译文回落目录原文；
+// 目录也没有时机器键不上屏——先查 chat.line.pattern.* 兜底词，再认不出才透传 id。
+const labelOf = (pattern: LinePattern): string => {
+  const key = `chat.line.pattern.${pattern}`
+  const text = t(key)
+  if (text !== key) return text
+  return props.catalog.patterns.find((p) => p.id === pattern)?.label ?? pattern
+}
 
 const shapeSummary = computed(() => summarizeShape(props.spec, labelOf))
 
@@ -354,8 +360,8 @@ onBeforeUnmount(() => { unregisterWorkflow?.() })
 .lc__arm {
   display: flex;
   flex-direction: column;
-  gap: 6px;
-  padding: 8px 10px;
+  gap: var(--sp-2);
+  padding: var(--sp-2) var(--sp-3);
   border: 1px solid var(--hairline);
   border-radius: var(--radius-sm);
   background: var(--card);
@@ -369,7 +375,7 @@ onBeforeUnmount(() => { unregisterWorkflow?.() })
 .lc__switch {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: var(--sp-2);
   border: 0;
   background: transparent;
   color: var(--text);
@@ -429,7 +435,7 @@ onBeforeUnmount(() => { unregisterWorkflow?.() })
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 6px;
+  gap: var(--sp-2);
 }
 
 .lc__shape {
@@ -442,7 +448,7 @@ onBeforeUnmount(() => { unregisterWorkflow?.() })
 .lc__goal {
   display: inline-flex;
   align-items: baseline;
-  gap: 5px;
+  gap: var(--sp-1);
   min-width: 0;
   max-width: 100%;
   padding: 1px 8px;
@@ -475,7 +481,7 @@ onBeforeUnmount(() => { unregisterWorkflow?.() })
 .lc__gate {
   display: inline-flex;
   align-items: center;
-  gap: 4px;
+  gap: var(--sp-1);
   margin-left: auto;
   padding: 2px 8px;
   border: 1px solid var(--hairline);
@@ -509,7 +515,7 @@ onBeforeUnmount(() => { unregisterWorkflow?.() })
 .lc__refuse {
   display: flex;
   align-items: flex-start;
-  gap: 5px;
+  gap: var(--sp-1);
   margin: 0;
   font-size: var(--fs-2xs);
   color: var(--danger);
@@ -544,7 +550,7 @@ onBeforeUnmount(() => { unregisterWorkflow?.() })
 .lc__notice {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: var(--sp-2);
   margin: 0;
   padding: 6px 9px;
   border: 1px dashed color-mix(in srgb, var(--warn) 45%, var(--hairline));
@@ -557,7 +563,7 @@ onBeforeUnmount(() => { unregisterWorkflow?.() })
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 8px;
+  gap: var(--sp-2);
 }
 
 .lc__pfTitle {
@@ -578,7 +584,7 @@ onBeforeUnmount(() => { unregisterWorkflow?.() })
 .lc__refresh {
   display: inline-flex;
   align-items: center;
-  gap: 5px;
+  gap: var(--sp-1);
   margin-left: auto;
   border: 1px solid var(--hairline);
   border-radius: 999px;
@@ -602,7 +608,7 @@ onBeforeUnmount(() => { unregisterWorkflow?.() })
 .lc__running {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: var(--sp-2);
   margin: 0;
   font-size: var(--fs-2xs);
   color: var(--text-dim);
@@ -612,8 +618,8 @@ onBeforeUnmount(() => { unregisterWorkflow?.() })
 .lc__warns {
   display: flex;
   flex-direction: column;
-  gap: 4px;
-  padding: 8px 10px;
+  gap: var(--sp-1);
+  padding: var(--sp-2) var(--sp-3);
   border-radius: var(--radius-sm);
 }
 
@@ -625,7 +631,7 @@ onBeforeUnmount(() => { unregisterWorkflow?.() })
 .lc__blockHead {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: var(--sp-2);
   font-size: var(--fs-2xs);
   color: var(--danger);
 }
@@ -637,7 +643,7 @@ onBeforeUnmount(() => { unregisterWorkflow?.() })
 .lc__warnsHead {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: var(--sp-2);
   font-size: var(--fs-2xs);
   font-weight: 600;
   color: var(--warn);
@@ -645,7 +651,7 @@ onBeforeUnmount(() => { unregisterWorkflow?.() })
 
 .lc__list {
   margin: 0;
-  padding-left: 16px;
+  padding-left: var(--sp-4);
   display: flex;
   flex-direction: column;
   gap: 3px;
@@ -660,9 +666,9 @@ onBeforeUnmount(() => { unregisterWorkflow?.() })
 .lc__fail {
   display: flex;
   align-items: flex-start;
-  gap: 6px;
+  gap: var(--sp-2);
   margin: 0;
-  padding: 8px 10px;
+  padding: var(--sp-2) var(--sp-3);
   border-left: 3px solid var(--danger);
   border-radius: var(--radius-xs);
   background: color-mix(in srgb, var(--danger) 10%, var(--card));

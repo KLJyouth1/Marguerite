@@ -479,7 +479,10 @@ pub enum PortDecision {
 pub fn decide(name: &str, args: &HashMap<String, String>) -> Option<PortDecision> {
     let entry = port_entry(name)?;
     match &entry.plan {
-        PortPlan::Unavailable { reason, alternative } => Some(PortDecision::Unavailable {
+        PortPlan::Unavailable {
+            reason,
+            alternative,
+        } => Some(PortDecision::Unavailable {
             message: format!(
                 "工具 '{name}' 在桌面端不可用：{reason}。替代路径：{alternative}。\
                  请不要重复调用该工具名。"
@@ -892,10 +895,7 @@ mod tests {
         // read_file 的 offset：桌面端不支持，静默忽略会读到错误行区间
         std::fs::write(dir.join("big.txt"), "1\n2\n3\n").unwrap();
         let res = reg
-            .execute_local_tool(
-                "read_file",
-                &args(&[("path", "big.txt"), ("offset", "2")]),
-            )
+            .execute_local_tool("read_file", &args(&[("path", "big.txt"), ("offset", "2")]))
             .await
             .unwrap();
         match res {
@@ -927,7 +927,10 @@ mod tests {
         );
         assert!(!clean.contains("[note]"), "未降级时不得有提示: {clean}");
         assert!(!clean.contains("未生效"), "未降级时不得有提示: {clean}");
-        assert!(!meta.contains_key("port_notes"), "未降级时不得写元数据: {meta:?}");
+        assert!(
+            !meta.contains_key("port_notes"),
+            "未降级时不得写元数据: {meta:?}"
+        );
 
         // glob_search.path 被忽略：必须说清 path 没生效 + 范围变成整个工作区
         let (degraded, meta) = success_parts(
@@ -1012,7 +1015,11 @@ mod tests {
         let decision = decide("publish_artifact", &args(&[("path", "out/report.pdf")]))
             .expect("publish_artifact 必须有桥接记录");
         match decision {
-            PortDecision::Dispatch { target, args, notes } => {
+            PortDecision::Dispatch {
+                target,
+                args,
+                notes,
+            } => {
                 assert_eq!(target, "artifacts");
                 assert_eq!(
                     args.get("action").map(String::as_str),

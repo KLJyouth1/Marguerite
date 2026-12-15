@@ -25,6 +25,24 @@ import structlog
 from yoyo import exceptions, get_backend, read_migrations
 from yoyo import migrations as yoyo_migrations
 
+# yoyo 0.1.x 的 Migration.load() 用 open(path, "r") 读迁移文件（其余入口都显式
+# UTF-8）。在 cp936 / GBK 为 locale 的 Windows 上，含中文注释的迁移会直接
+# UnicodeDecodeError，gateway 启动即失败。这里只在该模块把 open 固定为 UTF-8，
+# 不改全局编码策略，也不改迁移文件内容。
+def _install_utf8_migration_reader() -> None:
+    if getattr(yoyo_migrations, "_marguerite_utf8_open", False):
+        return
+
+    def _utf8_open(file: Any, *args: Any, **kwargs: Any) -> Any:
+        kwargs.setdefault("encoding", "utf-8")
+        return builtins.open(file, *args, **kwargs)
+
+    yoyo_migrations.open = _utf8_open  # type: ignore[attr-defined]
+    yoyo_migrations._marguerite_utf8_open = True  # type: ignore[attr-defined]
+
+
+_install_utf8_migration_reader()
+
 log = logging.getLogger(__name__)
 #: Separate structured logger: migration-directory resolution emits an
 #: operator-facing event whose fields are asserted by contract tests, while the

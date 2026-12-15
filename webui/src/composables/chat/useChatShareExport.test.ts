@@ -3,7 +3,7 @@
 import { createApp, h } from 'vue'
 import { afterEach, describe, expect, it } from 'vitest'
 
-import ActivityDisclosure from '@/components/chat/ActivityDisclosure.vue'
+import ActivityDisclosure from '@/components/chat/turn/spine/ActivityDisclosure.vue'
 import i18n from '@/i18n'
 import zhHans from '@/locales/zh-Hans.json'
 import { useChatTextRendering } from './useChatTextRendering'

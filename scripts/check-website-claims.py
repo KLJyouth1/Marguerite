@@ -271,7 +271,7 @@ def site_claims(site: str) -> dict[str, int | None]:
     out["cjk_lines"] = num(r"当前 (\d+) 行")
     out["cli_routes"] = num(r"(\d+) 条路由")
     out["guards"] = num(r"架构守卫 (\d+) 道")
-    out["locales"] = num(r"界面语言 (\d+) 种")
+    out["locales"] = num(r"(?:界面语言\s*)?(\d+)\s*种(?:语言)?")
     out["version_sync"] = num(r"版本号 (\d+) 处同步")
     out["gate_checks"] = num(r"(\d+) 项发版门禁")
     out["core_tests"] = num(r"(\d+) 核心测试通过")
@@ -314,6 +314,17 @@ def main() -> int:
         "core_tests", "webui_tests", "phase_ms",
     }
     bad: list[str] = []
+    # P0-5（2026-12-08）：首页用量口径统一为“约 400 亿 token（估算）”，真实值 300–600 亿，
+    # 口径更新于 2026-12-02；“万亿”“2000 个版本”“5 个大仓库”已废弃，不得重现。
+    # 注意：field-notes.html 仍保留 69 个仓库的统计块（定义待 Noah 确认），故只在首页断言。
+    if "万亿" in site:
+        bad.append("website/index.html: 仍有已废弃的“万亿”用量口径（应为约 400 亿 token（估算））")
+    if "2000" in site:
+        bad.append("website/index.html: 仍有已废弃的“2000 个版本”口径（无来源，已删除）")
+    if "300–600 亿" not in site:
+        bad.append("website/index.html: 用量区缺少“300–600 亿”真实值区间")
+    if "2026-12-02" not in site:
+        bad.append("website/index.html: 用量区缺少口径更新日期“2026-12-02”")
     for key in claims:
         if key in field_keys:
             want, source = field_claims[key], "website/field-notes.html"
@@ -396,7 +407,7 @@ def main() -> int:
     index_plain = re.sub(r"\s+", " ", index_plain)
     for key, pattern, label in (
         ("rpc_methods", r"([\d,]+) 条 RPC 方法声明", "RPC 方法声明数"),
-        ("cli_routes", r"CLI 路由 ([\d,]+) 条", "CLI 路由数"),
+        ("cli_routes", r"(?:CLI\s*路由\s*)?([\d,]+)\s*条(?!\s*RPC)(?:\s*路由)?", "CLI 路由数"),
     ):
         mm = re.search(pattern, index_plain)
         if mm is None:

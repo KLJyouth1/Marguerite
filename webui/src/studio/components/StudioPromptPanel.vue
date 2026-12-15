@@ -276,14 +276,14 @@ const jobFrameId = computed(() => job.value?.firstFrameAssetId || shot.value?.fi
 .prompt-panel {
   display: flex;
   flex-direction: column;
-  gap: 14px;
-  padding: 12px;
+  gap: var(--sp-4);
+  padding: var(--sp-3);
 }
 .group {
   display: flex;
   flex-direction: column;
-  gap: 8px;
-  padding-bottom: 12px;
+  gap: var(--sp-2);
+  padding-bottom: var(--sp-3);
   border-bottom: 1px dashed var(--border);
 }
 .group:last-of-type {
@@ -293,7 +293,7 @@ const jobFrameId = computed(() => job.value?.firstFrameAssetId || shot.value?.fi
   display: flex;
   align-items: baseline;
   justify-content: space-between;
-  gap: 8px;
+  gap: var(--sp-2);
 }
 .group__title {
   margin: 0;
@@ -308,17 +308,17 @@ const jobFrameId = computed(() => job.value?.firstFrameAssetId || shot.value?.fi
 .split {
   display: grid;
   grid-template-columns: 1fr 1fr;
-  gap: 10px;
+  gap: var(--sp-3);
 }
 .col {
   display: flex;
   flex-direction: column;
-  gap: 5px;
+  gap: var(--sp-1);
   min-width: 0;
 }
 .title-input {
   background: transparent;
-  border: 1px solid transparent;
+  border: 1px solid var(--border-strong);
   border-radius: var(--radius-sm);
   color: var(--text);
   font-size: 14px;
@@ -327,14 +327,14 @@ const jobFrameId = computed(() => job.value?.firstFrameAssetId || shot.value?.fi
 }
 .title-input:hover,
 .title-input:focus {
-  border-color: var(--border);
+  border-color: var(--accent);
   outline: none;
 }
 .field {
   width: 100%;
   box-sizing: border-box;
   background: var(--bg-elevated);
-  border: 1px solid var(--border);
+  border: 1px solid var(--border-strong);
   border-radius: var(--radius-sm);
   color: var(--text);
   font-size: 11px;
@@ -343,7 +343,7 @@ const jobFrameId = computed(() => job.value?.firstFrameAssetId || shot.value?.fi
   resize: vertical;
 }
 .field--warn {
-  border-color: color-mix(in srgb, var(--warn) 45%, var(--border));
+  border-color: color-mix(in srgb, var(--warn) 65%, var(--border-strong));
 }
 .field--note {
   flex: 1;
@@ -359,18 +359,18 @@ const jobFrameId = computed(() => job.value?.firstFrameAssetId || shot.value?.fi
   background: color-mix(in srgb, var(--text) 4%, var(--bg-surface));
   border: 1px solid var(--border);
   border-radius: var(--radius-sm);
-  padding: 10px;
+  padding: var(--sp-3);
   resize: vertical;
 }
 .warnings {
   margin: 0;
-  padding-left: 16px;
+  padding-left: var(--sp-4);
   font-size: 11px;
   color: var(--warn);
 }
 .actions {
   display: flex;
-  gap: 8px;
+  gap: var(--sp-2);
   align-items: center;
 }
 .btn {
@@ -387,7 +387,7 @@ const jobFrameId = computed(() => job.value?.firstFrameAssetId || shot.value?.fi
   padding: 0;
   display: flex;
   flex-wrap: wrap;
-  gap: 6px;
+  gap: var(--sp-2);
 }
 .version-btn {
   font-size: 11px;
@@ -404,22 +404,22 @@ const jobFrameId = computed(() => job.value?.firstFrameAssetId || shot.value?.fi
 }
 .version-btn em {
   font-style: normal;
-  margin-left: 4px;
+  margin-left: var(--sp-1);
   color: var(--accent);
   font-size: 11px;
 }
 .version-note {
-  margin-left: 6px;
+  margin-left: var(--sp-2);
   font-size: 11px;
   color: var(--text-dim);
 }
 .compare {
   display: grid;
   grid-template-columns: 1fr 1fr;
-  gap: 8px;
+  gap: var(--sp-2);
 }
 .compare__col h4 {
-  margin: 0 0 4px;
+  margin: 0 0 var(--sp-1);
   font-size: 11px;
   color: var(--text-dim);
 }
@@ -434,12 +434,12 @@ const jobFrameId = computed(() => job.value?.firstFrameAssetId || shot.value?.fi
   background: var(--bg-elevated);
   border: 1px solid var(--border);
   border-radius: var(--radius-sm);
-  padding: 6px;
+  padding: var(--sp-2);
 }
 .job {
   border: 1px solid var(--border);
   border-radius: var(--radius-md);
-  padding: 10px;
+  padding: var(--sp-3);
   background: var(--bg-elevated);
 }
 .job--succeeded {
@@ -455,7 +455,7 @@ const jobFrameId = computed(() => job.value?.firstFrameAssetId || shot.value?.fi
 }
 .job__state {
   display: flex;
-  gap: 10px;
+  gap: var(--sp-3);
   font-size: 11px;
   color: var(--text-muted);
   font-variant-numeric: tabular-nums;
@@ -480,8 +480,8 @@ const jobFrameId = computed(() => job.value?.firstFrameAssetId || shot.value?.fi
 .job__brief {
   display: flex;
   flex-direction: column;
-  gap: 5px;
-  padding: 6px;
+  gap: var(--sp-1);
+  padding: var(--sp-2);
   border: 1px solid var(--border);
   border-radius: var(--radius-sm);
   background: var(--bg-elevated);
@@ -489,7 +489,7 @@ const jobFrameId = computed(() => job.value?.firstFrameAssetId || shot.value?.fi
 .job__frame {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: var(--sp-2);
   font-size: 11px;
   color: var(--text-dim);
 }
@@ -517,7 +517,7 @@ const jobFrameId = computed(() => job.value?.firstFrameAssetId || shot.value?.fi
   background: var(--scrim);
 }
 .prompt-panel__empty {
-  padding: 24px;
+  padding: var(--sp-5);
   color: var(--text-dim);
   font-size: 12px;
 }

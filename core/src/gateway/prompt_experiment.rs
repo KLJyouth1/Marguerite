@@ -35,6 +35,10 @@ pub const FALLBACK_COOLDOWN_MS_ENV: &str = "MARGUERITE_PROMPT_CONTRACT_FALLBACK_
 
 pub const DEFAULT_TIMEOUT_MS: u64 = 50;
 pub const DEFAULT_ANOMALY_N: u32 = 3;
+/// 异常阈值的合法范围：至少连续 1 次、最多 100 次相同 diff。
+const MIN_ANOMALY_N: u64 = 1;
+const MAX_ANOMALY_N: u64 = 100;
+const MAX_GRAY_PCT: u8 = 100;
 pub const DEFAULT_COOLDOWN_MS: u64 = 300_000;
 /// 每会话保留的最近组装条数。
 pub const MAX_RECENT: usize = 20;
@@ -53,10 +57,12 @@ impl ExperimentConfig {
     pub fn from_env(flag_on: bool) -> Self {
         Self {
             flag_on,
-            gray_pct: env_u64(GRAY_PCT_ENV, 100).min(100) as u8,
-            timeout_ms: env_u64(TIMEOUT_MS_ENV, DEFAULT_TIMEOUT_MS).max(1),
+            gray_pct: env_u64(GRAY_PCT_ENV, u64::from(MAX_GRAY_PCT)).min(u64::from(MAX_GRAY_PCT))
+                as u8,
+            timeout_ms: env_u64(TIMEOUT_MS_ENV, DEFAULT_TIMEOUT_MS)
+                .max(std::num::NonZeroU64::MIN.get()),
             anomaly_threshold: env_u64(ANOMALY_N_ENV, u64::from(DEFAULT_ANOMALY_N))
-                .clamp(1, 100) as u32,
+                .clamp(MIN_ANOMALY_N, MAX_ANOMALY_N) as u32,
             fallback_cooldown_ms: env_u64(FALLBACK_COOLDOWN_MS_ENV, DEFAULT_COOLDOWN_MS),
         }
     }
@@ -350,7 +356,12 @@ pub fn plan_with_config(session: &str, config: &ExperimentConfig, now_ms: u64) -
 }
 
 /// 安全阀评估：命中即写回退状态，并要求本回合改用 legacy。
-pub fn evaluate(session: &str, assembly: &PromptAssembly, elapsed_ms: u64, now_ms: u64) -> SafetyVerdict {
+pub fn evaluate(
+    session: &str,
+    assembly: &PromptAssembly,
+    elapsed_ms: u64,
+    now_ms: u64,
+) -> SafetyVerdict {
     let config = ExperimentConfig::from_env(feature_on_from_env());
     evaluate_with_config(session, assembly, elapsed_ms, &config, now_ms)
 }
@@ -384,7 +395,10 @@ pub fn evaluate_with_config(
         state.anomaly = AnomalyCounter::default();
     }
 
-    let diff = state.previous.as_ref().map(|previous| previous.diff(assembly));
+    let diff = state
+        .previous
+        .as_ref()
+        .map(|previous| previous.diff(assembly));
     let mut triggered: Vec<PromptFallback> = Vec::new();
     let mut details: Vec<String> = Vec::new();
 
@@ -416,7 +430,10 @@ pub fn evaluate_with_config(
         details.push("required_slice_evicted: required 切片被驱逐或无法准入".to_string());
     }
 
-    if state.anomaly.observe(diff.as_ref(), config.anomaly_threshold) {
+    if state
+        .anomaly
+        .observe(diff.as_ref(), config.anomaly_threshold)
+    {
         triggered.push(PromptFallback::RepeatedDiffAnomaly);
         details.push(format!(
             "repeated_diff_anomaly: 连续 {} 次相同 diff 异常",
@@ -426,7 +443,15 @@ pub fn evaluate_with_config(
 
     let primary = triggered.first().copied();
     let detail = details.join("; ");
-    let record = build_record(state, assembly, elapsed_ms, now_ms, diff.as_ref(), primary, &detail);
+    let record = build_record(
+        state,
+        assembly,
+        elapsed_ms,
+        now_ms,
+        diff.as_ref(),
+        primary,
+        &detail,
+    );
 
     if let Some(reason) = primary {
         let fallback = FallbackState {
@@ -692,11 +717,9 @@ mod tests {
             prefix_reusable: false,
             appended_only: false,
             audit_first_divergence: Some("stable_system".to_string()),
-            first_divergence_scope: Some(
-                crate::model::prompt_contract::SegmentScope::Section(
-                    crate::model::prompt_contract::SectionKind::OutputContract,
-                ),
-            ),
+            first_divergence_scope: Some(crate::model::prompt_contract::SegmentScope::Section(
+                crate::model::prompt_contract::SectionKind::OutputContract,
+            )),
             stable_prefix_tokens: 100,
             reusable_stable_tokens: 0,
             lost_stable_tokens: 100,
@@ -764,7 +787,10 @@ mod tests {
                 PromptPlan::Experiment { bucket: ba, .. },
                 PromptPlan::Experiment { bucket: bb, .. },
             ) => assert_eq!(ba, bb),
-            (PromptPlan::LegacyCohort { bucket: ba, .. }, PromptPlan::LegacyCohort { bucket: bb, .. }) => {
+            (
+                PromptPlan::LegacyCohort { bucket: ba, .. },
+                PromptPlan::LegacyCohort { bucket: bb, .. },
+            ) => {
                 assert_eq!(ba, bb)
             }
             other => panic!("同一会话不应在桶之间跳变: {other:?}"),
@@ -792,7 +818,9 @@ mod tests {
     fn unexpected_prefix_operation_falls_back() {
         let session = "sess-unexpected";
         let contract = PromptContract {
-            toggles: SectionToggles::without(crate::model::prompt_contract::SectionKind::OutputContract),
+            toggles: SectionToggles::without(
+                crate::model::prompt_contract::SectionKind::OutputContract,
+            ),
             ..simple_contract()
         };
         let assembly = contract.render();
@@ -839,15 +867,17 @@ mod tests {
     #[test]
     fn required_eviction_is_also_detected() {
         let mut report = empty_report();
-        report.evictions.push(crate::model::prompt_contract::EvictionRecord {
-            evicted_id: "required".to_string(),
-            evicted_source: SliceSource::Memory,
-            evicted_priority: SlicePriority::Required,
-            evicted_tokens: 10,
-            by_id: "hog".to_string(),
-            by_source: SliceSource::Other,
-            by_priority: SlicePriority::Normal,
-        });
+        report
+            .evictions
+            .push(crate::model::prompt_contract::EvictionRecord {
+                evicted_id: "required".to_string(),
+                evicted_source: SliceSource::Memory,
+                evicted_priority: SlicePriority::Required,
+                evicted_tokens: 10,
+                by_id: "hog".to_string(),
+                by_source: SliceSource::Other,
+                by_priority: SlicePriority::Normal,
+            });
         assert!(required_unavailable(&report));
     }
 
@@ -887,13 +917,7 @@ mod tests {
                 let state = store.entry(session.to_string()).or_default();
                 state.previous = Some(a.clone());
             }
-            last = Some(evaluate_with_config(
-                session,
-                &b,
-                1,
-                &cfg,
-                1000 + round,
-            ));
+            last = Some(evaluate_with_config(session, &b, 1, &cfg, 1000 + round));
             if round < 2 {
                 assert!(
                     last.as_ref().and_then(|v| v.fallback).is_none(),

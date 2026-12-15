@@ -157,7 +157,9 @@ async def discover_and_register(
                 timeout_seconds=config.tool_timeout_seconds,
             )
             registered.append(f"mcp_{t.name}")
-    except Exception:
+    except BaseException:
+        # CancelledError inherits BaseException in Python 3.12; cleanup must run
+        # for cancellation and timeout alike, and the bare raise preserves it.
         if entry is not None:
             try:
                 _active_clients.remove(entry)

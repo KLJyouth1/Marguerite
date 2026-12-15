@@ -82,6 +82,53 @@ const siteBaseUrl = computed(() => (status.value?.siteBaseUrl || '').replace(/\/
 const accountPortalUrl = computed(() => (
   siteBaseUrl.value ? `${siteBaseUrl.value}/account/` : LOCAL_ACCOUNT_PORTAL_URL
 ))
+const membershipOrgs = computed(() => status.value?.membership?.orgs ?? [])
+
+/* ── P0-5 授权三态（已登录 / 未登录 / 离线）────────────────────────────
+ * 诚实纪律：判定只依赖 status 真实字段（state / lastError）与本地操作错误，
+ * 不猜、不伪造。网络类错误码命中即判离线，绝不把"取不到状态"误报为已授权；
+ * offline_grace 表示本地授权有效但云端未校验，归离线态但仍保留本地权益展示。
+ * 本段不新增任何文案 key（locales 由 team-lead 统一协调）。 */
+type LicenseTriad = 'signed-in' | 'signed-out' | 'offline'
+const NETWORK_ERROR_PATTERN = /NETWORK|OFFLINE|ECONN|FETCH|TIMEOUT|UNREACHABLE|DNS|CONNECTION|REFUSED/i
+
+const errorCodes = computed<string[]>(() => {
+  const codes: string[] = []
+  if (status.value?.lastError?.code) codes.push(status.value.lastError.code)
+  if (error.value) codes.push(error.value)
+  return codes
+})
+
+const hasNetworkFailure = computed(() =>
+  errorCodes.value.some((code) => NETWORK_ERROR_PATTERN.test(code)),
+)
+
+const authTriad = computed<LicenseTriad>(() => {
+  // 内测版不查授权服务、始终可用：归为可用态，避免"不受限"文案配 signed-out。
+  if (isInternal.value) return 'signed-in'
+  const state = status.value?.state
+  // 网络失败优先判离线：本地即便有 active 授权，此刻也无法向服务端校验，
+  // 报 signed-in 等于伪装"已联网校验成功"。权益展示不受影响（另见本地状态）。
+  if (hasNetworkFailure.value) return 'offline'
+  if (state === 'offline_grace') return 'offline'
+  if (state === 'active') return 'signed-in'
+  return 'signed-out'
+})
+
+/** 真实账户标识：仅在 status 确实回传时展示，绝不构造占位 userId。 */
+const realUserId = computed(() => status.value?.membership?.user_id?.trim() || '')
+
+function grantDate(ms?: number | null): string {
+  return typeof ms === 'number' && ms > 0 ? new Date(ms).toLocaleString() : '—'
+}
+
+function grantLabel(plan: string | null | undefined, days: number | null | undefined, endsAtMs?: number | null): string {
+  const planCode = plan || 'trial'
+  const date = grantDate(endsAtMs)
+  return typeof days === 'number' && days > 0
+    ? t('setup.runtime.license.membershipGrant', { plan: planCode, days, date })
+    : t('setup.runtime.license.membershipUntimedGrant', { plan: planCode, date })
+}
 
 const internalNotice = computed(() => t('setup.runtime.license.internalNotice'))
 
@@ -113,6 +160,18 @@ async function load() {
     // 内测版不查授权服务：既不发请求，也不会出现「不可用/受限」这类被误读为故障的状态。
     if (isInternal.value) return
     status.value = await platform.license.getStatus()
+    // Tauri 的 getStatus 只读本地内存，重启后 membership 尚未从服务端取回。
+    // 首屏静默刷新一次，避免已有会员被空 membership 覆盖；刷新失败保留本地
+    // 授权状态，只展示错误，不把在线刷新失败误判为授权失效。
+    const locallyAuthorized = status.value?.state === 'active' || status.value?.state === 'offline_grace'
+    if (locallyAuthorized && platform.license.refresh) {
+      try {
+        status.value = await platform.license.refresh()
+        error.value = ''
+      } catch (cause) {
+        error.value = errorText(cause)
+      }
+    }
     await loadPurchases()
   } catch (cause) {
     error.value = errorText(cause)
@@ -263,6 +322,29 @@ onUnmounted(() => {
       <span class="license-panel__state" data-testid="license-state">{{ stateLabel }}</span>
     </div>
 
+    <!-- P0-5：授权三态诚实显示。data-triad 为机器可辨标记，文案复用现有 key。 -->
+    <div
+      class="license-panel__triad"
+      :class="`license-panel__triad--${authTriad}`"
+      data-testid="license-triad"
+      :data-triad="authTriad"
+      role="status"
+    >
+      <span class="license-panel__triad-dot" aria-hidden="true" />
+      <span class="license-panel__triad-text">
+        <template v-if="isInternal">{{ t('setup.runtime.license.state.internal_unrestricted') }}</template>
+        <template v-else-if="authTriad === 'signed-in'">
+          {{ t('setup.runtime.license.triadSignedIn') }}<span v-if="realUserId" class="license-panel__triad-user"> · {{ realUserId }}</span>
+        </template>
+        <template v-else-if="authTriad === 'offline'">
+          {{ t('setup.runtime.license.triadOffline') }}
+        </template>
+        <template v-else>
+          {{ t('setup.runtime.license.triadSignedOut') }}
+        </template>
+      </span>
+    </div>
+
     <div v-if="isInternal" class="license-panel__internal" data-testid="license-internal">
       {{ internalNotice }}
     </div>
@@ -339,6 +421,26 @@ onUnmounted(() => {
 
       <div v-if="status?.features.length" class="license-panel__features">
         <code v-for="feature in status.features" :key="feature">{{ feature }}</code>
+      </div>
+
+      <div
+        v-if="status?.membership && membershipOrgs.length"
+        class="license-panel__membership"
+        data-testid="license-membership"
+      >
+        <h5 class="license-panel__purchases-title">{{ t('setup.runtime.license.membershipTitle') }}</h5>
+        <div v-for="org in membershipOrgs" :key="org.org_id" class="license-panel__membership-org">
+          <strong>{{ org.tier_name || org.tier_id || org.plan_code || org.org_id }}</strong>
+          <p v-if="org.current_period_ends_at_ms">
+            {{ t('setup.runtime.license.membershipPeriodEnd', { date: grantDate(org.current_period_ends_at_ms) }) }}
+          </p>
+          <ul v-if="org.grants?.length">
+            <li v-for="grant in org.grants" :key="grant.id">
+              {{ grantLabel(grant.plan_code, grant.days, grant.ends_at_ms) }}
+            </li>
+          </ul>
+          <p v-else class="license-panel__hint">{{ t('setup.runtime.license.membershipEmpty') }}</p>
+        </div>
       </div>
 
       <LicensePurchasePanel v-if="showStore" />
@@ -516,6 +618,29 @@ onUnmounted(() => {
   white-space: nowrap;
 }
 
+.license-panel__triad {
+  align-items: center;
+  display: flex;
+  font-size: var(--fs-xs);
+  gap: var(--sp-2);
+}
+
+.license-panel__triad-dot {
+  border-radius: 50%;
+  flex: 0 0 auto;
+  height: 8px;
+  width: 8px;
+}
+
+.license-panel__triad--signed-in .license-panel__triad-dot { background: var(--ok); }
+.license-panel__triad--signed-out .license-panel__triad-dot { background: var(--text-dim); }
+.license-panel__triad--offline .license-panel__triad-dot { background: var(--danger); }
+
+.license-panel__triad-user {
+  color: var(--text-dim);
+  font-family: var(--font-mono);
+}
+
 .license-panel__internal {
   color: var(--ok);
   font-size: var(--fs-sm);
@@ -553,8 +678,8 @@ onUnmounted(() => {
 
 .license-panel__device {
   display: grid;
-  gap: 10px;
-  padding: 12px;
+  gap: var(--sp-3);
+  padding: var(--sp-3);
   border: 1px solid color-mix(in srgb, var(--border) 80%, var(--accent));
   border-radius: var(--radius-card);
   background:
@@ -565,12 +690,12 @@ onUnmounted(() => {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 14px;
+  gap: var(--sp-4);
 }
 .license-panel__device-start strong { font-size: 12px; }
 .license-panel__device-start p,
 .license-panel__device-flow > p {
-  margin: 4px 0 0;
+  margin: var(--sp-1) 0 0;
   color: var(--text-muted);
   font-size: var(--fs-2xs);
   line-height: 1.6;

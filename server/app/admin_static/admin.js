@@ -15,6 +15,13 @@
   let overviewMetric = 'revenue';
   let usageDays = 30;
   let usageOrg = '';
+  let mcpStatus = 'pending';
+  let mcpRows = [];
+  let mcpRequestSeq = 0;
+  let mcpPolicyNotice = null;
+  const mcpPolicyCache = new Map();
+  // 仅保存当前页面的一次性响应；不写 localStorage、URL、审计或列表。
+  let mcpSecretResults = [];
   let paletteIndex = 0;
   let paletteMatches = [];
   const $ = (id) => document.getElementById(id);
@@ -38,10 +45,22 @@
     return stateCard({kind: 'error', title: info.title, hint: info.hint, detail: info.detail,
       actions: retryId ? [{id: retryId, label: '重试'}] : []});
   };
+  function mcpErrorText(err) {
+    const code = String(err?.code || '').trim();
+    const message = String(err?.serverMessage || err?.message || '').trim();
+    if (code && message && code !== message) return `${code} · ${message}`;
+    return message || code || '未知错误';
+  }
+  function mcpErrorCard(err, retryId = '') {
+    return stateCard({kind:'error', title:'MCP 管理请求失败', hint:'服务端未接受本次操作；请保留以下 code/message，刷新后核对状态再重试。',
+      detail:mcpErrorText(err), actions:retryId ? [{id:retryId,label:'重新加载'}] : []});
+  }
+  const GITHUB_ICON = '<path d="M12 2a10 10 0 0 0-3.2 19.5c.5.1.7-.2.7-.5v-1.7c-2.8.6-3.4-1.4-3.4-1.4-.5-1.2-1.1-1.5-1.1-1.5-.9-.6.1-.6.1-.6 1 .1 1.5 1 1.5 1 .9 1.6 2.4 1.1 3 .9.1-.7.4-1.1.6-1.4-2.2-.3-4.6-1.1-4.6-5 0-1.1.4-2 1-2.7-.1-.2-.4-1.2.1-2.6 0 0 .8-.3 2.7 1a9.4 9.4 0 0 1 5 0c1.9-1.3 2.7-1 2.7-1 .5 1.4.2 2.4.1 2.6.6.7 1 1.6 1 2.7 0 3.9-2.4 4.7-4.6 5 .4.3.7.9.7 1.9V21c0 .3.2.6.7.5A10 10 0 0 0 12 2z"/>';
   const ICONS = {
     overview: '<rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/>',
     campaigns: '<path d="M4 10v4a2 2 0 0 0 2 2h1l9 4V4L7 8H6a2 2 0 0 0-2 2Z"/><path d="M7 16 8 21h3l-1-5"/>',
     applications: '<path d="M4 5h16v14H4z"/><path d="M4 7l8 6 8-6"/>',
+    mcpdev: '<path d="M8 4 3 12l5 8M16 4l5 8-5 8M14 4l-4 16"/>',
     coupons: '<path d="M3 9a2 2 0 0 0 0 4v5h18v-5a2 2 0 0 1 0-4V4H3z"/><path d="M12 7v2M12 12v2M12 17v1"/>',
     trials: '<circle cx="12" cy="12" r="8"/><path d="M12 8v4l3 2"/>',
     users: '<circle cx="9" cy="8" r="3"/><path d="M3 20a6 6 0 0 1 12 0"/><path d="M16 5a3 3 0 0 1 0 6M18 20a5 5 0 0 0-3-4"/>',
@@ -55,10 +74,15 @@
     email: '<rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 6 9-6"/>',
     emailtpl: '<path d="M6 3h9l5 5v13H6z"/><path d="M14 3v6h6M9 13h6M9 17h6"/>',
     stats: '<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>',
+    siteinfo: '<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3.5 3 14 0 18M12 3c-3 3.5-3 14 0 18"/>',
+    empty: '<path d="M4 13h4l2 3h4l2-3h4"/><path d="M4 13v5a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-5"/><path d="M5 13l1.5-8h11L19 13"/>',
     payment: '<rect x="2" y="5" width="20" height="14" rx="2"/><path d="M2 10h20M6 15h4"/>',
     features: '<path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/>',
     audit: '<path d="M12 3 4 6v6c0 5 3.5 8 8 9 4.5-1 8-4 8-9V6z"/><path d="m8.5 12 2.5 2.5 4.5-5"/>',
     backup: '<ellipse cx="12" cy="5" rx="8" ry="3"/><path d="M4 5v6c0 1.7 3.6 3 8 3s8-1.3 8-3V5M4 11v6c0 1.7 3.6 3 8 3s8-1.3 8-3v-6"/>',
+    deploy: '<path d="M5 15c-1.5 1.5-2 5-2 5s3.5-.5 5-2"/><path d="M13 3c3 0 7 2 8 6-3 1-6 1-8-1s-2-5-1-7z"/><circle cx="14.5" cy="9.5" r="1.5"/>',
+    ops: '<path d="M12 2a10 10 0 1 0 10 10"/><path d="M12 12l6-4"/><circle cx="12" cy="12" r="2"/>',
+    github: GITHUB_ICON,
     models: '<path d="M4 7h16M4 12h16M4 17h16"/><circle cx="7" cy="7" r="1.2"/><circle cx="12" cy="12" r="1.2"/><circle cx="17" cy="17" r="1.2"/>',
     usage: '<path d="M4 18V9M9 18V5M14 18v-6M19 18v-9"/><path d="M3 21h18"/>',
     rewards: '<path d="m12 3 2.6 5.3 5.9.9-4.3 4.1 1 5.9-5.2-2.8-5.2 2.8 1-5.9L3.5 9.2l5.9-.9z"/>',
@@ -70,11 +94,12 @@
   };
   const NAV_GROUPS = [
     {label: '开始', items: ['guide', 'overview']},
+    {label: '超脑', items: [{label: '超脑 · 值班面板', href: '/admin/guardian.html', icon: 'security'}, {label: '超脑 · 工单与申诉', href: '/receipt/admin', icon: 'receipt'}]},
     {label: '模型与商业', items: ['models', 'usage', 'economy', 'rewards', 'entitlements', 'plans', 'orders', 'billing']},
-    {label: '用户与权益', items: ['mtusers', 'users', 'tiers', 'balances', 'applications', 'coupons', 'trials']},
+    {label: '用户与权益', items: ['mtusers', 'users', 'tiers', 'balances', 'applications', 'mcpdev', 'coupons', 'trials']},
     {label: '内容与站点', items: ['campaigns', 'assets', 'email', 'emailtpl', 'stats']},
     {label: '生态与后台', items: ['eco', 'admins']},
-    {label: '系统', items: ['payment', 'features', 'audit', 'backup']}
+    {label: '系统', items: ['payment', 'receipt', 'features', 'audit', 'backup', 'deploy', 'ops', 'github', 'security']}
   ];
   const icon = (name) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICONS[name] || ICONS.overview}</svg>`;
   const views = {
@@ -86,15 +111,18 @@
     economy: {title:'游戏经济与积分', eyebrow:'ECONOMY / ONE-WAY POINTS', description:'余额/直接支付购买积分的比例、最小额、每日上限、笔数限制，以及游戏产出与反作弊阈值都在这里调整；保存后即时生效并写审计。', empty:'经济配置读取失败。', fields:[], operations:''},
     rewards: {title:'星辰与重置卡', eyebrow:'STARS / RESET CARDS', description:'星辰是组织积分：签到、套餐月度赠送、后台补发都进入同一本账。重置卡把本期已用额度写回授予量。', empty:'还没有星辰或重置卡记录。', fields:[['每月赠送','套餐每月赠送星辰与重置卡张数，支付成功时发放'],['星辰补发','按组织补发积分，写账本与审计'],['重置卡','批量生成一次性口令，明文只展示一次'],['兑付','账户侧输入口令，恢复本期已用额度']], operations:'设置套餐月度赠送、补发星辰、发放/作废重置卡、查看账本。'},
     entitlements: {title:'权益编排', eyebrow:'权益与发放', description:'按档位配置额度重置节奏、设备上限与超限处置、重置卡数量与发放节奏；再按人群一键发卡、按充值金额配置赠送。所有写入都回读并留审计。', empty:'暂无档位、人群或充值送规则。', fields:[['额度节奏','额度按日/周/月自动重置；重置卡按自然周期、间隔或滚动窗口发放'],['设备边界','设备上限与超限处置（拒绝新设备 / 淘汰最早一台）按档位配置'],['周期发卡','按「档位+周期键」幂等；可一键补发所有到期周期'],['群体发卡','先预览命中组织，再一次性发放；明文口令只出现一次'],['充值送','单笔实付满多少送星辰/重置卡，幂等键防重复']], operations:'编辑档位权益、补发所有到期周期卡、按档位发本周期卡、按人群发卡、增删充值送规则。'},
+    receipt: {title:'收款核验风控', eyebrow:'RECEIPT / FRAUD CONTROL', description:'微信收款小票的视觉核验、规则裁决与人工放行。与官网套餐付款、账户中心积分购买是同一个服务；本页用你的控制台会话直接授权，不再要第二套口令。', empty:'收款核验服务未响应。', fields:[['订单','金额、备注码、有效期；每单都有一个唯一备注码'],['核验','视觉读字段 → 确定性规则 → 权威查单或人工放行'],['放行','只有人工放行或官方回调落地才 APPROVED，钱到了才算']], operations:'看 KPI/趋势/裁决分布、处理待复核队列、维护商户收款码。'},
     overview: {title:'运营概览', eyebrow:'OVERVIEW / LIVE', description:'官网、组织、订单、权益与对账的同一张事实表。所有数字都来自接口回读。', empty:'暂无运营数据。', fields:[['成交','已支付订单金额与区间趋势'],['待办','待支付、待审申请与对账差异'],['系统','支付渠道、站点活动与下载计数']], operations:'查看概览、切换 7/30/90 天区间、刷新真实数据。'},
     campaigns: {title:'活动管理', description:'服务端可写副本同步到 data/campaigns.json；公开接口只返回窗口内且页面、受众匹配的活动。', empty:'暂无活动。使用上方表单创建第一条活动。', fields:[['id / title','唯一标识与展示标题'],['start / end','ISO8601 +08:00，且 end > start'],['scope','individual / organization / all'],['visible_pages','官网页面白名单内的路径数组']], operations:'新建、编辑、删除；列表为空时展示空态。'},
     tiers: {title:'授权四档', description:'维护官网四档展示与可激活状态；吊销档位后，新激活与在线续期会被拒绝，已签发凭证仅以 exp 判断离线有效期。', empty:'授权档位为空；请检查 db/seed.sql 初始化结果。', fields:[['name / price','展示名称与 CNY 展示价；企业价可为 null'],['scope','适用受众'],['features / note','签名能力载荷与所有者确认备注']], operations:'选择档位并编辑保存；可吊销档位，操作写入审计。'},
     users: {title:'用户与授权', description:'授权用户与后台管理员分表分权；创建用户、调整四档授权、吊销授权均调用真实接口并写审计。', empty:'暂无授权用户。使用上方表单创建账号并分配档位。', fields:[['email / password','授权账号与登录口令，不进入管理员表'],['tier_id','四档授权之一，与 admin_role 无关'],['license_status','active / revoked']], operations:'创建用户、改档、吊销；账号口令可激活并获取签名 entitlement。'},
     assets: {title:'资产上传与审核', description:'上传默认 public 且进入 pending；审核后仍按 visibility 逐请求校验 entitlement。下载前再次核对磁盘 SHA256。', empty:'暂无资产。上传真实 bundle 后会出现在审核队列。', fields:[['file','≤200 MiB，.marguerite-bundle / .zip'],['metadata','id、kind、license、min_kernel、name、version、description'],['status / visibility','审核状态与 public / private / organization']], operations:'上传、批准、拒绝、设置可见性；私有读取与下载分别要求对应 feature key。'},
     stats: {title:'下载与统计', description:'计数直接来自 SQLite，不使用估算；IP 与 User-Agent 只保存加盐摘要。', empty:'暂无下载记录。资产公开下载后，这里会出现真实记录。', fields:[['assets_total','全部资产记录数'],['downloads_total','通过哈希校验的下载次数'],['campaigns_active','当前时间窗口内活动数']], operations:'查看汇总与最近 200 条下载。'},
+    siteinfo: {title:'站点信息', description:'ICP 备案号、页脚联系方式与代码签名安排的唯一收口；未填的项前台不显示、不编造。证书只登记“安排”，不代表当前已发布安装包已签名。', empty:'尚未填写站点信息；页脚不显示备案号与联系方式，下载页只保留“未签名、请核对 SHA-256”提示。', fields:[['icp_number','ICP 备案号，例如 京ICP备12345678号-1；留空表示未备案'],['contact_email / contact_qq / contact_wechat / contact_phone / contact_address','页脚联系方式；只填要公开的项'],['provider / cert_path / thumbprint / expiry','代码签名安排：提供方、证书文件服务器路径、指纹、到期日'],['status','派生状态：未配置 / 已配置 / 证书文件不存在 / 证书即将过期 / 证书已过期']], operations:'分别保存 ICP 备案号、页脚联系方式、代码签名安排；保存后须重启后端生效。'},
     email: {title:'邮件配置与发送记录', description:'SMTP 未配置时发送返回 SMTP_NOT_CONFIGURED；营销邮件仅发给当前已同意收件人并带退订链接。', empty:'暂无发送记录。每次成功、未配置或失败都会追加记录。', fields:[['host / port / TLS','SMTP 连接参数'],['username / password','账号与仅写入 .env 的密码'],['from / reply_to','发件人与回信地址'],['type','注册验证、审核通知、邀请码、营销']], operations:'保存配置、发送邮件、查看结果与失败原因。'},
     payment: {title:'站点与支付', description:'站点基址可空并立即生效；空值按当前访问地址推导。微信支付参数填全后，前台套餐与账户中心才显示第三方支付。', empty:'尚未配置支付参数；当前不会创建真实支付。', fields:[], operations:''},
     applications: {title:'申请、邀请码与试用', description:'状态机：pending → approved/rejected；审核通过按所选档位生成一次性邀请码，可用于授权激活；试用记录与正式授权分开。', empty:'暂无申请。公开申请入口提交后会出现在这里。', fields:[['application','邮箱、理由、状态、审核备注与通知'],['invite','一次性、7 天有效、可吊销、绑定四档之一'],['trial','兑换后 14 天展示试用记录，不代替正式授权']], operations:'选档审核、发送审核/邀请通知、吊销未使用邀请码、查看试用状态。'},
+    mcpdev: {title:'MCP 开发者审核', eyebrow:'OFFICIAL MCP / REVIEW', description:'审核官方 MCP 接入申请、核对风险与用途，并对活动 Key 配置 scopes 和 RPM。批准后仅在当前页面显示一次 Key 与领取 token；邮件由服务端自动发送。', empty:'当前筛选下没有 MCP 申请。', fields:[['申请','用户、邮箱、用途、场景、网站、风险标记与审核备注'],['批准','默认 market.read + account.read；可额外授予 backtest.run / paper.trade，并设置 RPM（0 表示不限）'],['拒绝','必须填写可审计的拒绝原因；已批准申请不能直接改判拒绝'],['活动 Key','仅使用申请的 active_key_id 调整策略；留空的 scope/RPM 保持服务端现值'],['一次性凭据','created=true 时显示 Key 和 claim token；不进入列表、本地存储或日志，关闭后无法再次查看']], operations:'按状态筛选、刷新、查看风险、批准、拒绝、调整活动 Key 权限与 RPM。'},
     plans: {title:'云端计划', description:'云端计划的定价与包含权益；购买后按 order 来源发放，退款时按同一来源回收。', empty:'暂无云端计划；检查 002 迁移与种子数据。', fields:[['code / version','计划标识与版本（订单保存版本快照）'],['price_minor','价格（分）；展示时换算为元'],['features_json','计划包含的能力 key 数组']], operations:'调整价格、启用状态与计划权益；保存后回读校验。'},
     billing: {title:'商业概览', description:'订单、余额、权益与流水的实时汇总；对账不一致会在这里直接列出，不以“成功”掩盖。', empty:'暂无商业数据。创建组织与订单后会出现在这里。', fields:[['counts','组织/用户/订单/权益/试用/优惠码'],['money','已支付总额、已退款、余额负债'],['reconcile','账户余额与借贷分录、配额授予与账本的差异']], operations:'查看概览与对账；所有金额以分存储、以元展示。'},
     mtusers: {title:'用户与组织', description:'云端组织与成员、余额、权益、订单与流水；可充值、调账、调整当前周期额度与密钥 RPM、发放试用与查看能力。', empty:'暂无组织。客户端注册或后台创建后出现。', fields:[['org','组织 ID、名称、状态、owner 邮箱'],['tier','当前档位与四条边界：RPM、并发、模型白名单、资产可见性、渠道归属'],['balance','余额账户（借贷双记，可对账）'],['quota','当前周期授予/已用/硬上限；额度按组织计'],['keys','网关密钥与 RPM；RPM 按密钥计'],['entitlements','来源订单/试用的有效权益'],['features','按组织与用户解析后的能力开关']], operations:'搜索组织、查看详情、充值、调账、调整额度、调整 RPM、发试用、查看流水。'},
@@ -105,7 +133,11 @@
     features: {title:'能力开关', description:'按组织/用户下发能力开关并留痕；客户端必须调用校验接口，前端隐藏不算控制。', empty:'暂无能力数据。', fields:[['catalog','能力 key 与默认开关'],['effective','按权益与后台开关解析后的最终状态'],['changes','谁在什么时候改了谁的能力']], operations:'查看目录、查询生效状态、授权/撤销。'},
     audit: {title:'审计日志', description:'记录管理操作时间、动作、目标、结果与非敏感详情。', empty:'暂无审计记录。执行管理操作后会追加记录。', fields:[['at / action','时间与动作'],['target / result','目标与结果'],['detail','JSON 详情，不记录密钥明文']], operations:'查看最近 200 条；不提供篡改或删除。'},
     emailtpl: {title:'邮件模板', description:'覆盖四类邮件的主题与正文；保存前校验占位符，保存后回读比对，变更写入审计。', empty:'模板列表加载失败。', fields:[['subject / body','主题与正文；占位符必须保留'],['variables','每类模板的必需与可选变量'],['source','default 内置 / custom 已覆盖']], operations:'选择模板、编辑保存、用示例变量预览渲染结果。'},
-    backup: {title:'备份清单', description:'由后台生成 .env 备份内容清单：只列出必须备份的键与存在性，不回传任何值；实际打包由部署侧脚本完成。', empty:'清单生成失败。', fields:[['key / category','环境变量键与用途分类'],['required / in_file','是否必须备份、是否已写入 .env'],['key_names_sha256','键名集合摘要，用于打包后核对']], operations:'查看清单与缺失项；不显示、不导出任何密钥值。'}
+    backup: {title:'备份与容灾', description:'.env 备份键清单 + 全量容灾备份：数据库、站点文件、配置与网关数据每日 03:30 自动打包（保留最近 7 次），可手动触发；产物附 SHA256 校验。', empty:'清单生成失败。', fields:[['key / category','环境变量键与用途分类'],['required / in_file','是否必须备份、是否已写入 .env'],['key_names_sha256','键名集合摘要，用于打包后核对'],['runs / artifacts','备份运行记录与产物大小、SHA256']], operations:'查看清单与缺失项；查看与触发全量备份；不显示、不导出任何密钥值。'},
+    deploy: {title:'一键迁移部署', eyebrow:'DEPLOY / OWNER ONLY', description:'把当前站点（应用、前端、配置、网关数据）打包部署到新服务器：先预检目标环境（SSH 连通、OS/内存/磁盘/端口/依赖），再异步执行完整部署并实时跟踪步骤日志。SSH 凭据仅在内存中使用，不落盘、不回显。', empty:'暂无部署任务。', fields:[['预检','SSH 连通 + OS/架构/内存/磁盘/端口占用/python/nginx/mysql/sudo 探测'],['部署','资产打包 tar.gz → SFTP 上传 → 远程落位 → 冒烟验证；单实例锁防并发'],['状态','步骤时间线与结果实时轮询；全程写审计']], operations:'预检目标环境、执行完整部署、查看任务进度。仅 owner 角色可用。'},
+    ops: {title:'运维工具集', eyebrow:'OPS / OWNER ONLY', description:'超级智能体运维能力：服务状态总览（systemd/端口/磁盘/内存/负载）、白名单服务日志查看、受控服务重启、手动触发全量备份、MySQL 迁移状态检查。命令白名单执行，不开放任意命令，不暴露任何密钥。', empty:'暂无运维数据。', fields:[['总览','marguerite-site/gateway/nginx 服务状态、关键端口监听、磁盘/内存/负载'],['日志','白名单服务 journalctl 尾部（10-500 行）'],['服务管理','白名单服务 restart/start/stop，需二次确认'],['备份','手动触发全量备份（复用 backup_full.py）'],['迁移状态','当前数据库后端（脱敏）、MySQL 连通、校验日志尾部']], operations:'查看总览与日志、重启白名单服务、触发备份、检查迁移状态。仅 owner 角色可用。'},
+    github: {title:'GitHub 集成', eyebrow:'GITHUB APP / OWNER ONLY', description:'GitHub App 配置管理：App 凭据（Client ID/Secret/私钥 AESGCM 加密落库）、webhook 事件日志（HMAC 验签）、安装列表、OAuth 用户授权与设备流代理。错误保留 GitHub 原始码，不翻译。', empty:'暂无 GitHub 数据。', fields:[['配置','App ID/Slug/Client ID/Secret/Webhook Secret/私钥，密钥加密存储不回显'],['Webhook','POST /api/github/webhook，HMAC-SHA256 验签，未配置 secret 时 fail-closed 拒收'],['OAuth 回调','GET /api/github/oauth/callback，code 换 token'],['设备流','POST /api/admin/github/device/code + /device/token，桌面端授权用'],['安装','installation 事件自动维护安装列表']], operations:'保存配置、查看事件日志与安装列表、测试设备流。仅 owner 角色可用。'},
+    security: {title:'安防指挥台', eyebrow:'SECURITY / OWNER ONLY', description:'超脑安防可视化：只读聚合 7 张审计表的 24h 态势、管理面拒绝 IP 与动作分布；接通守护子系统的 C-1~C-7 危机运行手册、SOC 规则姿态（默认 log_only、不启用主动响应）与智能体名册。借鉴 AiScan-N 态势感知/登录风险 IP、Active-Defense 恶意 IP 日报、ai_security_guide 模型外授权检查；不执行扫描、不开放任意命令、不回显密钥，动态能力诚实标注未接通。', empty:'暂无安防数据。', fields:[['态势','24h 拒绝数、审计表规模与增量、动作分布、风险 IP Top10'],['运行手册','C-1~C-7 首查三要点、指挥官、升级条件与缓解口径'],['SOC 姿态','log_only/enforce 模式、告警分级、升级分钟数、3-2-1-1-0 备份策略'],['智能体名册','9 名智能体职责与最高风险动作；动态状态未接通'],['能力边界','自动化渗透/欺骗蜜罐/外部 OSINT/主动阻断均未接通']], operations:'刷新只读态势、查看运行手册与 SOC 姿态、查看智能体名册。仅 owner 角色可用。'}
   };
 
   function toast(message, error=false) {
@@ -130,13 +162,15 @@
       const detail = typeof raw === 'string' ? raw : (raw ? JSON.stringify(raw) : '');
       const err = new Error(detail || `HTTP ${response.status}`);
       err.status = response.status;
-      err.code = body && body.code;
+      // MCP 错误体为 {code,error}；MCP 视图自行同时展示 code 与服务端 message。
+      err.code = body && typeof body === 'object' ? body.code : '';
+      err.serverMessage = body && typeof body === 'object' ? (body.error || body.message || '') : '';
       err.detail = detail;
       throw err;
     }
     return body;
   }
-  function empty(text) { return `<div class="empty">${text}</div>`; }
+  function empty(text, next) { return `<div class="empty" role="status"><span class="empty__icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">${ICONS.empty}</svg></span><p>${text}</p>${next ? `<p class="empty__next">下一步：${esc(next)}</p>` : ''}</div>`; }
   function retryButton(id) { return `<button type="button" class="quiet" data-retry="${id}">重试</button>`; }
   function bindRetry(id, handler) {
     const el = document.querySelector(`[data-au-action="${id}"], [data-retry="${id}"]`);
@@ -160,7 +194,7 @@
   const modelStatusPill = (s) => `<span class="pill ${s==='published'?'ok':s==='draft'?'warn':'bad'}">${({published:'已上架',draft:'草稿',hidden:'已隐藏'})[s]||s}</span>`;
   const panelTable = (title, rows, cols, actions, emptyText='暂无记录') => `<div class="panel"><h3>${title}</h3>${rows.length?`<div class="table-wrap" role="region" aria-label="${esc(title)}表格" tabindex="0"><table class="data"><thead><tr>${cols.map(c=>`<th>${c[1]}</th>`).join('')}${actions?'<th>操作</th>':''}</tr></thead><tbody>${rows.map(r=>`<tr>${cols.map(c=>`<td>${typeof c[0]==='function'?c[0](r):esc(r[c[0]] ?? '')}</td>`).join('')}${actions?`<td>${actions(r)}</td>`:''}</tr>`).join('')}</tbody></table></div>`:empty(emptyText)}</div>`;
   function table(rows, columns, actions, emptyText, label) {
-    if (!rows.length) return empty(emptyText || views[current].empty);
+    if (!rows.length) return empty(emptyText || views[current].empty, emptyText ? '' : (views[current].operations || ''));
     const head = columns.map(c=>`<th>${c[1]}</th>`).join('') + (actions?'<th>操作</th>':'');
     const body = rows.map(row=>`<tr>${columns.map(c=>`<td>${typeof c[0]==='function'?c[0](row):esc(row[c[0]] ?? '')}</td>`).join('')}${actions?`<td>${actions(row)}</td>`:''}</tr>`).join('');
     return `<div class="table-wrap" role="region" aria-label="${esc(label || views[current]?.title || '数据')}表格" tabindex="0"><table class="data"><thead><tr>${head}</tr></thead><tbody>${body}</tbody></table></div>`;
@@ -262,6 +296,12 @@
       }
     }
     $('view-actions').innerHTML='';
+    if (name !== 'mcpdev') {
+      // 离开 MCP 视图即丢弃内存中的一次性凭据；不清空其他视图正在使用的状态。
+      mcpSecretResults = [];
+      mcpPolicyNotice = null;
+      mcpRequestSeq += 1;
+    }
     $('view-content').innerHTML='<div class="panel hint" aria-busy="true">正在读取真实数据…</div>';
     closePalette();
     try { await renderers[name](); }
@@ -524,7 +564,7 @@
       </section>
       <section class="card table-card">
         <div class="card__head"><div><h3>最近订单</h3><p>按创建时间倒序；状态与金额来自订单主表。</p></div><button class="text-link" type="button" data-goto="orders">全部订单 →</button></div>
-        ${recentRows ? `<div class="table-wrap"><table class="data"><thead><tr><th>订单 / 组织</th><th>计划</th><th>应付</th><th>状态</th><th>渠道</th><th>创建时间</th></tr></thead><tbody>${recentRows}</tbody></table></div>` : '<div class="empty">暂无订单。创建组织并下单后，这里会出现真实记录。</div>'}
+        ${recentRows ? `<div class="table-wrap"><table class="data"><thead><tr><th>订单 / 组织</th><th>计划</th><th>应付</th><th>状态</th><th>渠道</th><th>创建时间</th></tr></thead><tbody>${recentRows}</tbody></table></div>` : empty('暂无订单。创建组织并下单后，这里会出现真实记录。')}
         <div class="table-card__foot"><span>共 ${num(counts.orders || 0)} 笔订单 · 已付 ${num(counts.paid_orders || 0)} 笔</span><span>最近 ${num(orders.length)} 笔参与聚合</span></div>
       </section>
       <section class="panel">
@@ -543,6 +583,275 @@
       renderOverview(false).catch((err) => toast(err.message, true));
     }));
     document.querySelectorAll('#view-content [data-goto]').forEach((button) => button.addEventListener('click', () => render(button.dataset.goto)));
+  }
+
+  /* ------------------------------------------------------------ 官方 MCP 审核 */
+  const MCP_SCOPE_OPTIONS = [
+    {value:'market.read', label:'行情读取'},
+    {value:'account.read', label:'账户读取'},
+    {value:'backtest.run', label:'回测运行'},
+    {value:'paper.trade', label:'模拟盘交易'}
+  ];
+  const MCP_STATUS_LABELS = {pending:'待审核', approved:'已批准', rejected:'已拒绝'};
+
+  function mcpTime(value) {
+    const n = Number(value);
+    return Number.isFinite(n) && n > 0 ? msToDt(n) : '—';
+  }
+  function mcpHttpUrl(value) {
+    try {
+      const url = new URL(String(value || ''));
+      return ['http:', 'https:'].includes(url.protocol) ? url.href : '';
+    } catch (_err) { return ''; }
+  }
+  function mcpScopeCheckboxes(name, selected) {
+    const chosen = new Set(selected || []);
+    return `<div class="mcp-scope-grid">${MCP_SCOPE_OPTIONS.map((scope) => `
+      <label class="mcp-scope-option"><input type="checkbox" name="${esc(name)}" value="${esc(scope.value)}" ${chosen.has(scope.value) ? 'checked' : ''}>
+      <span><b>${esc(scope.value)}</b><small>${esc(scope.label)}</small></span></label>`).join('')}</div>`;
+  }
+  function mcpStatusPill(status) {
+    const cls = status === 'approved' ? 'ok' : status === 'pending' ? 'warn' : 'bad';
+    return `<span class="pill ${cls}">${esc(MCP_STATUS_LABELS[status] || status || '未知')}</span>`;
+  }
+  function mcpSecretCardsHtml() {
+    if (!mcpSecretResults.length) return '';
+    return `<section class="mcp-secret-stack" aria-label="一次性密钥与领取凭据">${mcpSecretResults.map((item, index) => `
+      <article class="au-note au-note--warn mcp-secret-card" data-mcp-secret-index="${index}">
+        <div class="mcp-secret-head"><b>一次性凭据 · ${esc(item.email || item.applicationId)}</b>
+          <button type="button" class="quiet" data-mcp-secret-close="${index}">关闭并清除</button></div>
+        <p><strong>只显示一次，关闭后无法再次查看；邮件会自动发送。</strong>若邮件服务暂时失败，服务端会记录投递失败状态；请先复制并通过安全渠道交给开发者。</p>
+        <label>MCP API Key（仅本次响应）<input readonly data-secret-kind="key" data-secret-value value="${esc(item.key)}" autocomplete="off" spellcheck="false"></label>
+        <div class="actions"><button type="button" data-mcp-copy="key">复制 API Key</button></div>
+        ${item.claimToken ? `<label>Claim token（领取链接凭据，仅本次响应）<textarea readonly rows="2" data-secret-kind="claim" data-secret-value autocomplete="off" spellcheck="false">${esc(item.claimToken)}</textarea></label>
+        <div class="actions"><button type="button" class="quiet" data-mcp-copy="claim">复制 claim token</button></div>` : '<p class="hint">服务端未返回 claim token（可能未配置领取加密）；仍可复制上方 Key。</p>'}
+        <p class="hint">申请 ID：<span class="code">${esc(item.applicationId)}</span>。刷新或离开本页也会清除此处明文；列表和浏览器本地存储不会保存它。</p>
+      </article>`).join('')}</section>`;
+  }
+  async function mcpCopy(input, button) {
+    if (!input) return;
+    let copied = false;
+    if (navigator.clipboard?.writeText) {
+      try { await navigator.clipboard.writeText(input.value); copied = true; }
+      catch (_err) { /* 非安全上下文或权限拒绝时走手动选择的兼容复制。 */ }
+    }
+    if (!copied) {
+      try {
+        input.focus(); input.select();
+        copied = document.execCommand('copy');
+      } catch (_err) { copied = false; }
+    }
+    toast(copied ? '已复制；请通过安全渠道传递' : '浏览器拒绝复制，请手动选择文本', !copied);
+  }
+  function bindMcpSecretActions() {
+    document.querySelectorAll('#view-content [data-mcp-copy]').forEach((button) => {
+      button.addEventListener('click', () => {
+        const card = button.closest('[data-mcp-secret-index]');
+        mcpCopy(card?.querySelector(`[data-secret-kind="${button.dataset.mcpCopy}"]`), button);
+      });
+    });
+    document.querySelectorAll('#view-content [data-mcp-secret-close]').forEach((button) => {
+      button.addEventListener('click', () => {
+        const index = Number(button.dataset.mcpSecretClose);
+        const card = button.closest('[data-mcp-secret-index]');
+        card?.querySelectorAll('[data-secret-value]').forEach((input) => { input.value = ''; });
+        if (Number.isInteger(index)) mcpSecretResults.splice(index, 1);
+        const host = $('mcp-secrets');
+        if (host) host.innerHTML = mcpSecretCardsHtml();
+        bindMcpSecretActions();
+      });
+    });
+  }
+  function mcpFormError(form, err) {
+    const node = form?.querySelector('[data-mcp-form-error]');
+    if (!node) return;
+    node.textContent = mcpErrorText(err);
+    node.hidden = false;
+  }
+  function mcpClearFormError(form) {
+    const node = form?.querySelector('[data-mcp-form-error]');
+    if (node) { node.textContent = ''; node.hidden = true; }
+  }
+  async function mcpSubmitButton(form, handler) {
+    const button = form?.querySelector('button[type="submit"]');
+    mcpClearFormError(form);
+    if (button) button.disabled = true;
+    try { await handler(); }
+    catch (err) { mcpFormError(form, err); }
+    finally { if (button) button.disabled = false; }
+  }
+  function mcpApplicationCard(row) {
+    const id = String(row.id || '');
+    const flags = Array.isArray(row.risk_flags) ? row.risk_flags : [];
+    const website = mcpHttpUrl(row.website_url);
+    const activeKeyId = String(row.active_key_id || '');
+    const cached = activeKeyId ? mcpPolicyCache.get(activeKeyId) : null;
+    const currentScopes = Array.isArray(cached?.scopes) ? cached.scopes : [];
+    const rpmKnown = cached && Number.isFinite(Number(cached.rpm));
+    const reviewForm = row.status === 'pending' ? `
+      <div class="mcp-review-grid">
+        <form class="mcp-action-panel" data-mcp-approve-form data-id="${esc(id)}" autocomplete="off">
+          <h4>批准并签发活动 Key</h4>
+          ${mcpScopeCheckboxes('scopes', ['market.read', 'account.read'])}
+          <div class="mcp-form-row">
+            <label>RPM（0 表示不限）<input type="number" name="rpm" value="60" min="0" max="10000" step="1" required></label>
+            <label>审核原因<input name="reason" value="人工审核通过" maxlength="500" required></label>
+          </div>
+          <div class="actions"><button type="submit">确认批准并签发</button></div>
+          <p class="mcp-inline-error" data-mcp-form-error role="alert" hidden></p>
+        </form>
+        <form class="mcp-action-panel" data-mcp-reject-form data-id="${esc(id)}" autocomplete="off">
+          <h4>拒绝申请</h4>
+          <label>拒绝原因（必填，写入审计）<textarea name="reason" maxlength="500" required placeholder="说明资料或用途未通过审核的原因"></textarea></label>
+          <div class="actions"><button type="submit" class="danger">确认拒绝</button></div>
+          <p class="mcp-inline-error" data-mcp-form-error role="alert" hidden></p>
+        </form>
+      </div>` : '';
+    const policyForm = row.status === 'approved' && activeKeyId ? `
+      <form class="mcp-action-panel mcp-policy-form" data-mcp-policy-form data-id="${esc(id)}" data-key-id="${esc(activeKeyId)}" autocomplete="off">
+        <h4>调整活动 Key 权限与 RPM</h4>
+        <p class="hint">当前 scopes：${cached ? currentScopes.map((scope) => `<span class="tag">${esc(scope)}</span>`).join(' ') || '空' : '申请列表未返回；不勾选“重设 scopes”则保持不变'}<br>
+          当前 RPM：${rpmKnown ? esc(cached.rpm) : '未知（留空则保持不变）'}。Key ID：<span class="code">${esc(activeKeyId)}</span></p>
+        <label class="mcp-check-line"><input type="checkbox" name="replace_scopes" value="1"> 重设 scopes（勾选后以下选择才会提交；全部不选即清空权限）</label>
+        <fieldset class="mcp-scope-fieldset">${mcpScopeCheckboxes('policy_scopes', currentScopes)}</fieldset>
+        <div class="mcp-form-row">
+          <label>新 RPM（留空保持不变；0 表示不限）<input type="number" name="rpm" min="0" max="10000" step="1" placeholder="${rpmKnown ? esc(cached.rpm) : '保持当前值'}"></label>
+          <label>调整原因<input name="reason" value="管理员调整 MCP Key 策略" maxlength="500"></label>
+        </div>
+        <div class="actions"><button type="submit">保存 Key 策略</button></div>
+        <p class="mcp-inline-error" data-mcp-form-error role="alert" hidden></p>
+      </form>` : (row.status === 'approved' ? '<div class="au-note"><b>当前没有活动 Key</b><span>active_key_id 为空（可能已吊销），本页不猜测 Key ID，也不调用普通用户的 Key 列表。需要时由申请人重新签发。</span></div>' : '');
+    return `<article class="panel mcp-app-card" data-mcp-app-id="${esc(id)}">
+      <header class="mcp-app-head">
+        <div><h3>${esc(row.email || '未提供邮箱')}</h3><p class="code">${esc(id)} · user ${esc(row.user_id || '—')}</p></div>
+        <div class="mcp-pills">${mcpStatusPill(row.status)}<span class="pill ${row.risk_level === 'high' ? 'bad' : 'ok'}">风险：${esc(row.risk_level || 'unknown')}</span></div>
+      </header>
+      <dl class="mcp-meta">
+        <div><dt>提交时间</dt><dd>${mcpTime(row.created_at_ms)}</dd></div>
+        <div><dt>审核时间</dt><dd>${mcpTime(row.reviewed_at_ms)}</dd></div>
+        <div><dt>签发次数</dt><dd>${num(row.issued_count || 0)}</dd></div>
+        <div><dt>活动 Key</dt><dd><span class="code">${esc(activeKeyId || '—')}</span></dd></div>
+      </dl>
+      <div class="mcp-text-grid">
+        <section><h4>用途</h4><p class="mcp-prewrap">${esc(row.purpose || '—')}</p></section>
+        <section><h4>场景</h4><p class="mcp-prewrap">${esc(row.scene || '—')}</p></section>
+      </div>
+      <p class="mcp-website"><b>网站：</b>${website ? `<a href="${esc(website)}" target="_blank" rel="noopener noreferrer">${esc(row.website_url)}</a>` : `<span class="hint">${esc(row.website_url || '未填写或不是合法 http(s) 地址')}</span>`}</p>
+      <div class="mcp-risk"><b>风险标记：</b>${flags.length ? flags.map((flag) => `<span class="tag bad">${esc(flag)}</span>`).join(' ') : '<span class="tag ok">未命中高风险关键词</span>'}</div>
+      <p class="mcp-review-reason"><b>审核备注：</b><span class="mcp-prewrap">${esc(row.review_reason || '—')}</span></p>
+      ${reviewForm}
+      ${policyForm}
+    </article>`;
+  }
+  function bindMcpApplicationForms() {
+    document.querySelectorAll('#view-content [data-mcp-approve-form]').forEach((form) => {
+      form.addEventListener('submit', (event) => {
+        event.preventDefault();
+        mcpSubmitButton(form, async () => {
+          const data = new FormData(form);
+          const scopes = data.getAll('scopes').map(String);
+          const rpmRaw = String(data.get('rpm') || '').trim();
+          const rpm = Number(rpmRaw);
+          if (!/^\d+$/.test(rpmRaw) || rpm < 0 || rpm > 10000) throw new Error('RPM 必须是 0–10000 的整数');
+          const result = await api(`/api/mcp/v1/admin/applications/${encodeURIComponent(form.dataset.id)}/approve`, {
+            method:'POST', json:{reason:String(data.get('reason') || 'manual_review_passed'), scopes, rpm}
+          });
+          if (result.key_info?.id) mcpPolicyCache.set(String(result.key_info.id), result.key_info);
+          if (result.created === true && result.key) {
+            mcpSecretResults.push({
+              applicationId:result.application?.id || form.dataset.id,
+              email:result.application?.email || mcpRows.find((row) => String(row.id) === form.dataset.id)?.email || '',
+              key:result.key,
+              claimToken:result.claim?.token || '',
+            });
+            toast('已批准并签发新 Key；一次性凭据已显示在页面上方');
+          } else if (result.created === true) {
+            mcpPolicyNotice = {tone:'warn', text:'批准请求已成功，但响应缺少一次性 Key。请刷新核对 active_key_id；不要假定明文仍可找回。'};
+            toast('批准已写入，但响应缺少 Key，请查看页内提示', true);
+          } else {
+            mcpPolicyNotice = {tone:'info', text:'该申请已有活动 Key：created=false、key=null，未重复签发，也不是操作失败。可在“已批准”筛选中调整现有 Key 策略。'};
+            toast('已有活动 Key，未重复签发');
+          }
+          await loadMcpApplications();
+        });
+      });
+    });
+    document.querySelectorAll('#view-content [data-mcp-reject-form]').forEach((form) => {
+      form.addEventListener('submit', (event) => {
+        event.preventDefault();
+        mcpSubmitButton(form, async () => {
+          const data = new FormData(form);
+          const reason = String(data.get('reason') || '').trim();
+          if (!reason) throw new Error('拒绝原因不能为空');
+          await api(`/api/mcp/v1/admin/applications/${encodeURIComponent(form.dataset.id)}/reject`, {
+            method:'POST', json:{reason}
+          });
+          mcpPolicyNotice = {tone:'info', text:`已拒绝申请 ${form.dataset.id}；原因已写入审核记录。`};
+          toast('申请已拒绝');
+          await loadMcpApplications();
+        });
+      });
+    });
+    document.querySelectorAll('#view-content [data-mcp-policy-form]').forEach((form) => {
+      const replace = form.querySelector('input[name="replace_scopes"]');
+      const fieldset = form.querySelector('.mcp-scope-fieldset');
+      const sync = () => { if (fieldset) fieldset.disabled = !replace.checked; };
+      replace?.addEventListener('change', sync);
+      sync();
+      form.addEventListener('submit', (event) => {
+        event.preventDefault();
+        mcpSubmitButton(form, async () => {
+          const data = new FormData(form);
+          const rpmRaw = String(data.get('rpm') || '').trim();
+          const replaceScopes = replace?.checked === true;
+          if (!replaceScopes && rpmRaw === '') throw new Error('没有需要保存的变更：请勾选重设 scopes 或填写新 RPM');
+          const payload = {reason:String(data.get('reason') || 'admin_policy_update')};
+          if (replaceScopes) payload.scopes = data.getAll('policy_scopes').map(String);
+          if (rpmRaw !== '') {
+            if (!/^\d+$/.test(rpmRaw)) throw new Error('RPM 必须是 0–10000 的整数，或留空保持不变');
+            const rpm = Number(rpmRaw);
+            if (rpm > 10000) throw new Error('RPM 不能超过 10000；0 表示不限');
+            payload.rpm = rpm;
+          }
+          const result = await api(`/api/mcp/v1/admin/keys/${encodeURIComponent(form.dataset.keyId)}/policy`, {method:'POST', json:payload});
+          const keyView = result?.key?.id ? result.key : result;
+          if (!keyView?.id) throw new Error('策略接口未返回 Key view；请刷新核对，勿将请求视为已确认');
+          mcpPolicyCache.set(String(keyView.id), keyView);
+          mcpPolicyNotice = {tone:'ok', text:`Key ${keyView.id} 策略已回读确认：scopes=${(keyView.scopes || []).join(',') || '空'}；RPM=${keyView.rpm}。`};
+          toast('Key 策略已保存并回读确认');
+          await loadMcpApplications();
+        });
+      });
+    });
+  }
+  function paintMcpApplications() {
+    if (current !== 'mcpdev') return;
+    const host = $('view-content');
+    if (!host) return;
+    const notice = mcpPolicyNotice ? `<div class="au-note au-note--${mcpPolicyNotice.tone === 'warn' ? 'warn' : 'tip'}" role="status"><span>${esc(mcpPolicyNotice.text)}</span></div>` : '';
+    const emptyText = mcpStatus ? `当前没有“${MCP_STATUS_LABELS[mcpStatus] || mcpStatus}”状态的申请。可切换状态或刷新；新申请提交后会出现在这里。` : '目前没有任何 MCP 开发者申请。';
+    host.innerHTML = `${notice}<div id="mcp-secrets">${mcpSecretCardsHtml()}</div>` +
+      (mcpRows.length ? `<div class="mcp-app-list">${mcpRows.map(mcpApplicationCard).join('')}</div>` : stateCard({kind:'empty', title:'没有匹配的 MCP 申请', hint:emptyText}));
+    bindMcpSecretActions();
+    bindMcpApplicationForms();
+  }
+  async function loadMcpApplications() {
+    const seq = ++mcpRequestSeq;
+    try {
+      const query = new URLSearchParams({limit:'100', offset:'0'});
+      if (mcpStatus) query.set('status', mcpStatus);
+      const data = await api(`/api/mcp/v1/admin/applications?${query.toString()}`);
+      if (seq !== mcpRequestSeq || current !== 'mcpdev') return;
+      if (!Array.isArray(data?.applications)) throw new Error('响应缺少 applications 数组，无法确认列表契约');
+      mcpRows = data.applications;
+      paintMcpApplications();
+    } catch (err) {
+      if (seq !== mcpRequestSeq || current !== 'mcpdev') return;
+      mcpRows = [];
+      $('view-content').innerHTML = `<div id="mcp-secrets">${mcpSecretCardsHtml()}</div>${mcpErrorCard(err, 'retry-mcpdev')}`;
+      bindMcpSecretActions();
+      document.querySelector('[data-au-action="retry-mcpdev"], [data-retry="retry-mcpdev"]')?.addEventListener('click', () => render('mcpdev'));
+    }
   }
 
   const renderers = {
@@ -616,7 +925,7 @@
           {name:'version', label:'对外版本', required:true, placeholder:'2026.11', hint:'对外身份的一部分，不能留空'},
           {name:'upstream_model', label:'上游模型名（仅管理员可见）', required:true, placeholder:'upstream-model-v1'},
           {name:'provider', label:'上游提供方', required:true, placeholder:'your-provider'},
-          {name:'base_url', label:'上游地址', required:true, placeholder:'https://upstream.example/v1'},
+          {name:'base_url', label:'上游地址', required:true, placeholder:'https://upstream.example/v1', hint:'填写真实上游地址；留空无法保存'},
           {name:'channel_name', label:'渠道名称（可空）', placeholder:'主渠道 / 备用渠道', advanced:true},
           {name:'channel_kind', label:'渠道类型', type:'select', options:kindOptions, value:'openai_self_hosted', advanced:true},
           {name:'credential_kind', label:'凭据方式', type:'select', options:credentialOptions, value:'vault', hint:'后台加密保存只写不读；环境变量需运维预先配置'},
@@ -1263,22 +1572,62 @@
       const [config,site]=await Promise.all([api('/api/admin/payment'),api('/api/admin/site')]);
       const siteForm = form('site-form',[{name:'site_base_url',label:'站点域名 / 对外基址（可空）',wide:true,value:site.site_base_url}], '保存站点基址');
       const paymentForm = form('payment-form',[
-        {name:'mchid',label:'微信商户号',value:config.mchid},
-        {name:'appid',label:'AppID',value:config.appid},
-        {name:'api_v3_key',label:'APIv3 密钥（留空不变）',type:'password'},
-        {name:'cert_path',label:'商户私钥证书路径',value:config.cert_path,wide:true},
-        {name:'platform_cert_path',label:'微信平台证书路径（回调验签）',value:config.platform_cert_path,wide:true},
-        {name:'cert_serial',label:'证书序列号',value:config.cert_serial},
-        {name:'notify_url',label:'回调 URL',wide:true,value:config.notify_url}
+        {name:'mchid',label:'微信商户号',value:config.mchid,autocomplete:'off',placeholder:'10 位纯数字商户号',hint:'微信支付商户平台的商户号（纯数字），不是账号名'},
+        {name:'appid',label:'AppID',value:config.appid,autocomplete:'off',placeholder:'wx + 16 位字符，共 18 位',hint:'微信开放平台的 AppID，以 wx 开头；填管理员账号名会被服务端拒绝'},
+        {name:'api_v3_key',label:'APIv3 密钥（留空不变）',type:'password',autocomplete:'new-password'},
+        {name:'cert_path',label:'商户私钥证书路径',value:config.cert_path,wide:true,autocomplete:'off',placeholder:'服务器上的证书绝对路径，例如 /etc/marguerite/certs/apiclient_key.pem',hint:'留空表示保持已保存的值；证书须先上传到服务器'},
+        {name:'platform_cert_path',label:'微信平台证书路径（回调验签）',value:config.platform_cert_path,wide:true,autocomplete:'off',hint:'可选；留空表示保持已保存的值。未配置时回调一律拒绝（不会跳过验签）'},
+        {name:'cert_serial',label:'证书序列号',value:config.cert_serial,autocomplete:'off'},
+        {name:'notify_url',label:'回调 URL',wide:true,value:config.notify_url,autocomplete:'off',hint:'必须是 https 公网地址；留空表示保持已保存的值'}
       ], '保存支付参数');
       $('view-actions').innerHTML=`<div class="payment-layout"><div class="payment-column">`
-        + `<div class="panel hint">当前：${config.configured?'微信 Native 支付参数已填全，真实下单在官网套餐与账户中心':'支付参数未填全，系统不会创建支付订单'}；mode=${esc(config.mode)}</div>`
+        + `<div class="panel hint">当前：${config.configured?'微信 Native 支付参数已填全，真实下单在官网套餐与账户中心':'支付参数未填全，系统不会创建支付订单'}；mode=${esc(config.mode)}${(!config.configured && config.issues && config.issues.length)?'；缺失/无效：'+esc(config.issues.map(i=>i.reason).join('；')):''}</div>`
         + siteForm
         + `<div class="panel hint">生效地址：${esc(site.effective_base_url)}${site.warning?`；${esc(site.warning)}`:''}</div>`
         + `</div><div class="payment-column payment-column--wide">${paymentForm}</div></div>`;
       $('view-content').innerHTML=`<div class="panel"><div class="actions"><a class="button" href="/pro.html#plans" target="_blank" rel="noopener">打开前台套餐</a><a class="button quiet" href="/account/#orders" target="_blank" rel="noopener">查看账户订单</a></div><p class="hint" style="margin-top:10px">${config.configured?'支付参数已填全。前台可选择余额抵扣或第三方支付；余额不足部分才创建第三方待支付订单，支付成功回调后自动发放权益。':'PAYMENT_NOT_CONFIGURED：支付参数未填全，前台只展示余额支付；不会用沙箱或假成功替代真实支付。'} 密钥只写入本机 .env，读取时脱敏，保存后需重启服务生效。</p></div>`;
       bind('site-form',async f=>{await api('/api/admin/site',{method:'PUT',json:dataOf(f)});});
       bind('payment-form',async f=>{const d=dataOf(f);await api('/api/admin/payment',{method:'PUT',json:d});});
+    },
+    async siteinfo() {
+      const [info, signing] = await Promise.all([api('/api/admin/site-info'), api('/api/admin/code-signing')]);
+      const INFO_LABELS = {icp_number:'ICP 备案号', contact_email:'联系邮箱', contact_qq:'QQ', contact_wechat:'微信', contact_phone:'联系电话', contact_address:'联系地址'};
+      const icpForm = form('icp-form', [
+        {name:'icp_number', label:'ICP 备案号', value: info.icp_number, autocomplete:'off', placeholder:'京ICP备12345678号-1', hint:'留空表示未备案，前台不显示。格式：省份简称 + ICP备 + 数字 + 号，可带 -N 后缀'}
+      ], '保存备案号');
+      const contactForm = form('contact-form', [
+        {name:'contact_email', label:'联系邮箱', value: info.contact_email, autocomplete:'off', placeholder:'admin@gxggm.com', hint:'只填要公开的邮箱；留空不显示'},
+        {name:'contact_qq', label:'QQ', value: info.contact_qq, autocomplete:'off', hint:'5–12 位数字；留空不显示'},
+        {name:'contact_wechat', label:'微信', value: info.contact_wechat, autocomplete:'off', hint:'微信号；留空不显示'},
+        {name:'contact_phone', label:'联系电话', value: info.contact_phone, autocomplete:'off', hint:'留空不显示'},
+        {name:'contact_address', label:'联系地址', value: info.contact_address, wide:true, autocomplete:'off', hint:'留空不显示'}
+      ], '保存联系方式');
+      let signingStatus;
+      if (!signing.configured) {
+        signingStatus = '代码签名：未配置。下载页继续显示“安装包未做代码签名，请核对 SHA-256”。';
+      } else {
+        signingStatus = '代码签名：' + esc(signing.status);
+        if (signing.provider) signingStatus += '；提供方：' + esc(signing.provider);
+        if (signing.expiry) signingStatus += '；证书到期日：' + esc(signing.expiry);
+        if (signing.days_to_expiry !== null && signing.days_to_expiry !== undefined) signingStatus += signing.days_to_expiry < 0 ? '（已过期 ' + (-signing.days_to_expiry) + ' 天）' : '（剩余 ' + signing.days_to_expiry + ' 天）';
+        if (signing.cert_file_exists === false) signingStatus += '；服务器上找不到证书文件，请检查路径';
+      }
+      const signingForm = form('signing-form', [
+        {name:'provider', label:'证书提供方 / 颁发机构', value: signing.provider, autocomplete:'off', placeholder:'例如 DigiCert / Sectigo', hint:'留空表示未配置'},
+        {name:'cert_path', label:'证书文件路径', value: signing.cert_path, wide:true, autocomplete:'off', placeholder:'/etc/marguerite/certs/code-signing.pfx', hint:'证书文件在服务器上的绝对路径；须先把证书文件上传到服务器'},
+        {name:'thumbprint', label:'证书指纹', value: signing.thumbprint, autocomplete:'off', placeholder:'SHA-1 40 位或 SHA-256 64 位十六进制，可含冒号分隔', hint:'可选；用于核对证书身份'},
+        {name:'expiry', label:'证书到期日', value: signing.expiry, autocomplete:'off', placeholder:'2027-06-30', hint:'YYYY-MM-DD；到期前 30 天起显示“即将过期”'},
+        {name:'note', label:'备注', value: signing.note, type:'textarea', wide:true, autocomplete:'off', placeholder:'例如：证书办理进度、保管方式、续费提醒', hint:'仅后台可见，不展示给前台'}
+      ], '保存签名安排');
+      $('view-actions').innerHTML = `<div class="payment-layout"><div class="payment-column">`
+        + `<div class="panel hint">当前：${info.configured ? '站点信息已填写' : '站点信息未填写，页脚不显示备案号与联系方式'}${info.missing && info.missing.length ? '；未填：' + esc(info.missing.map(k => INFO_LABELS[k] || k).join('、')) : ''}</div>`
+        + icpForm
+        + contactForm
+        + `</div><div class="payment-column payment-column--wide"><div class="panel hint">${signingStatus}</div>${signingForm}</div></div>`;
+      $('view-content').innerHTML = `<div class="panel"><p class="hint" style="margin-top:0">保存后须重启后端生效；值只写入本机 .env。证书只登记“安排”：下载页的“安装包未做代码签名”提示，在真正签发的安装包上架前保持不变；签发后请随安装包一起更新下载页文案。</p></div>`;
+      bind('icp-form', async f => { await api('/api/admin/site-info', {method:'PUT', json: dataOf(f)}); });
+      bind('contact-form', async f => { await api('/api/admin/site-info', {method:'PUT', json: dataOf(f)}); });
+      bind('signing-form', async f => { await api('/api/admin/code-signing', {method:'PUT', json: dataOf(f)}); });
     },
     async applications() {
       const [apps,invites,trials,tiers]=await Promise.all([api('/api/admin/applications'),api('/api/admin/invites'),api('/api/admin/trials'),api('/api/license-tiers')]);
@@ -1370,12 +1719,30 @@
       bindButtons('[data-disable]',async el=>{if(confirm(`停用优惠码 ${el.dataset.disable}？`)){await api(`/api/admin/billing/coupons/${encodeURIComponent(el.dataset.disable)}/disable`,{method:'POST'});await render('coupons');}});
     },
     async trials() {
-      const [rows,referrals,plans]=await Promise.all([api('/api/admin/billing/trials'),api('/api/admin/billing/referrals'),api('/api/admin/billing/plans')]);
-      $('view-actions').innerHTML=form('trial-form',[{name:'org_id',label:'组织 ID',required:true},{name:'plan_code',label:'计划',type:'select',options:plans.map(p=>p.code)},{name:'days',label:'天数',type:'number',value:'14'}],'发放试用')+'<div class="actions"><button id="expire-trials" class="quiet">扫描到期试用</button></div>';
-      $('view-content').innerHTML=panelTable('试用',rows,[['id','ID'],[r=>clip(r.org_name||'—'),'组织'],['plan_code','计划'],['days','天数'],['status','状态'],[r=>r.ends_at_ms?msToDt(r.ends_at_ms):'—','到期'],[r=>r.created_at_ms?msToDt(r.created_at_ms):'—','创建']],r=>r.status==='active'?`<button data-revoke-trial="${esc(r.id)}" class="danger">撤销</button>`:'','暂无试用。发放试用后出现在这里。')+panelTable('推荐',referrals,[[r=>r.created_at_ms?msToDt(r.created_at_ms):'—','时间'],['code','码'],['referrer_org_id','邀请方'],['invitee_org_id','被邀请方'],['status','状态'],[r=>money(r.reward_minor),'奖励']],null,'暂无推荐记录。被邀请组织首单支付后入账。');
+      const [rows,referrals,plans,catalog,gift]=await Promise.all([api('/api/admin/billing/trials'),api('/api/admin/billing/referrals'),api('/api/admin/billing/plans'),api('/api/admin/billing/features/catalog'),api('/api/admin/billing/registration-gift')]);
+      const planOptions=plans.map(p=>({value:p.code,label:`${p.name||p.code} · ${p.code}`}));
+      if(gift.plan_code&&!planOptions.some(p=>p.value===gift.plan_code)) planOptions.unshift({value:gift.plan_code,label:gift.plan_code});
+      $('view-actions').innerHTML=form('registration-gift-form',[{name:'enabled',label:'新账号注册赠礼',type:'select',options:[{value:'true',label:'开启：注册即送'},{value:'false',label:'关闭：不送试用'}],value:String(gift.enabled)},{name:'plan_code',label:'赠送计划',type:'select',options:planOptions,value:gift.plan_code},{name:'days',label:'赠送天数',type:'number',value:String(gift.days),min:'1',max:'3650'},{name:'feature_keys',label:'附加能力（可多选，Ctrl/⌘）',type:'select',options:[],value:'',advanced:true},{name:'reason',label:'本次调整原因',value:'后台调整注册赠礼',maxlength:'300',advanced:true}],'保存注册赠礼配置')+form('user-gift-form',[{name:'email',label:'用户邮箱或用户 ID',required:true,wide:true,placeholder:'member@example.com'},{name:'org_id',label:'组织 ID（多组织用户必填）',placeholder:'org_...'},{name:'plan_code',label:'会员计划',type:'select',options:planOptions},{name:'days',label:'赠送天数',type:'number',value:'30',min:'1',max:'3650'},{name:'feature_keys',label:'附加能力（可多选，Ctrl/⌘）',type:'select',options:[],advanced:true},{name:'reason',label:'赠送原因',value:'管理员赠送会员',maxlength:'300',advanced:true}],'赠送会员 / 时长 / 能力')+form('trial-form',[{name:'org_id',label:'组织 ID（原有试用入口）',required:true},{name:'plan_code',label:'计划',type:'select',options:planOptions},{name:'days',label:'天数',type:'number',value:'14',max:'3650'}],'按组织发放试用')+'<div class="actions"><button id="expire-trials" class="quiet">扫描到期试用</button></div>';
+      document.querySelectorAll('form select[name="feature_keys"]').forEach(featureSelect=>{featureSelect.multiple=true;featureSelect.size=Math.min(6,Math.max(2,catalog.length));catalog.forEach(c=>{const opt=document.createElement('option');opt.value=c.key;opt.textContent=`${c.name||c.key} · ${c.key}`;if(featureSelect.form?.id==='registration-gift-form'&&(gift.feature_keys||[]).includes(c.key)) opt.selected=true;featureSelect.appendChild(opt);});});
+      bind('registration-gift-form',async f=>{
+        const d=dataOf(f);
+        const featureKeys=Array.from(f.elements.feature_keys?.selectedOptions||[]).map(o=>o.value);
+        await api('/api/admin/billing/registration-gift',{method:'PUT',json:{enabled:d.enabled==='true',plan_code:d.plan_code,days:Number(d.days),feature_keys:featureKeys,reason:d.reason||'后台调整注册赠礼'}});
+        return d.enabled==='true'?`注册赠礼已保存：${d.days} 天 · ${d.plan_code}`:'注册赠礼已关闭；新注册账号不再自动获得试用订单与权益';
+      });
+      $('view-content').innerHTML=panelTable('试用 / 赠送',rows,[['id','ID'],[r=>clip(r.org_name||'—'),'组织'],['plan_code','计划'],['days','天数'],['status','状态'],[r=>r.ends_at_ms?msToDt(r.ends_at_ms):'—','到期'],[r=>r.created_at_ms?msToDt(r.created_at_ms):'—','创建']],r=>r.status==='active'?`<button data-revoke-trial="${esc(r.id)}" class="danger">撤销</button>`:'','暂无试用或赠送。发放后出现在这里。')+panelTable('推荐',referrals,[[r=>r.created_at_ms?msToDt(r.created_at_ms):'—','时间'],['code','码'],['referrer_org_id','邀请方'],['invitee_org_id','被邀请方'],['status','状态'],[r=>money(r.reward_minor),'奖励']],null,'暂无推荐记录。被邀请组织首单支付后入账。');
+      bind('user-gift-form',async f=>{
+        const d=dataOf(f);const keyword=String(d.email||'').trim();
+        const users=await api('/api/admin/billing/users?q='+encodeURIComponent(keyword)+'&limit=20');
+        const user=users.find(u=>u.email.toLowerCase()===keyword.toLowerCase())||(users.length===1?users[0]:null);
+        if(!user) throw new Error('没有找到唯一用户：请输入完整邮箱，或从搜索结果复制用户 ID');
+        const featureKeys=Array.from(f.elements.feature_keys?.selectedOptions||[]).map(o=>o.value);
+        const result=await api(`/api/admin/billing/users/${encodeURIComponent(user.id)}/gift`,{method:'POST',json:{org_id:d.org_id||'',plan_code:d.plan_code,days:Number(d.days),feature_keys:featureKeys,reason:d.reason||'管理员赠送会员'}});
+        return `已向 ${user.email} 的组织赠送 ${result.trial.days} 天，到期 ${msToDt(result.trial.ends_at_ms)}`;
+      });
       bind('trial-form',async f=>{const d=dataOf(f);await api('/api/admin/billing/trials',{method:'POST',json:{org_id:d.org_id,plan_code:d.plan_code,days:Number(d.days)}});});
-      $('expire-trials').addEventListener('click',()=>api('/api/admin/billing/trials/expire',{method:'POST'}).then(r=>{toast(`已到期 ${r.expired} 个试用`);render('trials');}).catch(err=>toast(err.message,true)));
-      bindButtons('[data-revoke-trial]',async el=>{if(confirm('撤销试用并回收配额与能力？')){await api(`/api/admin/billing/trials/${el.dataset.revokeTrial}/revoke`,{method:'POST'});await render('trials');}});
+      $('expire-trials').addEventListener('click',()=>api('/api/admin/billing/trials/expire',{method:'POST'}).then(r=>{toast(`已到期 ${r.expired} 个试用 / 赠送`);render('trials');}).catch(err=>toast(err.message,true)));
+      bindButtons('[data-revoke-trial]',async el=>{if(confirm('撤销并回收该笔未使用额度与能力？')){await api(`/api/admin/billing/trials/${el.dataset.revokeTrial}/revoke`,{method:'POST'});await render('trials');}});
     },
     async features() {
       const [catalog]=await Promise.all([api('/api/admin/billing/features/catalog')]);
@@ -1439,11 +1806,38 @@
       $('eco-refresh')?.addEventListener('click', () => render('eco'));
       $('[data-open-view="economy"]')?.addEventListener('click', () => render('economy'));
     },
+    async mcpdev() {
+      const statuses = [{value:'pending',label:'待审核'},{value:'approved',label:'已批准'},{value:'rejected',label:'已拒绝'},{value:'',label:'全部'}];
+      $('view-actions').innerHTML = `<div class="mcp-toolbar">
+        <div class="segmented" role="group" aria-label="按申请状态筛选">${statuses.map((item) => `<button type="button" data-mcp-status="${esc(item.value)}" class="${mcpStatus === item.value ? 'active' : ''}" aria-pressed="${mcpStatus === item.value}">${esc(item.label)}</button>`).join('')}</div>
+        <div class="actions"><button type="button" class="quiet" id="mcp-refresh">刷新列表</button><span class="hint">最近提交的 100 条 · offset 0</span></div>
+      </div>`;
+      document.querySelectorAll('[data-mcp-status]').forEach((button) => {
+        button.addEventListener('click', () => {
+          const next = button.dataset.mcpStatus;
+          if (next === mcpStatus) { loadMcpApplications(); return; }
+          mcpStatus = next;
+          render('mcpdev');
+        });
+      });
+      $('mcp-refresh')?.addEventListener('click', async () => {
+        const button = $('mcp-refresh');
+        if (button) { button.disabled = true; button.textContent = '刷新中…'; }
+        $('view-content')?.setAttribute('aria-busy', 'true');
+        try { await loadMcpApplications(); }
+        finally {
+          $('view-content')?.removeAttribute('aria-busy');
+          const currentButton = $('mcp-refresh');
+          if (currentButton) { currentButton.disabled = false; currentButton.textContent = '刷新列表'; }
+        }
+      });
+      await loadMcpApplications();
+    },
     async admins() {
       const rows = await api('/api/admin/admin-users');
       const roleOptions = [{value:'operator',label:'operator（运营）'},{value:'reviewer',label:'reviewer（审核）'},{value:'owner',label:'owner（超管）'}];
       $('view-actions').innerHTML = form('admin-user-form', [
-        {name:'username',label:'管理员账号',required:true,minlength:3,max:64,placeholder:'ops-alice'},
+        {name:'username',label:'管理员账号',required:true,minlength:3,max:64},
         {name:'password',label:'初始口令（至少 12 位）',type:'password',required:true,minlength:12},
         {name:'role',label:'角色',type:'select',options:roleOptions,value:'operator'}
       ], '创建管理员并签发密钥') + '<div id="admin-key-result"></div>';
@@ -1497,10 +1891,102 @@
       $('view-content').innerHTML=panelTable('商业后台审计（mt_audit_log）',mt,[[r=>r.created_at_ms?msToDt(r.created_at_ms):'—','时间'],['action','动作'],['object_type','对象'],[r=>`<span class="code">${esc((r.object_id||'').slice(0,16))}</span>`,'对象 ID'],['actor_type','操作者类型'],[r=>clip(r.after_json||'—',true),'后值']],null,'暂无商业审计。充值、下单、改档后追加。')+panelTable('站点审计',site,[['at','时间'],['action','动作'],['target','目标'],['result','结果'],[r=>clip(r.detail||'—',true),'详情']],null,'暂无站点审计。管理操作后追加。');
     },
     async backup() {
-      const d=await api('/api/admin/backup/env-manifest');
+      const [d,runs]=await Promise.all([api('/api/admin/backup/env-manifest'),api('/api/admin/backup/runs').catch(()=>({runs:[]}))]);
       const warn=d.missing_required.length?`<div class="panel error">缺少必须备份的键：${esc(d.missing_required.join('、'))}。请先在 .env 中补齐再打包。</div>`:'<div class="panel hint">必须备份的键均已写入 .env。</div>';
-      $('view-actions').innerHTML=`<div class="panel hint">文件：<span class="code">${esc(d.env_file)}</span>｜存在：${d.exists?'是':'否'}｜键数：${esc(d.line_count)}｜<span class="code">${esc(d.key_names_sha256.slice(0,16))}…</span></div>`+warn;
-      $('view-content').innerHTML=panelTable('备份键清单',d.items,[['key','键'],['category','分类'],[r=>r.required?'<span class="pill bad">必须</span>':'<span class="pill">可选</span>','要求'],[r=>yesNo(r.in_file),'在 .env'],[r=>yesNo(r.in_process),'进程生效'],['note','说明']])+'<div class="panel hint">'+d.notes.map(n=>esc(n)).join('<br>')+'</div>';
+      const fmtSize=n=>n>=1048576?(n/1048576).toFixed(1)+' MB':(n/1024).toFixed(1)+' KB';
+      $('view-actions').innerHTML=`<div class="panel hint">文件：<span class="code">${esc(d.env_file)}</span>｜存在：${d.exists?'是':'否'}｜键数：${esc(d.line_count)}｜<span class="code">${esc(d.key_names_sha256.slice(0,16))}…</span></div>`+warn+`<button type="button" id="backup-run-btn" class="quiet">立即执行全量备份（含下载资产）</button>`;
+      $('view-content').innerHTML=panelTable('备份运行记录（每日 03:30 自动执行，保留最近 7 次）',runs.runs||[],[[r=>`<span class="code">${esc(r.name)}</span>`,'备份目录'],[r=>esc(r.created_at_utc||'—'),'时间（UTC）'],[r=>r.status==='ok'?'<span class="pill">ok</span>':`<span class="pill bad">${esc(r.status)}</span>`,'状态'],[r=>Object.entries(r.artifacts||{}).map(([k,v])=>`${esc(k)} ${fmtSize(v.size)}`).join('<br>')||'—','产物'],[r=>r.with_downloads?'含下载资产':'不含','范围']],null,'暂无备份记录。定时任务每日 03:30 执行，或点上方按钮手动触发。')+panelTable('备份键清单',d.items,[['key','键'],['category','分类'],[r=>r.required?'<span class="pill bad">必须</span>':'<span class="pill">可选</span>','要求'],[r=>yesNo(r.in_file),'在 .env'],[r=>yesNo(r.in_process),'进程生效'],['note','说明']])+'<div class="panel hint">'+d.notes.map(n=>esc(n)).join('<br>')+'</div>';
+      const btn=$('backup-run-btn');
+      if(btn) btn.addEventListener('click',async()=>{
+        btn.disabled=true; btn.textContent='备份执行中…（最长 10 分钟）';
+        try{const r=await api('/api/admin/backup/run',{method:'POST'});toast('备份完成：'+(r.backup_dir||''));render('backup');}
+        catch(err){btn.disabled=false;btn.textContent='立即执行全量备份（含下载资产）';toast(err.message,true);}
+      });
+    },
+    async deploy() {
+      const sshForm = form('deploy-ssh-form', [
+        {name:'host', label:'目标主机（IP 或域名）', required:true, placeholder:'203.0.113.10', spellcheck:false},
+        {name:'port', label:'SSH 端口', type:'number', value:22, min:1, max:65535},
+        {name:'username', label:'SSH 用户名', required:true, placeholder:'root', autocomplete:'off', spellcheck:false},
+        {name:'password', label:'SSH 密码（与私钥二选一）', type:'password', autocomplete:'new-password'},
+        {name:'private_key', label:'SSH 私钥（PEM，可选）', type:'textarea', wide:true, advanced:true, spellcheck:false},
+        {name:'target_domain', label:'目标域名（写入 Nginx，可选）', advanced:true, placeholder:'marguerite.example.com', spellcheck:false}
+      ], '预检目标环境');
+      $('view-actions').innerHTML='<div class="panel hint">一键迁移部署：先预检目标机（SSH 连通、OS/内存/磁盘/端口/依赖），再执行完整部署（资产打包 → SFTP 上传 → 远程落位 → 冒烟验证）。SSH 凭据仅在内存中使用，不落盘、不回显。</div>';
+      $('view-content').innerHTML=sshForm+'<div class="actions"><button type="button" id="deploy-run-btn" class="quiet">执行完整部署</button></div><div id="deploy-result"></div>';
+      const readTarget=()=>{const d=dataOf($('deploy-ssh-form'));const payload={host:(d.host||'').trim(),port:Number(d.port||22),username:(d.username||'').trim()};if(d.password)payload.password=d.password;if(d.private_key&&d.private_key.trim())payload.private_key=d.private_key;if(d.target_domain&&d.target_domain.trim())payload.target_domain=d.target_domain.trim();return payload;};
+      const box=$('deploy-result');
+      const drawStatus=(s)=>{
+        const steps=(s.steps||[]).map(st=>`<tr><td>${esc(st.at||'—')}</td><td>${esc(st.name)}</td><td>${st.status==='ok'?'<span class="pill">ok</span>':st.status==='failed'?'<span class="pill bad">failed</span>':`<span class="pill">${esc(st.status)}</span>`}</td><td>${esc(st.detail||'')}</td></tr>`).join('');
+        const res=s.result?`<div class="panel ${s.result.status==='ok'?'hint':'error'}">${esc(s.result.message||'')}</div>`:(s.running?'<div class="panel hint" aria-busy="true">部署执行中…</div>':'');
+        box.innerHTML=res+(steps?`<div class="table-wrap"><table class="data"><thead><tr><th>时间</th><th>步骤</th><th>状态</th><th>详情</th></tr></thead><tbody>${steps}</tbody></table></div>`:'');
+      };
+      const poll=async()=>{let s;for(let i=0;i<200;i++){s=await api('/api/admin/deploy/status');drawStatus(s);if(!s.running)break;await new Promise(r=>setTimeout(r,3000));}return s;};
+      bind('deploy-ssh-form',async()=>{const payload=readTarget();const r=await api('/api/admin/deploy/preflight',{method:'POST',json:payload});
+        const rows=Object.entries(r.checks||{}).map(([k,v])=>`<tr><td>${esc(k)}</td><td>${v.exit===0?'<span class="pill">ok</span>':`<span class="pill bad">exit ${esc(v.exit)}</span>`}</td><td><span class="code">${esc(v.value||'')}</span></td></tr>`).join('');
+        box.innerHTML='<div class="panel hint">预检完成：'+esc(r.host)+':'+esc(r.port)+'。建议逐项确认：内存 ≥ 2G、磁盘 ≥ 10G、80/443/18800 端口未占用、python3/nginx/mysql/sudo 可用。</div>'+(rows?`<div class="table-wrap"><table class="data"><thead><tr><th>检查项</th><th>状态</th><th>结果</th></tr></thead><tbody>${rows}</tbody></table></div>`:'');
+        return false;});
+      const runBtn=$('deploy-run-btn');
+      if(runBtn) runBtn.addEventListener('click',async()=>{
+        runBtn.disabled=true;runBtn.textContent='部署执行中…';
+        try{const payload=readTarget();const r=await api('/api/admin/deploy/run',{method:'POST',json:payload});toast('部署已启动（包体 '+(r.bundle_size||'?')+' 字节），正在跟踪进度…');await poll();}
+        catch(err){toast(err.message,true);}
+        finally{runBtn.disabled=false;runBtn.textContent='执行完整部署';}
+      });
+    },
+    async ops() {
+      const d=await api('/api/admin/ops/overview');
+      const fmtMem=n=>{const v=Number(n);return isNaN(v)?'—':(v>=1048576?(v/1048576).toFixed(1)+' GB':(v/1024).toFixed(0)+' MB');};
+      $('view-actions').innerHTML='<div class="panel hint">运维总览（'+esc(d.at)+'）｜负载：'+esc(d.loadavg)+'。服务操作仅限白名单（marguerite-site / marguerite-gateway / nginx），重启需二次确认。</div>';
+      const svcRows=(d.services||[]).map(s=>`<tr><td>${esc(s.service)}</td><td>${s.active==='active'?'<span class="pill">active</span>':`<span class="pill bad">${esc(s.active)}</span>`}</td><td>${esc(s.since||'—')}</td><td><span class="code">${esc(s.main_pid||'—')}</span></td><td>${fmtMem(s.memory_bytes)}</td><td>${esc(s.restarts||'0')}</td><td><button type="button" class="quiet" data-svc-restart="${esc(s.service)}">重启</button></td></tr>`).join('');
+      $('view-content').innerHTML=
+        panelTable('服务状态（白名单）',d.services||[],[[r=>esc(r.service),'服务'],[r=>r.active==='active'?'<span class="pill">active</span>':`<span class="pill bad">${esc(r.active)}</span>`,'状态'],[r=>esc(r.since||'—'),'启动时间'],[r=>`<span class="code">${esc(r.main_pid||'—')}</span>`,'主进程'],[r=>fmtMem(r.memory_bytes),'内存'],[r=>esc(r.restarts||'0'),'重启次数']],null,'无服务数据。')
+        +'<div class="panel hint">磁盘：<pre>'+esc((d.disk||[]).join(String.fromCharCode(10)))+'</pre>内存：<pre>'+esc((d.memory||[]).join(String.fromCharCode(10)))+'</pre>端口监听：<pre>'+esc((d.ports||[]).join(String.fromCharCode(10)))+'</pre></div>'
+        +'<div class="actions"><button type="button" id="ops-backup-btn" class="quiet">手动触发全量备份</button><button type="button" id="ops-migrate-btn" class="quiet">检查 MySQL 迁移状态</button></div><div id="ops-result"></div>';
+      const box=$('ops-result');
+      document.querySelectorAll('[data-svc-restart]').forEach(btn=>btn.addEventListener('click',async()=>{
+        const svc=btn.dataset.svcRestart;
+        if(!confirm('确认重启服务 '+svc+'？期间该服务会短暂不可用。'))return;
+        btn.disabled=true;btn.textContent='重启中…';
+        try{await api('/api/admin/ops/service',{method:'POST',json:{service:svc,action:'restart',confirm:true}});toast(svc+' 已重启');await render('ops');}
+        catch(err){btn.disabled=false;btn.textContent='重启';toast(err.message,true);}
+      }));
+      const backupBtn=$('ops-backup-btn');
+      if(backupBtn)backupBtn.addEventListener('click',async()=>{
+        if(!confirm('确认立即执行全量备份（含下载资产，最长 10 分钟）？'))return;
+        backupBtn.disabled=true;backupBtn.textContent='备份执行中…';
+        try{const r=await api('/api/admin/ops/backup',{method:'POST'});toast('备份完成');box.innerHTML='<div class="panel hint">备份完成。输出尾部：<pre>'+esc(r.output_tail||'')+'</pre></div>';}
+        catch(err){toast(err.message,true);}
+        finally{backupBtn.disabled=false;backupBtn.textContent='手动触发全量备份';}
+      });
+      const migBtn=$('ops-migrate-btn');
+      if(migBtn)migBtn.addEventListener('click',async()=>{
+        migBtn.disabled=true;migBtn.textContent='检查中…';
+        try{const r=await api('/api/admin/ops/migrate-status');box.innerHTML='<div class="panel hint">当前数据库后端：<b>'+esc(r.current_backend)+'</b>｜MySQL 连通：'+(r.mysql_ping==='ok'?'<span class="pill">ok</span>':'<span class="pill bad">failed</span>')+'（'+esc(r.at)+'）</div><div class="panel hint">校验日志尾部（/tmp/verify_final4.log）：<pre>'+esc(r.verify_log_tail||'')+'</pre></div>';}
+        catch(err){toast(err.message,true);}
+        finally{migBtn.disabled=false;migBtn.textContent='检查 MySQL 迁移状态';}
+      });
+    },
+    async github() {
+      const d=await api('/api/admin/github/config').catch(()=>({configured:false}));
+      const cfgForm=form('gh-config-form',[
+        {name:'app_id',label:'App ID（数字）',required:true,value:d.app_id||'',spellcheck:false},
+        {name:'app_slug',label:'App Slug（如 marguerite）',value:d.app_slug||'',spellcheck:false},
+        {name:'client_id',label:'Client ID（Iv1. 开头）',required:true,value:d.client_id||'',spellcheck:false},
+        {name:'client_secret',label:'Client Secret'+(d.has_client_secret?'（已配置，留空保持不变）':''),type:'password',autocomplete:'new-password'},
+        {name:'webhook_secret',label:'Webhook Secret'+(d.has_webhook_secret?'（已配置，留空保持不变）':''),type:'password',autocomplete:'new-password'},
+        {name:'private_key_pem',label:'私钥 PEM（可选，App 认证用）',type:'textarea',wide:true,advanced:true,spellcheck:false}
+      ],'保存 GitHub App 配置');
+      $('view-actions').innerHTML='<div class="panel hint">GitHub App 集成：密钥 AESGCM 加密落库，不回显明文。Webhook URL：<span class="code">'+location.origin+'/api/github/webhook</span>｜OAuth 回调：<span class="code">'+location.origin+'/api/github/oauth/callback</span></div>';
+      $('view-content').innerHTML=cfgForm+'<div id="gh-result"></div>';
+      const box=$('gh-result');
+      bind('gh-config-form',async f=>{const data=dataOf(f);const payload={app_id:data.app_id,app_slug:data.app_slug||'',client_id:data.client_id};if(data.client_secret)payload.client_secret=data.client_secret;if(data.webhook_secret)payload.webhook_secret=data.webhook_secret;if(data.private_key_pem&&data.private_key_pem.trim())payload.private_key_pem=data.private_key_pem;else if(!data.client_secret||!data.webhook_secret){if(!data.client_secret&&!data.webhook_secret&&!data.private_key_pem){toast('未填写任何新密钥，仅更新非密钥字段');}}await api('/api/admin/github/config',{method:'PUT',json:payload});return '配置已保存';});
+      const refresh=async()=>{try{const [ev,inst]=await Promise.all([api('/api/admin/github/events?limit=30'),api('/api/admin/github/installations')]);
+        const evRows=(ev.events||[]).map(e=>`<tr><td>${esc(e.received_at||'—')}</td><td>${esc(e.event)}</td><td>${esc(e.action||'—')}</td><td>${e.verified?'<span class="pill">verified</span>':'<span class="pill bad">unverified</span>'}</td><td><span class="code">${esc((e.delivery_id||'').slice(0,8))}</span></td></tr>`).join('');
+        const instRows=(inst.installations||[]).map(i=>`<tr><td>${esc(i.account_login||'—')}</td><td>${esc(i.account_type||'—')}</td><td>${esc(i.repository_selection||'—')}</td><td>${i.status==='active'?'<span class="pill">active</span>':`<span class="pill bad">${esc(i.status)}</span>`}</td><td>${esc(i.updated_at||'—')}</td></tr>`).join('');
+        box.innerHTML=panelTable('Webhook 事件（最近 30 条）',ev.events||[],[[r=>esc(r.received_at||'—'),'时间'],[r=>esc(r.event),'事件'],[r=>esc(r.action||'—'),'动作'],[r=>r.verified?'<span class="pill">verified</span>':'<span class="pill bad">unverified</span>','验签'],[r=>`<span class="code">${esc((r.delivery_id||'').slice(0,8))}</span>`,'Delivery']],null,'暂无事件。GitHub App 安装并触发 webhook 后出现。')+panelTable('安装列表',inst.installations||[],[[r=>esc(r.account_login||'—'),'账号'],[r=>esc(r.account_type||'—'),'类型'],[r=>esc(r.repository_selection||'—'),'仓库范围'],[r=>r.status==='active'?'<span class="pill">active</span>':`<span class="pill bad">${esc(r.status)}</span>`,'状态'],[r=>esc(r.updated_at||'—'),'更新时间']],null,'暂无安装。');
+      }catch(err){box.innerHTML='<div class="panel hint">事件与安装数据加载失败：'+esc(err.message)+'</div>';}};
+      await refresh();
     },
     async emailtpl() {
       const rows=await api('/api/admin/email/templates');
@@ -1514,22 +2000,75 @@
       draw(pick());
       $('tpl-kind').addEventListener('change',()=>draw(pick()));
       $('view-content').innerHTML='<p class="hint">保存只影响之后发出的邮件；主题或正文缺必需变量时后端返回 422（EMAIL_TEMPLATE_VARIABLE_INVALID）。</p>';
+    },
+    async security() {
+      $('view-actions').innerHTML=`<div class='panel'>安防指挥台 · 只读聚合本地审计数据与守护模型，不执行扫描、不启用主动响应、不回显任何密钥。</div><div class='actions'><button type='button' id='sec-refresh-btn' class='quiet'>刷新态势</button></div>`;
+      const box=$('view-content');
+      const tbl=(rows,heads)=>{
+        if(!rows||!rows.length)return `<p class='hint'>暂无数据。</p>`;
+        return `<table><thead><tr>${heads.map(h=>`<th>${esc(h)}</th>`).join('')}</tr></thead><tbody>${rows.map(r=>`<tr>${r.map(c=>`<td>${esc(String(c==null?'':c))}</td>`).join('')}</tr>`).join('')}</tbody></table>`;
+      };
+      const draw=async()=>{
+        box.innerHTML=`<p class='hint'>正在加载安防态势…</p>`;
+        try{
+          const [ov,rb,soc,ag]=await Promise.all([
+            api('/api/admin/security-console/overview'),
+            api('/api/admin/security-console/runbooks'),
+            api('/api/admin/security-console/soc-rules'),
+            api('/api/admin/security-console/agents')
+          ]);
+          const t=ov.tables||[];
+          const totalRows=t.reduce((s,x)=>s+(x.total||0),0);
+          const actRows=Object.entries(ov.action_distribution||{}).sort((a,b)=>b[1]-a[1]);
+          const capRows=Object.entries(ov.capabilities||{});
+          const ipRows=(ov.risk_ips||[]).map(x=>[x.ip,x.hits,x.last_at]);
+          const rbRows=(rb.runbooks||[]).map(x=>[x.crisis_id,x.name,x.first_action,x.commander,x.escalation_condition,Array.isArray(x.first_checks)?x.first_checks.join(' / '):x.first_checks]);
+          const agRows=(ag.agents||[]).map(x=>[x.id,x.name,x.duty,x.highest_risk_action,x.status]);
+          const bp=soc.backup_policy||{};
+          box.innerHTML=`
+            <div class='panel'><b>态势总览</b>｜时间：${esc(ov.at||'')}｜窗口：${esc(String(ov.window_hours||24))}h｜24h 拒绝/锁定：${esc(String(ov.denied_24h||0))}｜审计表累计：${esc(String(totalRows))} 行</div>
+            <h3>审计表规模</h3>${tbl(t.map(x=>[x.table,x.total,x.recent_24h,x.status]),['表','累计','24h 增量','状态'])}
+            <h3>管理面动作分布</h3>${tbl(actRows,['动作','次数'])}
+            <h3>风险 IP Top10（拒绝/锁定/阻断）</h3>${tbl(ipRows,['IP','命中','最近时间'])}
+            <h3>能力边界（诚实标注）</h3>${tbl(capRows,['能力','状态'])}
+            <h3>危机运行手册（${esc(String(rb.total||0))} 页）</h3>${tbl(rbRows,['编号','危机','首要动作','指挥官','升级条件','首查三要点'])}
+            <h3>SOC 规则姿态</h3><div class='panel'>默认模式：${esc(soc.default_mode||'')}｜模式：${esc((soc.modes||[]).join(' / '))}｜告警分级：${esc((soc.severities||[]).join(' / '))}｜升级：${esc(String(soc.escalation_minutes||0))} 分钟｜主动响应：${soc.active_response?'开启':'关闭'}<br>转 ENFORCE 条件：${esc(soc.enforce_policy||'')}<br>备份策略 3-2-1-1-0：${esc(String(bp.copies||0))} 份 / ${esc(String(bp.media_kinds||0))} 介质 / 异地 ${esc(String(bp.offsite_copies||0))} / 离线 ${esc(String(bp.offline_copies||0))} / 允许错误 ${esc(String(bp.max_errors||0))}<br>${esc(soc.note||'')}</div>
+            <h3>智能体名册（${esc(String(ag.total||0))} 名，动态状态：${esc(ag.dynamic_status||'未接通')}）</h3>${tbl(agRows,['ID','名称','职责','最高风险动作','动态状态'])}`;
+        }catch(err){box.innerHTML=`<p class='hint'>安防数据加载失败：${esc(err.message||'未知错误')}</p>`;}
+      };
+      const btn=$('sec-refresh-btn');
+      if(btn)btn.addEventListener('click',draw);
+      await draw();
+    },
+
+    async receipt() {
+      const box = $('view-content');
+      $('view-actions').innerHTML = `<div class='panel'>收款核验风控 · 同域嵌入，已用当前控制台会话授权（服务端把 Cookie 回抛给 /api/admin/session 校验）。</div>`+
+        `<div class='actions'><a class='quiet' href='/receipt/admin' target='_blank' rel='noopener'>新窗口打开</a>`+
+        `<a class='quiet' href='/receipt/' target='_blank' rel='noopener'>下单控制台</a></div>`;
+      box.innerHTML = `<iframe title='收款核验风控' src='/receipt/admin?embed=1' `+
+        `style='width:100%;height:calc(100vh - 230px);min-height:620px;border:1px solid var(--line,#2a3442);border-radius:12px;background:#060b14'></iframe>`+
+        `<p class='hint'>若框内提示“没有权限”，说明当前会话未通过两因子验证或缺少 CSRF；回控制台登录一次即可，不影响其它视图。</p>`;
     }
   };
 
   /* ------------------------------------------------------------ 导航 / 主题 / 命令面板 */
-  const paletteViews = NAV_GROUPS.flatMap((group) => group.items.map((key) => ({
+  const paletteViews = NAV_GROUPS.flatMap((group) => group.items.filter((item) => typeof item === 'string').map((key) => ({
     key, group: group.label, title: views[key]?.title || key, description: views[key]?.description || ''
   })));
 
   function buildNav() {
     $('nav').innerHTML = NAV_GROUPS.map((group) => {
-      const items = group.items.filter((key) => key !== 'admins' || adminRole === 'owner');
+      // items 既可以是本页视图的 key，也可以是 {label, href} 的外链（如收款核验风控台）
+      const items = group.items.filter((item) => (typeof item === 'string' ? item !== 'admins' || adminRole === 'owner' : true));
       if (!items.length) return '';
+      const link = (item) => typeof item === 'string'
+        ? `<button type="button" data-view="${esc(item)}" title="${esc(views[item]?.title || item)}">${icon(item)}<span>${esc(views[item]?.title || item)}</span></button>`
+        : `<a class="rail__ext" href="${esc(item.href)}" target="_blank" rel="noopener" title="${esc(item.label)}">${icon(item.icon || 'security')}<span>${esc(item.label)}</span></a>`;
       return `
       <div class="rail__group">
         <p class="rail__group-label">${esc(group.label)}</p>
-        ${items.map((key) => `<button type="button" data-view="${esc(key)}" title="${esc(views[key]?.title || key)}">${icon(key)}<span>${esc(views[key]?.title || key)}</span></button>`).join('')}
+        ${items.map(link).join('')}
       </div>`;
     }).join('');
     $('nav').onclick = (event) => {

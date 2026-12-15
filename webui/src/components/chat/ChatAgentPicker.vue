@@ -74,8 +74,8 @@ function toggleRole(id: string) {
 .orch-popover__head {
   display: flex;
   align-items: center;
-  gap: 6px;
-  padding: 8px 12px;
+  gap: var(--sp-2);
+  padding: var(--sp-2) var(--sp-3);
   border-bottom: 1px solid var(--border);
   color: var(--text-dim);
   font-size: var(--fs-xs);
@@ -89,7 +89,7 @@ function toggleRole(id: string) {
   font-variant-numeric: tabular-nums;
 }
 .orch-popover__body {
-  padding: 10px 12px 12px;
+  padding: var(--sp-3) var(--sp-3) var(--sp-3);
   /* 与 ChatTeamPicker 同口径：不钉死 320px。子智能体卡片带两行说明，
      320px 只能装 2 张半，首尾都被切成半截（截图里第一张被顶栏压住、最后一张被裁）。 */
   max-height: min(520px, calc(100dvh - 14rem));

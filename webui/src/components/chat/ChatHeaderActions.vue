@@ -250,6 +250,12 @@ const layout = ref<Layout>('wide')
 const menuOpen = ref(false)
 useDialogLayer(computed(() => menuOpen.value))
 let resizeObserver: ResizeObserver | null = null
+// 与 base.css 隐藏主按钮的断点同源（max-width: 480px）。
+const narrowViewport = ref(false)
+let narrowQuery: MediaQueryList | null = null
+function syncNarrowViewport() {
+  narrowViewport.value = narrowQuery?.matches ?? false
+}
 
 const copyLabel = computed(() => props.copyState === 'ok' ? t('chat.copied') : t('chat.copySessionKey'))
 const deliverablesLabel = computed(() => t('chat.deliverablesCount', { count: props.deliverableCount }))
@@ -264,6 +270,11 @@ const shareAriaLabel = computed(() => props.shareableMessageCount === 0
 
 const primaryAction = computed<Action | null>(() => {
   if (layout.value === 'tight') return null
+  // ≤480px 的样式把会话动作主按钮隐藏（顶栏路由区只留模型名与会话动作菜单）。
+  // 组件必须按同一断点不渲染它：菜单按「主按钮已承载该动作」省略对应条目，
+  // 主按钮一旦被样式藏掉，那个动作就既不在按钮上、也不在菜单里 —— 入口不可达。
+  // 实测：375 宽下交付物入口整体消失（e2e/deliverables.spec.ts:247）。
+  if (narrowViewport.value) return null
   if (props.deliverableCount > 0) return 'deliverables'
   if (!props.shareMode && props.shareableMessageCount > 0) return 'share'
   return null
@@ -424,6 +435,11 @@ watch(() => [
 
 onMounted(() => {
   syncLayout()
+  if (typeof window.matchMedia === 'function') {
+    narrowQuery = window.matchMedia('(max-width: 480px)')
+    syncNarrowViewport()
+    narrowQuery.addEventListener('change', syncNarrowViewport)
+  }
   if (typeof ResizeObserver !== 'undefined' && rootRef.value) {
     resizeObserver = new ResizeObserver(syncLayout)
     resizeObserver.observe(rootRef.value)
@@ -434,6 +450,8 @@ onMounted(() => {
 onUnmounted(() => {
   resizeObserver?.disconnect()
   resizeObserver = null
+  narrowQuery?.removeEventListener('change', syncNarrowViewport)
+  narrowQuery = null
   window.removeEventListener('resize', syncLayout)
 })
 
@@ -482,7 +500,7 @@ defineExpose({ focusAction, closeMenu })
   justify-content: center;
   min-height: 30px;
   min-width: 30px;
-  padding: 4px;
+  padding: var(--sp-1);
 }
 
 .chat-header__copy:hover,
@@ -594,7 +612,7 @@ defineExpose({ focusAction, closeMenu })
   font-size: var(--fs-sm);
   gap: var(--sp-2);
   min-height: 44px;
-  padding: 8px 10px;
+  padding: var(--sp-2) var(--sp-3);
   text-align: left;
   width: 100%;
 }

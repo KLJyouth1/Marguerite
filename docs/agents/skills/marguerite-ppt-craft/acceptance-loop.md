@@ -2,7 +2,7 @@
 
 ## 一、现状与缺口
 
-仓库已有的交付回路是 [`scripts/assert-deliverables.sh`](../../../../scripts/assert-deliverables.sh)：
+仓库已有的交付回路是 `scripts/assert-deliverables.sh`：
 它只证明**文件存在且非空**（`AGENTS.md` §8 第 2 条）。这拦得住「声称产出 HTML/PPT 实则没落盘」，
 但拦不住「文件在、内容是坏的」——文字溢出、空页、占位符残留都不在它的判据里。
 

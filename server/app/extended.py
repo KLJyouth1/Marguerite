@@ -1,15 +1,18 @@
 from __future__ import annotations
 
-from contextlib import closing
+from contextlib import closing, contextmanager
 from datetime import datetime, timedelta, timezone
 from email.message import EmailMessage
 import hashlib
 import json
+import logging
 import os
 import re
 import secrets
 import smtplib
 import sqlite3
+import subprocess
+from pathlib import Path
 from typing import Literal
 import uuid
 
@@ -40,14 +43,37 @@ from .email_templates import (
 from .envfile import read_env, update_env
 from .errors import ApiError
 from .multitenant.api import ACCESS_COOKIE as MT_ACCESS_COOKIE
+from .multitenant.api import client_ip
 from .multitenant.api import current_identity as mt_current_identity
 from .multitenant.api import database as multitenant_database
 from .multitenant.base_url import base_url_warning, cookie_secure_for_request, public_base_url
 from .multitenant.payments import PaymentService
+from .multitenant.wechat_pay import config_status as wechat_config_status
 from .storage import export_license_tiers, tier_dict
 
 router = APIRouter()
 TZ_UTC_8 = timezone(timedelta(hours=8))
+logger = logging.getLogger(__name__)
+
+
+def _observe_login_defense(ok: bool, *, ip: str, account: str) -> None:
+    """把一次管理员登录结果影子记录进超脑防御引擎（fail-open）。
+
+    本轮只做影子记录：**不**根据引擎结论拦截登录（enforce 切换属用户决策）。
+    防御记录失败绝不能影响登录语义，因此整体包在 try/except 里并落 warning 日志。
+    """
+    if not ip or not account:
+        return
+    try:
+        from .superbrain.defense_api import get_engine
+
+        engine = get_engine()
+        if ok:
+            engine.record_login_success(ip=ip, account=account)
+        else:
+            engine.record_login_failure(ip=ip, account=account)
+    except Exception:  # noqa: BLE001 - 防御记录失败不得让登录失败或抛 500
+        logger.warning("superbrain defense record failed (fail-open) ip=%s account=%s", ip, account, exc_info=True)
 
 # 可签发的功能键以 mt_feature_catalog 为唯一清单（见 app/billing/features.py），
 # 这里不再维护第二份白名单。真正会被端上拦的键由 server/app/asset_auth.py 与
@@ -219,12 +245,17 @@ def login(payload: LoginInput, request: Request):
             raise ApiError(429, "ADMIN_LOGIN_RATE_LIMITED", "登录失败次数过多，请稍后再试")
         user = connection.execute("SELECT * FROM admin_users WHERE username=?", (payload.username,)).fetchone()
         valid = bool(user and not user["disabled_at"] and verify_password(payload.password, user["password_hash"]))
+        # 影子记录口径与 login_limit_key 一致：IP 用 client_ip，账号 strip+lower。
+        observe_ip = client_ip(request)
+        observe_account = payload.username.strip().lower()
         if not valid:
             record_login_failure(connection, limit_key, max_failures=LOGIN_MAX_FAILURES, lock_minutes=LOGIN_LOCK_MINUTES)
+            _observe_login_defense(False, ip=observe_ip, account=observe_account)
             write_admin_audit(connection, request, payload.username, "admin.login.password", "admin_user", payload.username, "denied", {"reason": "bad_credentials"})
             connection.commit()
             # 不区分“用户不存在”和“口令错误”，避免枚举管理员账号。
             raise ApiError(401, "UNAUTHORIZED", "管理员用户名或口令错误")
+        _observe_login_defense(True, ip=observe_ip, account=observe_account)
         if not user["key_hash"]:
             write_admin_audit(connection, request, user["id"], "admin.login.password", "admin_user", user["id"], "blocked", {"reason": "key_not_provisioned"})
             connection.commit()
@@ -253,6 +284,8 @@ def login_key(payload: AdminKeyInput, request: Request, identity: dict = Depends
     except ValueError as exc:
         raise ApiError(422, "ADMIN_KEY_FORMAT_INVALID", str(exc)) from exc
     limit_key = login_limit_key(identity["username"], request, settings, prefix="mfa")
+    observe_ip = client_ip(request)
+    observe_account = identity["username"].strip().lower()
     with closing(connect(settings.database_url)) as connection:
         if check_login_limit(connection, limit_key):
             write_admin_audit(connection, request, identity["admin_user_id"], "admin.login.key", "admin_user", identity["admin_user_id"], "locked", {"reason": "rate_limit"})
@@ -263,9 +296,11 @@ def login_key(payload: AdminKeyInput, request: Request, identity: dict = Depends
             raise ApiError(401, "UNAUTHORIZED", "管理员密钥不可用")
         if not verify_password(key, user["key_hash"]):
             record_login_failure(connection, limit_key, max_failures=MFA_MAX_FAILURES, lock_minutes=MFA_LOCK_MINUTES)
+            _observe_login_defense(False, ip=observe_ip, account=observe_account)
             write_admin_audit(connection, request, identity["admin_user_id"], "admin.login.key", "admin_user", identity["admin_user_id"], "denied", {"reason": "bad_key"})
             connection.commit()
             raise ApiError(401, "ADMIN_KEY_INVALID", "管理员密钥不正确")
+        _observe_login_defense(True, ip=observe_ip, account=observe_account)
         clear_login_limit(connection, limit_key)
         complete_admin_mfa(connection, identity["session_id"])
         write_admin_audit(connection, request, identity["admin_user_id"], "admin.login.key", "admin_user", identity["admin_user_id"], "verified", {"key_fingerprint": user["key_fingerprint"]})
@@ -428,6 +463,7 @@ def get_smtp(_: None = Depends(require_admin)):
         "host": os.environ.get("SMTP_HOST", ""),
         "port": int(os.environ.get("SMTP_PORT", "587")),
         "tls": os.environ.get("SMTP_TLS", "true").lower() == "true",
+        "implicit_tls": int(os.environ.get("SMTP_PORT", "587")) == 465,
         "username": os.environ.get("SMTP_USERNAME", ""),
         "password_configured": bool(os.environ.get("SMTP_PASSWORD")),
         "from_address": os.environ.get("SMTP_FROM", ""),
@@ -462,6 +498,46 @@ def put_smtp(payload: SmtpInput, request: Request, _: dict = Depends(require_rol
     return get_smtp()
 
 
+@router.post("/api/admin/smtp/test")
+def test_smtp(_: dict = Depends(require_roles("owner"))):
+    """真实验证 SMTP 连通性：只做连接 + EHLO + 可选 login，不发邮件。
+
+    返回 {reachable, authenticated, tls_mode, detail}；配置缺失或连通失败时
+    reachable 为 False，不抛错，便于管理台如实显示“尚未验证/验证失败”而非静态文案。
+    tls_mode 取值：implicit（465 隐式 TLS）、starttls、none。
+    """
+    host = os.environ.get("SMTP_HOST", "")
+    try:
+        port = int(os.environ.get("SMTP_PORT", "587"))
+    except ValueError:
+        return {"reachable": False, "authenticated": False, "tls_mode": "none",
+                "detail": "SMTP 端口不是有效数字"}
+    tls = os.environ.get("SMTP_TLS", "true").lower() == "true"
+    tls_mode = "implicit" if port == 465 else ("starttls" if tls else "none")
+    if not host or not os.environ.get("SMTP_FROM", ""):
+        return {"reachable": False, "authenticated": False, "tls_mode": tls_mode,
+                "detail": "SMTP 未配置：缺少 SMTP_HOST 或 SMTP_FROM"}
+    username = os.environ.get("SMTP_USERNAME", "")
+    try:
+        with _open_smtp(host, port, tls) as smtp:
+            code, _ = smtp.ehlo()
+            if not 200 <= code < 300:
+                return {"reachable": False, "authenticated": False, "tls_mode": tls_mode,
+                        "detail": f"SMTP EHLO 未通过（{code}）"}
+            authenticated = False
+            if username:
+                smtp.login(username, os.environ.get("SMTP_PASSWORD", ""))
+                authenticated = True
+    except (OSError, smtplib.SMTPException) as exc:
+        return {"reachable": False, "authenticated": False, "tls_mode": tls_mode,
+                "detail": f"SMTP 连接失败：{type(exc).__name__}：{exc}"}
+    if authenticated:
+        detail = f"SMTP 连接成功（{host}:{port}，{tls_mode}），账号已通过验证"
+    else:
+        detail = f"SMTP 连接成功（{host}:{port}，{tls_mode}），未配置登录账号"
+    return {"reachable": True, "authenticated": authenticated, "tls_mode": tls_mode, "detail": detail}
+
+
 PAYMENT_ENV = {
     "mchid": "WECHAT_MCHID", "appid": "WECHAT_APPID", "cert_path": "WECHAT_CERT_PATH",
     "platform_cert_path": "WECHAT_PLATFORM_CERT_PATH",
@@ -478,17 +554,49 @@ def payment_configured() -> bool:
 def get_payment(_: None = Depends(require_admin)):
     result = {field: os.environ.get(key, "") for field, key in PAYMENT_ENV.items()}
     result["api_v3_key_configured"] = bool(os.environ.get("WECHAT_APIV3_KEY"))
-    result["configured"] = payment_configured()
-    result["mode"] = "wechat_native" if result["configured"] else "unconfigured"
+    status = wechat_config_status()
+    result["configured"] = status["configured"]
+    result["mode"] = "wechat_native" if status["configured"] else "unconfigured"
+    # 缺什么、为什么不可用：只回字段名与原因，不回任何密钥值。
+    result["missing"] = status["missing"]
+    result["issues"] = status["issues"]
     result["unconfigured_code"] = "PAYMENT_NOT_CONFIGURED"
     return result
 
 
+def _validate_payment_save(payload: PaymentInput) -> None:
+    """保存前校验新值（只校验本次提交的非空字段；空字段表示保持原值，不校验）。
+
+    曾有事故：AppID 栏被存成管理员账号名（非 wx 开头），且保存时空字段会把
+    已存的其它项清空。两项都在这里堵住：格式不对直接 422 拒绝写入；空字段
+    一律不写入 .env。"""
+    if payload.appid and not re.fullmatch(r"wx[0-9a-f]{16}", payload.appid):
+        raise ApiError(422, "PAYMENT_CONFIG_INVALID",
+                       "AppID 格式错误：微信 AppID 以 wx 开头、共 18 位（wx + 16 位十六进制字符），请填写微信开放平台的 AppID，不是管理员账号名")
+    if payload.mchid and not payload.mchid.isdigit():
+        raise ApiError(422, "PAYMENT_CONFIG_INVALID", "商户号格式错误：微信商户号为纯数字")
+    if payload.api_v3_key and len(payload.api_v3_key.encode("utf-8")) != 32:
+        raise ApiError(422, "PAYMENT_CONFIG_INVALID", "APIv3 密钥必须是 32 字节")
+    if payload.notify_url and not payload.notify_url.startswith("https://"):
+        raise ApiError(422, "PAYMENT_CONFIG_INVALID", "回调地址必须是 https:// 开头的公网地址")
+    if payload.cert_path and not os.path.isfile(payload.cert_path):
+        raise ApiError(422, "PAYMENT_CONFIG_INVALID", "商户证书文件不存在：请先把证书上传到服务器，再填写服务器上的真实路径")
+    if payload.platform_cert_path and not os.path.isfile(payload.platform_cert_path):
+        raise ApiError(422, "PAYMENT_CONFIG_INVALID", "微信平台证书文件不存在：请先把证书上传到服务器，再填写服务器上的真实路径")
+
+
 @router.put("/api/admin/payment")
 def put_payment(payload: PaymentInput, request: Request, _: dict = Depends(require_roles("owner"))):
-    updates = {key: getattr(payload, field) for field, key in PAYMENT_ENV.items()}
+    _validate_payment_save(payload)
+    # 空字段 = 保持已保存的值，不覆盖。旧写法把全部字段（含空串）原样写入 .env，
+    # 只填一项保存就会把其余已填项清空；APIv3 密钥之前已是这个语义（留空不变），
+    # 现将其扩展到全部字段。想清空某项须由运维直接改服务器 .env。
+    updates = {key: getattr(payload, field) for field, key in PAYMENT_ENV.items()
+               if getattr(payload, field)}
     if payload.api_v3_key:
         updates["WECHAT_APIV3_KEY"] = payload.api_v3_key
+    if not updates:
+        raise ApiError(422, "PAYMENT_CONFIG_EMPTY", "没有可写入的支付配置字段（空字段表示保持原值，不会清空已有配置）")
     update_env(updates)
     with closing(connect(request.app.state.settings.database_url)) as connection:
         audit(connection, request, "payment.update", "wechat", "updated", {"secret_changed": bool(payload.api_v3_key)})
@@ -574,6 +682,23 @@ async def wechat_notify(request: Request):
     return {"code": "SUCCESS", "message": "成功"}
 
 
+@contextmanager
+def _open_smtp(host: str, port: int, tls: bool):
+    """打开 SMTP 连接：465 端口走隐式 TLS（SMTP_SSL），其余端口保持 SMTP + STARTTLS。
+
+    465 是隐式 TLS 端口，SMTP + starttls() 在此端口上必然握手失败；
+    tls 配置只对非 465 端口有意义，465 下忽略。
+    """
+    if port == 465:
+        with smtplib.SMTP_SSL(host, port, timeout=10) as smtp:
+            yield smtp
+    else:
+        with smtplib.SMTP(host, port, timeout=10) as smtp:
+            if tls:
+                smtp.starttls()
+            yield smtp
+
+
 def record_email(settings, kind: str, recipient: str, result: str, reason: str = "", base_url_snapshot: str = "") -> None:
     with closing(connect(settings.database_url)) as connection:
         connection.execute(
@@ -614,9 +739,8 @@ def send_email(payload: EmailSendInput, request: Request, _: dict = Depends(requ
     message.set_content(rendered["body"])
     message.add_alternative(rendered["html"], subtype="html")
     try:
-        with smtplib.SMTP(host, int(os.environ["SMTP_PORT"]), timeout=10) as smtp:
-            if os.environ.get("SMTP_TLS", "true").lower() == "true":
-                smtp.starttls()
+        with _open_smtp(host, int(os.environ["SMTP_PORT"]),
+                        os.environ.get("SMTP_TLS", "true").lower() == "true") as smtp:
             username = os.environ.get("SMTP_USERNAME", "")
             if username:
                 smtp.login(username, os.environ.get("SMTP_PASSWORD", ""))
@@ -687,6 +811,24 @@ def put_email_template(kind: str, payload: EmailTemplateInput, request: Request,
               {"subject": payload.subject, "body_length": len(payload.body)})
         connection.commit()
     return _template_view(kind, row["subject"], row["body"], "custom")
+
+
+@router.post("/api/admin/email/templates/{kind}/reset")
+def reset_email_template(kind: str, request: Request,
+                         _: dict = Depends(require_roles("owner", "operator"))):
+    """恢复默认模板：删除 mt_email_templates 的覆盖行，后续渲染回落到代码默认值。
+
+    覆盖行正文缺必需变量时每次保存都会被校验挡回（死锁态），本接口是不经校验
+    的唯一出口；不改 TEMPLATE_VARIABLES，不手写默认正文。
+    """
+    if kind not in TEMPLATES:
+        raise ApiError(404, "EMAIL_TEMPLATE_NOT_FOUND", "邮件模板不存在")
+    with closing(connect(request.app.state.settings.database_url)) as connection:
+        connection.execute("DELETE FROM mt_email_templates WHERE kind=?", (kind,))
+        audit(connection, request, "email_template.reset", kind, "reset_to_default",
+              {"subject": TEMPLATES[kind][0]})
+        connection.commit()
+    return _template_view(kind, *TEMPLATES[kind], "default")
 
 
 @router.post("/api/admin/email/templates/{kind}/preview")
@@ -971,3 +1113,74 @@ def env_manifest(request: Request, _: dict = Depends(require_roles("owner"))):
             "网关渠道密钥（credential_ref 指向的环境变量）由网关线维护，不在本清单内。",
         ],
     }
+
+# ---------------- 容灾备份管理（阶段二） ----------------
+# 备份产物只暴露元数据（名称/大小/SHA256/manifest 状态），不回传任何密钥值；
+# 手动触发走 scripts/backup_full.py 同步执行，超时保护 600 秒。
+_BACKUP_ROOT = Path("/var/lib/marguerite-backups")
+_BACKUP_SCRIPT = Path("/opt/marguerite-server/scripts/backup_full.py")
+_BACKUP_VENV_PY = Path("/opt/marguerite-server/.venv/bin/python")
+
+
+def _backup_audit(request: Request, action: str, result: str, detail: dict | None = None) -> None:
+    with closing(connect(request.app.state.settings.database_url)) as connection:
+        audit(connection, request, action, "backup", result, detail or {})
+        connection.commit()
+
+
+def _backup_run_record(run_dir: Path) -> dict:
+    record = {"name": run_dir.name, "created_at_utc": "", "status": "unknown", "artifacts": {}, "warnings": [], "fatal": []}
+    manifest_path = run_dir / "manifest.json"
+    if manifest_path.is_file():
+        try:
+            manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            manifest = {}
+        record["created_at_utc"] = manifest.get("created_at_utc", "")
+        record["status"] = manifest.get("status", "unknown")
+        record["warnings"] = manifest.get("warnings", [])
+        record["fatal"] = manifest.get("fatal", [])
+        record["with_downloads"] = manifest.get("with_downloads", False)
+        record["artifacts"] = manifest.get("artifacts", {})
+    return record
+
+
+@router.get("/api/admin/backup/runs")
+def backup_runs(request: Request, _: dict = Depends(require_roles("owner"))):
+    _backup_audit(request, "backup.list", "ok")
+    runs = []
+    if _BACKUP_ROOT.is_dir():
+        for entry in sorted(_BACKUP_ROOT.iterdir(), key=lambda p: p.name, reverse=True):
+            if entry.is_dir() and entry.name.startswith("full-"):
+                runs.append(_backup_run_record(entry))
+    return {"runs": runs, "count": len(runs), "backup_root": str(_BACKUP_ROOT)}
+
+
+@router.post("/api/admin/backup/run")
+def backup_run(request: Request, _: dict = Depends(require_roles("owner"))):
+    _backup_audit(request, "backup.run", "started")
+    if not _BACKUP_SCRIPT.is_file():
+        raise ApiError(503, "BACKUP_SCRIPT_MISSING", "备份脚本不存在：%s" % _BACKUP_SCRIPT)
+    if not _BACKUP_VENV_PY.is_file():
+        raise ApiError(503, "BACKUP_VENV_MISSING", "应用虚拟环境解释器不存在：%s" % _BACKUP_VENV_PY)
+    try:
+        proc = subprocess.run(
+            [str(_BACKUP_VENV_PY), str(_BACKUP_SCRIPT), "--with-downloads", "--keep", "7"],
+            capture_output=True,
+            text=True,
+            timeout=600,
+        )
+    except subprocess.TimeoutExpired:
+        _backup_audit(request, "backup.run", "timeout")
+        raise ApiError(504, "BACKUP_TIMEOUT", "备份执行超过 600 秒仍未完成") from None
+    summary = {}
+    try:
+        summary = json.loads(proc.stdout) if proc.stdout.strip() else {}
+    except ValueError:
+        summary = {"raw_stdout": proc.stdout[-2000:]}
+    result = "ok" if proc.returncode == 0 else "failed"
+    _backup_audit(request, "backup.run", result)
+    if proc.returncode != 0:
+        raise ApiError(500, "BACKUP_FAILED", "备份执行失败：%s" % (summary.get("fatal") or proc.stderr[-300:] or "未知错误"))
+    return summary
+

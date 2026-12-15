@@ -37,6 +37,8 @@ export interface ChatPendingItem {
   text: string
   attachments: Attachment[]
   intent: string | null
+  /** 入队时冻结的外部会话包摘要；普通队列在 drain 时按它发送，不能读取后来修改的卡片。 */
+  sessionRefs?: import('@/composables/chat/contextRefs').SessionRefSendRef[]
   /** Delivery state for an explicit steer attempt that still owns this queue item. */
   deliveryState?: 'steering' | 'retryable'
   /** Session that owned this item when it entered the in-memory queue. */

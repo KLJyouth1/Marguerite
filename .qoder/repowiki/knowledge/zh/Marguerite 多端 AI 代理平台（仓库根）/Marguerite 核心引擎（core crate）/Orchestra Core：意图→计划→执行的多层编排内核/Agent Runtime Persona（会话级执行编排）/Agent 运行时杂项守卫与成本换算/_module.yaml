@@ -1,0 +1,28 @@
+schema_version: 1
+module_path: core_engine/orchestra_core/agent_runtime_persona/capability_guard_runtime_misc
+title: Agent 运行时杂项守卫与成本换算
+scope:
+    - core/src/agent/capability_guard.rs
+    - core/src/agent/cost.rs
+    - core/src/agent/retry_guard.rs
+source_files: []
+depends_on: []
+related_to: []
+kk_module_id: 237e66a7-7dbb-497b-a0b2-039bc0cbfebb
+kk_ordinal: 4
+kk_cards:
+    architecture_design:
+        id: de80931a-9cdb-4d67-8a0d-96f2dd90bcff
+        title: Agent 运行时杂项守卫与成本换算
+    coding_conventions:
+        id: 9c875ea4-4aa9-4845-8999-e58387107fc7
+        title: Agent 运行时杂项守卫与成本换算
+    overview:
+        id: 637dab3c-6f6e-4aef-86c8-9cb5efdf3f25
+        title: Agent 运行时杂项守卫与成本换算
+    tech_stack:
+        id: 5494903c-58db-4232-99d6-0a55464f74e6
+        title: Agent 运行时杂项守卫与成本换算
+    unique_setup_and_commands:
+        id: 9e5b6e96-8c74-4aff-b35a-21461bc78880
+        title: Agent 运行时杂项守卫与成本换算

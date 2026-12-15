@@ -265,9 +265,7 @@ pub fn brief_from(tool_names: &[String], skills: usize, mcp: usize) -> String {
         "【工作台能力自述】真实工具 {} 个 · 技能 {skills} 个 · MCP 配置 {mcp} 个。以下清单来自当前工具面，不是猜测。",
         tool_names.len()
     )];
-    lines.push(crate::agent::capability_cards::render_stable_cards_from_names(
-        tool_names, mcp,
-    ));
+    lines.push(crate::agent::capability_cards::render_stable_cards_from_names(tool_names, mcp));
     lines.push(
         "若某项能力标为不可用，不要假装能调用；不确定时先说明缺少哪个工具，再请用户补配置。"
             .to_string(),
@@ -307,8 +305,14 @@ mod tests {
             "人设正文应 >3000 字节，实际 {:?}",
             p["bytes"]
         );
-        assert_eq!(p["markerOk"], true, "人设必须含身份标记，否则说明加载错文件");
-        assert_eq!(p["templateBraces"], false, "人设不得含 {{{{ }}}}（会被模板解析吞掉）");
+        assert_eq!(
+            p["markerOk"], true,
+            "人设必须含身份标记，否则说明加载错文件"
+        );
+        assert_eq!(
+            p["templateBraces"], false,
+            "人设不得含 {{{{ }}}}（会被模板解析吞掉）"
+        );
         assert_eq!(
             p["completeMarker"], false,
             "人设不得含独立 <!--persona-complete--> 行（会阻断技能/工具段追加）"
@@ -325,7 +329,10 @@ mod tests {
         let count = v["tools"]["count"].as_u64().unwrap_or(0);
         assert!(count >= 20, "内置工具数量异常偏低：{count}");
         let names = v["tools"]["names"].as_array().cloned().unwrap_or_default();
-        assert!(names.iter().any(|n| n.as_str() == Some("read_file")), "缺少 read_file");
+        assert!(
+            names.iter().any(|n| n.as_str() == Some("read_file")),
+            "缺少 read_file"
+        );
         let surfaces = v["surfaces"].as_array().cloned().unwrap_or_default();
         assert!(surfaces.len() >= 8, "内置面清单过短");
         // 终端/编辑器/应用自控是"必须有"的三项，缺一即回归

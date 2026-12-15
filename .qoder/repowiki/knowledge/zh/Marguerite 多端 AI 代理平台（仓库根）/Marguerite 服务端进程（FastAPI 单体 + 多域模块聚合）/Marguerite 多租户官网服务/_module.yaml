@@ -1,0 +1,26 @@
+schema_version: 1
+module_path: backend_server/app_multitenant
+title: Marguerite 多租户官网服务
+scope:
+    - server/app/multitenant/
+source_files: []
+depends_on: []
+related_to: []
+kk_module_id: f20cd172-2186-48c8-b82e-c6a56c644658
+kk_ordinal: 8
+kk_cards:
+    architecture_design:
+        id: 6ee3172b-12f1-4ca3-aa3d-aded86625c27
+        title: Marguerite 多租户官网服务
+    coding_conventions:
+        id: 59e8ae72-9883-4a2a-9b66-6ccfd03c8e09
+        title: Marguerite 多租户官网服务
+    overview:
+        id: 29914847-5480-4134-b489-22a0cfdc4d71
+        title: Marguerite 多租户官网服务
+    tech_stack:
+        id: a85af918-2d2a-4010-8099-051fe9f72ffd
+        title: Marguerite 多租户官网服务
+    unique_setup_and_commands:
+        id: dac635f8-b5f1-46a3-96b8-16a6810a5d4e
+        title: Marguerite 多租户官网服务

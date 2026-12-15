@@ -167,9 +167,7 @@ fn validate_tool_args(
             if let Some(raw_enum) = prop.get("enum").and_then(|e| e.as_array()) {
                 let allowed: Vec<&str> = raw_enum.iter().filter_map(|v| v.as_str()).collect();
                 // 非纯字符串枚举（数字/布尔）不在本层校验，避免误杀。
-                if !allowed.is_empty()
-                    && !allowed.iter().any(|a| a.eq_ignore_ascii_case(value))
-                {
+                if !allowed.is_empty() && !allowed.iter().any(|a| a.eq_ignore_ascii_case(value)) {
                     return Some(ToolResult::Error {
                         code: crate::tools::error_codes::INVALID_PARAMS.to_string(),
                         message: format!(
@@ -427,10 +425,7 @@ impl ToolAccessPolicy {
 
     /// 轨迹快照。
     pub fn trace(&self) -> Vec<ToolTraceRecord> {
-        self.trace
-            .lock()
-            .unwrap_or_else(|e| e.into_inner())
-            .clone()
+        self.trace.lock().unwrap_or_else(|e| e.into_inner()).clone()
     }
 
     pub(crate) fn record(&self, record: ToolTraceRecord) {
@@ -490,10 +485,7 @@ impl ToolAccessPolicy {
         if !crate::tools::fs_path::is_within(root, &target) {
             return Err((
                 "SCOPE_TERRITORY_VIOLATION".to_string(),
-                format!(
-                    "子体领地 {} 之外禁止写入：{raw}",
-                    root.display()
-                ),
+                format!("子体领地 {} 之外禁止写入：{raw}", root.display()),
             ));
         }
         Ok(())
@@ -575,12 +567,18 @@ impl ToolRegistry {
         scope.policy.record(ToolTraceRecord {
             tool: canonical,
             args: summarize_args(args),
-            verdict: ToolVerdict::Denied { code: code.clone(), reason: reason.clone() },
+            verdict: ToolVerdict::Denied {
+                code: code.clone(),
+                reason: reason.clone(),
+            },
             ok: None,
             output_preview: None,
         });
         scope.policy.denials.fetch_add(1, Ordering::Relaxed);
-        Some(ToolResult::Error { message: reason, code })
+        Some(ToolResult::Error {
+            message: reason,
+            code,
+        })
     }
 
     /// 创建新的工具注册表
@@ -627,7 +625,10 @@ impl ToolRegistry {
     }
 
     pub fn set_turn_allowed_tools(&self, allowed: Option<BTreeSet<String>>) {
-        *self.turn_allowed_tools.write().unwrap_or_else(|e| e.into_inner()) = allowed;
+        *self
+            .turn_allowed_tools
+            .write()
+            .unwrap_or_else(|e| e.into_inner()) = allowed;
     }
 
     fn turn_allows(&self, name: &str) -> bool {
@@ -746,21 +747,20 @@ impl ToolRegistry {
     pub fn replace_local(&mut self, tool: Box<dyn ToolExecutor>) -> bool {
         let raw_name = tool.name().to_string();
         let name = self.canonical_name(&raw_name);
-        let replaced =
-            if let Some(previous) = self
-                .local_tools
-                .get(&name)
-                .map(|t| t.description().to_string())
-            {
-                self.declared_overwrites.push(OverwriteRecord {
-                    name: name.clone(),
-                    previous,
-                    incoming: tool.description().to_string(),
-                });
-                true
-            } else {
-                false
-            };
+        let replaced = if let Some(previous) = self
+            .local_tools
+            .get(&name)
+            .map(|t| t.description().to_string())
+        {
+            self.declared_overwrites.push(OverwriteRecord {
+                name: name.clone(),
+                previous,
+                incoming: tool.description().to_string(),
+            });
+            true
+        } else {
+            false
+        };
         self.local_tools.insert(name, tool);
         replaced
     }
@@ -1130,7 +1130,9 @@ impl ToolRegistry {
         let reliability = self.reliability_handle();
         let scope = ToolExecutionScope::ambient();
         let result = reliability
-            .execute_with_policy(name, effective_args, &scope, || tool.execute(effective_args))
+            .execute_with_policy(name, effective_args, &scope, || {
+                tool.execute(effective_args)
+            })
             .await?;
         Ok(with_port_notes(result, &port_notes))
     }
@@ -1652,10 +1654,16 @@ mod tests {
             "被拒绝的注册不得获得指向原工具的别名"
         );
         assert!(
-            registry.execute_local_tool("a/b", &HashMap::new()).await.is_err(),
+            registry
+                .execute_local_tool("a/b", &HashMap::new())
+                .await
+                .is_err(),
             "被拒绝的名字不得继续派发原工具"
         );
-        assert!(registry.execute_local_tool("a.b", &HashMap::new()).await.is_ok());
+        assert!(registry
+            .execute_local_tool("a.b", &HashMap::new())
+            .await
+            .is_ok());
     }
 
     /// 显式覆盖入口：`replace_local` 才允许顶掉既有定义，且覆盖进声明台账。
@@ -1704,7 +1712,10 @@ mod tests {
     fn removal_ledger_accounts_every_removal() {
         let mut registry = ToolRegistry::new();
         registry.register_local(Box::new(mock_with_desc("t1", "desc t1")));
-        assert!(!registry.remove_local("nonexistent"), "移除不存在项应返回 false");
+        assert!(
+            !registry.remove_local("nonexistent"),
+            "移除不存在项应返回 false"
+        );
         assert!(registry.recorded_removals().is_empty(), "无移除不得有账");
 
         assert!(registry.remove_local("t1"));
@@ -1767,10 +1778,8 @@ mod tests {
         registry.add_mcp_client(client.clone());
 
         let before: BTreeSet<String> = visible_names(&registry);
-        let expected_before: BTreeSet<String> = ["a", "b", "c", "d"]
-            .iter()
-            .map(|s| s.to_string())
-            .collect();
+        let expected_before: BTreeSet<String> =
+            ["a", "b", "c", "d"].iter().map(|s| s.to_string()).collect();
         assert_eq!(before, expected_before, "基线 mcp 面");
         // schema 面（窄目录 → 全量暴露）：与 mcp 面同一集合。
         let mut face = SessionToolFace::bootstrap(defs_of(&registry), ModeKind::Agent);
@@ -1781,14 +1790,12 @@ mod tests {
         // —— ① 静默覆盖尝试：两面都不得变 ——
         registry.register_local(Box::new(mock_with_desc("a", "替代品")));
         assert_eq!(visible_names(&registry), before, "mcp 面不得因覆盖尝试而变");
-        let face_attempt_names: BTreeSet<String> = SessionToolFace::bootstrap(
-            defs_of(&registry),
-            ModeKind::Agent,
-        )
-        .active_tools()
-        .into_iter()
-        .map(|t| t.name)
-        .collect();
+        let face_attempt_names: BTreeSet<String> =
+            SessionToolFace::bootstrap(defs_of(&registry), ModeKind::Agent)
+                .active_tools()
+                .into_iter()
+                .map(|t| t.name)
+                .collect();
         assert_eq!(
             face_attempt_names, face_names,
             "schema 面不得因覆盖尝试而变"
@@ -1818,11 +1825,9 @@ mod tests {
         // schema 面走文档化例外路径（tool_schema.rs:204-206）跟进目录收缩，
         // 收缩同样只可由台账解释。
         face.reconcile(defs_of(&registry), ModeKind::Agent);
-        let face_now: BTreeSet<String> =
-            face.active_tools().into_iter().map(|t| t.name).collect();
+        let face_now: BTreeSet<String> = face.active_tools().into_iter().map(|t| t.name).collect();
         assert_eq!(face_now, after, "reconcile 后 schema 面应与 mcp 面一致");
-        let face_shrink: BTreeSet<String> =
-            face_names.difference(&face_now).cloned().collect();
+        let face_shrink: BTreeSet<String> = face_names.difference(&face_now).cloned().collect();
         assert!(
             face_shrink.iter().all(|n| ledger.contains(n)),
             "schema 面存在无账可查的静默收缩: {face_shrink:?}"
@@ -1942,7 +1947,11 @@ mod tests {
         let mut bad = HashMap::new();
         bad.insert("path".to_string(), "a.rs".to_string());
         bad.insert("action".to_string(), "delete".to_string());
-        match registry.execute_local_tool("schema_tool", &bad).await.unwrap() {
+        match registry
+            .execute_local_tool("schema_tool", &bad)
+            .await
+            .unwrap()
+        {
             ToolResult::Error { code, message } => {
                 assert_eq!(code, "INVALID_PARAMS");
                 assert!(message.contains("get | set"), "{message}");
@@ -1974,7 +1983,11 @@ mod tests {
             let mut args = HashMap::new();
             args.insert("path".to_string(), "a.rs".to_string());
             args.insert(key.to_string(), value.to_string());
-            match registry.execute_local_tool("schema_tool", &args).await.unwrap() {
+            match registry
+                .execute_local_tool("schema_tool", &args)
+                .await
+                .unwrap()
+            {
                 ToolResult::Error { code, message } => {
                     assert_eq!(code, crate::tools::error_codes::INVALID_PARAMS);
                     assert!(message.contains(key), "必须点名字段: {message}");

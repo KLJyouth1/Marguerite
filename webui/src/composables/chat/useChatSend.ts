@@ -29,9 +29,15 @@ import type {
 } from '@/composables/chat/useChatPendingQueue'
 import { recordSessionNavigationDiag } from '@/utils/chat/sessionNavigationDiag'
 import {
-  clearContextRefs,
+  clearOrdinaryContextRefs,
+  consumeSessionRefs,
+  sameSessionRefs,
+  sessionRefCardsForSession,
   snapshotCapabilityRefs,
   snapshotMaterialRefs,
+  snapshotSessionRefs,
+  validateSessionRefsForSend,
+  type SessionRefSendRef,
 } from '@/composables/chat/contextRefs'
 import {
   hasSendableModelInputImageAttachment,
@@ -90,6 +96,8 @@ interface SendAttempt {
   initialCollaborationMode: CollaborationMode | null
   forkBeforeMessageId: string | null
   workspaceId: string | null
+  /** 本轮外部会话包的精确修订/授权快照；重试不得换成更新后的卡片。 */
+  sessionRefs: SessionRefSendRef[]
   /** 附加项目 id（不含主根）；幂等回放比较必须连同它一起比。 */
   workspaceIds: string[]
   params: ChatSendParams
@@ -125,6 +133,7 @@ interface ExplicitSendPayload {
   forkBeforeMessageId: string | null
   workspaceId?: string | null
   workspaceIds?: string[]
+  sessionRefs?: SessionRefSendRef[]
   initialCollaborationMode?: CollaborationMode | null
 }
 
@@ -137,6 +146,7 @@ interface ComposerSnapshot {
   forkBeforeMessageId: string | null
   workspaceId: string | null
   workspaceIds: string[]
+  sessionRefs: SessionRefSendRef[]
   initialCollaborationMode: CollaborationMode | null
 }
 
@@ -144,6 +154,8 @@ interface DispatchSendOptions {
   composerText?: string
   queueMode?: 'steer'
   payload?: ExplicitSendPayload
+  /** 队列 drain 使用入队时冻结的 sessionRefs；普通发送仍检查当前卡片的本地安全状态。 */
+  sessionRefsFrozen?: boolean
   preserveComposer?: boolean
   composerSnapshot?: ComposerSnapshot
   cancelIfComposerChanged?: boolean
@@ -312,6 +324,7 @@ function matchesRecoveredDraft(
     forkBeforeMessageId: string | null
     workspaceId: string | null
     workspaceIds: string[]
+    sessionRefs: SessionRefSendRef[]
   },
 ): boolean {
   return (
@@ -322,6 +335,7 @@ function matchesRecoveredDraft(
     attempt.forkBeforeMessageId === input.forkBeforeMessageId &&
     attempt.workspaceId === input.workspaceId &&
     sameWorkspaceIds(attempt.workspaceIds, input.workspaceIds) &&
+    sameSessionRefs(attempt.sessionRefs, input.sessionRefs) &&
     sameSendableAttachments(input.attachments, attempt)
   )
 }
@@ -459,6 +473,7 @@ export interface UseChatSendOptions {
       text: string
       attachments?: Attachment[]
       intent?: string | null
+      sessionRefs?: SessionRefSendRef[]
     },
     owner?: PendingQueueOwner,
   ) => boolean
@@ -505,6 +520,7 @@ export function useChatSend(options: UseChatSendOptions) {
    * 分别 12:11:03 与 12:13:18，正是重试走了新请求标识造成的重复落库）。
    */
   const lastAttemptBySession = new Map<string, SendAttempt>()
+  const composerSubmissionsInFlight = new Map<string, Promise<void>>()
   const hiddenDispatchInFlight = new Map<string, Promise<HiddenControlDispatchResult>>()
   const renderedHiddenControls = new Set<string>()
 
@@ -533,6 +549,7 @@ export function useChatSend(options: UseChatSendOptions) {
       forkBeforeMessageId: options.pendingForkBeforeMessageId.value,
       workspaceId: pendingWorkspaceForIntent(intent),
       workspaceIds: [...(options.pendingWorkspaceIds?.value || [])],
+      sessionRefs: snapshotSessionRefs(options.sessionKey.value),
       initialCollaborationMode: initialModeForIntent(intent),
     }
   }
@@ -549,6 +566,7 @@ export function useChatSend(options: UseChatSendOptions) {
       && options.pendingForkBeforeMessageId.value === snapshot.forkBeforeMessageId
       && pendingWorkspaceForIntent(options.pendingSessionIntent.value) === snapshot.workspaceId
       && sameWorkspaceIds(options.pendingWorkspaceIds?.value || [], snapshot.workspaceIds)
+      && sameSessionRefs(snapshotSessionRefs(options.sessionKey.value), snapshot.sessionRefs)
       && options.pendingAttachments.value.length === snapshot.attachmentRefs.length
       && options.pendingAttachments.value.every(
         (attachment, index) => attachment === snapshot.attachmentRefs[index],
@@ -566,6 +584,7 @@ export function useChatSend(options: UseChatSendOptions) {
       // 会话已绑定的 boundWorkspaceId（自愈路径失效，2026-10-24 真机缺陷的复现口）。
       ...(snapshot.workspaceId ? { workspaceId: snapshot.workspaceId } : {}),
       workspaceIds: [...snapshot.workspaceIds],
+      sessionRefs: snapshot.sessionRefs.map(ref => ({ ...ref })),
       initialCollaborationMode: snapshot.initialCollaborationMode,
     }
   }
@@ -614,9 +633,11 @@ export function useChatSend(options: UseChatSendOptions) {
     attachments: readonly Attachment[],
     intent: string | null,
     forkBeforeMessageId: string | null,
+    sessionRefCount = snapshotSessionRefs(options.sessionKey.value).length,
   ): boolean {
     return !isControlInput(text)
       && attachments.length === 0
+      && sessionRefCount === 0
       && !intent
       && !forkBeforeMessageId
   }
@@ -626,9 +647,10 @@ export function useChatSend(options: UseChatSendOptions) {
     attachments: readonly Attachment[],
     intent: string | null,
     forkBeforeMessageId: string | null,
+    sessionRefCount = snapshotSessionRefs(options.sessionKey.value).length,
   ): boolean {
     return supportsSameTurnSteer()
-      && isPlainSteerPayload(text, attachments, intent, forkBeforeMessageId)
+      && isPlainSteerPayload(text, attachments, intent, forkBeforeMessageId, sessionRefCount)
       && !options.isCompactInFlightForCurrentSession()
       && !responseHandoffBlocksCurrentSession()
   }
@@ -1151,6 +1173,7 @@ export function useChatSend(options: UseChatSendOptions) {
         queuedItem ? queuedItem.attachments : options.pendingAttachments.value,
         queuedItem ? queuedItem.intent : options.pendingSessionIntent.value,
         queuedItem ? null : options.pendingForkBeforeMessageId.value,
+        queuedItem ? (queuedItem.sessionRefs?.length || 0) : snapshotSessionRefs(requestSessionKey).length,
       )
     ) return 'not_sent'
     if (options.sendBlockedReason?.value || options.hasPendingAttachmentWork()) {
@@ -1294,7 +1317,39 @@ export function useChatSend(options: UseChatSendOptions) {
     composerText?: string
     textOverride?: string
     cancelIfComposerChanged?: boolean
-  } = {}) {
+  } = {}): Promise<void> {
+    const submissionSessionKey = options.sessionKey.value
+    const snapshot = captureComposerSnapshot()
+    const fingerprint = JSON.stringify([
+      snapshot.revision,
+      snapshot.inputText,
+      snapshot.attachmentRefs.map(attachment => attachment.local_id),
+      snapshot.intent,
+      invocation.textOverride ?? null,
+      invocation.composerText ?? null,
+      invocation.bypassSlashCommand === true,
+    ])
+    const submissionKey = `${submissionSessionKey}\0${fingerprint}`
+    const existingSubmission = composerSubmissionsInFlight.get(submissionKey)
+    if (existingSubmission) {
+      await existingSubmission
+      return
+    }
+    const submission = runComposerSend(invocation).finally(() => {
+      if (composerSubmissionsInFlight.get(submissionKey) === submission) {
+        composerSubmissionsInFlight.delete(submissionKey)
+      }
+    })
+    composerSubmissionsInFlight.set(submissionKey, submission)
+    return submission
+  }
+
+  async function runComposerSend(invocation: {
+    bypassSlashCommand?: boolean
+    composerText?: string
+    textOverride?: string
+    cancelIfComposerChanged?: boolean
+  } = {}): Promise<void> {
     const requestSessionKey = options.sessionKey.value
     const composerSnapshot = captureComposerSnapshot()
     const bypassSlashCommand = invocation.bypassSlashCommand === true
@@ -1302,6 +1357,15 @@ export function useChatSend(options: UseChatSendOptions) {
     let text = (invocation.textOverride ?? options.inputText.value).trim()
     let sendableAttachments = options.pendingAttachments.value.filter(isSendableAttachment)
     let hasPayload = text || sendableAttachments.length > 0
+    const sessionRefPayload = snapshotSessionRefs(requestSessionKey)
+    const allSessionRefCards = sessionRefCardsForSession(requestSessionKey)
+    if (sessionRefPayload.length > 0) hasPayload = true
+    else if (allSessionRefCards.length > 0) {
+      pushToast(i18n.global.t('chat.sessionRefs.blockUnavailable', {
+        label: allSessionRefCards[0]?.label || '',
+      }), { tone: 'danger', duration: 10_000 })
+      return
+    }
     let isLiteralSlash = false
     const handoffInFlight = responseHandoffBlocksCurrentSession()
 
@@ -1330,7 +1394,7 @@ export function useChatSend(options: UseChatSendOptions) {
       isLiteralSlash = true
       text = text.slice(1)
       sendableAttachments = options.pendingAttachments.value.filter(isSendableAttachment)
-      hasPayload = text || sendableAttachments.length > 0
+      hasPayload = text || sendableAttachments.length > 0 || sessionRefPayload.length > 0
     }
 
     if (hasPayload) {
@@ -1397,6 +1461,7 @@ export function useChatSend(options: UseChatSendOptions) {
         forkBeforeMessageId: composerSnapshot.forkBeforeMessageId,
         workspaceId: composerSnapshot.workspaceId,
         workspaceIds: composerSnapshot.workspaceIds,
+        sessionRefs: composerSnapshot.sessionRefs,
       })
     ) {
       await dispatchSend(text, {
@@ -1411,7 +1476,7 @@ export function useChatSend(options: UseChatSendOptions) {
 
     const compactInFlight = options.isCompactInFlightForCurrentSession()
     if (options.stream.isStreaming.value || compactInFlight || handoffInFlight) {
-      if (!bypassSlashCommand && !isLiteralSlash && isControlInput(text)) {
+      if (!bypassSlashCommand && !isLiteralSlash && isControlInput(text) && sessionRefPayload.length === 0) {
         const queued = options.enqueuePendingInput(text, pendingQueueOwner())
         if (!queued) pushToast(i18n.global.t('chat.toast.queueFull'), { tone: 'info' })
         return
@@ -1424,6 +1489,7 @@ export function useChatSend(options: UseChatSendOptions) {
           composerSnapshot.payloadAttachments,
           composerSnapshot.intent,
           composerSnapshot.forkBeforeMessageId,
+          composerSnapshot.sessionRefs.length,
         )
       ) {
         await dispatchSteerV2(text, { composerSnapshot })
@@ -1433,11 +1499,12 @@ export function useChatSend(options: UseChatSendOptions) {
       // preserved (enqueue returns false before clearing the composer).
       const composerChanged = !composerMatchesSnapshot(composerSnapshot)
       if (invocation.cancelIfComposerChanged && composerChanged) return
-      const queued = composerChanged || invocation.textOverride !== undefined
+      const queued = composerChanged || invocation.textOverride !== undefined || composerSnapshot.sessionRefs.length > 0
         ? options.enqueuePendingPayload?.({
             text,
             attachments: composerSnapshot.payloadAttachments,
             intent: composerSnapshot.intent,
+            sessionRefs: composerSnapshot.sessionRefs,
           }, pendingQueueOwner()) ?? false
         : options.enqueuePendingInput(text, pendingQueueOwner())
       if (!queued) {
@@ -1446,7 +1513,7 @@ export function useChatSend(options: UseChatSendOptions) {
       return
     }
 
-    if (!bypassSlashCommand && !isLiteralSlash && text.startsWith('/')) {
+    if (!bypassSlashCommand && !isLiteralSlash && text.startsWith('/') && sessionRefPayload.length === 0) {
       if (!composerMatchesSnapshot(composerSnapshot)) return
       const handled = await options.executeSlashCommand(text)
       if (handled) return
@@ -1533,6 +1600,7 @@ export function useChatSend(options: UseChatSendOptions) {
       && item.attachments.length === 0
       && item.text.trim().startsWith('/')
       && !item.text.trim().startsWith('//')
+      && !(item.sessionRefs?.length)
     ) {
       if (options.stream.isStreaming.value || options.isCompactInFlightForCurrentSession()) {
         return preserveRetryState('deferred')
@@ -1568,8 +1636,10 @@ export function useChatSend(options: UseChatSendOptions) {
         // A queued follow-up has no fork target. In particular, never inherit
         // the fork target of the unrelated draft currently in the composer.
         forkBeforeMessageId: null,
+        sessionRefs: item.sessionRefs || [],
       },
       preserveComposer: true,
+      sessionRefsFrozen: true,
       retryAttempt,
       rememberRetryableAttempt: attempt => {
         recoveredQueuedAttempts.set(item, attempt)
@@ -1632,6 +1702,10 @@ export function useChatSend(options: UseChatSendOptions) {
       ? [...(sendOpts.payload.workspaceIds || [])]
       : [...(options.pendingWorkspaceIds?.value || [])]
     const sendWorkspaceIds = resolveSendWorkspaceIds(workspaceId, extraWorkspaceIds)
+    // 与普通 contextRefs 不同：sessionRefs 是授权包摘要，必须按发送快照逐字段冻结。
+    const sessionRefs = sendOpts.payload?.sessionRefs
+      ? sendOpts.payload.sessionRefs.map(ref => ({ ...ref }))
+      : snapshotSessionRefs(requestSessionKey)
     const initialCollaborationMode = (
       sendOpts.payload
       && 'initialCollaborationMode' in sendOpts.payload
@@ -1661,6 +1735,7 @@ export function useChatSend(options: UseChatSendOptions) {
           forkBeforeMessageId,
           workspaceId,
           workspaceIds: extraWorkspaceIds,
+          sessionRefs,
         })
         && retryCandidate.queueMode === sendOpts.queueMode
       ),
@@ -1670,6 +1745,29 @@ export function useChatSend(options: UseChatSendOptions) {
         ? retryCandidate
         : isRecoveredRetry ? retryCandidate : null
     )
+    if (!retryAttempt && sessionRefs.length > 0) {
+      try {
+        await validateSessionRefsForSend({
+          sessionKey: requestSessionKey,
+          workspaceId,
+          refs: sessionRefs,
+          checkLocal: sendOpts.sessionRefsFrozen !== true,
+          t: (key, params) => i18n.global.t(key, params || {}),
+          render: params => options.rpc.call<import('@/api/sessionRefs').SessionRefRenderResult>(
+            'session_refs.render', params,
+          ),
+        })
+      } catch (error) {
+        pushToast(errorMessage(error), { tone: 'danger', duration: 10_000 })
+        return 'not_sent'
+      }
+      if (options.sessionKey.value !== requestSessionKey) return 'not_sent'
+      if (
+        !sendOpts.payload?.sessionRefs
+        && !retryAttempt
+        && !sameSessionRefs(sessionRefs, snapshotSessionRefs(requestSessionKey))
+      ) return 'not_sent'
+    }
     const sendAttachmentIds = new Set(
       (retryAttempt?.attachments || initialSendableAttachments)
         .map(attachment => attachment.local_id),
@@ -1709,7 +1807,8 @@ export function useChatSend(options: UseChatSendOptions) {
     const attachmentsToKeep = currentSourceAttachments.filter(
       attachment => !sendAttachmentIds.has(attachment.local_id) || !isSendableAttachment(attachment),
     )
-    if (!text && attachmentsToSend.length === 0) return 'not_sent'
+    // 只带外部会话卡也能发送；但空卡/跨会话/超过 8 张不得伪装成有效负载。
+    if (!text && attachmentsToSend.length === 0 && sessionRefs.length === 0) return 'not_sent'
 
     options.aborted.value = false
     if (!preserveComposer) options.closeSlashMenu()
@@ -1725,7 +1824,9 @@ export function useChatSend(options: UseChatSendOptions) {
       const params: ChatSendParams = {
         clientRequestId: createClientRequestId(),
         clientMessageId,
-        message: text || 'Describe these attachments',
+        message: text || (sessionRefs.length > 0
+          ? 'Analyze the referenced external session data.'
+          : 'Describe these attachments'),
         // The Vue client never uses the legacy cancel-style steer path. Make
         // ordinary sends explicit so a persisted session queue_mode="steer"
         // from an older client cannot silently turn them into interrupts.
@@ -1764,6 +1865,7 @@ export function useChatSend(options: UseChatSendOptions) {
       if (capabilityRefs.length > 0) params.capabilityRefs = capabilityRefs
       const contextRefs = snapshotMaterialRefs()
       if (contextRefs.length > 0) params.contextRefs = contextRefs
+      if (sessionRefs.length > 0) params.sessionRefs = sessionRefs
       attempt = {
         clientRequestId: params.clientRequestId!,
         clientMessageId,
@@ -1777,6 +1879,7 @@ export function useChatSend(options: UseChatSendOptions) {
         forkBeforeMessageId,
         workspaceId,
         workspaceIds: extraWorkspaceIds,
+        sessionRefs,
         params,
       }
       const now = new Date().toISOString()
@@ -1829,8 +1932,10 @@ export function useChatSend(options: UseChatSendOptions) {
 
     try {
       const res = await options.rpc.call<ChatSendResponse>('chat.send', attempt.params)
-      // 引用已被本轮消费：只有仍是同一会话时才清空，避免切会话后误清新一轮的引用。
-      if (options.sessionKey.value === requestSessionKey) clearContextRefs()
+      // 普通 @ 引用沿用当前会话成功后清空；外部包按 requestSessionKey + 已发送摘要精确消费，
+      // 切会话或发送期间新导入的卡片不会被误删。
+      if (options.sessionKey.value === requestSessionKey) clearOrdinaryContextRefs()
+      consumeSessionRefs(requestSessionKey, attempt.sessionRefs)
       if (recoveredAttempt?.clientRequestId === attempt.clientRequestId) {
         recoveredAttempt = null
       }

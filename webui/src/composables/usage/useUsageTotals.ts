@@ -1,6 +1,6 @@
 import { computed, toValue, type ComputedRef, type MaybeRefOrGetter, type Ref } from 'vue'
 import i18n from '@/i18n'
-import { nativeBillingDisplay } from '@/composables/usage/nativeBilling'
+import { hasUnknownUsageCost, nativeBillingDisplay } from '@/composables/usage/nativeBilling'
 import type { SessionRow, UsageTotals } from '@/types/usage'
 
 const t = i18n.global.t
@@ -161,6 +161,12 @@ export function useUsageTotals(options: {
     const visibleRows = options.visibleSessions.value
     const sourceHint = options.sourceCompositionHint(visibleRows)
     const hints: string[] = []
+    const totals = usageTotals.value as unknown as Record<string, unknown>
+    if (hasUnknownUsageCost(totals, usageTotals.value.cost)) {
+      return [t('usageLogs.coverage.unpriced', {
+        count: usageTotals.value.missingCostEntries,
+      }), sourceHint].filter(Boolean).join(' · ')
+    }
     const totalCostUsd = usageTotals.value.cost
     const native = nativeDisplay.value
     if (native.useCanonicalUsd) {
@@ -204,6 +210,10 @@ export function useUsageTotals(options: {
     const t = usageTotals.value
     const avg = t.sessions > 0 ? t.cost / t.sessions : null
     if (avg == null) return '-'
+    if (hasUnknownUsageCost(
+      t as unknown as Record<string, unknown>,
+      t.cost,
+    )) return '—'
     const native = nativeDisplay.value
     if (options.currency.value === 'CNY' && native.exactCny != null) {
       return `¥${(native.exactCny / t.sessions).toFixed(4)}`

@@ -76,7 +76,7 @@ def upsert(
     mt_org_id: str | None = None,
     license_user_id: str | None = None,
 ) -> sqlite3.Row:
-    """按邮箱插入或补全身份行；已有绑定不会被空值覆盖。"""
+    """按邮箱插入或补全身份行；已有非空绑定不会被任何后到值覆盖。"""
     normalized = normalize_email(email)
     if not normalized:
         raise ValueError("buyer_identity.upsert 需要非空邮箱")
@@ -87,9 +87,9 @@ def upsert(
         (id,email,mt_user_id,mt_org_id,license_user_id,created_at_ms,updated_at_ms)
         VALUES(?,?,?,?,?,?,?)
         ON CONFLICT(email) DO UPDATE SET
-            mt_user_id=COALESCE(excluded.mt_user_id, buyer_identity.mt_user_id),
-            mt_org_id=COALESCE(excluded.mt_org_id, buyer_identity.mt_org_id),
-            license_user_id=COALESCE(excluded.license_user_id, buyer_identity.license_user_id),
+            mt_user_id=COALESCE(buyer_identity.mt_user_id, excluded.mt_user_id),
+            mt_org_id=COALESCE(buyer_identity.mt_org_id, excluded.mt_org_id),
+            license_user_id=COALESCE(buyer_identity.license_user_id, excluded.license_user_id),
             updated_at_ms=excluded.updated_at_ms""",
         (new_id(), normalized, mt_user_id, mt_org_id, license_user_id, at, at),
     )

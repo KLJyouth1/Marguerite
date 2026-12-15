@@ -290,7 +290,8 @@ impl IsolatedSpec {
         let task = task.into();
         // 不再一律 120s：同一个 120s 对「统计文件数」够用，对「实现一个模块并验证」
         // 必然截断。按任务信号解析（Standard 档通常 30 分钟），仍受硬护栏约束。
-        let timeout = crate::agent::budget_policy::resolve(&task, ONE_MEMBER, NO_MEMBERS).run_timeout;
+        let timeout =
+            crate::agent::budget_policy::resolve(&task, ONE_MEMBER, NO_MEMBERS).run_timeout;
         Self {
             task,
             context: String::new(),
@@ -400,10 +401,14 @@ impl IsolatedSubagents {
         budget_per_agent: u64,
     ) -> Self {
         let limit = manager.max_concurrent();
+        let transcript = SidechainTranscript::new(data_dir);
+        // #33：把转录根目录交给子代理管理器 —— 活性证据 E2（`<id>.jsonl` 的字节数与
+        // mtime 是否推进）由此可查。不注入的话 E2 只能是「无观测」，而不是猜路径。
+        manager.set_transcript_root(transcript.root());
         Self {
             manager,
             gate: ConcurrencyGate::new(limit),
-            transcript: SidechainTranscript::new(data_dir),
+            transcript,
             budget_per_agent,
             budgets: Mutex::new(HashMap::new()),
             events: None,
@@ -427,11 +432,7 @@ impl IsolatedSubagents {
     }
 
     /// 就地为当前运行时开启 worktree 隔离（失败时不改变既有配置）。
-    pub fn enable_worktree(
-        &mut self,
-        repo: impl Into<PathBuf>,
-        session_id: &str,
-    ) -> Result<()> {
+    pub fn enable_worktree(&mut self, repo: impl Into<PathBuf>, session_id: &str) -> Result<()> {
         let mgr = WorktreeManager::new(repo.into(), session_id)
             .context("worktree 隔离初始化失败（仓库须为 git 工作区）")?;
         self.worktrees = Some(mgr);
@@ -677,10 +678,9 @@ impl IsolatedSubagents {
                 .clone();
             let handle_for_merge = handle.clone();
             let main_root = mgr.base_repo().to_path_buf();
-            let merged = tokio::task::spawn_blocking(move || {
-                mgr.merge_back(&handle_for_merge, &main_root)
-            })
-            .await;
+            let merged =
+                tokio::task::spawn_blocking(move || mgr.merge_back(&handle_for_merge, &main_root))
+                    .await;
             match merged {
                 Ok(Ok(report)) => {
                     worktree_run = Some(WorktreeRun {
@@ -691,8 +691,10 @@ impl IsolatedSubagents {
                 }
                 Ok(Err(err)) => {
                     handle.disarm();
-                    worktree_skipped_reason =
-                        Some(format!("merge_error: {err}; worktree_kept={}", handle.path.display()));
+                    worktree_skipped_reason = Some(format!(
+                        "merge_error: {err}; worktree_kept={}",
+                        handle.path.display()
+                    ));
                 }
                 Err(join) => {
                     handle.disarm();
@@ -767,7 +769,6 @@ impl std::fmt::Debug for IsolatedSubagents {
             .finish()
     }
 }
-
 
 // MAGIC-NUMBERS: 以下常量替代原先散落在调用点的裸数字。
 /// `resolve` 的单成员入参与默认轮询间隔。
@@ -1120,8 +1121,10 @@ mod tests {
             100_000,
         );
         let disabled_outcome = disabled
-            .run(IsolatedSpec::new("枚举仓库目录", "你是代码分析专家")
-                .with_timeout(Duration::from_millis(200)))
+            .run(
+                IsolatedSpec::new("枚举仓库目录", "你是代码分析专家")
+                    .with_timeout(Duration::from_millis(200)),
+            )
             .await
             .expect("隔离运行不应报错");
         assert!(!disabled.use_worktree());
@@ -1151,19 +1154,15 @@ mod tests {
             .with_write_hazard(true)
             .with_timeout(Duration::from_millis(200));
         let write_outcome = runtime.run(write_spec).await.expect("隔离运行不应报错");
-        let worktree = write_outcome
-            .worktree
-            .as_ref()
-            .expect("写类成员必须建树");
+        let worktree = write_outcome.worktree.as_ref().expect("写类成员必须建树");
         // safe_resolve 返回的路径不带 `\\?\` 前缀（WorktreeManager::new 统一剥前缀给 git），
         // 且 merge 成功后 handle Drop 会清树 —— 此时 worktree.path 已不存在，
         // canonicalize 会失败回退原样；而 repo 侧 canonicalize 成功则带前缀。
         // 两侧都归一掉 `\\?\` 前缀后再做组件级前缀比较，避免存在性差异导致假红。
         let strip_verbatim =
             |p: &Path| PathBuf::from(p.to_string_lossy().trim_start_matches(r"\\?\"));
-        let repo_canon = strip_verbatim(
-            &std::fs::canonicalize(&repo).unwrap_or_else(|_| repo.clone()),
-        );
+        let repo_canon =
+            strip_verbatim(&std::fs::canonicalize(&repo).unwrap_or_else(|_| repo.clone()));
         let path_canon = strip_verbatim(
             &std::fs::canonicalize(&worktree.path).unwrap_or_else(|_| worktree.path.clone()),
         );
@@ -1189,14 +1188,15 @@ mod tests {
             return;
         };
         let data = temp_data_dir("slot-write-data");
-        let runtime = IsolatedSubagents::new(
-            manager(2, Duration::from_millis(200)),
-            &data,
-            100_000,
-        )
-        .with_worktree(repo.clone(), "sess")
-        .expect("临时仓库应可作为 worktree 基");
-        let slots = runtime.worktree_slots.as_ref().expect("应已创建名额").clone();
+        let runtime =
+            IsolatedSubagents::new(manager(2, Duration::from_millis(200)), &data, 100_000)
+                .with_worktree(repo.clone(), "sess")
+                .expect("临时仓库应可作为 worktree 基");
+        let slots = runtime
+            .worktree_slots
+            .as_ref()
+            .expect("应已创建名额")
+            .clone();
         let mut held = Vec::new();
         for _ in 0..runtime.worktree_limit() {
             held.push(slots.clone().try_acquire_owned().expect("应能占满全部名额"));
@@ -1212,7 +1212,10 @@ mod tests {
             .expect_err("名额满时写类成员必须明确失败")
             .to_string();
         assert!(err.contains("隔离名额已满"), "错误必须说清原因：{err}");
-        assert!(err.contains("worktree_limit_reached"), "保留结构化原因：{err}");
+        assert!(
+            err.contains("worktree_limit_reached"),
+            "保留结构化原因：{err}"
+        );
 
         drop(held);
         let _ = std::fs::remove_dir_all(&repo);
@@ -1225,14 +1228,15 @@ mod tests {
             return;
         };
         let data = temp_data_dir("slot-read-data");
-        let runtime = IsolatedSubagents::new(
-            manager(2, Duration::from_millis(200)),
-            &data,
-            100_000,
-        )
-        .with_worktree(repo.clone(), "sess")
-        .expect("临时仓库应可作为 worktree 基");
-        let slots = runtime.worktree_slots.as_ref().expect("应已创建名额").clone();
+        let runtime =
+            IsolatedSubagents::new(manager(2, Duration::from_millis(200)), &data, 100_000)
+                .with_worktree(repo.clone(), "sess")
+                .expect("临时仓库应可作为 worktree 基");
+        let slots = runtime
+            .worktree_slots
+            .as_ref()
+            .expect("应已创建名额")
+            .clone();
         let mut held = Vec::new();
         for _ in 0..runtime.worktree_limit() {
             held.push(slots.clone().try_acquire_owned().expect("应能占满全部名额"));
@@ -1249,7 +1253,10 @@ mod tests {
         let reason = outcome
             .worktree_skipped_reason
             .expect("只读成员也必须留下未隔离记录");
-        assert!(reason.contains("未隔离、只读"), "记录必须标注只读：{reason}");
+        assert!(
+            reason.contains("未隔离、只读"),
+            "记录必须标注只读：{reason}"
+        );
 
         drop(held);
         let _ = std::fs::remove_dir_all(&repo);
@@ -1262,13 +1269,10 @@ mod tests {
             return;
         };
         let data = temp_data_dir("slot-ok-data");
-        let runtime = IsolatedSubagents::new(
-            manager(2, Duration::from_millis(200)),
-            &data,
-            100_000,
-        )
-        .with_worktree(repo.clone(), "sess")
-        .expect("临时仓库应可作为 worktree 基");
+        let runtime =
+            IsolatedSubagents::new(manager(2, Duration::from_millis(200)), &data, 100_000)
+                .with_worktree(repo.clone(), "sess")
+                .expect("临时仓库应可作为 worktree 基");
 
         let outcome = runtime
             .run(

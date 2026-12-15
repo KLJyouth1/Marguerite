@@ -1,0 +1,143 @@
+{
+  "brand": "Marguerite",
+  "version": "1.0",
+  "updated": "2026-12-14",
+  "decision": {
+    "id": "Task 1.4 · 动效体系与 reduced-motion",
+    "summary": "动效四要素（时长 / 缓动 / 位移幅度 / 层级）登记成一份可被守卫读取的单一真源：时长与缓动沿用既有 --dur-* / --ease-*（本轮不改任何一档取值），层级沿用 webui/src/styles/layers.css（只登记名字，不复制取值），**位移幅度与缩放幅度是本轮新增**的 --motion-shift-* / --motion-scale-*，并补一层 --motion-* 角色别名把「入口转场 / 状态切换 / 微交互」收敛成三种写法。",
+    "why": "REQ-DESK-02 要求动效可被令牌穷举。此前时长与缓动已被 check-webui-motion.mjs 判到 0 裸值，但位移与缩放是自由数字（@keyframes 里直接写 translateY(6px)），于是「统一动效」只统一了一半：改一处幅度要翻几十个关键帧。",
+    "valuePreserving": "新增令牌的取值刻意等于既有实现（attn-arrive 6px、attn-refuse 1px、货架按压 scale 0.975），因此本轮把裸值换成令牌是逐值等价重构，不改任何像素。"
+  },
+  "authority": {
+    "tokenLayer": "webui/src/assets/foundation.css",
+    "layering": "webui/src/styles/layers.css",
+    "note": "取值唯一真源是 tokenLayer（L0 兜底）。主题可以在自己的 tokens.css / skin.css 覆写**已登记**的令牌名（--dur-fast/base/enter 与 --ease-standard 是既有主题差异轴，见 webui/src/themes/differentiation.json），覆写不改变令牌名与语义档位；守卫只对 tokenLayer 做逐字取值对账，对其它文件只要求「不得定义未登记的动效令牌名」。",
+    "guard": "webui/scripts/check-webui-motion.mjs（注册表对账 + 裸时长/裸缓动硬判 0）+ scripts/check-design-authority.py 的两条裸值棘轮（裸位移、裸 delay）。"
+  },
+  "boundary": {
+    "covered": "webui/src 的 .css 与 .vue <style> 块（桌面端控制台）。",
+    "notCovered": [
+      "website/ 与 platform/web 的动效（静态官网，本轮不在范围内，另有 styles.css 自己的 --vb-* 镜像块）",
+      "mobile/android 的动效（由 Task 2.2 与 check-mobile-tokens.py 管）",
+      "JS 侧的时间常量（setTimeout / rAF 周期）：它们不是 CSS 动效令牌，由 scripts/check-hardcoded-values.py 的 magic 判据管",
+      "transition-delay / animation-delay 的存量裸值：只做棘轮（新增为 0），本轮不清零 —— 见 scripts/design-authority-baseline.json 的 webui_raw_motion_delay_declarations"
+    ]
+  },
+  "themeOverrides": {
+    "allowed": "主题只可覆写已登记的令牌名，且只覆写 --dur-fast / --dur-base / --dur-enter / --ease-standard 这四档（既有主题差异轴）。",
+    "forbidden": "主题或组件不得定义未登记的 --dur-* / --ease-* / --motion-* 令牌 —— 那就是第二套动效词汇表。"
+  },
+  "groups": {
+    "duration": {
+      "source": "webui/src/assets/foundation.css §Motion（2026-11-03 动效审计原值，本轮未改）",
+      "purpose": "时长：何时动完。退场比入场快一档（exits one tier faster）这条纪律只在 tokenLayer 一处可改。",
+      "entries": [
+        { "token": "--dur-fast", "css": "120ms", "purpose": "hover / 颜色 / 焦点 / 按压反馈" },
+        { "token": "--dur-base", "css": "200ms", "purpose": "默认 UI 转场、揭示、小位移" },
+        { "token": "--dur-enter", "css": "280ms", "purpose": "入场、抽屉、模态" },
+        { "token": "--dur-slow", "css": "1200ms", "purpose": "唯一被批准的慢速呼吸斜坡（毛玻璃 / 极光交叉淡入）" },
+        { "token": "--dur-pulse", "css": "1800ms", "purpose": "唯一的环境「活着/在工作中」循环周期" },
+        { "token": "--dur-ambient-500", "css": "500ms" },
+        { "token": "--dur-ambient-600", "css": "600ms" },
+        { "token": "--dur-ambient-700", "css": "700ms" },
+        { "token": "--dur-ambient-800", "css": "800ms" },
+        { "token": "--dur-ambient-900", "css": "900ms" },
+        { "token": "--dur-ambient-1000", "css": "1000ms" },
+        { "token": "--dur-ambient-1100", "css": "1100ms" },
+        { "token": "--dur-ambient-1300", "css": "1300ms" },
+        { "token": "--dur-ambient-1400", "css": "1400ms" },
+        { "token": "--dur-ambient-1500", "css": "1500ms" },
+        { "token": "--dur-ambient-1550", "css": "1550ms" },
+        { "token": "--dur-ambient-1600", "css": "1600ms" },
+        { "token": "--dur-ambient-2000", "css": "2000ms" },
+        { "token": "--dur-ambient-2200", "css": "2200ms" },
+        { "token": "--dur-ambient-2300", "css": "2300ms" },
+        { "token": "--dur-ambient-2400", "css": "2400ms" },
+        { "token": "--dur-ambient-2600", "css": "2600ms" },
+        { "token": "--dur-ambient-2800", "css": "2800ms" },
+        { "token": "--dur-ambient-3200", "css": "3200ms" },
+        { "token": "--dur-ambient-3800", "css": "3800ms" },
+        { "token": "--dur-ambient-4800", "css": "4800ms" },
+        { "token": "--dur-ambient-5200", "css": "5200ms" },
+        { "token": "--dur-ambient-6000", "css": "6000ms" },
+        { "token": "--dur-ambient-9000", "css": "9000ms" },
+        { "token": "--dur-ambient-12000", "css": "12000ms" },
+        { "token": "--dur-ambient-24000", "css": "24000ms" },
+        { "token": "--dur-ambient-26000", "css": "26000ms" },
+        { "token": "--dur-ambient-32000", "css": "32000ms" },
+        { "token": "--dur-ambient-34000", "css": "34000ms" },
+        { "token": "--dur-ambient-46000", "css": "46000ms" },
+        { "token": "--dur-ambient-60000", "css": "60000ms" },
+        { "token": "--dur-ambient-96000", "css": "96000ms" },
+        { "token": "--dur-ambient-108000", "css": "108000ms" },
+        { "token": "--dur-ambient-118000", "css": "118000ms" },
+        { "token": "--dur-ambient-132000", "css": "132000ms" },
+        { "token": "--dur-ambient-142000", "css": "142000ms" }
+      ]
+    },
+    "easing": {
+      "source": "webui/src/assets/foundation.css §Motion（既有）",
+      "purpose": "缓动：怎么动。standard 进出场通用、out 入场减速、in 退场加速、spring 是唯一被批准的过冲。",
+      "entries": [
+        { "token": "--ease-standard", "css": "cubic-bezier(.2, 0, 0, 1)", "purpose": "进出场通用" },
+        { "token": "--ease-out", "css": "cubic-bezier(.2, .7, .2, 1)", "purpose": "入场 / 揭示（减速）" },
+        { "token": "--ease-in", "css": "cubic-bezier(.4, 0, 1, 1)", "purpose": "退场（加速）" },
+        { "token": "--ease-spring", "css": "cubic-bezier(.34, 1.56, .64, 1)", "purpose": "唯一被批准的过冲" },
+        { "token": "--ease-press", "css": "var(--ease-out)", "purpose": "别名：按压" },
+        { "token": "--transition", "css": "var(--dur-fast) var(--ease-standard)", "purpose": "别名：兼容旧规则" }
+      ]
+    },
+    "shift": {
+      "source": "Task 1.4 新增（取值对齐既有实现，逐值等价）",
+      "purpose": "位移幅度：动多远。关键帧与状态规则里的 translate* 只允许引用这些令牌。",
+      "entries": [
+        { "token": "--motion-shift-xs", "css": "1px", "purpose": "抖动 / 拒斥反馈" },
+        { "token": "--motion-shift-sm", "css": "4px", "purpose": "提示条、徽标入场" },
+        { "token": "--motion-shift-md", "css": "6px", "purpose": "列表项 / 货架条目入场" },
+        { "token": "--motion-shift-lg", "css": "12px", "purpose": "抽屉、面板滑入" },
+        { "token": "--motion-shift-xl", "css": "24px", "purpose": "全屏级转场" }
+      ]
+    },
+    "scale": {
+      "source": "Task 1.4 新增（取值对齐既有实现，逐值等价）",
+      "purpose": "缩放幅度：动多大。只批准一档缩小（按压）与一档放大（弹出），其余缩放属于发明。",
+      "entries": [
+        { "token": "--motion-scale-press", "css": "0.975", "purpose": "按压反馈（唯一被批准的缩小）" },
+        { "token": "--motion-scale-pop", "css": "1.04", "purpose": "弹出（唯一被批准的放大）" }
+      ]
+    },
+    "role": {
+      "source": "Task 1.4 新增（语义别名，取值由 duration / easing 档位唯一拥有）",
+      "purpose": "动效写法统一：入口转场 / 状态切换 / 微交互只有这三种写法，不再各写一遍时长+缓动。",
+      "entries": [
+        { "token": "--motion-enter", "css": "var(--dur-enter) var(--ease-out)", "purpose": "入口转场" },
+        { "token": "--motion-exit", "css": "var(--dur-base) var(--ease-in)", "purpose": "退场（比入场快一档）" },
+        { "token": "--motion-state", "css": "var(--dur-base) var(--ease-standard)", "purpose": "状态切换" },
+        { "token": "--motion-micro", "css": "var(--dur-fast) var(--ease-press)", "purpose": "微交互（hover / press / focus）" }
+      ]
+    },
+    "layer": {
+      "source": "webui/src/styles/layers.css（应用级层级唯一真源）",
+      "purpose": "层级：动效叠在第几层。本组只登记令牌名 —— 取值由 layers.css 唯一拥有，这里不复制，避免两套 z-index。",
+      "definedIn": "webui/src/styles/layers.css",
+      "entries": [
+        { "token": "--layer-content", "purpose": "内容" },
+        { "token": "--layer-aux", "purpose": "辅助轨（提示条 / 状态条 / 气氛层）" },
+        { "token": "--layer-workbench", "purpose": "工作台侧板" },
+        { "token": "--layer-pet", "purpose": "页内桌宠" },
+        { "token": "--layer-pet-menu", "purpose": "桌宠自身菜单" },
+        { "token": "--layer-drawer-scrim", "purpose": "抽屉遮罩" },
+        { "token": "--layer-drawer", "purpose": "抽屉面板" },
+        { "token": "--layer-drawer-menu", "purpose": "抽屉内浮出菜单" },
+        { "token": "--layer-modal-scrim", "purpose": "弹窗遮罩" },
+        { "token": "--layer-modal", "purpose": "对话框" },
+        { "token": "--layer-modal-top", "purpose": "置顶确认 / 诊断" },
+        { "token": "--layer-confirm", "purpose": "破坏性确认" },
+        { "token": "--layer-toast", "purpose": "通知" },
+        { "token": "--layer-context-menu", "purpose": "右键菜单" },
+        { "token": "--layer-tip", "purpose": "悬停提示" },
+        { "token": "--layer-boot", "purpose": "全屏 Boot" }
+      ]
+    }
+  }
+}

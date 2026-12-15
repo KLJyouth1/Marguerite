@@ -191,7 +191,7 @@ watch(() => props.open, open => {
   display: flex;
   inset: 0;
   justify-content: center;
-  padding: 24px;
+  padding: var(--sp-5);
   position: fixed;
   z-index: var(--layer-modal); /* Layer: modal-dialog */
 }
@@ -209,9 +209,9 @@ watch(() => props.open, open => {
 .bcd-head {
   align-items: flex-start;
   display: flex;
-  gap: 16px;
+  gap: var(--sp-4);
   justify-content: space-between;
-  margin-bottom: 14px;
+  margin-bottom: var(--sp-4);
 }
 
 .bcd-eyebrow {
@@ -223,17 +223,17 @@ watch(() => props.open, open => {
 
 .bcd-head h2 {
   font-size: var(--fs-lg);
-  margin: 4px 0 0;
+  margin: var(--sp-1) 0 0;
 }
 
 .bcd-head p {
   color: var(--text-muted);
   font-size: var(--fs-xs);
-  margin: 5px 0 0;
+  margin: var(--sp-1) 0 0;
 }
 
 .bcd-close {
-  padding: 6px;
+  padding: var(--sp-2);
 }
 
 .bcd-status {
@@ -244,8 +244,8 @@ watch(() => props.open, open => {
   display: flex;
   font-size: var(--fs-xs);
   gap: 7px;
-  margin-bottom: 14px;
-  padding: 8px 10px;
+  margin-bottom: var(--sp-4);
+  padding: var(--sp-2) var(--sp-3);
 }
 
 .bcd-status.is-ok {
@@ -256,13 +256,13 @@ watch(() => props.open, open => {
 .bcd-form {
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  gap: var(--sp-3);
 }
 
 .bcd-field {
   display: flex;
   flex-direction: column;
-  gap: 4px;
+  gap: var(--sp-1);
 }
 
 .bcd-field__label {
@@ -274,13 +274,13 @@ watch(() => props.open, open => {
 
 .bcd-input {
   background: var(--bg-elevated);
-  border: 1px solid var(--border);
+  border: 1px solid var(--border-strong);
   border-radius: var(--radius-md);
   color: var(--text);
   font: inherit;
   font-size: var(--fs-xs);
   outline: none;
-  padding: 8px 10px;
+  padding: var(--sp-2) var(--sp-3);
   transition: border-color var(--transition), box-shadow var(--transition);
 }
 
@@ -292,9 +292,9 @@ watch(() => props.open, open => {
 .bcd-actions {
   align-items: center;
   display: flex;
-  gap: 8px;
+  gap: var(--sp-2);
   justify-content: flex-end;
-  margin-top: 4px;
+  margin-top: var(--sp-1);
 }
 
 @media (max-width: 767.98px) {

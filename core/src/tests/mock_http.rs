@@ -164,9 +164,10 @@ impl CountingHttpServer {
                         let mut state = connection_state.lock().unwrap_or_else(|e| e.into_inner());
                         state.hits += 1;
                         state.request_lines.push(request_line.clone());
-                        state.response.as_ref().map(|r| {
-                            (r.status, r.body.clone(), r.content_type.clone())
-                        })
+                        state
+                            .response
+                            .as_ref()
+                            .map(|r| (r.status, r.body.clone(), r.content_type.clone()))
                     };
                     let Some((status, body, content_type)) = response else {
                         return;
@@ -243,9 +244,8 @@ impl EgressPolicyGuard {
             uuid::Uuid::new_v4().simple()
         ));
         std::fs::create_dir_all(&dir).expect("创建隔离策略目录");
-        let previous_data_dir = crate::sandbox::policy_store::egress_guard::set_data_dir_for_test(
-            Some(dir.clone()),
-        );
+        let previous_data_dir =
+            crate::sandbox::policy_store::egress_guard::set_data_dir_for_test(Some(dir.clone()));
         let guard = Self {
             dir,
             previous_data_dir,

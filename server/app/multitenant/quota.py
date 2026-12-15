@@ -5,6 +5,7 @@ from datetime import datetime, timedelta, timezone
 from app.errors import ApiError
 
 from .resources import require_membership
+from .usage_events import find_request_replay, insert_event, normalize_event, same_event_facts
 from .util import new_id, now_ms
 
 
@@ -119,13 +120,14 @@ class QuotaService:
     @staticmethod
     def _record_metering(connection, *, org_id: str, unit: str, period_start_ms: int,
                          state: str, traffic_class: str, source_id: str, usage_amount: int | None,
-                         saved_amount: int | None, host_rounds: int | None, at_ms: int) -> None:
+                         saved_amount: int | None, host_rounds: int | None, at_ms: int) -> str:
+        metering_id = new_id()
         cursor = connection.execute(
             """INSERT INTO mt_metering_ledger
             (id,org_id,unit,period_start_ms,state,traffic_class,source_id,
              usage_amount,saved_amount,host_known_model_tool_rounds,created_at_ms)
             VALUES(?,?,?,?,?,?,?,?,?,?,?) ON CONFLICT DO NOTHING""",
-            (new_id(), org_id, unit, period_start_ms, state, traffic_class, source_id,
+            (metering_id, org_id, unit, period_start_ms, state, traffic_class, source_id,
              usage_amount, saved_amount, host_rounds, at_ms),
         )
         if cursor.rowcount == 0:
@@ -137,11 +139,14 @@ class QuotaService:
             expected = (state, usage_amount, saved_amount, host_rounds)
             if actual != expected:
                 raise ApiError(409, "IDEMPOTENCY_CONFLICT", "同一计量来源对应了不同事实")
+            metering_id = str(row["id"])
+        return metering_id
 
     def consume(self, user_id: str, org_id: str, unit: str, amount: int | None, usage_id: str, *,
                 now_ms: int | None = None, metering_state: str = "METERED",
                 saved_amount: int | None = None, host_known_model_tool_rounds: int | None = None,
-                traffic_class: str = "production", checkpoint_id: str | None = None) -> dict:
+                traffic_class: str = "production", checkpoint_id: str | None = None,
+                event: dict | None = None) -> dict:
         if unit not in {"token", "edg_cache"} or not usage_id:
             raise ApiError(422, "QUOTA_USAGE_INVALID", "计费单元与 usage_id 必须有效")
         if metering_state not in {"METERED", "NOT_EVALUATED", "NATIVE_NO_DECISION", "UNMETERED"}:
@@ -158,6 +163,7 @@ class QuotaService:
         source_id = checkpoint_id or usage_id
         with self.db.transaction() as connection:
             require_membership(connection, user_id, org_id)
+            normalized_event = normalize_event(event, at_ms=at)
             if metering_state != "METERED":
                 if amount is not None:
                     raise ApiError(422, "UNMETERED_AMOUNT_FORBIDDEN", "非计量状态不得把未知用量写成数字")
@@ -173,19 +179,85 @@ class QuotaService:
                 if previous is not None:
                     if previous["state"] != metering_state:
                         raise ApiError(409, "IDEMPOTENCY_CONFLICT", "同一计量来源对应了不同状态")
+                    insert_event(
+                        connection, org_id=org_id, user_id=user_id, unit=unit,
+                        traffic_class=traffic_class, state=metering_state, usage_id=usage_id,
+                        source_id=source_id, period_start_ms=previous["period_start_ms"],
+                        usage_amount=None, at_ms=at, normalized=normalized_event,
+                        metering_id=previous["id"],
+                    )
                     return {**dict(previous), "effect": metering_state, "billed": False, "duplicate": True}
-                self._record_metering(
+                if normalized_event["request_id"]:
+                    replay = find_request_replay(
+                        connection, org_id=org_id, unit=unit,
+                        request_id=normalized_event["request_id"],
+                    )
+                    if replay is not None:
+                        if (
+                            str(replay["usage_id"]) != usage_id or replay["state"] != metering_state
+                            or replay["user_id"] != user_id or replay["traffic_class"] != traffic_class
+                            or not same_event_facts(replay, normalized_event, None)
+                        ):
+                            raise ApiError(409, "IDEMPOTENCY_CONFLICT", "同一 request_id 对应了不同非计量事实或业务上下文")
+                        return {
+                            "effect": metering_state, "billed": False, "duplicate": True,
+                            "period_start_ms": replay["period_start_ms"],
+                            "usage_amount": None, "saved_amount": None,
+                        }
+                metering_id = self._record_metering(
                     connection, org_id=org_id, unit=unit, period_start_ms=start, state=metering_state,
                     traffic_class=traffic_class, source_id=source_id, usage_amount=None,
                     saved_amount=None, host_rounds=None, at_ms=at,
+                )
+                insert_event(
+                    connection, org_id=org_id, user_id=user_id, unit=unit,
+                    traffic_class=traffic_class, state=metering_state, usage_id=usage_id,
+                    source_id=source_id, period_start_ms=start, usage_amount=None, at_ms=at,
+                    normalized=normalized_event, metering_id=metering_id,
                 )
                 return {"effect": metering_state, "billed": False, "duplicate": False,
                         "period_start_ms": start, "usage_amount": None, "saved_amount": None}
             if amount is None or amount <= 0:
                 raise ApiError(422, "QUOTA_USAGE_INVALID", "正常计量的用量必须为正整数")
+            # usage_id 的唯一键包含账期；request_id 是上游重放键，必须在
+            # 可能进入新账期扣减前先跨账期查重，否则同一上游请求会重复扣
+            # 配额、重复统计。旧调用没有 request_id 时仍走原有 usage_id 语义。
+            if normalized_event["request_id"]:
+                replay = find_request_replay(
+                    connection, org_id=org_id, unit=unit,
+                    request_id=normalized_event["request_id"],
+                )
+                if replay is not None:
+                    if str(replay["usage_id"]) != usage_id:
+                        raise ApiError(
+                            409, "REQUEST_ID_REPLAY_CONFLICT",
+                            "同一 request_id 已对应不同 usage_id，拒绝重复计费与统计",
+                        )
+                    measurement = connection.execute(
+                        """SELECT state,usage_amount,saved_amount,host_known_model_tool_rounds
+                           FROM mt_metering_ledger WHERE id=?""",
+                        (replay["metering_id"],),
+                    ).fetchone()
+                    expected = ("METERED", amount, saved_amount, host_known_model_tool_rounds)
+                    if (
+                        replay["user_id"] != user_id or replay["traffic_class"] != traffic_class
+                        or measurement is None
+                        or (measurement["state"], measurement["usage_amount"],
+                            measurement["saved_amount"], measurement["host_known_model_tool_rounds"]) != expected
+                        or not same_event_facts(replay, normalized_event, amount)
+                    ):
+                        raise ApiError(409, "IDEMPOTENCY_CONFLICT", "同一 request_id 对应了不同用户、计量事实、用量、业务上下文或金额")
+                    return {
+                        "org_id": org_id, "unit": unit,
+                        "period_start_ms": replay["period_start_ms"],
+                        "period_end_ms": None, "granted": None, "consumed": None,
+                        "soft_limit": None, "hard_limit": None, "overage_policy": None,
+                        "available": None, "effect": "allow", "billed": True,
+                        "duplicate": True, "usage_event_id": replay["id"],
+                    }
             balance = self.ensure_period(connection, org_id, unit, at)
             previous = connection.execute(
-                """SELECT consumed_delta FROM mt_quota_ledger
+                """SELECT consumed_delta,period_start_ms FROM mt_quota_ledger
                 WHERE org_id=? AND unit=? AND period_start_ms=? AND source_type='usage' AND source_id=?""",
                 (org_id, unit, balance["period_start_ms"], usage_id),
             ).fetchone()
@@ -193,7 +265,8 @@ class QuotaService:
                 if previous["consumed_delta"] != amount:
                     raise ApiError(409, "IDEMPOTENCY_CONFLICT", "同一 usage_id 对应了不同用量")
                 measurement = connection.execute(
-                    """SELECT state,usage_amount,saved_amount,host_known_model_tool_rounds FROM mt_metering_ledger
+                    """SELECT id,period_start_ms,state,usage_amount,saved_amount,host_known_model_tool_rounds
+                    FROM mt_metering_ledger
                     WHERE org_id=? AND unit=? AND traffic_class=? AND source_id=?""",
                     (org_id, unit, traffic_class, source_id),
                 ).fetchone()
@@ -203,6 +276,13 @@ class QuotaService:
                     measurement["host_known_model_tool_rounds"],
                 ) != expected:
                     raise ApiError(409, "IDEMPOTENCY_CONFLICT", "同一 usage_id 对应了不同计量事实")
+                insert_event(
+                    connection, org_id=org_id, user_id=user_id, unit=unit,
+                    traffic_class=traffic_class, state=metering_state, usage_id=usage_id,
+                    source_id=source_id, period_start_ms=measurement["period_start_ms"],
+                    usage_amount=amount, at_ms=at, normalized=normalized_event,
+                    metering_id=measurement["id"],
+                )
                 return {**balance, "effect": "allow", "billed": True, "duplicate": True}
             enough = balance["available"] >= amount and balance["consumed"] + amount <= balance["hard_limit"]
             if not enough:
@@ -227,11 +307,18 @@ class QuotaService:
                 VALUES(?,?,?,?, 'consumption','usage',?,0,?,?,?)""",
                 (new_id(), org_id, unit, balance["period_start_ms"], usage_id, amount, -amount, at),
             )
-            self._record_metering(
+            metering_id = self._record_metering(
                 connection, org_id=org_id, unit=unit, period_start_ms=balance["period_start_ms"],
                 state=metering_state, traffic_class=traffic_class, source_id=source_id,
                 usage_amount=amount, saved_amount=saved_amount,
                 host_rounds=host_known_model_tool_rounds, at_ms=at,
+            )
+            insert_event(
+                connection, org_id=org_id, user_id=user_id, unit=unit,
+                traffic_class=traffic_class, state=metering_state, usage_id=usage_id,
+                source_id=source_id, period_start_ms=balance["period_start_ms"],
+                usage_amount=amount, at_ms=at, normalized=normalized_event,
+                metering_id=metering_id,
             )
             updated = connection.execute(
                 "SELECT * FROM mt_quota_balances WHERE org_id=? AND unit=? AND period_start_ms=?",

@@ -6,7 +6,7 @@ use chrono::{DateTime, Utc};
 use rusqlite::{Connection, OpenFlags};
 use serde_json::{json, Value};
 
-use crate::persistence::session::{session_info_from_row, SESSION_INFO_COLUMNS, SessionInfo};
+use crate::persistence::session::{session_info_from_row, SessionInfo, SESSION_INFO_COLUMNS};
 
 /// 首屏只取够用的可寻址会话；不可寻址/零消息行仍在截断前过滤。
 pub fn list_sessions_page(
@@ -61,7 +61,10 @@ pub fn search_message_identities(
     limit: usize,
 ) -> Result<Vec<MessageSearchIdentity>> {
     fn escape(value: &str) -> String {
-        value.replace('\\', "\\\\").replace('%', "\\%").replace('_', "\\_")
+        value
+            .replace('\\', "\\\\")
+            .replace('%', "\\%")
+            .replace('_', "\\_")
     }
 
     let conn = Connection::open_with_flags(db_path, OpenFlags::SQLITE_OPEN_READ_ONLY)?;
@@ -76,20 +79,23 @@ pub fn search_message_identities(
             OR m.tool_output LIKE ?1 ESCAPE '\\'
          ORDER BY m.id DESC LIMIT ?2",
     )?;
-    let rows = stmt.query_map(rusqlite::params![pattern, limit.clamp(1, 50) as i64], |row| {
-        let role = row.get::<_, String>(1)?;
-        let source_index = row.get::<_, i64>(2)?;
-        let message_id = if role == "tool" {
-            format!("hist-tool-{source_index}")
-        } else {
-            format!("hist-{source_index}")
-        };
-        Ok(MessageSearchIdentity {
-            session_id: row.get(0)?,
-            role,
-            message_id,
-        })
-    })?;
+    let rows = stmt.query_map(
+        rusqlite::params![pattern, limit.clamp(1, 50) as i64],
+        |row| {
+            let role = row.get::<_, String>(1)?;
+            let source_index = row.get::<_, i64>(2)?;
+            let message_id = if role == "tool" {
+                format!("hist-tool-{source_index}")
+            } else {
+                format!("hist-{source_index}")
+            };
+            Ok(MessageSearchIdentity {
+                session_id: row.get(0)?,
+                role,
+                message_id,
+            })
+        },
+    )?;
     let mut out = Vec::new();
     for row in rows {
         out.push(row?);
@@ -204,8 +210,14 @@ pub fn load_history_page(
             needed[index] = true;
         }
     }
-    let first_needed = needed.iter().position(|value| *value).expect("nonempty page");
-    let last_needed = needed.iter().rposition(|value| *value).expect("nonempty page");
+    let first_needed = needed
+        .iter()
+        .position(|value| *value)
+        .expect("nonempty page");
+    let last_needed = needed
+        .iter()
+        .rposition(|value| *value)
+        .expect("nonempty page");
     let full_rows = load_full_rows(
         &conn,
         session,
@@ -347,7 +359,10 @@ fn fold_visible_rows(metas: &[MessageMeta]) -> Vec<VisibleRow> {
             .map(|row| row.role == "assistant")
             .unwrap_or(false)
         {
-            tools_by_assistant.entry(cursor).or_default().append(&mut calls);
+            tools_by_assistant
+                .entry(cursor)
+                .or_default()
+                .append(&mut calls);
             cursor += 1;
         } else {
             synthetic.insert(run_start, (first_ts, calls));
@@ -417,7 +432,11 @@ fn load_full_rows(
     let mut out = HashMap::new();
     for row in rows {
         let (id, full) = row?;
-        if let Some(index) = source_by_id.get(&id).copied().filter(|index| needed[*index]) {
+        if let Some(index) = source_by_id
+            .get(&id)
+            .copied()
+            .filter(|index| needed[*index])
+        {
             out.insert(index, full);
         }
     }
@@ -494,10 +513,8 @@ mod tests {
             .save_snapshot("agent:main:webchat:empty", "idle", &[], 0)
             .expect("empty session");
 
-        let rows = list_sessions_page(&dir.join("sessions.db"), 2, |key| {
-            key.starts_with("agent:")
-        })
-        .expect("list page");
+        let rows = list_sessions_page(&dir.join("sessions.db"), 2, |key| key.starts_with("agent:"))
+            .expect("list page");
         let keys: Vec<&str> = rows.iter().map(|row| row.session_id.as_str()).collect();
         assert_eq!(
             keys,
@@ -522,7 +539,8 @@ mod tests {
                 Some("cm-attach-1"),
             )
             .expect("user row");
-        let meta = r#"[{"name":"notes.txt","mime":"text/plain","size":12,"sha256_ref":"f931483574e7"}]"#;
+        let meta =
+            r#"[{"name":"notes.txt","mime":"text/plain","size":12,"sha256_ref":"f931483574e7"}]"#;
         assert_eq!(
             manager
                 .set_message_attachments(key, Some("cm-attach-1"), meta)
@@ -547,7 +565,6 @@ mod tests {
         assert_eq!(user["text"], "看附件");
         let _ = std::fs::remove_dir_all(dir);
     }
-
 
     #[test]
     fn history_pages_keep_ids_tools_thinking_and_dangling_runs() {
@@ -619,7 +636,10 @@ mod tests {
             .expect("assistant page")
             .expect("db history");
         assert_eq!(assistant_only.messages.len(), 1);
-        assert_eq!(assistant_only.messages[0]["tool_calls"][0]["name"], "shell_exec");
+        assert_eq!(
+            assistant_only.messages[0]["tool_calls"][0]["name"],
+            "shell_exec"
+        );
         let _ = std::fs::remove_dir_all(dir);
     }
 
@@ -643,12 +663,19 @@ mod tests {
             )
             .expect("tool");
         manager
-            .append_message(key, "assistant", "needle-assistant", "2026-01-01T00:00:02Z", None)
+            .append_message(
+                key,
+                "assistant",
+                "needle-assistant",
+                "2026-01-01T00:00:02Z",
+                None,
+            )
             .expect("assistant");
 
         let user = search_message_identities(&db_path, "needle-user", 10).expect("user search");
         let tool = search_message_identities(&db_path, "needle-output", 10).expect("tool search");
-        let assistant = search_message_identities(&db_path, "needle-assistant", 10).expect("assistant search");
+        let assistant =
+            search_message_identities(&db_path, "needle-assistant", 10).expect("assistant search");
         assert_eq!(user[0].message_id, "hist-0");
         assert_eq!(tool[0].message_id, "hist-tool-1");
         assert_eq!(assistant[0].message_id, "hist-2");

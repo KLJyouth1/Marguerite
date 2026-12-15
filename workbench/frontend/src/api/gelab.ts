@@ -1,3 +1,5 @@
+import { fetchWithAuth } from './auth';
+
 /**
  * GELab-Zero API（Workbench 前端）。
  *
@@ -62,7 +64,7 @@ export class GelabApiError extends Error {
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
   let response: Response;
   try {
-    response = await fetch(`${API_BASE}${path}`, {
+    response = await fetchWithAuth(`${API_BASE}${path}`, {
       method: init?.method ?? 'GET',
       headers: { 'Content-Type': 'application/json', ...(init?.headers ?? {}) },
       body: init?.body,

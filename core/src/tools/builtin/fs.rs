@@ -52,6 +52,61 @@ fn read_file_stamp(abs: &std::path::Path) -> Option<ReadStamp> {
     Some((mtime, md.len()))
 }
 
+/// 单次工具读取的字节上限：避免超大文件或设备文件把进程内存打满。
+const MAX_TOOL_READ_BYTES: usize = 8 * 1024 * 1024;
+
+/// 有界读取文本：实际读到的字节数超过上限返回 `None`，调用方计为「跳过」。
+///
+/// 与「先 `metadata().len()` 再 `read_to_string`」相比，判据是**实际读到的字节**，
+/// 关闭了 stat 与 read 之间文件长大的 TOCTOU 窗口（审计 CTL-05）。
+fn read_text_bounded(abs: &std::path::Path) -> Option<String> {
+    use std::io::Read;
+    let file = std::fs::File::open(abs).ok()?;
+    let mut bytes = Vec::new();
+    file.take(MAX_TOOL_READ_BYTES as u64 + 1)
+        .read_to_end(&mut bytes)
+        .ok()?;
+    if bytes.len() > MAX_TOOL_READ_BYTES {
+        return None;
+    }
+    String::from_utf8(bytes).ok()
+}
+
+/// 有上限地读取文本文件；返回 `(内容, 是否截断)`。
+///
+/// 只有「截断点恰好落在多字节字符中间」才接受有损前缀；
+/// 文件本身不是 UTF-8 时仍按原语义报错，不退化成乱码。
+fn read_text_capped(abs: &std::path::Path) -> std::io::Result<(String, bool)> {
+    use std::io::{Error, ErrorKind, Read};
+
+    let meta = std::fs::metadata(abs)?;
+    if meta.is_dir() {
+        return Err(Error::new(ErrorKind::InvalidInput, "is a directory"));
+    }
+    let file = std::fs::File::open(abs)?;
+    let mut buf = Vec::new();
+    let read = file
+        .take(MAX_TOOL_READ_BYTES as u64)
+        .read_to_end(&mut buf)?;
+    let truncated = meta.len() > read as u64;
+    match String::from_utf8(buf) {
+        Ok(text) => Ok((text, truncated)),
+        Err(error) => {
+            let utf8 = error.utf8_error();
+            if truncated && utf8.error_len().is_none() {
+                let valid = utf8.valid_up_to();
+                let bytes = error.into_bytes();
+                Ok((String::from_utf8_lossy(&bytes[..valid]).into_owned(), true))
+            } else {
+                Err(Error::new(
+                    ErrorKind::InvalidData,
+                    "stream did not contain valid UTF-8",
+                ))
+            }
+        }
+    }
+}
+
 /// 宽松布尔参数：`true` / `1` / `yes`（大小写不敏感）算真。
 ///
 /// 工具参数一律以 `String` 传递给 `ToolFn`（schema 里写 boolean，落到这里是 `"true"`），
@@ -84,9 +139,8 @@ fn read_dedupe_enabled() -> bool {
 
 pub(crate) fn read_file_tool(workspace: impl Into<RootSet>) -> Box<dyn ToolExecutor> {
     let workspace: RootSet = workspace.into();
-    let seen: ReadSeen = std::sync::Arc::new(std::sync::Mutex::new(
-        std::collections::HashMap::new(),
-    ));
+    let seen: ReadSeen =
+        std::sync::Arc::new(std::sync::Mutex::new(std::collections::HashMap::new()));
     boxed(
         "read_file",
         "读取工作区内文本文件内容（多根会话会按注册顺序查找同名文件）。参数: path(相对路径), limit(可选, 限制行数), force(可选, true=文件未改动也重发全文)",
@@ -131,11 +185,19 @@ pub(crate) fn read_file_tool(workspace: impl Into<RootSet>) -> Box<dyn ToolExecu
                     }
                 }
 
-                let content =
-                    std::fs::read_to_string(&abs).map_err(|e| anyhow!("read {}: {}", p, e))?;
+                let (content, truncated) =
+                    read_text_capped(&abs).map_err(|e| anyhow!("read {}: {}", p, e))?;
                 let shown = match limit {
                     Some(n) => content.lines().take(n).collect::<Vec<_>>().join("\n"),
                     None => content,
+                };
+                let shown = if truncated {
+                    format!(
+                        "{shown}\n\n[TRUNCATED] 文件超过 {MAX_TOOL_READ_BYTES} 字节，仅返回前部内容；\
+                         请用 limit 或分段方式读取后续部分。"
+                    )
+                } else {
+                    shown
                 };
                 if let (Some(now), Ok(mut map)) = (stamp, seen.lock()) {
                     if map.len() >= READ_SEEN_CAP {
@@ -147,6 +209,41 @@ pub(crate) fn read_file_tool(workspace: impl Into<RootSet>) -> Box<dyn ToolExecu
             })
         }),
     )
+}
+
+// ---------------------------------------------------------------------------
+// 原子写（审计 CTL-06）
+// ---------------------------------------------------------------------------
+
+/// 同进程内的临时文件名序号：并发写同一目标时各自拿到不同的临时文件。
+static TMP_SEQ: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+
+/// 原子写文本：同目录临时文件写全 + fsync + rename。
+///
+/// `std::fs::write` 是 create-truncate 语义 —— 进程在 truncate 之后、数据落盘
+/// 之前崩溃，目标文件就变成 0 字节。这里改为临时文件写全并 `sync_all` 后再
+/// rename：读者要么看到旧全文，要么看到新全文，不存在半截状态。
+fn write_text_atomic(abs: &std::path::Path, content: &str) -> std::io::Result<()> {
+    use std::io::Write;
+    let mut tmp_name = abs
+        .file_name()
+        .map(|n| n.to_os_string())
+        .unwrap_or_else(|| std::ffi::OsString::from("atomic"));
+    let seq = TMP_SEQ.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+    tmp_name.push(format!(".{}.{}.tmp", std::process::id(), seq));
+    let tmp = abs.with_file_name(tmp_name);
+    let written = (|| -> std::io::Result<()> {
+        let mut file = std::fs::File::create(&tmp)?;
+        file.write_all(content.as_bytes())?;
+        file.sync_all()
+    })();
+    match written.and_then(|()| std::fs::rename(&tmp, abs)) {
+        Ok(()) => Ok(()),
+        Err(e) => {
+            let _ = std::fs::remove_file(&tmp);
+            Err(e)
+        }
+    }
 }
 
 pub(crate) fn write_file_tool(
@@ -186,10 +283,12 @@ pub(crate) fn write_file_tool(
                 };
                 if let Some(vm) = versions.as_ref() {
                     if existed {
-                        let _ = vm.snapshot_file(&abs);
+                        if let Err(e) = vm.snapshot_file(&abs) {
+                            tracing::warn!("版本快照失败，本次覆盖不可回滚: {} — {e}", p);
+                        }
                     }
                 }
-                std::fs::write(&abs, content)?;
+                write_text_atomic(&abs, content)?;
                 crate::tools::file_change::record_file_change(
                     p,
                     if existed { "modify" } else { "create" },
@@ -240,7 +339,9 @@ pub(crate) fn append_file_tool(
                 }
                 if let Some(vm) = versions.as_ref() {
                     if abs.exists() {
-                        let _ = vm.snapshot_file(&abs);
+                        if let Err(e) = vm.snapshot_file(&abs) {
+                            tracing::warn!("版本快照失败，追加不可回滚: {} — {e}", p);
+                        }
                     }
                 }
                 use std::io::Write;
@@ -249,6 +350,8 @@ pub(crate) fn append_file_tool(
                     .append(true)
                     .open(&abs)?;
                 f.write_all(content.as_bytes())?;
+                // 掉电时 append 也可能只落一半：显式 fsync 后再向调用方报成功。
+                f.sync_all()?;
                 let sess = current_session();
                 crate::tools::file_change::record_artifact_at(&sess, p, &abs, "appended");
                 ok(format!("appended {} bytes to {}", content.len(), p))
@@ -410,6 +513,7 @@ pub(crate) fn grep_tool(workspace: impl Into<RootSet>) -> Box<dyn ToolExecutor> 
                 all.sort();
                 all.dedup();
                 let mut hits: Vec<String> = Vec::new();
+                let mut skipped_large = 0usize;
                 for f in &all {
                     if hits.len() >= max {
                         break;
@@ -424,9 +528,14 @@ pub(crate) fn grep_tool(workspace: impl Into<RootSet>) -> Box<dyn ToolExecutor> 
                     if matches!(ext, "png" | "jpg" | "jpeg" | "gif" | "pdf" | "zip" | "exe" | "dll" | "so" | "o" | "rlib" | "rmeta") {
                         continue;
                     }
-                    let content = match std::fs::read_to_string(f) {
-                        Ok(c) => c,
-                        Err(_) => continue,
+                    // 超大文件整读会打满内存；按**实际读取字节**判定并跳过，
+                    // 结果里如实标注数量（审计 CTL-05：不可只信 stat 的长度）。
+                    let content = match read_text_bounded(f) {
+                        Some(c) => c,
+                        None => {
+                            skipped_large += 1;
+                            continue;
+                        }
                     };
                     let rel = roots
                         .iter()
@@ -449,7 +558,12 @@ pub(crate) fn grep_tool(workspace: impl Into<RootSet>) -> Box<dyn ToolExecutor> 
                         }
                     }
                 }
-                ok(format!("{} match(es):\n{}", hits.len(), hits.join("\n")))
+                let skipped_note = if skipped_large > 0 {
+                    format!("\n（另有 {skipped_large} 个文件超过 {MAX_TOOL_READ_BYTES} 字节已跳过）")
+                } else {
+                    String::new()
+                };
+                ok(format!("{} match(es):\n{}{}", hits.len(), hits.join("\n"), skipped_note))
             })
         }),
     )
@@ -475,6 +589,7 @@ pub(crate) fn codebase_search_tool(workspace: impl Into<RootSet>) -> Box<dyn Too
                 all.sort();
                 all.dedup();
                 let mut scored: Vec<(usize, String)> = Vec::new();
+                let mut skipped_large = 0usize;
                 for f in &all {
                     // 同 grep：检索结果会暴露「哪一行命中了」，凭证文件一律跳过。
                     if crate::security::scanner_l3::is_credential_file(f) {
@@ -484,9 +599,17 @@ pub(crate) fn codebase_search_tool(workspace: impl Into<RootSet>) -> Box<dyn Too
                     if matches!(ext, "png" | "jpg" | "pdf" | "zip" | "exe" | "dll" | "so" | "o" | "rlib" | "rmeta") {
                         continue;
                     }
-                    let content = match std::fs::read_to_string(f) {
-                        Ok(c) => c,
-                        Err(_) => continue,
+                    if std::fs::metadata(f).map(|m| m.len() > MAX_TOOL_READ_BYTES as u64).unwrap_or(false) {
+                        skipped_large += 1;
+                        continue;
+                    }
+                    // 同 grep：以实际读取字节为准，关闭 stat 与 read 之间的 TOCTOU 窗口。
+                    let content = match read_text_bounded(f) {
+                        Some(c) => c,
+                        None => {
+                            skipped_large += 1;
+                            continue;
+                        }
                     };
                     let count = re.find_iter(&content).count();
                     if count > 0 {
@@ -502,7 +625,12 @@ pub(crate) fn codebase_search_tool(workspace: impl Into<RootSet>) -> Box<dyn Too
                 }
                 scored.sort_by_key(|(count, _)| std::cmp::Reverse(*count));
                 let out: Vec<String> = scored.into_iter().take(max).map(|(c, r)| format!("{:>5}\t{}", c, r)).collect();
-                ok(format!("{} file(s) ranked:\n{}", out.len(), out.join("\n")))
+                let skipped_note = if skipped_large > 0 {
+                    format!("\n（另有 {skipped_large} 个文件超过 {MAX_TOOL_READ_BYTES} 字节已跳过）")
+                } else {
+                    String::new()
+                };
+                ok(format!("{} file(s) ranked:\n{}{}", out.len(), out.join("\n"), skipped_note))
             })
         }),
     )
@@ -538,8 +666,14 @@ pub(crate) fn edit_file_tool(
                     return denied;
                 }
                 if let Some(vm) = versions.as_ref() {
-                    let _ = vm.snapshot_file(&abs);
+                    if let Err(e) = vm.snapshot_file(&abs) {
+                        tracing::warn!("版本快照失败，本次编辑不可回滚: {} — {e}", p);
+                    }
                 }
+                // 读改写冲突检测（审计：edit_file 无 mtime 校验）：读取前记下
+                // (mtime, len)，替换完成后、落盘前再核对一次。用户编辑器在这段
+                // 窗口里保存过，就拒绝覆盖而不是把对方的修改吞掉。
+                let stamp = read_file_stamp(&abs);
                 let content = std::fs::read_to_string(&abs)?;
                 if !content.contains(old) {
                     return err(format!("old_string not found in {}", p), "NO_MATCH");
@@ -549,7 +683,18 @@ pub(crate) fn edit_file_tool(
                 } else {
                     content.replacen(old, new, 1)
                 };
-                std::fs::write(&abs, &replaced)?;
+                if let Some(expected) = stamp {
+                    if read_file_stamp(&abs) != Some(expected) {
+                        return err(
+                            format!(
+                                "文件在读取期间被其他进程修改，已拒绝覆盖：{}；请重新 read_file 后重试",
+                                p
+                            ),
+                            "FILE_CHANGED",
+                        );
+                    }
+                }
+                write_text_atomic(&abs, &replaced)?;
                 crate::tools::file_change::record_file_change(p, "modify", &content, &replaced, "edit_file");
                 let sess = current_session();
                 crate::tools::file_change::record_artifact_at(&sess, p, &abs, "modified");
@@ -597,4 +742,59 @@ pub(crate) fn tool_output_retrieve_tool() -> Box<dyn ToolExecutor> {
             })
         }),
     )
+}
+
+#[cfg(test)]
+mod atomic_write_tests {
+    use super::write_text_atomic;
+
+    fn scratch(name: &str) -> std::path::PathBuf {
+        let dir =
+            std::env::temp_dir().join(format!("marguerite_atomic_{name}_{}", uuid::Uuid::new_v4()));
+        std::fs::create_dir_all(&dir).unwrap();
+        dir
+    }
+
+    fn leftovers(dir: &std::path::Path) -> Vec<String> {
+        std::fs::read_dir(dir)
+            .unwrap()
+            .filter_map(|entry| entry.ok())
+            .map(|entry| entry.file_name().to_string_lossy().to_string())
+            .filter(|name| name.ends_with(".tmp"))
+            .collect()
+    }
+
+    /// 覆盖后内容完整、目录里不留临时文件。
+    #[test]
+    fn atomic_write_roundtrips_and_leaves_no_tmp() {
+        let dir = scratch("roundtrip");
+        let target = dir.join("note.txt");
+        write_text_atomic(&target, "first").unwrap();
+        assert_eq!(std::fs::read_to_string(&target).unwrap(), "first");
+        write_text_atomic(&target, "second").unwrap();
+        assert_eq!(std::fs::read_to_string(&target).unwrap(), "second");
+        assert!(
+            leftovers(&dir).is_empty(),
+            "临时文件未清理: {:?}",
+            leftovers(&dir)
+        );
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// 写失败时旧内容保持原样，且不留下半截临时文件。
+    #[test]
+    fn atomic_write_failure_keeps_old_content_and_no_tmp() {
+        let dir = scratch("failure");
+        let target = dir.join("note.txt");
+        write_text_atomic(&target, "keep").unwrap();
+        let missing_parent = dir.join("no_such_dir").join("note.txt");
+        assert!(write_text_atomic(&missing_parent, "lost").is_err());
+        assert_eq!(std::fs::read_to_string(&target).unwrap(), "keep");
+        assert!(
+            leftovers(&dir).is_empty(),
+            "临时文件未清理: {:?}",
+            leftovers(&dir)
+        );
+        let _ = std::fs::remove_dir_all(&dir);
+    }
 }

@@ -34,8 +34,26 @@ pub const COMPLEX_TASK_MIN_CHARS: usize = 80;
 
 /// 创意类关键词（出现即按创意任务处理，需要蓝图先审方案方向）。
 const CREATIVE_MARKERS: &[&str] = &[
-    "创作", "设计", "方案", "海报", "故事", "小说", "文案", "海报图", "logo", "Logo",
-    "网站", "网页", "PPT", "ppt", "演示", "插画", "原型", "策划", "脚本", "剧本",
+    "创作",
+    "设计",
+    "方案",
+    "海报",
+    "故事",
+    "小说",
+    "文案",
+    "海报图",
+    "logo",
+    "Logo",
+    "网站",
+    "网页",
+    "PPT",
+    "ppt",
+    "演示",
+    "插画",
+    "原型",
+    "策划",
+    "脚本",
+    "剧本",
 ];
 
 /// 复杂类信号：步骤连接词 / 显式编号（出现 ≥2 处视为多步任务）。
@@ -386,6 +404,20 @@ mod tests {
     use super::*;
     use serde_json::json;
 
+    /// 测试共用进程内台账（BLUEPRINTS），并行跑会互相清表 / 算错 total：
+    /// 任一用例的 `reset_for_tests()` 都会抹掉另一个用例刚 draft 的蓝图，
+    /// 表现为「approve 找不到 id」（2026-12-15 18:00 全量门禁实测红）。
+    /// 与同目录 `critic.rs`、以及 `usage/live_counters.rs` 同一口径：
+    /// 同一把锁把本模块用例串行化，锁在断言前拿到、持有到用例结束；
+    /// 锁若被恐慌的用例污染，照常取出继续用（不改变任何断言）。
+    static TEST_SERIAL: Mutex<()> = Mutex::new(());
+
+    fn serial_reset() -> std::sync::MutexGuard<'static, ()> {
+        let guard = TEST_SERIAL.lock().unwrap_or_else(|e| e.into_inner());
+        reset_for_tests();
+        guard
+    }
+
     fn draft_ok(params: Value) -> Value {
         let out = rpc_draft(&params);
         assert_eq!(out["ok"], true, "blueprint.draft 应成功: {out}");
@@ -408,15 +440,12 @@ mod tests {
     fn classify_complex_task_by_length_or_multi_step() {
         let long = "把模块 A 重构".repeat(12);
         assert_eq!(classify_task(&long), "complex");
-        assert_eq!(
-            classify_task("先拉数据；然后清洗；最后出报表"),
-            "complex"
-        );
+        assert_eq!(classify_task("先拉数据；然后清洗；最后出报表"), "complex");
     }
 
     #[test]
     fn simple_task_passes_gate_without_blueprint() {
-        reset_for_tests();
+        let _serial = serial_reset();
         let out = rpc_analyze(&json!({ "task": "修复错别字", "session": "ws.s1" }));
         assert_eq!(out["ok"], true);
         assert_eq!(out["blueprintRequired"], false);
@@ -424,7 +453,7 @@ mod tests {
 
     #[test]
     fn complex_task_without_approved_blueprint_is_blocked() {
-        reset_for_tests();
+        let _serial = serial_reset();
         let out = rpc_analyze(&json!({ "task": "为产品写一份海报方案", "session": "ws.s1" }));
         assert_eq!(out["ok"], false);
         assert_eq!(out["code"], "blueprint_required");
@@ -434,7 +463,7 @@ mod tests {
 
     #[test]
     fn approved_blueprint_opens_the_gate_for_same_session() {
-        reset_for_tests();
+        let _serial = serial_reset();
         let session = "ws.gate-1";
         let task = "为产品写一份海报方案";
         let blocked = rpc_analyze(&json!({ "task": task, "session": session }));
@@ -459,7 +488,7 @@ mod tests {
 
     #[test]
     fn approved_blueprint_does_not_leak_across_sessions() {
-        reset_for_tests();
+        let _serial = serial_reset();
         let drafted = draft_ok(json!({ "task": "写一份方案", "session": "ws.a" }));
         let id = drafted["blueprint"]["id"].as_str().unwrap().to_string();
         rpc_approve(&json!({ "id": id }));
@@ -469,7 +498,7 @@ mod tests {
 
     #[test]
     fn revise_invalidates_approval_and_bumps_version() {
-        reset_for_tests();
+        let _serial = serial_reset();
         let drafted = draft_ok(json!({ "task": "设计一个 logo", "session": "ws.r" }));
         let id = drafted["blueprint"]["id"].as_str().unwrap().to_string();
         assert_eq!(drafted["blueprint"]["version"], 1);
@@ -486,7 +515,7 @@ mod tests {
 
     #[test]
     fn revise_requires_note_and_reject_flow_works() {
-        reset_for_tests();
+        let _serial = serial_reset();
         let drafted = draft_ok(json!({ "task": "写个故事", "session": "ws.j" }));
         let id = drafted["blueprint"]["id"].as_str().unwrap().to_string();
 
@@ -507,7 +536,7 @@ mod tests {
 
     #[test]
     fn draft_produces_deterministic_skeleton() {
-        reset_for_tests();
+        let _serial = serial_reset();
         let out = draft_ok(json!({
             "task": "先拉数据；然后清洗；最后出报表",
             "session": "ws.d",
@@ -523,7 +552,7 @@ mod tests {
 
     #[test]
     fn get_list_and_missing_id_paths() {
-        reset_for_tests();
+        let _serial = serial_reset();
         let out = draft_ok(json!({ "task": "写份方案", "session": "ws.l" }));
         let id = out["blueprint"]["id"].as_str().unwrap().to_string();
         let got = rpc_get(&json!({ "id": id }));

@@ -289,9 +289,9 @@ onBeforeUnmount(() => {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 12px;
+  gap: var(--sp-3);
   height: 40px;
-  padding: 0 12px;
+  padding: 0 var(--sp-3);
   border-bottom: 1px solid var(--border);
   background: var(--bg-surface);
   flex-shrink: 0;
@@ -301,7 +301,7 @@ onBeforeUnmount(() => {
 .dg-topbar__right {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: var(--sp-2);
   min-width: 0;
 }
 
@@ -395,7 +395,7 @@ onBeforeUnmount(() => {
   background: var(--bg);
   color: var(--text-muted);
   font-size: 11px;
-  padding: 0 4px;
+  padding: 0 var(--sp-1);
   outline: none;
 }
 
@@ -467,7 +467,7 @@ onBeforeUnmount(() => {
 }
 
 .conflict__text {
-  margin: 0 0 4px;
+  margin: 0 0 var(--sp-1);
   font-size: 11px;
   line-height: 1.5;
   color: var(--text-muted);
@@ -475,7 +475,7 @@ onBeforeUnmount(() => {
 
 .conflict__actions {
   display: flex;
-  gap: 4px;
+  gap: var(--sp-1);
 }
 
 .conflict__restore,
@@ -502,7 +502,7 @@ onBeforeUnmount(() => {
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 8px;
+  gap: var(--sp-2);
   font-size: 11px;
   color: var(--text-dim);
   background: var(--bg);
@@ -529,8 +529,8 @@ onBeforeUnmount(() => {
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 8px;
-  padding: 24px;
+  gap: var(--sp-2);
+  padding: var(--sp-5);
   text-align: center;
 }
 
@@ -539,8 +539,8 @@ onBeforeUnmount(() => {
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 14px;
-  padding: 24px;
+  gap: var(--sp-4);
+  padding: var(--sp-5);
   color: var(--text);
 }
 
@@ -559,7 +559,7 @@ onBeforeUnmount(() => {
 }
 
 .boot p {
-  margin: 4px 0 0;
+  margin: var(--sp-1) 0 0;
   color: var(--text-muted);
   font-size: 11px;
 }

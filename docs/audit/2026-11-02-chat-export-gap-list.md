@@ -159,7 +159,7 @@
 | P1-05 | 插件市场「下载安装+审计+批量」 | 做了一半 | UI 全接（[PluginsView.vue](../../webui/src/views/PluginsView.vue#L287-L288)）；按名安装只校验收录：[market_remote.rs](../../core/src/gateway/market_remote.rs#L6-L10)、[market.rs](../../core/src/gateway/market.rs#L810)；真下载仅 install_url | 清单型补 source.url 下载/落盘；或 UI 区分「收录/安装」 |
 | P1-06 | 用量实时更新 | 做了一半 | [useUsageData.ts](../../webui/src/composables/usage/useUsageData.ts#L306-L309) 事件去抖刷新；兜底 15s 轮询；[UsageView.vue](../../webui/src/views/UsageView.vue#L32) 手动刷新 | 事件直接 patch 当前行；补「1s 内数字变化」测试 |
 | P1-07 | 真实思考过程可见 | 已做且验证过 | [AssistantMessage.vue](../../webui/src/components/chat/AssistantMessage.vue#L64-L65)、[OrchestrationRunCard.vue](../../webui/src/components/chat/OrchestrationRunCard.vue#L208-L322) | 无；可补真实 reasoning 渲染测试 |
-| P1-08 | 代码块框住+完成自动折叠；末尾文件卡 | 已做但没验证 | [TextPart.vue](../../webui/src/components/chat/parts/TextPart.vue#L134-L222)、L279-282；[AssistantMessage.vue](../../webui/src/components/chat/AssistantMessage.vue#L182)；TextPart 无单测 | 补「流式展开→settle 折叠→手动展开保持」单测 |
+| P1-08 | 代码块框住+完成自动折叠；末尾文件卡 | 已做但没验证 | [TextPart.vue](../../webui/src/components/chat/turn/answer/TextPart.vue#L134-L222)、L279-282；[AssistantMessage.vue](../../webui/src/components/chat/AssistantMessage.vue#L182)；TextPart 无单测 | 补「流式展开→settle 折叠→手动展开保持」单测 |
 | P1-09 | 画像自动生成、不用粘贴 | 已做且验证过 | [team.rs](../../core/src/gateway/team.rs#L975-L1017)；[methods.rs](../../core/src/gateway/methods.rs#L2254)；[ExpertCenterView.vue](../../webui/src/views/ExpertCenterView.vue#L533) | 无；画像卡显示 source_count |
 | P1-10 | 知识库管理入口 | 已做且验证过 | [KnowledgePagesView.vue](../../webui/src/views/KnowledgePagesView.vue#L8-L21)、L175-184；[methods.rs](../../core/src/gateway/methods.rs#L600-L602) `pages.*` | 若仍看不见：检查 [useNavigation.ts](../../webui/src/app/useNavigation.ts) 默认折叠分组 |
 | P1-11 | 7 层记忆 + 经验（8 层） | 已做且验证过 | [layers.rs](../../core/src/memory/layers.rs#L180-L208)；[methods.rs](../../core/src/gateway/methods.rs#L2825-L2826)；[MemoryFloorsPopover.vue](../../webui/src/components/chat/MemoryFloorsPopover.vue#L29)、L184 | 无；补「关层后 prompt 不含该层」端到端 |
@@ -176,7 +176,7 @@
 | ID | 需求（短引文） | 状态 | 关键证据 | 最小改动 |
 |---|---|---|---|---|
 | P2-01 | 官网与 changelog 对账 | 做了一半 | `core/Cargo.toml:3` = 0.2.20；`check-version-sync.py` OK（15 处）；`CHANGELOG.md:279` 最新节仍是 0.2.19 | 补 `## [0.2.20]` 或回退版本，二选一 |
-| P2-02 | 剑侠江湖水墨主题 | 做了一半 | [TextPart.vue](../../webui/src/components/chat/parts/TextPart.vue#L270-L272) 有 ink 排版；无整套主题皮肤清单/逐主题验收 | theme id 可枚举 + 设置页预览 + token 契约测试 |
+| P2-02 | 剑侠江湖水墨主题 | 做了一半 | [TextPart.vue](../../webui/src/components/chat/turn/answer/TextPart.vue#L270-L272) 有 ink 排版；无整套主题皮肤清单/逐主题验收 | theme id 可枚举 + 设置页预览 + token 契约测试 |
 | P2-03 | 游戏大厅/扑克/18 款小游戏 | 做了一半 | [PokerView.vue](../../webui/src/views/PokerView.vue) 完整；#3 记录 Mini Games 只做 4/5/2，其余延后 | 每游戏「开局/操作/结束/重开」四项真机签收 |
 | P2-04 | 企业协同 SSH | 已做且验证过 | [SshCollabView.vue](../../webui/src/views/SshCollabView.vue)；[collab_session.rs](../../core/src/collab/collab_session.rs)；跨平台编译已在 0.2.19 修 | 无；「超越飞书」需另做时延/并发基准 |
 | P2-05 | 1M 上下文 / 100% 缓存命中 | 做了一半 | `cache/semantic.rs`、`context/middle_truncate.rs`、`compact_state.rs` 在；无 1M/100% 的可复跑基准；ChatContextMeter 只展示 | 固定 turn 组，记录 `cache_read_tokens/total_tokens` 并设阈值；不做口头承诺 |
@@ -240,7 +240,7 @@
 | P1-11 | 记忆楼层开关真的生效 | 假生效：只写配置，检索/prompt 不读 | [layers.rs L212-257](../../core/src/memory/layers.rs#L212-L257)；全仓只有本文件读 `cfg.memory.layers` |
 | P1-18 | 桌宠=助理、QQ/WeCom | 渠道在，缺「助理模式」跨项目入口 | [qq.py](../../pyengine/src/opensquilla/channels/qq.py)、[wecom.py](../../pyengine/src/opensquilla/channels/wecom.py) |
 | P2-01 | 官网 vs changelog | 版本 0.2.20，changelog 最新节 0.2.19 | `core/Cargo.toml:3`；[CHANGELOG.md L279](../../CHANGELOG.md#L279) |
-| P2-02 | 水墨主题成套 | 只有 ink 排版，无主题清单/预览/契约测试 | [TextPart.vue L270-272](../../webui/src/components/chat/parts/TextPart.vue#L270-L272) |
+| P2-02 | 水墨主题成套 | 只有 ink 排版，无主题清单/预览/契约测试 | [TextPart.vue L270-272](../../webui/src/components/chat/turn/answer/TextPart.vue#L270-L272) |
 | P2-03 | 游戏大厅 18 款 | 只做 4/5/2，其余延后；无逐游戏签收 | #3 U64 记录；[PokerView.vue](../../webui/src/views/PokerView.vue) 完整 |
 | P2-06 | 破甲/purge community | 无实现；参照物不可考 | 全仓 grep 无 purge/破甲；仅有 [thinking.rs](../../core/src/model/thinking.rs) |
 | P2-07 | 逆向蒸馏第三方工作台 | 只有研究文档，无「来源→落点→测试」映射 | `artifacts/reverse-competitive-analysis.md`、`docs/plans` |

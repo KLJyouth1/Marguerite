@@ -145,8 +145,8 @@ impl SkillEngine {
             .unwrap_or_else(|| std::path::PathBuf::from("."))
             .join(".marguerite")
             .join("skills");
-        let cache_path = crate::persistence::config::Config::data_dir()
-            .join("llm-prefix-cache.json");
+        let cache_path =
+            crate::persistence::config::Config::data_dir().join("llm-prefix-cache.json");
         let llm = if config.model.api_key.trim().is_empty() {
             None
         } else {
@@ -771,10 +771,8 @@ mod tests {
         use crate::model::thinking::{scoped_effort, ThinkingEffort};
         use crate::persistence::config::ModelConfig;
 
-        let base = std::env::temp_dir().join(format!(
-            "marguerite_skill_effort_{}",
-            std::process::id()
-        ));
+        let base =
+            std::env::temp_dir().join(format!("marguerite_skill_effort_{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&base);
         std::fs::create_dir_all(&base).unwrap();
         crate::persistence::config::Config::set_config_dir_override(base.clone());

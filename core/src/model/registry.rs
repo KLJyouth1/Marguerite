@@ -113,7 +113,10 @@ pub struct ModelCapabilities {
 impl ModelCapabilities {
     /// 纯文本对话档案的便捷构造（测试与内置种子用）。
     pub fn text_only() -> Self {
-        Self { text: true, ..Default::default() }
+        Self {
+            text: true,
+            ..Default::default()
+        }
     }
 
     /// 用户已声明的能力集合（用于 UI 回填与工具侧判定）。
@@ -137,13 +140,18 @@ impl ModelCapabilities {
     /// - 空字符串 / null 的端点 → `None`（走供应商默认路径），不存空串。
     /// - 非法类型直接忽略该键，不整单失败（表单可能只提交了部分字段）。
     pub fn from_json(v: &serde_json::Value) -> Self {
-        let mut c = ModelCapabilities { declared: true, ..Default::default() };
+        let mut c = ModelCapabilities {
+            declared: true,
+            ..Default::default()
+        };
         let Some(obj) = v.as_object() else {
             return c;
         };
         // 取布尔：同名两种拼写都认。
         let flag = |camel: &str, snake: &str| -> Option<bool> {
-            obj.get(camel).or_else(|| obj.get(snake)).and_then(serde_json::Value::as_bool)
+            obj.get(camel)
+                .or_else(|| obj.get(snake))
+                .and_then(serde_json::Value::as_bool)
         };
         if let Some(b) = flag("text", "text") {
             c.text = b;
@@ -210,9 +218,15 @@ impl ModelProfile {
             self.capabilities.sanitized()
         } else if access.is_some() {
             // 新接入走声明/实测契约；名字识别只保留给没有接入元数据的旧档案。
-            ModelCapabilities { text: true, ..Default::default() }
+            ModelCapabilities {
+                text: true,
+                ..Default::default()
+            }
         } else {
-            ModelCapabilities { declared: false, ..recognize(&self.provider, &self.model) }
+            ModelCapabilities {
+                declared: false,
+                ..recognize(&self.provider, &self.model)
+            }
         };
         if let Some(access) = access {
             access.apply_observed_modalities(self, &mut effective, crate::model::access::now_ms());
@@ -231,7 +245,10 @@ pub fn recognize(provider: &str, model: &str) -> ModelCapabilities {
     let m = model.to_ascii_lowercase();
     let has = |needle: &str| m.contains(needle);
 
-    let mut c = ModelCapabilities { text: true, ..Default::default() };
+    let mut c = ModelCapabilities {
+        text: true,
+        ..Default::default()
+    };
 
     // ── 图像理解（多模态输入）──
     // 明确支持视觉输入的家族：gpt-4o/4.1/5 系列、claude 3+、gemini、qwen-vl、
@@ -241,18 +258,31 @@ pub fn recognize(provider: &str, model: &str) -> ModelCapabilities {
     // `deepseek-v4-flash-vision-exp`，名字直接带 vision，却被判成纯文本 ——
     // 这类「厂商用 vision 当后缀」的命名很常见，漏判会让工具误拒。
     // 仍保持保守：只认单词级特征，不猜 "pro"/"max" 这类与模态无关的后缀。
-    if has("gpt-4o") || has("gpt-4.1") || has("gpt-5")
-        || has("claude-3") || has("claude-sonnet") || has("claude-opus")
-        || has("gemini") || has("vision") || has("-vl") || has("_vl") || has("llava")
-        || has("minicpm-v") || has("internvl")
+    if has("gpt-4o")
+        || has("gpt-4.1")
+        || has("gpt-5")
+        || has("claude-3")
+        || has("claude-sonnet")
+        || has("claude-opus")
+        || has("gemini")
+        || has("vision")
+        || has("-vl")
+        || has("_vl")
+        || has("llava")
+        || has("minicpm-v")
+        || has("internvl")
     {
         c.image_input = true;
     }
 
     // ── 图像生成 ──
     // 只认专用出图型号：gpt-image-1 / dall-e / imagen / flux / sd3 / stable-diffusion。
-    if has("gpt-image") || has("dall-e") || has("imagen") || has("flux")
-        || has("stable-diffusion") || has("sd3")
+    if has("gpt-image")
+        || has("dall-e")
+        || has("imagen")
+        || has("flux")
+        || has("stable-diffusion")
+        || has("sd3")
     {
         c.image_output = true;
         // 出图模型通常不能对话，但保留 text 作为"可被路由"的标记；
@@ -384,7 +414,8 @@ impl ModelProfile {
         // provider id → 协议走唯一事实源：此前这里只认字面量 "anthropic"，
         // 于是 `custom_anthropic` 与整族 `*_anthropic` 服务商全部落进 Custom，
         // 请求打到 /v1/chat/completions 且带错鉴权头（见 provider_protocol 模块）。
-        let provider = crate::model::provider_protocol::provider_for_id(&self.provider, &self.base_url);
+        let provider =
+            crate::model::provider_protocol::provider_for_id(&self.provider, &self.base_url);
         // 上下文窗口必须来自档案自己的声明：此前后端硬编码 64K，
         // 让 1M 窗口的旗舰模型在 ~109K 就被判定「该压缩」，
         // 长任务的关键中间结论被摘要掉 → 越聊越差。
@@ -397,9 +428,8 @@ impl ModelProfile {
         };
         // 自定义服务商的超时存在 `custom_providers.json`：LLMConfig 本身不带
         // provider id，按 Base URL 取回（保存时已强制同一 Base URL 唯一）。
-        let timeout_secs =
-            crate::gateway::custom_providers::transport_for_base_url(&self.base_url)
-                .map_or(60, |transport| transport.timeout_secs.clamp(5, 600));
+        let timeout_secs = crate::gateway::custom_providers::transport_for_base_url(&self.base_url)
+            .map_or(60, |transport| transport.timeout_secs.clamp(5, 600));
         LLMConfig {
             provider,
             model: self.model.clone(),
@@ -456,7 +486,9 @@ impl ModelRegistry {
         ids.sort(); // 确定性输出，便于 diff 与测试
         let mut out = TierCapsAudit::default();
         for id in ids {
-            let Some(p) = self.profiles.get(id) else { continue };
+            let Some(p) = self.profiles.get(id) else {
+                continue;
+            };
             if !p.tier_caps_declared {
                 out.unverified.push(id.clone());
                 continue;
@@ -614,9 +646,12 @@ fn backfill_context_by_model(reg: &mut ModelRegistry, seeds: &ModelRegistry) {
     }
     for profile in reg.profiles.values_mut() {
         let ctx = &profile.capability.context;
-        let undeclared = ctx.default_tokens == 0 && ctx.max_tokens == 0 && ctx.max_output_tokens == 0;
+        let undeclared =
+            ctx.default_tokens == 0 && ctx.max_tokens == 0 && ctx.max_output_tokens == 0;
         if undeclared {
-            let matched = by_model.get(&profile.model).or_else(|| by_model.get(&profile.id));
+            let matched = by_model
+                .get(&profile.model)
+                .or_else(|| by_model.get(&profile.id));
             if let Some(seed_ctx) = matched {
                 profile.capability.context = seed_ctx.clone();
                 tracing::info!(
@@ -735,7 +770,6 @@ impl ModelRegistry {
             }
         }
     }
-
 
     /// 保存到文件（确保父目录存在）
     pub fn save(&self, path: &Path) -> Result<()> {
@@ -868,7 +902,10 @@ mod tests {
         // 出图 / 视频 / 音频
         assert!(recognize("openai", "gpt-image-1").image_output);
         assert!(recognize("openai", "dall-e-3").image_output);
-        assert!(!recognize("openai", "gpt-image-1").image_input, "出图不等于读图");
+        assert!(
+            !recognize("openai", "gpt-image-1").image_input,
+            "出图不等于读图"
+        );
         assert!(recognize("x", "sora-2").video_output);
         assert!(recognize("x", "seedance-1.0").video_output);
         assert!(recognize("x", "whisper-1").audio_input);
@@ -876,7 +913,10 @@ mod tests {
         // 不该误判的：纯文本型号
         for m in ["deepseek-chat", "qwen-max", "llama3", "gpt-3.5-turbo"] {
             let c = recognize("deepseek", m);
-            assert!(!c.image_input && !c.image_output && !c.audio_output, "{m} 不该被判多模态");
+            assert!(
+                !c.image_input && !c.image_output && !c.audio_output,
+                "{m} 不该被判多模态"
+            );
         }
     }
 
@@ -885,7 +925,10 @@ mod tests {
     fn deepseek_vision_variant_keeps_image_input() {
         let c = recognize("deepseek", "deepseek-v4-flash-vision-exp");
         assert!(c.image_input, "名字带 vision 的 deepseek 型号应保留读图");
-        assert!(!c.image_output && !c.video_output && !c.audio_input, "其余模态仍应清空");
+        assert!(
+            !c.image_output && !c.video_output && !c.audio_input,
+            "其余模态仍应清空"
+        );
     }
 
     /// 声明优先：用户勾掉后，自动识别不得把它「猜回来」。
@@ -893,8 +936,15 @@ mod tests {
     fn declared_capabilities_win_over_recognition() {
         let mut p = custom_profile("x", "https://api.openai.com/v1");
         p.model = "gpt-image-1".into();
-        assert!(p.effective_capabilities().image_output, "未声明时应识别出图");
-        p.capabilities = ModelCapabilities { declared: true, text: true, ..Default::default() };
+        assert!(
+            p.effective_capabilities().image_output,
+            "未声明时应识别出图"
+        );
+        p.capabilities = ModelCapabilities {
+            declared: true,
+            text: true,
+            ..Default::default()
+        };
         let eff = p.effective_capabilities();
         assert!(!eff.image_output, "用户声明后不得回填识别结果");
         assert!(eff.text, "声明态下 text 恒为 true");
@@ -942,7 +992,10 @@ mod tests {
         assert_eq!(c.audio_endpoint.as_deref(), Some("/custom/asr"));
         assert!(c.image_params.is_none(), "空对象等同未填");
         assert_eq!(
-            c.audio_params.as_ref().and_then(|v| v.get("voice")).and_then(|v| v.as_str()),
+            c.audio_params
+                .as_ref()
+                .and_then(|v| v.get("voice"))
+                .and_then(|v| v.as_str()),
             Some("nova")
         );
     }
@@ -1236,7 +1289,11 @@ mod tests {
     #[test]
     fn test_deepseek_flash_family_declares_1m_context() {
         let reg = ModelRegistry::with_seeds();
-        for id in ["deepseek-v4-flash", "deepseek-flash", "deepseek-v4-flash-vision-exp"] {
+        for id in [
+            "deepseek-v4-flash",
+            "deepseek-flash",
+            "deepseek-v4-flash-vision-exp",
+        ] {
             let p = reg.get(id).unwrap_or_else(|| panic!("种子缺 {id}"));
             let ctx = &p.capability.context;
             assert_eq!(ctx.default_tokens, 128_000, "{id} 默认窗口应为 128k");
@@ -1265,7 +1322,10 @@ mod tests {
 
         let loaded = ModelRegistry::load(&path).unwrap();
         let ctx = &loaded.get("deepseek-primary").unwrap().capability.context;
-        assert_eq!(ctx.default_tokens, 128_000, "自建档案应按 model 名补 128k 默认窗口");
+        assert_eq!(
+            ctx.default_tokens, 128_000,
+            "自建档案应按 model 名补 128k 默认窗口"
+        );
         assert_eq!(ctx.max_tokens, 1_000_000, "自建档案应补 1M 上限");
         let _ = std::fs::remove_dir_all(&dir);
     }
@@ -1350,7 +1410,10 @@ mod tests {
         let mut legacy = ModelRegistry::with_seeds();
         // 模拟老文件：能力被清空、种子版本落后
         {
-            let p = legacy.profiles.get_mut("deepseek-v4-flash").expect("种子档案存在");
+            let p = legacy
+                .profiles
+                .get_mut("deepseek-v4-flash")
+                .expect("种子档案存在");
             p.capability.thinking = Default::default();
         }
         legacy.seed_revision = 0;
@@ -1369,7 +1432,11 @@ mod tests {
             "老档案必须补上种子里已声明的协议"
         );
         for key in ["off", "normal", "deep", "max"] {
-            assert!(think.efforts.contains_key(key), "缺档位 {key}: {:?}", think.efforts.keys().collect::<Vec<_>>());
+            assert!(
+                think.efforts.contains_key(key),
+                "缺档位 {key}: {:?}",
+                think.efforts.keys().collect::<Vec<_>>()
+            );
         }
         assert_eq!(loaded.seed_revision, SEED_REVISION);
 
@@ -1391,7 +1458,12 @@ mod tests {
         edited.seed_revision = 0;
         edited.save(&path).unwrap();
         let reloaded = ModelRegistry::load(&path).unwrap();
-        let kept = &reloaded.profiles.get("deepseek-v4-flash").unwrap().capability.thinking;
+        let kept = &reloaded
+            .profiles
+            .get("deepseek-v4-flash")
+            .unwrap()
+            .capability
+            .thinking;
         assert_eq!(
             kept.efforts.len(),
             1,
@@ -1479,9 +1551,16 @@ mod tests {
         // M1 门禁：22 个内置档全部标了档位；旗舰/极速示例与设计稿一致。
         use crate::model::tier::ModelTier;
         let reg = ModelRegistry::with_seeds();
-        assert_eq!(reg.seed_revision, SEED_REVISION, "seed_revision 必须升到当前种子版本");
+        assert_eq!(
+            reg.seed_revision, SEED_REVISION,
+            "seed_revision 必须升到当前种子版本"
+        );
         // 旗舰示例
-        for id in ["deepseek-v4-pro", "anthropic-claude-opus-4-7", "gemini-2-5-pro"] {
+        for id in [
+            "deepseek-v4-pro",
+            "anthropic-claude-opus-4-7",
+            "gemini-2-5-pro",
+        ] {
             assert_eq!(
                 reg.get(id).unwrap().tier,
                 ModelTier::Flagship,
@@ -1497,7 +1576,11 @@ mod tests {
             );
         }
         // 均衡示例
-        for id in ["anthropic-claude-sonnet-4-6", "zhipu-glm-5-3", "dashscope-qwen-max"] {
+        for id in [
+            "anthropic-claude-sonnet-4-6",
+            "zhipu-glm-5-3",
+            "dashscope-qwen-max",
+        ] {
             assert_eq!(
                 reg.get(id).unwrap().tier,
                 ModelTier::Balanced,
@@ -1527,10 +1610,19 @@ mod tests {
                 .deprecated
                 .as_ref()
                 .unwrap_or_else(|| panic!("{id} 应带下线标注"));
-            assert!(!deprecation.note.trim().is_empty(), "{id} 的下线依据不能为空");
+            assert!(
+                !deprecation.note.trim().is_empty(),
+                "{id} 的下线依据不能为空"
+            );
         }
         assert!(
-            reg.get("moonshot-kimi-vision").unwrap().deprecated.as_ref().unwrap().since.is_none(),
+            reg.get("moonshot-kimi-vision")
+                .unwrap()
+                .deprecated
+                .as_ref()
+                .unwrap()
+                .since
+                .is_none(),
             "该变体无单独下线日期，不得伪装成精确日期"
         );
         assert!(
@@ -1604,7 +1696,12 @@ mod tests {
         let mut reg = ModelRegistry::default();
         reg.profiles.insert(
             "good".into(),
-            prof("good", ModelTier::Flagship, ModelTier::Flagship.caps(), true),
+            prof(
+                "good",
+                ModelTier::Flagship,
+                ModelTier::Flagship.caps(),
+                true,
+            ),
         );
         reg.profiles.insert(
             "bad".into(),

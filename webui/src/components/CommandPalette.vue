@@ -61,6 +61,8 @@
               v-for="item in group.items"
               :id="`cmdp-opt-${item.index}`"
               :key="item.id"
+              :data-command-id="item.id"
+              :data-command-group="item.group"
               type="button"
               class="cmdp-option"
               :class="{ 'is-active': item.index === activeIndex }"
@@ -98,7 +100,7 @@ import { useRouter } from 'vue-router'
 import Icon from './Icon.vue'
 import { useDialogA11y } from '@/composables/useDialogA11y'
 import { useBgm } from '@/composables/useBgm'
-import { getGroupedNavigation, getWorkNavigationSection } from '@/router/nav'
+import { getGroupedNavigation, getRegisteredDeepLinks, getWorkNavigationSection } from '@/router/nav'
 import { useRpcStore } from '@/stores/rpc'
 import { useActiveMode, switchActiveMode } from '@/composables/useActiveMode'
 import { useFreshTaskDraft } from '@/composables/useFreshTaskDraft'
@@ -295,7 +297,8 @@ const allCommands = computed<Command[]>(() => {
   }
 
   // Diagnostic Logs remains directly reachable without promoting it back into
-  // the rail; the Overview command already opens Status.
+  // the rail. Overview itself is registered separately below: /usage opens the
+  // Usage tab and must not masquerade as the Overview/Status destination.
   const demoted: Array<{ path: string; name: string; icon: IconName; group: string }> = [
     { path: '/logs', name: 'logs', icon: 'logs', group: 'Observe' },
   ]
@@ -332,6 +335,25 @@ const allCommands = computed<Command[]>(() => {
         run: navTo(item.path),
       })
     }
+  }
+
+  // Explicit deep links for hub/advanced pages that intentionally have no
+  // meta.group. Merge by the same nav:${path} id as every other route command;
+  // in particular, /overview is distinct from /usage and must not be inferred
+  // from the Usage command.
+  for (const item of getRegisteredDeepLinks()) {
+    const id = `nav:${item.path}`
+    if (known.has(id)) continue
+    known.add(id)
+    const title = t(item.titleKey)
+    out.push({
+      id,
+      title,
+      icon: item.icon,
+      keywords: `${title} ${item.path} ${item.keywords}`.toLowerCase(),
+      group: item.group,
+      run: navTo(item.path),
+    })
   }
 
   // The Channels hub entry opens the workspace; this separate action lands in
@@ -1152,7 +1174,7 @@ function onBackdrop(e: MouseEvent) {
   min-height: 44px;
   padding: 0 12px;
   background: var(--bg-surface);
-  border: 1px solid var(--border);
+  border: 1px solid var(--border-strong);
   border-radius: var(--radius-control);
   transition: border-color var(--dur-fast), background var(--dur-fast);
 }

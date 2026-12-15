@@ -428,8 +428,8 @@ onBeforeUnmount(() => {
   display: flex;
   flex: 0 0 auto;
   align-items: center;
-  gap: 6px;
-  padding: 6px 10px;
+  gap: var(--sp-2);
+  padding: var(--sp-2) var(--sp-3);
   border-bottom: 1px solid var(--border);
   background: var(--bg-elevated, var(--bg-surface));
 }
@@ -439,7 +439,7 @@ onBeforeUnmount(() => {
 .pet-editor__btn {
   display: inline-flex;
   align-items: center;
-  gap: 4px;
+  gap: var(--sp-1);
   padding: 3px 8px;
   border: 1px solid var(--border);
   border-radius: var(--radius-sm);
@@ -466,7 +466,7 @@ onBeforeUnmount(() => {
 .pet-editor__hint,
 .pet-editor__note,
 .pet-editor__error {
-  margin: 8px 12px;
+  margin: var(--sp-2) var(--sp-3);
   font-size: var(--fs-xs);
   line-height: 1.6;
 }
@@ -479,8 +479,8 @@ onBeforeUnmount(() => {
   display: flex;
   flex: 0 0 auto;
   align-items: center;
-  gap: 6px;
-  padding: 6px 12px;
+  gap: var(--sp-2);
+  padding: var(--sp-2) var(--sp-3);
   border-bottom: 1px solid color-mix(in srgb, var(--accent) 26%, transparent);
   background: color-mix(in srgb, var(--accent) 9%, transparent);
   color: var(--text);
@@ -491,8 +491,8 @@ onBeforeUnmount(() => {
   display: flex;
   flex: 0 0 auto;
   align-items: center;
-  gap: 8px;
-  padding: 6px 12px;
+  gap: var(--sp-2);
+  padding: var(--sp-2) var(--sp-3);
   border-bottom: 1px solid color-mix(in srgb, var(--warn) 30%, transparent);
   background: color-mix(in srgb, var(--warn) 12%, transparent);
   color: var(--text);
@@ -520,7 +520,7 @@ onBeforeUnmount(() => {
   flex: 1 1 auto;
   min-height: 0;
   overflow: auto;
-  padding: 8px 0 40px;
+  padding: var(--sp-2) 0 var(--sp-8);
   font-family: var(--font-mono, ui-monospace, SFMono-Regular, Menlo, Consolas, monospace);
   font-size: var(--fs-xs);
   line-height: 1.55;
@@ -528,9 +528,9 @@ onBeforeUnmount(() => {
 
 .pet-editor__diff-legend {
   display: flex;
-  gap: 8px;
-  margin: 0 0 6px;
-  padding: 0 12px;
+  gap: var(--sp-2);
+  margin: 0 0 var(--sp-2);
+  padding: 0 var(--sp-3);
   font-size: var(--fs-xs);
 }
 
@@ -541,8 +541,8 @@ onBeforeUnmount(() => {
 
 .pet-editor__diff-row {
   display: flex;
-  gap: 8px;
-  padding: 0 12px;
+  gap: var(--sp-2);
+  padding: 0 var(--sp-3);
   white-space: pre;
 }
 
@@ -555,8 +555,8 @@ onBeforeUnmount(() => {
 .pet-editor__foot {
   display: flex;
   flex: 0 0 auto;
-  gap: 12px;
-  padding: 4px 12px;
+  gap: var(--sp-3);
+  padding: var(--sp-1) var(--sp-3);
   border-top: 1px solid var(--border);
   color: var(--text-dim);
   font-size: var(--fs-2xs);

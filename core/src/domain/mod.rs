@@ -115,7 +115,11 @@ pub enum ModeIntensity {
 
 impl ModeIntensity {
     pub fn all() -> &'static [ModeIntensity] {
-        &[ModeIntensity::Minimal, ModeIntensity::Standard, ModeIntensity::Extreme]
+        &[
+            ModeIntensity::Minimal,
+            ModeIntensity::Standard,
+            ModeIntensity::Extreme,
+        ]
     }
     pub fn as_key(&self) -> &'static str {
         match self {
@@ -178,18 +182,30 @@ impl WorkingMode {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum UserMode {
-    MinimalAsk, MinimalPlan, MinimalDoIt,
-    StandardAsk, StandardPlan, StandardDoIt,
-    ExtremeAsk, ExtremePlan, ExtremeDoIt,
+    MinimalAsk,
+    MinimalPlan,
+    MinimalDoIt,
+    StandardAsk,
+    StandardPlan,
+    StandardDoIt,
+    ExtremeAsk,
+    ExtremePlan,
+    ExtremeDoIt,
 }
 
 impl UserMode {
     /// 九种组合的规范顺序（强度优先）。
     pub fn all() -> &'static [UserMode] {
         &[
-            UserMode::MinimalAsk, UserMode::MinimalPlan, UserMode::MinimalDoIt,
-            UserMode::StandardAsk, UserMode::StandardPlan, UserMode::StandardDoIt,
-            UserMode::ExtremeAsk, UserMode::ExtremePlan, UserMode::ExtremeDoIt,
+            UserMode::MinimalAsk,
+            UserMode::MinimalPlan,
+            UserMode::MinimalDoIt,
+            UserMode::StandardAsk,
+            UserMode::StandardPlan,
+            UserMode::StandardDoIt,
+            UserMode::ExtremeAsk,
+            UserMode::ExtremePlan,
+            UserMode::ExtremeDoIt,
         ]
     }
 
@@ -227,17 +243,27 @@ impl UserMode {
 
     pub fn intensity(&self) -> ModeIntensity {
         match self {
-            UserMode::MinimalAsk | UserMode::MinimalPlan | UserMode::MinimalDoIt => ModeIntensity::Minimal,
-            UserMode::StandardAsk | UserMode::StandardPlan | UserMode::StandardDoIt => ModeIntensity::Standard,
-            UserMode::ExtremeAsk | UserMode::ExtremePlan | UserMode::ExtremeDoIt => ModeIntensity::Extreme,
+            UserMode::MinimalAsk | UserMode::MinimalPlan | UserMode::MinimalDoIt => {
+                ModeIntensity::Minimal
+            }
+            UserMode::StandardAsk | UserMode::StandardPlan | UserMode::StandardDoIt => {
+                ModeIntensity::Standard
+            }
+            UserMode::ExtremeAsk | UserMode::ExtremePlan | UserMode::ExtremeDoIt => {
+                ModeIntensity::Extreme
+            }
         }
     }
 
     pub fn working(&self) -> WorkingMode {
         match self {
             UserMode::MinimalAsk | UserMode::StandardAsk | UserMode::ExtremeAsk => WorkingMode::Ask,
-            UserMode::MinimalPlan | UserMode::StandardPlan | UserMode::ExtremePlan => WorkingMode::Plan,
-            UserMode::MinimalDoIt | UserMode::StandardDoIt | UserMode::ExtremeDoIt => WorkingMode::DoIt,
+            UserMode::MinimalPlan | UserMode::StandardPlan | UserMode::ExtremePlan => {
+                WorkingMode::Plan
+            }
+            UserMode::MinimalDoIt | UserMode::StandardDoIt | UserMode::ExtremeDoIt => {
+                WorkingMode::DoIt
+            }
         }
     }
 
@@ -260,15 +286,25 @@ mod user_mode_tests {
     fn user_mode_is_nine_canonical_combos() {
         assert_eq!(UserMode::all().len(), 9);
         for m in UserMode::all() {
-            assert!(UserMode::from_key(m.as_key()) == Some(*m), "{} 往返失败", m.as_key());
+            assert!(
+                UserMode::from_key(m.as_key()) == Some(*m),
+                "{} 往返失败",
+                m.as_key()
+            );
             assert_eq!(*m, UserMode::from_key(m.as_key()).unwrap());
         }
     }
 
     #[test]
     fn user_mode_key_accepts_hyphen_and_case() {
-        assert_eq!(UserMode::from_key("minimal-ask"), Some(UserMode::MinimalAsk));
-        assert_eq!(UserMode::from_key("EXTREME_DOIT"), Some(UserMode::ExtremeDoIt));
+        assert_eq!(
+            UserMode::from_key("minimal-ask"),
+            Some(UserMode::MinimalAsk)
+        );
+        assert_eq!(
+            UserMode::from_key("EXTREME_DOIT"),
+            Some(UserMode::ExtremeDoIt)
+        );
         assert_eq!(UserMode::from_key("bogus"), None);
     }
 
@@ -285,11 +321,20 @@ mod user_mode_tests {
         // Ask is always advisory Solo.
         assert_eq!(AgentMode::derive(UserMode::ExtremeAsk), AgentMode::Solo);
         // DoIt escalates by intensity.
-        assert_eq!(AgentMode::derive(UserMode::MinimalDoIt), AgentMode::DualLeader);
-        assert_eq!(AgentMode::derive(UserMode::StandardDoIt), AgentMode::ExpertTeam);
+        assert_eq!(
+            AgentMode::derive(UserMode::MinimalDoIt),
+            AgentMode::DualLeader
+        );
+        assert_eq!(
+            AgentMode::derive(UserMode::StandardDoIt),
+            AgentMode::ExpertTeam
+        );
         assert_eq!(AgentMode::derive(UserMode::ExtremeDoIt), AgentMode::Cluster);
         // Extreme Plan pulls in the expert team; lesser plans stay Solo.
-        assert_eq!(AgentMode::derive(UserMode::ExtremePlan), AgentMode::ExpertTeam);
+        assert_eq!(
+            AgentMode::derive(UserMode::ExtremePlan),
+            AgentMode::ExpertTeam
+        );
         assert_eq!(AgentMode::derive(UserMode::StandardPlan), AgentMode::Solo);
     }
 

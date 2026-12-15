@@ -7,7 +7,7 @@ import json
 import uuid
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 
 import structlog
 
@@ -33,6 +33,9 @@ from .types import (
 
 __all__ = ["DeliveryReport", "JobStore"]
 log = structlog.get_logger(__name__)
+
+DEFAULT_RUN_RETENTION_DAYS = 30
+DEFAULT_MAX_RUNS_PER_JOB = 100
 
 _CREATE_RUNS_TABLE = """
 CREATE TABLE IF NOT EXISTS scheduler_runs (
@@ -928,37 +931,63 @@ class JobStore:
                 for r in rows
             ]
 
-    async def prune_runs(self, max_age_days: int = 30, max_per_job: int = 100) -> int:
-        """Delete old execution records. Returns total rows deleted."""
-        from datetime import UTC, timedelta
+    async def prune_runs(
+        self,
+        max_age_days: int = DEFAULT_RUN_RETENTION_DAYS,
+        max_per_job: int = DEFAULT_MAX_RUNS_PER_JOB,
+        *,
+        now: datetime | None = None,
+    ) -> int:
+        """Delete finished execution history; never touch jobs or active runs.
 
-        cutoff = (datetime.now(UTC) - timedelta(days=max_age_days)).isoformat()
+        ``finished_at IS NULL`` can mean an in-flight/reserved execution or a
+        crash residue awaiting startup reconciliation. Both are operational
+        state, not history, so age and count retention exclude those rows.
+        """
 
-        # Delete by age
+        max_age_days = max(0, int(max_age_days))
+        max_per_job = max(1, int(max_per_job))
+        current = datetime.now(UTC) if now is None else now
+        if current.tzinfo is None:
+            current = current.replace(tzinfo=UTC)
+        else:
+            current = current.astimezone(UTC)
+        cutoff = (current - timedelta(days=max_age_days)).isoformat()
+
+        # Delete old finished history only. There is intentionally no DELETE
+        # against scheduler_jobs and no selection of due/pending jobs here.
         cur = await self._db().execute(
-            "DELETE FROM scheduler_runs WHERE started_at < ?",
+            """
+            DELETE FROM scheduler_runs
+            WHERE finished_at IS NOT NULL
+              AND julianday(started_at) < julianday(?)
+            """,
             (cutoff,),
         )
-        deleted = cur.rowcount
+        deleted = max(0, cur.rowcount or 0)
 
-        # Delete excess per job (keep newest max_per_job)
-        async with self._db().execute("SELECT DISTINCT job_id FROM scheduler_runs") as cur2:
+        # Delete excess finished history per job, retaining the newest rows.
+        async with self._db().execute(
+            "SELECT DISTINCT job_id FROM scheduler_runs WHERE finished_at IS NOT NULL"
+        ) as cur2:
             job_ids = [r[0] for r in await cur2.fetchall()]
 
         for job_id in job_ids:
             cur3 = await self._db().execute(
                 """
                 DELETE FROM scheduler_runs
-                WHERE job_id = ? AND id NOT IN (
+                WHERE job_id = ?
+                  AND finished_at IS NOT NULL
+                  AND id NOT IN (
                     SELECT id FROM scheduler_runs
-                    WHERE job_id = ?
-                    ORDER BY started_at DESC
+                    WHERE job_id = ? AND finished_at IS NOT NULL
+                    ORDER BY julianday(started_at) DESC, id DESC
                     LIMIT ?
-                )
+                  )
                 """,
                 (job_id, job_id, max_per_job),
             )
-            deleted += cur3.rowcount
+            deleted += max(0, cur3.rowcount or 0)
 
         await self._db().commit()
         return deleted

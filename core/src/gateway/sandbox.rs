@@ -460,7 +460,10 @@ mod tests {
         let v = sandbox_setup_status(&json!({}));
         let state = v["state"].as_str().unwrap_or_default();
         assert!(
-            matches!(state, "ready" | "not_setup" | "setting_up" | "failed" | "unavailable"),
+            matches!(
+                state,
+                "ready" | "not_setup" | "setting_up" | "failed" | "unavailable"
+            ),
             "state 必须是 webui 已知五态之一: {state}"
         );
         assert_eq!(v["downloadRequired"], false);
@@ -474,7 +477,10 @@ mod tests {
         );
         let reason = v["reasonCode"].as_str().unwrap_or_default();
         assert!(
-            matches!(reason, "ready" | "not_installed" | "cannot_install" | "broken"),
+            matches!(
+                reason,
+                "ready" | "not_installed" | "cannot_install" | "broken"
+            ),
             "reasonCode 必须三分类可判定: {reason}"
         );
         if reason != "ready" {

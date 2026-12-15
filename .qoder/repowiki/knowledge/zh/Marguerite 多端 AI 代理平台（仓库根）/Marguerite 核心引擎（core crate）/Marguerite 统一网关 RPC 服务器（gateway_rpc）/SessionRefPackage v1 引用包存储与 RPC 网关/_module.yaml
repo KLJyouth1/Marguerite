@@ -1,0 +1,27 @@
+schema_version: 1
+module_path: core_engine/gateway_rpc/session_refs_parser_store
+title: SessionRefPackage v1 引用包存储与 RPC 网关
+scope:
+    - core/src/gateway/session_refs/
+source_files: []
+depends_on: []
+related_to:
+    - path: core_engine/gateway_rpc/gateway_workspaces_kb_skills
+      reason: SessionRefPackage v1 引用包解析时直接读取工作区与知识图谱索引以构建引用描述文件
+kk_module_id: 2f1bc157-20de-4a3d-9f31-86254429f1a3
+kk_cards:
+    architecture_design:
+        id: eeeb5d8b-706d-41c6-819a-d74477b0f663
+        title: SessionRefPackage v1 引用包存储与 RPC 网关
+    coding_conventions:
+        id: dfd46375-5c25-4531-a4cc-2003e4d2e7c0
+        title: SessionRefPackage v1 引用包存储与 RPC 网关
+    overview:
+        id: 6ebdfd98-6283-4fcc-8cc4-0be3d50facc2
+        title: SessionRefPackage v1 引用包存储与 RPC 网关
+    tech_stack:
+        id: 29fe0cfb-db35-40ad-bb8a-3e3c96b076a3
+        title: SessionRefPackage v1 引用包存储与 RPC 网关
+    unique_setup_and_commands:
+        id: ef5407d2-2c38-4191-b596-628b3f17357f
+        title: SessionRefPackage v1 引用包存储与 RPC 网关

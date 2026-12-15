@@ -3,16 +3,17 @@
 //! 提供 CLI 路由、配置管理、Agent 运行时、模型路由、工具循环、MCP 客户端等核心功能。
 
 pub mod agent;
-pub mod assistant;
-/// v3.4 PSI 意识引擎（Aris Brain）：量子认知循环 + 八维情感 + GWT 广播
-pub mod rules;
 pub mod aris_brain;
+pub mod assistant;
 pub mod audit_store;
 pub mod automation;
 /// bot 作为一等实体（Top 1）：会话 / 记忆 / 定时任务的归属与隔离。
 /// 数据层只增列（NULL = 无 bot 旧数据），检索按 [`bot::RecallScope`] 过滤，
 /// 工作区 `data_dir/workspaces/<bot>`，迁移见 [`bot::migration`]。
 pub mod bot;
+/// 任务简报（#19）：口语诉求 → LLM 蒸馏结构化简报 → 用户编辑/确认 → 喂既有自主计划链。
+/// 域逻辑（类型/存储/状态机/profile 模板/蒸馏）在 `brief`；RPC 薄接线在 `gateway::brief_rpc`。
+pub mod brief;
 pub mod browser;
 pub mod cache;
 pub mod chain;
@@ -25,8 +26,8 @@ pub mod context;
 /// 落盘台账 + 授权流注册表（方法/通知/提示/结算）。
 pub mod credentials;
 pub mod deploy;
-pub mod dev;
 pub mod desktop_automation;
+pub mod dev;
 /// 万物互联设备总线（WP1）：统一设备注册 + 危险等级 L0-L3 + 协议 adapter
 /// （HA REST/WS、MQTT）。仅 127.0.0.1 网关出向 LAN；物理致动默认 fail-closed。
 pub mod devices;
@@ -45,7 +46,16 @@ pub mod events;
 pub mod games;
 pub mod gateway;
 /// 生成式 UI 交互契约（Track C）：版本化 `Widget` 枚举、action 事件回模型、
-/// 沙箱 XSS 校验。渲染层只消费类型化 widget，且入渲染前必须过 `genui::validate`。
+/// 沙箱 XSS 校验（[`genui::validate`]）。
+///
+/// 校验的实际覆盖面（2026-12-07 实测，勿越界声明）：
+/// `genui::render` 的**两个公开渲染入口** `render_widget` / `render_button_hover`
+/// （及其 `try_render_widget` / `try_render_button_hover` 变体）已在绘制前强制调用
+/// `genui::validate::validate_contract_widget` / `validate_contract_button`，
+/// 命中注入面即**拒绝渲染**（`try_*` 返回 `GenUiError::Unsafe`，兼容签名版直接不绘制）。
+/// 边界：① `genui::widget::Widget`（Track C 文档）当前**没有**渲染器，其 `validate`
+/// 需调用方显式调用，引擎不替它自动把关；② 本模块之外的绘制路径（如 webui 前端
+/// 直接消费 JSON）不在此闸门内。
 pub mod genui;
 /// 目标循环（Goal Round Driver，Track 1）：单一持久化完成目标 + 自治续轮
 /// （armed/disarmed）+ resume/pause/complete/blocked 状态机。对齐 DSH goal 子系统。
@@ -62,22 +72,25 @@ pub mod kb;
 pub mod line;
 pub mod mcp;
 pub mod memory;
+pub mod miniapp;
 pub mod mode;
 pub mod model;
+/// 局域网移动节点接入层（手机端配对的闸门）：一次性配对码、逐设备可撤销令牌、
+/// 最小作用域、事件审计，以及「要不要开局域网监听」的唯一判据 `decide_bind`。
+/// **本片不含监听器** —— 网关仍写死 127.0.0.1（不变量 #1）。
+pub mod node;
 /// S6 可观测性：按大小轮转 + 目录封顶的日志、全仓唯一脱敏（`scrub_text`）、
 /// `--export-diagnostics` 诊断包导出。三者共用一条纪律：任何离开本机的文本
 /// 必经 `observability::redact::scrub_text`。
 pub mod observability;
-pub mod orchestration;
 pub mod ops;
+pub mod orchestration;
 pub mod persistence;
 /// DSH persona 组合渲染移植（上游 persona 包）：PersonaSection 有序拼接 +
 /// complete 阻断后续段 + `{{model}}`/`{{cwd}}` 模板解析。
 pub mod persona;
-/// Vault 主口令闭环（P0-2）：用户主口令 + PBKDF2-HMAC-SHA256 派生的 32 字节主密钥，
-/// 替换本地随机 `model.key`。提供首启门禁与可诊断错误，由 `model::byok` 无缝接入。
-pub mod vault;
 pub mod plan;
+pub mod platform;
 pub mod plugins;
 /// 德州扑克游戏引擎（Game Hall / 赌 Token）：纯逻辑、确定性 RNG、可序列化。
 /// 房间模型传输无关；跨机联机需 relay 服务（本切片落地本地多人对战 + AI 座位）。
@@ -96,13 +109,9 @@ pub mod research;
 /// 代码审查报告（线 A）：`review.diff` / `review.applyFix` 的确定性命中面。
 /// 数据源唯一取 `gateway::session_changes::file_changes`，不自行读 git。
 pub mod review;
-pub mod miniapp;
-pub mod platform;
-/// 局域网移动节点接入层（手机端配对的闸门）：一次性配对码、逐设备可撤销令牌、
-/// 最小作用域、事件审计，以及「要不要开局域网监听」的唯一判据 `decide_bind`。
-/// **本片不含监听器** —— 网关仍写死 127.0.0.1（不变量 #1）。
-pub mod node;
 pub mod router;
+/// v3.4 PSI 意识引擎（Aris Brain）：量子认知循环 + 八维情感 + GWT 广播
+pub mod rules;
 /// 重型运行时状态（ASR / 本地量化模型）：诚实占位 + 下载源指引，不预下载。
 pub mod runtime;
 pub mod sandbox;
@@ -121,16 +130,20 @@ pub mod tools;
 pub mod tui;
 pub mod types;
 pub mod usage;
-pub mod workspace;
+/// Vault 主口令闭环（P0-2）：用户主口令 + PBKDF2-HMAC-SHA256 派生的 32 字节主密钥，
+/// 替换本地随机 `model.key`。提供首启门禁与可诊断错误，由 `model::byok` 无缝接入。
+pub mod vault;
 pub mod vision;
 /// 工作台领域/数据层（Track D，锚 DSH-better-sidebar）：面板注册表、AgentMeta 目录、
-/// 主题 token 表、用量仪表、鲸鱼娘状态机的纯逻辑主干。渲染层（Vue/TUI）须消费此 domain，
-/// 且任何进入渲染的文本须先过 `genui::validate` 类闸门防注入。
+/// 主题 token 表、用量仪表、鲸鱼娘状态机的纯逻辑主干。渲染层（Vue/TUI）须消费此 domain。
+/// 本模块只产出纯数据，自身不做转义/过滤；文本注入防护仅在 `genui::render` 的两个公开
+/// 渲染入口被强制执行（覆盖面与边界见 [`genui`] 模块文档），其它渲染路径不在该闸门内。
 pub mod workbench;
 /// DSH workflow/ralph 移植（上游 dsh-tool-workflow + dsh-tool-ralph）：
 /// 声明式 WorkflowSpec（阶段内 fan-out、阶段间屏障、单条失败不拖垮整轮）+
 /// Ralph 每轮全新子代理循环（工作区共享记忆、有界结构化报告）。
 pub mod workflow;
+pub mod workspace;
 
 /// T-1.8 / DSH 跨模块闭环测试骨架（仅 `cfg(test)` 编译，**不导出任何生产符号**）。
 ///
@@ -140,9 +153,9 @@ pub mod workflow;
 #[cfg(test)]
 pub mod tests {
     pub mod dsh_e2e;
-    pub mod test_serialization;
-    pub mod team_kernel_e2e;
     /// 联合调用闭环集成测试（v10）：模型路由 → 智能体 → 工具 串起来（离线 mock）。
     pub mod joint_call;
     pub mod mock_http;
+    pub mod team_kernel_e2e;
+    pub mod test_serialization;
 }

@@ -31,6 +31,16 @@ const open = ref(false)
 const connectMode = ref(false)
 const connectFrom = ref('')
 const dialogPanel = ref<HTMLElement | null>(null)
+const rootEl = ref<HTMLElement | null>(null)
+/**
+ * S-1（2026-12-03）：图编辑器模态不能 Teleport 到 body——那会逃出
+ * data-skin="studio-amber" 的挂载点（main#content），整套 L1 token 回落
+ * 浅色主题（白底 + 蓝 accent）。也不能就地渲染：宿主 .studio-float 带
+ * backdrop-filter，会成为 fixed 后代的包含块并把模态裁进 296px 侧板。
+ * 所以打开时解析最近的 [data-skin] 祖先作为 Teleport 目标，模态继承
+ * 当前生效的皮肤（不写死 skin id）；无皮肤祖先（独立挂载/测试）回落 body。
+ */
+const modalHost = ref<Element | string>('body')
 
 const LABEL: Record<string, string> = {
   script: 'studio.workflow.nodeScript',
@@ -149,6 +159,7 @@ async function removeEdge(edge: WorkflowEdge, index: number): Promise<void> {
 }
 
 function openFlow() {
+  modalHost.value = rootEl.value?.closest('[data-skin]') ?? 'body'
   open.value = true
   connectMode.value = false
   connectFrom.value = ''
@@ -191,7 +202,7 @@ useDialogA11y(dialogPanel, open, closeFlow)
 </script>
 
 <template>
-  <section class="flow" data-testid="studio-workflow">
+  <section ref="rootEl" class="flow" data-testid="studio-workflow">
     <header class="flow__head">
       <h2 class="flow__title">{{ t('studio.workflow.title') }}</h2>
       <span class="flow__sub">{{ shot ? shot.title : t('studio.workflow.noShot') }}</span>
@@ -242,7 +253,7 @@ useDialogA11y(dialogPanel, open, closeFlow)
     </button>
     <p v-if="!nodes.length" class="flow__empty">{{ t('studio.workflow.empty') }}</p>
 
-    <Teleport to="body">
+    <Teleport :to="modalHost">
       <div v-if="open" class="flow-modal" @click.self="closeFlow">
         <section ref="dialogPanel" class="flow-modal__panel" role="dialog" aria-modal="true" :aria-label="t('studio.workflow.graphTitle')">
           <header class="flow-modal__head">
@@ -375,7 +386,7 @@ useDialogA11y(dialogPanel, open, closeFlow)
   display: flex;
   flex-direction: column;
   gap: 7px;
-  padding: 10px 12px;
+  padding: var(--sp-3) var(--sp-3);
   border: 1px solid var(--border);
   border-radius: var(--radius-lg);
   background: var(--bg-surface);
@@ -426,7 +437,7 @@ useDialogA11y(dialogPanel, open, closeFlow)
   grid-template-columns: 8px 1fr auto auto;
   align-items: center;
   gap: var(--sp-2);
-  padding: 4px 6px;
+  padding: var(--sp-1) var(--sp-2);
   border-radius: var(--radius-sm);
   font-size: 11px;
   color: var(--text-muted);
@@ -506,7 +517,8 @@ useDialogA11y(dialogPanel, open, closeFlow)
 .flow-modal {
   position: fixed;
   inset: 0;
-  z-index: 90;
+  /* 应用级浮层：只引用 layers.css token（原裸数字 90 违反令牌纪律）。 */
+  z-index: var(--layer-modal-scrim);
   display: flex;
   align-items: center;
   justify-content: center;

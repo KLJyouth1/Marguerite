@@ -46,7 +46,8 @@ fn attribution_exposes_all_token_fields_and_serializes_contract() {
             "cache_read_tokens": 3
         })
     );
-    let decoded: UsageAttribution = serde_json::from_value(encoded).expect("deserialize attribution");
+    let decoded: UsageAttribution =
+        serde_json::from_value(encoded).expect("deserialize attribution");
     assert_eq!(decoded, value);
 }
 
@@ -103,7 +104,10 @@ fn cache_read_accepts_missing_null_and_zero() {
     }))
     .expect("null cache field is accepted");
     assert_eq!(null_value.cache_read_tokens, None);
-    assert_eq!(serde_json::to_value(&null_value).unwrap()["cache_read_tokens"], json!(null));
+    assert_eq!(
+        serde_json::to_value(&null_value).unwrap()["cache_read_tokens"],
+        json!(null)
+    );
 
     let zero = attribution("r", "s", "m", 1, 2, Some(0));
     assert_eq!(zero.cache_read_tokens, Some(0));
@@ -120,7 +124,9 @@ fn accumulation_keeps_run_session_model_isolated() {
     assert_eq!(first.cache_read_tokens, Some(4));
 
     let foreign_run = attribution("run-2", "session-1", "model-a", 1, 1, Some(1));
-    let error = first.accumulate(&foreign_run).expect_err("different run must be isolated");
+    let error = first
+        .accumulate(&foreign_run)
+        .expect_err("different run must be isolated");
     assert!(matches!(error, AttributionError::ScopeMismatch { .. }));
     assert_eq!(first.total_tokens, 20);
 }
@@ -138,8 +144,15 @@ fn negative_values_are_rejected_by_unsigned_contract() {
 fn accumulation_reports_overflow_without_mutating_attribution() {
     let mut value = attribution("r", "s", "m", u64::MAX, 0, Some(u64::MAX));
     let increment = attribution("r", "s", "m", 0, 1, Some(1));
-    let error = value.accumulate(&increment).expect_err("overflow must fail");
-    assert!(matches!(error, AttributionError::Overflow { field: "total_tokens" }));
+    let error = value
+        .accumulate(&increment)
+        .expect_err("overflow must fail");
+    assert!(matches!(
+        error,
+        AttributionError::Overflow {
+            field: "total_tokens"
+        }
+    ));
     assert_eq!(value.prompt_tokens, u64::MAX);
     assert_eq!(value.completion_tokens, 0);
     assert_eq!(value.total_tokens, u64::MAX);

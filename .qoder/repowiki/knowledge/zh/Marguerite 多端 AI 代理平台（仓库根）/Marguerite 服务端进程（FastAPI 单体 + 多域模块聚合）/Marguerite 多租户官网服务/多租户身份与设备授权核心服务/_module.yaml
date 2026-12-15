@@ -1,0 +1,30 @@
+schema_version: 1
+module_path: backend_server/app_multitenant/core_identity
+title: 多租户身份与设备授权核心服务
+scope:
+    - server/app/multitenant/auth.py
+    - server/app/multitenant/device.py
+    - server/app/multitenant/memberships.py
+    - server/app/multitenant/base_url.py
+    - server/app/multitenant/db.py
+    - server/app/multitenant/util.py
+    - server/app/multitenant/__init__.py
+source_files: []
+depends_on: []
+related_to:
+    - path: backend_server/app_official_mcp
+      reason: 官方 MCP 开发者门户的 API Key 签发由多租户身份服务提供凭据校验以完成颁发审批
+kk_module_id: d63bd66d-2314-4e17-90ac-a30414c44422
+kk_cards:
+    architecture_design:
+        id: c1aa2b59-48cc-40f0-ae5e-484e7538a02b
+        title: 多租户身份与设备授权核心服务
+    coding_conventions:
+        id: 1fe47150-11d4-4290-9fca-ae91e2704be5
+        title: 多租户身份与设备授权核心服务
+    overview:
+        id: 28ef3198-d426-46d0-bcfd-7c7bd8085138
+        title: 多租户身份与设备授权核心服务
+    tech_stack:
+        id: 4651d100-a2e9-4624-81c4-ff54ba90a4b4
+        title: 多租户身份与设备授权核心服务

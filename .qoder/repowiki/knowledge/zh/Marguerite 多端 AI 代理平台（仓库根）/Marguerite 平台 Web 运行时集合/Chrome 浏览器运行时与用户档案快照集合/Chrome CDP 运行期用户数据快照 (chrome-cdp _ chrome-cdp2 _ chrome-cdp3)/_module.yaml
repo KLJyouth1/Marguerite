@@ -1,0 +1,27 @@
+schema_version: 1
+module_path: platform_web_runtime/chrome_runtime/chrome_cdp_session
+title: Chrome CDP 运行期用户数据快照 (chrome-cdp / chrome-cdp2 / chrome-cdp3)
+scope:
+    - platform/runtime/chrome-cdp/
+    - platform/runtime/chrome-cdp2/
+    - platform/runtime/chrome-cdp3/
+source_files: []
+depends_on: []
+related_to: []
+version_of:
+    - path: platform_web_runtime/chrome_runtime/register_sessions
+      reason: register_sessions 与 chrome-cdp-session 是同一类 Chrome 注册会话配置目录的两个版本（register2/register3 vs cdp/cdp2/cdp3）
+kk_module_id: 842e4565-60fd-406a-80fb-2768cbd7b3a8
+kk_cards:
+    architecture_design:
+        id: 54942de9-fb65-4c45-a74d-8598a559e3d4
+        title: Chrome CDP 运行期用户数据快照 (chrome-cdp / chrome-cdp2 / chrome-cdp3)
+    coding_conventions:
+        id: d9574874-3490-4b05-b321-0a6ab46c823e
+        title: Chrome CDP 运行期用户数据快照 (chrome-cdp / chrome-cdp2 / chrome-cdp3)
+    overview:
+        id: 6c22e0c0-1da3-4ad5-aa15-a3c78b028ede
+        title: Chrome CDP 运行期用户数据快照 (chrome-cdp / chrome-cdp2 / chrome-cdp3)
+    tech_stack:
+        id: 684938e0-1fc5-4c39-a171-b9466340d641
+        title: Chrome CDP 运行期用户数据快照 (chrome-cdp / chrome-cdp2 / chrome-cdp3)

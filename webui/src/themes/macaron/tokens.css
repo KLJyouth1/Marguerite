@@ -7,7 +7,8 @@
  *     柔和的马卡龙色只出现在大面积背景渐变 / 光池 / 白玻璃纱里（world.css 用
  *     color-mix 把这些深档兑白成柔光），小面积标记用中调 --*-fill；
  *   · 对比度经 check-webui-colors.mjs 全量 WCAG 校验通过：text≈10:1、muted≈5:1、
- *     dim 四底面≥4.5:1、ink(accent/status)≥4.5:1、fill 标记≥3:1、foreground/accent≥3:1。
+ *     dim 四底面≥4.5:1、ink(accent/status)≥4.5:1、fill 标记≥3:1、border-strong/bg≥3:1、
+ *     foreground/accent≥4.5:1（按钮文字是正文，不是图形）。
  *
  * 玻璃参数（--glass-*）单独成组：world.css 只消费这些令牌，参数面板改的就是它们。
  * 浅色玻璃的"纱"是**白纱**（--bg-surface 不透明度），不是 liquid-glass 的暗纱：
@@ -27,7 +28,7 @@
   --text-dim: #6d6961;
 
   --border: #e3dcd1;
-  --border-strong: #8f8778; /* 浅底边界 ≥3:1（WCAG 1.4.11） */
+  --border-strong: #8d8576; /* 浅底边界 ≥3:1（WCAG 1.4.11）；2026-12-14: #8f8778 压 --bg-surface-2（表单控件底）只有 2.95:1 → 3.03:1，压 --bg 3.24:1 */
   --border-focus: #436c9b;
   --card: #fdfbf7;
   --hairline: #ece5da;
@@ -37,7 +38,7 @@
   --accent-hover: #3a608d;
   --accent-deep: #33557d;
   --accent-secondary: #8a5d2c;
-  --accent-foreground: #172029; /* 深墨压在天蓝主按钮上 ≥3:1 */
+  --accent-foreground: #ffffff; /* 2026-12-14: 深墨 #172029 压天蓝只有 3.02:1；白字 5.44:1（AA 正文 4.5）。--accent 不能再调亮（它本身是链接文字，压 --bg 需 ≥4.5:1，实测 4.84） */
 
   /* 状态：深墨字色档（浅底≥4.5:1）；中调马卡龙填充档在下方 --*-fill（≥3:1 标记） */
   --ok: #276b4e;
@@ -143,34 +144,34 @@
 /* ── APP 新版视觉（玛格丽特 APP · 2026-11-17）─────────────────────────
    用户点名美学：soft sky-blue → warm beige cream 渐变 / frosted glassmorphism /
    large rounded cards / soft drop shadow / Apple-style minimal /
-   pastel lavender + sky blue + warm sand / circular iridescent avatar /
+   pastel mint + sky blue + warm sand / circular pearl avatar ring /
    white pill buttons / thin-line icons / bottom floating frosted dock。
    纪律：只**新增** --app-* 装饰令牌；差异化契约签名（14/24/28/32 | +2 airy |
    shadow | soft）与 WCAG 已校验色档一律不动。--app-* 只用于大面积背景 / 环 /
    投影 / 线宽，不做正文色（正文仍走 --text / --text-muted / --accent）。
+   2026-12-13：紫粉渐变按「顶级大众审美」退役——薰衣草（--app-lavender）与
+   虹彩粉（--app-iris-pink）删除，屏底与头像环只留 薄荷 / 天蓝 / 晨雾 / 暖砂。
    消费方：world.css §11 与 docs/design/app-ui/prototype.html（令牌值快照）。 */
 [data-theme='macaron'] {
-  /* 粉彩三原色 + 晨雾过渡色（大面积渐变专用，低饱和） */
+  /* 粉彩装饰色 + 晨雾过渡色（大面积渐变专用，低饱和） */
   --app-sky: #aecde8;        /* soft sky blue */
-  --app-lavender: #c9b9e6;   /* pastel lavender */
   --app-sand: #e6d3b3;       /* warm sand */
   --app-cream: #f5f1ea;      /* warm beige cream，与 --bg 同源 */
-  --app-mist: #dce9f5;       /* 天蓝→薰衣草之间的晨雾过渡 */
+  --app-mist: #dce9f5;       /* 天蓝 → 暖米杏之间的晨雾过渡 */
 
-  /* APP 渐变底：soft sky-blue → warm beige cream，中段薰衣草晨雾 */
+  /* APP 渐变底：soft sky-blue → 晨雾 → warm beige cream（无紫色中段） */
   --app-gradient: linear-gradient(168deg,
     var(--app-sky) 0%,
-    color-mix(in srgb, var(--app-lavender) 42%, var(--app-mist)) 34%,
-    var(--app-cream) 68%,
+    var(--app-mist) 36%,
+    var(--app-cream) 70%,
     color-mix(in srgb, var(--app-sand) 55%, var(--app-cream)) 100%);
 
-  /* 虹彩头像环：低饱和珍珠 conic（天蓝→薰衣草→薄荷→暖砂→粉→回天蓝），
-     虹彩只出现在环上，头像本体保持干净 */
+  /* 头像珍珠环：低饱和 conic（薄荷 → 天蓝 → 晨雾 → 暖砂 → 回薄荷，首尾闭合无接缝），
+     环是唯一的彩色面，头像本体保持干净 */
   --app-iris-mint: #bfe3d2;
-  --app-iris-pink: #ecc9d8;
   --app-avatar-ring: conic-gradient(from 210deg,
-    var(--app-sky), var(--app-lavender), var(--app-iris-mint),
-    var(--app-sand), var(--app-iris-pink), var(--app-sky));
+    var(--app-iris-mint), var(--app-sky), var(--app-mist),
+    var(--app-sand), var(--app-iris-mint));
   --app-avatar-ring-width: 3px;
   --app-avatar-gap: 2px;      /* 环与头像之间的白缝 */
   --app-avatar-size: 72px;

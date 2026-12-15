@@ -464,6 +464,7 @@
 </template>
 
 <script setup lang="ts">
+import { isMotionReduced } from '@/composables/useMotionPreference'
 import { computed, nextTick, onActivated, onDeactivated, onUnmounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { onBeforeRouteLeave, useRoute, useRouter } from 'vue-router'
@@ -1372,8 +1373,7 @@ function sectionEl(section: SectionId): HTMLElement | null {
 }
 
 function prefersReducedMotion(): boolean {
-  return typeof window.matchMedia === 'function' &&
-    window.matchMedia('(prefers-reduced-motion: reduce)').matches
+  return isMotionReduced()
 }
 
 /** The app's one scrolling container (main.content); null in bare mounts. */
@@ -1801,7 +1801,7 @@ function probeResultDetail(ch: Channel): string {
 <style scoped>
 /* ===== shared bits ===== */
 .ch-muted { color: var(--text-dim); }
-.ch-query-missing { align-items: center; background: var(--bg-surface); border: 1px solid var(--border); border-radius: var(--radius-md); color: var(--text-muted); display: flex; flex-wrap: wrap; font-size: var(--fs-sm); gap: var(--sp-2); justify-content: space-between; margin: 0 0 var(--sp-3); padding: 8px 12px; }
+.ch-query-missing { align-items: center; background: var(--bg-surface); border: 1px solid var(--border); border-radius: var(--radius-md); color: var(--text-muted); display: flex; flex-wrap: wrap; font-size: var(--fs-sm); gap: var(--sp-2); justify-content: space-between; margin: 0 0 var(--sp-3); padding: var(--sp-2) var(--sp-3); }
 .ch-query-missing > span { min-width: 0; overflow-wrap: anywhere; }
 .ch-stale { align-items: center; background: color-mix(in srgb, var(--warn) 8%, var(--bg-surface)); border: 1px solid color-mix(in srgb, var(--warn) 38%, var(--border)); border-radius: var(--radius-md); color: var(--text-muted); display: flex; font-size: var(--fs-sm); gap: var(--sp-2); margin: 0; padding: 7px 12px; }
 .ch-stale > svg { color: var(--warn); flex: 0 0 auto; }
@@ -2009,22 +2009,22 @@ function probeResultDetail(ch: Channel): string {
 /* ===== drill-in: full-page detail ===== */
 .chd { display: flex; flex-direction: column; gap: var(--sp-3); }
 .chd__crumb { align-items: center; color: var(--text-muted); display: flex; font-size: var(--fs-sm); gap: var(--sp-2); }
-.chd__back { align-items: center; background: transparent; border: 0; color: var(--text-muted); cursor: pointer; display: inline-flex; font: inherit; font-size: var(--fs-sm); gap: 5px; padding: 4px 6px 4px 0; }
+.chd__back { align-items: center; background: transparent; border: 0; color: var(--text-muted); cursor: pointer; display: inline-flex; font: inherit; font-size: var(--fs-sm); gap: var(--sp-1); padding: var(--sp-1) var(--sp-2) var(--sp-1) 0; }
 .chd__back:hover { color: var(--text); }
 .chd__crumb-sep { color: var(--text-dim); }
 .chd__crumb-name { color: var(--text); font-weight: 600; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .chd__head { align-items: center; border-bottom: 1px solid var(--border-strong, var(--border)); display: flex; flex-wrap: wrap; gap: var(--sp-3) var(--sp-4); padding-bottom: var(--sp-4); }
 .chd__head :deep(.brand-mark) { font-size: var(--fs-lg); height: 44px; width: 44px; }
-.chd__title { display: grid; gap: 4px; min-width: 0; }
+.chd__title { display: grid; gap: var(--sp-1); min-width: 0; }
 .chd__title h2 { font-size: var(--fs-xl); line-height: 1.2; margin: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.chd__factsline { align-items: center; color: var(--text-muted); display: flex; flex-wrap: wrap; font-size: var(--fs-sm); gap: 4px var(--sp-2); margin: 0; }
+.chd__factsline { align-items: center; color: var(--text-muted); display: flex; flex-wrap: wrap; font-size: var(--fs-sm); gap: var(--sp-1) var(--sp-2); margin: 0; }
 .chd__fact { min-width: 0; overflow-wrap: anywhere; }
 .chd__fact::before { color: var(--text-dim); content: '·'; margin-right: var(--sp-2); }
 .chd__fact--mono { font-family: var(--font-mono); font-size: var(--fs-xs); }
 .chd__botid { background: transparent; border: 0; color: inherit; cursor: copy; padding: 0; }
 .chd__botid:hover { color: var(--text); }
 .chd__actions { display: flex; flex-wrap: wrap; gap: var(--sp-2); margin-left: auto; }
-.chd__actions .btn { min-height: 32px; padding: 5px 10px; }
+.chd__actions .btn { min-height: 32px; padding: var(--sp-1) var(--sp-3); }
 .chd__remove { color: var(--danger); }
 .chd__cols { align-items: start; display: grid; gap: var(--sp-5); grid-template-columns: 172px minmax(0, 1fr); max-width: 1460px; }
 .chd__nav { display: flex; flex-direction: column; gap: 2px; position: sticky; top: 56px; }
@@ -2033,41 +2033,41 @@ function probeResultDetail(ch: Channel): string {
 .chd__nav button:focus-visible { border-radius: var(--radius-sm); box-shadow: var(--focus-ring); outline: 0; }
 .chd__nav button.is-active { border-left-color: var(--text); color: var(--text); font-weight: 550; }
 .chd__nav-count { color: var(--text-dim); font-size: var(--fs-xs); font-variant-numeric: tabular-nums; margin-left: auto; }
-.chd__main { display: grid; gap: 24px; max-width: 1280px; min-width: 0; }
+.chd__main { display: grid; gap: var(--sp-5); max-width: 1280px; min-width: 0; }
 .chd__section { display: grid; gap: var(--sp-3); scroll-margin-top: 64px; }
-.chd__no-evidence { font-size: var(--fs-sm); padding: 0 0 12px; }
+.chd__no-evidence { font-size: var(--fs-sm); padding: 0 0 var(--sp-3); }
 /* One-document skeleton: drill sections read as titled groups, not widgets. */
 .chd__main :deep(.ch-panel) { background: transparent; border: 0; border-radius: 0; overflow: visible; }
-.chd__main :deep(.ch-panel > h3), .chd__main :deep(.ch-panel__heading) { border-bottom: 1px solid var(--border); padding: 0 0 8px; }
+.chd__main :deep(.ch-panel > h3), .chd__main :deep(.ch-panel__heading) { border-bottom: 1px solid var(--border); padding: 0 0 var(--sp-2); }
 .chd__main :deep(.ch-panel__heading p) { margin: 2px 0 0; }
-.chd__main :deep(.ch-panel__intro) { padding: 10px 0 0; }
-.chd__main :deep(.ch-pairing-summary) { border-bottom: 0; padding: 8px 0 0; }
+.chd__main :deep(.ch-panel__intro) { padding: var(--sp-3) 0 0; }
+.chd__main :deep(.ch-pairing-summary) { border-bottom: 0; padding: var(--sp-2) 0 0; }
 .chd__main :deep(.ch-pairing-summary .is-zero), .chd__main :deep(.ch-pairing-summary .is-zero strong) { color: var(--text-dim); font-weight: 400; }
-.chd__main :deep(.ch-pairing-search) { margin: 8px 0 0; }
-.chd__main :deep(.ch-pairing-state) { flex-direction: row; gap: 10px; justify-content: flex-start; min-height: 0; padding: 16px 0; text-align: left; }
+.chd__main :deep(.ch-pairing-search) { margin: var(--sp-2) 0 0; }
+.chd__main :deep(.ch-pairing-state) { flex-direction: row; gap: var(--sp-3); justify-content: flex-start; min-height: 0; padding: var(--sp-4) 0; text-align: left; }
 .chd__main :deep(.ch-pairing-state strong) { font-weight: 550; }
-.chd__main :deep(.ch-pairing-groups h4) { padding: 12px 0 6px; }
+.chd__main :deep(.ch-pairing-groups h4) { padding: var(--sp-3) 0 var(--sp-2); }
 .chd__main :deep(.ch-pairing-row) { padding-left: 0; padding-right: 0; }
 .chd__main :deep(.ch-metrics) { gap: 0 var(--sp-5); grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); max-width: 760px; }
-.chd__main :deep(.ch-metrics > div) { border-right: 0; padding: 12px 0; }
-.chd__main :deep(.ch-facts dl > div) { padding: 10px 0; }
+.chd__main :deep(.ch-metrics > div) { border-right: 0; padding: var(--sp-3) 0; }
+.chd__main :deep(.ch-facts dl > div) { padding: var(--sp-3) 0; }
 .chd__main :deep(.cfge) { padding-left: 0; padding-right: 0; }
 
 /* Unsaved-draft dot on the Configuration sidenav item: typographic, not
    chromatic. */
 .ch-tab-dirty { color: var(--text); display: inline-block; font-size: var(--fs-2xs); line-height: 1; }
-.ch-tab-badge { background: color-mix(in srgb, var(--warn) 20%, transparent); border: 1px solid color-mix(in srgb, var(--warn) 45%, var(--border)); border-radius: var(--radius-full); color: var(--warn); font-size: var(--fs-2xs); font-weight: 700; padding: 0 6px; }
+.ch-tab-badge { background: color-mix(in srgb, var(--warn) 20%, transparent); border: 1px solid color-mix(in srgb, var(--warn) 45%, var(--border)); border-radius: var(--radius-full); color: var(--warn); font-size: var(--fs-2xs); font-weight: 700; padding: 0 var(--sp-2); }
 
 /* ===== panels shared by the drill-in sections ===== */
 .ch-panel, .ch-alert { background: var(--bg-surface); border: 1px solid var(--border); border-radius: var(--radius-md); overflow: hidden; }
-.ch-panel > h3, .ch-panel__heading { align-items: center; border-bottom: 1px solid var(--border); display: flex; justify-content: space-between; margin: 0; padding: 12px 14px; }
+.ch-panel > h3, .ch-panel__heading { align-items: center; border-bottom: 1px solid var(--border); display: flex; justify-content: space-between; margin: 0; padding: var(--sp-3) var(--sp-4); }
 .ch-panel h3 { font-size: var(--fs-sm); margin: 0; }
-.ch-panel__intro { color: var(--text-dim); font-size: var(--fs-sm); line-height: 1.5; margin: 0; padding: 12px 14px 0; }
-.ch-probe-result, .ch-alert { align-items: flex-start; display: flex; gap: 10px; padding: 12px 14px; }
+.ch-panel__intro { color: var(--text-dim); font-size: var(--fs-sm); line-height: 1.5; margin: 0; padding: var(--sp-3) var(--sp-4) 0; }
+.ch-probe-result, .ch-alert { align-items: flex-start; display: flex; gap: var(--sp-3); padding: var(--sp-3) var(--sp-4); }
 .ch-probe-result { background: color-mix(in srgb, var(--ok) 8%, var(--bg)); border: 1px solid color-mix(in srgb, var(--ok) 36%, var(--border)); border-radius: var(--radius-md); color: var(--ok); }
 .ch-probe-result.is-danger { background: color-mix(in srgb, var(--danger) 8%, var(--bg)); border-color: color-mix(in srgb, var(--danger) 36%, var(--border)); color: var(--danger); }
 .ch-probe-result.is-muted { background: var(--bg); border-color: var(--border); color: var(--text-muted); }
-.ch-probe-result__edit { margin-top: 8px; min-height: 28px; padding: 3px 9px; }
+.ch-probe-result__edit { margin-top: var(--sp-2); min-height: 28px; padding: 3px 9px; }
 .ch-probe-result p, .ch-alert p { color: var(--text-muted); font-size: var(--fs-sm); margin: 3px 0 0; }
 .ch-probe-result > div, .ch-alert > div { min-width: 0; overflow-wrap: anywhere; }
 .ch-alert.is-danger { background: color-mix(in srgb, var(--danger) 8%, var(--bg)); border-color: color-mix(in srgb, var(--danger) 38%, var(--border)); color: var(--danger); }
@@ -2080,15 +2080,15 @@ function probeResultDetail(ch: Channel): string {
 .ch-facts dt { color: var(--text-dim); font-size: var(--fs-sm); }
 .ch-facts dd { font-family: var(--font-mono); font-size: var(--fs-2xs); margin: 0; max-width: 64%; overflow-wrap: anywhere; text-align: right; }
 .ch-metrics { display: grid; grid-template-columns: repeat(2, 1fr); }
-.ch-metrics > div { border-right: 1px solid var(--border); border-top: 1px solid var(--border); display: grid; gap: 4px; padding: 14px; }
+.ch-metrics > div { border-right: 1px solid var(--border); border-top: 1px solid var(--border); display: grid; gap: var(--sp-1); padding: var(--sp-4); }
 .ch-metrics > div:nth-child(even) { border-right: 0; }
 .ch-metrics strong { font-family: var(--font-mono); font-size: var(--fs-lg); }
 .ch-metrics span { color: var(--text-dim); font-size: var(--fs-2xs); }
 .ch-metrics > div.is-warn strong { color: var(--warn); }
 .ch-tech { background: var(--bg-surface); border: 1px solid var(--border); border-radius: var(--radius-md); padding: 0 var(--sp-2) var(--sp-2); }
-.ch-tech > summary { align-items: center; color: var(--text-muted); cursor: pointer; display: flex; font-size: var(--fs-sm); gap: var(--sp-2); padding: 10px 6px; }
-.ch-capabilities { padding: 8px 0; }
-.ch-capability { align-items: center; display: grid; gap: 10px; grid-template-columns: 18px minmax(0, 1fr) auto; padding: 9px 14px; }
+.ch-tech > summary { align-items: center; color: var(--text-muted); cursor: pointer; display: flex; font-size: var(--fs-sm); gap: var(--sp-2); padding: var(--sp-3) var(--sp-2); }
+.ch-capabilities { padding: var(--sp-2) 0; }
+.ch-capability { align-items: center; display: grid; gap: var(--sp-3); grid-template-columns: 18px minmax(0, 1fr) auto; padding: 9px 14px; }
 .ch-capability > svg { color: var(--ok); }
 .ch-capability > svg.is-ok { color: var(--ok); }
 .ch-capability > svg.is-warn { color: var(--warn); }

@@ -33,6 +33,7 @@ import argparse
 import json
 import os
 import re
+import shutil
 import socket
 import subprocess
 import sys
@@ -151,6 +152,10 @@ def list_worktrees(repo: Path) -> list[dict]:
             current["detached"] = True
         elif key == "bare":
             current["bare"] = True
+        elif key == "prunable":
+            # porcelain 的 prunable 行可能带原因文本（`prunable gitdir file points to
+            # non-existent location`），也可能只有裸键 —— 两者都要留痕，不能丢。
+            current["prunable"] = value.strip() or "prunable"
     if current:
         blocks.append(current)
     if not blocks:
@@ -158,6 +163,7 @@ def list_worktrees(repo: Path) -> list[dict]:
     for block in blocks:
         block.setdefault("branch", None)
         block.setdefault("detached", False)
+        block.setdefault("prunable", None)
     return blocks
 
 
@@ -225,8 +231,39 @@ def probe(repo: Path) -> dict:
     copies = blocks[1:]
     dirty_copies = 0
     items: list[dict] = []
+    missing: list[dict] = []
     for block in copies:
         wt = Path(block["path"])
+        if not wt.exists():
+            # 目录已不存在的副本没有任何「未提交改动」可保护：它的改动随目录一起没了，
+            # 棘轮无法挽回，所以不计入欠账是正确的。但**必须可见**（静默跳过 = 伪通过）：
+            # 记进 missing 列表并显式报告，绝不对它发起任何必然失败的 git 调用
+            # （status / log / merge-base 在 rc=128 时会让整档守卫崩掉）。
+            missing.append(
+                {
+                    "path": wt.as_posix(),
+                    "branch": block.get("branch") or "(detached)",
+                    "detached": bool(block.get("detached")),
+                    "prunable": block.get("prunable"),
+                }
+            )
+            items.append(
+                {
+                    "path": wt.as_posix(),
+                    "branch": block.get("branch") or "(detached)",
+                    "detached": bool(block.get("detached")),
+                    "uncommitted_files": 0,
+                    "measurable_files": 0,
+                    "oldest_mtime": "—",
+                    "oldest_source": "none",
+                    "age_days": 0.0,
+                    "last_commit": "",
+                    "merged_into_master": False,
+                    "is_debt": False,
+                    "missing": True,
+                }
+            )
+            continue
         paths = parse_status(wt)
         if paths:
             dirty_copies += 1
@@ -250,6 +287,7 @@ def probe(repo: Path) -> dict:
                 "last_commit": last_commit(wt),
                 "merged_into_master": merged,
                 "is_debt": bool(paths) and merged and age_days > MIN_AGE_DAYS,
+                "missing": False,
             }
         )
     return {
@@ -262,6 +300,7 @@ def probe(repo: Path) -> dict:
         "dirty_copies": dirty_copies,
         "items": items,
         "debt": [item for item in items if item["is_debt"]],
+        "missing": missing,
     }
 
 
@@ -341,6 +380,18 @@ def evaluate(repo: Path, ledger_path: Path) -> int:
         f"repo={state['repo']}"
     )
     print(f"MAIN {state['main']['path']} branch={state['main']['branch']}")
+    # 目录已不存在的残留注册：它们的未提交改动已经随目录丢失，棘轮无法挽回，
+    # 所以不计入欠账（is_debt=False）；但必须显式可见 —— 静默跳过等于伪通过。
+    missing_list = state["missing"]
+    print(f"MISSING_WORKTREES={len(missing_list)}")
+    for entry in missing_list:
+        reason = entry.get("prunable") or "目录不存在"
+        print(f"  [MISSING] {entry['path']}  (prunable: {reason})")
+    if missing_list:
+        print(
+            "  建议：这些注册的目录已不存在（残留注册，非代码缺陷）；"
+            "确认无人需要后由人工执行 `git worktree prune` 清理 —— 本守卫只报告，不代为清理"
+        )
     if state["copies"] == 0:
         print("[SKIP] 本机没有 linked worktree，欠账棘轮不适用（[SKIP] 不等于通过）")
         return EXIT_NOT_APPLICABLE
@@ -381,7 +432,9 @@ def evaluate(repo: Path, ledger_path: Path) -> int:
             (item for item in state["items"] if norm(item["path"]) == key),
             None,
         )
-        if stale is not None and not stale["is_debt"]:
+        if stale is not None and stale.get("missing"):
+            reason = "目录已不存在（残留 worktree 注册，未提交改动已随之丢失）"
+        elif stale is not None and not stale["is_debt"]:
             reason = "已不满足判据"
         else:
             reason = "路径已不存在（worktree 已被移除？）"
@@ -511,7 +564,7 @@ def _age_file(path: Path, days: float) -> None:
     os.utime(path, (stamp, stamp))
 
 
-def _run_checker(repo: Path, ledger: Path) -> tuple[int, str]:
+def _run_checker(repo: Path, ledger: Path, *extra: str) -> tuple[int, str]:
     proc = _run(
         [
             sys.executable,
@@ -520,6 +573,7 @@ def _run_checker(repo: Path, ledger: Path) -> tuple[int, str]:
             str(repo),
             "--ledger",
             str(ledger),
+            *extra,
         ],
         check=False,
     )
@@ -699,6 +753,58 @@ def self_test() -> int:
             f"rc={rc}",
         )
 
+        # 负控 7：worktree 目录被删除（残留注册）→ 必须归为 missing、**不判红**、
+        # 且输出里出现 MISSING_WORKTREES。理由：目录已不存在的副本没有「未提交改动」
+        # 可保护，棘轮无法挽回，不计入欠账是正确的；但静默跳过等于伪通过，必须可见。
+        gone = add_worktree("wt-gone", "fixture/gone")
+        _age_file(gone / "README.md", 20)
+        shutil.rmtree(gone)
+        # 台账登记现有两条欠账，让本条只可能因 missing 而变化（其余红因已被 PINNED 吸收）。
+        _write_fixture_ledger(
+            ledger,
+            [pinned_entry, pinned_entry2, _fixture_entry(dirty_old2, 20)],
+        )
+        rc, out = _run_checker(repo, ledger)
+        record(
+            "负控7 目录已删除的 worktree 归为 missing 且不判红",
+            rc == EXIT_OK and "MISSING_WORKTREES=1" in out and "wt-gone" in out,
+            f"rc={rc}",
+        )
+        record(
+            "负控7 missing 显式可见并给出 prune 建议",
+            "[MISSING]" in out and "git worktree prune" in out and "[FAIL]" not in out,
+            "missing 可见且未判红",
+        )
+        record(
+            "负控7 missing 不计入 dirty/欠账",
+            # 注意：WATCH 提示行本身就含字面量「[NEW]」，不能用裸子串判「无新增」。
+            "WORKTREES copies=7 dirty=5" in out
+            and "基线外新增欠账" not in out
+            and "必须从台账删除" not in out,
+            "copies=7 dirty=5（missing 不进 dirty、不进 debt）",
+        )
+        # --json 也要带上 missing，且 missing 条目 is_debt 恒为 False。
+        rc_json, out_json = _run_checker(repo, ledger, "--json")
+        try:
+            payload_json = json.loads(out_json)
+        except json.JSONDecodeError:
+            payload_json = {}
+        missing_json = payload_json.get("missing") or []
+        gone_item = next(
+            (item for item in payload_json.get("items", []) if "wt-gone" in item["path"]),
+            None,
+        )
+        record(
+            "负控7 --json 带上 missing 且不判欠账",
+            rc_json == EXIT_OK
+            and len(missing_json) == 1
+            and "wt-gone" in missing_json[0]["path"]
+            and gone_item is not None
+            and gone_item["missing"] is True
+            and gone_item["is_debt"] is False,
+            f"rc={rc_json}",
+        )
+
     failed = [name for name, ok, _ in checks if not ok]
     print(f"[SELFTEST] summary checks={len(checks)} failed={len(failed)}")
     if failed:
@@ -715,6 +821,7 @@ def main(argv: list[str]) -> int:
     parser.add_argument("--emit-ledger", action="store_true", help="按当前欠账重写台账（人工确认后使用）")
     parser.add_argument("--applicable", action="store_true", help="只探测本机是否适用（exit 3 = 不适用）")
     parser.add_argument("--self-test", action="store_true", help="负控：证明判据会咬人且不误伤")
+    parser.add_argument("--json", action="store_true", help="只输出采集事实（含 missing），不做判定")
     args = parser.parse_args(argv)
 
     if args.self_test:
@@ -722,6 +829,9 @@ def main(argv: list[str]) -> int:
     repo = Path(args.repo).resolve() if args.repo else ROOT
     ledger_path = Path(args.ledger).resolve() if args.ledger else DEFAULT_LEDGER
     try:
+        if args.json:
+            print(json.dumps(probe(repo), ensure_ascii=False, indent=2))
+            return EXIT_OK
         if args.applicable:
             return applicable(repo, ledger_path)
         if args.emit_ledger:

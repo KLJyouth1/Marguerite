@@ -1,0 +1,16 @@
+=== mcp.html before/after/local ===
+7c3594e809fe0cef2543068ad45d0958aa74d90e679b740e04a49b15a04e6185  /var/backups/marguerite-www-20261210-071908/mcp.html
+7c3594e809fe0cef2543068ad45d0958aa74d90e679b740e04a49b15a04e6185  /var/www/marguerite/mcp.html
+=== BCA mp4 数量 ===
+44
+=== BCA 三素材 + bca.html ===
+OK assets/bca/architecture-diagram.png 240599
+OK assets/bca/business-plan.pdf 2653135
+OK assets/bca/thumbnail.png 1485653
+OK bca.html 44644
+=== 宣传视频/雏菊资产 ===
+OK assets/video/splash.mp4
+SKIP-not-in-site docs/design/cabin-footer.patch
+=== 现网总文件数 ===
+237
+EXIT=0

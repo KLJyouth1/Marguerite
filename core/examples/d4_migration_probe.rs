@@ -10,8 +10,14 @@ use serde_json::json;
 
 fn main() {
     let mut args = std::env::args().skip(1);
-    let db = PathBuf::from(args.next().expect("usage: d4_migration_probe <copy.db> <out.json>"));
-    let out = PathBuf::from(args.next().expect("usage: d4_migration_probe <copy.db> <out.json>"));
+    let db = PathBuf::from(
+        args.next()
+            .expect("usage: d4_migration_probe <copy.db> <out.json>"),
+    );
+    let out = PathBuf::from(
+        args.next()
+            .expect("usage: d4_migration_probe <copy.db> <out.json>"),
+    );
 
     let probes = [
         "配置",
@@ -58,9 +64,11 @@ fn main() {
             .expect("a migrated row")
     };
     let recent = m.get_recent_sessions(3).expect("recent");
-    let any_cjk_intact = recent
-        .iter()
-        .any(|s| s.summary.chars().any(|c| ('\u{4e00}'..='\u{9fff}').contains(&c)));
+    let any_cjk_intact = recent.iter().any(|s| {
+        s.summary
+            .chars()
+            .any(|c| ('\u{4e00}'..='\u{9fff}').contains(&c))
+    });
 
     // 孤儿行：迁移前真实库里实测到 `fts5: missing row 2496 from content table`，重建后必须归零
     let conn = rusqlite::Connection::open(&db).expect("reopen");

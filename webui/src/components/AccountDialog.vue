@@ -112,7 +112,7 @@ useDialogA11y(modalRef, toRef(props, 'open'), close, { initialFocus: closeBtn })
   font-weight: 700;
 }
 .account-modal__desc {
-  margin: 4px 0 0;
+  margin: var(--sp-1) 0 0;
   color: var(--text-dim);
   font-size: var(--fs-xs);
   line-height: 1.6;

@@ -547,7 +547,10 @@ async fn python_office_fallback(
             (s, p.to_string_lossy().to_string(), Some(p))
         }
         "create_excel" => {
-            let data = args.get("data").cloned().unwrap_or_else(|| "[]".to_string());
+            let data = args
+                .get("data")
+                .cloned()
+                .unwrap_or_else(|| "[]".to_string());
             let p = match write_temp_payload(&data, "xls") {
                 Ok(p) => p,
                 Err(e) => return err(format!("写入临时内容失败: {e}"), "IO_ERROR"),
@@ -702,8 +705,7 @@ fn stage_payload(
 fn command_stdout_receipt(stdout: &str) -> String {
     let trimmed = stdout.trim();
     if trimmed.is_empty() {
-        "（命令已退出但无输出：无法确认目标状态是否改变，请用只读动作核对）"
-            .to_string()
+        "（命令已退出但无输出：无法确认目标状态是否改变，请用只读动作核对）".to_string()
     } else {
         trimmed.to_string()
     }
@@ -749,8 +751,14 @@ mod command_receipt_tests {
     fn empty_stdout_no_longer_claims_success() {
         for blank in ["", "   ", "\n\t "] {
             let receipt = command_stdout_receipt(blank);
-            assert!(!receipt.contains("操作完成"), "空输出不得谎报成功：{receipt}");
-            assert!(receipt.contains("无法确认"), "空输出必须声明状态未确认：{receipt}");
+            assert!(
+                !receipt.contains("操作完成"),
+                "空输出不得谎报成功：{receipt}"
+            );
+            assert!(
+                receipt.contains("无法确认"),
+                "空输出必须声明状态未确认：{receipt}"
+            );
         }
         assert_eq!(
             command_stdout_receipt("  action=focus ok=1  "),
@@ -764,8 +772,8 @@ mod command_receipt_tests {
     fn window_mutation_script_refuses_false_success() {
         for action in ["focus", "minimize", "maximize", "restore", "close"] {
             let q = ps_single_quote("O'Brien");
-            let script = window_mutation_script(action, &q)
-                .unwrap_or_else(|| panic!("{action} 应生成脚本"));
+            let script =
+                window_mutation_script(action, &q).unwrap_or_else(|| panic!("{action} 应生成脚本"));
             assert!(script.contains("$ok = @()"), "{action} 缺成功计数");
             assert!(script.contains("no_handle"), "{action} 缺无句柄分支");
             assert!(script.contains("exit 1"), "{action} 全失败必须非零退出");
@@ -854,7 +862,10 @@ mod office_outputs_tests {
         let escaped = ps_single_quote(payload);
         // 等价性判据：把成对的 `''` 还原即得原文 → 说明没有落单的 `'` 能闭合字符串。
         assert_eq!(escaped.replace("''", "'"), payload);
-        assert_eq!(escaped.matches('\'').count(), payload.matches('\'').count() * 2);
+        assert_eq!(
+            escaped.matches('\'').count(),
+            payload.matches('\'').count() * 2
+        );
         // 中文路径 / 反引号 / `$` 均无需转义（单引号串不做插值）。
         assert_eq!(ps_single_quote("报告$v`x.docx"), "报告$v`x.docx");
     }
@@ -888,7 +899,8 @@ mod office_outputs_tests {
     /// `---` 独占一行即分页；每页首行作标题，其余作正文。
     #[test]
     fn ppt_page_breaks_split_slides() {
-        let slides = split_ppt_slides("Page 1 title\nbody a\n---\nPage 2 title\nbody b\n---\nPage 3");
+        let slides =
+            split_ppt_slides("Page 1 title\nbody a\n---\nPage 2 title\nbody b\n---\nPage 3");
         assert_eq!(slides.len(), 3);
         assert_eq!(slides[0].title, "Page 1 title");
         assert_eq!(slides[0].body, "body a");
@@ -932,4 +944,3 @@ mod office_outputs_tests {
         assert_eq!(slides[2].body, "b1");
     }
 }
-

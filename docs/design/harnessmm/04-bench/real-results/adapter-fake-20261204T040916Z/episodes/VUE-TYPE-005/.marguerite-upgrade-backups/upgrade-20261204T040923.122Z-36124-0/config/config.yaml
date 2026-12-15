@@ -1,0 +1,10 @@
+model:
+  provider: custom
+  model_name: scripted-no-model
+  base_url: http://127.0.0.1:56717/v1
+  timeout_secs: 60
+  wire_api: chat
+plan:
+  auto_decompose: false
+guard:
+  unattended_allowlist: true

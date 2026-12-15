@@ -1,6 +1,6 @@
 {
   "emulation": "390x844 / isMobile / hasTouch / 4x CPU",
-  "probeElapsedMs": 5365,
+  "probeElapsedMs": 3842,
   "dismissedBy": "touch",
   "splashAfterTap": false,
   "bodyLockedAfterTap": false,

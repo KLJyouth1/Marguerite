@@ -388,6 +388,33 @@ export interface AppVersionInfo {
   buildChannel: LicenseBuildChannel
 }
 
+/** 官网下发的会员展示快照；不参与本地判权，判权只认验签令牌。 */
+export interface LicenseMembershipGrant {
+  id: string
+  plan_code?: string | null
+  days?: number | null
+  status?: string
+  starts_at_ms?: number | null
+  ends_at_ms?: number | null
+  granted_by?: string | null
+}
+
+export interface LicenseMembershipOrg {
+  org_id: string
+  role?: string
+  tier_id?: string | null
+  tier_name?: string | null
+  plan_code?: string | null
+  current_period_ends_at_ms?: number | null
+  grants?: LicenseMembershipGrant[]
+  features?: string[]
+}
+
+export interface LicenseMembership {
+  user_id?: string
+  orgs: LicenseMembershipOrg[]
+}
+
 export interface LicenseStatus {
   buildChannel: LicenseBuildChannel
   /** 官网/账号中心基址，由桌面壳在编译期注入并在状态里回传。 */
@@ -397,6 +424,7 @@ export interface LicenseStatus {
   kid?: string | null
   tier?: string | null
   exp?: number | null
+  membership?: LicenseMembership | null
   supportCommercial: 'not_integrated'
   lastError?: LicenseErrorPayload | null
 }

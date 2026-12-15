@@ -12,7 +12,11 @@ fn main() {
     println!(
         "configured={} source={} issue={:?}",
         !r.key.is_empty(),
-        if r.key.is_empty() { "none" } else { r.source.as_str() },
+        if r.key.is_empty() {
+            "none"
+        } else {
+            r.source.as_str()
+        },
         r.issue.as_ref().map(|i| format!("{i:?}"))
     );
 }

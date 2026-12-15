@@ -11,7 +11,7 @@ vi.mock('./UserMessage.vue', () => ({
   default: { props: ['message'], template: '<article :data-message-id="message.messageId">{{ message.text }}</article>' },
 }))
 vi.mock('./AssistantMessage.vue', async () => {
-  const { default: SourcesRow } = await import('./SourcesRow.vue')
+  const { default: SourcesRow } = await import('./turn/tray/SourcesRow.vue')
   return {
     default: {
       components: { SourcesRow },

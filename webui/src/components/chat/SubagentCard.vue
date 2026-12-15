@@ -1,4 +1,6 @@
 <template>
+  <!-- 子智能体回报是过程，不是答案（设计稿 §4.5）：默认只占一行（状态 + 转述标注 +
+       耗时），展开才给结论与事实行。整卡点击仍然是「在右栏子智能体页打开」。 -->
   <div class="agent-card" :class="`agent-card--${tone}`" @click="onFocus">
     <div class="agent-card__head">
       <span class="agent-card__icon" aria-hidden="true">
@@ -12,63 +14,83 @@
         data-testid="subagent-provenance"
         :title="t('chat.provenance.agentRelayHint')"
       >{{ t('chat.provenance.agentRelay') }}</span>
-      <time v-if="timeIso" class="agent-card__time" :datetime="timeIso" :title="timeFull">{{ timeAbs }}</time>
-      <button
-        type="button"
-        class="agent-card__focus"
-        :title="t('chat.subagentCard.openInSidebar')"
-        :aria-label="t('chat.subagentCard.openInSidebar')"
-        @click.stop="onFocus"
-      >
-        <Icon name="panel-right-open" :size="12" />
-      </button>
-    </div>
-
-    <p v-if="summaryText" class="agent-card__summary" :class="{ 'is-clamped': !expanded && summaryLong }">
-      {{ summaryText }}
-    </p>
-    <button
-      v-if="summaryLong"
-      type="button"
-      class="agent-card__more"
-      @click.stop="expanded = !expanded"
-    >{{ expanded ? t('chat.subagentCard.collapse') : t('chat.subagentCard.expand') }}</button>
-
-    <div v-if="sessionShort" class="agent-card__meta">
-      <code class="agent-card__session" :title="sessionShort">{{ sessionShort }}</code>
-      <button
-        type="button"
-        class="agent-card__copy"
-        :title="t('chat.subagentCard.copySession')"
-        :aria-label="t('chat.subagentCard.copySession')"
-        @click.stop="copySession"
-      >
-        <Icon name="copy" :size="12" />
-      </button>
-    </div>
-
-    <!-- 耗时 / 阻塞原因：后端没给就如实写「—」。
-         这里宁可让人看见一个洞，也不拿消息时间戳或本地计时凑一个
-         看起来像后端回执的数字 —— 那是防谎报在 UI 上的同一条规矩。
-         阻塞原因与编排卡同一份码表（`utils/orchestrationBlocked.ts`），
-         两个表面不可能对同一个码给出两种说法。 -->
-    <div class="agent-card__facts">
-      <span class="agent-card__fact" data-fact="elapsed" :data-empty="elapsedText === '—'">
-        <Icon name="clock" :size="11" aria-hidden="true" />
-        <span class="agent-card__fact-key">{{ t('chat.subagentCard.elapsed') }}</span>
-        <span class="agent-card__fact-val" :title="elapsedText">{{ elapsedText }}</span>
-      </span>
-      <span class="agent-card__fact" data-fact="blocked" :data-empty="blockedText === '—'">
-        <Icon name="pause" :size="11" aria-hidden="true" />
-        <span class="agent-card__fact-key">{{ t('chat.subagentCard.blockedOn') }}</span>
-        <span class="agent-card__fact-val" :title="blockedText">{{ blockedText }}</span>
+      <span class="agent-card__tail">
+        <!-- 收起态在头行给耗时；展开后事实行已经有同一条，头行就让位，
+             同一个数字不在同一张卡里出现两次。 -->
+        <span v-show="!open" class="agent-card__elapsed" :data-empty="elapsedText === '—'">
+          {{ t('chat.subagentCard.elapsed') }} {{ elapsedText }}
+        </span>
+        <time v-if="timeIso" class="agent-card__time" :datetime="timeIso" :title="timeFull">{{ timeAbs }}</time>
+        <button
+          type="button"
+          class="agent-card__toggle"
+          :aria-expanded="open"
+          :title="open ? t('chat.subagentCard.collapse') : t('chat.subagentCard.expand')"
+          :aria-label="open ? t('chat.subagentCard.collapse') : t('chat.subagentCard.expand')"
+          data-testid="subagent-toggle"
+          @click.stop="open = !open"
+        >
+          <Icon name="chevronRight" :size="12" :class="['agent-card__chevron', { 'is-open': open }]" />
+        </button>
+        <button
+          type="button"
+          class="agent-card__focus"
+          :title="t('chat.subagentCard.openInSidebar')"
+          :aria-label="t('chat.subagentCard.openInSidebar')"
+          @click.stop="onFocus"
+        >
+          <Icon name="panel-right-open" :size="12" />
+        </button>
       </span>
     </div>
 
-    <details v-if="rawJson" class="agent-card__details" @click.stop>
-      <summary>{{ t('chat.subagentCard.viewJson') }}</summary>
-      <pre>{{ rawJson }}</pre>
-    </details>
+    <div v-show="open" class="agent-card__body">
+      <p v-if="summaryText" class="agent-card__summary" :class="{ 'is-clamped': !expanded && summaryLong }">
+        {{ summaryText }}
+      </p>
+      <button
+        v-if="summaryLong"
+        type="button"
+        class="agent-card__more"
+        @click.stop="expanded = !expanded"
+      >{{ expanded ? t('chat.subagentCard.collapse') : t('chat.subagentCard.expand') }}</button>
+
+      <div v-if="sessionShort" class="agent-card__meta">
+        <code class="agent-card__session" :title="sessionShort">{{ sessionShort }}</code>
+        <button
+          type="button"
+          class="agent-card__copy"
+          :title="t('chat.subagentCard.copySession')"
+          :aria-label="t('chat.subagentCard.copySession')"
+          @click.stop="copySession"
+        >
+          <Icon name="copy" :size="12" />
+        </button>
+      </div>
+
+      <!-- 耗时 / 阻塞原因：后端没给就如实写「—」。
+           这里宁可让人看见一个洞，也不拿消息时间戳或本地计时凑一个
+           看起来像后端回执的数字 —— 那是防谎报在 UI 上的同一条规矩。
+           阻塞原因与编排卡同一份码表（`utils/orchestrationBlocked.ts`），
+           两个表面不可能对同一个码给出两种说法。 -->
+      <div class="agent-card__facts">
+        <span class="agent-card__fact" data-fact="elapsed" :data-empty="elapsedText === '—'">
+          <Icon name="clock" :size="11" aria-hidden="true" />
+          <span class="agent-card__fact-key">{{ t('chat.subagentCard.elapsed') }}</span>
+          <span class="agent-card__fact-val" :title="elapsedText">{{ elapsedText }}</span>
+        </span>
+        <span class="agent-card__fact" data-fact="blocked" :data-empty="blockedText === '—'">
+          <Icon name="pause" :size="11" aria-hidden="true" />
+          <span class="agent-card__fact-key">{{ t('chat.subagentCard.blockedOn') }}</span>
+          <span class="agent-card__fact-val" :title="blockedText">{{ blockedText }}</span>
+        </span>
+      </div>
+
+      <details v-if="rawJson" class="agent-card__details" @click.stop>
+        <summary>{{ t('chat.subagentCard.viewJson') }}</summary>
+        <pre>{{ rawJson }}</pre>
+      </details>
+    </div>
   </div>
 </template>
 
@@ -79,7 +101,7 @@ import Icon from '@/components/Icon.vue'
 import type { ChatRenderedMessage } from '@/types/chat'
 import { copyTextWithFallback } from '@/utils/browser'
 import { useToasts } from '@/composables/useToasts'
-import { parseSubagentPayload, subagentTone } from '@/utils/chat/subagent'
+import { parseSubagentPayload, formatElapsedMs, subagentElapsedMs, subagentSessionKey, subagentTone } from '@/utils/chat/subagent'
 import { BLOCKED_DISPLAY_KEY, fillParams, resolveBlockedOn } from '@/utils/orchestrationBlocked'
 import { absoluteTime, fullTime, isoTime } from '@/utils/messageTime'
 
@@ -91,6 +113,8 @@ const emit = defineEmits<{
 
 const { t } = useI18n()
 const { pushToast } = useToasts()
+/** 整卡默认收起成一行（设计稿 §4.5：过程不是答案）；`expanded` 只管结论的 3 行截断。 */
+const open = ref(false)
 const expanded = ref(false)
 const copied = ref(false)
 
@@ -137,24 +161,10 @@ const terminalReason = computed(() => {
 })
 
 /* D4 的 elapsed_ms / blocked_on 尚未从后端下发：读不到就返回「—」。
-   一旦字段到位，同一个模板直接显示真值，前端不需要再改。 */
-function firstNumber(...values: unknown[]): number {
-  for (const value of values) {
-    if (typeof value === 'number' && Number.isFinite(value) && value >= 0) return value
-  }
-  return Number.NaN
-}
-
-const elapsedText = computed(() => {
-  const ms = firstNumber(payload.value?.elapsed_ms, payload.value?.elapsedMs)
-  if (!Number.isFinite(ms)) return '—'
-  if (ms < 60_000) return `${(ms / 1000).toFixed(1)}s`
-  const total = Math.round(ms / 1000)
-  const minutes = Math.floor(total / 60)
-  const seconds = total % 60
-  if (minutes < 60) return `${minutes}m ${String(seconds).padStart(2, '0')}s`
-  return `${Math.floor(minutes / 60)}h ${String(minutes % 60).padStart(2, '0')}m`
-})
+   一旦字段到位，同一个模板直接显示真值，前端不需要再改。
+   取值与格式化都走 utils/chat/subagent.ts —— 组卡与本卡不可能对同一个
+   payload 给出两种耗时说法。 */
+const elapsedText = computed(() => formatElapsedMs(subagentElapsedMs(payload.value)))
 
 const blockedText = computed(() => {
   const raw = payload.value?.blocked_on ?? payload.value?.blockedOn
@@ -182,9 +192,7 @@ const summaryText = computed(() => {
 const SUMMARY_CLAMP_CHARS = 220
 const summaryLong = computed(() => summaryText.value.length > SUMMARY_CLAMP_CHARS)
 
-const sessionKey = computed(() => {
-  return String(payload.value?.child_session_key || payload.value?.session_key || '').trim()
-})
+const sessionKey = computed(() => subagentSessionKey(payload.value))
 
 const sessionShort = computed(() => {
   const key = sessionKey.value
@@ -237,6 +245,9 @@ const timeFull = computed(() => fullTime(props.message.ts))
 .agent-card__head {
   align-items: center;
   display: flex;
+  /* 窄屏（390）放不下一整行头信息：允许换行，而不是把「转述 · 未抽查」与耗时
+     挤出卡片 —— 转述标注是诚实性不变量，不能因为屏窄就消失。 */
+  flex-wrap: wrap;
   gap: 0.4375rem;
   min-width: 0;
 }
@@ -301,7 +312,6 @@ const timeFull = computed(() => fullTime(props.message.ts))
   color: var(--text-dim);
   font-size: var(--fs-xs);
   font-variant-numeric: tabular-nums;
-  margin-left: auto;
   opacity: 0;
   transition: opacity var(--dur-fast);
   white-space: nowrap;
@@ -420,7 +430,6 @@ const timeFull = computed(() => fullTime(props.message.ts))
 
 .agent-card__focus {
   align-items: center;
-  margin-left: auto;
   background: transparent;
   border: 1px solid transparent;
   border-radius: var(--radius-sm);
@@ -479,5 +488,75 @@ const timeFull = computed(() => fullTime(props.message.ts))
   padding: 0.5rem;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
+}
+
+/* 头行右端一组（耗时 / 时间 / 展开 / 在侧栏打开）：整组靠右，
+   组内不再各自 `margin-left: auto`（两个 auto 会把剩余空间平分，
+   按钮就贴不到右边）。 */
+.agent-card__tail {
+  align-items: center;
+  display: flex;
+  gap: 0.4375rem;
+  margin-left: auto;
+  min-width: 0;
+}
+
+.agent-card__elapsed {
+  color: var(--text-muted);
+  font-size: var(--fs-2xs);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.agent-card__elapsed[data-empty='true'] {
+  color: var(--text-dim);
+}
+
+.agent-card__toggle {
+  align-items: center;
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: var(--radius-sm);
+  color: var(--text-dim);
+  cursor: pointer;
+  display: inline-flex;
+  flex-shrink: 0;
+  height: 1.375rem;
+  justify-content: center;
+  padding: 0;
+  transition: color var(--dur-fast), border-color var(--dur-fast), background var(--dur-fast);
+  width: 1.375rem;
+}
+
+.agent-card__toggle:hover {
+  background: var(--bg-hover);
+  border-color: var(--border);
+  color: var(--text);
+}
+
+.agent-card__toggle:focus-visible {
+  outline: 2px solid var(--focus-ring, var(--accent));
+  outline-offset: 1px;
+}
+
+.agent-card__chevron {
+  transition: transform var(--dur-fast) var(--ease-out);
+}
+
+.agent-card__chevron.is-open {
+  transform: rotate(90deg);
+}
+
+.agent-card__body {
+  display: flex;
+  flex-direction: column;
+  gap: 0.375rem;
+  min-width: 0;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .agent-card__chevron {
+    transition: none;
+  }
 }
 </style>

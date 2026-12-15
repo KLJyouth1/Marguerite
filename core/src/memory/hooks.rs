@@ -184,9 +184,8 @@ impl MemoryHooks {
         if !self.enabled {
             return;
         }
-        let preview: String = crate::memory::cross_project::redact(
-            &output.chars().take(200).collect::<String>(),
-        );
+        let preview: String =
+            crate::memory::cross_project::redact(&output.chars().take(200).collect::<String>());
         let mut inner = self.inner.lock().await;
         inner.tool_calls.push(ToolCallRecord {
             name: tool.to_string(),
@@ -224,8 +223,9 @@ impl MemoryHooks {
         // 从工具调用和助手段落生成简要摘要
         let mut summary_parts: Vec<String> = Vec::new();
         if !assistant_text.is_empty() {
-            let preview: String =
-                crate::memory::cross_project::redact(&assistant_text.chars().take(300).collect::<String>());
+            let preview: String = crate::memory::cross_project::redact(
+                &assistant_text.chars().take(300).collect::<String>(),
+            );
             summary_parts.push(preview);
         }
         if !inner.observations.is_empty() {

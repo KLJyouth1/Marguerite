@@ -4,7 +4,47 @@
  * 与工作台其它 REST 调用同口径：`credentials: 'same-origin'` +
  * `Authorization: Bearer <wsToken>`。令牌只从 sessionStorage 读，不回显。
  */
-import type { Asset, GenerationJob, StudioProject, VideoCapabilities } from './model'
+import type { Asset, GenerationJob, RenderResponse, StudioProject, VideoCapabilities } from './model'
+import type {
+  BudgetResponse,
+  MetricsResponse,
+  WorkflowRunRequest,
+  WorkflowRunResponse,
+} from './operations'
+
+/** Task11 后端额外返回的同源播放地址；鉴权 query 仍由 assetUrl 统一生成。 */
+export type StudioRenderProcess = {
+  tool: 'ffmpeg' | 'ffprobe'
+  returnCode: number | null
+  timedOut: boolean
+  timeoutSec: number
+}
+
+export type StudioRenderJob = RenderResponse['renderJob'] & {
+  idempotencyKey?: string | null
+  sequenceSnapshot?: StudioProject['sequence']
+  artifactStatus?: 'missing' | 'invalid'
+  artifactInvalidReason?: string
+  lastFfmpeg?: StudioRenderProcess | null
+  attemptHistory?: Array<{
+    attempt: number
+    status: string
+    errorCode?: string
+    errorMessage?: string
+    ffmpeg?: StudioRenderProcess
+    finishedAt?: string
+  }>
+}
+
+export type StudioRenderResponse = Omit<RenderResponse, 'renderJob' | 'job' | 'asset'> & {
+  playbackUrl: string | null
+  renderJob: StudioRenderJob
+  job: StudioRenderJob
+  asset: (Asset & {
+    invalidReason?: string
+    invalidatedAt?: string
+  }) | null
+}
 
 const TOKEN_KEY = 'marguerite.wsToken'
 
@@ -41,8 +81,14 @@ export class StudioApiError extends Error {
   body: unknown
   /** 机器可读归因，UI 用它决定文案与下一步动作。 */
   code: StudioApiFailure
+  /** 409 REVISION_CONFLICT 时服务端当前 revision（若响应提供）。 */
+  currentRevision: number | null
   /** 出错的 REST 路径，便于用户/日志定位是哪个端点。 */
   endpoint: string
+  /** 后端机器可读错误码，例如 RETRY_BUDGET_EXCEEDED。 */
+  backendCode: string
+  /** 409 预算拒绝时后端返回的同一份 evaluate_retry 快照。 */
+  budgetGate: Record<string, unknown> | null
 
   constructor(
     message: string,
@@ -57,6 +103,17 @@ export class StudioApiError extends Error {
     this.body = body
     this.code = code
     this.endpoint = endpoint
+    const revision = body && typeof body === 'object'
+      ? (body as { currentRevision?: unknown }).currentRevision
+      : undefined
+    this.currentRevision = typeof revision === 'number' && Number.isFinite(revision)
+      ? revision
+      : null
+    const payload = body && typeof body === 'object' ? body as Record<string, unknown> : {}
+    this.backendCode = typeof payload.error === 'string' ? payload.error : ''
+    this.budgetGate = payload.budget && typeof payload.budget === 'object' && !Array.isArray(payload.budget)
+      ? payload.budget as Record<string, unknown>
+      : null
   }
 }
 
@@ -185,10 +242,25 @@ export const studioApi = {
       `/api/studio/jobs/${encodeURIComponent(jobId)}?projectId=${encodeURIComponent(projectId)}`,
     ),
 
-  retryJob: (jobId: string, projectId: string) =>
+  /** force 是后端唯一接受的显式覆盖参数；普通重试绝不带它。 */
+  retryJob: (jobId: string, projectId: string, options: { force?: boolean } = {}) =>
     request<{ ok: boolean; job: GenerationJob }>(
       `/api/studio/jobs/${encodeURIComponent(jobId)}/retry?projectId=${encodeURIComponent(projectId)}`,
-      { method: 'POST' },
+      { method: 'POST', body: JSON.stringify(options.force ? { force: true } : {}) },
+    ),
+
+  getMetrics: (projectId: string) =>
+    request<MetricsResponse>(`/api/studio/projects/${encodeURIComponent(projectId)}/metrics`),
+
+  getBudget: (projectId: string, shotId = '') =>
+    request<BudgetResponse>(
+      `/api/studio/projects/${encodeURIComponent(projectId)}/budget${shotId ? `?shotId=${encodeURIComponent(shotId)}` : ''}`,
+    ),
+
+  runWorkflow: (projectId: string, payload: WorkflowRunRequest = {}) =>
+    request<WorkflowRunResponse>(
+      `/api/studio/projects/${encodeURIComponent(projectId)}/workflow/run`,
+      { method: 'POST', body: JSON.stringify(payload) },
     ),
 
   /** 真正拼接：后端用 ffmpeg 按 items 顺序落一个 MP4 并登记资产。 */
@@ -198,11 +270,45 @@ export const studioApi = {
       { method: 'POST', body: JSON.stringify({ items }) },
     ),
 
+  /** 按 canonical sequence.tracks[].clips[] 真实渲染；baseRevision 可选但建议传。 */
+  renderSequence: (
+    projectId: string,
+    payload: {
+      sequence?: StudioProject['sequence']
+      baseRevision?: number
+      idempotencyKey?: string
+      width?: number
+      height?: number
+    } = {},
+  ) =>
+    request<StudioRenderResponse>(
+      `/api/studio/projects/${encodeURIComponent(projectId)}/render`,
+      { method: 'POST', body: JSON.stringify(payload) },
+    ),
+
+  getRender: (projectId: string, renderId: string) =>
+    request<StudioRenderResponse>(
+      `/api/studio/projects/${encodeURIComponent(projectId)}/renders/${encodeURIComponent(renderId)}`,
+    ),
+
+  retryRender: (projectId: string, renderId: string) =>
+    request<StudioRenderResponse>(
+      `/api/studio/projects/${encodeURIComponent(projectId)}/renders/${encodeURIComponent(renderId)}/retry`,
+      { method: 'POST' },
+    ),
+
   /** 选定/清除某镜的成片。清除传 clear:true —— 后端删字段，不写 null。 */
   selectClip: (projectId: string, shotId: string, assetId: string | null) =>
     request<{ ok: boolean; shotId: string; selectedClipAssetId: string | null }>(
       `/api/studio/projects/${encodeURIComponent(projectId)}/shots/${encodeURIComponent(shotId)}/selected-clip`,
       { method: 'POST', body: JSON.stringify(assetId ? { assetId } : { clear: true }) },
+    ),
+
+  /** 复用后端已有 path 导入；当前端点不是 multipart 上传，UI 必须如实标注。 */
+  importAsset: (projectId: string, path: string, kind: 'video' | 'image' | 'audio') =>
+    request<{ ok: boolean; asset: Asset }>(
+      `/api/studio/projects/${encodeURIComponent(projectId)}/assets`,
+      { method: 'POST', body: JSON.stringify({ path, kind }) },
     ),
 
   searchAssets: (projectId: string, query: string) =>

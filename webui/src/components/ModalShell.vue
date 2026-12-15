@@ -26,8 +26,9 @@ import { computed } from 'vue'
 
 const props = withDefaults(defineProps<{
   open: boolean
-  /** 视图弹窗默认 modal；确认/诊断等需要压住视图弹窗时用 modal-top。 */
-  layer?: 'modal' | 'modal-top'
+  /** 视图弹窗默认 modal；确认/诊断等需要压住视图弹窗时用 modal-top；
+      破坏性确认需再压住同用 modal-top 的编辑抽屉时用 confirm（SY-1）。 */
+  layer?: 'modal' | 'modal-top' | 'confirm'
   /** flex = 原 Confirm/Diagnostics/Agents；grid = 原 ProjectWorkspace 三件套。 */
   layout?: 'flex' | 'grid'
   /** Diagnostics 原样式：四周 sp-4，<=560px 收到 sp-3。 */
@@ -45,6 +46,7 @@ const emit = defineEmits<{ overlay: [] }>()
 
 const shellClass = computed(() => ({
   'modal-shell--top': props.layer === 'modal-top',
+  'modal-shell--confirm': props.layer === 'confirm',
   'modal-shell--grid': props.layout === 'grid',
   'modal-shell--padded': props.padded,
 }))
@@ -66,6 +68,10 @@ const shellClass = computed(() => ({
 
 .modal-overlay.modal-shell--top {
   z-index: var(--layer-modal-top);
+}
+
+.modal-overlay.modal-shell--confirm {
+  z-index: var(--layer-confirm);
 }
 
 .modal-overlay.modal-shell--grid {

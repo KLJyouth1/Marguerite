@@ -23,7 +23,6 @@ use crate::domain::AgentMode;
 use crate::events::EventBus;
 use crate::governance::completion_gate::attribute_review_failure;
 use crate::governance::independent_review::{
-
     replay_artifacts, run_with_timeout as run_review_with_timeout, settle_with_review,
     ReviewOutcome, ReviewPacket,
 };
@@ -101,12 +100,7 @@ impl RolloutGate {
                 .filter(|n| (2..=99).contains(n))
                 .unwrap_or(0),
         };
-        if percent == 0
-            && !matches!(
-                lower.as_str(),
-                "off" | "false" | "no" | "0"
-            )
-        {
+        if percent == 0 && !matches!(lower.as_str(), "off" | "false" | "no" | "0") {
             tracing::warn!(
                 flag = env_name,
                 value = raw,
@@ -264,12 +258,9 @@ pub fn plan(request: &BridgeRequest, workspace: &Path) -> Result<TeamPlan, Fallb
     let swarm = !solo && matches!(request.strategy, AgentMode::Cluster);
     let expert_team = !solo
         && !swarm
-        && tasks.iter().any(|task| {
-            matches!(
-                classify_label(&task.role_label),
-                Some(RoleKind::Reviewer)
-            )
-        });
+        && tasks
+            .iter()
+            .any(|task| matches!(classify_label(&task.role_label), Some(RoleKind::Reviewer)));
     let worker_tasks: Vec<&BridgeTask> = tasks
         .iter()
         .filter(|task| !matches!(classify_label(&task.role_label), Some(RoleKind::Reviewer)))
@@ -356,20 +347,24 @@ pub fn plan_with_switches(
             let role = swarm_roles[swarm_index % swarm_roles.len()].clone();
             swarm_index += 1;
             role
-        } else if matches!(role_kind, Some(RoleKind::Reviewer)) && formation.role("reviewer").is_some()
+        } else if matches!(role_kind, Some(RoleKind::Reviewer))
+            && formation.role("reviewer").is_some()
         {
             "reviewer".to_string()
         } else {
             if worker_roles.is_empty() {
-                return Err(FallbackReason::new("role_missing", "编队未产出执行子体角色"));
+                return Err(FallbackReason::new(
+                    "role_missing",
+                    "编队未产出执行子体角色",
+                ));
             }
             let role = worker_roles[worker_index % worker_roles.len()].clone();
             worker_index += 1;
             role
         };
-        let role = formation
-            .role(&role_id)
-            .ok_or_else(|| FallbackReason::new("role_missing", format!("编队缺少角色 {role_id}")))?;
+        let role = formation.role(&role_id).ok_or_else(|| {
+            FallbackReason::new("role_missing", format!("编队缺少角色 {role_id}"))
+        })?;
         let territory = territories
             .entry(task.id.clone())
             .or_insert_with(|| derive_territory(&task.task).unwrap_or_else(|| ".".to_string()))
@@ -406,8 +401,8 @@ pub fn plan_with_switches(
         nodes.push(node);
     }
 
-    let spec = DagSpec::new(nodes)
-        .map_err(|err| FallbackReason::new("dag_rejected", err.to_string()))?;
+    let spec =
+        DagSpec::new(nodes).map_err(|err| FallbackReason::new("dag_rejected", err.to_string()))?;
     let shares: Vec<BudgetShare> = formation
         .roles
         .iter()
@@ -420,7 +415,9 @@ pub fn plan_with_switches(
         // 边界来源：下限 1 = 至少派发一个节点（编队最小宽度）；上限 64 =
         // `AdaptiveWidthPolicy::default().ceiling`（真实执行器的物理并发容量上限）。
         // 原写法 `max(1).min(64)` 与 `clamp(1, 64)` 逐值等价。
-        ceiling: formation.width_limit.clamp(MIN_FORMATION_WIDTH, MAX_FORMATION_WIDTH),
+        ceiling: formation
+            .width_limit
+            .clamp(MIN_FORMATION_WIDTH, MAX_FORMATION_WIDTH),
     };
     Ok(TeamPlan {
         formation,
@@ -476,9 +473,25 @@ fn territory_map(tasks: &[BridgeTask], _workspace: &Path) -> BTreeMap<String, St
 fn derive_territory(text: &str) -> Option<String> {
     for raw in text.split(|c: char| {
         c.is_whitespace()
-            || matches!(c, '，' | '。' | '、' | '；' | '：' | ',' | ';' | '`' | '"' | '\'' | '（' | '）' | '(' | ')')
+            || matches!(
+                c,
+                '，' | '。'
+                    | '、'
+                    | '；'
+                    | '：'
+                    | ','
+                    | ';'
+                    | '`'
+                    | '"'
+                    | '\''
+                    | '（'
+                    | '）'
+                    | '('
+                    | ')'
+            )
     }) {
-        let token = raw.trim_matches(|c: char| matches!(c, '`' | '"' | '\'' | '.' | ',' | ';' | ':'));
+        let token =
+            raw.trim_matches(|c: char| matches!(c, '`' | '"' | '\'' | '.' | ',' | ';' | ':'));
         if token.len() < 3 || token.starts_with("http") || token.contains("://") {
             continue;
         }
@@ -572,10 +585,7 @@ pub struct TeamRun {
 }
 
 /// 执行一份编队计划；任何内核故障都转成可回退原因。
-pub async fn execute(
-    ctx: &TeamRunContext,
-    mut plan: TeamPlan,
-) -> Result<TeamRun, FallbackReason> {
+pub async fn execute(ctx: &TeamRunContext, mut plan: TeamPlan) -> Result<TeamRun, FallbackReason> {
     // P1-02：独立开关关闭时 `maybe_decide` 直接返回 None（零模型调用、计划不变）。
     let debate = crate::team::debate::maybe_decide(
         &ctx.router,
@@ -662,9 +672,7 @@ pub async fn execute(
         0,
         CostMetrics::default(),
     )
-    .map_err(|err| {
-        FallbackReason::new("terminal_evidence_contradiction", err.to_string())
-    })?;
+    .map_err(|err| FallbackReason::new("terminal_evidence_contradiction", err.to_string()))?;
 
     let node_outputs: Vec<(String, String)> = report
         .outputs
@@ -765,8 +773,7 @@ pub fn summarize_plan(plan: &TeamPlan) -> serde_json::Value {
 
 /// 判断任务文本是否需要写（仅用于测试/对照表）。
 pub fn expected_write_nodes(plan: &TeamPlan) -> usize {
-    plan
-        .spec
+    plan.spec
         .nodes()
         .iter()
         .filter(|node| node_is_write(node))
@@ -781,7 +788,6 @@ fn node_is_write(node: &DagNode) -> bool {
 pub fn role_task_kind(role: &super::formation::RolePlan) -> TaskKind {
     role.task
 }
-
 
 // MAGIC-NUMBERS: 以下常量替代原先散落在调用点的裸数字。
 /// 队形宽度上下界：至少 1 席，最多 64 席。
@@ -868,7 +874,10 @@ mod tests {
             derive_territory("修改 src/module_a/lib.rs 中的实现"),
             Some("src/module_a/lib.rs".to_string())
         );
-        assert_eq!(derive_territory("参考 https://example.com/a/b 的文档"), None);
+        assert_eq!(
+            derive_territory("参考 https://example.com/a/b 的文档"),
+            None
+        );
         assert_eq!(derive_territory("Windows 路径 C:\\tmp\\x"), None);
     }
 }

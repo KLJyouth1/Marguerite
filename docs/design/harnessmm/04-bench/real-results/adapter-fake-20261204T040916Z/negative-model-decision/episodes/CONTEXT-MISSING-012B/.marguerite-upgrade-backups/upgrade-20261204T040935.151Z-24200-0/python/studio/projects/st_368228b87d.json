@@ -1,0 +1,31 @@
+{
+  "schemaVersion": 1,
+  "id": "st_368228b87d",
+  "title": "冒烟",
+  "revision": 1,
+  "createdAt": "2026-11-15T17:45:28+0800",
+  "updatedAt": "2026-11-15T17:45:28+0800",
+  "brief": {
+    "logline": "",
+    "genre": "",
+    "style": "",
+    "aspectRatio": "16:9",
+    "language": "en"
+  },
+  "scenes": [],
+  "shots": [],
+  "assets": [],
+  "jobs": [],
+  "canvas": {
+    "nodes": [],
+    "viewport": {
+      "x": 0.0,
+      "y": 0.0,
+      "zoom": 1.0
+    }
+  },
+  "workflow": {
+    "nodes": [],
+    "edges": []
+  }
+}

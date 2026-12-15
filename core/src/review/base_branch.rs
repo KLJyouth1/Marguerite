@@ -260,13 +260,21 @@ fn str_param(params: &Value, key: &str) -> Option<String> {
 ///
 /// 返回 `(ref, 解释)`；解释会原样进 `notes`，让调用方能复核「为什么比的是这个 ref」。
 fn resolve_comparison(repo: &Path, base: &str) -> Result<(String, String), (String, String)> {
-    run_git(repo, &["rev-parse", "--verify", "--quiet", &format!("{base}^{{commit}}")])
-        .map_err(|e| {
-            (
-                "NOT_FOUND".to_string(),
-                format!("基线 {base} 不是本仓库里的可解析 ref：{e}"),
-            )
-        })?;
+    run_git(
+        repo,
+        &[
+            "rev-parse",
+            "--verify",
+            "--quiet",
+            &format!("{base}^{{commit}}"),
+        ],
+    )
+    .map_err(|e| {
+        (
+            "NOT_FOUND".to_string(),
+            format!("基线 {base} 不是本仓库里的可解析 ref：{e}"),
+        )
+    })?;
 
     let upstream = run_git(
         repo,
@@ -443,9 +451,7 @@ fn build(params: &Value) -> Result<Value, (String, String)> {
                 .to_string()
         });
     }
-    notes.push(
-        "只审 git 已跟踪的改动：未 `git add` 的新文件不在范围内（先 add 再审）".to_string(),
-    );
+    notes.push("只审 git 已跟踪的改动：未 `git add` 的新文件不在范围内（先 add 再审）".to_string());
 
     let mut stats = stats;
     stats["issues"] = json!(delivered.len());
@@ -486,7 +492,6 @@ pub fn review_base_branch(params: &Value) -> Value {
         Err((code, msg)) => json!({ "ok": false, "code": code, "error": msg, "issues": [] }),
     }
 }
-
 
 // MAGIC-NUMBERS: 以下常量替代原先散落在调用点的裸数字。
 /// 基线分支推断的轮询间隔。
@@ -568,7 +573,8 @@ mod tests {
 
     #[test]
     fn parse_unified_diff_marks_binary_and_deleted_files() {
-        let binary = "diff --git a/img.png b/img.png\nBinary files a/img.png and b/img.png differ\n";
+        let binary =
+            "diff --git a/img.png b/img.png\nBinary files a/img.png and b/img.png differ\n";
         let files = parse_unified_diff(binary);
         assert_eq!(files.len(), 1);
         assert!(files[0].binary, "二进制必须被标记: {files:?}");
@@ -620,7 +626,10 @@ mod tests {
         run(&repo, &["add", "."]);
         run(&repo, &["commit", "-m", "base"]);
         run(&repo, &["branch", "-M", "main"]);
-        let base_sha = run_git(&repo, &["rev-parse", "HEAD"]).unwrap().trim().to_string();
+        let base_sha = run_git(&repo, &["rev-parse", "HEAD"])
+            .unwrap()
+            .trim()
+            .to_string();
 
         // 分支自己的改动
         run(&repo, &["checkout", "-b", "feature"]);
@@ -641,7 +650,9 @@ mod tests {
         assert_eq!(v["stats"]["files_changed"], 1, "只应审分支自己的文件: {v}");
         let issues = v["issues"].as_array().unwrap();
         assert!(
-            issues.iter().any(|i| i["file"] == "src/a.rs" && i["rule"] == "dbg-println"),
+            issues
+                .iter()
+                .any(|i| i["file"] == "src/a.rs" && i["rule"] == "dbg-println"),
             "分支自己的 dbg! 必须被报出: {v}"
         );
         assert!(

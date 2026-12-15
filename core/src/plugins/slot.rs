@@ -495,7 +495,10 @@ mod tests {
 
         // list_all() 仍含停用项
         let all: Vec<&str> = slot.list_all().iter().map(|s| s.name.as_str()).collect();
-        assert!(all.contains(&"skill:gone"), "list_all() 应仍含停用项: {all:?}");
+        assert!(
+            all.contains(&"skill:gone"),
+            "list_all() 应仍含停用项: {all:?}"
+        );
         assert_eq!(all.len(), 3, "list_all() 应含全部 3 项: {all:?}");
     }
 

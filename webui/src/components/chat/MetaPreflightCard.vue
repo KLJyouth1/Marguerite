@@ -307,8 +307,8 @@ function onAction(action: 'continue' | 'defaults' | 'dismiss') {
 .meta-preflight {
   width: calc(100% - 32px);
   max-width: min(760px, 100%);
-  margin: 10px auto;
-  padding: 12px;
+  margin: var(--sp-3) auto;
+  padding: var(--sp-3);
   border: 1px solid color-mix(in srgb, var(--border) 84%, var(--accent) 16%);
   border-radius: var(--radius-md);
   background: var(--bg-surface);
@@ -321,8 +321,8 @@ function onAction(action: 'continue' | 'defaults' | 'dismiss') {
 .meta-preflight-head {
   display: flex;
   align-items: center;
-  gap: 8px;
-  margin-bottom: 10px;
+  gap: var(--sp-2);
+  margin-bottom: var(--sp-3);
 }
 
 .meta-preflight-title {
@@ -347,7 +347,7 @@ function onAction(action: 'continue' | 'defaults' | 'dismiss') {
 
 .meta-preflight-body {
   display: grid;
-  gap: 10px;
+  gap: var(--sp-3);
 }
 
 .meta-preflight-body section {
@@ -358,7 +358,7 @@ function onAction(action: 'continue' | 'defaults' | 'dismiss') {
 }
 
 .meta-preflight-body h4 {
-  margin: 0 0 5px;
+  margin: 0 0 var(--sp-1);
   color: var(--text-muted);
   font-size: var(--fs-xs, 0.75rem);
   font-weight: 700;
@@ -393,13 +393,13 @@ function onAction(action: 'continue' | 'defaults' | 'dismiss') {
 
 .meta-preflight-field {
   display: grid;
-  gap: 5px;
+  gap: var(--sp-1);
 }
 
 .meta-preflight-field-label {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: var(--sp-2);
   color: var(--text);
   font-size: var(--fs-xs, 0.75rem);
   font-weight: 700;
@@ -430,7 +430,7 @@ function onAction(action: 'continue' | 'defaults' | 'dismiss') {
 .meta-preflight-field-control {
   width: 100%;
   min-height: 34px;
-  border: 1px solid var(--border);
+  border: 1px solid var(--border-strong);
   border-radius: var(--radius-md);
   padding: 7px 9px;
   background: var(--bg-surface);
@@ -462,7 +462,7 @@ textarea.meta-preflight-field-control {
 
 .meta-preflight-error {
   margin: 0;
-  padding: 8px 10px;
+  padding: var(--sp-2) var(--sp-3);
   border: 1px solid color-mix(in srgb, var(--danger) 32%, transparent);
   border-radius: var(--radius-md);
   color: var(--danger);
@@ -472,15 +472,15 @@ textarea.meta-preflight-field-control {
 }
 
 .meta-preflight-actions {
-  margin-top: 12px;
+  margin-top: var(--sp-3);
   display: flex;
   justify-content: flex-end;
-  gap: 8px;
+  gap: var(--sp-2);
   flex-wrap: wrap;
 }
 
 .meta-preflight-actions button {
-  padding: 5px 10px;
+  padding: var(--sp-1) var(--sp-3);
   border-radius: var(--radius-md);
   border: 1px solid var(--border);
   background: var(--bg-surface);
@@ -542,7 +542,7 @@ textarea.meta-preflight-field-control {
 @media (max-width: 640px) {
   .meta-preflight {
     width: calc(100% - 16px);
-    margin: 8px auto;
+    margin: var(--sp-2) auto;
   }
 
   .meta-preflight-actions {

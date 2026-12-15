@@ -1223,7 +1223,9 @@ fn prune(dir: &Path) -> (usize, Vec<String>) {
     let mut removed = 0usize;
     let mut kept_bytes = 0u64;
     for (i, (_, path, size)) in files.iter().enumerate() {
-        if i >= line::LINE_RUN_KEEP || kept_bytes.saturating_add(*size) > line::LINE_DIR_BUDGET_BYTES {
+        if i >= line::LINE_RUN_KEEP
+            || kept_bytes.saturating_add(*size) > line::LINE_DIR_BUDGET_BYTES
+        {
             match std::fs::remove_file(path) {
                 Ok(()) => removed += 1,
                 Err(error) => errors.push(format!("裁剪 {} 失败: {error}", path.display())),
@@ -1684,7 +1686,8 @@ mod tests {
 
     #[test]
     fn unreadable_run_is_not_misreported_as_missing() {
-        let dir = std::env::temp_dir().join(format!("marguerite-line-corrupt-{}", uuid::Uuid::new_v4()));
+        let dir =
+            std::env::temp_dir().join(format!("marguerite-line-corrupt-{}", uuid::Uuid::new_v4()));
         std::fs::create_dir_all(&dir).unwrap();
         std::fs::write(dir.join("line-bad.json"), b"{not json").unwrap();
         let error = read_run(&dir, "line-bad").expect_err("损坏记录必须报读取错误");

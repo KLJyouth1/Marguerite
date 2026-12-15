@@ -1,0 +1,12 @@
+{
+  "synthetic": true,
+  "traeSessionId": "synthetic-trae-task20",
+  "sessionId": "synthetic-trae-task20",
+  "title": "Synthetic Trae exported session",
+  "createdAt": "2026-12-05T09:00:00Z",
+  "messages": [
+    {"role": "user", "timestamp": "2026-12-05T09:01:00Z", "content": "SYNTHETIC_TRAE_USER: retain this synthetic request"},
+    {"role": "assistant", "timestamp": "2026-12-05T09:02:00Z", "content": "SYNTHETIC_TRAE_ASSISTANT: no private database was read"},
+    {"type": "synthetic_task_event", "timestamp": "2026-12-05T09:03:00Z", "data": {"marker": "SYNTHETIC_TRAE_RAW", "status": "not-a-real-task"}}
+  ]
+}

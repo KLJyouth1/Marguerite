@@ -96,7 +96,9 @@ fn decode_rgba(bytes: &[u8]) -> Result<(u32, u32, Vec<u8>), String> {
         },
     );
     decoder.set_transformations(png::Transformations::normalize_to_color8());
-    let mut reader = decoder.read_info().map_err(|e| format!("PNG 头解析失败：{e}"))?;
+    let mut reader = decoder
+        .read_info()
+        .map_err(|e| format!("PNG 头解析失败：{e}"))?;
     let (w, h) = reader.info().size();
     if w == 0 || h == 0 {
         return Err("PNG 尺寸为 0".to_string());
@@ -110,7 +112,9 @@ fn decode_rgba(bytes: &[u8]) -> Result<(u32, u32, Vec<u8>), String> {
 
     let mut rows = 0u32;
     while rows < h {
-        let Some(row) = reader.next_row().map_err(|e| format!("PNG 行读取失败：{e}"))?
+        let Some(row) = reader
+            .next_row()
+            .map_err(|e| format!("PNG 行读取失败：{e}"))?
         else {
             break;
         };
@@ -163,7 +167,9 @@ fn thumbnail(w: u32, h: u32, rgba: &[u8], max_edge: u32) -> Thumb {
     let mut out = vec![0u8; (tw as usize) * (th as usize) * 4];
     for ty in 0..th {
         let y0 = (ty as u64 * h as u64 / th as u64) as u32;
-        let y1 = (((ty + 1) as u64 * h as u64 / th as u64) as u32).max(y0 + 1).min(h);
+        let y1 = (((ty + 1) as u64 * h as u64 / th as u64) as u32)
+            .max(y0 + 1)
+            .min(h);
         for tx in 0..tw {
             let x0 = (tx as u64 * w as u64 / tw as u64) as u32;
             let x1 = (((tx + 1) as u64 * w as u64 / tw as u64) as u32)
@@ -290,7 +296,6 @@ pub fn summary(d: &FrameDelta) -> String {
         ),
     }
 }
-
 
 // MAGIC-NUMBERS: 以下常量替代原先散落在调用点的裸数字。
 /// 帧缓存上限 256 MiB；RGBA 每像素 4 字节。
@@ -421,6 +426,9 @@ mod tests {
         let bb = d.bbox.expect("应有变化区域");
         assert!(bb.x0 >= 76 && bb.x0 <= 84, "bbox 左边界应接近 80: {bb:?}");
         assert!(bb.y0 >= 36 && bb.y0 <= 44, "bbox 上边界应接近 40: {bb:?}");
-        assert!(bb.x1 >= 156 && bb.x1 <= 164, "bbox 右边界应接近 160: {bb:?}");
+        assert!(
+            bb.x1 >= 156 && bb.x1 <= 164,
+            "bbox 右边界应接近 160: {bb:?}"
+        );
     }
 }

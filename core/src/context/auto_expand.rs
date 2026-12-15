@@ -1,11 +1,14 @@
 //! 按需扩张上下文窗口：默认 auto，不为每轮预留最大窗口。
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet, VecDeque};
 use std::sync::{Mutex, OnceLock};
 
 use serde::{Deserialize, Serialize};
 
 pub const DEFAULT_AUTO_EXPAND_RATIO: f64 = 0.60;
+
+/// 进程内最多保留的会话扩张决策数，防止历史会话无限累积。
+const MAX_SESSION_DECISIONS: usize = 64;
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct AutoExpandInput {
@@ -161,27 +164,193 @@ impl AutoExpandDecision {
     }
 }
 
-fn decisions() -> &'static Mutex<HashMap<String, AutoExpandDecision>> {
-    static DECISIONS: OnceLock<Mutex<HashMap<String, AutoExpandDecision>>> = OnceLock::new();
-    DECISIONS.get_or_init(|| Mutex::new(HashMap::new()))
+#[derive(Default)]
+struct BoundedDecisions {
+    by_session: HashMap<String, AutoExpandDecision>,
+    /// 访问顺序：队首最久未访问；陈旧队列项在淘汰时跳过。
+    order: VecDeque<String>,
+}
+
+impl BoundedDecisions {
+    fn touch(&mut self, session: &str) {
+        self.order.retain(|key| key != session);
+        self.order.push_back(session.to_string());
+    }
+
+    fn begin_turn(
+        &mut self,
+        session: &str,
+        decision: AutoExpandDecision,
+        protected: &HashSet<String>,
+    ) {
+        let is_new = !self.by_session.contains_key(session);
+        self.by_session.insert(session.to_string(), decision);
+        self.touch(session);
+        if is_new {
+            self.evict_over_capacity(protected, session);
+        }
+    }
+
+    fn get(&mut self, session: &str) -> Option<AutoExpandDecision> {
+        let decision = self.by_session.get(session).cloned();
+        if decision.is_some() {
+            self.touch(session);
+        }
+        decision
+    }
+
+    fn evict_over_capacity(&mut self, protected: &HashSet<String>, current: &str) {
+        while self.by_session.len() > MAX_SESSION_DECISIONS {
+            let mut fallback = None;
+            let mut victim = None;
+            for key in &self.order {
+                if !self.by_session.contains_key(key) || key == current {
+                    continue;
+                }
+                if fallback.is_none() {
+                    fallback = Some(key.clone());
+                }
+                if !protected.contains(key) {
+                    victim = Some(key.clone());
+                    break;
+                }
+            }
+            let victim = victim.or(fallback).or_else(|| {
+                self.by_session
+                    .keys()
+                    .find(|key| key.as_str() != current)
+                    .cloned()
+            });
+            let Some(victim) = victim else { break };
+            self.by_session.remove(&victim);
+        }
+        if self.order.len() > MAX_SESSION_DECISIONS.saturating_mul(4) {
+            self.order.retain(|key| self.by_session.contains_key(key));
+            self.order.shrink_to_fit();
+        }
+    }
+}
+
+fn decisions() -> &'static Mutex<BoundedDecisions> {
+    static DECISIONS: OnceLock<Mutex<BoundedDecisions>> = OnceLock::new();
+    DECISIONS.get_or_init(|| Mutex::new(BoundedDecisions::default()))
+}
+
+fn lock_decisions() -> std::sync::MutexGuard<'static, BoundedDecisions> {
+    decisions()
+        .lock()
+        .unwrap_or_else(|error| error.into_inner())
+}
+
+/// 与 budget ledger 相同：只在真实会话 task-local 内识别运行中回合。
+fn running_sessions_for_eviction() -> HashSet<String> {
+    // 与 budget ledger 相同：子代理的计量键可能不同于台账父会话键。
+    if crate::usage::current_session().is_none() {
+        return HashSet::new();
+    }
+    crate::gateway::chat::running_sessions()
+        .into_iter()
+        .collect()
 }
 
 pub fn begin_turn(session: &str, mut decision: AutoExpandDecision) {
     decision.started_at_ms = crate::cache::now_ms();
-    decisions()
-        .lock()
-        .unwrap_or_else(|error| error.into_inner())
-        .insert(session.to_string(), decision);
+    let is_new = {
+        let decisions = lock_decisions();
+        !decisions.by_session.contains_key(session)
+    };
+    let protected = if is_new {
+        running_sessions_for_eviction()
+    } else {
+        HashSet::new()
+    };
+    lock_decisions().begin_turn(session, decision, &protected);
 }
 
 pub fn current_decision(session: &str) -> Option<AutoExpandDecision> {
-    decisions()
-        .lock()
-        .unwrap_or_else(|error| error.into_inner())
-        .get(session)
-        .cloned()
+    lock_decisions().get(session)
 }
 
 pub fn is_expanded(session: &str) -> bool {
     current_decision(session).is_some_and(|decision| decision.activated)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn decision() -> AutoExpandDecision {
+        decide(AutoExpandInput {
+            default_window: 100_000,
+            max_window: 200_000,
+            estimated_tokens: 120_000,
+            threshold_ratio: DEFAULT_AUTO_EXPAND_RATIO,
+            output_reserve_tokens: 8_192,
+        })
+    }
+
+    fn begin(decisions: &mut BoundedDecisions, session: &str, protected: &HashSet<String>) {
+        decisions.begin_turn(session, decision(), protected);
+    }
+
+    #[test]
+    fn decisions_are_bounded_and_oldest_unread_keys_are_evicted() {
+        let mut decisions = BoundedDecisions::default();
+        let protected = HashSet::new();
+        let total = MAX_SESSION_DECISIONS + 5;
+        for i in 0..total {
+            begin(&mut decisions, &format!("s{i}"), &protected);
+        }
+
+        assert_eq!(decisions.by_session.len(), MAX_SESSION_DECISIONS);
+        for i in 0..5 {
+            assert!(!decisions.by_session.contains_key(&format!("s{i}")));
+        }
+        assert!(decisions.by_session.contains_key("s5"));
+        assert!(decisions
+            .by_session
+            .contains_key(&format!("s{}", total - 1)));
+    }
+
+    #[test]
+    fn reading_refreshes_access_order_and_updates_do_not_grow_map() {
+        let mut decisions = BoundedDecisions::default();
+        let protected = HashSet::new();
+        for i in 0..MAX_SESSION_DECISIONS {
+            begin(&mut decisions, &format!("s{i}"), &protected);
+        }
+        assert!(decisions.get("s0").is_some());
+        begin(&mut decisions, "s-new", &protected);
+        assert!(decisions.by_session.contains_key("s0"));
+        assert!(!decisions.by_session.contains_key("s1"));
+
+        let before = decisions.by_session.len();
+        for _ in 0..3 {
+            begin(&mut decisions, "s0", &protected);
+        }
+        assert_eq!(decisions.by_session.len(), before);
+    }
+
+    #[test]
+    fn running_sessions_are_preferred_and_current_turn_is_not_self_evicted() {
+        let mut decisions = BoundedDecisions::default();
+        for i in 0..MAX_SESSION_DECISIONS {
+            begin(&mut decisions, &format!("s{i}"), &HashSet::new());
+        }
+        let protected = HashSet::from(["s0".to_string()]);
+        begin(&mut decisions, "s-new", &protected);
+        assert!(decisions.by_session.contains_key("s0"));
+        assert!(!decisions.by_session.contains_key("s1"));
+
+        let mut decisions = BoundedDecisions::default();
+        let mut all_running = HashSet::new();
+        for i in 0..MAX_SESSION_DECISIONS {
+            let key = format!("s{i}");
+            begin(&mut decisions, &key, &HashSet::new());
+            all_running.insert(key);
+        }
+        begin(&mut decisions, "s-current", &all_running);
+        assert_eq!(decisions.by_session.len(), MAX_SESSION_DECISIONS);
+        assert!(decisions.by_session.contains_key("s-current"));
+    }
 }

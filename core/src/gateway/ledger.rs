@@ -132,7 +132,6 @@ pub fn ledger_resolve(params: &Value) -> Value {
     }
 }
 
-
 // MAGIC-NUMBERS: 以下常量替代原先散落在调用点的裸数字。
 /// 账本默认返回条数。
 const DEFAULT_LEDGER_LIMIT: u64 = 100;

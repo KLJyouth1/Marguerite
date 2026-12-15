@@ -1,6 +1,13 @@
 /**
  * useComputerUseLocalModel.ts — Computer Use 启用流程：环境检测 + 本地模型弹窗决策。
  *
+ * 两条轴，别混（2026-12-02 叙事收口）：
+ * - **执行环境**：电脑操控跑在哪。旧宣传的「7×24 云电脑」已下线，目标形态是
+ *   **桌面端自带的本地虚拟机**（stores/vm.ts + /vm-console 监管面；网关 vm.* 尚未
+ *   上线时如实视为「本机演示」，不许提前声称已隔离）。
+ * - **推理模型**：决策请求发给谁。本文件的「本地模型（Fara-7B）/ 云端模型」弹窗
+ *   说的是这条轴——「云端」指模型供应商 API，与执行环境无关，保留原措辞。
+ *
  * 启用流程（宿主在 BrowserControlPanel 的「开始控制」入口调用
  * `enableComputerUse`）：
  * 1. 激活客户端内全部 computer-use skill / tool（见 computerUseSkills.ts，

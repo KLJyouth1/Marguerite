@@ -389,7 +389,7 @@ function renameToken(group: string, from: string, to: string) {
 .inspector__tabs {
   display: flex;
   gap: 2px;
-  padding: 6px 8px 0;
+  padding: var(--sp-2) var(--sp-2) 0;
   border-bottom: 1px solid var(--border);
 }
 
@@ -412,7 +412,7 @@ function renameToken(group: string, from: string, to: string) {
 .inspector__body {
   flex: 1;
   overflow-y: auto;
-  padding: 10px 10px 24px;
+  padding: var(--sp-3) var(--sp-3) var(--sp-5);
 }
 
 .inspector__hint {
@@ -425,7 +425,7 @@ function renameToken(group: string, from: string, to: string) {
 .inspector__head {
   display: flex;
   align-items: baseline;
-  gap: 6px;
+  gap: var(--sp-2);
   padding: 2px 2px 8px;
 }
 
@@ -444,11 +444,11 @@ function renameToken(group: string, from: string, to: string) {
   color: var(--text-dim);
   border: 1px solid var(--border);
   border-radius: var(--radius-sm);
-  padding: 0 4px;
+  padding: 0 var(--sp-1);
 }
 
 .group {
-  padding: 8px 0 10px;
+  padding: var(--sp-2) 0 var(--sp-3);
   border-top: 1px solid var(--border);
 }
 
@@ -464,14 +464,14 @@ function renameToken(group: string, from: string, to: string) {
 .grid2 {
   display: grid;
   grid-template-columns: 1fr 1fr;
-  gap: 5px;
+  gap: var(--sp-1);
 }
 
 .align {
   display: grid;
   grid-template-columns: repeat(6, 1fr);
   gap: 3px;
-  margin-top: 6px;
+  margin-top: var(--sp-2);
 }
 
 .align__btn {
@@ -494,8 +494,8 @@ function renameToken(group: string, from: string, to: string) {
 .color-row {
   display: flex;
   align-items: center;
-  gap: 5px;
-  margin-bottom: 5px;
+  gap: var(--sp-1);
+  margin-bottom: var(--sp-1);
 }
 
 .color-row__label {
@@ -517,12 +517,12 @@ function renameToken(group: string, from: string, to: string) {
   flex: 1;
   min-width: 0;
   height: 24px;
-  border: 1px solid var(--border);
+  border: 1px solid var(--border-strong);
   border-radius: var(--radius-control);
   background: var(--bg);
   color: var(--text);
   font-size: 11px;
-  padding: 0 6px;
+  padding: 0 var(--sp-2);
   outline: none;
 }
 
@@ -568,12 +568,12 @@ function renameToken(group: string, from: string, to: string) {
 .field {
   display: flex;
   align-items: center;
-  gap: 4px;
+  gap: var(--sp-1);
   height: 26px;
-  border: 1px solid var(--border);
+  border: 1px solid var(--border-strong);
   border-radius: var(--radius-control);
   background: var(--bg);
-  padding: 0 5px;
+  padding: 0 var(--sp-1);
 }
 
 .field__label {
@@ -593,7 +593,7 @@ function renameToken(group: string, from: string, to: string) {
 
 .segmented {
   display: flex;
-  margin: 6px 0;
+  margin: var(--sp-2) 0;
   border: 1px solid var(--border);
   border-radius: var(--radius-control);
   overflow: hidden;
@@ -605,7 +605,7 @@ function renameToken(group: string, from: string, to: string) {
   background: transparent;
   color: var(--text-muted);
   font-size: 11px;
-  padding: 4px 0;
+  padding: var(--sp-1) 0;
   cursor: pointer;
 }
 
@@ -615,13 +615,13 @@ function renameToken(group: string, from: string, to: string) {
 }
 
 .group--meta {
-  padding-bottom: 4px;
+  padding-bottom: var(--sp-1);
 }
 
 .meta {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: var(--sp-2);
   font-size: 11px;
   color: var(--text-dim);
   margin-bottom: 3px;
@@ -638,8 +638,8 @@ function renameToken(group: string, from: string, to: string) {
 .token-row {
   display: flex;
   align-items: center;
-  gap: 4px;
-  margin-bottom: 4px;
+  gap: var(--sp-1);
+  margin-bottom: var(--sp-1);
 }
 
 .token-row__name,
@@ -650,7 +650,7 @@ function renameToken(group: string, from: string, to: string) {
   background: var(--bg);
   color: var(--text);
   font-size: 11px;
-  padding: 0 5px;
+  padding: 0 var(--sp-1);
   outline: none;
   min-width: 0;
 }

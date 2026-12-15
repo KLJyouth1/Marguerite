@@ -115,7 +115,12 @@ describe('app-level overlays reference layer tokens', () => {
   ] as const
 
   it('keeps ConfirmModal explicitly above view modals', () => {
-    expect(confirmSource).toContain('layer="modal-top"')
+    // SY-1（2026-12-03）：确认层改用独立 --layer-confirm，须仍高于视图弹窗(modal)
+    // 与同用 modal-top 的编辑抽屉(modal-top)，否则破坏性确认被晚挂载抽屉盖住。
+    expect(confirmSource).toContain('layer="confirm"')
+    expect(layerValue('confirm')).toBeGreaterThan(layerValue('modal-top'))
+    expect(layerValue('modal-top')).toBeGreaterThan(layerValue('modal'))
+    expect(modalShellCss).toMatch(/modal-shell--confirm[\s\S]*?var\(--layer-confirm\)/)
   })
 
   it.each(surfaces)('%s uses var(--layer-*)', (_label, css, selector, token) => {

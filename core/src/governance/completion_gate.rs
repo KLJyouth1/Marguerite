@@ -133,7 +133,10 @@ impl VerificationSummary {
         self.results
             .iter()
             .filter(|r| {
-                matches!(r.status, VerificationStatus::Skipped | VerificationStatus::Error)
+                matches!(
+                    r.status,
+                    VerificationStatus::Skipped | VerificationStatus::Error
+                )
             })
             .count()
     }
@@ -309,7 +312,11 @@ impl CompletionVerdict {
     /// 门禁真正数过的 passed/failed/unverified，让用户（和模型自己）看到数字。
     /// 没跑过任何判据时返回 `None` —— 不拿「0 项」冒充「已验证」。
     pub fn verification_echo(&self) -> Option<String> {
-        let passed = self.evidence.get("verification_passed_count")?.parse::<usize>().ok()?;
+        let passed = self
+            .evidence
+            .get("verification_passed_count")?
+            .parse::<usize>()
+            .ok()?;
         let failed = self
             .evidence
             .get("verification_failed_count")
@@ -696,10 +703,7 @@ impl CompletionGate {
                                     message: format!("读取失败: {e}"),
                                     evidence: HashMap::from([
                                         ("error".into(), e.to_string()),
-                                        (
-                                            "attribution".into(),
-                                            attribution.as_str().to_string(),
-                                        ),
+                                        ("attribution".into(), attribution.as_str().to_string()),
                                     ]),
                                 }
                             }
@@ -774,9 +778,7 @@ impl CompletionGate {
                     .iter()
                     .map(|(key, count)| {
                         let label = match key.as_str() {
-                            "tool_invocation_failure" => {
-                                FailureAttribution::ToolInvocationFailure
-                            }
+                            "tool_invocation_failure" => FailureAttribution::ToolInvocationFailure,
                             "no_test_infra" => FailureAttribution::NoTestInfra,
                             "timeout" => FailureAttribution::Timeout,
                             _ => FailureAttribution::OwnedFailure,
@@ -827,11 +829,8 @@ impl CompletionGate {
         // ---- 检查 3：时间压力检测 ----
         if let Some(d) = claim.execution_duration {
             // 有客观证据（产物 / 通过的验证）时不再因「快」阻断。
-            let has_evidence = artifact_count > 0
-                || claim
-                    .verification
-                    .as_ref()
-                    .is_some_and(|v| v.all_passed);
+            let has_evidence =
+                artifact_count > 0 || claim.verification.as_ref().is_some_and(|v| v.all_passed);
             let (suspicious, msg) = check_time_pressure(claim.task_description, d, has_evidence);
             if suspicious {
                 blocked_by.push(BlockReason::TimePressure);
@@ -901,8 +900,8 @@ impl CompletionGate {
         });
         // 否定/禁止语境：动词前的小句前缀出现这些 cue 时，整条声明不算「已创建」。
         const NEG_CLAIM: &[&str] = &[
-            "未", "没有", "无", "不", "禁止", "勿", "无需", "不必", "避免", "拒绝",
-            "not ", "without ", "never ", "no ",
+            "未", "没有", "无", "不", "禁止", "勿", "无需", "不必", "避免", "拒绝", "not ",
+            "without ", "never ", "no ",
         ];
         const CLAUSE_BOUND: &[char] = &['。', '！', '？', '；', '，', ',', ';', '!', '?', '\n'];
         let negated_at = |start: usize| -> bool {
@@ -1012,9 +1011,10 @@ impl CompletionGate {
                     "必需产物未落盘、为空或格式非法（{}），不得标记为完成",
                     details.join("；")
                 ));
-                verdict
-                    .evidence
-                    .insert("required_artifacts_total".into(), report.required.len().to_string());
+                verdict.evidence.insert(
+                    "required_artifacts_total".into(),
+                    report.required.len().to_string(),
+                );
                 verdict.evidence.insert(
                     "required_artifacts_present".into(),
                     report.present.len().to_string(),
@@ -1062,7 +1062,6 @@ impl CompletionGate {
         report
     }
 }
-
 
 // MAGIC-NUMBERS: 以下常量替代原先散落在调用点的裸数字。
 /// 用时不足最小观察时长的一半时判为可疑（过快完成）。
@@ -1564,10 +1563,7 @@ mod tests {
         let gate = CompletionGate::new();
         std::fs::write(ws.join("ok.html"), "<html>hi</html>").unwrap();
         std::fs::write(ws.join("blank.html"), "").unwrap();
-        let report = gate.verify_required_artifacts(
-            &["ok.html", "blank.html", "gone.pptx"],
-            &ws,
-        );
+        let report = gate.verify_required_artifacts(&["ok.html", "blank.html", "gone.pptx"], &ws);
         assert_eq!(report.required.len(), 3);
         assert_eq!(report.present, vec!["ok.html".to_string()]);
         assert_eq!(report.empty, vec!["blank.html".to_string()]);
@@ -1583,7 +1579,10 @@ mod tests {
         std::fs::write(ws.join("b.txt"), "b").unwrap();
         let report = gate.verify_required_artifacts(&["a.txt", "b.txt"], &ws);
         assert!(report.all_ok(), "全部落盘且非空应 all_ok");
-        assert!(gate.verify_required_artifacts(&[], &ws).all_ok(), "无要求恒 ok");
+        assert!(
+            gate.verify_required_artifacts(&[], &ws).all_ok(),
+            "无要求恒 ok"
+        );
     }
 
     /// 构造一个未压缩（stored）的最小 ZIP：仅中央目录 + EOCD（无需真实压缩）。
@@ -1700,12 +1699,16 @@ mod tests {
             v.warnings
         );
         assert_eq!(
-            v.evidence.get("required_artifacts_present").map(String::as_str),
+            v.evidence
+                .get("required_artifacts_present")
+                .map(String::as_str),
             Some("0"),
             "invalid 不得计入 present"
         );
         assert_eq!(
-            v.evidence.get("required_artifacts_invalid").map(String::as_str),
+            v.evidence
+                .get("required_artifacts_invalid")
+                .map(String::as_str),
             Some("1")
         );
     }

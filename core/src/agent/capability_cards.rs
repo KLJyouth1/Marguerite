@@ -66,7 +66,17 @@ pub fn cards() -> &'static [CapabilityCard] {
                 "grep",
             ],
             entries: &[],
-            triggers: &["文件", "代码", "目录", "读取", "写入", "替换", "补丁", "重构", "改一下"],
+            triggers: &[
+                "文件",
+                "代码",
+                "目录",
+                "读取",
+                "写入",
+                "替换",
+                "补丁",
+                "重构",
+                "改一下",
+            ],
             prerequisites: &["已绑定工作区根目录"],
             fallback: &["shell_exec（仅当文件工具不可用）"],
             forbidden_shortcuts: &["用 python / node 脚本读写文件（open()/Path()/cat >）"],
@@ -88,7 +98,16 @@ pub fn cards() -> &'static [CapabilityCard] {
             family: CapabilityFamily::Browser,
             tools: &["browser"],
             entries: &[],
-            triggers: &["网页", "网站", "浏览器", "登录", "表单", "抓取", "导航", "点击链接"],
+            triggers: &[
+                "网页",
+                "网站",
+                "浏览器",
+                "登录",
+                "表单",
+                "抓取",
+                "导航",
+                "点击链接",
+            ],
             prerequisites: &["浏览器后端在线"],
             fallback: &["web_fetch（只读抓取）"],
             forbidden_shortcuts: &["用 curl/requests/selenium/playwright 脚本替代浏览器交互"],
@@ -99,8 +118,21 @@ pub fn cards() -> &'static [CapabilityCard] {
             family: CapabilityFamily::DesktopUia,
             tools: &["desktop_launch", "desktop_attach", "desktop_action"],
             entries: &[],
-            triggers: &["记事本", "计算器", "窗口", "按钮", "点击", "输入框", "菜单", "弹窗", "应用"],
-            prerequisites: &["Windows UI Automation", "用 desktop_launch 启动新应用，或 desktop_attach 附着已打开窗口"],
+            triggers: &[
+                "记事本",
+                "计算器",
+                "窗口",
+                "按钮",
+                "点击",
+                "输入框",
+                "菜单",
+                "弹窗",
+                "应用",
+            ],
+            prerequisites: &[
+                "Windows UI Automation",
+                "用 desktop_launch 启动新应用，或 desktop_attach 附着已打开窗口",
+            ],
             fallback: &["computer_use（像素级兜底）"],
             forbidden_shortcuts: &["用 pyautogui/uiautomation/pywinauto/autoit/ahk 脚本"],
             cost: CostClass::Interactive,
@@ -179,7 +211,12 @@ pub fn cards() -> &'static [CapabilityCard] {
             family: CapabilityFamily::Team,
             // 模型侧没有 team 工具：入口是 UI/编排层 RPC。禁止假装它存在。
             tools: &[],
-            entries: &["team.run", "team.run.background", "orchestrate.run", "subagent"],
+            entries: &[
+                "team.run",
+                "team.run.background",
+                "orchestrate.run",
+                "subagent",
+            ],
             triggers: &["并行", "多个专家", "团队", "分工"],
             prerequisites: &["团队/专家已启用"],
             fallback: &["单代理顺序执行"],
@@ -309,13 +346,20 @@ fn render_mcp_line(mcp_count: usize, facts: &McpFacts) -> String {
                 .collect();
             let hidden = tools.len().saturating_sub(shown.len());
             if hidden > 0 {
-                parts.push(format!("{}（工具：{}，另有 {hidden} 个未列出）", name, shown.join("、")));
+                parts.push(format!(
+                    "{}（工具：{}，另有 {hidden} 个未列出）",
+                    name,
+                    shown.join("、")
+                ));
             } else {
                 parts.push(format!("{}（工具：{}）", name, shown.join("、")));
             }
         }
         let mut clause = format!("运行中的插件 MCP：{}", parts.join("；"));
-        let hidden_servers = facts.running_plugins.len().saturating_sub(MAX_MCP_SERVERS_LISTED);
+        let hidden_servers = facts
+            .running_plugins
+            .len()
+            .saturating_sub(MAX_MCP_SERVERS_LISTED);
         if hidden_servers > 0 {
             clause.push_str(&format!("（另有 {hidden_servers} 个插件进程未列出）"));
         }
@@ -358,7 +402,8 @@ fn render_stable_cards_from_names_with_mcp(
     names.dedup();
     let names = names.as_slice();
     let mut lines = vec![
-        "【此刻真实可用的能力】按「意图 → 工具」选择；有结构化工具时，禁止再用脚本替代。".to_string(),
+        "【此刻真实可用的能力】按「意图 → 工具」选择；有结构化工具时，禁止再用脚本替代。"
+            .to_string(),
     ];
     for card in cards() {
         let present = card_present_tools(card, names);
@@ -515,7 +560,10 @@ mod tests {
             .expect("mcp card line");
         assert!(line.contains("已配置 2 个 MCP 服务器"), "{line}");
         // 还原成「只有计数」的旧渲染会在这里判红：名字与工具必须被点名。
-        assert!(line.contains("fs") && line.contains("gh"), "必须枚举配置的服务器名：{line}");
+        assert!(
+            line.contains("fs") && line.contains("gh"),
+            "必须枚举配置的服务器名：{line}"
+        );
         assert!(line.contains("btpanel"), "必须枚举运行中的插件：{line}");
         assert!(
             line.contains("query_devices") && line.contains("run_cmd"),
@@ -528,12 +576,21 @@ mod tests {
     fn mcp_line_truncation_is_labeled_not_silent() {
         let f = McpFacts {
             configured: (0..15).map(|i| format!("srv{i:02}")).collect(),
-            running_plugins: vec![("big".to_string(), (0..10).map(|i| format!("tool{i}")).collect())],
+            running_plugins: vec![(
+                "big".to_string(),
+                (0..10).map(|i| format!("tool{i}")).collect(),
+            )],
         };
         let line = render_mcp_line(15, &f);
-        assert!(line.contains("另有 3 个未列出"), "服务器截断必须如实标注：{line}");
+        assert!(
+            line.contains("另有 3 个未列出"),
+            "服务器截断必须如实标注：{line}"
+        );
         assert!(!line.contains("srv14"), "被截断的条目不得出现：{line}");
-        assert!(line.contains("另有 2 个未列出"), "工具截断必须如实标注：{line}");
+        assert!(
+            line.contains("另有 2 个未列出"),
+            "工具截断必须如实标注：{line}"
+        );
         assert!(!line.contains("tool9"), "{line}");
     }
 
@@ -550,8 +607,14 @@ mod tests {
     fn mcp_line_surfaces_running_plugins_even_with_zero_config() {
         let f = facts(&[], &[("gh", &["create_issue"])]);
         let line = render_mcp_line(0, &f);
-        assert!(line.contains("未配置 MCP 服务器"), "配置面要如实陈述：{line}");
-        assert!(!line.contains("不可用"), "有运行中插件时不得整行判不可用：{line}");
+        assert!(
+            line.contains("未配置 MCP 服务器"),
+            "配置面要如实陈述：{line}"
+        );
+        assert!(
+            !line.contains("不可用"),
+            "有运行中插件时不得整行判不可用：{line}"
+        );
         assert!(line.contains("gh（工具：create_issue）"), "{line}");
     }
 
@@ -561,8 +624,12 @@ mod tests {
         let mut sorted = f.configured.clone();
         sorted.sort();
         sorted.dedup();
-        assert_eq!(f.configured, sorted, "配置的服务器名必须排序去重（稳定半区）");
-        let mut running_names: Vec<&str> = f.running_plugins.iter().map(|(n, _)| n.as_str()).collect();
+        assert_eq!(
+            f.configured, sorted,
+            "配置的服务器名必须排序去重（稳定半区）"
+        );
+        let mut running_names: Vec<&str> =
+            f.running_plugins.iter().map(|(n, _)| n.as_str()).collect();
         running_names.sort();
         let current: Vec<&str> = f.running_plugins.iter().map(|(n, _)| n.as_str()).collect();
         assert_eq!(current, running_names, "插件条目必须按名字排序");

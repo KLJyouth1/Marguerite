@@ -447,7 +447,10 @@ pub async fn run_single_shot(
 pub fn print_tool_activity(messages: &[Message], json: bool) {
     for m in messages {
         let Message::Tool {
-            name, input, output, ..
+            name,
+            input,
+            output,
+            ..
         } = m
         else {
             continue;
@@ -1218,10 +1221,7 @@ mod tests {
             session_id: "memory-only".to_string(),
             warned: false,
         };
-        assert!(
-            store.list(10).is_err(),
-            "存储不可用不得伪装成暂无会话记录"
-        );
+        assert!(store.list(10).is_err(), "存储不可用不得伪装成暂无会话记录");
         assert!(
             store.persist_checked(&[user("未落盘")]).is_err(),
             "未写 SQLite 不得返回保存成功"

@@ -120,7 +120,8 @@ impl RequirementBrief {
                 None
             }
         };
-        if let Some(g) = check("goal", &self.goal, "一句话说清要做什么 / 交付什么产品") {
+        if let Some(g) = check("goal", &self.goal, "一句话说清要做什么 / 交付什么产品")
+        {
             gaps.push(g);
         }
         if let Some(g) = check(
@@ -272,7 +273,10 @@ mod tests {
         let b = RequirementBrief::new();
         let gaps = b.audit(true);
         let slots: Vec<&str> = gaps.iter().map(|g| g.slot.as_str()).collect();
-        assert_eq!(slots, vec!["goal", "tech_floor", "deliverable", "data_source"]);
+        assert_eq!(
+            slots,
+            vec!["goal", "tech_floor", "deliverable", "data_source"]
+        );
     }
 
     #[test]
@@ -332,7 +336,8 @@ mod tests {
 
     #[test]
     fn no_ellipsis_ignores_code_blocks() {
-        let text = "正文段落一。\n```rust\nlet x = (0..10).collect::<Vec<_>>();\n```\n正文段落二...\n";
+        let text =
+            "正文段落一。\n```rust\nlet x = (0..10).collect::<Vec<_>>();\n```\n正文段落二...\n";
         let violations = HardConstraintChecker::check_all(
             &[HardConstraint {
                 id: "hc-2".into(),

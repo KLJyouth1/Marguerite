@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { isMotionReduced } from '@/composables/useMotionPreference'
 /**
  * Post-mount boot orchestra — continues the CSS splash with a live
  * constellation of agents / subagents / tools. Only runs when splash tier is
@@ -50,7 +51,7 @@ let onKey: ((e: KeyboardEvent) => void) | null = null
 let stopReadyWatch: (() => void) | null = null
 
 function reducedMotion(): boolean {
-  return window.matchMedia('(prefers-reduced-motion: reduce)').matches
+  return isMotionReduced()
 }
 
 function hasSeen(): boolean {

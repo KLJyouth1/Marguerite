@@ -442,13 +442,7 @@ mod tests {
     #[test]
     fn default_idempotent_classifies_tools() {
         // 只读工具 → 可缓存。
-        for t in [
-            "search",
-            "grep",
-            "list_dir",
-            "git_status",
-            "web_search",
-        ] {
+        for t in ["search", "grep", "list_dir", "git_status", "web_search"] {
             assert!(default_is_idempotent(t), "{t} 应可缓存");
         }
         // 有副作用工具 → 永不缓存。含此前被黑名单**漏掉**的真实工具名

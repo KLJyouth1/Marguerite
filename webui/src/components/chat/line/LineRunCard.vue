@@ -252,11 +252,18 @@ function finite(value: unknown): number | null {
 
 function patternLabel(pattern: string | undefined): string {
   if (!pattern) return '—'
+  // 语言包优先（EN 不露后端中文标签）；机器键不上屏，兜底词查 chat.line.pattern.*。
+  const key = `chat.line.pattern.${pattern}`
+  const text = t(key)
+  if (text !== key) return text
   return props.catalog.patterns.find((p) => p.id === pattern)?.label ?? pattern
 }
 
 function patternHint(pattern: string | undefined): string {
   if (!pattern) return ''
+  const key = `chat.line.patternHint.${pattern}`
+  const text = t(key)
+  if (text !== key) return text
   const meta = props.catalog.patterns.find((p) => p.id === pattern)
   return meta ? `${meta.id} · ${meta.description}` : ''
 }
@@ -480,7 +487,7 @@ function evidenceOf(claim: LineClaim): string[] {
   display: flex;
   flex-direction: column;
   gap: var(--sp-2);
-  padding: 10px 12px;
+  padding: var(--sp-3) var(--sp-3);
   border: 1px solid var(--hairline);
   border-radius: var(--radius-sm);
   background: var(--card);
@@ -491,7 +498,7 @@ function evidenceOf(claim: LineClaim): string[] {
 .lr__head {
   display: flex;
   align-items: baseline;
-  gap: 6px;
+  gap: var(--sp-2);
   flex-wrap: wrap;
 }
 
@@ -502,7 +509,7 @@ function evidenceOf(claim: LineClaim): string[] {
 .lr__badge {
   display: inline-flex;
   align-items: center;
-  gap: 4px;
+  gap: var(--sp-1);
   padding: 1px 7px;
   border-radius: 999px;
   font-size: var(--fs-2xs);
@@ -535,7 +542,7 @@ function evidenceOf(claim: LineClaim): string[] {
   margin-left: auto;
   display: inline-flex;
   align-items: baseline;
-  gap: 6px;
+  gap: var(--sp-2);
   min-width: 0;
 }
 
@@ -563,9 +570,9 @@ function evidenceOf(claim: LineClaim): string[] {
 .lr__notice {
   display: flex;
   align-items: flex-start;
-  gap: 6px;
+  gap: var(--sp-2);
   margin: 0;
-  padding: 5px 8px;
+  padding: var(--sp-1) var(--sp-2);
   border-left: 2px solid color-mix(in srgb, var(--warn) 60%, var(--hairline));
   background: color-mix(in srgb, var(--warn) 10%, var(--card));
   border-radius: var(--radius-xs);
@@ -576,7 +583,7 @@ function evidenceOf(claim: LineClaim): string[] {
 .lr__ladder {
   display: flex;
   flex-direction: column;
-  gap: 4px;
+  gap: var(--sp-1);
   margin: 0;
   padding: 0;
   list-style: none;
@@ -585,7 +592,7 @@ function evidenceOf(claim: LineClaim): string[] {
 .lr__stage {
   border: 1px solid var(--hairline);
   border-radius: var(--radius-xs);
-  padding: 5px 8px;
+  padding: var(--sp-1) var(--sp-2);
   background: var(--bg-surface);
 }
 
@@ -601,7 +608,7 @@ function evidenceOf(claim: LineClaim): string[] {
 .lr__row {
   display: flex;
   align-items: baseline;
-  gap: 6px;
+  gap: var(--sp-2);
   flex-wrap: wrap;
 }
 
@@ -629,7 +636,7 @@ function evidenceOf(claim: LineClaim): string[] {
   align-items: center;
   gap: 3px;
   flex: 0 0 auto;
-  padding: 0 6px;
+  padding: 0 var(--sp-2);
   border-radius: 999px;
   border: 1px solid var(--hairline);
   font-size: var(--fs-2xs);
@@ -669,7 +676,7 @@ function evidenceOf(claim: LineClaim): string[] {
 .lr__expand {
   display: inline-flex;
   align-items: center;
-  gap: 4px;
+  gap: var(--sp-1);
   flex: 0 0 auto;
   padding: 1px 7px;
   border: 1px solid var(--hairline);
@@ -697,7 +704,7 @@ function evidenceOf(claim: LineClaim): string[] {
 }
 
 .lr__skipped {
-  margin: 4px 0 0;
+  margin: var(--sp-1) 0 0;
   font-size: var(--fs-2xs);
   color: var(--text-dim);
 }
@@ -705,15 +712,15 @@ function evidenceOf(claim: LineClaim): string[] {
 .lr__detail {
   display: flex;
   flex-direction: column;
-  gap: 6px;
-  margin-top: 6px;
-  padding-top: 6px;
+  gap: var(--sp-2);
+  margin-top: var(--sp-2);
+  padding-top: var(--sp-2);
   border-top: 1px dashed var(--hairline);
 }
 
 .lr__error {
   margin: 0;
-  padding: 5px 8px;
+  padding: var(--sp-1) var(--sp-2);
   border-radius: var(--radius-xs);
   background: color-mix(in srgb, var(--danger) 12%, var(--card));
   color: var(--danger);
@@ -726,7 +733,7 @@ function evidenceOf(claim: LineClaim): string[] {
 .lr__kv {
   display: flex;
   align-items: baseline;
-  gap: 6px;
+  gap: var(--sp-2);
   margin: 0;
   font-size: var(--fs-2xs);
 }
@@ -752,7 +759,7 @@ function evidenceOf(claim: LineClaim): string[] {
 
 .lr__reply {
   margin: 0;
-  padding: 6px 8px;
+  padding: var(--sp-2) var(--sp-2);
   max-height: 180px;
   overflow-y: auto;
   border: 1px solid var(--hairline);
@@ -775,7 +782,7 @@ function evidenceOf(claim: LineClaim): string[] {
 .lr__claims {
   display: flex;
   flex-direction: column;
-  gap: 5px;
+  gap: var(--sp-1);
   margin: 0;
   padding: 0;
   list-style: none;
@@ -798,14 +805,14 @@ function evidenceOf(claim: LineClaim): string[] {
 .lr__claimMeta {
   display: flex;
   align-items: baseline;
-  gap: 5px;
+  gap: var(--sp-1);
   flex-wrap: wrap;
 }
 
 .lr__kind,
 .lr__dissent,
 .lr__pending {
-  padding: 0 6px;
+  padding: 0 var(--sp-2);
   border-radius: 999px;
   border: 1px solid var(--hairline);
   font-size: var(--fs-2xs);
@@ -838,7 +845,7 @@ function evidenceOf(claim: LineClaim): string[] {
 .lr__evidence {
   display: flex;
   align-items: baseline;
-  gap: 4px;
+  gap: var(--sp-1);
   flex-wrap: wrap;
   margin: 0;
   font-size: var(--fs-2xs);
@@ -849,14 +856,14 @@ function evidenceOf(claim: LineClaim): string[] {
   color: var(--text-dim);
   border: 1px solid var(--hairline);
   border-radius: var(--radius-xs);
-  padding: 0 4px;
+  padding: 0 var(--sp-1);
 }
 
 .lr__verdict {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(112px, 1fr));
-  gap: 6px;
-  padding: 6px 0 0;
+  gap: var(--sp-2);
+  padding: var(--sp-2) 0 0;
   border-top: 1px solid var(--hairline);
 }
 
@@ -888,7 +895,7 @@ function evidenceOf(claim: LineClaim): string[] {
   display: flex;
   flex-direction: column;
   gap: 3px;
-  padding: 6px 8px;
+  padding: var(--sp-2) var(--sp-2);
   border-radius: var(--radius-xs);
   background: color-mix(in srgb, var(--danger) 10%, var(--card));
   font-size: var(--fs-2xs);
@@ -896,14 +903,14 @@ function evidenceOf(claim: LineClaim): string[] {
 
 .lr__failures ul {
   margin: 0;
-  padding-left: 16px;
+  padding-left: var(--sp-4);
   color: var(--danger);
 }
 
 .lr__storage {
   display: flex;
   align-items: flex-start;
-  gap: 6px;
+  gap: var(--sp-2);
   margin: 0;
   font-size: var(--fs-2xs);
   color: var(--text-dim);
@@ -917,16 +924,16 @@ function evidenceOf(claim: LineClaim): string[] {
 .lr__foot {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: var(--sp-2);
   flex-wrap: wrap;
-  padding-top: 6px;
+  padding-top: var(--sp-2);
   border-top: 1px solid var(--hairline);
 }
 
 .lr__btn {
   display: inline-flex;
   align-items: center;
-  gap: 5px;
+  gap: var(--sp-1);
   padding: 4px 11px;
   border: 1px solid color-mix(in srgb, var(--accent) 55%, var(--hairline));
   border-radius: 999px;

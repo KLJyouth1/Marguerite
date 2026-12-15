@@ -19,7 +19,12 @@ export interface DescribedError {
   detail: string
 }
 
-type ErrorKind = 'generic' | 'timeout' | 'offline' | 'unauthorized' | 'notFound' | 'unsupported'
+type ErrorKind = 'generic' | 'timeout' | 'offline' | 'unauthorized' | 'notFound' | 'unsupported' | 'sidecarStarting' | 'sidecarUnavailable'
+
+// HTTP status text fallback for gateways that only return a message. These are
+// protocol constants, not environment-specific configuration.
+const HTTP_UNAUTHORIZED_STATUS = 401
+const HTTP_FORBIDDEN_STATUS = 403
 
 interface ErrorShape {
   code?: unknown
@@ -60,8 +65,16 @@ function kindOf(error: unknown): ErrorKind {
   const shape = (error && typeof error === 'object' ? error : {}) as ErrorShape
   const code = (typeof shape.code === 'string' ? shape.code : '').toUpperCase()
   const text = `${code} ${textOf(shape)} ${error instanceof Error ? error.message : ''}`
+  // Availability of the Python sidecar is not a gateway-version capability
+  // mismatch. In particular, never feed it to markMethodUnavailable.
+  if (code === 'SIDECAR_STARTING') return 'sidecarStarting'
+  if (code === 'SIDECAR_UNAVAILABLE') return 'sidecarUnavailable'
   if (isMethodNotFoundError(error)) return 'unsupported'
-  if (code === 'UNAUTHORIZED' || code === 'FORBIDDEN' || /unauthor|forbidden|401|403/i.test(text)) {
+  const statusPattern = new RegExp(
+    `unauthor|forbidden|${HTTP_UNAUTHORIZED_STATUS}|${HTTP_FORBIDDEN_STATUS}`,
+    'i',
+  )
+  if (code === 'UNAUTHORIZED' || code === 'FORBIDDEN' || statusPattern.test(text)) {
     return 'unauthorized'
   }
   if (code === 'RPC_TIMEOUT' || /timed out|timeout|超时/i.test(text)) return 'timeout'

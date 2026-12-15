@@ -1,0 +1,31 @@
+schema_version: 1
+module_path: extension_sdk
+title: Marguerite 超脑 Chrome 扩展客户端 (WXT MV3)
+scope:
+    - extension/
+source_files: []
+depends_on: []
+related_to:
+    - path: core_engine/gateway_rpc/gateway_orchestration_tasks
+      reason: Chrome 扩展客户端以轮询与通知方式对接 Gateway 的编排任务回执与运行投影 API，显示值班告警与 kill-switch
+similar_to:
+    - path: android_mobile
+      reason: 扩展 SDK 与 Android 移动端同为客户端形态，均通过轮询/通知对接超脑服务编排状态与告警，但使用不同平台 SDK
+kk_module_id: 4523fc86-3a73-4edd-89a0-47cb0b99fd6c
+kk_ordinal: 7
+kk_cards:
+    architecture_design:
+        id: 9b4fb1bf-e3d1-4274-92d4-807ccd0eb92a
+        title: Marguerite 超脑 Chrome 扩展客户端 (WXT MV3)
+    coding_conventions:
+        id: 8d7ee7a2-a7a9-40c6-a14e-a95e577d9430
+        title: Marguerite 超脑 Chrome 扩展客户端 (WXT MV3)
+    overview:
+        id: e107a24e-ba4f-4602-9402-47b090fb15a9
+        title: Marguerite 超脑 Chrome 扩展客户端 (WXT MV3)
+    tech_stack:
+        id: 5a15f211-b4db-4337-9bf6-3518b52e3e5d
+        title: Marguerite 超脑 Chrome 扩展客户端 (WXT MV3)
+    unique_setup_and_commands:
+        id: be81e478-320b-4897-9956-91d5f5a9532e
+        title: Marguerite 超脑 Chrome 扩展客户端 (WXT MV3)

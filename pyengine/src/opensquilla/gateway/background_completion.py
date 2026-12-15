@@ -5,6 +5,7 @@ from __future__ import annotations
 import asyncio
 import contextlib
 import inspect
+from collections import OrderedDict
 from collections.abc import AsyncIterator, Awaitable, Callable, Iterable
 from dataclasses import dataclass
 from typing import Any
@@ -20,6 +21,11 @@ log = structlog.get_logger(__name__)
 
 EventEmitter = Callable[[str, str, dict[str, Any]], Awaitable[None]]
 ChannelManagerRef = Callable[[], Any | None]
+
+# group→父会话映射的硬上限：映射只是取消/唤醒路径的归属查询用，丢了最旧的条目
+# 只会让一次过期的 group 找不到归属，不会破坏任何终态语义；不设上限则会随
+# 历史 group 数无界增长。
+_MAX_TRACKED_GROUP_PARENTS = 4096
 
 
 @dataclass(frozen=True)
@@ -87,7 +93,7 @@ class BackgroundCompletionManager:
         self._parent_envelopes: dict[str, Any] = {}
         self._parent_run_mode_overrides: dict[str, Any] = {}
         self._cancelled_groups: set[str] = set()
-        self._group_parents: dict[str, str] = {}
+        self._group_parents: OrderedDict[str, str] = OrderedDict()
         self._watch_tasks: set[asyncio.Task[None]] = set()
         self._watch_task_owners: dict[asyncio.Task[None], tuple[str, str]] = {}
         self._parent_fence_refcounts: dict[str, int] = {}
@@ -108,12 +114,12 @@ class BackgroundCompletionManager:
     ) -> None:
         group_id = self.group_id(parent_session_key, parent_task_id)
         async with self._state_lock:
-            self._group_parents[group_id] = parent_session_key
+            if group_id in self._cancelled_groups:
+                return
             if self._parent_fence_refcounts.get(parent_session_key, 0):
                 self._cancel_group_locked(group_id)
                 return
-            if group_id in self._cancelled_groups:
-                return
+            self._remember_group_parent_locked(group_id, parent_session_key)
             if group_id in self._waiting_groups or group_id in self._wake_groups:
                 return
             self._waiting_groups.add(group_id)
@@ -154,12 +160,11 @@ class BackgroundCompletionManager:
                 if self._closing:
                     return
                 if self._parent_fence_refcounts.get(parent_session_key, 0):
-                    self._group_parents[group_id] = parent_session_key
                     self._cancel_group_locked(group_id)
                     return
                 if group_id in self._cancelled_groups:
                     return
-                self._group_parents[group_id] = parent_session_key
+                self._remember_group_parent_locked(group_id, parent_session_key)
                 if parent_envelope is not None:
                     self._parent_envelopes.setdefault(group_id, parent_envelope)
                 if parent_run_mode_override is not None:
@@ -277,14 +282,13 @@ class BackgroundCompletionManager:
                 if self._closing:
                     return
                 if self._parent_fence_refcounts.get(parent_session_key, 0):
-                    self._group_parents[group_id] = parent_session_key
                     self._cancel_group_locked(group_id)
                     return
                 if group_id in self._cancelled_groups:
                     return
                 if group_id in self._wake_groups:
                     return
-                self._group_parents[group_id] = parent_session_key
+                self._remember_group_parent_locked(group_id, parent_session_key)
                 self._wake_groups.add(group_id)
                 self._waiting_groups.discard(group_id)
                 parent_envelope = self._parent_envelopes.get(group_id) or parent_envelope
@@ -383,7 +387,6 @@ class BackgroundCompletionManager:
             if self._closing:
                 return False
             if self._parent_fence_refcounts.get(parent_session_key, 0):
-                self._group_parents[group_id] = parent_session_key
                 self._cancel_group_locked(group_id)
                 return False
             if group_id in self._cancelled_groups:
@@ -511,6 +514,18 @@ class BackgroundCompletionManager:
         self._delivery_targets.pop(group_id, None)
         self._parent_envelopes.pop(group_id, None)
         self._parent_run_mode_overrides.pop(group_id, None)
+        self._group_parents.pop(group_id, None)
+
+    def _remember_group_parent_locked(self, group_id: str, parent_session_key: str) -> None:
+        """Register the group→parent mapping under a hard cap with LRU eviction."""
+        self._group_parents[group_id] = parent_session_key
+        self._group_parents.move_to_end(group_id)
+        while len(self._group_parents) > _MAX_TRACKED_GROUP_PARENTS:
+            self._group_parents.popitem(last=False)
+
+    def group_parent_count(self) -> int:
+        """Number of tracked group→parent entries; observable for tests and operators."""
+        return len(self._group_parents)
 
     def _base_payload(
         self,
@@ -840,8 +855,7 @@ class BackgroundCompletionManager:
             self._delivery_targets.pop(group_id, None)
             self._parent_envelopes.pop(group_id, None)
             self._parent_run_mode_overrides.pop(group_id, None)
-            if group_id not in self._cancelled_groups:
-                self._group_parents.pop(group_id, None)
+            self._group_parents.pop(group_id, None)
 
 
 async def _get_session(session_manager: Any, session_key: str) -> Any | None:

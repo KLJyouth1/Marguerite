@@ -12,6 +12,19 @@
     // Private mode or disabled storage keeps the :root default.
   }
   try {
+    var surfaceEffects = localStorage.getItem('marguerite.surfaceEffects')
+    if (surfaceEffects !== 'reduced') surfaceEffects = 'full'
+    document.documentElement.setAttribute('data-surface-effects', surfaceEffects)
+  } catch (e) {
+    document.documentElement.setAttribute('data-surface-effects', 'full')
+  }
+  try {
+    var motionMode = localStorage.getItem('marguerite.motionMode')
+    document.documentElement.setAttribute('data-motion', motionMode === 'reduced' ? 'reduced' : 'full')
+  } catch (e) {
+    document.documentElement.setAttribute('data-motion', 'full')
+  }
+  try {
     var b = localStorage.getItem('marguerite-boot-animation')
     if (b !== 'off' && b !== 'minimal' && b !== 'full') b = 'full'
     if (b === 'full' && window.matchMedia('(prefers-reduced-motion: reduce)').matches) {

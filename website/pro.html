@@ -22,54 +22,25 @@
 <link rel="manifest" href="/site.webmanifest">
 <meta name="theme-color" content="#0B0E14">
 <link rel="stylesheet" href="pro.css">
-  <link rel="stylesheet" href="assets/nav/nav.css">
+<link rel="stylesheet" href="assets/nav/nav.css">
 <link rel="stylesheet" href="assets/atlas/atlas.css">
+<link rel="stylesheet" href="site-ds.css">
 <style>
-  /* 任务实录（#case）：沿用 pro.css 的令牌、字号与断点，不引入新字体或外部资源。 */
-  .case-stage { margin: 0 0 34px; }
-  .case-stage__frame { display: block; width: 100%; aspect-ratio: 16 / 10; border: 1px solid var(--line-2); border-radius: var(--r); background: var(--panel); }
-  .case-stage figcaption { margin-top: 10px; font-size: 14px; line-height: 1.7; color: var(--text-2); }
-  .case-split { margin-bottom: 34px; }
-  .case-quote { margin: 14px 0 0; padding: 14px 18px; border: 1px solid var(--line); border-radius: 13px; background: rgba(12, 17, 23, .7); }
-  .case-quote p { margin: 0; font: 500 16px/1.6 var(--sans); color: var(--text); }
-  .case-summary { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 18px; margin-top: 18px; }
-  .case-summary .sub { flex: 1 1 280px; font-size: 14.5px; line-height: 1.7; }
-  .case-portrait { margin: 0; flex: 0 0 150px; }
-  .case-portrait img { display: block; width: 150px; height: auto; border: 1px solid var(--line); border-radius: 13px; background: var(--panel); }
-  .case-portrait figcaption { margin-top: 8px; font-size: 12px; line-height: 1.5; color: var(--text-3); }
-  .case-check { margin: 24px 0 0; display: grid; gap: 14px; }
-  .case-check > div { display: grid; grid-template-columns: 104px minmax(0, 1fr); gap: 4px 14px; padding: 16px 18px; border: 1px solid var(--line); border-radius: 13px; background: rgba(12, 17, 23, .7); }
-  .case-check dt { grid-column: 1; font: 600 12px/1.5 var(--mono); color: var(--accent); }
-  .case-check dd { grid-column: 2; margin: 0; }
-  .case-check ul { margin: 0; padding-left: 18px; }
-  .case-check li { font-size: 14px; line-height: 1.7; color: var(--text-2); }
-  .case-check li + li { margin-top: 6px; }
-  .case-check ul ul { margin: 6px 0 0; padding-left: 18px; }
-  .case-note { font-size: 14px; line-height: 1.7; color: var(--text-2); }
-  .case-label { margin: 0; font: 600 12px/1.5 var(--mono); letter-spacing: .04em; color: var(--accent); }
-  .case-steps { margin-top: 14px; }
-  .case-frames { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 18px; }
-  .case-frames figure { margin: 0; grid-column: span 2; }
-  .case-frames .figure--wide { grid-column: span 3; }
-  .case-frames img { display: block; width: 100%; height: auto; border: 1px solid var(--line); border-radius: 13px; background: var(--panel); }
-  .case-frames figcaption { margin-top: 8px; font-size: 12.5px; line-height: 1.55; color: var(--text-2); }
-  @media (max-width: 768px) {
-    .case-frames figure, .case-frames .figure--wide { grid-column: span 3; }
-    .case-stage__frame { aspect-ratio: 4 / 3; }
-    .case-check > div { grid-template-columns: 1fr; }
-    .case-check dd { grid-column: 1; }
-  }
-  @media (max-width: 480px) {
-    .case-frames figure, .case-frames .figure--wide { grid-column: 1 / -1; }
-    .case-portrait { flex-basis: 120px; }
-    .case-portrait img { width: 120px; }
-    /* 作品在很矮的视口里会出现负高度的图层报错；手机档按它自己的竖屏比例给足高度。 */
-    .case-stage__frame { aspect-ratio: 5 / 9; }
-  }
+  /* pro 页只使用蓝/橙功能色；覆盖 atlas 的暖色装饰，不改共享资产。 */
+  :root { --atlas-brass: rgba(96, 165, 250, .34); --atlas-glow: rgba(37, 99, 235, .22); }
+  ::selection { background: rgba(96, 165, 250, .32); }
 </style>
+<link rel="stylesheet" href="assets/css/site-v2.css">
 </head>
-<body>
+<body class="site v2">
 <a class="skip" href="#main">跳到正文</a>
+
+<svg class="icon-sprite" aria-hidden="true" width="0" height="0">
+  <symbol id="pro-icon-eye" viewBox="0 0 24 24"><path d="M2.5 12s3.5-6 9.5-6 9.5 6 9.5 6-3.5 6-9.5 6-9.5-6-9.5-6Z"/><circle cx="12" cy="12" r="2.5"/></symbol>
+  <symbol id="pro-icon-user" viewBox="0 0 24 24"><circle cx="12" cy="8" r="3.5"/><path d="M4.5 20c.7-4 3.4-6 7.5-6s6.8 2 7.5 6"/></symbol>
+  <symbol id="pro-icon-card" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2.5"/><path d="M3 10h18M7 15h4"/></symbol>
+  <symbol id="pro-icon-arrow" viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></symbol>
+</svg>
 
 <header class="bar">
   <a class="bar__brand" href="index.html" aria-label="Marguerite 首页"><img class="bar__brand-lockup" src="assets/brand/svg/marguerite-logo-horizontal-dark.svg" alt="Marguerite" width="240" height="56" decoding="async"><img class="bar__brand-mark" src="assets/brand/svg/marguerite-mark-dark.svg" alt="" width="32" height="32" decoding="async"></a>
@@ -92,26 +63,25 @@
   <section class="hero">
     <div class="hero__copy">
       <p class="eyebrow"><span class="dot"></span> Marguerite Inference Cloud <span data-region>区域未提供</span></p>
-      <h1>一个身份，<br><em>贯穿模型与工作台。</em></h1>
-      <p class="lede">模型名、版本号、上下文与价格由同一份目录发布，客户端拿到的回包只出现这份目录里的身份。
-        桌面工作台的每一次改写、追问与工具调用，都从同一个入口计量。</p>
-      <p class="note" data-cloud-status role="status">Creator / Pro 可自助月付：账户余额足够时直接结算；微信或沙箱通道按部署配置，未配置时不会生成第三方订单。Studio / Enterprise 只登记候补或合同咨询，后台拒绝自助下单。页面展示的档位、单价与权益始终来自后台目录，不用前端假数据。</p>
+      <h1>模型、<span class="nobr">额度</span>与<span class="nobr">权益</span>，<br><em>一页看清。</em></h1>
+      <p class="lede">同一份目录发布模型、价格与权益；调用、计量和账单由此对齐。</p>
+      <p class="note" data-cloud-status role="status">档位、单价与权益来自后台目录；支付通道未配置时只预登记。</p>
       <div class="hero__cta">
-        <a class="btn btn--solid" href="#plans">选择方案</a>
+        <a class="btn btn--solid" href="#plans">选择方案<svg class="icon" aria-hidden="true"><use href="#pro-icon-arrow"/></svg></a>
         <a class="btn btn--line" href="#models">查看模型阵容</a>
       </div>
       <dl class="hero__meta">
-        <div><dt>在售模型</dt><dd data-stat-models>—</dd></div>
+        <div><dt>目录模型</dt><dd data-stat-models>—</dd></div>
         <div><dt>最大上下文</dt><dd data-stat-context>—</dd></div>
         <div><dt>计量粒度</dt><dd>按 token</dd></div>
-        <div><dt>工作台权益</dt><dd data-stat-rights>—</dd></div>
+        <div><dt>目录能力项</dt><dd data-stat-rights>—</dd></div>
       </dl>
     </div>
 
     <div class="rack" aria-hidden="true">
       <div class="rack__head">
         <span class="rack__lights"><i></i><i></i><i></i></span>
-        <span>model catalog · live</span>
+        <span>model catalog · api</span>
       </div>
       <div class="rack__body" data-rack></div>
       <div class="rack__foot">
@@ -124,256 +94,287 @@
   <section class="band visitor-band" id="visitor">
     <div class="band__head">
       <div>
-        <p class="eyebrow">访客与登录用户分别能做什么</p>
-        <h2>访客先看清楚：哪些能直接用，哪些还开不了</h2>
-        <p class="sub">这个页面公开可读，不等于云端模型公开可用。下面把三种身份的实际边界写清楚，避免先注册再发现用不了。</p>
+        <p class="eyebrow">三种身份的实际边界</p>
+        <h2>先看清身份，再开始</h2>
+        <p class="sub">公开浏览、登录管理、付费开通，能做的事不同。</p>
       </div>
       <a class="btn btn--line" href="/account/">登录 / 创建账户</a>
     </div>
     <div class="visitor-grid">
       <article class="visitor-card">
-        <span class="visitor-card__tag">当前身份 · 访客</span>
-        <h3>不登录可以做什么</h3>
+        <div class="visitor-card__top">
+          <svg class="visitor-icon" aria-hidden="true"><use href="#pro-icon-eye"/></svg>
+          <span class="visitor-card__tag">01 · 当前身份 / 访客</span>
+        </div>
+        <h3>只浏览，不开通</h3>
         <ul>
-          <li>浏览模型目录、版本、上下文与公开单价</li>
-          <li>阅读文档、更新日志、授权档位与常见问题</li>
-          <li>下载本地工作台，并在本机使用不依赖云端的免费能力</li>
-          <li>提交试用申请或创建账户，进入账户中心</li>
+          <li>浏览模型目录、版本、上下文与单价</li>
+          <li>读文档、更新日志与授权档位</li>
+          <li>下载本地工作台，用不依赖云端的能力</li>
         </ul>
-        <p class="visitor-card__no">不能：调用云端模型、签发网关密钥；登录前也不能创建订单。登录后余额足够可自助购买个人付费档；第三方通道未配置时只能走余额，失败会显示原因，不伪造成功。</p>
+        <p class="visitor-card__no">不能：调用云端模型、签发密钥、下单。</p>
       </article>
       <article class="visitor-card">
-        <span class="visitor-card__tag">登录后 · 账户</span>
-        <h3>有账户可以做什么</h3>
+        <div class="visitor-card__top">
+          <svg class="visitor-icon" aria-hidden="true"><use href="#pro-icon-user"/></svg>
+          <span class="visitor-card__tag">02 · 登录后 / 账户</span>
+        </div>
+        <h3>管理账户与用量</h3>
         <ul>
-          <li>管理个人账户、订单、余额与登录设备</li>
+          <li>管理账户、订单、余额与登录设备</li>
           <li>授权桌面端设备，查看档位与生效能力</li>
-          <li>兑付运营发放的重置卡，恢复本期已用额度</li>
-          <li>查看输入/输出 token 用量与账单记录</li>
+          <li>查看 token 用量与账单</li>
         </ul>
-        <p class="visitor-card__no">注意：账户本身不等于云端额度；云端推理开通前，模型调用一律会被拒绝。</p>
+        <p class="visitor-card__no">注意：账户不等于云端额度。</p>
       </article>
       <article class="visitor-card visitor-card--paid">
-        <span class="visitor-card__tag">付费后 · 按部署配置</span>
-        <h3>支付成功后能得到什么</h3>
+        <div class="visitor-card__top">
+          <svg class="visitor-icon" aria-hidden="true"><use href="#pro-icon-card"/></svg>
+          <span class="visitor-card__tag">03 · 付费后 / 按部署配置</span>
+        </div>
+        <h3>额度到账，按用量调用</h3>
         <ul>
-          <li>按档位发放 token 额度、RPM、并发与模型白名单</li>
-          <li>Token Plan 的预付额度进入账户当期余额，按实际用量扣减</li>
-          <li>套餐可配置每月赠送星辰与重置卡，支付成功后进入账户账本</li>
-          <li>每次调用可回溯到请求号、输入/输出 token 与结算金额</li>
+          <li>按档位发放额度、RPM、并发与白名单</li>
+          <li>预付额度进入余额，按实际用量扣减</li>
+          <li>每次调用可回溯到请求号与金额</li>
         </ul>
-        <p class="visitor-card__no">以上是开通后的结算方式；是否可购买以支付渠道配置与账户中心实际订单状态为准。</p>
+        <p class="visitor-card__no">是否可购买以渠道配置与订单为准。</p>
       </article>
     </div>
-    <p class="note">价格与权益来自后台只读导出；具体可用量、模型白名单与赠送数量以账户中心为准。组织共享与商业支持尚未启用，不随档位发放。</p>
   </section>
 
   <section class="band" id="plans">
     <div class="band__head">
       <div>
         <p class="eyebrow">订阅方案</p>
-        <h2>为每一种使用强度，配一套真实可用量</h2>
-        <p class="sub">额度、速率、并发与密钥上限由后台下发；组织席位能力尚未启用，不在当前档位发放。下方权益逐条对应工作台里的一个入口，而不是宣传词。</p>
+        <h2>选一档，额度与速率都明确</h2>
+        <p class="sub">价格、额度、RPM、并发与密钥上限均来自后台目录。</p>
       </div>
     </div>
     <div class="plans" data-plans></div>
-    <label class="coupon-line" for="coupon-code">
-      <span>优惠码（可空）</span>
-      <input id="coupon-code" type="text" maxlength="120" autocomplete="off" placeholder="后台创建的优惠码；多个用逗号分隔（最多 3 个）">
-      <small>下单时由服务端校验；余额不足或档位不可自助购买会直接拒绝，不产生待支付死单。</small>
-    </label>
-    <p class="note">当前只提供月付；后台未配置年付价格时，页面不会把月付价伪装成年付价。余额支付始终可用，第三方支付按部署配置。本地工作台能力不依赖云端订阅，云端权益以控制台实际开通为准。</p>
+    <details class="coupon-disclosure">
+      <summary>使用优惠码<span>可空，最多 3 个</span></summary>
+      <label class="coupon-line" for="coupon-code">
+        <span>优惠码</span>
+        <input id="coupon-code" type="text" maxlength="120" autocomplete="off" placeholder="输入后台创建的优惠码；多个用逗号分隔">
+        <small>下单时由服务端校验；余额不足或不可自助购买会直接拒绝。</small>
+      </label>
+    </details>
+    <p class="note">只提供月付；没有年付价时不推算年付。余额支付始终可用，自助购买受渠道与订单配置限制。</p>
   </section>
 
   <section class="band" id="rights">
-    <div class="band__head">
+    <div class="band__head rights-head">
       <div>
         <p class="eyebrow">权益对照</p>
-        <h2>每一档，到底多了什么</h2>
-        <p class="sub">能力名称、分组与恒禁用状态取自 <code>feature_catalog</code>；勾选只看 <code>plans[].features</code>，「不含」只看 <code>plans[].denied_features</code>；接口缺字段时直接报错或标注未知，不拿空表冒充。</p>
+        <h2>完整权益，按需展开</h2>
+        <p class="sub">先看方案卡；规格、功能状态与旧版权益去向都在矩阵中。</p>
       </div>
     </div>
-    <div class="matrix-wrap" role="region" aria-label="订阅方案能力对照表" tabindex="0">
-      <table class="matrix" data-matrix>
-        <thead></thead>
-        <tbody></tbody>
-      </table>
-    </div>
-    <p class="note">“●” 表示接口在 <code>plans[].features</code> 里发放；“不含” 表示接口在 <code>plans[].denied_features</code> 里显式拒绝；“—” 表示接口未声明（未提供），三者互不替代。“未启用”来自 <code>feature_catalog[].always_disabled</code>，与档位无关，任何档都不算已拥有。“不限” 表示不设上限。旧版权益键按 <code>legacy_rights_map</code> 标注去向：<code>mapped</code> 显示并入目标，<code>retired</code> 显示服务端给的原因，一律不勾选。组织共享与商业支持当前未启用，不参与任何档位。</p>
+    <details class="rights-detail">
+      <summary>
+        <span><b>展开完整能力矩阵</b><small>规格、功能状态、未启用项与旧版权益键</small></span>
+        <span class="details-action">查看明细</span>
+      </summary>
+      <div class="rights-detail__body">
+        <p class="note">「●」表示 <code>plans[].features</code> 发放；「不含」表示 <code>denied_features</code> 显式拒绝；「—」表示未声明；「未启用」来自 <code>feature_catalog[].always_disabled</code>，任何档都不算拥有。「不限」表示不设上限。</p>
+        <div class="matrix-wrap" role="region" aria-label="订阅方案能力对照表" tabindex="0">
+          <table class="matrix" data-matrix>
+            <thead></thead>
+            <tbody></tbody>
+          </table>
+        </div>
+        <p class="note">旧版权益键按 <code>legacy_rights_map</code> 标注去向：<code>mapped</code> 显示并入目标，<code>retired</code> 显示服务端给出的原因，一律不勾选。组织共享与商业支持是否启用，以矩阵中的目录状态为准；未启用项不参与任何档位。</p>
+      </div>
+    </details>
   </section>
 
   <section class="band" id="models">
     <div class="band__head">
       <div>
         <p class="eyebrow">已发布模型</p>
-        <h2>一个已接入的模型，按同一身份计量</h2>
-        <p class="sub">当前公开目录只有 Marguerite M Lite（32K 上下文、流式与工具调用）。Creator 与 Pro 共享同一模型身份，差异在额度、RPM、并发与密钥数，不用模型数量制造档位差。</p>
+        <h2>一个模型，价格透明</h2>
+        <p class="sub">型号、上下文、能力与单价读取后台目录；档位差异在额度、速率与密钥数。</p>
       </div>
     </div>
     <div class="models" data-models></div>
-    <p class="note">单价按每百万 token 计，输入与输出分开计价。公开目录只列已接入并可计费的模型；预留条目只留在后台 draft，不出现在这里。</p>
-    <p class="note">对外目录、<code>/v1/models</code>、响应头与错误体只出现 Marguerite 的模型身份；上游供应商、真实模型名与渠道信息只保留在管理员审计侧。匿名化只约束身份元信息，不改变模型的推理、代码、工具调用与语言能力。</p>
+    <p class="note">单价按每百万 token 计，输入与输出分开计价。</p>
+    <details class="minor-details">
+      <summary>模型身份与计价边界</summary>
+      <p>对外只呈现 Marguerite 的模型身份，上游供应商只在审计侧。目录中的开放状态与发布阶段以接口返回为准；预留条目只留在后台 draft，不出现在公开目录。</p>
+    </details>
   </section>
 
   <section class="band" id="case">
     <div class="band__head">
       <div>
         <p class="eyebrow">真实任务实录</p>
-        <h2>一句话需求，怎样变成一部能玩的动画</h2>
-        <p class="sub">这是一次桌面智能体任务会话的记录，按会话消息整理。用户只给了一句话，成品是一个打开即播、能摇车铃护住车上那筐鱼的网页动画。过程按发生顺序排列；核对情况分成「本次复核」「该会话自述」「仍未复核」三组，各归各位。</p>
+        <h2>一句话，变成可玩的动画</h2>
+        <p class="sub">一次桌面智能体任务会话记录；打开作品即可试玩。</p>
       </div>
       <a class="btn btn--line" href="assets/cases/pelican-delivery.html" target="_blank" rel="noopener">新窗口打开作品</a>
     </div>
 
     <figure class="case-stage">
       <iframe class="case-stage__frame" src="assets/cases/pelican-delivery.html" title="鹈鹕送鱼：可交互的网页动画" loading="lazy"></iframe>
-      <figcaption>作品试玩。打开即自动播放，一轮约 25 秒：按空格、点「摇车铃」或直接点画面都能摇铃，P 暂停，R 重来。系统开启「减少动态效果」时不自动播放，停在第一帧等你点播放。</figcaption>
+      <figcaption>一轮约 25 秒；空格或点「摇车铃」护鱼，P 暂停，R 重来。</figcaption>
     </figure>
 
-    <div class="band--split case-split">
-      <div>
-        <h3 class="case-label">任务原话</h3>
-        <blockquote class="case-quote"><p>做一个鹈鹕踩单车并车筐里有鱼会被海鸥抢走的</p></blockquote>
-        <div class="case-summary">
-          <p class="sub">成品是一部丝网印刷海报质感的海滨公路动画。戴红围巾的鹈鹕蹬车送三尾鱼，海鸥一只接一只俯冲叼走；筐空了它才低头发觉，张大嘴惊呼、急刹车拖出黑印，举起翅膀喊「还我鱼——！」。三只海鸥叼着鱼落在前面的栏杆上，收在「筐空了」的结尾卡片。</p>
-          <figure class="case-portrait">
-            <img src="assets/cases/pelican-06-portrait.webp" alt="竖屏下的同一幕：鹈鹕举翅喊「还我鱼」，海鸥停在栏杆上，底部控制条排成一行。" width="390" height="844" loading="lazy" decoding="async">
-            <figcaption>390 像素宽的竖屏布局</figcaption>
+    <dl class="case-proof" aria-label="任务复核摘要">
+      <div><dt>本次交互复核</dt><dd><strong>8<small>/8</small></strong><span>项通过</span></dd></div>
+      <div><dt>五档宽度</dt><dd><strong>0</strong><span>项必修问题</span></dd></div>
+      <div><dt>结尾节拍</dt><dd><strong>25.6<small>s</small></strong><span>结尾卡片出现</span></dd></div>
+      <div><dt>仍未复核</dt><dd><strong>2</strong><span>项：声音与字体回退</span></dd></div>
+    </dl>
+
+    <details class="case-details">
+      <summary>
+        <span><b>任务原话、复核口径与完整过程</b><small>含 11 步过程、5 张关键帧及未复核边界</small></span>
+        <span class="details-action">展开实录</span>
+      </summary>
+      <div class="case-details__body">
+        <div class="band--split case-split">
+          <div>
+            <h3 class="case-label">任务原话</h3>
+            <blockquote class="case-quote"><p>做一个鹈鹕踩单车并车筐里有鱼会被海鸥抢走的</p></blockquote>
+            <div class="case-summary">
+              <p class="sub">丝网印刷海报质感的海滨公路动画：鹈鹕蹬车送三尾鱼，海鸥一只接一只叼走，筐空了它才惊觉。</p>
+              <figure class="case-portrait">
+                <img src="assets/cases/pelican-06-portrait.webp" alt="竖屏下的同一幕：鹈鹕举翅喊「还我鱼」，海鸥停在栏杆上，底部控制条排成一行。" width="390" height="844" loading="lazy" decoding="async">
+                <figcaption>390 像素宽的竖屏布局</figcaption>
+              </figure>
+            </div>
+            <dl class="case-check">
+              <div>
+                <dt>本次复核</dt>
+                <dd><ul>
+                  <li>2026-11-24 无头重跑：8 项交互全通过。</li>
+                  <li>五档宽度必修项为 0。</li>
+                  <li>第 6.9 秒丢第一尾鱼，第 25.6 秒出结尾卡片。</li>
+                  <li>不加载网络字体，控制台无错。</li>
+                </ul></dd>
+              </div>
+              <div>
+                <dt>该会话自述</dt>
+                <dd><ul>
+                  <li>真实键鼠过 12 项交互检查。</li>
+                  <li>五种窗口尺寸逐帧看过截图。</li>
+                </ul></dd>
+              </div>
+              <div>
+                <dt>仍未复核</dt>
+                <dd><ul>
+                  <li>声音：音效现场合成，需要人耳实听。</li>
+                  <li>字体回退后的观感没看过。</li>
+                </ul></dd>
+              </div>
+            </dl>
+          </div>
+          <div>
+            <h3 class="case-label">过程（按发生顺序）</h3>
+            <ol class="steps case-steps">
+              <li><b>01</b><strong>定方案</strong><span>单页动画 + 摇铃互动。</span></li>
+              <li><b>02</b><strong>摸环境</strong><span>确认字体与截图环境。</span></li>
+              <li><b>03</b><strong>分段写页面</strong><span>背景、主角、海鸥、调度。</span></li>
+              <li><b>04</b><strong>打通截图管线</strong><span>可控时钟逐帧推进。</span></li>
+              <li><b>05</b><strong>第一轮截图</strong><span>四处要修。</span></li>
+              <li><b>06</b><strong>清零报错</strong><span>立柱漏挂父节点。</span></li>
+              <li><b>07</b><strong>剧情跑通</strong><span>全程可跑。</span></li>
+              <li><b>08</b><strong>验证互动</strong><span>摇铃两种结果通过。</span></li>
+              <li><b>09</b><strong>过设计审计</strong><span>4 条必修清零。</span></li>
+              <li><b>10</b><strong>真实键鼠检查</strong><span>12 项通过。</span></li>
+              <li><b>11</b><strong>交付</strong><span>自报两项未验证。</span></li>
+            </ol>
+          </div>
+        </div>
+
+        <div class="case-frames">
+          <figure>
+            <img src="assets/cases/pelican-01-ride.webp" alt="开场：戴红围巾的鹈鹕在海滨公路上骑车，车筐里露出三条鱼尾。" width="1440" height="900" loading="lazy" decoding="async">
+            <figcaption>第 2.6 秒 · 开场骑行</figcaption>
+          </figure>
+          <figure>
+            <img src="assets/cases/pelican-02-first-fish-taken.webp" alt="海鸥叼着鱼飞走，鹈鹕仍在骑车，字幕换成「第一尾，没了。」" width="1440" height="900" loading="lazy" decoding="async">
+            <figcaption>第 7.1 秒 · 第一尾被叼走</figcaption>
+          </figure>
+          <figure>
+            <img src="assets/cases/pelican-03-shock.webp" alt="筐空了，鹈鹕张大嘴，头顶冒出「嘎？！」的气泡，字幕是「……鱼呢？」" width="1440" height="900" loading="lazy" decoding="async">
+            <figcaption>第 20.8 秒 · 发觉筐空</figcaption>
+          </figure>
+          <figure class="figure--wide">
+            <img src="assets/cases/pelican-04-give-back.webp" alt="鹈鹕举起翅膀喊「还我鱼——！」，三只海鸥叼着鱼停在路边栏杆上。" width="1440" height="900" loading="lazy" decoding="async">
+            <figcaption>第 23.2 秒 · 举翅喊「还我鱼」</figcaption>
+          </figure>
+          <figure class="figure--wide">
+            <img src="assets/cases/pelican-05-end-card.webp" alt="画面右上角弹出「筐空了」的结尾卡片，鹈鹕停在车上，海鸥仍在栏杆上。" width="1440" height="900" loading="lazy" decoding="async">
+            <figcaption>第 25.6 秒 · 结尾卡片</figcaption>
           </figure>
         </div>
-        <dl class="case-check">
-          <div>
-            <dt>本次复核</dt>
-            <dd><ul>
-              <li>2026-11-24 用无头浏览器、固定随机种子重跑。交互 8 项，8 项通过：
-                <ul>
-                  <li>自动播放</li>
-                  <li>P 键暂停后画面停住，再按继续</li>
-                  <li>俯冲路上按空格摇铃，海鸥掉头飞走</li>
-                  <li>俯冲路上点「摇车铃」按钮，海鸥同样飞走</li>
-                  <li>刚叼起鱼时摇铃，鱼掉回筐里</li>
-                  <li>同一时刻不摇铃的对照</li>
-                  <li>结尾卡片回车重来，播放中 R 键重来</li>
-                  <li>「减少动态效果」下不自动播放，点播放后开始</li>
-                </ul>
-              </li>
-              <li>设计审计在 1440、1024、768、390、1920 五档宽度下必修项为 0。</li>
-              <li>一轮的节拍：第一尾鱼在第 6.9 秒被叼走，结尾卡片在第 25.6 秒出现。</li>
-              <li>标题字体栈依次是思源宋体 Heavy、Noto Serif SC、系统宋体；页面不加载网络字体。</li>
-              <li>下面五张宽幅关键帧取自同一轮播放，过程中控制台没有报错。</li>
-            </ul></dd>
-          </div>
-          <div>
-            <dt>该会话自述</dt>
-            <dd><ul>
-              <li>用真实鼠标键盘过了 12 项交互检查，无控制台报错。</li>
-              <li>在 1440、1920×620、1024、768×1024、390 五种窗口尺寸下逐帧看过截图；设计审计五档宽度必修项为 0。</li>
-            </ul></dd>
-          </div>
-          <div>
-            <dt>仍未复核</dt>
-            <dd><ul>
-              <li>声音：车铃和鱼落筐的音效由浏览器现场合成，无头测试听不到，需要人耳实听。</li>
-              <li>字体回退后的观感：没装前两款字体的电脑会改用系统宋体，回退后的画面没有看过。</li>
-            </ul></dd>
-          </div>
-        </dl>
       </div>
-      <div>
-        <h3 class="case-label">过程（按发生顺序）</h3>
-        <ol class="steps case-steps">
-          <li><b>01</b><strong>定方案</strong><span>做成打开就能播的单页动画，加一个「摇车铃护鱼」的小互动；先摸清本机的字体和截图验证环境。</span></li>
-          <li><b>02</b><strong>摸环境</strong><span>确认本机可用的标题与正文字体，以及能截图自查的浏览器环境。</span></li>
-          <li><b>03</b><strong>分段写页面</strong><span>背景层、鹈鹕与自行车、海鸥逻辑、剧情调度与播放控制，逐段落地。</span></li>
-          <li><b>04</b><strong>打通截图管线</strong><span>用可控时钟逐帧推进来截图；日志里发现一处图层坐标算成了 NaN。</span></li>
-          <li><b>05</b><strong>第一轮截图</strong><span>整体成立；列出四处要修：两处图层坐标是 NaN、大腿描边漏了宽度、围巾位置偏低、海鸥悬停点离嘴太近。</span></li>
-          <li><b>06</b><strong>清零报错</strong><span>控制台不再报错；查明栏杆立柱不显示，是三个小图层漏挂到父节点。</span></li>
-          <li><b>07</b><strong>剧情跑通</strong><span>从骑行到结尾卡片能从头跑到尾；打磨翅膀角度、气泡与惊叹号、栏杆上海鸥的姿势。</span></li>
-          <li><b>08</b><strong>验证互动</strong><span>摇铃的两种结果都通过；按竖屏调整主角大小与底栏按钮换行。</span></li>
-          <li><b>09</b><strong>过设计审计</strong><span>审计报出 4 条必修，集中在右上角的邮戳；重画后清零。</span></li>
-          <li><b>10</b><strong>真实键鼠检查</strong><span>12 项交互检查通过；补测两档尺寸后，调整邮戳给标题让位的规则。</span></li>
-          <li><b>11</b><strong>交付并自报未验证项</strong><span>交付出成品，并列出声音与标题字体回退两项没验证到的事。</span></li>
-        </ol>
-      </div>
-    </div>
-
-    <div class="case-frames">
-      <figure>
-        <img src="assets/cases/pelican-01-ride.webp" alt="开场：戴红围巾的鹈鹕在海滨公路上骑车，车筐里露出三条鱼尾。" width="1440" height="900" loading="lazy" decoding="async">
-        <figcaption>第 2.6 秒 · 开场骑行，筐里三尾鱼。</figcaption>
-      </figure>
-      <figure>
-        <img src="assets/cases/pelican-02-first-fish-taken.webp" alt="海鸥叼着鱼飞走，鹈鹕仍在骑车，字幕换成「第一尾，没了。」" width="1440" height="900" loading="lazy" decoding="async">
-        <figcaption>第 7.1 秒 · 海鸥叼走第一尾，筐里剩两尾。</figcaption>
-      </figure>
-      <figure>
-        <img src="assets/cases/pelican-03-shock.webp" alt="筐空了，鹈鹕张大嘴，头顶冒出「嘎？！」的气泡，字幕是「……鱼呢？」" width="1440" height="900" loading="lazy" decoding="async">
-        <figcaption>第 20.8 秒 · 发觉筐空，惊呼「嘎？！」。</figcaption>
-      </figure>
-      <figure class="figure--wide">
-        <img src="assets/cases/pelican-04-give-back.webp" alt="鹈鹕举起翅膀喊「还我鱼——！」，三只海鸥叼着鱼停在路边栏杆上。" width="1440" height="900" loading="lazy" decoding="async">
-        <figcaption>第 23.2 秒 · 举翅喊「还我鱼——！」，三只海鸥叼鱼落在栏杆上。</figcaption>
-      </figure>
-      <figure class="figure--wide">
-        <img src="assets/cases/pelican-05-end-card.webp" alt="画面右上角弹出「筐空了」的结尾卡片，鹈鹕停在车上，海鸥仍在栏杆上。" width="1440" height="900" loading="lazy" decoding="async">
-        <figcaption>第 25.6 秒 · 结尾卡片「筐空了」。</figcaption>
-      </figure>
-    </div>
-    <p class="note case-note">出处：记录整理自一次桌面智能体任务会话，2026-11-24。会话记录里没有可靠的模型标识，这里不标注模型名，也不把这部作品归到上面的目录模型名下。页内数字按「本次复核」与「该会话自述」分列，不混用。</p>
+    </details>
+    <p class="note case-note">出处：一次桌面智能体任务会话，2026-11-24。会话里没有可靠的模型标识，这里不标注模型名。</p>
   </section>
 
   <section class="band" id="tokens">
     <div class="band__head">
       <div>
         <p class="eyebrow">Token 包</p>
-        <h2>预付额度，按需取用</h2>
-        <p class="sub">额度包与订阅正交：包买的是 token，发到账户当期余额后按实际用量扣减，用不完不失效。</p>
+        <h2>按需补充，不必订阅</h2>
+        <p class="sub">买的是 token，进入余额后按实际用量扣减；有效期与使用范围以各包配置为准。</p>
       </div>
     </div>
     <div class="packs" data-packs></div>
   </section>
 
-  <section class="band band--split">
-    <div>
-      <p class="eyebrow">稳定性与边界</p>
-      <h2>三层账，一条链路</h2>
-      <p class="sub">请求进来先预扣、结束再结算，余额与用量分账记录。任何一个数字都能回溯到那条请求。</p>
-      <ul class="assure">
-        <li><b>同源</b><span>官网、控制台、网关读同一份档位与权益配置，改一处三处生效。</span></li>
-        <li><b>可核</b><span>目录价就是结算价；渠道成本只留在后台，不出现在客户账单里。</span></li>
-        <li><b>可回溯</b><span>每次调用带请求号，用量、钱包、额度三份流水按号对齐。</span></li>
-      </ul>
+  <section class="band" id="ledger">
+    <div class="band__head">
+      <div>
+        <p class="eyebrow">稳定性与边界</p>
+        <h2>每一笔，都对得上</h2>
+        <p class="sub">同源目录、目录价结算、按请求号对账。</p>
+      </div>
     </div>
-    <ol class="steps">
-      <li><b>01</b><strong>签发与归属</strong><span>每把密钥挂在账户下，可单键设速率与模型白名单。</span></li>
-      <li><b>02</b><strong>预扣与结算</strong><span>按输入估算与最大输出预留，真实用量到了再补差、退差。</span></li>
-      <li><b>03</b><strong>对账与审计</strong><span>用量、钱包与额度三份流水可按请求号对齐，审计只追加。</span></li>
-    </ol>
+    <div class="assure-grid">
+      <article><span>01</span><h3>同源</h3><p>官网、控制台、网关读同一份配置。</p></article>
+      <article><span>02</span><h3>可核</h3><p>目录价就是结算价；渠道成本只留在后台。</p></article>
+      <article><span>03</span><h3>可回溯</h3><p>用量、钱包、额度三份流水按请求号对齐。</p></article>
+    </div>
+    <details class="ledger-detail">
+      <summary>查看密钥、预扣结算与审计流程</summary>
+      <div class="ledger-detail__body">
+        <p class="sub">请求先预扣、结束再结算，余额与用量分账，任何数字都能回溯到那条请求。</p>
+        <ol class="steps">
+          <li><b>01</b><strong>签发与归属</strong><span>密钥挂在账户下，可设速率与白名单。</span></li>
+          <li><b>02</b><strong>预扣与结算</strong><span>按输入估算与最大输出预留，真实用量到了再补差、退差。</span></li>
+          <li><b>03</b><strong>对账与审计</strong><span>审计只追加。</span></li>
+        </ol>
+      </div>
+    </details>
   </section>
 
   <section class="band" id="faq">
     <div class="band__head">
       <div>
         <p class="eyebrow">常见问题</p>
-        <h2>买之前会问的几件事</h2>
+        <h2>买之前，先看这里</h2>
       </div>
     </div>
     <div class="faq">
       <details>
         <summary>本地版和云端订阅是什么关系？</summary>
-        <p>本地版把工作台完整跑在你自己的机器上，模型密钥由你自带。订阅只卖云端推理额度与通道；组织共享和商业支持尚未启用，不随档位发放。</p>
+        <p>本地版跑在你自己的机器上，模型密钥自带；订阅只卖云端推理额度与通道。</p>
       </details>
       <details>
         <summary>额度用完了会怎样？</summary>
-        <p>当期额度耗尽后，请求会按档位的 <code>reject</code> 策略拒绝并返回明确错误码，不会静默从钱包扣费，也不会自动降级到更小的模型。需要继续调用时，可购买 Token 包或等待下期额度重置。</p>
+        <p>当期额度耗尽后，按 <code>reject</code> 策略拒绝并返回明确错误码，不静默从钱包扣费，也不自动降级到更小的模型。需要继续调用时，可购买 Token 包或等待下期额度重置。</p>
       </details>
       <details>
         <summary>为什么现在只显示月付？</summary>
-        <p>后台的套餐表目前只有月付价格；没有配置年付价格时，官网不会用月付数字推算年付，也不会显示“省两个月”的假设。价格由后台统一配置，官网只读同一份数据。</p>
+        <p>后台套餐表只有月付价格；没有配置年付价格时，不会用月付数字推算年付，也不显示“省两个月”的假设。价格由后台统一配置，官网只读同一份数据。</p>
       </details>
       <details>
         <summary>模型版本会悄悄变吗？</summary>
-        <p>不会。版本号由目录发布，客户端能在 <code>/v1/models</code> 与响应头里读到当前版本；旧版本下线会在目录里标记为 deprecated 并保留过渡期。</p>
+        <p>不会。版本号由目录发布，客户端能在 <code>/v1/models</code> 与响应头里读到当前版本；旧版本下线会在目录里标记 deprecated 并保留过渡期。</p>
       </details>
       <details>
         <summary>团队怎么共享额度？</summary>
@@ -383,7 +384,8 @@
   </section>
 
   <section class="closing">
-    <h2>把模型当成基础设施，<br>而不是一次性的接口调用。</h2>
+    <p class="eyebrow">Marguerite Inference Cloud</p>
+    <h2>先选方案，<br>再接入你的工作台。</h2>
     <div class="closing__cta">
       <a class="btn btn--solid" href="#plans">选择方案</a>
       <a class="btn btn--line" href="docs.html">读技术规格</a>
@@ -395,7 +397,7 @@
   <div class="foot__grid">
     <div>
       <b>MARGUERITE</b>
-      <p>统一推理入口与桌面工作台。Rust/Python 内核保持 MIT，商业服务按档位提供。</p>
+      <p>统一推理入口与桌面工作台。内核保持 MIT，商业服务按档位提供。</p>
     </div>
     <nav aria-label="站点">
       <a href="index.html">首页</a>
@@ -416,9 +418,10 @@
 <img class="foot__cabin" src="assets/brand/svg/cabin-silhouette.svg" alt="" aria-hidden="true" loading="lazy" decoding="async">
 </footer>
 
-<script src="pro.js" defer></script>
+<script src="/receipt/pay-widget.js" defer></script>
+<script src="pro.js?v=20261210e" defer></script>
 <script src="site-auth.js" defer></script>
 <script src="assets/brand-bloom.js" defer></script>
-  <script src="assets/nav/nav.js" defer></script>
+<script src="assets/nav/nav.js" defer></script>
 </body>
 </html>

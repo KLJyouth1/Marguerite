@@ -683,8 +683,8 @@ A1/A2/A4/A7 可以脚本化（Python + Pillow + tesseract）；A3/A6/A8 需要�
 
 ```powershell
 # 方式一：直接双击 index.html
-# 方式二：本地静态托管（本文验证用的方式）
-python -m http.server 8899 --bind 127.0.0.1 --directory "d:\Downloads\Marguerite\prototypes\reference-patterns-2026-11-10"
+# 方式二：本地静态托管（本文验证用的方式；在仓库根目录执行）
+python -m http.server 8899 --bind 127.0.0.1 --directory "prototypes\reference-patterns-2026-11-10"
 ```
 
 **三个视图**：

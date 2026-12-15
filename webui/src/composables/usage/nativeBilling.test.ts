@@ -135,6 +135,28 @@ describe('native billing display contract', () => {
     })).toBe('¥7.2500')
   })
 
+  it('shows an unpriced row as unknown rather than a real zero cost', () => {
+    const source = {
+      costSource: 'unavailable',
+      costSourceCounts: { unavailable: 1 },
+      missingCostEntries: 1,
+    }
+
+    expect(formatUsageCost(0, 'USD', 7.25, 4, source)).toBe('—')
+    expect(formatUsageCost(0, 'CNY', 7.25, 4, source)).toBe('—')
+  })
+
+  it('keeps the known subtotal for a mixed estimate with missing prices', () => {
+    const source = {
+      costSource: 'mixed',
+      costSourceCounts: { Marguerite_estimate: 1, unavailable: 1 },
+      missingCostEntries: 1,
+    }
+
+    expect(formatUsageCost(0.25, 'USD', 7.25, 4, source)).toBe('$0.2500')
+    expect(formatUsageCost(0.25, 'CNY', 7.25, 4, source)).toBe('¥1.8125')
+  })
+
   it('serializes nano values as strings without losing precision', () => {
     const source = receipt('CNY', '6.975', '9007199254740993123')
     const serialized = serializeNativeBilling(source)

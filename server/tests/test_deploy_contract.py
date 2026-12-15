@@ -47,7 +47,10 @@ def test_nginx_is_rendered_from_single_site_base_url(tmp_path):
     assert "__MARGUERITE_SERVER_NAME__" not in rendered
     assert "__MARGUERITE_UPSTREAM_PORT__" not in rendered
     assert DOMAIN not in template.read_text(encoding="utf-8")
-    assert "SITE_BASE_URL=\n" in (REPO / "deploy" / "baota" / ".env.example").read_text(encoding="utf-8")
+    env_example = (REPO / "deploy" / "baota" / ".env.example").read_text(encoding="utf-8")
+    assert "SITE_BASE_URL=\n" in env_example
+    assert "MARGUERITE_ENV=production\n" in env_example
+    assert "MARGUERITE_ENV=production" in (REPO / "deploy" / "baota" / "DEPLOY.md").read_text(encoding="utf-8")
     assert module.render_nginx(template, output, "", "18800")[0] == "_"
     assert "server_name _;" in output.read_text(encoding="utf-8")
     assert module.render_nginx(template, output, "http://127.0.0.1:18800/prefix", "18801")[0] == "127.0.0.1"
@@ -89,10 +92,42 @@ def test_offline_bundle_contains_required_pages_and_signing_dependencies():
             assert b"<html" in payload.lower() and b"</html>" in payload.lower(), f"打包页面 HTML 不完整 {page}"
         requirements = package.read("requirements.txt").decode("utf-8")
         assert "cryptography==50.0.2" in requirements
-        assert "cffi==2.0.0" in requirements
+        assert "cffi==2.1.1" in requirements
+        # 包内清单必须与仓库当前清单逐字节一致：否则装到的是旧 pin，
+        # 而 install.sh 的 --no-index 会在缺 wheel 时整条失败（SRV-01/CA-03）。
+        assert package.read("requirements.txt") == (
+            REPO / "deploy" / "baota" / "requirements.txt"
+        ).read_bytes(), "发布包内 requirements.txt 落后于仓库清单，需重新打包"
         assert "SHA256SUMS" in names
         assert "scripts/render_nginx.py" in names
         assert "scripts/smoke_license.py" in names
         assert ".env" not in names
         assert not any("__pycache__" in name for name in names)
         assert package.testzip() is None
+
+
+def test_offline_requirements_match_wheelhouse():
+    """deploy/baota/requirements.txt 的每条 pin 必须在 wheels/ 里有同名同版本 wheel。
+
+    install.sh 用 `pip install --no-index --find-links wheels -r requirements.txt`，
+    任何一条 pin 找不到 wheel 都会让整条离线安装失败（SRV-01/CA-03）。这条用例是
+    纯静态对账，不依赖 pip，也不需要 CP311 解释器。
+    """
+    text = (REPO / "deploy" / "baota" / "requirements.txt").read_text(encoding="utf-8")
+    pins: dict[str, str] = {}
+    for raw in text.splitlines():
+        line = raw.split("#", 1)[0].strip()
+        if not line:
+            continue
+        assert "==" in line, f"离线清单必须全量 == 精确钉版：{line}"
+        name, version = line.split("==", 1)
+        pins[name.strip().lower().replace("-", "_")] = version.strip()
+    assert pins, "离线清单为空"
+    wheels = sorted(path.name.lower() for path in (REPO / "deploy" / "baota" / "wheels").glob("*.whl"))
+    assert wheels, "wheels/ 为空，不能宣称离线安装"
+    missing = [
+        f"{name}=={version}"
+        for name, version in pins.items()
+        if not any(wheel.startswith(f"{name}-{version}-") for wheel in wheels)
+    ]
+    assert missing == [], f"以下 pin 在 wheels/ 中没有对应 wheel：{missing}"

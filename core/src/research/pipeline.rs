@@ -485,7 +485,6 @@ impl ResearchLlm for LlmResearch {
     }
 }
 
-
 // MAGIC-NUMBERS: 以下常量替代原先散落在调用点的裸数字。
 /// 重要度打分：把 0..1 的分数映射到 0..10。
 const IMPORTANCE_SCALE: f64 = 10.0;

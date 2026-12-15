@@ -238,8 +238,8 @@ function clearAll() {
 .orch-popover__head {
   display: flex;
   align-items: center;
-  gap: 6px;
-  padding: 8px 12px;
+  gap: var(--sp-2);
+  padding: var(--sp-2) var(--sp-3);
   border-bottom: 1px solid var(--border);
   color: var(--text-dim);
   font-size: var(--fs-xs);
@@ -247,7 +247,7 @@ function clearAll() {
   letter-spacing: 0.02em;
 }
 .orch-popover__body {
-  padding: 10px 12px 12px;
+  padding: var(--sp-3) var(--sp-3) var(--sp-3);
   /* 能力分组较多，高度跟随可用空间并允许滚动，避免看起来像坏掉的半截面板。 */
   max-height: min(520px, calc(100dvh - 14rem));
   overflow-y: auto;
@@ -266,8 +266,8 @@ function clearAll() {
 }
 .orch-mode__bulk {
   display: flex;
-  gap: 6px;
-  margin: 0 0 8px;
+  gap: var(--sp-2);
+  margin: 0 0 var(--sp-2);
 }
 .orch-mode__bulk-btn,
 .orch-mode__empty-action {
@@ -301,9 +301,9 @@ function clearAll() {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 8px;
-  margin: 0 0 10px;
-  padding: 6px 8px;
+  gap: var(--sp-2);
+  margin: 0 0 var(--sp-3);
+  padding: var(--sp-2) var(--sp-2);
   border: 1px dashed var(--border-strong);
   border-radius: var(--radius-sm);
   background: color-mix(in srgb, var(--bg-surface) 60%, transparent);
@@ -322,9 +322,9 @@ function clearAll() {
 .orch-mode__current {
   display: flex;
   align-items: baseline;
-  gap: 6px;
-  margin: 0 0 10px;
-  padding-bottom: 8px;
+  gap: var(--sp-2);
+  margin: 0 0 var(--sp-3);
+  padding-bottom: var(--sp-2);
   border-bottom: 1px solid var(--border);
   color: var(--text);
   font-size: var(--fs-xs);
@@ -339,14 +339,14 @@ function clearAll() {
   font-size: var(--fs-xs);
 }
 .orch-mode__group + .orch-mode__group {
-  margin-top: 8px;
+  margin-top: var(--sp-2);
 }
 .orch-mode__group-title {
   display: flex;
   align-items: center;
-  gap: 4px;
+  gap: var(--sp-1);
   width: 100%;
-  margin: 0 0 4px;
+  margin: 0 0 var(--sp-1);
   padding: 2px 4px;
   border: 1px solid transparent;
   border-radius: var(--radius-xs);
@@ -393,12 +393,12 @@ function clearAll() {
 .orch-mode__group-items {
   display: flex;
   flex-wrap: wrap;
-  gap: 4px;
+  gap: var(--sp-1);
 }
 .orch-mode__cap {
   display: inline-flex;
   align-items: center;
-  gap: 4px;
+  gap: var(--sp-1);
   padding: 3px 7px;
   border: 1px solid var(--border);
   border-radius: var(--radius-pill);

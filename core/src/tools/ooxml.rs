@@ -64,8 +64,7 @@ pub fn is_zip_container(bytes: &[u8]) -> bool {
 ///
 /// 任一环节失败（非 ZIP / 截断 / 偏移越界 / ZIP64）均返回可读的 `Err`。
 pub fn list_zip_entry_names(path: &Path) -> Result<Vec<String>, String> {
-    let bytes =
-        std::fs::read(path).map_err(|e| format!("无法读取文件 {}: {e}", path.display()))?;
+    let bytes = std::fs::read(path).map_err(|e| format!("无法读取文件 {}: {e}", path.display()))?;
     let eocd = find_eocd(&bytes)
         .ok_or_else(|| "不是 ZIP 容器：未找到 End-Of-Central-Directory 记录".to_string())?;
 
@@ -140,12 +139,10 @@ pub fn validate_office_container(path: &Path) -> Result<(), String> {
 
 /// 要求文件是 ZIP 容器且包含全部 `required` 条目名。
 fn require_zip_entries(path: &Path, required: &[&str]) -> Result<(), String> {
-    let bytes =
-        std::fs::read(path).map_err(|e| format!("无法读取文件 {}: {e}", path.display()))?;
+    let bytes = std::fs::read(path).map_err(|e| format!("无法读取文件 {}: {e}", path.display()))?;
     if !is_zip_container(&bytes) {
         return Err(
-            "not a valid OOXML container: 不是 ZIP 归档（缺少 PK\\x03\\x04 头或 EOCD）"
-                .to_string(),
+            "not a valid OOXML container: 不是 ZIP 归档（缺少 PK\\x03\\x04 头或 EOCD）".to_string(),
         );
     }
     let names = list_zip_entry_names(path)?;
@@ -237,7 +234,10 @@ mod tests {
         let d = tmp_dir("fake_pptx");
         let p = d.join("presentation.pptx");
         std::fs::write(&p, "just plain text pretending to be a pptx").unwrap();
-        assert!(validate_office_container(&p).is_err(), "纯文本 .pptx 必须被拒");
+        assert!(
+            validate_office_container(&p).is_err(),
+            "纯文本 .pptx 必须被拒"
+        );
         let _ = std::fs::remove_dir_all(&d);
     }
 
@@ -246,7 +246,10 @@ mod tests {
         let d = tmp_dir("fake_docx");
         let p = d.join("report.docx");
         std::fs::write(&p, "not a docx at all").unwrap();
-        assert!(validate_office_container(&p).is_err(), "纯文本 .docx 必须被拒");
+        assert!(
+            validate_office_container(&p).is_err(),
+            "纯文本 .docx 必须被拒"
+        );
         let _ = std::fs::remove_dir_all(&d);
     }
 
@@ -256,7 +259,10 @@ mod tests {
         let p = d.join("deck.pptx");
         let zip = build_stored_zip(&["[Content_Types].xml", "ppt/presentation.xml"]);
         std::fs::write(&p, &zip).unwrap();
-        assert!(validate_office_container(&p).is_ok(), "含必需条目的真 ZIP 应通过");
+        assert!(
+            validate_office_container(&p).is_ok(),
+            "含必需条目的真 ZIP 应通过"
+        );
         let _ = std::fs::remove_dir_all(&d);
     }
 
@@ -266,7 +272,10 @@ mod tests {
         let p = d.join("deck.pptx");
         let zip = build_stored_zip(&["[Content_Types].xml"]);
         std::fs::write(&p, &zip).unwrap();
-        assert!(validate_office_container(&p).is_err(), "缺 ppt/presentation.xml 应被拒");
+        assert!(
+            validate_office_container(&p).is_err(),
+            "缺 ppt/presentation.xml 应被拒"
+        );
         let _ = std::fs::remove_dir_all(&d);
     }
 
@@ -287,7 +296,10 @@ mod tests {
         assert!(validate_office_container(&good).is_ok(), "%PDF- 头应通过");
         let bad = d.join("b.pdf");
         std::fs::write(&bad, "not a pdf").unwrap();
-        assert!(validate_office_container(&bad).is_err(), "缺 %PDF- 头应被拒");
+        assert!(
+            validate_office_container(&bad).is_err(),
+            "缺 %PDF- 头应被拒"
+        );
         let _ = std::fs::remove_dir_all(&d);
     }
 
@@ -300,7 +312,10 @@ mod tests {
         let names = list_zip_entry_names(&p).unwrap();
         assert_eq!(
             names,
-            vec!["[Content_Types].xml".to_string(), "word/document.xml".to_string()]
+            vec![
+                "[Content_Types].xml".to_string(),
+                "word/document.xml".to_string()
+            ]
         );
         let _ = std::fs::remove_dir_all(&d);
     }

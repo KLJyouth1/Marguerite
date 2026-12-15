@@ -15,9 +15,10 @@
 <link rel="apple-touch-icon" href="/assets/brand/apple-touch-icon-180.png">
 <link rel="manifest" href="/site.webmanifest">
 <meta name="theme-color" content="#0B0E14">
-<link rel="stylesheet" href="assets/ecosystem/ecosystem.css">
+<link rel="stylesheet" href="assets/ecosystem/ecosystem.css?v=20261211">
   <link rel="stylesheet" href="assets/nav/nav.css">
 <link rel="stylesheet" href="assets/atlas/atlas.css">
+<link rel="stylesheet" href="site-ds.css">
 <style>
   /* 2026-12-02 作品详情固定模板（Trae Top 1 通用模式，自研表达）：
      一句话介绍 + 场景标签 + 元信息（作者进正文）+ 预览 + 创作故事四段
@@ -65,8 +66,9 @@
   @media(max-width:900px){.eco-work-detail{padding:18px 16px 16px;}
     .eco-work-detail__story,.eco-work-detail__cols{grid-template-columns:1fr;}}
 </style>
+<link rel="stylesheet" href="assets/css/site-v2.css">
 </head>
-<body class="eco-body" data-eco-page="works">
+<body class="eco-body site v2" data-eco-page="works">
 <a class="skip" href="#main">跳到正文</a>
 
 <header class="eco-nav">
@@ -99,11 +101,11 @@
       <div>
         <div class="eco-eyebrow">Works · 作品墙与授权</div>
         <h1 class="eco-h1 eco-h1--works">看作品，<br>分享，<em>留下评价。</em></h1>
-        <p class="eco-lede">交互影像、字体、设计、音乐、数字收藏与实验作品。可以免费分享体验，也可以买断收藏或授权商用。作者自行托管体验链接，平台负责许可、协议与争议处理。</p>
+        <p class="eco-lede">交互影像、字体、设计、音乐与数字收藏；可免费体验、买断或授权商用。</p>
         <div class="eco-actions">
           <a class="eco-btn eco-btn--primary" href="#works">开始浏览</a>
           <button class="eco-btn eco-btn--ghost" type="button" data-eco-creator>发布作品</button>
-          <span class="eco-mode" data-eco-mode data-mode="loading"><i></i>正在连接目录…</span>
+          <span class="eco-mode" data-eco-mode data-mode="loading"><i></i>连接中…</span>
         </div>
         <div class="eco-stats" data-eco-stats></div>
       </div>
@@ -123,7 +125,7 @@
         <div>
           <div class="eco-kicker">Creative Wall · 三维作品墙</div>
           <h2 class="eco-h2">拖动看作品，<br>点击看交付与许可。</h2>
-          <p class="eco-sub">作品从后台目录实时进入展廊。拖动旋转、滚轮拉近，点击卡片看交付与许可；分享链接给朋友，已购买可以在面板里留下评价。</p>
+          <p class="eco-sub">作品从后台目录实时进入展廊：拖动旋转、滚轮拉近，点击看交付与许可。</p>
         </div>
         <div class="eco-wall__actions">
           <button class="eco-btn eco-btn--primary" type="button" data-eco-creator>发布作品</button>
@@ -137,10 +139,10 @@
           <span data-wall-status>正在读取 /api/eco/catalog…</span>
           <span>THREE.JS · LIVE CATALOG</span>
         </div>
-        <div class="eco-wall__hint" aria-hidden="true">拖动旋转 · 滚轮缩放 · 点击卡片</div>
+        <div class="eco-wall__hint" aria-hidden="true">拖动 · 缩放 · 点击</div>
         <div class="eco-wall__empty" data-wall-empty hidden>
-          <strong>作品墙还没接到目录</strong>
-          <span data-wall-empty-text>启动同源后台后，已上架作品会出现在这里；没有作品就保持空态，不摆假卡片。</span>
+          <strong>作品墙未接目录</strong>
+          <span data-wall-empty-text>启动同源后台后作品会出现在这里。</span>
           <a class="eco-btn eco-btn--ghost eco-btn--sm" href="#works">先看作品列表</a>
         </div>
         <aside class="eco-wall__panel" data-wall-panel hidden aria-live="polite">
@@ -148,7 +150,7 @@
           <div data-wall-panel-body></div>
         </aside>
       </div>
-      <p class="eco-wall__note">作品由作者自行托管体验链接；平台负责目录、许可、协议与争议处理。评价只对已购买用户开放，不伪造热度。</p>
+      <p class="eco-wall__note">作者自行托管体验链接；平台负责目录、许可与争议处理。</p>
     </div>
   </section>
 
@@ -161,11 +163,11 @@
         <div>
           <div class="eco-kicker">Work Detail · 固定模板</div>
           <h2 class="eco-h2" id="workDetailTitle">一件作品，<br>一页讲完。</h2>
-          <p class="eco-sub">每件作品按同一套模板呈现，不为单件作品另设版式：一句话介绍、场景标签、预览、创作故事（缘起 / 解决什么问题 / 怎么做 / 最个性化的一步）、功能亮点（不超过 5 条）与使用场景。详情地址稳定可分享：<code>works.html?work=&lt;作品编号&gt;</code>，无需登录即可打开，作者信息写在正文里。</p>
+          <p class="eco-sub">每件作品按同一套模板呈现：一句话介绍、标签、预览、创作故事、亮点与场景。地址可分享：<code>works.html?work=&lt;作品编号&gt;</code>。</p>
         </div>
       </div>
       <div class="eco-work-detail" data-work-detail>
-        <p class="eco-work-detail__state" data-work-detail-state data-state="empty" role="status" aria-live="polite">未选择作品：从上方作品墙点击卡片，或打开带 <code>?work=</code> 参数的分享链接，这里会按固定模板展示该作品；目录接口未接通时显示原因，不摆示例作品。</p>
+        <p class="eco-work-detail__state" data-work-detail-state data-state="empty" role="status" aria-live="polite">未选择作品：点卡片或打开带 <code>?work=</code> 的链接。</p>
         <div data-work-detail-body></div>
       </div>
     </div>
@@ -177,7 +179,7 @@
         <div>
           <div class="eco-kicker">Collection</div>
           <h2 class="eco-h2">作品分区</h2>
-          <p class="eco-sub">免费体验、买断收藏、商用授权三种路径。每个作品都标明体验方式、授权范围与文件托管方。</p>
+          <p class="eco-sub">免费体验、买断收藏、商用授权三条路径。</p>
         </div>
         <div class="eco-tabs" role="tablist" aria-label="作品类型">
           <button class="eco-tab" type="button" role="tab" aria-selected="true" data-eco-work-tab="">全部</button>
@@ -204,7 +206,7 @@
         <div>
           <div class="eco-kicker">Ownership</div>
           <h2 class="eco-h2">体验、收藏与商用，是三件事</h2>
-          <p class="eco-sub">不把“看过”当成“拥有”，也不把“买断”偷偷扩成“商用”。每种权利单独标价、单独授权。</p>
+          <p class="eco-sub">看过不等于拥有，买断不等于商用。</p>
         </div>
       </div>
       <div class="eco-rights eco-reveal">
@@ -212,30 +214,27 @@
           <div class="eco-kicker">Experience</div>
           <h3>分享体验</h3>
           <ul>
-            <li>作者可免费开放体验链接，平台只做展示与举报处理</li>
-            <li>体验不等于获得源文件、商用权或二次分发权</li>
-            <li>体验页可收集反馈，但不强制注册</li>
-            <li>作者可随时关闭体验链接，已购用户不受影响</li>
+            <li>作者可免费开放体验链接</li>
+            <li>体验不等于获得源文件或商用权</li>
+            <li>作者可随时关闭链接</li>
           </ul>
         </article>
         <article class="eco-right-card eco-right-card--seller">
           <div class="eco-kicker">Collect</div>
           <h3>买断收藏</h3>
           <ul>
-            <li>获得个人、非独占、不可转售的收藏许可</li>
-            <li>包含作者承诺的源文件、更新与授权书</li>
-            <li>默认 3 台设备，可在个人中心解绑</li>
-            <li>7 天内未实质使用可退款</li>
+            <li>个人、非独占、不可转售</li>
+            <li>含源文件与授权书</li>
+            <li>默认 3 台设备，7 天可退</li>
           </ul>
         </article>
         <article class="eco-right-card eco-right-card--platform">
           <div class="eco-kicker">Commercial</div>
           <h3>商用授权</h3>
           <ul>
-            <li>按项目、地域、期限与分发量单独定价</li>
-            <li>授权书随订单签发并同步到桌面端</li>
-            <li>不得转授权、不得用于违法或侵权内容</li>
-            <li>超出授权范围须补差价或重新签约</li>
+            <li>按项目、地域、期限定价</li>
+            <li>授权书随订单签发</li>
+            <li>不得转授权，超范围补差价</li>
           </ul>
         </article>
       </div>
@@ -246,8 +245,8 @@
     <div class="eco-wrap">
       <div class="eco-cta eco-reveal">
         <div>
-          <h2>作品被看见，<br>成就感才落地。</h2>
-          <p>平台记录每一次体验、收藏与授权；作者能看到真实交付与结算，买家能拿到可验证的许可。没有虚假播放量，也没有暗箱分成。</p>
+          <h2>作品被看见，<br>成就感落地。</h2>
+          <p>平台记录每次体验、收藏与授权。</p>
         </div>
         <div class="eco-cta__actions">
           <button class="eco-btn eco-btn--primary" type="button" data-eco-creator>发布作品</button>
@@ -261,12 +260,12 @@
 <footer class="eco-foot">
   <div class="eco-wrap">
     <div class="eco-foot__grid">
-      <div><div class="eco-foot__brand"><img class="eco-foot__lockup" src="assets/brand/svg/marguerite-logo-horizontal-dark.svg" alt="Marguerite" width="200" height="47" loading="lazy" decoding="async"></div><p class="eco-foot__note">作品专区：体验、收藏与商用授权分开定价；平台不存储文件，交付链接由作者维护。</p></div>
-      <div><h4>市场</h4><a href="ecosystem.html">生态市场</a><a href="games.html">游戏专区</a><a href="works.html">作品专区</a><a href="works.html#wall">作品墙</a></div>
-      <div><h4>规则</h4><a href="legal.html">协议中心</a><a href="legal.html#agreement-buyer">买家协议</a><a href="legal.html#agreement-ip">知识产权</a></div>
-      <div><h4>桌面端</h4><a href="pro.html">产品介绍</a><a href="download.html">下载</a><a href="control.html">控制台 / API</a><a href="docs.html">文档</a></div>
+      <div><div class="eco-foot__brand"><img class="eco-foot__lockup" src="assets/brand/svg/marguerite-logo-horizontal-dark.svg" alt="Marguerite" width="200" height="47" loading="lazy" decoding="async"></div><p class="eco-foot__note">体验、收藏与商用分开定价。</p></div>
+      <div><h2>市场</h2><a href="ecosystem.html">生态市场</a><a href="games.html">游戏专区</a><a href="works.html">作品专区</a><a href="works.html#wall">作品墙</a></div>
+      <div><h2>规则</h2><a href="legal.html">协议中心</a><a href="legal.html#agreement-buyer">买家协议</a><a href="legal.html#agreement-ip">知识产权</a></div>
+      <div><h2>桌面端</h2><a href="pro.html">产品介绍</a><a href="download.html">下载</a><a href="control.html">控制台 / API</a><a href="docs.html">文档</a></div>
     </div>
-    <div class="eco-foot__bottom"><span>© 2026 Marguerite Works</span><span>体验不等于拥有 · 授权随订单签发 · 争议可追溯</span></div>
+    <div class="eco-foot__bottom"><span>© 2026 Marguerite Works</span><span>体验不等于拥有 · 授权随订单签发</span></div>
   </div>
 <!-- 页脚小屋剪影：品牌片“山顶加冕”段黑石小屋的原创描摹；装饰性，雏菊动画不受影响 -->
 <img class="eco-foot__cabin" src="assets/brand/svg/cabin-silhouette.svg" alt="" aria-hidden="true" loading="lazy" decoding="async">
@@ -327,7 +326,7 @@
     }).join('') + '</div>';
   }
   function storySection(title, value, hint) {
-    return '<article><h4>' + esc(title) + '</h4>'
+    return '<article><h3>' + esc(title) + '</h3>'
       + '<p>' + (value === null || value === undefined || value === ''
         ? '接口未返回该字段' + (hint ? '；' + esc(hint) : '') : esc(value))
       + '</p></article>';
@@ -383,8 +382,8 @@
       + storySection('最个性化的一步', story.signature, '投稿模板四段之四')
       + '</div>'
       + '<div class="eco-work-detail__cols">'
-      + '<section><h4>功能亮点（≤5）</h4>' + numberList(highlights, 5) + '</section>'
-      + '<section><h4>使用场景</h4>' + numberList(scenarios, 5) + '</section>'
+      + '<section><h3>功能亮点（≤5）</h3>' + numberList(highlights, 5) + '</section>'
+      + '<section><h3>使用场景</h3>' + numberList(scenarios, 5) + '</section>'
       + '</div>'
       + '<p class="eco-work-detail__foot">作品由作者自行托管体验链接；平台负责目录、许可、协议与争议处理。'
       + (item.external_url

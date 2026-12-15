@@ -1,0 +1,68 @@
+{
+  "scripted_provider": true,
+  "product_binary": "D:\\Downloads\\Marguerite\\target\\debug\\marguerite-core.exe",
+  "session": "recovery-1796360449435",
+  "episode_id_before": "recovery-1796360449435/turn-1",
+  "episode_id_after": "recovery-1796360449435/turn-1",
+  "before": {
+    "session": "recovery-1796360449435",
+    "turn": "turn-1",
+    "task_id": "stream-loop",
+    "status": "running",
+    "batch": {
+      "calls": [
+        {
+          "id": "call-recovery-write",
+          "name": "shell_exec",
+          "arguments": "{\"command\": \"python recovery_payload.py recovery-marker.txt\", \"timeout_sec\": 30}"
+        }
+      ],
+      "done": [],
+      "next_index": 0,
+      "thinking": null
+    },
+    "effects": [
+      {
+        "seq": 1,
+        "tool": "shell_exec",
+        "call_id": "call-recovery-write",
+        "idem_key": "5752bb6aea8e62d5"
+      }
+    ],
+    "marker_content": "x",
+    "user_rows": 1,
+    "task_id_from_send": "turn-4821ed4f-6df7-4b08-a751-765f0ac01bc8",
+    "approvals": []
+  },
+  "after": {
+    "session": "recovery-1796360449435",
+    "turn": "turn-1",
+    "task_id": "stream-loop",
+    "status": "completed",
+    "batch": null,
+    "effects": [
+      {
+        "seq": 1,
+        "tool": "shell_exec",
+        "call_id": "call-recovery-write",
+        "idem_key": "5752bb6aea8e62d5"
+      }
+    ],
+    "marker_content": "x",
+    "user_rows": 1,
+    "task_id_from_retry": "turn-f98a1015-bf36-49cb-85ad-e55431328036",
+    "terminal_event": "session.event.done"
+  },
+  "write_set_before": {
+    "recovery-marker.txt": "x"
+  },
+  "write_set_after": {
+    "recovery-marker.txt": "x"
+  },
+  "user_rows_before": 1,
+  "user_rows_after": 1,
+  "completed_batch": true,
+  "verify_exit_code": 0,
+  "provider_request_count": 2,
+  "passed": true
+}

@@ -221,8 +221,8 @@ watch(
   color: var(--text-dim);
   display: inline-flex;
   font-size: var(--fs-xs);
-  gap: 4px;
-  padding: 4px 10px;
+  gap: var(--sp-1);
+  padding: var(--sp-1) var(--sp-3);
 }
 
 .org__stat b {
@@ -258,7 +258,7 @@ watch(
   border-radius: var(--radius-card);
   display: flex;
   flex-direction: column;
-  gap: 4px;
+  gap: var(--sp-1);
   padding: var(--sp-4) var(--sp-5);
 }
 

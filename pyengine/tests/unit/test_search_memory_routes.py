@@ -127,3 +127,47 @@ def test_memory_routes_enforce_source_and_versioning(tmp_path: Path) -> None:
     assert expired["ok"] is True
     index.close()
     memory.close()
+
+
+def _oversized_chunks(total: int, size: int = 4096):
+    """chunked 传输：没有 Content-Length，只能靠流式读入时计长度。"""
+    remaining = total
+    while remaining > 0:
+        n = min(size, remaining)
+        yield b"x" * n
+        remaining -= n
+
+
+def test_memory_and_search_reject_oversized_body(tmp_path: Path, monkeypatch) -> None:
+    """请求体超限必须在读进内存前就拒（413），不能先把整个 body 攒下来。"""
+    from opensquilla.gateway import memory_routes, search_routes
+
+    client, index, memory = _app(tmp_path)
+    monkeypatch.setattr(memory_routes, "MAX_BODY_BYTES", 1024)
+    monkeypatch.setattr(search_routes, "MAX_BODY_BYTES", 1024)
+
+    declared = client.post(
+        "/api/memory/items",
+        content=b"x" * 4096,
+        headers={"content-type": "application/json"},
+    )
+    assert declared.status_code == 413
+    assert declared.json()["ok"] is False
+
+    chunked = client.post(
+        "/api/memory/items",
+        content=_oversized_chunks(4096),
+        headers={"content-type": "application/json"},
+    )
+    assert chunked.status_code == 413
+
+    reindex = client.post(
+        "/api/search/reindex",
+        content=_oversized_chunks(4096),
+        headers={"content-type": "application/json"},
+    )
+    assert reindex.status_code == 413
+    assert reindex.json()["ok"] is False
+
+    index.close()
+    memory.close()

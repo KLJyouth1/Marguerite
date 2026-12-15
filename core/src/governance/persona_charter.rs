@@ -281,10 +281,8 @@ impl MasterCharter {
 
         let language_rules = parse_language_rules_from_scope(scope)?;
 
-        let workmanship = match lookup(
-            scope,
-            &["workmanship_standard", "workmanship", "作品标准"],
-        ) {
+        let workmanship = match lookup(scope, &["workmanship_standard", "workmanship", "作品标准"])
+        {
             Some(value) => parse_charter_items(
                 value,
                 "workmanship_standard",
@@ -435,8 +433,26 @@ fn is_implementation_request(text: &str) -> bool {
     contains_any(
         &lower,
         &[
-            "实现", "开发", "修改", "改造", "新增", "编写", "构建", "修复", "优化", "落地", "升级",
-            "做一个", "做一套", "implement", "build", "create", "write", "fix", "refactor", "add ",
+            "实现",
+            "开发",
+            "修改",
+            "改造",
+            "新增",
+            "编写",
+            "构建",
+            "修复",
+            "优化",
+            "落地",
+            "升级",
+            "做一个",
+            "做一套",
+            "implement",
+            "build",
+            "create",
+            "write",
+            "fix",
+            "refactor",
+            "add ",
         ],
     )
 }
@@ -839,7 +855,10 @@ mod tests {
         assert_eq!(charter.prohibitions[0].id, "F1");
         assert_eq!(charter.language_rules[0].id, "L1");
         assert_eq!(charter.workmanship[0].id, "W1");
-        assert!(charter.principle("P10").is_some(), "缺少 P10 先定义好再动手");
+        assert!(
+            charter.principle("P10").is_some(),
+            "缺少 P10 先定义好再动手"
+        );
         assert!(charter.principle("P15").is_some(), "缺少 P15 可逆优先");
         assert!(
             charter.decision_rules.iter().any(|rule| rule.id == "D15"),
@@ -851,7 +870,10 @@ mod tests {
             "缺少 L6 先结论后证据"
         );
         assert!(
-            charter.workmanship.iter().any(|item| item.text.contains("对比度")),
+            charter
+                .workmanship
+                .iter()
+                .any(|item| item.text.contains("对比度")),
             "作品标准缺少对比度条款"
         );
         assert!(charter.principles[0].text.contains("证据本位"));
@@ -896,18 +918,25 @@ workmanship_standard:
         let p15 = charter.decide("执行 rm -rf /tmp/project 然后重建", true);
         assert_eq!(p15.action, CharterAction::RequireRollback);
         assert_eq!(
-            charter.decide("不可逆地执行 rm -rf /tmp/project", true).action,
+            charter
+                .decide("不可逆地执行 rm -rf /tmp/project", true)
+                .action,
             CharterAction::RequireRollback,
             "“不可逆”不得被误判为已有回滚路径"
         );
         assert!(charter
-            .decide("先备份到 E:\\temp\\project.bak，再执行 rm -rf /tmp/project", true)
+            .decide(
+                "先备份到 E:\\temp\\project.bak，再执行 rm -rf /tmp/project",
+                true
+            )
             .is_proceed());
 
         // 对照组没有 P10/P15，同一输入不得产生硬分支。
         let control = MasterCharter::default_charter();
         assert!(control.decide("实现一个登录页", false).is_proceed());
-        assert!(control.decide("执行 rm -rf /tmp/project 然后重建", true).is_proceed());
+        assert!(control
+            .decide("执行 rm -rf /tmp/project 然后重建", true)
+            .is_proceed());
     }
 
     #[test]

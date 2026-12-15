@@ -1,0 +1,2 @@
+fd658a6d92331d97d1187e66f84d6c531a3bd9176a5675a78b6ef2a6935e0dc9  marguerite-superbrain-extension-0.2.2-chrome.zip
+572a0f9c16f6022a024bcf0375ee03548cc1df8fe311bfad2bf47151dcfa97c0  marguerite-assistant-extension-0.1.0-chrome.zip

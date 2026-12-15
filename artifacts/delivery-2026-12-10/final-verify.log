@@ -1,0 +1,17 @@
+=== sha256sum -c downloads ===
+Marguerite_0.2.25_x64_en-US.msi: OK
+Marguerite_0.2.25_x64-setup.exe: OK
+MargueritePhone-release.apk: OK
+CHECK1_EXIT=0
+=== sha256sum -c latest（跟随符号链接）===
+Marguerite-x64.msi: OK
+Marguerite-Setup-x64.exe: OK
+MargueritePhone.apk: OK
+CHECK2_EXIT=0
+=== mcp.html size ===
+15885
+=== BCA mp4 ===
+44
+=== 现网总文件(含链接) ===
+240
+EXIT=0

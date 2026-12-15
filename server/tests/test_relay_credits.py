@@ -115,6 +115,7 @@ class FakeMetering:
         self.entitlement = entitlement
         self.has_balance = has_balance  # False = 组织未配置配额：read_balance 返回 None
         self.charges: dict[str, int] = {}
+        self.events: dict[str, dict | None] = {}
         self.consume_calls = 0
         self.grace_used_flag = False
         self.grace_marks = 0
@@ -145,8 +146,9 @@ class FakeMetering:
             "period_end_ms": self.period_end_ms,
         }
 
-    def consume(self, org_id, amount_tokens, usage_id):  # noqa: ARG002
+    def consume(self, org_id, amount_tokens, usage_id, event=None):  # noqa: ARG002
         self.consume_calls += 1
+        self.events[usage_id] = event
         if usage_id in self.charges:
             if self.charges[usage_id] != amount_tokens:
                 raise FakeApiError(409, "IDEMPOTENCY_CONFLICT", "同一 usage_id 对应了不同用量")
@@ -410,6 +412,11 @@ def test_hook_settles_actual_tokens(relay):
     assert record["usage_id"] == "relay:req-1"
     assert metering.consumed == 11000
     assert metering.consume_calls == 1
+    assert metering.events["relay:req-1"] == {
+        "request_id": "req-1", "provider": None, "model": "deepseek-flash",
+        "prompt_tokens": 8000, "cached_tokens": None,
+        "completion_tokens": 3000, "total_tokens": 11000, "credits": 3,
+    }
 
 
 def test_hook_idempotent_same_usage_id(relay):

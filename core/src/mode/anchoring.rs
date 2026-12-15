@@ -448,10 +448,7 @@ mod tests {
     fn maybe_expand_to_full_requires_promotion_then_grace() {
         let mut a = AnchorState::new();
         a.note_turn();
-        assert!(
-            !a.maybe_expand_to_full(),
-            "仍锚定（未晋升）时不得跳到 Full"
-        );
+        assert!(!a.maybe_expand_to_full(), "仍锚定（未晋升）时不得跳到 Full");
         assert_eq!(a.stage(), AnchorStage::Anchored);
 
         // 晋升发生在轮 1

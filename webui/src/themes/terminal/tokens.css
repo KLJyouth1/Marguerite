@@ -19,7 +19,7 @@
   --accent: #ffb000;
   --accent-hover: #ffc333;
   --accent-deep: #cc8a00;
-  --accent-secondary: #ff8c1a;
+  --accent-secondary: #ffb31a;
   --accent-foreground: #0a0800;
   --ok: #7ee787;
   --warn: #ffcf5a;
@@ -30,7 +30,7 @@
   --syntax-comment: #AC9250;
   --syntax-keyword: #ffb000;
   --syntax-string: #7ee787;
-  --syntax-literal: #ff8c1a;
+  --syntax-literal: #ffb31a;
   --syntax-title: #ffcf5a;
   --syntax-attr: #7fd0ff;
 }

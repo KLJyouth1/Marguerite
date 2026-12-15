@@ -1,4 +1,4 @@
 User-agent: *
 Allow: /
 
-Sitemap: https://kljyouth1.github.io/Marguerite/sitemap.xml
+Sitemap: https://marguerite.gxggm.com/sitemap.xml

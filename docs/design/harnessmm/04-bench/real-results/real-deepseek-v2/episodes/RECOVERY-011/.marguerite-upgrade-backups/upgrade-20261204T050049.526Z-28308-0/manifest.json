@@ -1,0 +1,159 @@
+{
+  "version": 2,
+  "created_at_ms": 1796360449526,
+  "engine_version": "0.2.25",
+  "backup_schema_version": 2,
+  "files": [
+    {
+      "root": "config",
+      "relative": "config.yaml",
+      "kind": "file",
+      "source_size": 198,
+      "source_sha256": "a33c160c3a99fe4d17741be84c32fe08eabcdd14cfbea885b0cecf59fb484159",
+      "backup_size": 198,
+      "backup_sha256": "a33c160c3a99fe4d17741be84c32fe08eabcdd14cfbea885b0cecf59fb484159"
+    },
+    {
+      "root": "config",
+      "relative": "models.json",
+      "kind": "file",
+      "source_size": 432,
+      "source_sha256": "012c90b33e9db3c2f7402ec48c660094e64f5a79f43868a5941051cb294e3508",
+      "backup_size": 432,
+      "backup_sha256": "012c90b33e9db3c2f7402ec48c660094e64f5a79f43868a5941051cb294e3508"
+    },
+    {
+      "root": "python",
+      "relative": "agents/klj/memory.db",
+      "kind": "sqlite",
+      "source_size": 65536,
+      "source_sha256": "b8fd50d8a7fb8eeb0c340e3c3b532929f5319ae5546047af5eff6e48aeb80d58",
+      "backup_size": 65536,
+      "backup_sha256": "b8fd50d8a7fb8eeb0c340e3c3b532929f5319ae5546047af5eff6e48aeb80d58"
+    },
+    {
+      "root": "python",
+      "relative": "agents/klj/memory.db-wal",
+      "kind": "file",
+      "source_size": 0,
+      "source_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "backup_size": 0,
+      "backup_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "root": "python",
+      "relative": "agents/main/memory.db",
+      "kind": "sqlite",
+      "source_size": 2220032,
+      "source_sha256": "af82ddb56adf3f4f7d9b1ac586e7dc1deab05e3cb22cbe69cf11c1eae41a351f",
+      "backup_size": 2220032,
+      "backup_sha256": "af82ddb56adf3f4f7d9b1ac586e7dc1deab05e3cb22cbe69cf11c1eae41a351f"
+    },
+    {
+      "root": "python",
+      "relative": "agents/main/memory.db-wal",
+      "kind": "file",
+      "source_size": 0,
+      "source_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "backup_size": 0,
+      "backup_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "root": "python",
+      "relative": "approval_queue.sqlite",
+      "kind": "sqlite",
+      "source_size": 32768,
+      "source_sha256": "6a9d53adc20a098a3fe5d85f78b06de9dd9c70e9ea6c4f5bc15434269a96c90c",
+      "backup_size": 32768,
+      "backup_sha256": "6a9d53adc20a098a3fe5d85f78b06de9dd9c70e9ea6c4f5bc15434269a96c90c"
+    },
+    {
+      "root": "python",
+      "relative": "install_telemetry.json",
+      "kind": "file",
+      "source_size": 439,
+      "source_sha256": "c9413e97bc17abb5f7751d3c39ecbad2e2b44d8e5f68c122f8af1c724c6ae04e",
+      "backup_size": 439,
+      "backup_sha256": "c9413e97bc17abb5f7751d3c39ecbad2e2b44d8e5f68c122f8af1c724c6ae04e"
+    },
+    {
+      "root": "python",
+      "relative": "sandbox_user_grants.sqlite",
+      "kind": "sqlite",
+      "source_size": 12288,
+      "source_sha256": "bdc53ca1073e722dd6dbcd9358ce90dfc53835546382842e10aede398c0a946f",
+      "backup_size": 12288,
+      "backup_sha256": "bdc53ca1073e722dd6dbcd9358ce90dfc53835546382842e10aede398c0a946f"
+    },
+    {
+      "root": "python",
+      "relative": "scheduler.db",
+      "kind": "sqlite",
+      "source_size": 24576,
+      "source_sha256": "91022dded0bbd8d1de127f348ffd446cf0b3d2986df99cc3ec99ba8eefb73c0e",
+      "backup_size": 24576,
+      "backup_sha256": "91022dded0bbd8d1de127f348ffd446cf0b3d2986df99cc3ec99ba8eefb73c0e"
+    },
+    {
+      "root": "python",
+      "relative": "sessions.db",
+      "kind": "sqlite",
+      "source_size": 610304,
+      "source_sha256": "6193a6ed01dee6e7fba59008b39a715daa4eab20fedcdf63c4e66a50213116da",
+      "backup_size": 610304,
+      "backup_sha256": "6193a6ed01dee6e7fba59008b39a715daa4eab20fedcdf63c4e66a50213116da"
+    },
+    {
+      "root": "python",
+      "relative": "studio/projects/st_368228b87d.json",
+      "kind": "file",
+      "source_size": 547,
+      "source_sha256": "648e5bcc2b6975f22e4c05d95d57bd4e56f6319ea99e5f2fcd4c313b5da1e09e",
+      "backup_size": 547,
+      "backup_sha256": "648e5bcc2b6975f22e4c05d95d57bd4e56f6319ea99e5f2fcd4c313b5da1e09e"
+    },
+    {
+      "root": "python",
+      "relative": "update_check.json",
+      "kind": "file",
+      "source_size": 298,
+      "source_sha256": "250857f4bea5f2018475af8ebe3626101b60cfd5f515cbf7691746b6a70988f7",
+      "backup_size": 298,
+      "backup_sha256": "250857f4bea5f2018475af8ebe3626101b60cfd5f515cbf7691746b6a70988f7"
+    }
+  ],
+  "excluded": [
+    {
+      "rule": "runtime-lock",
+      "reason": "运行时 PID/锁文件是瞬时状态，不属于不可再生数据",
+      "file_count": 2,
+      "bytes": 62,
+      "examples": [
+        "python/gateway.pid",
+        "python/gateway.pid.lock"
+      ]
+    },
+    {
+      "rule": "sqlite-runtime-index",
+      "reason": "SQLite 共享内存索引可由 WAL 重建",
+      "file_count": 2,
+      "bytes": 65536,
+      "examples": [
+        "python/agents/klj/memory.db-shm",
+        "python/agents/main/memory.db-shm"
+      ]
+    }
+  ],
+  "backup_complete": true,
+  "backup_verified": true,
+  "repair_attempted": false,
+  "repair_step": null,
+  "repair_rows_before": null,
+  "repair_rows_after": null,
+  "repair_verified": false,
+  "repair_status": "not_attempted",
+  "repair_reason": null,
+  "reason": "冷备不是 SQLite Online Backup API；外部持续写入会导致预检失败关闭",
+  "locked_skipped": [],
+  "source_state_sha256": "d95e952bf83d2cf489546a135ff3eee60f97b3e46aac1139f367339c592df86f"
+}

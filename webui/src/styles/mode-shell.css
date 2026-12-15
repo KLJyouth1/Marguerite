@@ -1,0 +1,74 @@
+/*
+ * Workspace mode shells — 模式识别层（2026-12-11，第一批）
+ *
+ * 纪律：
+ * - 只做「当前在哪个工作台」的可识别性：每个模式一个强调色、一条极细顶部发丝线、
+ *   轨道模式点的一圈光晕。不改主题令牌（--accent 仍由 themes/* 决定），
+ *   不覆盖组件自身颜色，不引入动画。
+ * - `--mode-accent` 与主题 `--accent` 并存：主题切换只换 --accent，
+ *   模式切换只换 --mode-accent，两者互不劫持。
+ * - 后续每个工作台自己的壳（布局/组件/动效）在各自视图层实现，
+ *   这里只提供模式身份变量，供它们读取。
+ */
+
+:root {
+  --mode-accent: var(--accent);
+}
+
+html[data-ws-mode="video"] {
+  --mode-accent: color-mix(in srgb, var(--amber-warn) 88%, var(--doll-accent) 12%); /* 暖琥珀：创作/影像 */
+}
+html[data-ws-mode="coding"] {
+  --mode-accent: var(--accent); /* 主题蓝：代码/工程 */
+}
+html[data-ws-mode="office"] {
+  --mode-accent: var(--mint); /* 工作绿：任务/协作 */
+}
+html[data-ws-mode="home"] {
+  --mode-accent: color-mix(in srgb, var(--accent) 55%, var(--doll-accent) 45%); /* 蓝粉混合：模式中枢 */
+}
+
+/* 轨道自带 data-workspace-mode（WorkspaceModeRail.vue），不依赖全局钩子也能生效 */
+.workspace-rail[data-workspace-mode="video"] {
+  --mode-accent: color-mix(in srgb, var(--amber-warn) 88%, var(--doll-accent) 12%);
+}
+.workspace-rail[data-workspace-mode="coding"] {
+  --mode-accent: var(--accent);
+}
+.workspace-rail[data-workspace-mode="office"] {
+  --mode-accent: var(--mint);
+}
+.workspace-rail[data-workspace-mode="home"] {
+  --mode-accent: color-mix(in srgb, var(--accent) 55%, var(--doll-accent) 45%);
+}
+
+/* 模式点：强调色 + 一圈同色光晕；仅视觉，不改变尺寸 */
+.workspace-rail[data-workspace-mode] .workspace-rail__mode-dot {
+  background: var(--mode-accent, var(--accent));
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--mode-accent, var(--accent)) 20%, transparent);
+}
+
+/* 工作区顶部 2px 发丝线：模式身份的唯一全局标记；绝对定位，不参与布局 */
+html[data-ws-mode] .app-workspace::after {
+  content: "";
+  position: absolute;
+  inset: 0 0 auto 0;
+  height: 2px;
+  pointer-events: none;
+  z-index: 3;
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    var(--mode-accent, transparent) 18%,
+    var(--mode-accent, transparent) 82%,
+    transparent 100%
+  );
+  opacity: 0.35;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  /* 无动画；保留静态识别线 */
+  html[data-ws-mode] .app-workspace::after {
+    opacity: 0.35;
+  }
+}

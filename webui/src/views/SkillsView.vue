@@ -1168,22 +1168,22 @@ async function saveSkillEdit() {
 
 .sk-overview-modal__head h2 {
   font-size: var(--fs-lg);
-  margin: 4px 0 0;
+  margin: var(--sp-1) 0 0;
 }
 
 .sk-overview-modal__head p {
   color: var(--text-muted);
   font-size: var(--fs-xs);
-  margin: 5px 0 0;
+  margin: var(--sp-1) 0 0;
 }
 
 .sk-overview-modal__actions {
   align-items: center;
   display: flex;
-  gap: 6px;
+  gap: var(--sp-2);
 }
 .sk-overview-modal__close {
-  padding: 6px;
+  padding: var(--sp-2);
 }
 
 @media (max-width: 767.98px) {
@@ -1209,7 +1209,7 @@ async function saveSkillEdit() {
   padding: 8px 12px 8px 34px;
   font-size: var(--fs-sm);
   background: var(--bg-elevated);
-  border: 1px solid var(--border);
+  border: 1px solid var(--border-strong);
   border-radius: var(--radius-md);
   color: var(--text);
   outline: none;
@@ -1395,7 +1395,7 @@ async function saveSkillEdit() {
 }
 .sk-tools__mcp-count {
   color: var(--text-dim);
-  margin-left: 5px;
+  margin-left: var(--sp-1);
 }
 .sk-tools__mcp-probe {
   background: transparent;
@@ -1495,7 +1495,7 @@ async function saveSkillEdit() {
   font: inherit;
   font-size: var(--fs-2xs);
   font-weight: 650;
-  gap: 5px;
+  gap: var(--sp-1);
   grid-column: 1 / -1;
   justify-content: center;
   justify-self: end;
@@ -1618,8 +1618,8 @@ async function saveSkillEdit() {
 .sk-tab {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
-  padding: 10px var(--sp-4);
+  gap: var(--sp-2);
+  padding: var(--sp-3) var(--sp-4);
   background: transparent;
   border: 0;
   border-bottom: 2px solid transparent;
@@ -1705,7 +1705,7 @@ async function saveSkillEdit() {
 .sk-card__head {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: var(--sp-2);
   min-width: 0;
 }
 .sk-card__dot {
@@ -1829,7 +1829,7 @@ async function saveSkillEdit() {
 .sk-proposals-list {
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: var(--sp-2);
   padding: var(--sp-3) var(--sp-4) var(--sp-4);
 }
 .sk-proposal-row {
@@ -1846,7 +1846,7 @@ async function saveSkillEdit() {
 .sk-proposal-row__head {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: var(--sp-2);
   flex-wrap: wrap;
   min-width: 0;
 }
@@ -1860,7 +1860,7 @@ async function saveSkillEdit() {
 }
 .sk-proposal-row__actions {
   display: flex;
-  gap: 6px;
+  gap: var(--sp-2);
   flex-shrink: 0;
 }
 .sk-prop-chip {
@@ -1919,7 +1919,7 @@ async function saveSkillEdit() {
   margin-left: 44px;
 }
 .sk-ap-select {
-  padding: 4px 8px;
+  padding: var(--sp-1) var(--sp-2);
   font-size: var(--fs-sm);
   background: var(--bg-elevated);
   border: 1px solid var(--border);
@@ -2047,7 +2047,7 @@ async function saveSkillEdit() {
 .sk-detail__chips {
   display: flex;
   flex-wrap: wrap;
-  gap: 6px;
+  gap: var(--sp-2);
   min-width: 0;
 }
 .sk-detail__body {
@@ -2080,7 +2080,7 @@ async function saveSkillEdit() {
 .sk-detail__sub-list {
   display: flex;
   flex-wrap: wrap;
-  gap: 6px;
+  gap: var(--sp-2);
 }
 .sk-detail__missing {
   margin: 0;
@@ -2091,7 +2091,7 @@ async function saveSkillEdit() {
   color: var(--text-muted);
 }
 .sk-detail__missing li {
-  margin-bottom: 6px;
+  margin-bottom: var(--sp-2);
 }
 .sk-detail__missing code {
   font-family: var(--font-mono);
@@ -2104,7 +2104,7 @@ async function saveSkillEdit() {
 .sk-detail__dependency-grid {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 6px;
+  gap: var(--sp-2);
 }
 .sk-detail__dependency-stat {
   align-items: center;
@@ -2265,7 +2265,7 @@ async function saveSkillEdit() {
 .sk-audit-grid {
   display: grid;
   grid-template-columns: 1fr 1fr;
-  gap: 8px 16px;
+  gap: var(--sp-2) var(--sp-4);
   font-size: var(--fs-sm);
 }
 .sk-audit-grid__wide {
@@ -2390,7 +2390,7 @@ async function saveSkillEdit() {
   padding: 14px 2px 12px;
 }
 .sk-group--skills > .sk-grid {
-  padding: 16px 0 var(--sp-4);
+  padding: var(--sp-4) 0 var(--sp-4);
 }
 
 /* Skills page typography and alignment contract. */
@@ -2615,12 +2615,12 @@ async function saveSkillEdit() {
 }
 .sk-create__title { font-size: var(--fs-sm); font-weight: 650; margin: 0 0 var(--sp-3); }
 .sk-create__form { display: grid; gap: var(--sp-2) var(--sp-3); grid-template-columns: repeat(2, minmax(0, 1fr)); }
-.sk-create__field { display: flex; flex-direction: column; gap: 4px; color: var(--text-dim); font-size: var(--fs-2xs); }
+.sk-create__field { display: flex; flex-direction: column; gap: var(--sp-1); color: var(--text-dim); font-size: var(--fs-2xs); }
 .sk-create__field--full { grid-column: 1 / -1; }
 .sk-create__input,
 .sk-create__textarea {
   background: var(--bg);
-  border: 1px solid var(--border);
+  border: 1px solid var(--border-strong);
   border-radius: var(--radius-sm);
   color: var(--text);
   font-family: inherit;
@@ -2631,14 +2631,14 @@ async function saveSkillEdit() {
 .sk-create__textarea { font-family: var(--font-mono); resize: vertical; }
 .sk-create__input:focus,
 .sk-create__textarea:focus { border-color: var(--accent); }
-.sk-create__actions { display: flex; gap: 8px; grid-column: 1 / -1; justify-content: flex-end; }
+.sk-create__actions { display: flex; gap: var(--sp-2); grid-column: 1 / -1; justify-content: flex-end; }
 .sk-create__result {
   background: color-mix(in srgb, var(--ok) 10%, var(--card));
   border-radius: var(--radius-sm);
   color: var(--ok);
   font-size: var(--fs-xs);
   grid-column: 1 / -1;
-  padding: 8px 12px;
+  padding: var(--sp-2) var(--sp-3);
 }
 .sk-create__result.is-error {
   background: color-mix(in srgb, var(--danger) 10%, var(--card));
@@ -2656,15 +2656,15 @@ async function saveSkillEdit() {
   margin-top: var(--sp-3);
   padding: var(--sp-2) var(--sp-3);
 }
-.sk-disabled__head { align-items: center; display: flex; flex-wrap: wrap; gap: 8px; }
-.sk-disabled__list { display: flex; flex-direction: column; gap: 4px; margin-top: 8px; }
+.sk-disabled__head { align-items: center; display: flex; flex-wrap: wrap; gap: var(--sp-2); }
+.sk-disabled__list { display: flex; flex-direction: column; gap: var(--sp-1); margin-top: var(--sp-2); }
 .sk-disabled__row {
   align-items: center;
   border-bottom: 1px solid var(--border);
   display: grid;
   gap: var(--sp-2);
   grid-template-columns: minmax(140px, max-content) minmax(0, 1fr) auto auto;
-  padding: 5px 0;
+  padding: var(--sp-1) 0;
 }
 .sk-disabled__row:last-child { border-bottom: 0; }
 .sk-disabled__name { font-family: var(--font-mono); font-size: var(--fs-xs); }
@@ -2701,7 +2701,7 @@ async function saveSkillEdit() {
   justify-content: space-between;
   padding: var(--sp-4) 20px;
 }
-.sk-edit-modal__head h2 { font-size: var(--fs-md); margin: 4px 0 0; }
+.sk-edit-modal__head h2 { font-size: var(--fs-md); margin: var(--sp-1) 0 0; }
 .sk-edit-modal__body {
   display: flex;
   flex-direction: column;

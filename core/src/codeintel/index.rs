@@ -190,19 +190,40 @@ fn is_binary_ext(ext: &str) -> bool {
     )
 }
 
+/// 目录遍历上限：防止符号链接环、超深仓库或异常挂载点拖死索引。
+const MAX_WALK_DEPTH: usize = 32;
+const MAX_WALK_FILES: usize = 50_000;
+
 fn walk_workspace(root: &Path, out: &mut Vec<PathBuf>) {
-    let Ok(entries) = std::fs::read_dir(root) else {
+    walk_workspace_inner(root, out, 0);
+}
+
+fn walk_workspace_inner(dir: &Path, out: &mut Vec<PathBuf>, depth: usize) {
+    if depth >= MAX_WALK_DEPTH || out.len() >= MAX_WALK_FILES {
+        return;
+    }
+    let Ok(entries) = std::fs::read_dir(dir) else {
         return;
     };
     for e in entries.flatten() {
+        // `DirEntry::file_type()` 不跟随符号链接；显式跳过，避免环与越界读取。
+        let Ok(file_type) = e.file_type() else {
+            continue;
+        };
+        if file_type.is_symlink() {
+            continue;
+        }
         let p = e.path();
-        if p.is_dir() {
+        if file_type.is_dir() {
             let name = p.file_name().and_then(|n| n.to_str()).unwrap_or("");
             if !is_skipped_dir(name) {
-                walk_workspace(&p, out);
+                walk_workspace_inner(&p, out, depth + 1);
             }
-        } else if p.is_file() {
+        } else if file_type.is_file() {
             out.push(p);
+            if out.len() >= MAX_WALK_FILES {
+                return;
+            }
         }
     }
 }

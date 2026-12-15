@@ -214,14 +214,14 @@ const capabilityCaps = computed(() => spec.value?.capabilityVocabulary || {})
 .spec {
   display: flex;
   flex-direction: column;
-  gap: 14px;
-  padding: 12px;
+  gap: var(--sp-4);
+  padding: var(--sp-3);
 }
 .group {
   display: flex;
   flex-direction: column;
-  gap: 6px;
-  padding-bottom: 12px;
+  gap: var(--sp-2);
+  padding-bottom: var(--sp-3);
   border-bottom: 1px dashed var(--border);
 }
 .group:last-of-type {
@@ -262,7 +262,7 @@ const capabilityCaps = computed(() => spec.value?.capabilityVocabulary || {})
   border-bottom: 1px solid var(--border);
 }
 .matrix td {
-  padding: 4px;
+  padding: var(--sp-1);
   vertical-align: top;
   color: var(--text-muted);
   border-bottom: 1px solid color-mix(in srgb, var(--border) 60%, transparent);
@@ -281,12 +281,12 @@ const capabilityCaps = computed(() => spec.value?.capabilityVocabulary || {})
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 4px;
+  gap: var(--sp-1);
   margin-top: 3px;
 }
 .evidence__tag {
   display: inline-block;
-  padding: 0 4px;
+  padding: 0 var(--sp-1);
   border-radius: var(--radius-sm);
   font-size: 11px;
   color: var(--warn);
@@ -303,13 +303,13 @@ const capabilityCaps = computed(() => spec.value?.capabilityVocabulary || {})
   padding: 0;
   display: flex;
   flex-direction: column;
-  gap: 4px;
+  gap: var(--sp-1);
 }
 .evidence-list li {
   display: flex;
   flex-wrap: wrap;
   align-items: baseline;
-  gap: 5px;
+  gap: var(--sp-1);
   font-size: 11px;
   color: var(--text-muted);
 }
@@ -320,7 +320,7 @@ const capabilityCaps = computed(() => spec.value?.capabilityVocabulary || {})
 }
 .badge {
   display: inline-block;
-  padding: 0 5px;
+  padding: 0 var(--sp-1);
   border-radius: var(--radius-sm);
   font-size: 11px;
   letter-spacing: 0.02em;
@@ -338,13 +338,13 @@ const capabilityCaps = computed(() => spec.value?.capabilityVocabulary || {})
   padding: 0;
   display: flex;
   flex-direction: column;
-  gap: 4px;
+  gap: var(--sp-1);
   font-size: 11px;
   color: var(--text-muted);
 }
 .clauses li {
   display: flex;
-  gap: 6px;
+  gap: var(--sp-2);
   align-items: baseline;
 }
 .floor {
@@ -365,7 +365,7 @@ const capabilityCaps = computed(() => spec.value?.capabilityVocabulary || {})
 .cmd,
 .json {
   margin: 0;
-  padding: 6px;
+  padding: var(--sp-2);
   border-radius: var(--radius-sm);
   background: var(--bg-elevated);
   border: 1px solid var(--border);
@@ -390,7 +390,7 @@ details summary {
   color: var(--text-dim);
 }
 .empty {
-  padding: 24px;
+  padding: var(--sp-5);
   color: var(--text-dim);
   font-size: 12px;
 }

@@ -229,7 +229,7 @@ const shapeText = computed(() =>
   props.spec.stages
     .map((s) => {
       const meta = props.catalog.patterns.find((p) => p.id === s.pattern) ?? null
-      const label = meta ? patternLabel(meta) : s.pattern
+      const label = meta ? patternLabel(meta) : patternName(s.pattern)
       return s.pattern === 'solo' ? label : `${label}×${s.width}`
     })
     .join(' → '),
@@ -243,6 +243,13 @@ const shapeText = computed(() =>
 function patternLabel(meta: LinePatternMeta): string {
   const key = `chat.line.pattern.${meta.id}`
   return te(key) ? t(key) : meta.label
+}
+
+/** 目录缺席时的兜底：机器键（solo/swarm…）不上屏，先查语言包；再认不出才透传 id。 */
+function patternName(id: string): string {
+  const key = `chat.line.pattern.${id}`
+  const text = t(key)
+  return text === key ? id : text
 }
 
 function patternHint(meta: LinePatternMeta): string {
@@ -291,7 +298,7 @@ function overConcurrency(stage: LineStage): boolean {
 
 function recipeTitle(recipe: LineCatalog['recipes'][number]): string {
   if (recipe.stages.length === 0) return t('chat.line.recipeUnavailable')
-  return recipe.stages.map((s) => s.pattern).join(' → ')
+  return recipe.stages.map((s) => patternName(s.pattern)).join(' → ')
 }
 
 function patternIcon(pattern: LinePattern): 'user' | 'fork' | 'collab' | 'swarm' | 'gitMerge' {
@@ -365,7 +372,7 @@ function add(): void {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 6px;
+  gap: var(--sp-2);
   font-size: var(--fs-2xs);
   color: var(--text-dim);
 }
@@ -391,14 +398,14 @@ function add(): void {
 }
 
 .rail__presetEmpty {
-  margin-left: 4px;
+  margin-left: var(--sp-1);
   color: var(--text-dim);
 }
 
 .rail__track {
   display: flex;
   align-items: stretch;
-  gap: 4px;
+  gap: var(--sp-1);
   margin: 0;
   padding: 2px 2px 6px;
   list-style: none;
@@ -409,16 +416,16 @@ function add(): void {
 .rail__slot {
   display: flex;
   align-items: center;
-  gap: 4px;
+  gap: var(--sp-1);
 }
 
 .rail__card {
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: var(--sp-2);
   width: 232px;
   flex: 0 0 auto;
-  padding: 8px;
+  padding: var(--sp-2);
   border: 1px solid var(--hairline);
   border-radius: var(--radius-sm);
   background: var(--card);
@@ -511,7 +518,7 @@ function add(): void {
 .rail__row {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: var(--sp-2);
 }
 
 .rail__fieldLabel {
@@ -533,7 +540,7 @@ function add(): void {
 .rail__cast {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: var(--sp-2);
   border: 1px dashed var(--hairline);
   border-radius: var(--radius-sm);
   background: transparent;
@@ -565,7 +572,7 @@ function add(): void {
 .rail__check {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: var(--sp-2);
   font-size: var(--fs-2xs);
   color: var(--text-dim);
 }
@@ -576,12 +583,12 @@ function add(): void {
   background: transparent;
   color: var(--text);
   font-size: var(--fs-2xs);
-  padding: 4px 6px;
+  padding: var(--sp-1) var(--sp-2);
 }
 
 .rail__errors {
   margin: 0;
-  padding-left: 14px;
+  padding-left: var(--sp-4);
   font-size: var(--fs-2xs);
   color: var(--danger);
 }
@@ -603,7 +610,7 @@ function add(): void {
 .rail__foot {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: var(--sp-2);
   flex-wrap: wrap;
 }
 
@@ -611,14 +618,14 @@ function add(): void {
 .rail__criteria {
   display: inline-flex;
   align-items: center;
-  gap: 5px;
+  gap: var(--sp-1);
   border: 1px solid var(--hairline);
   border-radius: 999px;
   background: transparent;
   color: var(--text);
   cursor: pointer;
   font-size: var(--fs-2xs);
-  padding: 4px 10px;
+  padding: var(--sp-1) var(--sp-3);
 }
 
 .rail__add:disabled {

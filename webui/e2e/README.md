@@ -9,7 +9,7 @@
 
 | 读数 | 承诺 | 现行棘轮 |
 |---|---|---|
-| `SUMMARY PASS` | ≥ 98（`P0_MIN_PASS`） | `scripts/verify.sh` 的 `WEBUI_E2E_BASELINE`（当前 111），只许收紧 |
+| `SUMMARY PASS` | ≥ 98（`P0_MIN_PASS`） | `scripts/verify.sh` 的 `WEBUI_E2E_BASELINE`（当前 118），只许收紧 |
 | `SUMMARY FAILED` | = 0（`P0_MAX_FAILED`） | 同左，零容忍 |
 | `SUMMARY SKIPPED` | ≤ 2（`P0_MAX_SKIP`） | `WEBUI_E2E_MAX_SKIP`（默认 2） |
 

@@ -152,7 +152,12 @@ fn resume_known_short_id_passes_session_check() {
 fn session_list_json_is_stable_and_empty_by_default() {
     let cli = Cli::new("list-empty");
     let out = cli.run(&["session", "list", "--json"]);
-    assert_eq!(code_of(&out), 0, "stderr={}", String::from_utf8_lossy(&out.stderr));
+    assert_eq!(
+        code_of(&out),
+        0,
+        "stderr={}",
+        String::from_utf8_lossy(&out.stderr)
+    );
     let v = stdout_json(&out);
     assert_eq!(v["ok"], true);
     assert_eq!(v["data"]["count"], 0);
@@ -244,7 +249,11 @@ fn session_delete_by_short_id_actually_deletes() {
         String::from_utf8_lossy(&out.stderr)
     );
     let after = cli.run(&["session", "list", "--json"]);
-    assert_eq!(stdout_json(&after)["data"]["count"], 0, "短 id 删除必须真的删掉");
+    assert_eq!(
+        stdout_json(&after)["data"]["count"],
+        0,
+        "短 id 删除必须真的删掉"
+    );
 }
 
 // ---------- 3. 用法 / 审批取值 ----------

@@ -378,7 +378,10 @@ fn render_scan_report(signals: &[RiskSignal], dry_run: bool, _executed: i32) -> 
             String::new()
         };
     }
-    let high = signals.iter().filter(|s| s.severity == Severity::High).count();
+    let high = signals
+        .iter()
+        .filter(|s| s.severity == Severity::High)
+        .count();
     let medium = signals.len() - high;
     let mut s = if dry_run {
         format!(
@@ -403,7 +406,6 @@ fn render_scan_report(signals: &[RiskSignal], dry_run: bool, _executed: i32) -> 
     }
     s
 }
-
 
 // MAGIC-NUMBERS: 以下常量替代原先散落在调用点的裸数字。
 /// 代码执行的超时上限（秒）。
@@ -516,8 +518,7 @@ mod tests {
         // 这行代码若真执行会创建文件；dry_run 下必须不存在
         m.insert(
             "code".into(),
-            "import shutil\nopen('SHOULD_NOT_EXIST','w').write('x')\nshutil.rmtree('y')\n"
-                .into(),
+            "import shutil\nopen('SHOULD_NOT_EXIST','w').write('x')\nshutil.rmtree('y')\n".into(),
         );
         let r = reg.execute_local_tool("code_exec", &m).await.unwrap();
         match r {

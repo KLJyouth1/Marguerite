@@ -25,6 +25,7 @@ from marguerite_workbench import _compat
 _compat.install()
 
 from marguerite_workbench import config, research
+from marguerite_workbench.auth import BearerAuthMiddleware
 from marguerite_workbench.engine import Workbench
 from marguerite_workbench.experts import analyze as expert_analyze
 from marguerite_workbench.experts import (
@@ -93,6 +94,10 @@ app.add_middleware(
     allow_origins=_CORS_ORIGINS, allow_credentials=_CORS_CREDENTIALS,
     allow_methods=["*"], allow_headers=["*"],
 )
+# Inside CORS so real preflight requests are answered normally; unauthorized
+# business requests are rejected before routing, dependencies or body handling.
+# Health and the static SPA stay public.
+app.add_middleware(BearerAuthMiddleware)
 
 
 def wb(request: Request) -> Workbench:
@@ -123,6 +128,8 @@ def display_file(file_id: str = ApiPath(...), workbench: Workbench = Depends(wb)
         return workbench.files.display(file_id)
     except KeyError as exc:
         raise HTTPException(status_code=404, detail=str(exc)) from exc
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
 
 
 @app.post("/api/files/{file_id:path}/modify", response_model=ModifyResult)
@@ -138,6 +145,8 @@ def modify_file(
         return workbench.files.modify(file_id, instruction)
     except KeyError as exc:
         raise HTTPException(status_code=404, detail=str(exc)) from exc
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
 
 
 @app.post("/api/files/{file_id:path}/collapse", response_model=FileCard)
@@ -151,6 +160,8 @@ def collapse_file(
         return workbench.files.collapse(file_id, section_ids)
     except KeyError as exc:
         raise HTTPException(status_code=404, detail=str(exc)) from exc
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
 
 
 @app.post("/api/files/{file_id:path}/ask", response_model=AskResult)
@@ -166,6 +177,8 @@ def ask_file(
         return workbench.files.ask(file_id, question)
     except KeyError as exc:
         raise HTTPException(status_code=404, detail=str(exc)) from exc
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
 
 
 @app.post("/api/files/{file_id:path}/interact", response_model=InteractResult)
@@ -181,6 +194,8 @@ def interact_file(
         return workbench.files.interact(file_id, message, body.get("session_id"))
     except KeyError as exc:
         raise HTTPException(status_code=404, detail=str(exc)) from exc
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
 
 
 # ---------------------------------------------------------------------------
@@ -572,9 +587,12 @@ def agent_tools():
 if __name__ == "__main__":
     import uvicorn
 
-    # Bind localhost by default; only expose on 0.0.0.0 via explicit opt-in.
-    _host = os.environ.get("MARGERITE_BIND_HOST", "127.0.0.1")
+    # Bind localhost by default; explicit external bindings require a token.
+    from marguerite_workbench.auth import configured_bind_host, validate_bind_security
+
+    _host = configured_bind_host()
     _port = int(os.environ.get("MARGERITE_BIND_PORT", "8011"))
+    validate_bind_security(_host)
     uvicorn.run(app, host=_host, port=_port)
 
 

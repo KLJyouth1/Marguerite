@@ -1,0 +1,107 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>超脑与助手 Chrome 扩展 — BCA 项目页 | Marguerite</title>
+<meta name="description" content="超脑 0.4.2 与助手 0.1.2 两个 MV3 瘦客户端扩展：项目页，四条列表各自成页；未上架 Chrome 商店，助手 0.1.2 已登记官网下载页（新包已上线）。">
+<link rel="canonical" href="superbrain-extension.html">
+<link rel="stylesheet" href="../assets/bca/bca.css">
+</head>
+<body class="bca" id="top">
+<a class="skip" href="#main">跳到正文</a>
+<header class="nav">
+<div class="nav__inner">
+<a class="brand" href="../index.html" aria-label="Marguerite 首页">MARGUERITE · BCA</a>
+<nav class="nav__links" aria-label="主导航">
+<a href="../index.html">首页</a>
+<a href="../pro.html">产品</a>
+<a href="../ecosystem.html">生态市场</a>
+<a href="../docs.html">文档</a>
+<a href="../download.html">下载</a>
+<a href="../bca.html" class="is-current" aria-current="page">BCA</a>
+</nav>
+</div>
+</header>
+<nav class="crumbs" aria-label="面包屑">
+<ol>
+<li><a href="../bca.html">BCA 列表</a></li>
+<li><span aria-current="page">超脑与助手 Chrome 扩展</span></li>
+</ol>
+</nav>
+<main id="main">
+<section class="cover">
+<div class="wrap">
+<p class="cover__kicker">BETA · BROWSER EXTENSIONS · MV3</p>
+<h1>超脑与助手 Chrome 扩展</h1>
+<p class="cover__sub">● 已出包 · 助手 0.1.2 已登记官网下载页（新包已上线） · 超脑 0.4.2 管理台分发（入口待联调）· 未上架 Chrome 商店</p>
+<p class="cover__lede">两个互相独立的 MV3 瘦客户端：超脑是浏览器里的运维 / 安防 / 调度常驻终端（0.4.0 起含操控台），助手在官网与个人中心引导用户看懂套餐、下载、授权与 MCP 接入。决策在服务端超脑，扩展只做观察、展示、审批与草稿。</p>
+<div class="none"><strong>主视觉：没有。</strong>本项目未上架 Chrome 商店，没有公开截图与演示视频；本页不编造图片。</div>
+<div class="tablewrap cover__meta">
+<table>
+<caption>信息表</caption>
+<tbody>
+<tr><th scope="row">Prepared for</th><td>Marguerite 官网与管理台浏览器侧</td></tr><tr><th scope="row">Founder</th><td>Noah Jiang（江文祺）</td></tr><tr><th scope="row">Date</th><td>2026-12-15</td></tr><tr><th scope="row">Status</th><td>已出包 · 未上架商店 · 助手 0.1.2 已登记官网下载页（新包待上传） · 超脑 0.4.2 管理台分发（入口待联调）</td></tr><tr><th scope="row">Contact</th><td>admin@gxggm.com</td></tr>
+</tbody>
+</table>
+</div>
+<p class="disclaimer">免责声明：生产端 /api/superbrain/health 与 /api/superbrain/agents 实测返回 401（路由已挂载、需管理员鉴权），不代表无凭据下已完整联调；凡写“未接通”“待联调”的不得据此声称已连通。</p>
+</div>
+</section>
+<section class="band" id="lists">
+<div class="wrap">
+<p class="sec-kicker">01 — 列表目录</p>
+<h2>本项目的列表（每条列表一页）</h2>
+<div class="tablewrap">
+<table>
+<caption>列表目录：点入口进入该列表的独立页</caption>
+<thead><tr><th scope="col">列表</th><th scope="col">内容摘要</th><th scope="col">状态</th><th scope="col">入口</th></tr></thead>
+<tbody>
+<tr><th scope="row">组成与版本</th><td>两个扩展的 manifest 实测表（版本 / 权限 / 注入 / 入口 / 公开资源）</td><td>已有</td><td><a href="superbrain-extension/manifest.html">打开列表页</a></td></tr>
+<tr><th scope="row">定位与边界</th><td>瘦客户端边界、MV3 铁律、审计与能力开关</td><td>已有</td><td><a href="superbrain-extension/boundary.html">打开列表页</a></td></tr>
+<tr><th scope="row">分发与打包</th><td>自托管 zip、打包命令、当前 zip 哈希与管理员安装</td><td>已有</td><td><a href="superbrain-extension/distribution.html">打开列表页</a></td></tr>
+<tr><th scope="row">现状与未接通项</th><td>未上架商店、管理台下载入口待联调、服务端鉴权态实测</td><td>部分接通</td><td><a href="superbrain-extension/status.html">打开列表页</a></td></tr>
+<tr class="row-2"><th scope="row">电梯演讲</th><td>本项目不是参赛作品，没有投稿电梯演讲</td><td>没有</td><td>没有</td></tr>
+<tr class="row-2"><th scope="row">演示素材</th><td>无演示视频与公开截图</td><td>没有</td><td>没有</td></tr>
+</tbody>
+</table>
+</div>
+</div>
+</section>
+<section class="band band--alt" id="facts">
+<div class="wrap">
+<p class="sec-kicker">02 — 关键事实</p>
+<h2>版本、权限与缺失项</h2>
+<div class="tablewrap">
+<table>
+<caption>关键事实（manifest 本地实测；缺失项如实写没有）</caption>
+<thead><tr><th scope="col">项</th><th scope="col">内容</th></tr></thead>
+<tbody>
+<tr><th scope="row">版本</th><td>超脑 0.4.2 · 助手 0.1.2</td></tr>
+<tr><th scope="row">站点权限</th><td><code>https://marguerite.gxggm.com</code>（两个扩展相同，官网全站）</td></tr>
+<tr><th scope="row">分发方式</th><td>自托管 zip（开发者模式加载），不上 Chrome Web Store</td></tr>
+<tr class="row-2"><th scope="row">公开下载入口</th><td>助手 0.1.2 有（官网 download.html 已登记）；超脑 0.4.2 没有公开入口（管理台 / 发布者提供 zip）</td></tr>
+<tr class="row-2"><th scope="row">演示素材</th><td>没有</td></tr>
+<tr class="row-2"><th scope="row">服务端对接</th><td>路由已挂载：生产 /api/superbrain/health 与 /api/superbrain/agents 实测 401（需管理员鉴权），非 404；管理台下载入口待联调</td></tr>
+</tbody>
+</table>
+</div><p class="pager"><a href="mallow-states.html">上一项目：Mallow 状态视频集</a> · <a href="../bca.html">返回 BCA 列表</a></p>
+</div>
+</section>
+</main>
+<footer class="foot">
+<div class="wrap">
+<h2>站内</h2>
+<ul>
+<li><a href="../index.html">首页</a></li>
+<li><a href="../pro.html">产品</a></li>
+<li><a href="../docs.html">技术文档</a></li>
+<li><a href="../download.html">下载与校验</a></li>
+<li><a href="../bca.html">BCA 列表</a></li>
+</ul>
+
+<p class="disclaimer">本页为 BCA 文档级表面，版式取商业计划书 PDF 基线（brand/spec/visual-baseline.json）；事实更新于 2026-12-15，凡写“未核实”的以官方规则与服务端实际状态为准。</p>
+</div>
+</footer>
+</body>
+</html>

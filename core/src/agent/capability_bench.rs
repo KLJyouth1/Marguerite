@@ -807,7 +807,11 @@ mod tests {
         assert_eq!(ids.len(), 60, "用例 id 必须唯一");
 
         let intents: BTreeSet<&str> = tasks().iter().map(|task| task.intent).collect();
-        assert_eq!(intents.len(), 60, "用例 intent 必须唯一（oracle 按 intent 反查）");
+        assert_eq!(
+            intents.len(),
+            60,
+            "用例 intent 必须唯一（oracle 按 intent 反查）"
+        );
 
         let families: BTreeSet<&str> = tasks()
             .iter()
@@ -865,7 +869,10 @@ mod tests {
 
     #[test]
     fn json_and_markdown_are_non_empty_and_byte_deterministic() {
-        for route in [oracle_route as fn(&str, &[ToolDef]) -> Option<RouteDecision>, shell_only_route] {
+        for route in [
+            oracle_route as fn(&str, &[ToolDef]) -> Option<RouteDecision>,
+            shell_only_route,
+        ] {
             let first = evaluate(route, &full_face());
             let second = evaluate(route, &full_face());
 

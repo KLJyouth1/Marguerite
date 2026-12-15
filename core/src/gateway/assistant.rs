@@ -362,7 +362,12 @@ fn required_id(params: &Value) -> Result<String, Value> {
         .map(str::trim)
         .filter(|s| !s.is_empty())
         .map(str::to_string)
-        .ok_or_else(|| rpc_error("PROACTIVE_ID_REQUIRED", "需要 id（assistant.proactive.inbox 返回的 item.id）"))
+        .ok_or_else(|| {
+            rpc_error(
+                "PROACTIVE_ID_REQUIRED",
+                "需要 id（assistant.proactive.inbox 返回的 item.id）",
+            )
+        })
 }
 
 fn rpc_error(code: &str, message: &str) -> Value {
@@ -985,7 +990,9 @@ mod tests {
         let brief = brief_get(&ctx, &json!({"max_chars": 500}));
         let loops = brief["open_loops"].as_array().cloned().unwrap_or_default();
         assert!(
-            loops.iter().any(|v| v.as_str().unwrap_or("").contains("导出完成")),
+            loops
+                .iter()
+                .any(|v| v.as_str().unwrap_or("").contains("导出完成")),
             "brief.open_loops 应包含刚入箱的事件：{brief:?}"
         );
 
@@ -997,10 +1004,7 @@ mod tests {
             .unwrap_or("")
             .contains("导出完成"));
 
-        let settled = proactive_settle(
-            &ctx,
-            &json!({"id": id, "delivered": true, "now_ms": now}),
-        );
+        let settled = proactive_settle(&ctx, &json!({"id": id, "delivered": true, "now_ms": now}));
         assert_eq!(settled["success"], true, "{settled:?}");
         assert_eq!(settled["item"]["state"], "delivered");
         assert_eq!(
@@ -1008,10 +1012,7 @@ mod tests {
             1
         );
 
-        let learned = proactive_reply(
-            &ctx,
-            &json!({"id": id, "reply": "以后这类直接告诉我"}),
-        );
+        let learned = proactive_reply(&ctx, &json!({"id": id, "reply": "以后这类直接告诉我"}));
         assert_eq!(learned["success"], true, "{learned:?}");
         assert_eq!(learned["learning"]["signal"], "tell_now");
         assert_eq!(learned["learning"]["rule_added"], true);

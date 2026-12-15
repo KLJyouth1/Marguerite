@@ -165,7 +165,7 @@ const issues = computed<string[]>(() => {
   display: flex;
   flex-direction: column;
   gap: var(--sp-2);
-  padding: 10px;
+  padding: var(--sp-3);
   border: 1px solid var(--border);
   border-radius: var(--radius-md);
   background: var(--bg-elevated);
@@ -205,7 +205,7 @@ const issues = computed<string[]>(() => {
 .continuity__counts {
   display: flex;
   flex-wrap: wrap;
-  gap: 4px 10px;
+  gap: var(--sp-1) var(--sp-3);
   color: var(--text-dim);
 }
 .continuity__rows {
@@ -216,7 +216,7 @@ const issues = computed<string[]>(() => {
 .continuity__rows > div {
   display: grid;
   grid-template-columns: 68px 1fr;
-  gap: 6px;
+  gap: var(--sp-2);
 }
 .continuity__rows dt {
   color: var(--text-dim);

@@ -182,6 +182,12 @@ pub struct SessionSnapshot {
     pub updated_at: String,
 }
 
+/// 当前会话库 schema 版本。
+///
+/// 版本 1 表示已具备 2026-12-12 前通过幂等迁移加入的全部列与索引。历史库的
+/// `user_version` 可能仍为 0；`init` 会在幂等迁移成功后把它提升到 1。
+const SESSION_SCHEMA_VERSION: i64 = 1;
+
 /// 会话管理器
 ///
 /// 负责会话快照的保存、恢复、列表管理。
@@ -202,6 +208,16 @@ impl SessionManager {
     /// 初始化数据库
     pub fn init(&mut self) -> Result<()> {
         let mut connection = Connection::open(&self.db_path)?;
+        // 未知高版本必须在任何可能写数据库头的 PRAGMA、DDL/ALTER/数据修复之前拒绝：
+        // 旧程序不认识新列，继续写入可能让新版本的数据丢失或产生混合 schema。
+        // 尤其 `journal_mode=WAL` 会持久修改数据库模式，不能放到版本检查之前。
+        let schema_version: i64 =
+            connection.query_row("PRAGMA user_version", [], |row| row.get(0))?;
+        if schema_version > SESSION_SCHEMA_VERSION {
+            return Err(anyhow::anyhow!(
+                "unsupported schema version {schema_version}（sessions.db 由更高版本写入，本引擎仅支持 {SESSION_SCHEMA_VERSION}）"
+            ));
+        }
         // W3（2026-10-30）：这个库每轮至少写 2 条（会话快照 + 消息行），工具回合再各加
         // 1–2 条，全部走 autocommit。默认的 DELETE+FULL 意味着每条语句一次 fsync ——
         // 与 long_running 当年「8279 条后全量重写 49.5 s」同一类病灶，只是这里单次更小、
@@ -388,6 +404,14 @@ impl SessionManager {
              ON session_messages(session_id, client_message_id)
              WHERE client_message_id IS NOT NULL;",
         )?;
+        // 热点查询索引：上面那条是 `client_message_id IS NOT NULL` 的**部分索引**，
+        // 只按 `session_id` 过滤的读取（打开会话/搜索/计数）用不上它，会退化成
+        // 全表扫描且随历史线性变慢。这里补一条普通复合索引；`IF NOT EXISTS`
+        // 让存量库在下次打开时幂等补齐。
+        db.execute_batch(
+            "CREATE INDEX IF NOT EXISTS idx_session_messages_session
+             ON session_messages(session_id, id);",
+        )?;
         // 数据修复（幂等）：旧版本会把「有内容但行先由 touch_session / 空快照
         // 创建」的会话标题永久留在占位符上（真机库实测 3 个真实 webchat 会话
         // 顶着 "Empty session"）。运行时回填只在追加消息时触发，这里补一次
@@ -411,6 +435,9 @@ impl SessionManager {
         crate::bot::migration::ensure_column(&db, "sessions.db", "sessions", "agent_id", "TEXT")
             .map_err(|e| anyhow::anyhow!(e))?;
         db.execute_batch("CREATE INDEX IF NOT EXISTS idx_sessions_agent ON sessions(agent_id);")?;
+        if schema_version < SESSION_SCHEMA_VERSION {
+            db.execute_batch(&format!("PRAGMA user_version = {SESSION_SCHEMA_VERSION};"))?;
+        }
         db.commit()?;
         self.db = Some(connection);
         Ok(())
@@ -559,7 +586,10 @@ impl SessionManager {
         ))?;
 
         let results = stmt
-            .query_map(rusqlite::params![project_path, limit as i64], session_info_from_row)?
+            .query_map(
+                rusqlite::params![project_path, limit as i64],
+                session_info_from_row,
+            )?
             .filter_map(|r| r.ok())
             .collect();
 
@@ -709,7 +739,11 @@ impl SessionManager {
         }
     }
 
-    fn query_sessions_view(&self, limit: Option<usize>, view: SessionListView) -> Result<Vec<SessionInfo>> {
+    fn query_sessions_view(
+        &self,
+        limit: Option<usize>,
+        view: SessionListView,
+    ) -> Result<Vec<SessionInfo>> {
         let db = self.db()?;
         // SQLite 的 `LIMIT -1` 表示不限量。
         let limit_param: i64 = limit.map(|l| l as i64).unwrap_or(-1);
@@ -1052,7 +1086,8 @@ impl SessionManager {
     }
 
     /// 清除会话所有消息（保留会话记录本身，sessions.reset RPC 后端实现）
-    pub fn clear_messages(&self, session_id: &str) -> Result<()> {        let db = self.db()?;
+    pub fn clear_messages(&self, session_id: &str) -> Result<()> {
+        let db = self.db()?;
         db.execute(
             "DELETE FROM session_messages WHERE session_id = ?1",
             rusqlite::params![session_id],
@@ -1140,9 +1175,7 @@ impl SessionManager {
     ) -> Result<bool> {
         let db = self.db()?;
         let now = Utc::now().to_rfc3339();
-        let client_message_id = client_message_id
-            .map(str::trim)
-            .filter(|s| !s.is_empty());
+        let client_message_id = client_message_id.map(str::trim).filter(|s| !s.is_empty());
         let tx = db.unchecked_transaction()?;
         // 幂等前置检查：同一会话的同一客户端消息 id 已在库中 → 不插入。
         if let Some(cmid) = client_message_id {
@@ -1162,11 +1195,7 @@ impl SessionManager {
             "INSERT OR IGNORE INTO sessions
                 (session_id, summary, state, message_count, tokens_used, created_at, updated_at)
              VALUES (?1, ?2, 'idle', 0, 0, ?3, ?3)",
-            rusqlite::params![
-                session_id,
-                summary_seed.unwrap_or(PLACEHOLDER_SUMMARY),
-                now
-            ],
+            rusqlite::params![session_id, summary_seed.unwrap_or(PLACEHOLDER_SUMMARY), now],
         )?;
         // 行已存在时 INSERT OR IGNORE 不生效（inserted==0）→ 既有 summary 保持不变
         // （尊重用户重命名）；两分支的计数/时间刷新相同，合并为一条 UPDATE。
@@ -1702,7 +1731,11 @@ impl SessionManager {
             .query_map(rusqlite::params![session_id], |row| {
                 let role: String = row.get(0)?;
                 let ok: Option<i64> = row.get(1)?;
-                Ok(if role == "tool" { ok.map(|v| v != 0) } else { None })
+                Ok(if role == "tool" {
+                    ok.map(|v| v != 0)
+                } else {
+                    None
+                })
             })?
             .filter_map(|r| r.ok())
             .collect();
@@ -1807,7 +1840,10 @@ impl SessionManager {
             "SELECT {SESSION_INFO_COLUMNS} FROM sessions WHERE agent_id = ?1 ORDER BY updated_at DESC LIMIT ?2"
         ))?;
         let results = stmt
-            .query_map(rusqlite::params![agent_id.trim(), limit as i64], session_info_from_row)?
+            .query_map(
+                rusqlite::params![agent_id.trim(), limit as i64],
+                session_info_from_row,
+            )?
             .filter_map(|r| r.ok())
             .collect();
         Ok(results)
@@ -1844,6 +1880,64 @@ const MAX_STORED_TOOL_FIELD_CHARS: usize = 4_000;
 /// 单轮思考缓冲上限（字符）：超出即截断，只保留可复盘的主体。
 const MAX_PENDING_THINKING_CHARS: usize = 16_000;
 
+/// 进程级思考缓冲的条目数上限（默认 128 个会话，LS-03 / R4 口径）。
+/// 超出按最近写入时刻做 LRU 驱逐（每次 `note_` 都会刷新写入时刻）。
+///
+/// 为什么需要：进程异常终止（崩溃 / 被杀）时，没有任何路径会调 `take_`/`clear_`，
+/// 残留条目会永久驻留在这张进程级表里，长时间运行后内存单调增长。
+const PENDING_THINKING_MAX_DEFAULT: usize = 128;
+const PENDING_THINKING_MAX_ENV: &str = "MARGUERITE_PENDING_THINKING_MAX";
+
+/// 进程级思考缓冲条目的 TTL（默认 30 分钟）。超期条目在下一次写入时清理。
+const PENDING_THINKING_TTL_SECS_DEFAULT: u64 = 30 * 60;
+const PENDING_THINKING_TTL_SECS_ENV: &str = "MARGUERITE_PENDING_THINKING_TTL_SECS";
+
+/// 条目数上限（env 可覆盖；非法值回落默认并告警）。进程内只解析一次。
+fn pending_thinking_max() -> usize {
+    static CACHE: std::sync::OnceLock<usize> = std::sync::OnceLock::new();
+    *CACHE.get_or_init(|| match std::env::var(PENDING_THINKING_MAX_ENV) {
+        Ok(raw) => match raw.trim().parse::<usize>() {
+            Ok(v) if v > 0 => v,
+            _ => {
+                tracing::warn!(
+                    env = PENDING_THINKING_MAX_ENV,
+                    value = %raw,
+                    default = PENDING_THINKING_MAX_DEFAULT,
+                    "pending thinking 条目上限环境变量非法，回落到默认值"
+                );
+                PENDING_THINKING_MAX_DEFAULT
+            }
+        },
+        Err(_) => PENDING_THINKING_MAX_DEFAULT,
+    })
+}
+
+/// 条目 TTL（env 可覆盖；非法值回落默认并告警）。进程内只解析一次。
+fn pending_thinking_ttl() -> std::time::Duration {
+    static CACHE: std::sync::OnceLock<std::time::Duration> = std::sync::OnceLock::new();
+    *CACHE.get_or_init(|| match std::env::var(PENDING_THINKING_TTL_SECS_ENV) {
+        Ok(raw) => match raw.trim().parse::<u64>() {
+            Ok(v) if v > 0 => std::time::Duration::from_secs(v),
+            _ => {
+                tracing::warn!(
+                    env = PENDING_THINKING_TTL_SECS_ENV,
+                    value = %raw,
+                    default = PENDING_THINKING_TTL_SECS_DEFAULT,
+                    "pending thinking TTL 环境变量非法，回落到默认值"
+                );
+                std::time::Duration::from_secs(PENDING_THINKING_TTL_SECS_DEFAULT)
+            }
+        },
+        Err(_) => std::time::Duration::from_secs(PENDING_THINKING_TTL_SECS_DEFAULT),
+    })
+}
+
+/// 单条思考缓冲：正文 + 最近一次写入时刻（TTL 与最旧驱逐的唯一依据）。
+struct PendingThinkingEntry {
+    text: String,
+    touched_at: std::time::Instant,
+}
+
 /// 进程级工具活动去重表上限（超出即整体清空；去重只防同一次调用被多条路径重复落盘）。
 const MAX_TOOL_ACTIVITY_KEYS: usize = 4_096;
 
@@ -1852,12 +1946,65 @@ const MAX_TOOL_ACTIVITY_KEYS: usize = 4_096;
 /// 放在 persistence 层而不是网关层：桌面主路径（`agent::runtime` 非流式回路）
 /// 不发 `Thinking` 事件，只有网关的流式桥能攒到；两条路径必须共用同一个缓冲，
 /// 否则「智能体思路」在主流路径上永远是空的。
-fn pending_thinking_store() -> &'static std::sync::Mutex<std::collections::HashMap<String, String>>
-{
+///
+/// 有界性（R4）：条目带写入时刻，写入前先清 TTL 再按容量驱逐；驱逐必须留痕。
+fn pending_thinking_store(
+) -> &'static std::sync::Mutex<std::collections::HashMap<String, PendingThinkingEntry>> {
     static BUF: std::sync::OnceLock<
-        std::sync::Mutex<std::collections::HashMap<String, String>>,
+        std::sync::Mutex<std::collections::HashMap<String, PendingThinkingEntry>>,
     > = std::sync::OnceLock::new();
     BUF.get_or_init(|| std::sync::Mutex::new(std::collections::HashMap::new()))
+}
+
+/// 按最旧写入时刻驱逐，直到条目数不超过 `target`。驱逐一律 `warn` 留痕，不静默。
+fn evict_pending_thinking_to(
+    buf: &mut std::collections::HashMap<String, PendingThinkingEntry>,
+    target: usize,
+) {
+    while buf.len() > target {
+        let oldest = buf
+            .iter()
+            .min_by_key(|(_, entry)| entry.touched_at)
+            .map(|(key, _)| key.clone());
+        match oldest {
+            Some(key) => {
+                buf.remove(&key);
+                tracing::warn!(
+                    session = %key,
+                    reason = "capacity",
+                    "pending thinking 条目超出上限被驱逐（该会话本轮思考将丢失）"
+                );
+            }
+            None => break,
+        }
+    }
+}
+
+/// 清掉超期条目，并把总数压回上限内。
+fn prune_pending_thinking(buf: &mut std::collections::HashMap<String, PendingThinkingEntry>) {
+    prune_pending_thinking_at(buf, std::time::Instant::now(), pending_thinking_ttl());
+}
+
+/// 时钟可注入版：`now` / `ttl` 显式传入，单测无需墙钟等待即可驱动 TTL 判定。
+fn prune_pending_thinking_at(
+    buf: &mut std::collections::HashMap<String, PendingThinkingEntry>,
+    now: std::time::Instant,
+    ttl: std::time::Duration,
+) {
+    let expired: Vec<String> = buf
+        .iter()
+        .filter(|(_, entry)| now.saturating_duration_since(entry.touched_at) > ttl)
+        .map(|(key, _)| key.clone())
+        .collect();
+    for key in expired {
+        buf.remove(&key);
+        tracing::warn!(
+            session = %key,
+            reason = "expired",
+            "pending thinking 条目超过 TTL 被驱逐（该会话本轮思考将丢失）"
+        );
+    }
+    evict_pending_thinking_to(buf, pending_thinking_max());
 }
 
 /// 记一段思考（增量或整段；按字符上限截断）。
@@ -1868,12 +2015,25 @@ pub fn note_pending_thinking(session: &str, text: &str) {
     let mut guard = pending_thinking_store()
         .lock()
         .unwrap_or_else(|e| e.into_inner());
-    let buf = guard.entry(session.to_string()).or_default();
-    if buf.chars().count() >= MAX_PENDING_THINKING_CHARS {
+    prune_pending_thinking(&mut guard);
+    let now = std::time::Instant::now();
+    let is_new = !guard.contains_key(session);
+    if is_new {
+        // 新条目要占位：先腾出一格，避免先插入再超限。
+        evict_pending_thinking_to(&mut guard, pending_thinking_max().saturating_sub(1));
+    }
+    let entry = guard
+        .entry(session.to_string())
+        .or_insert_with(|| PendingThinkingEntry {
+            text: String::new(),
+            touched_at: now,
+        });
+    entry.touched_at = now;
+    if entry.text.chars().count() >= MAX_PENDING_THINKING_CHARS {
         return;
     }
-    let room = MAX_PENDING_THINKING_CHARS.saturating_sub(buf.chars().count());
-    buf.extend(text.chars().take(room));
+    let room = MAX_PENDING_THINKING_CHARS.saturating_sub(entry.text.chars().count());
+    entry.text.extend(text.chars().take(room));
 }
 
 /// 取走本轮的思考缓冲（assistant 落盘时调用）。
@@ -1882,7 +2042,7 @@ pub fn take_pending_thinking(session: &str) -> Option<String> {
         .lock()
         .unwrap_or_else(|e| e.into_inner())
         .remove(session)
-        .map(|s| s.trim().to_string())
+        .map(|entry| entry.text.trim().to_string())
         .filter(|s| !s.is_empty())
 }
 
@@ -1892,7 +2052,7 @@ pub fn peek_pending_thinking(session: &str) -> Option<String> {
         .lock()
         .unwrap_or_else(|e| e.into_inner())
         .get(session)
-        .map(|s| s.trim().to_string())
+        .map(|entry| entry.text.trim().to_string())
         .filter(|s| !s.is_empty())
 }
 
@@ -1906,8 +2066,7 @@ pub fn clear_pending_thinking(session: &str) {
 
 /// 进程级 `sessions.db` 句柄（工具活动落盘共用一条连接，避免每条工具行都重新打开库）。
 fn tool_activity_db() -> &'static std::sync::Mutex<SessionManager> {
-    static MGR: std::sync::OnceLock<std::sync::Mutex<SessionManager>> =
-        std::sync::OnceLock::new();
+    static MGR: std::sync::OnceLock<std::sync::Mutex<SessionManager>> = std::sync::OnceLock::new();
     MGR.get_or_init(|| {
         let path = crate::persistence::config::Config::config_dir().join("sessions.db");
         let mut manager = SessionManager::new(&path);
@@ -2029,15 +2188,7 @@ fn append_tool_activity_impl(
     }
     let timestamp = Utc::now().to_rfc3339();
     match manager.append_tool_message_audited(
-        session,
-        tool,
-        input,
-        output,
-        elapsed_ms,
-        ok,
-        &timestamp,
-        turn_id,
-        started_at,
+        session, tool, input, output, elapsed_ms, ok, &timestamp, turn_id, started_at,
     ) {
         Ok(row_id) => {
             tool_activity_seen()
@@ -2084,11 +2235,9 @@ fn backfill_placeholder_summary(
     let seed = summary_seed.map(str::trim).filter(|s| !s.is_empty());
     let title = match seed {
         Some(s) => s.chars().take(100).collect::<String>(),
-        None if role == "assistant" && !content.trim().is_empty() => content
-            .trim()
-            .chars()
-            .take(100)
-            .collect::<String>(),
+        None if role == "assistant" && !content.trim().is_empty() => {
+            content.trim().chars().take(100).collect::<String>()
+        }
         None => return Ok(()),
     };
     tx.execute(
@@ -2118,7 +2267,8 @@ fn tool_row_content(tool_name: &str, tool_output: &str, ok: Option<bool>) -> Str
 }
 
 /// 按字符（不是字节）截断，避免切断多字节字符导致乱码。
-fn truncate_chars(text: &str, max_chars: usize) -> String {    if text.chars().count() <= max_chars {
+fn truncate_chars(text: &str, max_chars: usize) -> String {
+    if text.chars().count() <= max_chars {
         return text.to_string();
     }
     let mut out: String = text.chars().take(max_chars).collect();
@@ -2157,7 +2307,9 @@ fn extract_message_fields(
     Option<i64>,
 ) {
     match msg {
-        Message::User { content, .. } => (msg.role(), content.as_str(), None, None, None, None, None),
+        Message::User { content, .. } => {
+            (msg.role(), content.as_str(), None, None, None, None, None)
+        }
         Message::Assistant {
             content, thinking, ..
         } => (
@@ -2169,7 +2321,9 @@ fn extract_message_fields(
             None,
             None,
         ),
-        Message::System { content, .. } => (msg.role(), content.as_str(), None, None, None, None, None),
+        Message::System { content, .. } => {
+            (msg.role(), content.as_str(), None, None, None, None, None)
+        }
         Message::Tool {
             name,
             input,
@@ -2199,16 +2353,199 @@ mod tests {
     /// 上一轮的数据当成自己的初始状态（实测 `touch_session` 之后读到旧标题）。
     fn setup_manager(name: &str) -> (SessionManager, PathBuf) {
         // 独立 UUID 目录：PID 可能被复用，而失败展开时旧连接会让目录清理失败。
-        let tmp_dir = std::env::temp_dir().join(format!(
-            "marguerite_test_{}_{}",
-            name,
-            uuid::Uuid::new_v4()
-        ));
+        let tmp_dir =
+            std::env::temp_dir().join(format!("marguerite_test_{}_{}", name, uuid::Uuid::new_v4()));
         std::fs::create_dir_all(&tmp_dir).unwrap();
         let db_path = tmp_dir.join("sessions.db");
         let mut manager = SessionManager::new(&db_path);
         manager.init().unwrap();
         (manager, tmp_dir)
+    }
+
+    #[test]
+    fn newer_schema_version_is_rejected_before_any_migration() {
+        let tmp_dir = std::env::temp_dir().join(format!(
+            "marguerite_test_session_high_version_{}",
+            uuid::Uuid::new_v4()
+        ));
+        std::fs::create_dir_all(&tmp_dir).unwrap();
+        let db_path = tmp_dir.join("sessions.db");
+        {
+            let conn = Connection::open(&db_path).unwrap();
+            conn.execute_batch(&format!(
+                "PRAGMA user_version = {};",
+                SESSION_SCHEMA_VERSION + 1
+            ))
+            .unwrap();
+        }
+
+        let mut manager = SessionManager::new(&db_path);
+        let error = manager
+            .init()
+            .expect_err("高版本会话库必须 fail-closed，不能继续执行幂等 ALTER/DDL");
+        assert!(
+            error.to_string().contains("unsupported schema version"),
+            "错误必须明确指出来自更高版本：{error:#}"
+        );
+
+        let conn = Connection::open(&db_path).unwrap();
+        let version: i64 = conn
+            .query_row("PRAGMA user_version", [], |row| row.get(0))
+            .unwrap();
+        assert_eq!(version, SESSION_SCHEMA_VERSION + 1);
+        let tables: i64 = conn
+            .query_row(
+                "SELECT count(*) FROM sqlite_master WHERE type='table' AND name='sessions'",
+                [],
+                |row| row.get(0),
+            )
+            .unwrap();
+        assert_eq!(tables, 0, "拒绝前不得创建或迁移 sessions 表");
+        drop(conn);
+        std::fs::remove_dir_all(&tmp_dir).unwrap_or(());
+    }
+
+    fn session_db_file_states(db_path: &Path) -> Vec<(String, Option<(u64, String)>)> {
+        ["", "-wal", "-shm"]
+            .iter()
+            .map(|suffix| {
+                let mut os = db_path.as_os_str().to_os_string();
+                os.push(suffix);
+                let path = PathBuf::from(os);
+                let bytes = match std::fs::read(&path) {
+                    Ok(bytes) => bytes,
+                    Err(error) if error.kind() == std::io::ErrorKind::NotFound => {
+                        return ((*suffix).to_string(), None)
+                    }
+                    Err(error) => panic!("读取 {} 失败: {error}", path.display()),
+                };
+                let digest = <sha2::Sha256 as sha2::Digest>::digest(&bytes);
+                let hex = digest
+                    .iter()
+                    .map(|b| format!("{b:02x}"))
+                    .collect::<String>();
+                ((*suffix).to_string(), Some((bytes.len() as u64, hex)))
+            })
+            .collect()
+    }
+
+    /// 高版本哨兵库的结构快照：五个字段收进一个结构体，
+    /// 避免 `-D warnings` 下 clippy::type_complexity 判红（不靠 `#[allow]` 压警告）。
+    #[derive(Debug, PartialEq)]
+    struct HighVersionSentinelState {
+        user_version: i64,
+        journal_mode: String,
+        tables: Vec<String>,
+        columns: Vec<String>,
+        sentinel: (String, String, i64, i64),
+    }
+
+    fn high_version_sentinel_state(db_path: &Path) -> HighVersionSentinelState {
+        let conn = Connection::open_with_flags(db_path, rusqlite::OpenFlags::SQLITE_OPEN_READ_ONLY)
+            .unwrap();
+        let version = conn
+            .query_row("PRAGMA user_version", [], |row| row.get(0))
+            .unwrap();
+        let journal_mode = conn
+            .query_row("PRAGMA journal_mode", [], |row| row.get::<_, String>(0))
+            .unwrap();
+        let tables = conn
+            .prepare("SELECT name FROM sqlite_master WHERE type='table' ORDER BY name")
+            .unwrap()
+            .query_map([], |row| row.get::<_, String>(0))
+            .unwrap()
+            .collect::<rusqlite::Result<Vec<_>>>()
+            .unwrap();
+        let columns = conn
+            .prepare("PRAGMA table_info(sessions)")
+            .unwrap()
+            .query_map([], |row| row.get::<_, String>(1))
+            .unwrap()
+            .collect::<rusqlite::Result<Vec<_>>>()
+            .unwrap();
+        let sentinel = conn
+            .query_row(
+                "SELECT session_id, summary, message_count, tokens_used FROM sessions",
+                [],
+                |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?, row.get(3)?)),
+            )
+            .unwrap();
+        HighVersionSentinelState {
+            user_version: version,
+            journal_mode,
+            tables,
+            columns,
+            sentinel,
+        }
+    }
+
+    #[test]
+    fn newer_schema_version_leaves_delete_mode_db_bytes_and_sentinel_untouched() {
+        let tmp_dir = std::env::temp_dir().join(format!(
+            "marguerite_test_session_high_version_bytes_{}",
+            uuid::Uuid::new_v4()
+        ));
+        std::fs::create_dir_all(&tmp_dir).unwrap();
+        let db_path = tmp_dir.join("sessions.db");
+        {
+            let conn = Connection::open(&db_path).unwrap();
+            conn.execute_batch(&format!(
+                "PRAGMA journal_mode = DELETE;
+                 PRAGMA user_version = {};
+                 CREATE TABLE sessions (
+                     session_id TEXT PRIMARY KEY,
+                     summary TEXT NOT NULL,
+                     state TEXT NOT NULL DEFAULT 'Ready',
+                     message_count INTEGER DEFAULT 0,
+                     tokens_used INTEGER DEFAULT 0,
+                     created_at TEXT NOT NULL,
+                     updated_at TEXT NOT NULL
+                 );
+                 INSERT INTO sessions VALUES (
+                     'high-sentinel', 'Empty session', 'Ready', 1, 7,
+                     '2026-01-01T00:00:00Z', '2026-01-01T00:00:00Z'
+                 );",
+                SESSION_SCHEMA_VERSION + 1
+            ))
+            .unwrap();
+            let mode: String = conn
+                .query_row("PRAGMA journal_mode", [], |row| row.get(0))
+                .unwrap();
+            assert_eq!(mode, "delete", "夹具必须从 DELETE 模式开始");
+        }
+
+        let before_files = session_db_file_states(&db_path);
+        let before_schema = high_version_sentinel_state(&db_path);
+        assert!(
+            before_files
+                .iter()
+                .any(|(suffix, state)| suffix.is_empty() && state.is_some()),
+            "主数据库必须存在"
+        );
+        assert!(
+            before_files
+                .iter()
+                .all(|(suffix, state)| suffix.is_empty() || state.is_none()),
+            "DELETE 模式夹具不得预置 wal/shm: {before_files:?}"
+        );
+
+        let mut manager = SessionManager::new(&db_path);
+        let error = manager
+            .init()
+            .expect_err("高版本库必须拒绝初始化，且不得执行任何迁移");
+        assert!(error.to_string().contains("unsupported schema version"));
+
+        let after_files = session_db_file_states(&db_path);
+        assert_eq!(
+            after_files, before_files,
+            "拒绝高版本前后 db/wal/shm 的存在性、长度和 SHA-256 必须一致"
+        );
+        let after_schema = high_version_sentinel_state(&db_path);
+        assert_eq!(
+            after_schema, before_schema,
+            "user_version、journal_mode、表/列和哨兵行不得变化"
+        );
+        std::fs::remove_dir_all(&tmp_dir).unwrap_or(());
     }
 
     #[test]
@@ -2497,7 +2834,13 @@ mod tests {
         let now = Utc::now().to_rfc3339();
 
         manager
-            .append_message("session-1", "user", "帮我看看部署日志", &now, Some("帮我看看部署日志"))
+            .append_message(
+                "session-1",
+                "user",
+                "帮我看看部署日志",
+                &now,
+                Some("帮我看看部署日志"),
+            )
             .unwrap();
         manager
             .append_message("session-2", "assistant", "已检查完成", &now, None)
@@ -2809,12 +3152,30 @@ mod append_only_tests {
     fn append_never_deletes_and_preserves_order() {
         let (mut mgr, dir) = temp_db();
         mgr.init().unwrap();
-        mgr.append_message("s1", "user", "第一条用户消息", "2026-10-19T10:00:00Z", Some("第一条用户消息"))
-            .unwrap();
-        mgr.append_message("s1", "assistant", "第一条回复", "2026-10-19T10:00:05Z", None)
-            .unwrap();
-        mgr.append_message("s1", "user", "第二条用户消息", "2026-10-19T10:01:00Z", Some("第二条用户消息"))
-            .unwrap();
+        mgr.append_message(
+            "s1",
+            "user",
+            "第一条用户消息",
+            "2026-10-19T10:00:00Z",
+            Some("第一条用户消息"),
+        )
+        .unwrap();
+        mgr.append_message(
+            "s1",
+            "assistant",
+            "第一条回复",
+            "2026-10-19T10:00:05Z",
+            None,
+        )
+        .unwrap();
+        mgr.append_message(
+            "s1",
+            "user",
+            "第二条用户消息",
+            "2026-10-19T10:01:00Z",
+            Some("第二条用户消息"),
+        )
+        .unwrap();
 
         let snap = mgr.load_snapshot("s1").unwrap();
         assert_eq!(snap.messages.len(), 3, "三次追加必须都在，一条不能少");
@@ -2844,13 +3205,25 @@ mod append_only_tests {
     fn summary_seed_applies_only_on_first_creation() {
         let (mut mgr, dir) = temp_db();
         mgr.init().unwrap();
-        mgr.append_message("s2", "user", "开场的用户消息", "2026-10-19T10:00:00Z", Some("开场的用户消息"))
-            .unwrap();
+        mgr.append_message(
+            "s2",
+            "user",
+            "开场的用户消息",
+            "2026-10-19T10:00:00Z",
+            Some("开场的用户消息"),
+        )
+        .unwrap();
         let t1 = mgr.get_session("s2").unwrap().unwrap().summary;
         assert_eq!(t1, "开场的用户消息");
         // 后续追加即使带不同的种子，也不得改标题（用户可能已重命名）
-        mgr.append_message("s2", "assistant", "回复内容", "2026-10-19T10:00:05Z", Some("回复内容"))
-            .unwrap();
+        mgr.append_message(
+            "s2",
+            "assistant",
+            "回复内容",
+            "2026-10-19T10:00:05Z",
+            Some("回复内容"),
+        )
+        .unwrap();
         let t2 = mgr.get_session("s2").unwrap().unwrap().summary;
         assert_eq!(t2, "开场的用户消息", "追加不得覆盖既有标题");
         let _ = std::fs::remove_dir_all(dir);
@@ -2879,8 +3252,14 @@ mod append_only_tests {
     fn thinking_and_tool_rows_are_persisted() {
         let (mut mgr, dir) = temp_db();
         mgr.init().unwrap();
-        mgr.append_message("s4", "user", "排查一下项目", "2026-10-24T10:00:00Z", Some("排查一下项目"))
-            .unwrap();
+        mgr.append_message(
+            "s4",
+            "user",
+            "排查一下项目",
+            "2026-10-24T10:00:00Z",
+            Some("排查一下项目"),
+        )
+        .unwrap();
         mgr.append_tool_message(
             "s4",
             "read_file",
@@ -2935,13 +3314,19 @@ mod append_only_tests {
         let (mut mgr, dir) = temp_db();
         mgr.init().unwrap();
         let huge = "玛".repeat(MAX_STORED_TOOL_FIELD_CHARS + 500);
-        mgr.append_tool_message("s5", "shell_exec", &huge, &huge, None, None, "2026-10-24T10:00:01Z")
-            .unwrap();
+        mgr.append_tool_message(
+            "s5",
+            "shell_exec",
+            &huge,
+            &huge,
+            None,
+            None,
+            "2026-10-24T10:00:01Z",
+        )
+        .unwrap();
         let snap = mgr.load_snapshot("s5").unwrap();
         match &snap.messages[0] {
-            Message::Tool {
-                input, output, ..
-            } => {
+            Message::Tool { input, output, .. } => {
                 assert_eq!(input.chars().count(), MAX_STORED_TOOL_FIELD_CHARS + 1);
                 assert!(input.ends_with('…'));
                 assert_eq!(output.chars().count(), MAX_STORED_TOOL_FIELD_CHARS + 1);
@@ -2979,7 +3364,11 @@ mod append_only_tests {
         assert_eq!(hits.len(), 1, "应命中助手消息：{hits:?}");
         assert_eq!(hits[0].session_id, "s-search");
         assert_eq!(hits[0].role, "assistant");
-        assert!(hits[0].snippet.contains(">>>端口<<<"), "命中处必须可高亮：{}", hits[0].snippet);
+        assert!(
+            hits[0].snippet.contains(">>>端口<<<"),
+            "命中处必须可高亮：{}",
+            hits[0].snippet
+        );
         assert!(hits[0].created_at_ms > 0);
 
         // LIKE 元字符按字面匹配：`%` 不能变成通配符扫出全部消息
@@ -3018,7 +3407,10 @@ mod append_only_tests {
         assert!(snippet.starts_with('…'), "左侧被截断应有省略号：{snippet}");
         assert!(snippet.ends_with('…'), "右侧被截断应有省略号：{snippet}");
         // 大小写不敏感，但标记区间必须来自原文
-        assert_eq!(search_snippet("The Deployment Failed", "deployment"), "The >>>Deployment<<< Failed");
+        assert_eq!(
+            search_snippet("The Deployment Failed", "deployment"),
+            "The >>>Deployment<<< Failed"
+        );
         // 未命中时退化为纯前缀，绝不 panic
         assert_eq!(search_snippet("短文本", "缺"), "短文本");
     }
@@ -3061,8 +3453,8 @@ mod append_only_tests {
             "同一请求重放不得产生第二条用户消息"
         );
         // 不同 id 的同一句话仍然允许（用户真的又发了一次）。
-        assert!(
-            mgr.append_message_with_client_id(
+        assert!(mgr
+            .append_message_with_client_id(
                 "s-idem",
                 "user",
                 "你好",
@@ -3071,14 +3463,12 @@ mod append_only_tests {
                 None,
                 Some("cmid-2")
             )
-            .unwrap()
-        );
+            .unwrap());
         assert_eq!(mgr.user_message_count("s-idem").unwrap(), 2);
         // 无 client id 的旧调用方保持旧行为（不做跨行去重）。
-        assert!(
-            mgr.append_message_with_client_id("s-idem", "user", "你好", ts, None, None, None)
-                .unwrap()
-        );
+        assert!(mgr
+            .append_message_with_client_id("s-idem", "user", "你好", ts, None, None, None)
+            .unwrap());
         assert_eq!(mgr.user_message_count("s-idem").unwrap(), 3);
         let _ = std::fs::remove_dir_all(dir);
     }
@@ -3092,12 +3482,17 @@ mod append_only_tests {
         let ts = "2026-11-02T10:00:00Z";
         mgr.append_message("s-retry", "user", "你好", ts, Some("你好"))
             .unwrap();
-        assert!(mgr.last_message_is_unanswered_user("s-retry", "你好").unwrap());
-        assert!(!mgr.last_message_is_unanswered_user("s-retry", "再见").unwrap());
+        assert!(mgr
+            .last_message_is_unanswered_user("s-retry", "你好")
+            .unwrap());
+        assert!(!mgr
+            .last_message_is_unanswered_user("s-retry", "再见")
+            .unwrap());
         mgr.append_message_with("s-retry", "assistant", "收到", ts, None, None)
             .unwrap();
         assert!(
-            !mgr.last_message_is_unanswered_user("s-retry", "你好").unwrap(),
+            !mgr.last_message_is_unanswered_user("s-retry", "你好")
+                .unwrap(),
             "已有回复后，同文案再次出现不得被判为重试"
         );
         let _ = std::fs::remove_dir_all(dir);
@@ -3161,16 +3556,33 @@ mod bot_ownership_tests {
     #[test]
     fn bind_agent_conflict_and_reopen_counts() {
         let (mgr, dir) = temp_db();
-        mgr.append_message("agent:a:webchat:1", "user", "A 的消息", "2026-01-01T00:00:00Z", Some("A 的消息"))
-            .unwrap();
-        mgr.append_message("agent:b:webchat:1", "user", "B 的消息", "2026-01-01T00:00:00Z", Some("B 的消息"))
-            .unwrap();
+        mgr.append_message(
+            "agent:a:webchat:1",
+            "user",
+            "A 的消息",
+            "2026-01-01T00:00:00Z",
+            Some("A 的消息"),
+        )
+        .unwrap();
+        mgr.append_message(
+            "agent:b:webchat:1",
+            "user",
+            "B 的消息",
+            "2026-01-01T00:00:00Z",
+            Some("B 的消息"),
+        )
+        .unwrap();
 
         mgr.bind_agent("agent:a:webchat:1", "a").unwrap();
         mgr.bind_agent("agent:a:webchat:1", "a").unwrap(); // 幂等
-        assert_eq!(mgr.agent_id_of("agent:a:webchat:1").unwrap().as_deref(), Some("a"));
         assert_eq!(
-            mgr.bind_agent("agent:a:webchat:1", "b").unwrap_err().to_string(),
+            mgr.agent_id_of("agent:a:webchat:1").unwrap().as_deref(),
+            Some("a")
+        );
+        assert_eq!(
+            mgr.bind_agent("agent:a:webchat:1", "b")
+                .unwrap_err()
+                .to_string(),
             "session.agent_conflict: 会话 agent:a:webchat:1 已属于 bot a"
         );
         mgr.bind_agent("agent:b:webchat:1", "b").unwrap();
@@ -3196,10 +3608,20 @@ mod bot_ownership_tests {
             reopened.count_sessions_by_agent("b").unwrap()
         );
         assert_eq!(
-            reopened.agent_id_of("agent:a:webchat:1").unwrap().as_deref(),
+            reopened
+                .agent_id_of("agent:a:webchat:1")
+                .unwrap()
+                .as_deref(),
             Some("a")
         );
-        assert_eq!(reopened.load_snapshot("agent:b:webchat:1").unwrap().messages.len(), 1);
+        assert_eq!(
+            reopened
+                .load_snapshot("agent:b:webchat:1")
+                .unwrap()
+                .messages
+                .len(),
+            1
+        );
 
         let _ = std::fs::remove_dir_all(dir);
     }
@@ -3271,15 +3693,14 @@ mod annotate_running_tests {
         mgr.init().unwrap();
         mgr.begin_turn_attempt("s-ann", None, 1, "task-ann", "2026-11-17T00:00:00Z")
             .unwrap();
-        assert!(
-            mgr.annotate_running_turn_attempt(
+        assert!(mgr
+            .annotate_running_turn_attempt(
                 "s-ann",
                 "BUDGET_EXHAUSTED",
                 "plan_step",
                 "hard_cap: tokens 180767/157284"
             )
-            .unwrap()
-        );
+            .unwrap());
         let row = mgr.latest_turn_attempt("s-ann").unwrap().unwrap();
         assert_eq!(row.status, "running", "标注不得改变运行态");
         assert_eq!(row.error_code.as_deref(), Some("BUDGET_EXHAUSTED"));
@@ -3295,11 +3716,89 @@ mod annotate_running_tests {
         )
         .unwrap();
         assert_eq!(
-            mgr.turn_attempt_error_message("task-ann").unwrap().as_deref(),
+            mgr.turn_attempt_error_message("task-ann")
+                .unwrap()
+                .as_deref(),
             Some("hard_cap: tokens 180767/157284")
         );
         // 已收口后再标注不得命中任何行（没有 running 行）。
-        assert!(!mgr.annotate_running_turn_attempt("s-ann", "X", "y", "z").unwrap());
+        assert!(!mgr
+            .annotate_running_turn_attempt("s-ann", "X", "y", "z")
+            .unwrap());
         let _ = std::fs::remove_dir_all(dir);
+    }
+
+    // ---- LS-03（R4）：pending_thinking 缓冲的 LRU + TTL 有界性 ----
+
+    /// 写 200 个会话后，进程级缓冲条目数必须收敛到上限（默认 128）以内。
+    /// 用例操作全局静态表：结束后逐一清理自己的 key，不给同进程其它用例留残留。
+    #[test]
+    fn test_pending_thinking_store_bounded_after_200_sessions() {
+        let sessions: Vec<String> = (0..200).map(|i| format!("ls03-cap-{i}")).collect();
+        for sid in &sessions {
+            note_pending_thinking(sid, "一段思考");
+        }
+        let len = pending_thinking_store()
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .len();
+        let max = pending_thinking_max();
+        assert!(
+            len <= max,
+            "写 200 个会话后条目数必须 ≤ 上限: {len} > {max}"
+        );
+        assert!(len <= 128, "LS-03 验收口径：map ≤ 128，实际 {len}");
+        for sid in &sessions {
+            clear_pending_thinking(sid);
+        }
+    }
+
+    /// TTL 驱逐只删超期条目，新鲜条目保留（时钟注入，无墙钟等待）。
+    #[test]
+    fn test_pending_thinking_ttl_prunes_expired_only() {
+        let base = std::time::Instant::now();
+        let ttl = std::time::Duration::from_secs(30 * 60);
+        let mut buf = std::collections::HashMap::new();
+        buf.insert(
+            "expired".to_string(),
+            PendingThinkingEntry {
+                text: "旧".into(),
+                touched_at: base,
+            },
+        );
+        buf.insert(
+            "fresh".to_string(),
+            PendingThinkingEntry {
+                text: "新".into(),
+                touched_at: base + ttl / 2,
+            },
+        );
+        // now 比 base 晚 31 分钟：expired 超 TTL，fresh（晚写 15 分钟）仍在窗口内。
+        prune_pending_thinking_at(
+            &mut buf,
+            base + ttl + std::time::Duration::from_secs(60),
+            ttl,
+        );
+        assert!(!buf.contains_key("expired"), "超 TTL 条目必须被清掉");
+        assert!(buf.contains_key("fresh"), "TTL 窗口内条目不得误删");
+    }
+
+    /// 容量驱逐按「最近写入时刻」做 LRU：最旧的先走，最新的留下。
+    #[test]
+    fn test_pending_thinking_evicts_oldest_touched_first() {
+        let base = std::time::Instant::now();
+        let mut buf = std::collections::HashMap::new();
+        for (i, key) in ["oldest", "middle", "newest"].iter().enumerate() {
+            buf.insert(
+                key.to_string(),
+                PendingThinkingEntry {
+                    text: "x".into(),
+                    touched_at: base + std::time::Duration::from_secs(i as u64 * 10),
+                },
+            );
+        }
+        evict_pending_thinking_to(&mut buf, 1);
+        assert_eq!(buf.len(), 1);
+        assert!(buf.contains_key("newest"), "LRU 必须保留最近写入的条目");
     }
 }

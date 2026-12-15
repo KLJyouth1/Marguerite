@@ -726,7 +726,9 @@ pub fn store(pack: &HandoffPack) -> Result<PathBuf, HandoffError> {
         let rollback = match previous {
             Some(previous) => crate::persistence::write_json_atomic(&path, &previous)
                 .map_err(|rollback_error| rollback_error.to_string()),
-            None => std::fs::remove_file(&path).map_err(|rollback_error| rollback_error.to_string()),
+            None => {
+                std::fs::remove_file(&path).map_err(|rollback_error| rollback_error.to_string())
+            }
         };
         if let Err(rollback_error) = rollback {
             return Err(HandoffError::Io(format!(

@@ -85,7 +85,7 @@ const VERDICT_ICON: Record<TaskGate['verdict'], IconName> = {
 .gate-card__verdict {
   display: inline-flex;
   align-items: center;
-  gap: 4px;
+  gap: var(--sp-1);
   padding: 1px 8px;
   border: 1px solid var(--border);
   border-radius: var(--radius-sm);
@@ -100,5 +100,5 @@ const VERDICT_ICON: Record<TaskGate['verdict'], IconName> = {
 .gate-card__check--ok { color: var(--ok); }
 .gate-card__check--bad { color: var(--danger); }
 .gate-card__missing { margin: 0; color: var(--text-muted); font-size: var(--fs-xs); word-break: break-word; }
-@media (prefers-reduced-motion: reduce) { .gate-card * { transition: none !important; animation: none !important; } }
+@media (prefers-reduced-motion: reduce) { .gate-card.gate-card * { transition: none; animation: none; } }
 </style>

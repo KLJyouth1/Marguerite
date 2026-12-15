@@ -147,7 +147,7 @@
 | 终端 | `components/workbench/TerminalPanel.vue`、`terminalWorkbenchProvider.ts` | dev server 输出/诊断 |
 | 任务面板 | `components/workbench/TaskPanel.vue`、`taskWorkbenchProvider.ts` | 任务层侧栏 |
 | 任务步骤 / 交付门 | [StepList.vue](../../webui/src/components/task/StepList.vue)、`TaskHeader.vue`、`DeliverableGateCard.vue` | 阶段树的数据源与"交付门"裁决 |
-| 产物 chip | [ArtifactChip.vue](../../webui/src/components/chat/ArtifactChip.vue) | L1 唯一引用原子 |
+| 产物 chip | [ArtifactChip.vue](../../webui/src/components/chat/turn/tray/ArtifactChip.vue) | L1 唯一引用原子 |
 | 视频剪辑面板 | [MediaEditPanel.vue](../../webui/src/features/media-edit/MediaEditPanel.vue) | 视频画布主体（版本/段/计划/渲染证据/回滚） |
 | 资产列表 | [ArtifactsView.vue](../../webui/src/views/ArtifactsView.vue) | L3 扩展为网格 + 血缘 |
 | 本轮小结（耗时/成本/回滚） | `features/turn-summary/TurnSummaryCard.vue` | 五条共性里的"成本与耗时/可回滚" |

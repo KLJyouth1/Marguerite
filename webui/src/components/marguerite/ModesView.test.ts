@@ -46,11 +46,13 @@
  */
 import { describe, expect, it, vi, beforeEach, afterEach } from 'vitest'
 import { mount, flushPromises } from '@vue/test-utils'
-import { ref } from 'vue'
+import { nextTick, ref } from 'vue'
+import { createPinia, type Pinia } from 'pinia'
 import i18n from '@/i18n'
 import zhHans from '@/locales/zh-Hans.json'
 import ModesView from './ModesView.vue'
 import DollCompanion from './DollCompanion.vue'
+import { useWorkspaceModeStore } from '../../stores/workspaceMode'
 import type { PackRunResult } from '../../capabilities/packs/store'
 
 /* ── 可控的假 packs store（video-gen 测试原样） ─────────────────── */
@@ -178,11 +180,11 @@ const stubs = {
   },
 }
 
-function mountModes(props: Record<string, unknown> = {}, realDoll = false) {
+function mountModes(props: Record<string, unknown> = {}, realDoll = false, pinia: Pinia = createPinia()) {
   return mount(ModesView, {
     props,
     global: {
-      plugins: [i18n],
+      plugins: [i18n, pinia],
       stubs: { ...stubs, DollCompanion: realDoll ? DollCompanion : stubs.DollCompanion },
     },
   })
@@ -726,5 +728,53 @@ describe('ModesView — skill garden section (P2 stage 1)', () => {
     expect(wrapper.find('[data-testid="modes-garden"]').attributes('data-mode')).toBe('video')
     await wrapper.find('[data-testid="mode-switch-coding"]').trigger('click')
     expect(wrapper.find('[data-testid="modes-garden"]').attributes('data-mode')).toBe('coding')
+  })
+})
+
+/* ═══════════ §H — M-1：模式切换后内容跟随（无需重载） ═══════════ */
+
+describe('ModesView — follows the workspace mode store (M-1)', () => {
+  beforeEach(() => {
+    window.localStorage.clear()
+  })
+
+  it('an external store switch (shell switcher) swaps the content without a reload', async () => {
+    const pinia = createPinia()
+    const wrapper = mountModes({ initialMode: 'coding' }, false, pinia)
+    expect(wrapper.attributes('data-mode')).toBe('coding')
+    const store = useWorkspaceModeStore(pinia)
+    store.setMode('home')
+    await nextTick()
+    expect(wrapper.attributes('data-mode')).toBe('home')
+    expect(wrapper.find('[data-testid="coding-workspace"]').exists()).toBe(false)
+    expect(wrapper.text()).toContain('选一个模式开始吧')
+  })
+
+  it('a keepAlive deep-link prop change (/modes/coding → /modes/home) is followed', async () => {
+    const wrapper = mountModes({ initialMode: 'coding' })
+    await wrapper.setProps({ initialMode: 'home' })
+    expect(wrapper.attributes('data-mode')).toBe('home')
+    await wrapper.setProps({ initialMode: 'office' })
+    expect(wrapper.attributes('data-mode')).toBe('office')
+    expect(wrapper.find('[data-testid="office-studio"]').exists()).toBe(true)
+    // prop 变回 undefined（/modes 无参数）不是显式请求：保持当前模式。
+    await wrapper.setProps({ initialMode: undefined })
+    expect(wrapper.attributes('data-mode')).toBe('office')
+  })
+
+  it('the in-page switcher writes the shared store + persistence key (single writer)', async () => {
+    const pinia = createPinia()
+    const wrapper = mountModes({}, false, pinia)
+    await wrapper.find('[data-testid="mode-switch-office"]').trigger('click')
+    const store = useWorkspaceModeStore(pinia)
+    expect(store.mode).toBe('office')
+    expect(window.localStorage.getItem('marguerite.modes.mode.v1')).toBe('office')
+  })
+
+  it('restores the stored mode through the store when no deep-link is given', () => {
+    window.localStorage.setItem('marguerite.modes.mode.v1', 'office')
+    const wrapper = mountModes()
+    expect(wrapper.attributes('data-mode')).toBe('office')
+    expect(wrapper.find('[data-testid="office-studio"]').exists()).toBe(true)
   })
 })

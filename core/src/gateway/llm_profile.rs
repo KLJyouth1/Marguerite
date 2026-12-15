@@ -149,7 +149,10 @@ pub(crate) fn llm_profile_upsert(params: &Value) -> Result<Value, RpcError> {
             .unwrap_or_default()
     } else if !explicit_key.is_empty() {
         Config::write_env_key_slot(&profile_id, &explicit_key).ok_or_else(|| {
-            RpcError::new("PROFILE_KEY_WRITE_FAILED", "API Key 写入 .env 失败，档案未保存")
+            RpcError::new(
+                "PROFILE_KEY_WRITE_FAILED",
+                "API Key 写入 .env 失败，档案未保存",
+            )
         })?;
         (explicit_key.clone(), String::new())
     } else if !api_key_env_param.is_empty() {
@@ -190,7 +193,10 @@ pub(crate) fn llm_profile_upsert(params: &Value) -> Result<Value, RpcError> {
         },
         capability: match params.get("capability") {
             Some(value) => serde_json::from_value(value.clone()).map_err(|error| {
-                RpcError::new("INVALID_CAPABILITY", format!("capability 声明非法: {error}"))
+                RpcError::new(
+                    "INVALID_CAPABILITY",
+                    format!("capability 声明非法: {error}"),
+                )
             })?,
             None => existing_contract.unwrap_or_default(),
         },
@@ -285,7 +291,9 @@ pub(crate) fn llm_profile_activate(
         resolve_activation_profile(selector.registry(), &provider_id, &model_override)
             .or_else(|| {
                 (canonical != provider_id)
-                    .then(|| resolve_activation_profile(selector.registry(), &canonical, &model_override))
+                    .then(|| {
+                        resolve_activation_profile(selector.registry(), &canonical, &model_override)
+                    })
                     .flatten()
             })
             .ok_or_else(|| {
@@ -538,12 +546,13 @@ pub(crate) fn reconcile_routing_candidates(ctx: &GatewayContext) -> Result<Confi
     let raw = match std::fs::read_to_string(Config::config_path()) {
         Ok(raw) => raw,
         Err(error) if error.kind() == std::io::ErrorKind::NotFound => {
-            serde_yaml::to_string(&ctx.config).map_err(|e| format!("候选默认配置序列化失败: {e}"))?
+            serde_yaml::to_string(&ctx.config)
+                .map_err(|e| format!("候选默认配置序列化失败: {e}"))?
         }
         Err(error) => return Err(format!("候选配置读取失败: {error}")),
     };
-    let mut cfg: Config = serde_yaml::from_str(&raw)
-        .map_err(|e| format!("候选配置解析失败，未写盘: {e}"))?;
+    let mut cfg: Config =
+        serde_yaml::from_str(&raw).map_err(|e| format!("候选配置解析失败，未写盘: {e}"))?;
     // 保留仍指向有效档案的既有人工选择（用户经 patch 维护的子集）。
     for id in &cfg.model_routing.candidate_models {
         if known.contains(id) {
@@ -586,22 +595,21 @@ pub(crate) fn llm_profile_active_remove(_ctx: &GatewayContext, _params: &Value) 
 
     let mut selector = match crate::model::selector::ModelSelector::load() {
         Ok(selector) => selector,
-        Err(error) => return json!({ "ok": false, "error": format!("移除失败: 模型档案加载失败: {error}") }),
-    };
-    let previous_active = selector.registry().active.clone();
-    let fallback_id = match resolve_activation_profile(
-        selector.registry(),
-        FALLBACK_PROVIDER,
-        FALLBACK_MODEL,
-    ) {
-        Some(id) => id,
-        None => {
-            return json!({
-                "ok": false,
-                "error": "移除失败: 找不到内置回退档案，原主档案与密钥均未改动",
-            })
+        Err(error) => {
+            return json!({ "ok": false, "error": format!("移除失败: 模型档案加载失败: {error}") })
         }
     };
+    let previous_active = selector.registry().active.clone();
+    let fallback_id =
+        match resolve_activation_profile(selector.registry(), FALLBACK_PROVIDER, FALLBACK_MODEL) {
+            Some(id) => id,
+            None => {
+                return json!({
+                    "ok": false,
+                    "error": "移除失败: 找不到内置回退档案，原主档案与密钥均未改动",
+                })
+            }
+        };
     let fallback_profile = match selector.registry().get(&fallback_id).cloned() {
         Some(profile) => profile,
         None => {
@@ -885,7 +893,10 @@ pub(crate) fn configure_primary_provider(
     let api_key_env = str_param(params, &["apiKeyEnv", "api_key_env"]).unwrap_or_default();
     if !explicit_key.is_empty() {
         Config::write_env_key_slot(&target_id, &explicit_key).ok_or_else(|| {
-            RpcError::new("PROFILE_KEY_WRITE_FAILED", "API Key 写入 .env 失败，档案未保存")
+            RpcError::new(
+                "PROFILE_KEY_WRITE_FAILED",
+                "API Key 写入 .env 失败，档案未保存",
+            )
         })?;
         profile.api_key = explicit_key;
         profile.api_key_env = String::new();
@@ -1216,8 +1227,8 @@ mod tests {
         assert_eq!(provider, "deepseek", "引擎仍会用旧档案 —— 保存等于没生效");
         assert_eq!(model, "deepseek-v4-flash");
         assert_eq!(base_url, "https://api.deepseek.com");
-        let published = crate::gateway::chat::effective_config()
-            .expect("保存后必须存在进程级生效快照");
+        let published =
+            crate::gateway::chat::effective_config().expect("保存后必须存在进程级生效快照");
         assert_eq!(
             published.model.api_key, "sk-test-legacy",
             "候选重算不得用裸 YAML 覆盖含凭据的生效快照"

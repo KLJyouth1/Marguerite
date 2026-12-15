@@ -208,12 +208,9 @@ async fn wait_for_member_ids<E>(
     subagents: &SubAgentManager,
     spawned: &[(usize, Result<String, E>)],
 ) {
-    let waits = spawned.iter().filter_map(|(_, result)| {
-        result
-            .as_ref()
-            .ok()
-            .map(|id| subagents.wait_for(id))
-    });
+    let waits = spawned
+        .iter()
+        .filter_map(|(_, result)| result.as_ref().ok().map(|id| subagents.wait_for(id)));
     for outcome in futures_util::future::join_all(waits).await {
         if let Err(error) = outcome {
             tracing::warn!(%error, "等待团队成员终态失败");
@@ -888,7 +885,7 @@ mod tests {
                 base_url: "http://127.0.0.1:1".to_string(),
                 copilot_model: None,
                 timeout_secs: 0,
-                    wire_api: crate::model::wire::WireApi::Chat,
+                wire_api: crate::model::wire::WireApi::Chat,
             },
             ..Default::default()
         };
@@ -1307,7 +1304,10 @@ mod debate_tests {
         let first = &outcome.evaluations[0];
         let second = &outcome.evaluations[1];
 
-        assert_eq!(first.weight, ARGUMENT_WEIGHT, "第一条论点无历史可比，应视为独立");
+        assert_eq!(
+            first.weight, ARGUMENT_WEIGHT,
+            "第一条论点无历史可比，应视为独立"
+        );
         assert_eq!(first.sycophancy, None);
         assert_eq!(
             second.weight, SYCOPHANCY_PENALTY,
@@ -1315,7 +1315,11 @@ mod debate_tests {
             SYCOPHANCY_PENALTY
         );
         assert_eq!(second.sycophancy, Some(SycophancySignal::ClaimCosine));
-        assert_eq!(second.echo_of.as_deref(), Some("架构"), "应记录被附和的角色");
+        assert_eq!(
+            second.echo_of.as_deref(),
+            Some("架构"),
+            "应记录被附和的角色"
+        );
         assert!(
             (second.score - SYCOPHANCY_PENALTY * 0.5).abs() < 1e-9,
             "降权后强度 = 权重 × 证据分，实际 {}",

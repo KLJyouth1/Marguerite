@@ -9,7 +9,7 @@
 use std::collections::HashSet;
 use std::path::PathBuf;
 
-use marguerite_core::plugins::manifest::{PluginManifest, topo_order};
+use marguerite_core::plugins::manifest::{topo_order, PluginManifest};
 // P0 S3：经 `plugins` 顶层 re-export 引入，顺带证明 re-export 可用。
 use marguerite_core::plugins::{Activation, ManifestDiagnostic, Permission};
 
@@ -40,8 +40,8 @@ fn load_all() -> Vec<(PathBuf, PluginManifest)> {
         if !is_manifest {
             continue;
         }
-        let text =
-            std::fs::read_to_string(&path).unwrap_or_else(|e| panic!("读取 {} 失败: {e}", path.display()));
+        let text = std::fs::read_to_string(&path)
+            .unwrap_or_else(|e| panic!("读取 {} 失败: {e}", path.display()));
         let m = PluginManifest::from_json(&text)
             .unwrap_or_else(|e| panic!("解析 {} 失败: {e:?}", path.display()));
         out.push((path, m));
@@ -70,7 +70,11 @@ fn manifests_are_self_consistent() {
         );
         assert!(!m.name.is_empty(), "name 空 @ {}", path.display());
         assert!(!m.version.is_empty(), "version 空 @ {}", path.display());
-        assert!(!m.description.is_empty(), "description 空 @ {}", path.display());
+        assert!(
+            !m.description.is_empty(),
+            "description 空 @ {}",
+            path.display()
+        );
     }
 
     // 2) dependencies 均可解析（同目录内存在同名清单）
@@ -139,7 +143,12 @@ fn s3_manifests_parse_new_fields_with_defaults() {
             "permissions 缺省应为空 @ {}",
             path.display()
         );
-        assert_eq!(m.dispose, None, "dispose 缺省应为 None @ {}", path.display());
+        assert_eq!(
+            m.dispose,
+            None,
+            "dispose 缺省应为 None @ {}",
+            path.display()
+        );
     }
 }
 

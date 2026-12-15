@@ -4,18 +4,18 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>许可激活 — Marguerite</title>
-<meta name="description" content="Marguerite 许可激活页：用浏览器指纹调用后台接口并原样展示签出的许可令牌与同步令牌。">
+<meta name="description" content="Marguerite 许可激活页：用浏览器指纹调用服务端接口并原样展示签出的许可令牌与同步令牌。">
 <!-- canonical 用相对路径：正式域名与 site-config.js 的 siteBaseUrl 未定，定下后由部署注入绝对地址，避免写死第三方域名。 -->
 <link rel="canonical" href="activate.html">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="Marguerite">
 <meta property="og:locale" content="zh_CN">
 <meta property="og:title" content="许可激活 — Marguerite">
-<meta property="og:description" content="Marguerite 许可激活页：用浏览器指纹调用后台接口并原样展示签出的许可令牌与同步令牌。">
+<meta property="og:description" content="Marguerite 许可激活页：用浏览器指纹调用服务端接口并原样展示签出的许可令牌与同步令牌。">
 <meta name="twitter:card" content="summary">
 <meta name="twitter:title" content="许可激活 — Marguerite">
-<meta name="twitter:description" content="Marguerite 许可激活页：用浏览器指纹调用后台接口并原样展示签出的许可令牌与同步令牌。">
-<script type="application/ld+json">{"@context":"https://schema.org","@type":"WebPage","name":"许可激活 — Marguerite","description":"Marguerite 许可激活页：用浏览器指纹调用后台接口并原样展示签出的许可令牌与同步令牌。","inLanguage":"zh-CN","isPartOf":{"@type":"WebSite","name":"Marguerite"}}</script>
+<meta name="twitter:description" content="Marguerite 许可激活页：用浏览器指纹调用服务端接口并原样展示签出的许可令牌与同步令牌。">
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"WebPage","name":"许可激活 — Marguerite","description":"Marguerite 许可激活页：用浏览器指纹调用服务端接口并原样展示签出的许可令牌与同步令牌。","inLanguage":"zh-CN","isPartOf":{"@type":"WebSite","name":"Marguerite"}}</script>
 <link rel="icon" href="/assets/brand/favicon.ico" sizes="any">
 <link rel="icon" type="image/svg+xml" href="/assets/brand/favicon.svg">
 <link rel="apple-touch-icon" href="/assets/brand/apple-touch-icon-180.png">
@@ -44,8 +44,10 @@
 </style>
   <link rel="stylesheet" href="assets/nav/nav.css">
 <link rel="stylesheet" href="assets/atlas/atlas.css">
+<link rel="stylesheet" href="site-ds.css">
+<link rel="stylesheet" href="assets/css/site-v2.css">
 </head>
-<body>
+<body class="site v2">
 <a class="skip" href="#main">跳到正文</a>
 <header class="nav">
   <div class="notice" data-notice data-campaign-mount><p class="notice__text">激活页只做沙箱演示：指纹是浏览器指纹，不是可信设备标识。</p><button class="notice__close" type="button" data-notice-close aria-label="关闭公告"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true" focusable="false"><path d="M6 6 18 18M18 6 6 18"/></svg></button></div>
@@ -97,7 +99,7 @@
             <label for="deviceName">设备名（可选）
               <input id="deviceName" type="text" name="device_name" maxlength="120" autocomplete="off" placeholder="例如：办公室台式机">
             </label>
-            <p class="flow__hint">网页读不到桌面端版本，激活请求里的版本号固定为 0.0.0。如果后台要求更高版本，这里会原样显示服务端返回的提示，不假装成功。</p>
+            <p class="flow__hint">网页读不到桌面端版本，激活请求里的版本号固定为 0.0.0。如果服务端要求更高版本，这里会原样显示服务端返回的提示，不假装成功。</p>
             <button class="btn btn--solid" type="submit" data-activate-submit disabled>激活许可</button>
           </form>
           <p class="tier-apply__result" data-activate-result aria-live="polite"></p>
@@ -165,7 +167,7 @@
 (function () {
   'use strict';
 
-  // 网页读不到桌面端版本，按接口默认值上报；后台强制更新下限更高时会返回 426。
+  // 网页读不到桌面端版本，按接口默认值上报；服务端强制更新下限更高时会返回 426。
   var CLIENT_VERSION = '0.0.0';
   var EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 

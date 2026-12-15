@@ -137,16 +137,17 @@ fn parse_file(path: &PathBuf) -> Result<(RuleEntry, String), String> {
 fn split_frontmatter(raw: &str) -> (Vec<(String, String)>, String) {
     let text = raw.strip_prefix('\u{feff}').unwrap_or(raw);
     if !text.starts_with("---") {
-        return (Vec::new(), text.trim_start_matches(['\r', '\n']).to_string());
+        return (
+            Vec::new(),
+            text.trim_start_matches(['\r', '\n']).to_string(),
+        );
     }
     let rest = &text[3..];
     let Some(end) = rest.find("\n---") else {
         return (Vec::new(), text.to_string());
     };
     let head = &rest[..end];
-    let body = rest[end + 4..]
-        .trim_start_matches(['\r', '\n'])
-        .to_string();
+    let body = rest[end + 4..].trim_start_matches(['\r', '\n']).to_string();
     let meta = head
         .lines()
         .filter_map(|line| {
@@ -362,10 +363,7 @@ pub fn rules_save(params: &Value) -> Value {
         .get("enabled")
         .and_then(Value::as_bool)
         .unwrap_or(true);
-    let content = params
-        .get("content")
-        .and_then(Value::as_str)
-        .unwrap_or("");
+    let content = params.get("content").and_then(Value::as_str).unwrap_or("");
     match save(id, name, scope, enabled, content) {
         Ok(entry) => json!({ "ok": true, "rule": entry_json(&entry) }),
         Err(e) => err(e, "RULE_SAVE_FAILED"),
@@ -441,7 +439,14 @@ mod tests {
                 .exists(),
             "非法 id 不得在 rules 目录外创建文件"
         );
-        assert!(save(Some("newline"), "bad\nenabled: false", "personal", true, "x").is_err());
+        assert!(save(
+            Some("newline"),
+            "bad\nenabled: false",
+            "personal",
+            true,
+            "x"
+        )
+        .is_err());
         let _ = std::fs::remove_dir_all(&root);
     }
 
@@ -449,13 +454,21 @@ mod tests {
     fn active_text_hard_cap_includes_truncation_marker() {
         // 同上：与 explicit_ids_cannot_escape_rules_directory 争同一个环境变量。
         let _serial = crate::tests::test_serialization::lock_blocking();
-        let root = std::env::temp_dir().join(format!("marguerite-rules-cap-{}", uuid::Uuid::new_v4()));
+        let root =
+            std::env::temp_dir().join(format!("marguerite-rules-cap-{}", uuid::Uuid::new_v4()));
         std::fs::create_dir_all(&root).unwrap();
         let _config = crate::tests::test_serialization::EnvVarGuard::set(
             "MARGUERITE_CONFIG_DIR",
             root.as_os_str(),
         );
-        save(Some("long"), "long", "personal", true, &"规".repeat(MAX_RULE_CHARS)).unwrap();
+        save(
+            Some("long"),
+            "long",
+            "personal",
+            true,
+            &"规".repeat(MAX_RULE_CHARS),
+        )
+        .unwrap();
         let text = build_active_text().expect("长规则仍应有有界注入文本");
         assert!(text.chars().count() <= MAX_INJECT_CHARS);
         assert!(text.contains("其余规则因长度上限未注入"));

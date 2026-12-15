@@ -14,8 +14,8 @@
 
 | 表面 | 命名风格 | 例子 | 前端读取点 |
 |---|---|---|---|
-| 编排进度帧（`session.event.progress`，`kind: "orchestration"`） | camelCase | `elapsedMs`、`memberEstimate`、`artifactsTruncated` | [useOrchestrationRuns.ts](file:///d:/Downloads/Marguerite/webui/src/composables/chat/useOrchestrationRuns.ts#L231-L403) |
-| 子代理回报 payload | snake_case | `elapsed_ms`、`blocked_on`、`terminal_reason` | [SubagentCard.vue](file:///d:/Downloads/Marguerite/webui/src/components/chat/SubagentCard.vue#L134-L158) |
+| 编排进度帧（`session.event.progress`，`kind: "orchestration"`） | camelCase | `elapsedMs`、`memberEstimate`、`artifactsTruncated` | [useOrchestrationRuns.ts](../../webui/src/composables/chat/useOrchestrationRuns.ts#L231-L403) |
+| 子代理回报 payload | snake_case | `elapsed_ms`、`blocked_on`、`terminal_reason` | [SubagentCard.vue](../../webui/src/components/chat/SubagentCard.vue#L134-L158) |
 
 契约要求：**不要为了统一而改其中一边**。前端对子代理 payload 已经做了双读兜底（`elapsed_ms ?? elapsedMs`、`blocked_on ?? blockedOn`，见 SubagentCard.vue:144、:155）；编排帧只读 camelCase。如果后端要统一成一种，请先改这条契约，而不是直接改帧。
 

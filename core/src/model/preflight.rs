@@ -698,7 +698,10 @@ fn check_provider(target: &Target) -> Check {
             "provider",
             "服务商",
             Verdict::Fail,
-            format!("{} 不在注册表：Python 侧车会抛 UnknownProviderError，回合挂死", target.provider),
+            format!(
+                "{} 不在注册表：Python 侧车会抛 UnknownProviderError，回合挂死",
+                target.provider
+            ),
             format!("已知 id: {}", KNOWN_PROVIDER_IDS.join(", ")),
         )
         .with_fix(format!(
@@ -747,8 +750,17 @@ fn is_loopback_url(url: &str) -> bool {
     let rest = url
         .trim_start_matches("https://")
         .trim_start_matches("http://");
-    let host = rest.split('/').next().unwrap_or("").rsplit_once(':').map_or(rest.split('/').next().unwrap_or(""), |(h, _)| h);
-    let host = host.trim_start_matches('[').split(']').next().unwrap_or(host);
+    let host = rest
+        .split('/')
+        .next()
+        .unwrap_or("")
+        .rsplit_once(':')
+        .map_or(rest.split('/').next().unwrap_or(""), |(h, _)| h);
+    let host = host
+        .trim_start_matches('[')
+        .split(']')
+        .next()
+        .unwrap_or(host);
     matches!(host, "127.0.0.1" | "localhost" | "::1") || host.starts_with("127.")
 }
 
@@ -769,7 +781,10 @@ fn check_api_key(target: &Target) -> Check {
             "密钥",
             Verdict::Fail,
             "未配置密钥",
-            format!("provider={} 需要密钥，但槽位 {} 为空", target.provider, target.key_source),
+            format!(
+                "provider={} 需要密钥，但槽位 {} 为空",
+                target.provider, target.key_source
+            ),
         )
         .with_fix("写入 ~/.marguerite/.env 的对应槽位，或设置环境变量 MARGUERITE_API_KEY");
     }
@@ -1118,10 +1133,9 @@ fn check_audit_flood(_config: &Config) -> Check {
             path.display().to_string(),
         );
     }
-    let Ok(conn) = rusqlite::Connection::open_with_flags(
-        &path,
-        rusqlite::OpenFlags::SQLITE_OPEN_READ_ONLY,
-    ) else {
+    let Ok(conn) =
+        rusqlite::Connection::open_with_flags(&path, rusqlite::OpenFlags::SQLITE_OPEN_READ_ONLY)
+    else {
         return Check::new(
             "audit_flood",
             "网关未授权重连",
@@ -1146,7 +1160,11 @@ fn check_audit_flood(_config: &Config) -> Check {
             "audit_log: 0 行 ws.connect/unauthorized",
         );
     }
-    let verdict = if count >= 1_000 { Verdict::Warn } else { Verdict::Pass };
+    let verdict = if count >= 1_000 {
+        Verdict::Warn
+    } else {
+        Verdict::Pass
+    };
     Check::new(
         "audit_flood",
         "网关未授权重连",
@@ -1166,13 +1184,14 @@ fn check_audit_flood(_config: &Config) -> Check {
 }
 
 fn join_url(base: &str, suffix: &str) -> String {
-    format!("{}/{}", base.trim_end_matches('/'), suffix.trim_start_matches('/'))
+    format!(
+        "{}/{}",
+        base.trim_end_matches('/'),
+        suffix.trim_start_matches('/')
+    )
 }
 
-fn auth_request(
-    builder: reqwest::RequestBuilder,
-    target: &Target,
-) -> reqwest::RequestBuilder {
+fn auth_request(builder: reqwest::RequestBuilder, target: &Target) -> reqwest::RequestBuilder {
     if target.key.trim().is_empty() {
         return builder;
     }
@@ -1180,13 +1199,9 @@ fn auth_request(
     // `x-api-key`，MiniMax / Kimi 等兼容网关用 Bearer。体检若用错鉴权头，会把「配置正确」
     // 误报成 401 —— 比不检查更糟。
     if crate::model::provider_protocol::is_anthropic_family(&target.provider) {
-        let provider = crate::model::provider_protocol::provider_for_id(
-            &target.provider,
-            &target.base_url,
-        );
-        if provider.anthropic_auth()
-            == crate::model::llm::AnthropicAuth::XApiKey
-        {
+        let provider =
+            crate::model::provider_protocol::provider_for_id(&target.provider, &target.base_url);
+        if provider.anthropic_auth() == crate::model::llm::AnthropicAuth::XApiKey {
             return builder.header("x-api-key", target.key.trim());
         }
     }
@@ -1207,7 +1222,6 @@ fn short_error(error: &reqwest::Error) -> String {
         error.to_string()
     }
 }
-
 
 // MAGIC-NUMBERS: 以下常量替代原先散落在调用点的裸数字。
 /// 模型预检的探测超时（秒）。
@@ -1232,9 +1246,18 @@ mod tests {
 
     #[test]
     fn unknown_provider_is_a_blocker_with_actionable_fix() {
-        let check = check_provider(&target("trae", "glm-5.3-flash", "http://127.0.0.1:8092/v1", "k"));
+        let check = check_provider(&target(
+            "trae",
+            "glm-5.3-flash",
+            "http://127.0.0.1:8092/v1",
+            "k",
+        ));
         assert_eq!(check.verdict, Verdict::Fail);
-        assert!(check.detail.contains("UnknownProviderError"), "{}", check.detail);
+        assert!(
+            check.detail.contains("UnknownProviderError"),
+            "{}",
+            check.detail
+        );
         assert!(check.fix.contains("custom"), "{}", check.fix);
     }
 
@@ -1243,7 +1266,12 @@ mod tests {
         for id in ["customcp_trae", "customcp_trae_anthropic", "CUSTOMCP_X"] {
             assert!(is_known_provider(id), "{id}");
         }
-        let check = check_provider(&target("customcp_trae", "glm-5.3-flash", "http://127.0.0.1:8092/v1", "k"));
+        let check = check_provider(&target(
+            "customcp_trae",
+            "glm-5.3-flash",
+            "http://127.0.0.1:8092/v1",
+            "k",
+        ));
         assert_eq!(check.verdict, Verdict::Pass);
     }
 
@@ -1257,20 +1285,43 @@ mod tests {
 
     #[test]
     fn model_name_matching_ignores_case_and_separators() {
-        assert_eq!(normalize_model_id("DeepSeek-V4-Flash"), normalize_model_id("deepseek-v4-flash"));
-        assert_eq!(normalize_model_id("glm-5.3-flash"), normalize_model_id("GLM_5_3_Flash"));
+        assert_eq!(
+            normalize_model_id("DeepSeek-V4-Flash"),
+            normalize_model_id("deepseek-v4-flash")
+        );
+        assert_eq!(
+            normalize_model_id("glm-5.3-flash"),
+            normalize_model_id("GLM_5_3_Flash")
+        );
         let ids = vec!["DeepSeek-V4-Flash".to_string(), "glm-5.3-flash".to_string()];
-        let check = check_model_exists(&target("custom", "deepseek-v4-flash", "http://x/v1", "k"), &ids, 200);
+        let check = check_model_exists(
+            &target("custom", "deepseek-v4-flash", "http://x/v1", "k"),
+            &ids,
+            200,
+        );
         assert_eq!(check.verdict, Verdict::Pass, "{}", check.detail);
     }
 
     #[test]
     fn absent_model_is_a_blocker_naming_real_alternatives() {
         let ids = vec!["deepseek-flash".to_string(), "deepseek-v4-pro".to_string()];
-        let check = check_model_exists(&target("deepseek", "deepseek-v4-flash", "https://api.deepseek.com", "k"), &ids, 200);
+        let check = check_model_exists(
+            &target(
+                "deepseek",
+                "deepseek-v4-flash",
+                "https://api.deepseek.com",
+                "k",
+            ),
+            &ids,
+            200,
+        );
         assert_eq!(check.verdict, Verdict::Fail);
         assert!(check.detail.contains("Model Not Exist"), "{}", check.detail);
-        assert!(check.evidence.contains("deepseek-flash"), "{}", check.evidence);
+        assert!(
+            check.evidence.contains("deepseek-flash"),
+            "{}",
+            check.evidence
+        );
     }
 
     #[test]
@@ -1279,7 +1330,11 @@ mod tests {
         t.context_window = 8192;
         let check = check_context(&t);
         assert_eq!(check.verdict, Verdict::Fail);
-        assert!(check.detail.contains("8192") || check.detail.contains("8"), "{}", check.detail);
+        assert!(
+            check.detail.contains("8192") || check.detail.contains("8"),
+            "{}",
+            check.detail
+        );
         t.context_window = 0;
         assert_eq!(check_context(&t).verdict, Verdict::Fail);
         t.context_window = REQUIRED_CONTEXT_TOKENS;
@@ -1302,7 +1357,10 @@ mod tests {
             "k",
         ))];
         checks.push(Check::new("base_url", "接入地址", Verdict::Pass, "ok", ""));
-        let report = finish(target("trae", "glm-5.3-flash", "http://127.0.0.1:8092/v1", "k"), checks);
+        let report = finish(
+            target("trae", "glm-5.3-flash", "http://127.0.0.1:8092/v1", "k"),
+            checks,
+        );
         assert!(!report.usable);
         assert_eq!(report.blockers(), 1);
         assert!(report.summary.contains("不可用"), "{}", report.summary);
@@ -1315,7 +1373,13 @@ mod tests {
             model: "glm-5.3-flash".into(),
             base_url: "http://127.0.0.1:8092/v1".into(),
             usable: true,
-            checks: vec![Check::new("provider", "服务商", Verdict::Pass, "ok", "evidence")],
+            checks: vec![Check::new(
+                "provider",
+                "服务商",
+                Verdict::Pass,
+                "ok",
+                "evidence",
+            )],
             summary: "可用：逐项通过".into(),
         };
         let text = report.render();

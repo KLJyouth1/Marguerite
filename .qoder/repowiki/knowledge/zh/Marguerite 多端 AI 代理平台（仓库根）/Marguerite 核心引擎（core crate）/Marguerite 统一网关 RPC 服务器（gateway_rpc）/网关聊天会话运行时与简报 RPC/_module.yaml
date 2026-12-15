@@ -1,0 +1,31 @@
+schema_version: 1
+module_path: core_engine/gateway_rpc/gateway_chat_endpoints
+title: 网关聊天会话运行时与简报 RPC
+scope:
+    - core/src/gateway/chat.rs
+    - core/src/gateway/chat_turn_recovery.rs
+    - core/src/gateway/chat_memory_hooks.rs
+    - core/src/gateway/brief_rpc.rs
+source_files: []
+depends_on: []
+related_to:
+    - path: core_engine/memory_and_knowledge
+      reason: 聊天会话 RPC 持久化对话记忆并查询短期/长期记忆，与记忆知识库模块共用 sessions.db 与经验台账表结构
+kk_module_id: 59465eb7-78b0-49fd-8069-af70a1bd96ec
+kk_ordinal: 3
+kk_cards:
+    architecture_design:
+        id: 17837774-040d-4298-a2c7-3cf985b67b47
+        title: 网关聊天会话运行时与简报 RPC
+    coding_conventions:
+        id: 0e755d69-17de-47de-8853-90670bda7541
+        title: 网关聊天会话运行时与简报 RPC
+    overview:
+        id: 9e373b2c-6883-4d37-b593-4820f8f481cc
+        title: 网关聊天会话运行时与简报 RPC
+    tech_stack:
+        id: 5a1e136e-da99-4f5a-89f2-5f0251297cfd
+        title: 网关聊天会话运行时与简报 RPC
+    unique_setup_and_commands:
+        id: 81207d53-87e4-4d20-b27b-ea341a0cdca1
+        title: 网关聊天会话运行时与简报 RPC

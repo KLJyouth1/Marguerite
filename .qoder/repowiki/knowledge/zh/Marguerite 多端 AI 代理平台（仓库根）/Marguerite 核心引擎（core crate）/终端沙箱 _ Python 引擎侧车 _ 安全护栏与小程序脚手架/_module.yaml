@@ -1,0 +1,26 @@
+schema_version: 1
+module_path: core_engine/sandbox_execution
+title: 终端沙箱 / Python 引擎侧车 / 安全护栏与小程序脚手架
+scope:
+    - core/src/sandbox/
+    - core/src/security/
+    - core/src/pyengine/
+    - core/src/miniapp/
+source_files: []
+depends_on: []
+related_to: []
+kk_module_id: 2f39546e-7205-4bf1-88a4-d0ab307f70e3
+kk_ordinal: 10
+kk_cards:
+    architecture_design:
+        id: e8c00629-6c9d-4be8-8f16-5d078b8ad768
+        title: 终端沙箱 / Python 引擎侧车 / 安全护栏与小程序脚手架
+    coding_conventions:
+        id: 685c5b85-7eaf-4cde-b937-69d11d5932c4
+        title: 终端沙箱 / Python 引擎侧车 / 安全护栏与小程序脚手架
+    overview:
+        id: de4eb78f-3cc5-4c21-a46e-70209ab0db1c
+        title: 终端沙箱 / Python 引擎侧车 / 安全护栏与小程序脚手架
+    tech_stack:
+        id: 9cd7f6b9-f3f4-4807-82ff-d993a44ea6e3
+        title: 终端沙箱 / Python 引擎侧车 / 安全护栏与小程序脚手架

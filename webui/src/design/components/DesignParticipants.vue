@@ -136,7 +136,7 @@ async function act(action: 'pause' | 'resume' | 'takeover' | 'terminate') {
   right: 8px;
   display: flex;
   align-items: center;
-  gap: 4px;
+  gap: var(--sp-1);
   padding: 3px 5px;
   border-radius: var(--radius-pill);
   background: color-mix(in srgb, var(--bg-surface) 88%, transparent);
@@ -215,7 +215,7 @@ async function act(action: 'pause' | 'resume' | 'takeover' | 'terminate') {
 .pop__head {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: var(--sp-2);
 }
 
 .pop__name {
@@ -266,7 +266,7 @@ async function act(action: 'pause' | 'resume' | 'takeover' | 'terminate') {
 
 .pop__meta,
 .pop__hint {
-  margin: 6px 0;
+  margin: var(--sp-2) 0;
   font-size: 11px;
   color: var(--text-dim);
   line-height: 1.5;
@@ -275,24 +275,24 @@ async function act(action: 'pause' | 'resume' | 'takeover' | 'terminate') {
 .pop__actions {
   display: grid;
   grid-template-columns: 1fr 1fr;
-  gap: 4px;
+  gap: var(--sp-1);
 }
 
 .pop__rename {
   display: grid;
   grid-template-columns: 1fr auto;
-  gap: 4px;
-  margin: 6px 0;
+  gap: var(--sp-1);
+  margin: var(--sp-2) 0;
 }
 
 .pop__input {
   min-width: 0;
-  border: 1px solid var(--border);
+  border: 1px solid var(--border-strong);
   border-radius: var(--radius-control);
   background: var(--bg);
   color: var(--text);
   font-size: 11px;
-  padding: 4px 6px;
+  padding: var(--sp-1) var(--sp-2);
 }
 
 .pop__input:focus {
@@ -306,7 +306,7 @@ async function act(action: 'pause' | 'resume' | 'takeover' | 'terminate') {
   background: var(--bg);
   color: var(--text-muted);
   font-size: 11px;
-  padding: 4px 0;
+  padding: var(--sp-1) 0;
   cursor: pointer;
 }
 
@@ -329,8 +329,8 @@ async function act(action: 'pause' | 'resume' | 'takeover' | 'terminate') {
   display: flex;
   flex-direction: column;
   gap: 1px;
-  margin-top: 8px;
-  padding-top: 6px;
+  margin-top: var(--sp-2);
+  padding-top: var(--sp-2);
   border-top: 1px solid var(--border);
   font-size: 11px;
   color: var(--text-dim);

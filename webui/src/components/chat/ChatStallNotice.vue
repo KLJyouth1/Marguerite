@@ -4,7 +4,12 @@
     <span class="stall-notice__dot" aria-hidden="true" />
     <div class="stall-notice__text">
       <span class="stall-notice__title">{{ t('chat.stall.title') }}</span>
-      <span class="stall-notice__detail">{{ t('chat.stall.detail', { seconds }) }}</span>
+      <span class="stall-notice__detail">{{ detailText }}</span>
+      <span
+        v-if="verdictLine"
+        class="stall-notice__verdict"
+        data-testid="chat-stall-verdict"
+      >{{ verdictLine }}</span>
     </div>
     <div class="stall-notice__actions">
       <button
@@ -28,13 +33,17 @@
 </template>
 
 <script setup lang="ts">
+import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
+import type { RunLivenessVerdict } from '@/composables/chat/useChatStallWatchdog'
 
 const { t } = useI18n()
 
-defineProps<{
+const props = defineProps<{
   /** Seconds of content silence, live-updated by the watchdog. */
   seconds: number
+  /** Latest backend `session.event.run_liveness` verdict for this session's run. */
+  verdict?: RunLivenessVerdict | null
 }>()
 
 defineEmits<{
@@ -43,6 +52,24 @@ defineEmits<{
   /** "Interrupt turn" — same stop path as the composer stop button. */
   interrupt: []
 }>()
+
+// No evidence means the backend could not observe the run at all, so the banner
+// must stop claiming the turn is still running.
+const detailText = computed(() =>
+  props.verdict?.noEvidence
+    ? t('chat.stall.detailNoEvidence', { seconds: props.seconds })
+    : t('chat.stall.detail', { seconds: props.seconds }),
+)
+
+const verdictLine = computed(() => {
+  const verdict = props.verdict
+  if (!verdict) return ''
+  const state = verdict.state || 'unknown'
+  const parts = [state]
+  if (verdict.stallCode) parts.push(verdict.stallCode)
+  if (verdict.stallReason) parts.push(verdict.stallReason)
+  return t('chat.stall.backendVerdict', { verdict: parts.join(' · ') })
+})
 </script>
 
 <style scoped>
@@ -96,6 +123,12 @@ defineEmits<{
   color: var(--text-muted);
   font-size: var(--fs-xs);
   font-variant-numeric: tabular-nums;
+}
+
+.stall-notice__verdict {
+  color: var(--text-muted);
+  font-size: var(--fs-xs);
+  overflow-wrap: anywhere;
 }
 
 .stall-notice__actions {

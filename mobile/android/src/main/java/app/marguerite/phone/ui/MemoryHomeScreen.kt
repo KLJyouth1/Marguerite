@@ -59,11 +59,11 @@ fun MemoryHomeScreen(model: AppModel, nav: Navigator) {
     val topTag = MemoryTags.maxByOrNull { t -> memories.count { it.tag == t } }
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
         TopBar("记忆", subtitle = "${memories.size} 条 · 只在本机")
-        Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp)) {
+        Column(Modifier.fillMaxWidth().padding(horizontal = SpaceLg)) {
             // 摘要叙事：规则生成，全部数字可核对。
             MqCard {
                 Text("摘要", style = MaterialTheme.typography.titleSmall, color = mq.text)
-                Spacer(Modifier.height(6.dp))
+                Spacer(Modifier.height(SpaceXsPlus))
                 Text(
                     if (memories.isEmpty()) "我还什么都没记住。在会话里说「记住…」，或在这里点添加。"
                     else "我替你记住了 ${memories.size} 件事" +
@@ -72,38 +72,41 @@ fun MemoryHomeScreen(model: AppModel, nav: Navigator) {
                         (if (pinned > 0) "。$pinned 条被你置顶，我会优先想起它们。" else ""),
                     style = MaterialTheme.typography.bodyMedium, color = mq.textSoft,
                 )
-                Spacer(Modifier.height(10.dp))
+                Spacer(Modifier.height(SpaceSmPlus))
                 Text(
                     "查看全部 ${memories.size} 条",
                     style = MaterialTheme.typography.labelLarge, color = mq.accent,
                     modifier = Modifier.clickableNoRipple { nav.go(Route.MemoryAll()) },
                 )
             }
-            Spacer(Modifier.height(16.dp))
+            Spacer(Modifier.height(SpaceLg))
             Text("全部", style = MaterialTheme.typography.titleSmall, color = mq.text)
-            Spacer(Modifier.height(10.dp))
+            Spacer(Modifier.height(SpaceSmPlus))
             // 文件夹网格：5 类 + 置顶，两列。
             val cells = folders.map { f -> Triple(f.tag, f.icon, memories.count { it.tag == f.tag }) } +
                 Triple("置顶", Icons.Rounded.PushPin, pinned)
             cells.chunked(2).forEach { row ->
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(SpaceMd)) {
                     row.forEach { (tag, icon, count) ->
                         MqCard(
                             modifier = Modifier.weight(1f),
                             onClick = { nav.go(Route.MemoryAll(if (tag == "置顶") "全部" else tag)) },
                         ) {
                             Icon(icon, null, Modifier.size(22.dp), tint = mq.accent)
-                            Spacer(Modifier.height(8.dp))
+                            Spacer(Modifier.height(SpaceSm))
                             Text(tag, style = MaterialTheme.typography.titleSmall, color = mq.text)
-                            Spacer(Modifier.height(2.dp))
+                            Spacer(Modifier.height(SpaceHairline))
                             Text("$count 条", style = MaterialTheme.typography.labelMedium, color = mq.textFaint)
                         }
                     }
                     if (row.size == 1) Spacer(Modifier.weight(1f))
                 }
-                Spacer(Modifier.height(12.dp))
+                Spacer(Modifier.height(SpaceMd))
             }
-            Spacer(Modifier.height(24.dp))
+            Spacer(Modifier.height(SpaceXs))
+            // 记忆不止本机数据库：你授权的文件夹也算「我记得的地方」。没授权就写未授权，不冒充空目录。
+            SafRootsCard(model, nav)
+            Spacer(Modifier.height(SpaceXl))
         }
     }
 }

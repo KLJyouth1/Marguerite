@@ -476,14 +476,14 @@ const fallbackIcon = computed<IconName>(() => assignedFallbackIcon(props.name ||
   place-items: center;
   width: 24px;
 }
-.sk-tile__avatar :deep(svg) {
+.sk-tile .sk-tile__avatar :deep(svg) {
   display: block;
-  height: 24px !important;
+  height: 24px;
   margin: 0;
   max-height: none;
   max-width: none;
   transform: none;
-  width: 24px !important;
+  width: 24px;
 }
 
 /* One text rhythm for every skill card. */

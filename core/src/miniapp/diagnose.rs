@@ -299,7 +299,8 @@ pub fn diagnose_root(root: &Path, platform: Platform) -> Vec<MiniIssue> {
                 file: "app.json".to_string(),
                 line: 1,
                 rule: "app-json-pages",
-                message: "app.json 缺 pages 或 pages 为空：至少要注册 pages/index/index".to_string(),
+                message: "app.json 缺 pages 或 pages 为空：至少要注册 pages/index/index"
+                    .to_string(),
             });
             Vec::new()
         }
@@ -362,7 +363,7 @@ pub fn diagnose_root(root: &Path, platform: Platform) -> Vec<MiniIssue> {
         let rel = format!("{page}.js");
         let full = root.join(&rel);
         if let Ok(text) = std::fs::read_to_string(&full) {
-        if text.trim().is_empty() {
+            if text.trim().is_empty() {
                 let message = format!("页面脚本 {rel} 是空的：页面不会有任何行为");
                 issues.push(MiniIssue {
                     file: rel,
@@ -422,7 +423,8 @@ fn first_prefix_hit(text: &str, wrong: &[&str]) -> Option<(usize, String)> {
                 .iter()
                 .find(|p| line.contains(**p))
                 .unwrap_or(&wrong[0])
-                .to_string();            return Some((idx + 1, bad));
+                .to_string();
+            return Some((idx + 1, bad));
         }
     }
     None
@@ -445,10 +447,7 @@ fn resolve_root(params: &Value) -> Result<(PathBuf, Platform), Value> {
     }
     let root = PathBuf::from(raw);
     if !root.is_dir() {
-        return Err(err(
-            "NOT_FOUND",
-            format!("root 不是存在的目录: {raw}"),
-        ));
+        return Err(err("NOT_FOUND", format!("root 不是存在的目录: {raw}")));
     }
     Ok((root.clone(), detect_platform(&root)))
 }
@@ -570,7 +569,8 @@ fn apply_fix(root: &Path, platform: Platform, issue: &MiniIssue) {
         "api-prefix-mismatch" => {
             let path = root.join(&issue.file);
             if let Ok(text) = std::fs::read_to_string(&path) {
-                let fixed = rewrite_prefixes(&text, platform.wrong_prefixes(), platform.api_prefix());
+                let fixed =
+                    rewrite_prefixes(&text, platform.wrong_prefixes(), platform.api_prefix());
                 let _ = std::fs::write(&path, fixed);
             }
         }
@@ -659,7 +659,11 @@ mod tests {
         write(&root, "pages/index/index.js", "");
         write(&root, "pages/index/index.wxml", "<view />");
         // my. 前缀在微信工程里必然命中 api-prefix-mismatch
-        write(&root, "pages/other/other.js", "my.showToast({ title: 'x' })\n");
+        write(
+            &root,
+            "pages/other/other.js",
+            "my.showToast({ title: 'x' })\n",
+        );
         if with_syntax_error {
             write(&root, "pages/broken/broken.js", "Page({ data: (})\n");
         }
@@ -721,9 +725,18 @@ mod tests {
     fn diagnose_prefix_rule_knows_each_platform() {
         // 同一段 wx. 代码：微信不报、抖音/支付宝报
         let text = "wx.showToast({})\n";
-        assert!(!line_has_wrong_prefix("wx.showToast({})", Platform::WeChat.wrong_prefixes()));
-        assert!(line_has_wrong_prefix(text, Platform::Douyin.wrong_prefixes()));
-        assert!(line_has_wrong_prefix(text, Platform::Alipay.wrong_prefixes()));
+        assert!(!line_has_wrong_prefix(
+            "wx.showToast({})",
+            Platform::WeChat.wrong_prefixes()
+        ));
+        assert!(line_has_wrong_prefix(
+            text,
+            Platform::Douyin.wrong_prefixes()
+        ));
+        assert!(line_has_wrong_prefix(
+            text,
+            Platform::Alipay.wrong_prefixes()
+        ));
         // 属性链里的 myValue. 不算命中
         assert!(!line_has_wrong_prefix(
             "const v = env.myValue.name",
@@ -831,7 +844,11 @@ mod tests {
     #[test]
     fn fix_rewrites_cross_platform_prefixes_in_place() {
         let root = temp_root("prefix");
-        write(&root, "app.json", "{\n  \"pages\": [\"pages/index/index\"]\n}\n");
+        write(
+            &root,
+            "app.json",
+            "{\n  \"pages\": [\"pages/index/index\"]\n}\n",
+        );
         // mini.project.json 让 detect_platform 判为支付宝 → wx. 全部应为 my.
         write(
             &root,

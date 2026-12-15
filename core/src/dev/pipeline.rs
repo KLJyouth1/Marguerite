@@ -2,7 +2,9 @@
 
 use serde::{Deserialize, Serialize};
 
-use super::{classify_intent, render_template, DevIntent, TemplateError, TemplateInput, TemplateOutput};
+use super::{
+    classify_intent, render_template, DevIntent, TemplateError, TemplateInput, TemplateOutput,
+};
 
 /// One context layer's requested and granted token budget.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -32,7 +34,10 @@ impl BudgetAllocation {
             .try_fold(0u64, |sum, value| sum.checked_add(*value))
             .ok_or(DevPipelineError::Overflow)?;
         if requested_sum > total {
-            return Err(DevPipelineError::InsufficientBudget { requested: requested_sum, total });
+            return Err(DevPipelineError::InsufficientBudget {
+                requested: requested_sum,
+                total,
+            });
         }
         let layers = std::array::from_fn(|index| LayerBudget {
             layer: index as u8,
@@ -45,7 +50,12 @@ impl BudgetAllocation {
     pub fn audit(&self) -> String {
         self.layers
             .iter()
-            .map(|layer| format!("L{} requested={} allocated={}", layer.layer, layer.requested, layer.allocated))
+            .map(|layer| {
+                format!(
+                    "L{} requested={} allocated={}",
+                    layer.layer, layer.requested, layer.allocated
+                )
+            })
             .collect::<Vec<_>>()
             .join("; ")
     }
@@ -86,6 +96,10 @@ impl DevPipeline {
         let allocation = BudgetAllocation::allocate(self.max_budget, requested)?;
         let intent = classify_intent(goal);
         let template = render_template(TemplateInput::new(goal).with_intent(intent))?;
-        Ok(PipelineOutput { intent, allocation, template })
+        Ok(PipelineOutput {
+            intent,
+            allocation,
+            template,
+        })
     }
 }

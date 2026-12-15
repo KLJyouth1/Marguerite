@@ -24,232 +24,36 @@
       <Icon v-if="shareSelected" name="check" :size="13" />
     </button>
     <div class="msg-ai-main">
-      <!-- 角色标识：分组首条才出现；助手固定左对齐 + 品牌色头像，与右侧用户气泡
-           形成「对齐 / 头像 / 标签」三项稳定区分。 -->
-      <div v-if="message.showHeader && !message.stopNotice" class="msg-role-head">
-        <span class="msg-role-avatar" aria-hidden="true">
-          <Icon name="sparkles" :size="13" />
-        </span>
-        <span class="msg-role-name">{{ t('chat.roles.assistant') }}</span>
-        <time v-if="timeIso" class="msg-role-time" :datetime="timeIso" :title="timeFull">{{ timeRel || timeAbs }}</time>
-        <!-- 模型 / token 以小号元信息跟在角色行，不打断正文；完整明细仍在信息按钮里。 -->
-        <span v-if="compactMeta" class="msg-role-meta" :title="compactMeta">{{ compactMeta }}</span>
-        <!--
-          转述来源（M3）：只认后端声明的 provenanceKind；缺失就不显示，
-          绝不因为「这条没有工具调用」推断成模型自述。
-        -->
-        <span
-          v-if="provenance"
-          class="msg-provenance"
-          :class="`msg-provenance--${provenance.tone}`"
-          data-testid="msg-provenance"
-          :data-provenance="provenance.kind"
-          :title="provenanceTitle"
-        >
-          {{ provenanceLabel }}
-        </span>
-      </div>
-      <p v-if="message.effortNotice" class="msg-effort-note">{{ message.effortNotice }}</p>
-      <TurnOutcomeStatus
-        v-if="
-          showTurnOutcome
-          && message.turnOutcome
-          && !hasActivity
-          && !hasPlan
-        "
-        :outcome="message.turnOutcome"
-      />
-      <TextPart
-        v-if="
-          hasPlan
-          && activityProjection.canSeparateActivity
-          && activityProjection.answerPart
-        "
-        class="plan-message-intro"
-        :part="activityProjection.answerPart"
-        :sources="message.sources ?? []"
-        :live="activityLifecycle === 'working' || activityLifecycle === 'answering'"
-        @citation="onCitation"
-      />
-      <template v-if="activityProjection.canSeparateActivity">
-        <ActivityDisclosure
-          v-if="hasActivity"
-          :lifecycle="activityLifecycle"
-          :step-count="activityStepCount"
-          :failure-count="0"
-          :duration-seconds="activityDurationSeconds"
-          :summary-label="displayActivitySummaryLabel"
-          :detail-label="displayActivityDetailLabel"
-          :phase-label="hasPlan ? t('chat.plan.process') : ''"
-          :completion-confirmed="activityCompletionConfirmed"
-          :default-open="activityDefaultOpen"
-          :state-key="activityStateKey"
-          :continuity-key="activityContinuityKey"
-        >
-          <ReasoningPart
-            v-if="reasoningPart"
-            :part="reasoningPart"
-            :live="activityLifecycle === 'working' || activityLifecycle === 'answering'"
-            :embedded="hasPlan"
-            :hide-summary="hasPlan"
-            :nested="!hasPlan"
-          />
-          <AssistantActivityTimeline
-            v-if="
-              visibleActivityItems.length
-              || activityProjection.statusSteps.length
-            "
-            :projection="visibleActivityProjection"
-            :timeline-items="visibleActivityItems"
-            :state-scope="toolStateScope"
-            :is-tool-group-open="isToolGroupOpen"
-            :is-tool-item-open="isToolItemOpen"
-            :tool-group-status-text="toolGroupStatusText"
-            :tool-status-text="toolStatusText"
-            :tool-secondary-text="toolSecondaryText"
-            @toggle-group="$emit('toggleToolGroup', $event)"
-            @toggle-item="$emit('toggleToolItem', $event)"
-            @show-result="(content, title, context) => $emit('showToolResult', content, title, context)"
-          >
-            <template #interrupt="{ part }">
-              <InterruptPart
-                v-if="part.resolution"
-                :part="part"
-                timeline
-                @resolve="(id, decision) => $emit('resolveInterrupt', id, decision)"
-                @extend="id => $emit('extendInterrupt', id)"
-                @clarify-submit="(fields, request) => $emit('clarifySubmit', fields, request)"
-                @clarify-dismiss="$emit('clarifyDismiss')"
-              />
-            </template>
-          </AssistantActivityTimeline>
-        </ActivityDisclosure>
-        <div
-          v-if="activityProjection.answerPart && !hasPlan"
-          class="assistant-answer"
-          :class="{ 'assistant-answer--separated': hasActivity }"
-        >
-          <TextPart
-            :part="activityProjection.answerPart"
-            :sources="message.sources ?? []"
-            :live="activityLifecycle === 'working' || activityLifecycle === 'answering'"
-            @citation="onCitation"
-          />
-        </div>
-      </template>
-
-      <!-- Compatibility path for older history rows that have timeline text
-           but no canonical message.text. Preserve their original order and
-           visibility instead of guessing which fragment was the answer. -->
-      <template v-else>
-        <ReasoningPart v-if="reasoningPart" :part="reasoningPart" />
-        <ToolCallTimeline
-          :items="visibleLegacyTimelineItems"
-          :state-scope="toolStateScope"
-          :is-tool-group-open="isToolGroupOpen"
-          :is-tool-item-open="isToolItemOpen"
-          :tool-group-status-text="toolGroupStatusText"
-          :tool-status-text="toolStatusText"
-          :tool-secondary-text="toolSecondaryText"
-          @toggle-group="$emit('toggleToolGroup', $event)"
-          @toggle-item="$emit('toggleToolItem', $event)"
-          @show-result="(content, title, context) => $emit('showToolResult', content, title, context)"
-        >
-          <template #interrupt="{ part }">
-            <InterruptPart
-              v-if="part.resolution"
-              :part="part"
-              timeline
-              @resolve="(id, decision) => $emit('resolveInterrupt', id, decision)"
-              @extend="id => $emit('extendInterrupt', id)"
-              @clarify-submit="(fields, request) => $emit('clarifySubmit', fields, request)"
-              @clarify-dismiss="$emit('clarifyDismiss')"
-            />
-          </template>
-        </ToolCallTimeline>
-        <StatusHistoryPart
-          v-if="statusHistory.length"
-          :entries="statusHistory"
-        />
-      </template>
-
-      <PlanCard
-        v-for="part in planParts"
-        :key="part.key"
-        class="plan-message-card"
-        :plan="part.plan"
-        :disabled="planActionsDisabled"
-        :pending-action="planActionPending"
-        @implement-current="$emit('planImplementCurrent', $event)"
-        @implement-new="$emit('planImplementNew', $event)"
-        @replan="$emit('planReplan', $event)"
-        @reuse-last="$emit('planReuseLast', $event)"
+      <TurnHead :model="headModel" />
+      <TurnAnswer :model="answerModel" @citation="onCitation" />
+      <TurnSpine
+        :model="spineModel"
+        @toggle-tool-group="$emit('toggleToolGroup', $event)"
+        @toggle-tool-item="$emit('toggleToolItem', $event)"
+        @show-tool-result="(content, title, context) => $emit('showToolResult', content, title, context)"
+        @resolve-interrupt="(id, decision) => $emit('resolveInterrupt', id, decision)"
+        @extend-interrupt="id => $emit('extendInterrupt', id)"
+        @clarify-submit="(fields, request) => $emit('clarifySubmit', fields, request)"
+        @clarify-dismiss="$emit('clarifyDismiss')"
+        @plan-implement-current="$emit('planImplementCurrent', $event)"
+        @plan-implement-new="$emit('planImplementNew', $event)"
+        @plan-replan="$emit('planReplan', $event)"
+        @plan-reuse-last="$emit('planReuseLast', $event)"
       />
 
-      <!-- 电脑操控监管：一回合内聚合 computer_use 调用，展示动作/目标/成败/审批。 -->
-      <ComputerUseActivityCard
-        v-if="computerUseEvents.length"
-        :events="computerUseEvents"
-        :session-key="sessionKey || ''"
-        :auth-token="authToken"
-      />
-
-      <!-- 本轮小结：耗时 / 首字 / 首个工具 / 工具次数 / token / 费用 / 是否直答。
-           计时只来自本轮真实事件流；取不到的历史轮次显示 `—`。 -->
-      <TurnSummaryCard
-        v-if="showTurnSummaryCard"
-        :metrics="message.turnMetrics"
-        :fallback="turnSummaryFallback"
-        :session-key="sessionKey || ''"
-        :since="turnStartedAt ?? null"
-        :until="turnEndedAt"
-        @stats="$emit('turnChangeStats', $event)"
-        @reverted="$emit('turnChangesReverted', $event)"
-      />
-
-      <div
-        class="msg-ai-ending"
-        :class="{ 'msg-ai-ending--done': showDoneBlock }"
-        :data-testid="showDoneBlock ? 'done-block' : undefined"
+      <TurnTray
+        ref="trayRef"
+        :model="trayModel"
+        @download-artifact="$emit('downloadArtifact', $event)"
+        @open-artifact="$emit('openArtifact', $event)"
+        @open-task-panel="$emit('openTaskPanel')"
+        @stats="onTurnChangeStats"
+        @turn-changes-reverted="$emit('turnChangesReverted', $event)"
       >
-        <p
-          v-if="message.truncated"
-          class="msg-truncated-note"
-          data-testid="msg-truncated-note"
-          role="status"
-        >
-          {{ t('chat.streamTruncated.notice') }}
-        </p>
-
-        <ChatArtifactList
-          v-if="message.artifacts?.length"
-          :artifacts="message.artifacts"
-          :navigation-artifacts="artifactNavigationItems"
-          :session-key="sessionKey"
-          :auth-token="authToken"
-          :prefer-workbench="workbenchEnabled"
-          @download="$emit('downloadArtifact', $event)"
-          @open="$emit('openArtifact', $event)"
-        />
-
-        <SourcesRow v-if="message.toolCalls?.length" ref="sourcesRowRef" :calls="message.toolCalls" :sources="message.sources ?? []" />
-
-        <!-- 会话里的「已编辑 / 已创建文件」行：点开后内联看 +N/-M 与行级 diff。 -->
-        <FileChangeDiffViewer
-          v-if="showFileChanges"
-          :session-key="sessionKey || ''"
-        />
-
-        <!-- 交付回执：一回合结束后把「改了什么 / 产出了什么 / 验证了什么 / 花了多少」
-             合成一条可核验的证据，并显式区分「已验证 / 未验证」。 -->
-        <DeliveryReceiptCard
-          v-if="showReceipt"
-          :session-key="sessionKey || ''"
-          :since="turnStartedAt ?? null"
-          :until="turnEndedAt"
-          :stamp-path="verifyStampPath"
-        />
-      </div>
+        <template #receipt>
+          <TurnReceipt :model="receiptModel" />
+        </template>
+      </TurnTray>
 
       <div v-if="showFooter" class="msg-ai-footer">
         <span
@@ -419,14 +223,10 @@
         </div>
       </div>
 
-      <!-- A pending interrupt is the turn's active control and must remain the
-           final item. Once resolved it folds back into the activity timeline. -->
-      <InterruptPart
-        v-for="part in standaloneInterruptParts"
-        :key="part.key"
-        :part="part"
-        @resolve="(id, decision) => $emit('resolveInterrupt', id, decision)"
-        @extend="id => $emit('extendInterrupt', id)"
+      <TurnInterrupt
+        :model="interruptModel"
+        @resolve-interrupt="(id, decision) => $emit('resolveInterrupt', id, decision)"
+        @extend-interrupt="id => $emit('extendInterrupt', id)"
         @clarify-submit="(fields, request) => $emit('clarifySubmit', fields, request)"
         @clarify-dismiss="$emit('clarifyDismiss')"
       />
@@ -438,21 +238,20 @@
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import Icon from '@/components/Icon.vue'
-import ActivityDisclosure from '@/components/chat/ActivityDisclosure.vue'
-import AssistantActivityTimeline from '@/components/chat/AssistantActivityTimeline.vue'
-import ChatArtifactList from '@/components/chat/ChatArtifactList.vue'
-import ComputerUseActivityCard from '@/components/chat/ComputerUseActivityCard.vue'
-import DeliveryReceiptCard from '@/components/chat/DeliveryReceiptCard.vue'
-import FileChangeDiffViewer from '@/components/chat/FileChangeDiffViewer.vue'
-import SourcesRow from '@/components/chat/SourcesRow.vue'
-import ToolCallTimeline from '@/components/chat/ToolCallTimeline.vue'
-import InterruptPart from '@/components/chat/parts/InterruptPart.vue'
-import PlanCard from '@/components/chat/PlanCard.vue'
-import ReasoningPart from '@/components/chat/parts/ReasoningPart.vue'
-import StatusHistoryPart from '@/components/chat/parts/StatusHistoryPart.vue'
-import TextPart from '@/components/chat/parts/TextPart.vue'
-import TurnOutcomeStatus from '@/components/chat/TurnOutcomeStatus.vue'
-import TurnSummaryCard from '@/features/turn-summary/TurnSummaryCard.vue'
+import TurnHead from '@/components/chat/turn/TurnHead.vue'
+import TurnAnswer from '@/components/chat/turn/TurnAnswer.vue'
+import TurnSpine from '@/components/chat/turn/TurnSpine.vue'
+import TurnTray from '@/components/chat/turn/TurnTray.vue'
+import TurnReceipt from '@/components/chat/turn/TurnReceipt.vue'
+import TurnInterrupt from '@/components/chat/turn/TurnInterrupt.vue'
+import type {
+  TurnAnswerModel,
+  TurnHeadModel,
+  TurnInterruptModel,
+  TurnReceiptModel,
+  TurnSpineModel,
+  TurnTrayModel,
+} from '@/components/chat/turn/types'
 import type { TurnSummaryFallback } from '@/features/turn-summary/turnMetrics'
 import { useChatRouteFeedback } from '@/composables/chat/useChatRouteFeedback'
 import { useCopyFeedback } from '@/composables/chat/useCopyFeedback'
@@ -517,6 +316,11 @@ const props = defineProps<{
   showTurnSummary?: boolean
   /** 本回合起始时间（一般为配对的用户消息时间戳），交付回执据此裁剪证据窗口 */
   turnStartedAt?: string | number | null
+  /**
+   * 宿主是否真的接了「在任务面板查看全部产物」的目的地（REQ-CHAT-04）。
+   * 不传 = 没有目的地：产物摘要条不折叠、也不出现入口（REQ-NAV-06）。
+   */
+  taskPanelAvailable?: boolean
 }>()
 
 const emit = defineEmits<{
@@ -541,6 +345,8 @@ const emit = defineEmits<{
   planReuseLast: [target: PlanCardActionTarget]
   turnChangeStats: [payload: { files: number, canRevert: boolean }]
   turnChangesReverted: [count: number]
+  /** 产物摘要条上的「全部 N 项 · 在任务面板查看」：由宿主打开统一任务面板。 */
+  openTaskPanel: []
 }>()
 
 // Absolute label is static; only the relative label subscribes to the shared
@@ -630,6 +436,21 @@ const showTurnSummaryCard = computed(() =>
   props.showTurnSummary === true && !props.message.stopNotice,
 )
 
+/**
+ * 本回合的变更文件数（由 TurnSummaryCard 的 `stats` 事件回填，同时原样上抛给
+ * ChatView 的「下一步建议」，emits 契约不变）。
+ *
+ * 只用于层级：`0` 时把「变更」那一块整段收掉（工单 A-4「有文件时一个 chip、
+ * 无则不渲染」）。注意 `stats` 对「清单为空」与「加载失败 / 无法归属」都给 0，
+ * 所以这里只压掉 chip 表头与「本轮未修改任何文件」这一行，
+ * 其余状态注记（unscoped / degraded / error）照旧如实可见。
+ */
+const turnChangeFiles = ref(0)
+function onTurnChangeStats(payload: { files: number, canRevert: boolean }) {
+  turnChangeFiles.value = Number.isFinite(payload?.files) ? Math.max(0, payload.files) : 0
+  emit('turnChangeStats', payload)
+}
+
 function epochMilliseconds(value: string | number | null | undefined): number {
   if (value == null) return 0
   const parsed = typeof value === 'number'
@@ -673,9 +494,9 @@ const showFullMessageAction = computed(() =>
 // A citation pill in the body asks the paired SourcesRow to reveal + highlight
 // the source it points at. No-op when no SourcesRow is mounted (which only
 // happens when there are no sources, so the body has no pills either).
-const sourcesRowRef = ref<InstanceType<typeof SourcesRow> | null>(null)
+const trayRef = ref<InstanceType<typeof TurnTray> | null>(null)
 function onCitation(sourceId: number) {
-  sourcesRowRef.value?.focusSource(sourceId)
+  trayRef.value?.focusSource(sourceId)
 }
 
 const { copyState, copyIconName, copyTitle, copyLiveText, onCopyClick } = useCopyFeedback(
@@ -1133,6 +954,17 @@ function withMaintenanceSummary(label: string): string {
   return [label, maintenance].filter(Boolean).join(' · ')
 }
 
+/**
+ * 过程行的一行索引文案（工单 A-4「过程收成一行『过程 · N 步 · Ns』」）。
+ *
+ * 复用既有 key `chat.activitySteps`（en「Activity · {count} steps」/
+ * zh「活动 · {count} 步」），不新增文案：正文已经在它上面，这一行只是过程的索引，
+ * 不再用「本轮结束」这类状态词占主视觉位。异常终态仍如实显示状态 + 计时。
+ */
+const activityStepCountLabel = computed(() =>
+  String(t('chat.activitySteps', { count: activityStepCount.value })),
+)
+
 const activitySummaryLabel = computed(() => {
   if (outcomePresentation.value !== 'completed') {
     const label = String(t({
@@ -1150,7 +982,7 @@ const activitySummaryLabel = computed(() => {
   }
   if (activityCompletionConfirmed.value) {
     return withMaintenanceSummary([
-        String(t('chat.activity.lifecycle.settled')),
+        activityStepCountLabel.value,
         activityCompactElapsedLabel.value,
       ].filter(Boolean).join(' · '))
   }
@@ -1188,6 +1020,130 @@ function ensembleRole(role: string, label: string): string {
   if (normalized === 'fallback single') return 'fallback'
   return label || normalized || 'member'
 }
+
+// ── 六构件呈现模型（设计稿 §十五）──────────────────────────────────────
+// 回合级判断仍只有这一份实现：构件只负责把这一块渲染出来，事件原样上抛。
+const headModel = computed<TurnHeadModel>(() => ({
+  showHeader: props.message.showHeader,
+  stopNotice: props.message.stopNotice,
+  effortNotice: props.message.effortNotice,
+  timeIso: timeIso.value,
+  timeAbs: timeAbs.value,
+  timeRel: timeRel.value,
+  timeFull: timeFull.value,
+  compactMeta: compactMeta.value,
+  provenance: provenance.value,
+  provenanceLabel: provenanceLabel.value,
+  provenanceTitle: provenanceTitle.value,
+  showOutcome: !!props.showTurnOutcome
+    && !!props.message.turnOutcome
+    && !hasActivity.value
+    && !hasPlan.value,
+  outcome: props.message.turnOutcome,
+}))
+
+const answerModel = computed<TurnAnswerModel>(() => {
+  const projection = activityProjection.value
+  return {
+    showPlanIntro: hasPlan.value && projection.canSeparateActivity && !!projection.answerPart,
+    showAnswer: projection.canSeparateActivity && !!projection.answerPart && !hasPlan.value,
+    answerPart: projection.answerPart ?? null,
+    sources: props.message.sources ?? [],
+    live: activityLifecycle.value === 'working' || activityLifecycle.value === 'answering',
+    hasActivity: hasActivity.value,
+  }
+})
+
+const spineModel = computed<TurnSpineModel>(() => ({
+  canSeparate: activityProjection.value.canSeparateActivity,
+  hasActivity: hasActivity.value,
+  disclosure: {
+    lifecycle: activityLifecycle.value,
+    stepCount: activityStepCount.value,
+    failureCount: 0,
+    durationSeconds: activityDurationSeconds.value,
+    summaryLabel: displayActivitySummaryLabel.value,
+    detailLabel: displayActivityDetailLabel.value,
+    phaseLabel: hasPlan.value ? t('chat.plan.process') : '',
+    completionConfirmed: activityCompletionConfirmed.value,
+    defaultOpen: activityDefaultOpen.value,
+    stateKey: activityStateKey.value,
+    continuityKey: activityContinuityKey.value,
+  },
+  reasoning: {
+    part: reasoningPart.value,
+    live: activityLifecycle.value === 'working' || activityLifecycle.value === 'answering',
+    embedded: hasPlan.value,
+    hideSummary: hasPlan.value,
+    nested: !hasPlan.value,
+  },
+  timelineVisible: visibleActivityItems.value.length > 0
+    || activityProjection.value.statusSteps.length > 0,
+  timeline: {
+    projection: visibleActivityProjection.value,
+    timelineItems: visibleActivityItems.value,
+    stateScope: toolStateScope.value,
+    isToolGroupOpen: props.isToolGroupOpen,
+    isToolItemOpen: props.isToolItemOpen,
+    toolGroupStatusText: props.toolGroupStatusText,
+    toolStatusText: props.toolStatusText,
+    toolSecondaryText: props.toolSecondaryText,
+  },
+  legacy: {
+    items: visibleLegacyTimelineItems.value,
+    stateScope: toolStateScope.value,
+    isToolGroupOpen: props.isToolGroupOpen,
+    isToolItemOpen: props.isToolItemOpen,
+    toolGroupStatusText: props.toolGroupStatusText,
+    toolStatusText: props.toolStatusText,
+    toolSecondaryText: props.toolSecondaryText,
+  },
+  statusHistory: statusHistory.value,
+  plans: planParts.value.map(part => ({ key: part.key, plan: part.plan })),
+  planActionsDisabled: props.planActionsDisabled,
+  planActionPending: props.planActionPending,
+  computerUse: {
+    events: computerUseEvents.value,
+    sessionKey: props.sessionKey || '',
+    authToken: props.authToken,
+  },
+}))
+
+const trayModel = computed<TurnTrayModel>(() => ({
+  showSummary: showTurnSummaryCard.value,
+  summary: {
+    metrics: props.message.turnMetrics,
+    fallback: turnSummaryFallback.value,
+    sessionKey: props.sessionKey || '',
+    since: props.turnStartedAt ?? null,
+    until: turnEndedAt.value,
+  },
+  turnChangeFiles: turnChangeFiles.value,
+  showDoneBlock: showDoneBlock.value,
+  truncated: props.message.truncated,
+  artifacts: props.message.artifacts ?? [],
+  navigationArtifacts: props.artifactNavigationItems,
+  sessionKey: props.sessionKey,
+  authToken: props.authToken,
+  preferWorkbench: props.workbenchEnabled,
+  taskPanelAvailable: props.taskPanelAvailable && !props.shareMode,
+  toolCalls: props.message.toolCalls ?? [],
+  sources: props.message.sources ?? [],
+  showFileChanges: showFileChanges.value,
+  diffSessionKey: props.sessionKey || '',
+}))
+
+const receiptModel = computed<TurnReceiptModel>(() => ({
+  showReceipt: showReceipt.value,
+  sessionKey: props.sessionKey || '',
+  since: props.turnStartedAt ?? null,
+  until: turnEndedAt.value,
+  stampPath: verifyStampPath.value,
+}))
+
+const interruptModel = computed<TurnInterruptModel>(() => ({
+  parts: standaloneInterruptParts.value.map(part => ({ key: part.key, part })),
+}))
 </script>
 
 <style scoped>
@@ -1292,7 +1248,7 @@ function ensembleRole(role: string, label: string): string {
 }
 
 /* 角色标签：分组首条才出现（头像 + 名字 + 时间）。 */
-.msg-role-head {
+:deep(.msg-role-head) {
   display: flex;
   align-items: center;
   gap: 0.375rem;
@@ -1303,14 +1259,14 @@ function ensembleRole(role: string, label: string): string {
   line-height: 1.4;
 }
 
-.msg-effort-note {
+:deep(.msg-effort-note) {
   margin: 0 0 0.375rem;
   color: var(--text-dim);
   font-size: var(--fs-xs);
 }
 
 /* 第 7 条：流被截断时的条内提示。低饱和左侧色条，不抢正文但不会被折叠隐藏。 */
-.msg-truncated-note {
+:deep(.msg-truncated-note) {
   margin: 0 0 0.5rem;
   padding: 0.375rem 0.5rem;
   border-left: 2px solid var(--warn);
@@ -1320,17 +1276,17 @@ function ensembleRole(role: string, label: string): string {
   font-size: var(--fs-xs);
 }
 
-.msg-role-name {
+:deep(.msg-role-name) {
   font-weight: 600;
   color: var(--text-muted);
 }
 
-.msg-role-time {
+:deep(.msg-role-time) {
   color: var(--text-dim);
   font-variant-numeric: tabular-nums;
 }
 
-.msg-role-avatar {
+:deep(.msg-role-avatar) {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -1342,13 +1298,180 @@ function ensembleRole(role: string, label: string): string {
   color: var(--accent);
 }
 
-.assistant-answer--separated {
+:deep(.assistant-answer--separated) {
   margin-top: 0;
   padding-top: 0.75rem;
   border-top: 1px solid var(--hairline);
 }
 
-.plan-message-card {
+/* ══ 一轮助手回复的层级（工单 A-4 · 2026-12-03）═══════════════════════
+   真机反馈：settled 轮读起来像四张等宽灰卡（本轮结束 / 本轮 / 变更 / 交付回执），
+   真正的回答反而压在折叠里。下面只动**呈现层**——DOM 结构、data-testid、props、
+   emits、RPC 与数据口径全部不变，因此：
+     1. 答案正文是第一视觉块，它和下面的过程行之间不再画分隔线装成两张卡；
+     2. 过程收成一行折叠控件（去掉 chat-surface-v2 给 `.assistant-activity` 加的卡面）；
+     3. 本轮指标降为 mono 12px 的 muted 脚注一行；
+     4. 「变更」有文件时是一枚 chip，空回合整块不出现（`unscoped / degraded / error`
+        这些如实说明按 `data-state` 保留，不被层级压缩抹掉）；
+     5. 交付回执收成一行，三态用色点表达，红框整块卡取消。
+   特异性口径：chat-surface-v2.css 用 `.chat.chat-surface-v2 .x`（=3 个类级），
+   这里一律 `.msg-ai .msg-ai-main …`（≥4）压过它。**不覆盖 border-radius**——
+   圆角由主题契约持有（e2e/theme-message-cards.spec.ts）。 */
+
+/* 1. 答案第一：`.assistant-answer--lead` 与 v2 的 `.assistant-answer--separated`
+      挂在同一元素上，这里把分隔线收掉（v2 = 3 类，此处 = 4）。 */
+.msg-ai .msg-ai-main :deep(.assistant-answer--lead) {
+  margin-top: 0;
+  padding-top: 0;
+  border-top: 0;
+}
+
+/* 2. 过程 → 一行索引（「活动 · N 步 · Ns」，展开后仍是原来的时间线）。
+      只压平**正常完成**的轮次：failed / interrupted 仍保留 v2 的卡面，异常终态
+      该继续看起来像一个状态块，而不是被降级成正文旁的 quietly 小字。 */
+.msg-ai .msg-ai-main :deep(.assistant-activity--settled:not(.assistant-activity--failed):not(.assistant-activity--interrupted)) {
+  padding: 0;
+  border: 0;
+  background: none;
+}
+
+/* 展开的过程明细跟答案之间保留一次缩进，不再另起卡面。 */
+.msg-ai .msg-ai-main :deep(.assistant-activity__body-inner) {
+  padding-left: var(--sp-3, 12px);
+}
+
+/* 3. 本轮指标 → 答案下面的脚注一行。 */
+.msg-ai .msg-ai-main :deep(.turn-summary-footnote) {
+  gap: var(--sp-1, 4px) var(--sp-2, 8px);
+  margin-top: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--text-dim);
+  font-family: var(--font-mono);
+  font-size: var(--fs-xs);
+  line-height: 1.6;
+}
+
+.msg-ai .msg-ai-main :deep(.turn-summary-footnote .turn-summary__title) {
+  color: var(--text-dim);
+  font-weight: 500;
+}
+
+.msg-ai .msg-ai-main :deep(.turn-summary-footnote .turn-summary__label) {
+  color: var(--text-dim);
+}
+
+/* 脚注里的数值不再是「表格里的一列」，与标签同色，只保留等宽对齐。 */
+.msg-ai .msg-ai-main :deep(.turn-summary-footnote .turn-summary__value) {
+  color: var(--text-muted);
+}
+
+/* 用「·」把六项指标连成一行句子（装饰性伪元素，不进朗读文本结构）。 */
+.msg-ai .msg-ai-main :deep(.turn-summary-footnote .turn-summary__title)::after,
+.msg-ai .msg-ai-main :deep(.turn-summary-footnote .turn-summary__metric + .turn-summary__metric)::before {
+  content: "·";
+  margin: 0 var(--sp-1, 4px);
+  color: var(--text-dim);
+  opacity: 0.6;
+}
+
+/* 4. 「变更」→ 一枚 chip，与脚注同一行；空回合整块不出现。 */
+.msg-ai .msg-ai-main :deep(.turn-summary-footnote .turn-summary__changes) {
+  flex: 0 1 auto;
+  width: auto;
+  margin-top: 0;
+}
+
+.msg-ai .msg-ai-main :deep(.turn-summary-footnote .tcs) {
+  border-top: 0;
+}
+
+/* 展开清单时回到整行，路径不至于被 chip 宽度挤掉。 */
+.msg-ai .msg-ai-main :deep(.turn-summary-footnote .tcs:has(.tcs__list)) {
+  flex: 1 1 100%;
+  width: 100%;
+}
+
+.msg-ai .msg-ai-main :deep(.turn-summary-footnote .tcs__bar) {
+  gap: var(--sp-1, 4px);
+  padding-top: 0;
+}
+
+.msg-ai .msg-ai-main :deep(.turn-summary-footnote .tcs__toggle) {
+  flex: 0 1 auto;
+  gap: var(--sp-1, 4px);
+  min-height: 1.75rem;
+  padding: 0 var(--sp-2, 8px);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-pill);
+  background: var(--bg-elevated);
+  color: var(--text-muted);
+}
+
+.msg-ai .msg-ai-main :deep(.turn-summary-footnote .tcs__toggle:hover) {
+  background: var(--bg-hover);
+  color: var(--text);
+}
+
+/* files === 0 且后端确实给了「本轮无改动」的状态时不渲染这一块；
+   unscoped / degraded / error / loading 保留——那是诚实的信号，不是装饰。 */
+.msg-ai .msg-ai-main :deep(.turn-summary-footnote--empty-changes .tcs[data-state='list']) {
+  display: none;
+}
+
+/* 5. 交付回执 → 一行三态（绿点=已核验 / 灰字=不可用或未生成 / 红点=失败）。 */
+.msg-ai .msg-ai-main :deep(.receipt) {
+  margin-top: 0;
+  border: 0;
+  background: none;
+  overflow: visible;
+}
+
+.msg-ai .msg-ai-main :deep(.receipt__head) {
+  padding: 0;
+  color: var(--text-muted);
+}
+
+.msg-ai .msg-ai-main :deep(.receipt__head:hover) {
+  background: none;
+  color: var(--text);
+}
+
+.msg-ai .msg-ai-main :deep(.receipt__title) {
+  color: var(--text-muted);
+  font-weight: 500;
+}
+
+/* 结论胶囊前加色点：`background: currentColor` 直接吃各 tone 的文字色，
+   颜色与文字双编码，不再靠整块红框。 */
+.msg-ai .msg-ai-main :deep(.receipt__verdict)::before {
+  content: "";
+  display: inline-block;
+  width: 0.375rem;
+  height: 0.375rem;
+  margin-right: var(--sp-1, 4px);
+  border-radius: var(--radius-full);
+  background: currentColor;
+  vertical-align: middle;
+}
+
+/* 折叠态只占一行：证据第二行随展开出现（数据与展开逻辑没改）。 */
+.msg-ai .msg-ai-main :deep(.receipt__head[aria-expanded='false'] ~ .receipt__evidence) {
+  display: none;
+}
+
+.msg-ai .msg-ai-main :deep(.receipt__evidence) {
+  padding: 0;
+}
+
+.msg-ai .msg-ai-main :deep(.receipt__head[aria-expanded='false'] ~ .receipt__note) {
+  margin: 0;
+  padding: 0;
+  color: var(--text-dim);
+}
+
+:deep(.plan-message-card) {
   width: 100%;
   max-width: none;
   margin: 0;
@@ -1403,19 +1526,19 @@ function ensembleRole(role: string, label: string): string {
   padding: 1px var(--sp-2);
 }
 
-.msg-ai-ending--done {
+:deep(.msg-ai-ending--done) {
   margin-top: 0.625rem;
 }
 
-.msg-ai-ending--done :deep(.msg-artifacts) {
+:deep(.msg-ai-ending--done .msg-artifacts) {
   margin: 0;
 }
 
-.msg-ai-ending--done :deep(.sources-row) {
+:deep(.msg-ai-ending--done .sources-row) {
   margin: 0.5rem 0 0;
 }
 
-.msg-ai-ending--done + .msg-ai-footer {
+:deep(.msg-ai-ending--done) + .msg-ai-footer {
   margin-top: 0.5rem;
 }
 

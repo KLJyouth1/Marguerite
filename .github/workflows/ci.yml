@@ -1,7 +1,7 @@
 # =============================================================================
 # Marguerite — continuous integration
 # -----------------------------------------------------------------------------
-# Five jobs, each answering one question a reviewer would ask:
+# Six jobs, each answering one question a reviewer would ask:
 #
 #   docs     : do the docs still describe CLI surface that actually exists?
 #   webui    : does the Vue 3 console typecheck, pass its unit tests, and bundle?
@@ -9,6 +9,7 @@
 #              then typecheck / lint / test / bundle?
 #   rust     : does the engine build, pass its unit tests, and stay warning-free?
 #   pyengine : does the Python sidecar's pytest suite pass?
+#   workbench: does the file-intelligence / LLM lab subproject pass its suite?
 #
 # `rust` needs `webui` because the console bundle is a declared Tauri resource —
 # see the comment above the webui job. It consumes the real bundle as an
@@ -30,7 +31,12 @@ name: CI
 
 on:
   push:
-    branches: [master, main]
+    # `muse-bridge` is the branch this repository is actually developed on
+    # (`git branch --show-current` = muse-bridge; `origin/muse-bridge` and
+    # `origin/muse-bridge-wip` both exist). It was absent from this list, so
+    # every push to it ran **no CI at all** — the only signal came from the
+    # developer's local `verify.sh`. Added 2026-12-07 (audit SD-01).
+    branches: [master, main, muse-bridge, 'muse-bridge-*']
   pull_request:
 
 # Read-only: CI never needs to write to the repository.

@@ -47,7 +47,16 @@ const VAGUE_RULES: &[(&[&str], &[&str])] = &[
         &["排版密度", "信息层级", "配色", "间距", "字体", "交互反馈"],
     ),
     (
-        &["手感不对", "不顺手", "不好用", "别扭", "卡顿", "很卡", "有点卡", "卡死"],
+        &[
+            "手感不对",
+            "不顺手",
+            "不好用",
+            "别扭",
+            "卡顿",
+            "很卡",
+            "有点卡",
+            "卡死",
+        ],
         &["响应延迟", "操作反馈", "操作路径", "状态可见性"],
     ),
     (
@@ -55,7 +64,15 @@ const VAGUE_RULES: &[(&[&str], &[&str])] = &[
         &["首屏时间", "渲染帧率", "网络请求", "数据量", "当前基线"],
     ),
     (
-        &["太乱", "很乱", "复杂", "看不懂", "不清楚", "信息太多", "找不到"],
+        &[
+            "太乱",
+            "很乱",
+            "复杂",
+            "看不懂",
+            "不清楚",
+            "信息太多",
+            "找不到",
+        ],
         &["信息分组", "层级", "命名", "引导", "搜索与筛选"],
     ),
     (
@@ -63,7 +80,14 @@ const VAGUE_RULES: &[(&[&str], &[&str])] = &[
         &["配色", "留白", "字体", "圆角", "动效"],
     ),
     (
-        &["优化一下", "改一下", "完善一下", "弄好点", "你看着办", "随便"],
+        &[
+            "优化一下",
+            "改一下",
+            "完善一下",
+            "弄好点",
+            "你看着办",
+            "随便",
+        ],
         &["改哪里", "改到什么程度", "验收标准"],
     ),
     (
@@ -108,11 +132,19 @@ const IMPLICIT_RULES: &[(&[&str], &[&str])] = &[
     ),
     (
         &["登录", "账号", "注册", "鉴权"],
-        &["失败原因可见", "会话过期与登出行为明确", "敏感信息不得明文落盘"],
+        &[
+            "失败原因可见",
+            "会话过期与登出行为明确",
+            "敏感信息不得明文落盘",
+        ],
     ),
     (
         &["支付", "下单", "扣款", "订单"],
-        &["重复提交必须幂等", "失败必须回滚/对账", "金额与状态以服务端为准"],
+        &[
+            "重复提交必须幂等",
+            "失败必须回滚/对账",
+            "金额与状态以服务端为准",
+        ],
     ),
     (
         &["删除", "移除", "清理"],
@@ -197,8 +229,25 @@ const PREMISE_RULES: &[PremiseRule] = &[
 
 /// 不可逆动作：与歧义同时出现时，才值得打断用户确认。
 const IRREVERSIBLE: &[&str] = &[
-    "删除", "删掉", "删了", "清空", "覆盖", "迁移", "发布", "上线", "生产环境", "生产库",
-    "数据库", "密钥", "付款", "转账", "授权", "永久", "不可逆", "格式化", "重置",
+    "删除",
+    "删掉",
+    "删了",
+    "清空",
+    "覆盖",
+    "迁移",
+    "发布",
+    "上线",
+    "生产环境",
+    "生产库",
+    "数据库",
+    "密钥",
+    "付款",
+    "转账",
+    "授权",
+    "永久",
+    "不可逆",
+    "格式化",
+    "重置",
     "rm -rf",
 ];
 
@@ -298,12 +347,9 @@ impl IntentReading {
                 vague.push(VagueReading {
                     phrase: (*phrase).to_string(),
                     dimensions: dimensions.to_vec(),
-                    measure_first: dimensions.iter().any(|d| {
-                        matches!(
-                            *d,
-                            "响应延迟" | "首屏时间" | "渲染帧率" | "当前基线"
-                        )
-                    }),
+                    measure_first: dimensions
+                        .iter()
+                        .any(|d| matches!(*d, "响应延迟" | "首屏时间" | "渲染帧率" | "当前基线")),
                 });
             }
         }
@@ -456,17 +502,17 @@ impl IntentReading {
         }
         match self.clarification.mode {
             ClarificationMode::Proceed => ClarificationGate::Proceed,
-            ClarificationMode::AskOnce => ClarificationGate::Ask {
-                rule: self.clarification.reason.clone(),
-                reason: "这条指令涉及不可逆动作，而我没法从你的话里确定范围和目标；\
+            ClarificationMode::AskOnce => {
+                ClarificationGate::Ask {
+                    rule: self.clarification.reason.clone(),
+                    reason: "这条指令涉及不可逆动作，而我没法从你的话里确定范围和目标；\
                          猜错之后退不回来。"
-                    .to_string(),
-                default_choice: self
-                    .clarification
-                    .default_choice
-                    .clone()
-                    .unwrap_or_else(|| "先按最小影响路径做 dry-run，保留回滚点，再执行".to_string()),
-            },
+                        .to_string(),
+                    default_choice: self.clarification.default_choice.clone().unwrap_or_else(
+                        || "先按最小影响路径做 dry-run，保留回滚点，再执行".to_string(),
+                    ),
+                }
+            }
         }
     }
 
@@ -545,7 +591,10 @@ fn detect_trailing(text: &str) -> Option<TrailingSignal> {
     }
 
     // 2)「等等，…」/「等一下」是打断，通常还有下文；「A、B、C 等等」才是列举收尾。
-    if t.starts_with("等等") || t.contains("等等，") || t.contains("等等,") || t.starts_with("等一下")
+    if t.starts_with("等等")
+        || t.contains("等等，")
+        || t.contains("等等,")
+        || t.starts_with("等一下")
     {
         return Some(TrailingSignal {
             kind: TrailingKind::Pause,
@@ -554,7 +603,9 @@ fn detect_trailing(text: &str) -> Option<TrailingSignal> {
     }
 
     // 3) 句尾连接词或未闭合标点 → 很可能没说完。
-    for phrase in ["然后", "就是", "还有", "以及", "并且", "但是", "不过", "因为", "所以"] {
+    for phrase in [
+        "然后", "就是", "还有", "以及", "并且", "但是", "不过", "因为", "所以",
+    ] {
         if t.ends_with(phrase) {
             return Some(TrailingSignal {
                 kind: TrailingKind::Incomplete,
@@ -684,11 +735,17 @@ mod tests {
     #[test]
     fn trailing_words_are_disambiguated() {
         assert_eq!(
-            IntentReading::analyze("要 A、B、C 等等").trailing.unwrap().kind,
+            IntentReading::analyze("要 A、B、C 等等")
+                .trailing
+                .unwrap()
+                .kind,
             TrailingKind::Enumeration
         );
         assert_eq!(
-            IntentReading::analyze("等等，还没说完").trailing.unwrap().kind,
+            IntentReading::analyze("等等，还没说完")
+                .trailing
+                .unwrap()
+                .kind,
             TrailingKind::Pause
         );
         assert_eq!(
@@ -696,7 +753,10 @@ mod tests {
             TrailingKind::Pause
         );
         assert_eq!(
-            IntentReading::analyze("先做登录，然后").trailing.unwrap().kind,
+            IntentReading::analyze("先做登录，然后")
+                .trailing
+                .unwrap()
+                .kind,
             TrailingKind::Incomplete
         );
 
@@ -759,10 +819,7 @@ mod tests {
     #[test]
     fn gate_matrix_block_skip_release() {
         let risky = IntentReading::analyze("把生产库没用的表都删了，你看着办");
-        assert!(matches!(
-            risky.gate(false),
-            ClarificationGate::Ask { .. }
-        ));
+        assert!(matches!(risky.gate(false), ClarificationGate::Ask { .. }));
         // 同一句话在会话已放行后不再拦。
         assert_eq!(risky.gate(true), ClarificationGate::Proceed);
 
@@ -792,7 +849,10 @@ mod tests {
 
         // 2) 前提错误：物理上做不到的「内置 + 零二次下载」。
         let r = IntentReading::analyze("WSL 必须内置，零二次下载");
-        assert!(r.premise_conflicts.iter().any(|p| p.trigger.contains("WSL")));
+        assert!(r
+            .premise_conflicts
+            .iter()
+            .any(|p| p.trigger.contains("WSL")));
         println!("[前提错误]\n{}", r.to_hint());
 
         // 3) 说一半：句尾「等等」是打断（没有顿号并列），不是列举收尾。

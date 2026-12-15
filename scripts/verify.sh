@@ -23,6 +23,7 @@
 #   bash scripts/verify.sh --e2e          # 仅 Web 端 Playwright e2e（自起隔离网关，跑确定性子集）
 #   bash scripts/verify.sh --fast          # 提交快闸：core 测试 + clippy + webui typecheck
 #   bash scripts/verify.sh --governance    # 仅治理层：门禁覆盖审计 + 五具名守卫（不依赖 cargo/npm，单独取证用）
+#   bash scripts/verify.sh --extensions    # 仅两版浏览器扩展夹具 + 分发一致性
 #
 # ⚠️ --governance 只覆盖治理层，不含硬编码门禁 / 编译 / 测试；拿到它的 exit 0
 #    只能说「治理层全绿」，绝不能据此声称全量门禁通过（见 AGENTS.md §8）。
@@ -362,7 +363,9 @@ PYENGINE_PY_MODULES=(pytest anyio httpx structlog typer rich pydantic websockets
 WORKBENCH_PY_MODULES=(pytest fastapi httpx pydantic)
 # server/requirements.txt 的硬依赖（可 import 部分）。`python_multipart` 是分发名
 # `python-multipart` 的模块名：app/main.py 用了 File/Form/UploadFile，缺它建路由即报错。
-SERVER_PY_MODULES=(pytest fastapi starlette pydantic httpx uvicorn cryptography python_multipart tzdata)
+# pymysql / sqlglot 虽在 MySQL 方言路径中延迟导入，但 server/tests 会直接执行
+# 这些路径；备用解释器若漏探，会把“依赖未装”误报成产品测试失败（2026-12-04 实测）。
+SERVER_PY_MODULES=(pytest fastapi starlette pydantic httpx uvicorn cryptography python_multipart tzdata pymysql sqlglot paramiko)
 
 PY=""
 PY_REASON=""
@@ -394,14 +397,20 @@ write_stamp() {
   # 其余组合都是全量语义。把治理层记成 full，等于让「只跑 4 个守卫」冒充全量。
   if [ "$MODE_FAST" -eq 1 ] && [ "$MODE_ALL" -eq 0 ] && [ "$MODE_CORE" -eq 0 ] \
      && [ "$MODE_WEBUI" -eq 0 ] && [ "$MODE_PYENGINE" -eq 0 ] && [ "$MODE_WORKBENCH" -eq 0 ] \
-     && [ "$MODE_SERVER" -eq 0 ]; then
+     && [ "$MODE_SERVER" -eq 0 ] && [ "$MODE_EXTENSIONS" -eq 0 ]; then
     mode_class="fast"
   elif [ "$MODE_GOVERNANCE" -eq 1 ] && [ "$MODE_ALL" -eq 0 ] && [ "$MODE_FAST" -eq 0 ] \
      && [ "$MODE_CORE" -eq 0 ] && [ "$MODE_WEBUI" -eq 0 ] && [ "$MODE_WEBSITE" -eq 0 ] \
      && [ "$MODE_GUI" -eq 0 ] && [ "$MODE_PYENGINE" -eq 0 ] && [ "$MODE_WORKBENCH" -eq 0 ] \
      && [ "$MODE_SERVER" -eq 0 ] \
-     && [ "$MODE_E2E" -eq 0 ] && [ "$MODE_RELEASE" -eq 0 ]; then
+     && [ "$MODE_E2E" -eq 0 ] && [ "$MODE_RELEASE" -eq 0 ] && [ "$MODE_EXTENSIONS" -eq 0 ]; then
     mode_class="governance"
+  elif [ "$MODE_EXTENSIONS" -eq 1 ] && [ "$MODE_ALL" -eq 0 ] && [ "$MODE_FAST" -eq 0 ] \
+     && [ "$MODE_GOVERNANCE" -eq 0 ] && [ "$MODE_CORE" -eq 0 ] && [ "$MODE_WEBUI" -eq 0 ] \
+     && [ "$MODE_WEBSITE" -eq 0 ] && [ "$MODE_GUI" -eq 0 ] && [ "$MODE_PYENGINE" -eq 0 ] \
+     && [ "$MODE_WORKBENCH" -eq 0 ] && [ "$MODE_SERVER" -eq 0 ] \
+     && [ "$MODE_E2E" -eq 0 ] && [ "$MODE_RELEASE" -eq 0 ]; then
+    mode_class="extensions"
   fi
   local clean_flag="false"
   [ "$DO_CLEAN" -eq 1 ] && clean_flag="true"
@@ -779,6 +788,13 @@ check_skill_manifest() {
     scripts/check-skill-manifest.py
 }
 
+# 随桌面端分发的 relationship-coach 产品技能有独立的场景/脱敏契约；
+# 不接入调度就会成为 gate-coverage 判定的孤儿，结构损坏也不会挡住发布。
+check_relationship_coach_skill() {
+  run_py_doc_check "relationship-coach 产品技能自检 (check-relationship-coach-skill.py)" \
+    scripts/check-relationship-coach-skill.py
+}
+
 # cmd.exe 按**字节窗口**啃批处理文件：UTF-8 无 BOM + 中文时窗口会落在多字节字符
 # 中间，于是一行被切成两行假命令 —— 实测 package_full.cmd 因此吐出 71 行 stderr，
 # 而且被截断的那半边可能是一条真命令（不是单纯的乱码）。这类缺陷只在
@@ -972,6 +988,20 @@ check_tokens_sync() {
     node scripts/check-tokens-sync.mjs
 }
 
+# 品牌 strike 橙带与移动端资源令牌，两条此前都是「脚本存在但无人调度」的孤儿：
+# 跨端品牌门禁曾把 20 个落在 hue 14–32° 的橙色字面量判红（webui 主题 + design/tokens.json），
+# 移动端门禁曾把 11 个裸色/裸 dp 判红（Android XML 资源）。两者清零后必须真正接进闸门，
+# 否则下一次「顺手加个橙色」照样没人拦。
+check_cross_surface_brand() {
+  run_py_doc_check "跨端品牌色带 (check-cross-surface-brand.py)" \
+    scripts/check-cross-surface-brand.py
+}
+
+check_mobile_tokens() {
+  run_py_doc_check "移动端资源令牌 (check-mobile-tokens.py)" \
+    scripts/check-mobile-tokens.py
+}
+
 # `npm ci` 要求 package.json 与 package-lock.json 完全自洽，否则直接报错：
 #   "`npm ci` can only install packages when your package.json and
 #    package-lock.json … are in sync" / "Missing: <pkg>@<ver> from lock file"
@@ -1089,12 +1119,13 @@ WEBUI_E2E_GREEN=(
   e2e/pet.spec.ts
   e2e/preview-origin-csp.spec.ts
   e2e/settings-modal.spec.ts
+  e2e/shell-viewport.spec.ts
   e2e/silent-failures.spec.ts
   e2e/studio-selection.spec.ts
   e2e/theme.spec.ts
   e2e/user-message-newlines.spec.ts
 )
-# 上面的 18 个文件在隔离网关下的实测通过数（2026-09-25，--retries=0；R47 岛屿档位 2 例、
+# 上面的 19 个文件在隔离网关下的实测通过数（2026-09-25，--retries=0；R47 岛屿档位 2 例、
 # R48 桌宠悬停 1 例、R49 theme 14 例、R51 settings-modal 22 例、
 # R52 meta-ribbon 8 例 + floating-composer 3 例、R53 preview-origin-csp 1 例、
 # R55 brand-keys.guard 2 例 —— 后者是纯文件系统 lint，不需要网关/浏览器；
@@ -1108,13 +1139,15 @@ WEBUI_E2E_GREEN=(
 # 2D blocking 参数提交，以及 Studio 资产到 Design 的认证持久化深链。
 # ⚠️ preview-origin-csp 依赖 `openssl` 在 PATH 上（自签 127.0.0.1 证书）；Git Bash 的
 # mingw64 自带，缺失时该例会在证书那步失败——是环境缺失，不是产品回归。
-WEBUI_E2E_BASELINE=111
+# 2026-12-14 增 shell-viewport 7 例：1024/1280/1440 三档外壳几何、上下拉面板、
+# 右槽并排与模态判据、文本截断与字号下限，以及「模型信息全应用只出现一次」。
+WEBUI_E2E_BASELINE=118
 # 「按设计跳过」的条数上限：显式 test.skip（OPENSQUILLA_E2E_LIVE 未开启、无 WebGL、
 # 网关无数据等）不再被算成 UNVERIFIED，但也永远不计入 PASS。允许多少条由这里钉死，
 # 多跳一条即判红（棘轮只许收紧）。当前 2 条：approval-card 的 LIVE 用例与
 # preview-origin-csp 的 openssl 缺失分支。
 WEBUI_E2E_MAX_SKIP="${WEBUI_E2E_MAX_SKIP:-2}"
-WEBUI_E2E_BACKLOG=17
+WEBUI_E2E_BACKLOG=16
 WEBUI_E2E_PORT="${WEBUI_E2E_PORT:-18877}"
 # 并发度：4 worker 在 12 核机上仍会偶发「菜单点击时组件重渲染 → URL 未变」。
 # 棘轮要的是确定性，不是最快；默认 2，可用 WEBUI_E2E_WORKERS 覆盖（仅在确认更高并发稳定时）。
@@ -1665,10 +1698,28 @@ check_server_tests() {
     bash -c "cd server && '$PY' -m pytest tests -q --no-header -p no:cacheprovider"
 }
 
+# 迁移三向对账（只读）：磁盘 SQL ↔ MIGRATIONS 注册表 ↔ 活库 schema。
+# 依赖本地活库 server/data/site.db（.gitignore 忽略，clean clone 不存在）——无活库时
+# 脚本 exit 2，本层按环境记 [SKIP]（[SKIP] 永不算通过）。exit 1 = 真实漂移，判红。
+check_migration_drift() {
+  local label="迁移三向对账 (check-migration-drift.py)"
+  require_python "$label" || return 0
+  if [ ! -f scripts/check-migration-drift.py ]; then
+    fail_check "$label" "调度表登记的门禁脚本不存在：scripts/check-migration-drift.py
+  → 删/改名门禁脚本必须同步改 verify.sh，否则等于静默取消一道闸"
+    return 0
+  fi
+  if [ ! -f server/data/site.db ]; then
+    skip_check "$label" "本地无活库 server/data/site.db（被 .gitignore 忽略，clean clone 不存在）——先启动一次站点或执行 server 迁移脚本，再做三向对账"
+    return 0
+  fi
+  run_check "$label" "$PY" scripts/check-migration-drift.py --db server/data/site.db
+}
+
 # ---------------------------------------------------------------------------
 # 参数解析
 # ---------------------------------------------------------------------------
-MODE_ALL=0; MODE_CORE=0; MODE_WEBUI=0; MODE_WEBSITE=0; MODE_GUI=0; MODE_PYENGINE=0; MODE_WORKBENCH=0; MODE_SERVER=0; MODE_FAST=0; MODE_RELEASE=0; DO_CLEAN=0; MODE_E2E=0; MODE_GOVERNANCE=0
+MODE_ALL=0; MODE_CORE=0; MODE_WEBUI=0; MODE_WEBSITE=0; MODE_GUI=0; MODE_PYENGINE=0; MODE_WORKBENCH=0; MODE_SERVER=0; MODE_FAST=0; MODE_RELEASE=0; DO_CLEAN=0; MODE_E2E=0; MODE_GOVERNANCE=0; MODE_EXTENSIONS=0
 for arg in "$@"; do
   case "$arg" in
     --all)       MODE_ALL=1;;
@@ -1682,6 +1733,7 @@ for arg in "$@"; do
     --e2e)       MODE_E2E=1;;
     --fast)      MODE_FAST=1;;
     --governance) MODE_GOVERNANCE=1;;
+    --extensions) MODE_EXTENSIONS=1;;
     --release)   MODE_RELEASE=1; MODE_ALL=1;;
     --clean)     DO_CLEAN=1;;
     -h|--help)
@@ -1690,7 +1742,7 @@ for arg in "$@"; do
   esac
 done
 # 未指定任何模式 → 默认 --all
-if [ "$MODE_ALL" -eq 0 ] && [ "$MODE_CORE" -eq 0 ] && [ "$MODE_WEBUI" -eq 0 ] && [ "$MODE_WEBSITE" -eq 0 ] && [ "$MODE_GUI" -eq 0 ] && [ "$MODE_PYENGINE" -eq 0 ] && [ "$MODE_WORKBENCH" -eq 0 ] && [ "$MODE_SERVER" -eq 0 ] && [ "$MODE_FAST" -eq 0 ] && [ "$MODE_E2E" -eq 0 ] && [ "$MODE_GOVERNANCE" -eq 0 ]; then
+if [ "$MODE_ALL" -eq 0 ] && [ "$MODE_CORE" -eq 0 ] && [ "$MODE_WEBUI" -eq 0 ] && [ "$MODE_WEBSITE" -eq 0 ] && [ "$MODE_GUI" -eq 0 ] && [ "$MODE_PYENGINE" -eq 0 ] && [ "$MODE_WORKBENCH" -eq 0 ] && [ "$MODE_SERVER" -eq 0 ] && [ "$MODE_FAST" -eq 0 ] && [ "$MODE_E2E" -eq 0 ] && [ "$MODE_GOVERNANCE" -eq 0 ] && [ "$MODE_EXTENSIONS" -eq 0 ]; then
   MODE_ALL=1
 fi
 
@@ -1698,7 +1750,7 @@ echo "${C_HEAD}############################################################${C_R
 echo "${C_HEAD}# Marguerite 完成前验证闸门  ($(date '+%Y-%m-%d %H:%M:%S'))${C_RST}"
 echo "${C_HEAD}# 根: $ROOT${C_RST}"
 # 模式标签只在这里派生一次：banner 与汇总段的 `MODE=` 共用，避免两处说法漂移。
-MODE_LABEL="$([ $MODE_FAST -eq 1 ] && echo ' fast')$([ $MODE_GOVERNANCE -eq 1 ] && echo ' governance')$([ $MODE_CORE -eq 1 ] && echo ' core')$([ $MODE_WEBUI -eq 1 ] && echo ' webui')$([ $MODE_WEBSITE -eq 1 ] && echo ' website')$([ $MODE_GUI -eq 1 ] && echo ' gui')$([ $MODE_PYENGINE -eq 1 ] && echo ' pyengine')$([ $MODE_WORKBENCH -eq 1 ] && echo ' workbench')$([ $MODE_SERVER -eq 1 ] && echo ' server')$([ $MODE_E2E -eq 1 ] && echo ' e2e')$([ $MODE_ALL -eq 1 ] && echo ' all')$([ $MODE_RELEASE -eq 1 ] && echo ' release')$([ $DO_CLEAN -eq 1 ] && echo ' +clean')"
+MODE_LABEL="$([ $MODE_FAST -eq 1 ] && echo ' fast')$([ $MODE_GOVERNANCE -eq 1 ] && echo ' governance')$([ $MODE_CORE -eq 1 ] && echo ' core')$([ $MODE_WEBUI -eq 1 ] && echo ' webui')$([ $MODE_WEBSITE -eq 1 ] && echo ' website')$([ $MODE_GUI -eq 1 ] && echo ' gui')$([ $MODE_PYENGINE -eq 1 ] && echo ' pyengine')$([ $MODE_WORKBENCH -eq 1 ] && echo ' workbench')$([ $MODE_SERVER -eq 1 ] && echo ' server')$([ $MODE_E2E -eq 1 ] && echo ' e2e')$([ $MODE_EXTENSIONS -eq 1 ] && echo ' extensions')$([ $MODE_ALL -eq 1 ] && echo ' all')$([ $MODE_RELEASE -eq 1 ] && echo ' release')$([ $DO_CLEAN -eq 1 ] && echo ' +clean')"
 echo "${C_HEAD}# 模式:${MODE_LABEL}${C_RST}"
 echo "${C_HEAD}############################################################${C_RST}"
 
@@ -2193,6 +2245,146 @@ check_build_disk() {
   run_check "构建磁盘闸 (check-build-disk.py)" "$PY" scripts/check-build-disk.py
 }
 
+# 两版浏览器扩展的门禁（2026-12-13 接入）。此前 extensions/tests 下的端到端夹具与分发一致性
+# 校验完全没有调度 —— 扩展产物可以在没有任何门禁的情况下随仓库发布。
+# 入口脚本缺失一律 fail_check（删门禁必须变红）；只有 node 本身不可用才记 SKIP（SKIP 永不算通过）。
+# 不为 Playwright 缺失做额外 SKIP：夹具自己缺 Playwright 时以 exit 2 结束，必须如实变成 FAIL。
+check_extension_tests() {
+  local name="扩展端到端夹具 (node extensions/tests/run.cjs)"
+  if ! command -v node >/dev/null 2>&1; then
+    skip_check "$name" "node 不可用"
+    return 0
+  fi
+  if [ ! -f extensions/tests/run.cjs ]; then
+    fail_check "$name" "extensions/tests/run.cjs 不存在 —— 扩展夹具入口被删/改名，必须同步改 verify.sh"
+    return 0
+  fi
+  run_check "$name" node extensions/tests/run.cjs
+}
+
+check_extension_distribution() {
+  local name="扩展分发一致性 (node extensions/tests/verify-distribution.cjs)"
+  if ! command -v node >/dev/null 2>&1; then
+    skip_check "$name" "node 不可用"
+    return 0
+  fi
+  if [ ! -f extensions/tests/verify-distribution.cjs ]; then
+    fail_check "$name" "extensions/tests/verify-distribution.cjs 不存在 —— 分发校验入口被删/改名，必须同步改 verify.sh"
+    return 0
+  fi
+  run_check "$name" node extensions/tests/verify-distribution.cjs
+}
+
+# 扩展真实运行时取证（2026-12-13 接入）。夹具与分发一致性都读不到真实浏览器：
+# 管理员版扩展曾因 manifest 的 web_accessible_resources.matches 写成 /admin/* 被浏览器
+# 整包拒载，而桩夹具与静态对账都发现不了 —— 只有真起一个能加载扩展的 Chromium 才看得见。
+# 脚本退出码：0 = 六条事实全 PASS；1 = 有 FAIL；2 = 仪器/环境错误（起不来能加载扩展的浏览器）；
+# 3 = 无 FAIL 但有 UNVERIFIED。exit 2 记 SKIP（未验证不计入通过），exit 3 必须落 FAIL。
+check_extension_runtime() {
+  local name="扩展真实运行时取证 (node extensions/tests/chrome-runtime.cjs)"
+  if ! command -v node >/dev/null 2>&1; then
+    skip_check "$name" "node 不可用"
+    return 0
+  fi
+  if [ ! -f extensions/tests/chrome-runtime.cjs ]; then
+    fail_check "$name" "extensions/tests/chrome-runtime.cjs 不存在 —— 真实运行时取证入口被删/改名，必须同步改 verify.sh"
+    return 0
+  fi
+  local out rc
+  out="$(node extensions/tests/chrome-runtime.cjs 2>&1)"; rc=$?
+  log_check "$name" "$out"
+  printf '%s\n' "$out" | tail -n "$EVIDENCE_LINES"
+  if [ "$rc" -eq 0 ]; then
+    echo "${C_PASS}[PASS]${C_RST} $name"
+    PASSED+=("$name"); stamp_add "$name" pass 0
+  elif [ "$rc" -eq 2 ]; then
+    # 仪器/环境不可用（起不来能加载扩展的浏览器）≠ 通过：记 SKIP，汇总里显式列为未验证。
+    skip_check "$name" "真实运行时取证仪器/环境不可用（脚本 exit 2），未验证，不计入通过"
+  else
+    echo "${C_FAIL}[FAIL]${C_RST} $name (rc=$rc)"
+    FAILED+=("$name"); stamp_add "$name" fail "$rc"
+  fi
+}
+
+# 移动端门禁（2026-12-14 接入）。mobile/android 此前只有令牌门禁（check_mobile_tokens），
+# 单元测试与 release 产物都没有任何调度 —— 手机端可以带着红单测、截断包或未签名包随仓库走。
+# 工具链缺失一律 skip_check 并写明原因（[SKIP] 永远不算通过）；工具链齐备时测试失败必须判红。
+# ⚠️ PATH 上的 java 是 Oracle 1.8，跑不动 Gradle 8.9：只认 17+ 的 Temurin 或 Android Studio JBR。
+check_mobile_unit_tests() {
+  local name="移动端单元测试 (gradlew --no-daemon :testDebugUnitTest)"
+  local dir="mobile/android"
+  if [ ! -f "$dir/gradlew" ] || [ ! -f "$dir/gradle/wrapper/gradle-wrapper.jar" ]; then
+    skip_check "$name" "gradle wrapper 缺失（$dir/gradlew 或 $dir/gradle/wrapper/gradle-wrapper.jar 不存在；全新 clone 没有 wrapper）"
+    return 0
+  fi
+  local raw sdk=""
+  if [ -f "$dir/local.properties" ]; then
+    raw="$(sed -n 's/^sdk\.dir=//p' "$dir/local.properties" | head -n 1)"
+    # Java properties 转义：\\ → \，\: → :
+    sdk="$(printf '%s' "$raw" | sed -e 's/\\\\/\\/g' -e 's/\\:/:/g')"
+  fi
+  if [ -z "$sdk" ]; then
+    sdk="${ANDROID_SDK_ROOT:-${ANDROID_HOME:-}}"
+  fi
+  if [ -z "$sdk" ] || [ ! -d "$sdk" ]; then
+    skip_check "$name" "Android SDK 不可定位（$dir/local.properties 无可用 sdk.dir，且 ANDROID_SDK_ROOT / ANDROID_HOME 未指向存在的目录）"
+    return 0
+  fi
+  local jdk="" cand java_bin vline major
+  for cand in "${MARGUERITE_JDK17:-}" "${JAVA_HOME:-}" \
+              "C:/Program Files/Eclipse Adoptium"/jdk-* \
+              "C:/Program Files/Android/Android Studio/jbr"; do
+    [ -n "$cand" ] || continue
+    [ -d "$cand" ] || continue
+    java_bin=""
+    if [ -x "$cand/bin/java.exe" ]; then
+      java_bin="$cand/bin/java.exe"
+    elif [ -x "$cand/bin/java" ]; then
+      java_bin="$cand/bin/java"
+    else
+      continue
+    fi
+    vline="$("$java_bin" -version 2>&1 | head -n 1)"
+    major="$(printf '%s' "$vline" | sed -n 's/.*version "\([0-9][0-9]*\).*/\1/p')"
+    if [ -n "$major" ] && [ "$major" -ge 17 ]; then
+      jdk="$cand"
+      break
+    fi
+  done
+  if [ -z "$jdk" ]; then
+    skip_check "$name" "找不到 JDK 17+（PATH 上的 java 是 Oracle 1.8，不能用于 Gradle 8.9；已探测 MARGUERITE_JDK17 / JAVA_HOME / Temurin / Android Studio JBR）"
+    return 0
+  fi
+  run_check "$name" bash -c 'cd "$1" && JAVA_HOME="$2" PATH="$2/bin:$PATH" ./gradlew --no-daemon :testDebugUnitTest' _ "$dir" "$jdk"
+}
+
+# 移动端 release 产物核验（2026-12-14 接入）：体积 50–80 MB、签名可验、SHA256 可回读。
+# 脚本退出码：0 = 三条判据全绿；1 = 判红（越界 / 签名失败 / 摘要回读不一致）；
+# 2 = 无产物（mobile/android/build/ 被 gitignore，全新 clone 没有 APK）；3 = 仪器不可用（无 apksigner / JDK 17+）。
+# 2 与 3 都记 SKIP（未验证，不计入通过），绝不记成通过。
+check_mobile_artifact() {
+  local name="移动端 release 产物 (scripts/check-mobile-artifact.py)"
+  require_python "$name" || return 0
+  if [ ! -f scripts/check-mobile-artifact.py ]; then
+    fail_check "$name" "调度表登记的门禁脚本不存在：scripts/check-mobile-artifact.py
+  → 删/改名门禁脚本必须同步改 verify.sh，否则等于静默取消一道闸"
+    return 0
+  fi
+  local out rc
+  out="$("$PY" scripts/check-mobile-artifact.py 2>&1)"; rc=$?
+  log_check "$name" "$out"
+  printf '%s\n' "$out" | tail -n "$EVIDENCE_LINES"
+  if [ "$rc" -eq 0 ]; then
+    echo "${C_PASS}[PASS]${C_RST} $name"
+    PASSED+=("$name"); stamp_add "$name" pass 0
+  elif [ "$rc" -eq 2 ] || [ "$rc" -eq 3 ]; then
+    skip_check "$name" "未验证，不计入通过（脚本 exit $rc：$(printf '%s\n' "$out" | head -n 1)）"
+  else
+    echo "${C_FAIL}[FAIL]${C_RST} $name (rc=$rc)"
+    FAILED+=("$name"); stamp_add "$name" fail "$rc"
+  fi
+}
+
 # 治理层单档：不依赖 cargo/npm，用于快速取证「具名守卫都还在且都跑得动」。
 # 刻意不含 check_hardcoded_values / 编译 / 测试 —— 这不是全量门禁的替代品。
 if [ "$MODE_GOVERNANCE" -eq 1 ]; then
@@ -2317,6 +2509,7 @@ fi
 
 if [ "$MODE_SERVER" -eq 1 ]; then
   check_server_tests
+  check_migration_drift
 fi
 
 if [ "$MODE_ALL" -eq 1 ]; then
@@ -2353,6 +2546,7 @@ if [ "$MODE_ALL" -eq 1 ]; then
   check_design_authority
   check_doc_size
   check_skill_manifest
+  check_relationship_coach_skill
   check_readme_claims
   check_gate_facts
   check_action_evidence
@@ -2363,6 +2557,9 @@ if [ "$MODE_ALL" -eq 1 ]; then
   check_placeholder_data
   check_license_headers
   check_tokens_sync
+  check_cross_surface_brand
+  check_mobile_tokens
+  check_mobile_artifact
   check_webui_lockfile_sync
   check_dependency_audit
   check_gui_no_frontend
@@ -2371,6 +2568,13 @@ if [ "$MODE_ALL" -eq 1 ]; then
   check_workbench_version
   check_expert_parity
   check_change_ownership
+  # 2026-12-07 收紧：以下四个具名守卫此前只在 --governance / --core 里跑，
+  # 全量门禁（完成声明的唯一凭据）看不到它们 —— 磁盘写满、worktree 欠账回填、
+  # 批处理裸 LF、影视连续性判据坏死都可以在 --all 里无声通过。
+  check_build_disk
+  check_worktree_debt
+  check_cmd_line_endings
+  check_film_continuity
 
   # 阶段C只依赖阶段A；B 的硬编码/文档/静态失败不会让这些项目 NOT_RUN。
   echo "${C_HEAD}=== 阶段C：构建与测试（仅阶段A可阻断） ===${C_RST}"
@@ -2389,6 +2593,10 @@ if [ "$MODE_ALL" -eq 1 ]; then
   run_dependent "check_webui_e2e" check_webui_e2e
   run_dependent "check_gui_shell_check" check_gui_shell_check
   run_dependent "check_workspace_build" check_workspace_build
+  run_dependent "check_extension_tests" check_extension_tests
+  run_dependent "check_extension_distribution" check_extension_distribution
+  run_dependent "check_extension_runtime" check_extension_runtime
+  run_dependent "check_mobile_unit_tests" check_mobile_unit_tests
 fi
 
 if [ "$MODE_RELEASE" -eq 1 ]; then
@@ -2397,6 +2605,12 @@ if [ "$MODE_RELEASE" -eq 1 ]; then
   check_build_edition
   check_shipped_payload
   check_shipped_sidecar_boot
+fi
+
+if [ "$MODE_EXTENSIONS" -eq 1 ]; then
+  check_extension_tests
+  check_extension_distribution
+  check_extension_runtime
 fi
 
 # ---------------------------------------------------------------------------
@@ -2469,6 +2683,9 @@ else
   elif [ "${MODE_SERVER:-0}" -eq 1 ] && [ "${MODE_ALL:-0}" -eq 0 ] && [ "${MODE_FAST:-0}" -eq 0 ] && [ "${MODE_CORE:-0}" -eq 0 ] && [ "${MODE_WEBUI:-0}" -eq 0 ] && [ "${MODE_WEBSITE:-0}" -eq 0 ] && [ "${MODE_GUI:-0}" -eq 0 ] && [ "${MODE_PYENGINE:-0}" -eq 0 ] && [ "${MODE_WORKBENCH:-0}" -eq 0 ] && [ "${MODE_E2E:-0}" -eq 0 ] && [ "${MODE_RELEASE:-0}" -eq 0 ]; then
     # 单独 --server 只验一层：说「全绿」会让一份单层证据冒充全量（AGENTS.md §8）。
     echo "${C_HEAD}闸门结果: server 层全绿 (${#PASSED[@]} 项通过)。该档只跑 server/ 单测，不含 Rust / webui / 治理层，不得据此声称完成。${C_RST}"
+  elif [ "${MODE_EXTENSIONS:-0}" -eq 1 ] && [ "${MODE_ALL:-0}" -eq 0 ] && [ "${MODE_FAST:-0}" -eq 0 ] && [ "${MODE_GOVERNANCE:-0}" -eq 0 ] && [ "${MODE_CORE:-0}" -eq 0 ] && [ "${MODE_WEBUI:-0}" -eq 0 ] && [ "${MODE_WEBSITE:-0}" -eq 0 ] && [ "${MODE_GUI:-0}" -eq 0 ] && [ "${MODE_PYENGINE:-0}" -eq 0 ] && [ "${MODE_WORKBENCH:-0}" -eq 0 ] && [ "${MODE_SERVER:-0}" -eq 0 ] && [ "${MODE_E2E:-0}" -eq 0 ] && [ "${MODE_RELEASE:-0}" -eq 0 ]; then
+    # 单独 --extensions 只验扩展一层：说「全绿」会让一份单层证据冒充全量（AGENTS.md §8）。
+    echo "${C_HEAD}闸门结果: 扩展层全绿 (${#PASSED[@]} 项通过)。该档只跑两版浏览器扩展夹具、分发一致性与真实运行时取证，不含 Rust / webui / 治理层 / 服务端，不得据此声称完成。${C_RST}"
   else
     echo "${C_PASS}闸门结果: 全绿 (${#PASSED[@]} 项通过)。可据此声称完成。${C_RST}"
   fi

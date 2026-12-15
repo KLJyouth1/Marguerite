@@ -329,19 +329,19 @@ html[data-boot='minimal'] .mq-boot-mark {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  #mq-boot,
-  .mq-boot-mark,
-  .mq-boot-bar > span,
-  .mq-boot-scan,
-  .mq-boot-orbit,
-  .mq-boot-node,
-  .mq-boot-node__dot,
-  .mq-boot-wordmark > span,
-  .mq-boot-logo,
-  .mq-boot-tagline,
-  .mq-boot-bar,
-  .mq-boot-log > li {
-    animation: none !important;
+  #app #mq-boot,
+  #app #mq-boot .mq-boot-mark,
+  #app #mq-boot .mq-boot-bar > span,
+  #app #mq-boot .mq-boot-scan,
+  #app #mq-boot .mq-boot-orbit,
+  #app #mq-boot .mq-boot-node,
+  #app #mq-boot .mq-boot-node__dot,
+  #app #mq-boot .mq-boot-wordmark > span,
+  #app #mq-boot .mq-boot-logo,
+  #app #mq-boot .mq-boot-tagline,
+  #app #mq-boot .mq-boot-bar,
+  #app #mq-boot .mq-boot-log > li {
+    animation: none;
     opacity: 1;
     transform: none;
     filter: none;

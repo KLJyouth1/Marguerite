@@ -47,6 +47,12 @@ from pathlib import Path
 if hasattr(sys.stdout, "reconfigure"):
     sys.stdout.reconfigure(encoding="utf-8")
 
+# stdin 同理：Windows 下管道默认按 locale（cp936/gbk）解码，读 Playwright 报告里的
+# 中文会抛 UnicodeDecodeError（'gbk' codec can't decode byte 0xa6），把 111 pass / 0 fail
+# 的 e2e 汇总成 [FAIL]。errors="replace" 保证坏字节不会掩盖真实结论行。
+if hasattr(sys.stdin, "reconfigure"):
+    sys.stdin.reconfigure(encoding="utf-8", errors="replace")
+
 SUMMARY_RE = re.compile(
     r"^SUMMARY\s+PASS=(\d+)\s+FAILED=(\d+)\s+UNVERIFIED=(\d+)(?:\s+SKIPPED=(\d+))?\s*$"
 )

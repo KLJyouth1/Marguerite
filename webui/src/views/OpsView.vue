@@ -239,26 +239,26 @@ onMounted(loadAll)
 
 <style scoped>
 .ops-stage { padding: 24px 28px; max-width: 1100px; margin: 0 auto; }
-.ops-card { margin-top: 16px; padding: 14px; background: var(--card); border: 1px solid var(--hairline); border-radius: var(--radius-md); }
-.ops-card__title { font-size: var(--fs-xs); font-weight: 600; margin-bottom: 10px; }
-.ops-note { margin-top: 8px; font-size: var(--fs-xs); color: var(--text-dim); }
-.ops-host { display: flex; align-items: center; gap: 10px; width: 100%; padding: 8px 10px; margin-bottom: 6px; border: 1px solid var(--hairline); border-radius: var(--radius-sm); background: var(--bg); cursor: pointer; font: inherit; text-align: left; transition: background var(--transition), border-color var(--transition); }
+.ops-card { margin-top: var(--sp-4); padding: var(--sp-4); background: var(--card); border: 1px solid var(--hairline); border-radius: var(--radius-md); }
+.ops-card__title { font-size: var(--fs-xs); font-weight: 600; margin-bottom: var(--sp-3); }
+.ops-note { margin-top: var(--sp-2); font-size: var(--fs-xs); color: var(--text-dim); }
+.ops-host { display: flex; align-items: center; gap: var(--sp-3); width: 100%; padding: var(--sp-2) var(--sp-3); margin-bottom: var(--sp-2); border: 1px solid var(--hairline); border-radius: var(--radius-sm); background: var(--bg); cursor: pointer; font: inherit; text-align: left; transition: background var(--transition), border-color var(--transition); }
 .ops-host:hover { background: var(--bg-hover); }
 .ops-host--active { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 8%, var(--card)); }
 .ops-host__id { font-weight: 600; font-size: var(--fs-xs); }
 .ops-host__addr { font-family: var(--font-mono); font-size: var(--fs-2xs); color: var(--text-dim); }
-.ops-status { display: flex; align-items: flex-start; gap: 10px; }
+.ops-status { display: flex; align-items: flex-start; gap: var(--sp-3); }
 .ops-badge { padding: 3px 10px; border-radius: 999px; font-size: var(--fs-2xs); font-weight: 600; font-variant-numeric: tabular-nums; }
 .ops-badge--online { background: color-mix(in srgb, var(--ok) 14%, var(--card)); color: var(--ok); }
 .ops-badge--offline { background: color-mix(in srgb, var(--danger) 14%, var(--card)); color: var(--danger); }
 .ops-mono { font-family: var(--font-mono); font-size: var(--fs-2xs); word-break: break-all; color: var(--text); }
-.ops-form { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
-.ops-input { flex: 1 1 220px; min-width: 180px; padding: 7px 9px; border: 1px solid var(--hairline); border-radius: var(--radius-sm); background: var(--bg); color: var(--text); font-size: var(--fs-xs); }
+.ops-form { display: flex; gap: var(--sp-2); flex-wrap: wrap; align-items: center; }
+.ops-input { flex: 1 1 220px; min-width: 180px; padding: 7px 9px; border: 1px solid var(--border-strong); border-radius: var(--radius-sm); background: var(--bg); color: var(--text); font-size: var(--fs-xs); }
 .ops-input--sm { flex: 1 1 120px; min-width: 100px; max-width: 480px; }
-.ops-table { width: 100%; border-collapse: collapse; font-size: var(--fs-xs); margin-top: 10px; }
+.ops-table { width: 100%; border-collapse: collapse; font-size: var(--fs-xs); margin-top: var(--sp-3); }
 .ops-table th, .ops-table td { text-align: left; padding: 7px 8px; border-bottom: 1px solid var(--hairline); }
 .ops-table__size { width: 90px; }
 .ops-table__num { font-variant-numeric: tabular-nums; text-align: right; }
-.ops-pre { margin-top: 10px; padding: 12px; max-height: 360px; overflow: auto; background: var(--bg); border: 1px solid var(--hairline); border-radius: var(--radius-sm); font-family: var(--font-mono); font-size: var(--fs-2xs); line-height: 1.5; white-space: pre-wrap; word-break: break-all; color: var(--text); }
-.ops-jump { display: flex; gap: 8px; margin-top: 10px; }
+.ops-pre { margin-top: var(--sp-3); padding: var(--sp-3); max-height: 360px; overflow: auto; background: var(--bg); border: 1px solid var(--hairline); border-radius: var(--radius-sm); font-family: var(--font-mono); font-size: var(--fs-2xs); line-height: 1.5; white-space: pre-wrap; word-break: break-all; color: var(--text); }
+.ops-jump { display: flex; gap: var(--sp-2); margin-top: var(--sp-3); }
 </style>

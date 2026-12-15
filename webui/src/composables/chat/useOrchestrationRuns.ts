@@ -32,6 +32,18 @@ export interface OrchestrationThinkingRound {
   text: string
 }
 
+/**
+ * 成员产物验收账本（后端 `member_completed.productDigest`）。
+ *
+ * `files[].sha256` 是**验收时刻**的指纹；读不到的文件后端记哨兵 `<absent>`
+ * （验收时不存在、Done 前才被创建出来同样算「变了」）。前端不重算哈希，
+ * 只如实显示后端登记的那一份。
+ */
+export interface OrchestrationProductDigest {
+  acceptedAtMs?: number
+  files?: Array<{ path?: string; sha256?: string }>
+}
+
 export interface OrchestrationToolRow {
   id: string
   tool: string
@@ -66,6 +78,17 @@ export interface OrchestrationMember {
   artifacts?: string[]
   /** 产物超出上报上限被截断（后端 `artifactsTruncated`）。 */
   artifactsTruncated?: boolean
+  /**
+   * 验收账本（后端 `member_completed.productDigest`）：验收时刻每个产物的 sha256。
+   * 缺省 = 后端没报（**不等于**「没验收」）；有值才允许显示「已验收」。
+   */
+  productDigest?: OrchestrationProductDigest | null
+  /**
+   * 验收后被改动的产物路径（后端 `member_completed.productChanged`）：内容变 /
+   * 新增 / 删除三个方向都算。出现即表示该成员的验收记录**已作废**。
+   * 缺省 = 后端没报；空数组 = 报了，复核没发现变化。
+   */
+  productChanged?: string[]
 }
 
 export interface OrchestrationRun {
@@ -98,9 +121,17 @@ export type OrchestrationProgressFrame = {
   meta?: { session?: string }
 }
 
-const MAX_RUNS = 6
-const MAX_TOOLS_PER_MEMBER = 40
-const MAX_THINKING_ROUNDS = 40
+/** 前端保留上限：触顶时界面必须写明（设计稿 §七 #5「截断必须可见」）。 */
+export const MAX_RUNS = 6
+export const MAX_TOOLS_PER_MEMBER = 40
+export const MAX_THINKING_ROUNDS = 40
+/**
+ * 后端截断上限（`core/src/agent/subagent.rs`）。帧上**不带**截断标记，
+ * 前端只能按「长度触顶」判定，所以文案写的是「已达上限」，不说「已被截断」。
+ */
+export const BACKEND_MEMBER_THINKING_CHARS = 6000
+export const BACKEND_MEMBER_SUMMARY_CHARS = 1200
+export const BACKEND_MEMBER_ARTIFACTS = 32
 
 /* ── 刷新 / 重启后仍可见 ──────────────────────────────────────────────
  *
@@ -108,6 +139,9 @@ const MAX_THINKING_ROUNDS = 40
  * 答复」的黑盒状态。后端进度事件不落库（体积大、且属于过程态），所以在会话维度
  * 做 localStorage 快照：只存**已结束**的编排（running 的留着重启后会永远转圈），
  * 每个会话一个桶，切换会话自动切换视图。
+ *
+ * 快照形状：旧版是裸数组；现在是 `{ runs, dropped }` —— `dropped` 是被
+ * `MAX_RUNS` 挤掉的更早编排条数，刷新后这句「另有 N 次未显示」不能跟着丢。
  */
 const STORAGE_VERSION = 1
 
@@ -123,33 +157,48 @@ function isRunLike(value: unknown): value is OrchestrationRun {
     && Array.isArray(v.members)
 }
 
-function readRuns(session: string): OrchestrationRun[] {
-  if (!session) return []
+interface StoredRuns {
+  runs: OrchestrationRun[]
+  dropped: number
+}
+
+function readRuns(session: string): StoredRuns {
+  if (!session) return { runs: [], dropped: 0 }
   try {
     const raw = globalThis.localStorage?.getItem(storageKey(session))
-    if (!raw) return []
+    if (!raw) return { runs: [], dropped: 0 }
     const parsed: unknown = JSON.parse(raw)
-    if (!Array.isArray(parsed)) {
-      notifyReadFailure('orchestration-runs', 'shared.storage.orchestrationRunsReadFailed')
-      return []
+    if (Array.isArray(parsed)) {
+      // 旧快照：只有数组，没有「被挤掉的条数」。
+      return { runs: parsed.filter(isRunLike).slice(0, MAX_RUNS), dropped: 0 }
     }
-    return parsed.filter(isRunLike).slice(0, MAX_RUNS)
+    const record = parsed && typeof parsed === 'object'
+      ? parsed as { runs?: unknown; dropped?: unknown }
+      : null
+    if (!record || !Array.isArray(record.runs)) {
+      notifyReadFailure('orchestration-runs', 'shared.storage.orchestrationRunsReadFailed')
+      return { runs: [], dropped: 0 }
+    }
+    const dropped = typeof record.dropped === 'number' && Number.isFinite(record.dropped) && record.dropped > 0
+      ? Math.floor(record.dropped)
+      : 0
+    return { runs: record.runs.filter(isRunLike).slice(0, MAX_RUNS), dropped }
   } catch {
     // 快照损坏 / 存储不可用：泳道会看起来「这次的编排从未发生过」。
     // 能恢复（清掉坏快照即可），所以用 toast 明确告知，而不是空白。
     notifyReadFailure('orchestration-runs', 'shared.storage.orchestrationRunsReadFailed')
-    return []
+    return { runs: [], dropped: 0 }
   }
 }
 
-function writeRuns(session: string, items: OrchestrationRun[]): void {
+function writeRuns(session: string, items: OrchestrationRun[], dropped = 0): void {
   if (!session) return
   try {
-    if (!items.length) {
+    if (!items.length && dropped <= 0) {
       globalThis.localStorage?.removeItem(storageKey(session))
       return
     }
-    globalThis.localStorage?.setItem(storageKey(session), JSON.stringify(items))
+    globalThis.localStorage?.setItem(storageKey(session), JSON.stringify({ runs: items, dropped }))
   } catch {
     // 配额满 / 隐私模式：静默降级为「刷新即失」，不影响对话。
   }
@@ -174,16 +223,21 @@ let toolSeq = 0
  * 这次编排在 UI 上等于从未发生过。改为按会话缓存：切会话只换视图，不丢列表。
  */
 const sessionRuns = new Map<string, OrchestrationRun[]>()
+/** 每个会话被 `MAX_RUNS` 挤掉的更早编排条数（与 `sessionRuns` 同生命周期）。 */
+const sessionDropped = new Map<string, number>()
 
 /** 仅供测试：清空进程内会话缓存（localStorage 之外的跨用例脏状态）。 */
 export function __resetOrchestrationRunsCache(): void {
   sessionRuns.clear()
+  sessionDropped.clear()
 }
 
 export function useOrchestrationRuns(sessionKey: { readonly value: string }) {
+  const initial = readRuns(sessionKey.value)
   const runs = ref<OrchestrationRun[]>(
-    sessionRuns.get(sessionKey.value) ?? readRuns(sessionKey.value),
+    sessionRuns.get(sessionKey.value) ?? initial.runs,
   )
+  const droppedRuns = ref(sessionDropped.get(sessionKey.value) ?? initial.dropped)
   const now = ref(Date.now())
   let ticker: ReturnType<typeof setInterval> | null = null
   let seq = 0
@@ -194,8 +248,13 @@ export function useOrchestrationRuns(sessionKey: { readonly value: string }) {
     () => sessionKey.value,
     (session, previous) => {
       stopTicker()
-      if (previous) sessionRuns.set(previous, runs.value)
-      runs.value = sessionRuns.get(session) ?? readRuns(session)
+      if (previous) {
+        sessionRuns.set(previous, runs.value)
+        sessionDropped.set(previous, droppedRuns.value)
+      }
+      const stored = readRuns(session)
+      runs.value = sessionRuns.get(session) ?? stored.runs
+      droppedRuns.value = sessionDropped.get(session) ?? stored.dropped
       now.value = Date.now()
       if (runs.value.some(run => run.status === 'running')) ensureTicker()
     },
@@ -208,8 +267,15 @@ export function useOrchestrationRuns(sessionKey: { readonly value: string }) {
     (items) => {
       const session = sessionKey.value
       // 进程内缓存保持最新：组件重挂载（离开对话页再回来）也要能拿回运行中的卡片。
-      if (session) sessionRuns.set(session, items)
-      writeRuns(session, items.filter(run => run.status !== 'running').slice(0, MAX_RUNS))
+      if (session) {
+        sessionRuns.set(session, items)
+        sessionDropped.set(session, droppedRuns.value)
+      }
+      writeRuns(
+        session,
+        items.filter(run => run.status !== 'running').slice(0, MAX_RUNS),
+        droppedRuns.value,
+      )
     },
     { deep: true },
   )
@@ -242,6 +308,8 @@ export function useOrchestrationRuns(sessionKey: { readonly value: string }) {
   function applyProgress(
     list: OrchestrationRun[],
     payload: Record<string, unknown>,
+    /** 归约副作用：被 `MAX_RUNS` 挤掉的更早编排条数（调用方要留着计数）。 */
+    stats: { dropped: number } = { dropped: 0 },
   ): OrchestrationRun[] | null {
     const phase = str(payload.phase) as OrchestrationPhase
     const runId = str(payload.runId) || `run-local-${++seq}`
@@ -265,8 +333,13 @@ export function useOrchestrationRuns(sessionKey: { readonly value: string }) {
           // 派发决策提示（可能没有）：帧上没有该键就写 `null`，渲染层才有一个可判定的「没有」。
           notice: (payload.notice as AppNotice | undefined) ?? null,
         }
-        // 新的在前：最近一次编排贴近日志关注点。
-        return [created, ...list].slice(0, MAX_RUNS)
+        // 新的在前：最近一次编排贴近日志关注点。超出上限的更早编排被挤掉，条数如实上报。
+        const next = [created, ...list]
+        if (next.length > MAX_RUNS) {
+          stats.dropped += next.length - MAX_RUNS
+          return next.slice(0, MAX_RUNS)
+        }
+        return next
       }
       // 重连对账 / 服务端重放会再发一次 run_started：已存在的 run 不得被重置起点，
       // 更不得把已落定的终态改回 running（否则卡片会「完成 → 又运行」）。
@@ -360,6 +433,31 @@ export function useOrchestrationRuns(sessionKey: { readonly value: string }) {
         ? payload.artifacts.filter((a): a is string => typeof a === 'string')
         : (member.artifacts ?? [])
       member.artifactsTruncated = payload.artifactsTruncated === true
+      // 验收账本：只在后端真的带了字段时覆盖，缺键不等于「没验收」。
+      if ('productDigest' in payload) {
+        const raw = payload.productDigest
+        if (raw && typeof raw === 'object') {
+          const digest = raw as { acceptedAtMs?: unknown; files?: unknown }
+          member.productDigest = {
+            acceptedAtMs: num(digest.acceptedAtMs) ?? undefined,
+            files: Array.isArray(digest.files)
+              ? digest.files
+                  .filter((f): f is { path?: string; sha256?: string } => !!f && typeof f === 'object')
+                  .map(f => ({
+                    path: typeof f.path === 'string' ? f.path : undefined,
+                    sha256: typeof f.sha256 === 'string' ? f.sha256 : undefined,
+                  }))
+              : [],
+          }
+        } else {
+          member.productDigest = null
+        }
+      }
+      if ('productChanged' in payload) {
+        member.productChanged = Array.isArray(payload.productChanged)
+          ? payload.productChanged.filter((p): p is string => typeof p === 'string')
+          : []
+      }
       // 成员结束时仍标 running 的工具行统一收口，避免出现「永远转圈」的假运行态。
       member.tools = member.tools.map(t =>
         t.status === 'running' ? { ...t, status: member.status === 'ok' ? 'ok' : 'error' } : t,
@@ -427,16 +525,28 @@ export function useOrchestrationRuns(sessionKey: { readonly value: string }) {
     const isCurrent = !current || frameSession === current
     const list = isCurrent
       ? runs.value
-      : (sessionRuns.get(frameSession) ?? readRuns(frameSession))
-    const next = applyProgress(list, payload)
+      : (sessionRuns.get(frameSession) ?? readRuns(frameSession).runs)
+    const stats = { dropped: 0 }
+    const next = applyProgress(list, payload, stats)
     if (!next) return
+    // 被 `MAX_RUNS` 挤掉的更早编排：计数必须留着，界面上要写「另有 N 次未显示」。
+    let dropped = sessionDropped.get(frameSession) ?? 0
+    if (stats.dropped > 0) {
+      dropped += stats.dropped
+      sessionDropped.set(frameSession, dropped)
+    }
     if (isCurrent) {
       runs.value = [...next]
+      droppedRuns.value = dropped
       if (next.some(run => run.status === 'running')) ensureTicker()
       return
     }
     sessionRuns.set(frameSession, next)
-    writeRuns(frameSession, next.filter(run => run.status !== 'running').slice(0, MAX_RUNS))
+    writeRuns(
+      frameSession,
+      next.filter(run => run.status !== 'running').slice(0, MAX_RUNS),
+      dropped,
+    )
   }
 
   /**
@@ -462,12 +572,14 @@ export function useOrchestrationRuns(sessionKey: { readonly value: string }) {
 
   function clear() {
     runs.value = []
+    droppedRuns.value = 0
     sessionRuns.delete(sessionKey.value)
+    sessionDropped.delete(sessionKey.value)
     stopTicker()
   }
 
   // 只在组件 setup 内注册卸载钩子：单测与独立调用没有组件实例，注册会刷 Vue 告警。
   if (getCurrentInstance()) onBeforeUnmount(stopTicker)
 
-  return { runs, now, activeCount, handleFrame, markRunLost, clear }
+  return { runs, now, activeCount, droppedRuns, handleFrame, markRunLost, clear }
 }

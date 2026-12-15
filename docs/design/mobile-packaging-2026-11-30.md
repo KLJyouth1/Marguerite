@@ -205,7 +205,7 @@
 **Noah 本地出包的最短路径（按 Windows 清单附录与 CI 工作流）：**
 
 - **桌面端（最快，CI 路径）**：到 GitHub 仓库 Actions 页，手动触发 `Desktop installer (manual)` 工作流（`workflow_dispatch`），等它跑完后下载 MSI/NSIS 两个 artifact；再在 Windows 本机跑 `installer\build.ps1 -Configuration Release -Channel public` 生成 Setup/Downloader。签名步骤仓库内没有脚本（见清单附录 A5），正式交付前须另行确认签名流程。
-- **桌面端（本机路径）**：`D:\Downloads\Marguerite` 上切 `muse-bridge`、拉最新 → `scripts\package_full.cmd public` → `installer\build.ps1`（见清单附录 A1–A4；前置条件见 A0：Rust 1.95.0 MSVC、Node ≥ 22.12、Python、MSVC、.NET SDK、WiX、Git LFS、D 盘 ≥ 30 GB）。
+- **桌面端（本机路径）**：在仓库根目录切 `muse-bridge`、拉最新 → `scripts\package_full.cmd public` → `installer\build.ps1`（见清单附录 A1–A4；前置条件见 A0：Rust 1.95.0 MSVC、Node ≥ 22.12、Python、MSVC、.NET SDK、WiX、Git LFS、D 盘 ≥ 30 GB）。
 - **工作台 App（本机路径）**：`python workbench/packaging/check_version_sync.py` → `cd workbench\frontend && npm run build` → `python workbench/packaging/package_workbench.py` → 产物 `workbench\dist\Marguerite_Workbench_1.1.0.zip`（见清单附录 B1）。**Android / iOS 没有最短路径**——先等 §2 清单的回复，源码到手后再按 §3 执行。
 - **交付要求**：每种安装包交付时必须同时提供下载链接（Noah 的要求）；上传目标：桌面端 `KLJyouth1/Marguerite-Releases`，工作台 zip 同仓库交付渠道（按清单附录 A6/C）。
 

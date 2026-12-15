@@ -289,15 +289,15 @@ watch(
   padding: 0;
   display: flex;
   flex-direction: column;
-  gap: 4px;
+  gap: var(--sp-1);
 }
 
 .aa__head {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: var(--sp-2);
   width: 100%;
-  padding: 4px 0;
+  padding: var(--sp-1) 0;
   border: 0;
   background: transparent;
   color: inherit;
@@ -355,7 +355,7 @@ watch(
   padding: 0;
   display: flex;
   flex-direction: column;
-  gap: 4px;
+  gap: var(--sp-1);
 }
 
 .aa__finding {

@@ -98,7 +98,11 @@ enum PipeMsg {
 ///
 /// - `idle`：两次消息之间的最大等待（无数据且无 EOF 达到该时长即收敛）；
 /// - `total`：从开始读取算起的总时长上限（硬兜底，防止持续灌数据）。
-pub fn read_bounded<R>(mut reader: R, idle: Duration, total: Duration) -> std::io::Result<BoundedRead>
+pub fn read_bounded<R>(
+    mut reader: R,
+    idle: Duration,
+    total: Duration,
+) -> std::io::Result<BoundedRead>
 where
     R: Read + Send + 'static,
 {
@@ -128,9 +132,7 @@ where
             Err(RecvTimeoutError::Timeout) => break,
             // 发送端已销毁但未送 EOF：读取线程可能 panic，不能伪装成正常 EOF。
             Err(RecvTimeoutError::Disconnected) => {
-                return Err(std::io::Error::other(
-                    "标准输入读取线程在 EOF 前异常终止",
-                ));
+                return Err(std::io::Error::other("标准输入读取线程在 EOF 前异常终止"));
             }
         }
     }
@@ -275,7 +277,10 @@ mod tests {
         assert!(got.text.is_empty());
         assert!(!got.eof_seen);
         assert!(got.timed_out);
-        assert!(got.is_empty_timeout(), "无数据超时 → 调用方应报「没有输入」");
+        assert!(
+            got.is_empty_timeout(),
+            "无数据超时 → 调用方应报「没有输入」"
+        );
     }
 
     #[test]
@@ -286,7 +291,9 @@ mod tests {
             stop: stop.clone(),
             sent: false,
         };
-        let got = read_bounded(reader, Duration::from_millis(200), Duration::from_secs(300))
+        // 空闲窗口给足调度余量：并行跑数千用例时读线程可能晚于 200ms 才被调度，
+        // 那会让「先给数据」变成「无数据超时」而误红（语义仍是超时后保留已读部分）。
+        let got = read_bounded(reader, Duration::from_secs(2), Duration::from_secs(300))
             .expect("部分读取不应失败");
         stop.store(true, Ordering::Relaxed);
         assert_eq!(got.text, "abc");
@@ -368,7 +375,10 @@ mod tests {
             Duration::from_secs(300),
         )
         .expect_err("线程异常断开不得被当成正常 EOF");
-        assert!(err.to_string().contains("异常终止"), "错误应说明真实边界: {err}");
+        assert!(
+            err.to_string().contains("异常终止"),
+            "错误应说明真实边界: {err}"
+        );
     }
 
     #[test]
@@ -379,7 +389,10 @@ mod tests {
         assert_eq!(idle_timeout_from_value(Some("0")), Duration::from_secs(5));
         assert_eq!(idle_timeout_from_value(Some("-3")), Duration::from_secs(5));
         assert_eq!(idle_timeout_from_value(Some("abc")), Duration::from_secs(5));
-        assert_eq!(idle_timeout_from_value(Some(" 12 ")), Duration::from_secs(12));
+        assert_eq!(
+            idle_timeout_from_value(Some(" 12 ")),
+            Duration::from_secs(12)
+        );
         assert_eq!(idle_timeout_from_value(Some("1")), Duration::from_secs(1));
     }
 
@@ -470,7 +483,10 @@ mod tests {
         )
         .expect("空白输入不应失败");
         assert!(got.text.trim().is_empty(), "纯空白必须被视为未提供指令");
-        assert!(!got.is_empty_timeout(), "纯空白有数据到达，不属于「无数据超时」");
+        assert!(
+            !got.is_empty_timeout(),
+            "纯空白有数据到达，不属于「无数据超时」"
+        );
     }
 
     #[test]

@@ -38,37 +38,36 @@ use std::time::Duration;
 
 use windows::Win32::Foundation::{FALSE, HWND};
 use windows::Win32::System::Com::{
-
     CoCreateInstance, CoInitializeEx, CLSCTX_ALL, COINIT_APARTMENTTHREADED, SAFEARRAY,
 };
 use windows::Win32::System::Ole::{
     SafeArrayDestroy, SafeArrayGetElement, SafeArrayGetLBound, SafeArrayGetUBound,
 };
 use windows::Win32::UI::Accessibility::{
-    CUIAutomation, IUIAutomation, IUIAutomationElement, IUIAutomationExpandCollapsePattern,
-    IUIAutomationInvokePattern, IUIAutomationLegacyIAccessiblePattern,
-    IUIAutomationScrollPattern, IUIAutomationSelectionItemPattern, IUIAutomationTogglePattern,
-    IUIAutomationTreeWalker, IUIAutomationValuePattern, ExpandCollapseState_Collapsed,
-    ExpandCollapseState_Expanded, ExpandCollapseState_LeafNode,
-    ExpandCollapseState_PartiallyExpanded, ScrollAmount_LargeDecrement,
-    ScrollAmount_LargeIncrement, ScrollAmount_NoAmount, ScrollAmount_SmallDecrement,
-    ScrollAmount_SmallIncrement, ToggleState_Indeterminate, ToggleState_Off, ToggleState_On,
-    UIA_AppBarControlTypeId, UIA_ButtonControlTypeId, UIA_CalendarControlTypeId,
-    UIA_CheckBoxControlTypeId, UIA_ComboBoxControlTypeId, UIA_CONTROLTYPE_ID,
-    UIA_CustomControlTypeId, UIA_DataGridControlTypeId, UIA_DataItemControlTypeId,
-    UIA_DocumentControlTypeId, UIA_EditControlTypeId, UIA_ExpandCollapsePatternId,
-    UIA_GroupControlTypeId, UIA_HeaderControlTypeId, UIA_HeaderItemControlTypeId,
-    UIA_HyperlinkControlTypeId, UIA_ImageControlTypeId, UIA_InvokePatternId,
-    UIA_LegacyIAccessiblePatternId, UIA_ListControlTypeId, UIA_ListItemControlTypeId,
-    UIA_MenuBarControlTypeId, UIA_MenuControlTypeId, UIA_MenuItemControlTypeId,
-    UIA_PaneControlTypeId, UIA_ProgressBarControlTypeId, UIA_RadioButtonControlTypeId,
-    UIA_ScrollBarControlTypeId, UIA_ScrollPatternId, UIA_SelectionItemPatternId,
-    UIA_SemanticZoomControlTypeId, UIA_SeparatorControlTypeId, UIA_SliderControlTypeId,
-    UIA_SpinnerControlTypeId, UIA_SplitButtonControlTypeId, UIA_StatusBarControlTypeId,
-    UIA_TabControlTypeId, UIA_TabItemControlTypeId, UIA_TableControlTypeId, UIA_TextControlTypeId,
-    UIA_ThumbControlTypeId, UIA_TitleBarControlTypeId, UIA_TogglePatternId,
-    UIA_ToolBarControlTypeId, UIA_ToolTipControlTypeId, UIA_TreeControlTypeId,
-    UIA_TreeItemControlTypeId, UIA_ValuePatternId, UIA_WindowControlTypeId,
+    CUIAutomation, ExpandCollapseState_Collapsed, ExpandCollapseState_Expanded,
+    ExpandCollapseState_LeafNode, ExpandCollapseState_PartiallyExpanded, IUIAutomation,
+    IUIAutomationElement, IUIAutomationExpandCollapsePattern, IUIAutomationInvokePattern,
+    IUIAutomationLegacyIAccessiblePattern, IUIAutomationScrollPattern,
+    IUIAutomationSelectionItemPattern, IUIAutomationTogglePattern, IUIAutomationTreeWalker,
+    IUIAutomationValuePattern, ScrollAmount_LargeDecrement, ScrollAmount_LargeIncrement,
+    ScrollAmount_NoAmount, ScrollAmount_SmallDecrement, ScrollAmount_SmallIncrement,
+    ToggleState_Indeterminate, ToggleState_Off, ToggleState_On, UIA_AppBarControlTypeId,
+    UIA_ButtonControlTypeId, UIA_CalendarControlTypeId, UIA_CheckBoxControlTypeId,
+    UIA_ComboBoxControlTypeId, UIA_CustomControlTypeId, UIA_DataGridControlTypeId,
+    UIA_DataItemControlTypeId, UIA_DocumentControlTypeId, UIA_EditControlTypeId,
+    UIA_ExpandCollapsePatternId, UIA_GroupControlTypeId, UIA_HeaderControlTypeId,
+    UIA_HeaderItemControlTypeId, UIA_HyperlinkControlTypeId, UIA_ImageControlTypeId,
+    UIA_InvokePatternId, UIA_LegacyIAccessiblePatternId, UIA_ListControlTypeId,
+    UIA_ListItemControlTypeId, UIA_MenuBarControlTypeId, UIA_MenuControlTypeId,
+    UIA_MenuItemControlTypeId, UIA_PaneControlTypeId, UIA_ProgressBarControlTypeId,
+    UIA_RadioButtonControlTypeId, UIA_ScrollBarControlTypeId, UIA_ScrollPatternId,
+    UIA_SelectionItemPatternId, UIA_SemanticZoomControlTypeId, UIA_SeparatorControlTypeId,
+    UIA_SliderControlTypeId, UIA_SpinnerControlTypeId, UIA_SplitButtonControlTypeId,
+    UIA_StatusBarControlTypeId, UIA_TabControlTypeId, UIA_TabItemControlTypeId,
+    UIA_TableControlTypeId, UIA_TextControlTypeId, UIA_ThumbControlTypeId,
+    UIA_TitleBarControlTypeId, UIA_TogglePatternId, UIA_ToolBarControlTypeId,
+    UIA_ToolTipControlTypeId, UIA_TreeControlTypeId, UIA_TreeItemControlTypeId, UIA_ValuePatternId,
+    UIA_WindowControlTypeId, UIA_CONTROLTYPE_ID,
 };
 use windows::Win32::UI::WindowsAndMessaging::GetForegroundWindow;
 
@@ -227,8 +226,12 @@ fn read_runtime_id(el: &IUIAutomationElement) -> Result<Vec<i32>, A11yError> {
         let mut out = Vec::with_capacity((ub - lb + 1).max(0) as usize);
         for i in lb..=ub {
             let mut v: i32 = 0;
-            SafeArrayGetElement(psa, &i as *const i32, &mut v as *mut i32 as *mut core::ffi::c_void)
-                .map_err(|e| A11yError::OsFailure(format!("SafeArrayGetElement 失败: {e}")))?;
+            SafeArrayGetElement(
+                psa,
+                &i as *const i32,
+                &mut v as *mut i32 as *mut core::ffi::c_void,
+            )
+            .map_err(|e| A11yError::OsFailure(format!("SafeArrayGetElement 失败: {e}")))?;
             out.push(v);
         }
         Ok(out)
@@ -244,7 +247,9 @@ fn foreground_root(uia: &IUIAutomation) -> Result<IUIAutomationElement, A11yErro
         ));
     }
     unsafe { uia.ElementFromHandle(hwnd) }.map_err(|e| {
-        A11yError::OsFailure(format!("前台窗口未暴露 UIA 元素（该应用可能未实现 UIA）: {e}"))
+        A11yError::OsFailure(format!(
+            "前台窗口未暴露 UIA 元素（该应用可能未实现 UIA）: {e}"
+        ))
     })
 }
 
@@ -428,15 +433,13 @@ fn set_element_value(el: &IUIAutomationElement, value: &str) -> Result<(), A11yE
                 .SetValue(&windows::core::BSTR::from(value))
                 .map_err(|e| A11yError::OsFailure(format!("ValuePattern.SetValue 失败: {e}")));
         }
-        if let Ok(p) =
-            el.GetCurrentPatternAs::<IUIAutomationLegacyIAccessiblePattern>(
-                UIA_LegacyIAccessiblePatternId,
-            )
-        {
+        if let Ok(p) = el.GetCurrentPatternAs::<IUIAutomationLegacyIAccessiblePattern>(
+            UIA_LegacyIAccessiblePatternId,
+        ) {
             let wide = windows::core::HSTRING::from(value);
-            return p
-                .SetValue(&wide)
-                .map_err(|e| A11yError::OsFailure(format!("LegacyIAccessible.SetValue 失败: {e}")));
+            return p.SetValue(&wide).map_err(|e| {
+                A11yError::OsFailure(format!("LegacyIAccessible.SetValue 失败: {e}"))
+            });
         }
         Err(A11yError::Unsupported(
             "目标控件既无 ValuePattern 也无 LegacyIAccessiblePattern，无法写值".into(),
@@ -599,9 +602,7 @@ fn read_element_state(el: &IUIAutomationElement) -> Result<NodeState, A11yError>
             .and_then(|p| p.CurrentExpandCollapseState().ok())
             .map(|s| expand_state_name(&s).to_string());
         let selected = el
-            .GetCurrentPatternAs::<IUIAutomationSelectionItemPattern>(
-                UIA_SelectionItemPatternId,
-            )
+            .GetCurrentPatternAs::<IUIAutomationSelectionItemPattern>(UIA_SelectionItemPatternId)
             .ok()
             .and_then(|p| p.CurrentIsSelected().ok())
             .map(|b| b != FALSE);
@@ -684,7 +685,8 @@ where
 
 /// 在前台窗口控件树里按 `ref_id` 找回元素。
 fn locate(uia: &IUIAutomation, ref_id: &str) -> Result<IUIAutomationElement, A11yError> {
-    let ids = parse_runtime_id(ref_id).ok_or_else(|| A11yError::NodeNotFound(ref_id.to_string()))?;
+    let ids =
+        parse_runtime_id(ref_id).ok_or_else(|| A11yError::NodeNotFound(ref_id.to_string()))?;
     let want = format_runtime_id(&ids);
     let root = foreground_root(uia)?;
     let walker = unsafe { uia.ControlViewWalker() }
@@ -793,7 +795,6 @@ impl A11ySource for WindowsUiaSource {
     }
 }
 
-
 // MAGIC-NUMBERS: 以下常量替代原先散落在调用点的裸数字。
 /// UIA 树遍历：根深度为 0，每下钻一层加 1。
 const ROOT_DEPTH: usize = 0;
@@ -856,9 +857,24 @@ mod tests {
         assert_eq!(rect_to_bounds(ok), Some((10, 20, 100, 40)));
 
         for degenerate in [
-            RECT { left: 10, top: 20, right: 10, bottom: 60 }, // 零宽
-            RECT { left: 10, top: 20, right: 110, bottom: 20 }, // 零高
-            RECT { left: 10, top: 20, right: 5, bottom: 60 },   // 负宽
+            RECT {
+                left: 10,
+                top: 20,
+                right: 10,
+                bottom: 60,
+            }, // 零宽
+            RECT {
+                left: 10,
+                top: 20,
+                right: 110,
+                bottom: 20,
+            }, // 零高
+            RECT {
+                left: 10,
+                top: 20,
+                right: 5,
+                bottom: 60,
+            }, // 负宽
         ] {
             assert_eq!(rect_to_bounds(degenerate), None, "{degenerate:?} 应被丢弃");
         }
@@ -879,11 +895,11 @@ mod tests {
     fn toggle_and_expand_state_names_are_stable() {
         assert_eq!(toggle_state_name(&ToggleState_On), "on");
         assert_eq!(toggle_state_name(&ToggleState_Off), "off");
-        assert_eq!(toggle_state_name(&ToggleState_Indeterminate), "indeterminate");
         assert_eq!(
-            expand_state_name(&ExpandCollapseState_Expanded),
-            "expanded"
+            toggle_state_name(&ToggleState_Indeterminate),
+            "indeterminate"
         );
+        assert_eq!(expand_state_name(&ExpandCollapseState_Expanded), "expanded");
         assert_eq!(
             expand_state_name(&ExpandCollapseState_Collapsed),
             "collapsed"
@@ -935,7 +951,9 @@ mod tests {
             "fn perform_by_ref(",
             "fn enumerate_foreground(",
         ] {
-            let start = src.find(entry).unwrap_or_else(|| panic!("{entry} 必须存在"));
+            let start = src
+                .find(entry)
+                .unwrap_or_else(|| panic!("{entry} 必须存在"));
             let rest = &src[start..];
             let body = &rest[..rest.find("\n}\n").unwrap_or(rest.len())];
             assert!(
@@ -949,8 +967,14 @@ mod tests {
     #[test]
     fn default_limits_match_the_shared_bounds() {
         let limits = Limits::default();
-        assert_eq!(limits.max_nodes, MAX_NODES, "节点上限必须是共享的 MAX_NODES");
-        assert_eq!(limits.max_depth, MAX_DEPTH, "深度上限必须是共享的 MAX_DEPTH");
+        assert_eq!(
+            limits.max_nodes, MAX_NODES,
+            "节点上限必须是共享的 MAX_NODES"
+        );
+        assert_eq!(
+            limits.max_depth, MAX_DEPTH,
+            "深度上限必须是共享的 MAX_DEPTH"
+        );
         const {
             assert!(
                 MAX_VISITED >= MAX_NODES,
@@ -992,7 +1016,11 @@ mod tests {
                         "ref_id 必须是可解析的运行时 ID: {}",
                         n.ref_id
                     );
-                    assert!(n.bounds.2 > 0 && n.bounds.3 > 0, "包围盒必须为正: {:?}", n.bounds);
+                    assert!(
+                        n.bounds.2 > 0 && n.bounds.3 > 0,
+                        "包围盒必须为正: {:?}",
+                        n.bounds
+                    );
                     assert!(
                         n.patterns.iter().all(|p| UiPattern::all().contains(p)),
                         "patterns 只能来自已知枚举: {:?}",
@@ -1028,7 +1056,11 @@ mod tests {
             max_nodes: Some(3),
         };
         match src.snapshot_with(&opts) {
-            Ok(snap) => assert!(snap.nodes.len() <= 3, "max_nodes 必须生效: {}", snap.nodes.len()),
+            Ok(snap) => assert!(
+                snap.nodes.len() <= 3,
+                "max_nodes 必须生效: {}",
+                snap.nodes.len()
+            ),
             Err(A11yError::Unavailable(_)) | Err(A11yError::OsFailure(_)) => {}
             Err(e) => panic!("snapshot_with 失败了: {e:?}"),
         }

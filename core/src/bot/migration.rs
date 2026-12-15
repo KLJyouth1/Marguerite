@@ -120,7 +120,12 @@ pub fn ensure_column(
     );
     if matches!(state, ColumnState::Migrated) {
         // 只有真正补列时进 info：本函数在每次 open 都会跑，跳过时不该刷屏。
-        tracing::info!(store, table, column, "bot 归属迁移：已补列（旧数据保持 NULL）");
+        tracing::info!(
+            store,
+            table,
+            column,
+            "bot 归属迁移：已补列（旧数据保持 NULL）"
+        );
     }
     Ok(ColumnMigration {
         store,
@@ -195,18 +200,16 @@ pub fn report_at(paths: &MigrationPaths) -> Value {
                 "detail": "数据库尚未创建；首次 init 时会建表并直接带列",
             })
         } else {
-            let present = Connection::open_with_flags(
-                path,
-                rusqlite::OpenFlags::SQLITE_OPEN_READ_ONLY,
-            )
-            .map_err(|e| e.to_string())
-            .and_then(|conn| {
-                let present = column_present(&conn, table, column)?;
-                if store == "sessions" && present {
-                    ownership_conflicts = session_ownership_conflicts(&conn)?;
-                }
-                Ok(present)
-            });
+            let present =
+                Connection::open_with_flags(path, rusqlite::OpenFlags::SQLITE_OPEN_READ_ONLY)
+                    .map_err(|e| e.to_string())
+                    .and_then(|conn| {
+                        let present = column_present(&conn, table, column)?;
+                        if store == "sessions" && present {
+                            ownership_conflicts = session_ownership_conflicts(&conn)?;
+                        }
+                        Ok(present)
+                    });
             match present {
                 Ok(true) => json!({
                     "store": store,
@@ -272,11 +275,7 @@ pub fn run_all_at(paths: &MigrationPaths) -> Value {
                     .map_err(|e| e.to_string())
                     .unwrap_or_else(|e| tracing::warn!(err = %e, "sessions 迁移失败"));
                 let count = mgr.list_all_sessions().map(|v| v.len()).unwrap_or(0);
-                (
-                    present_before,
-                    count,
-                    table_schema(path, table),
-                )
+                (present_before, count, table_schema(path, table))
             }
             "long_term" => {
                 let mut m = crate::memory::long_term::LongTermMemory::new(path);
@@ -319,11 +318,7 @@ pub fn run_all_at(paths: &MigrationPaths) -> Value {
                         0
                     }
                 };
-                (
-                    present_before,
-                    count,
-                    table_schema(path, table),
-                )
+                (present_before, count, table_schema(path, table))
             }
             _ => (present_before, 0, String::new()),
         };
@@ -337,10 +332,11 @@ pub fn run_all_at(paths: &MigrationPaths) -> Value {
             ColumnState::Skipped
         };
         // 无论哪个分支，迁移后都必须真的有这一列；否则报告“成功”就是假绿。
-        let present_after = Connection::open_with_flags(path, rusqlite::OpenFlags::SQLITE_OPEN_READ_ONLY)
-            .ok()
-            .and_then(|conn| column_present(&conn, table, column).ok())
-            .unwrap_or(false);
+        let present_after =
+            Connection::open_with_flags(path, rusqlite::OpenFlags::SQLITE_OPEN_READ_ONLY)
+                .ok()
+                .and_then(|conn| column_present(&conn, table, column).ok())
+                .unwrap_or(false);
 
         rows.insert(store.to_string(), json!(count));
         // 指纹只覆盖「行数 + 表结构」：迁移状态（migrated/skipped）本身不参与，
@@ -381,7 +377,8 @@ pub fn run_all_at(paths: &MigrationPaths) -> Value {
 
 /// 表结构指纹：列名 + 类型（按 `PRAGMA table_info` 顺序）。库/表缺失时为空串。
 fn table_schema(path: &Path, table: &str) -> String {
-    let Ok(conn) = Connection::open_with_flags(path, rusqlite::OpenFlags::SQLITE_OPEN_READ_ONLY) else {
+    let Ok(conn) = Connection::open_with_flags(path, rusqlite::OpenFlags::SQLITE_OPEN_READ_ONLY)
+    else {
         return String::new();
     };
     let Ok(mut stmt) = conn.prepare("SELECT name, type FROM pragma_table_info(?1)") else {
@@ -498,9 +495,7 @@ mod tests {
         );
         let first_rows = first["rows"].clone();
         let first_sum = first["checksum"].as_str().unwrap().to_string();
-        println!(
-            "MIGRATION_RUN1 states={first_states:?} rows={first_rows} checksum={first_sum}"
-        );
+        println!("MIGRATION_RUN1 states={first_states:?} rows={first_rows} checksum={first_sum}");
         assert_eq!(first_rows["sessions"], 2);
         assert_eq!(first_rows["long_term"], 2);
         assert_eq!(first_rows["short_term"], 2);

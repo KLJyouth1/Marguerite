@@ -1,0 +1,25 @@
+schema_version: 1
+module_path: core_engine/orchestra_core/agent_runtime_persona/benchmarks_contracts_bloom_obs
+title: 基准评分登记册与 Bloom 缓存层（含交付团队契约）
+scope:
+    - core/src/agent/benchmarks/
+    - core/src/agent/contracts/
+    - core/src/agent/bloom_cache.rs
+source_files: []
+depends_on: []
+related_to: []
+kk_module_id: 942850cb-4ff9-4f30-b98a-2ce3dcc21a9d
+kk_ordinal: 6
+kk_cards:
+    architecture_design:
+        id: 0a742eb8-01e6-47b4-ad72-940f753de1e2
+        title: 基准评分登记册与 Bloom 缓存层（含交付团队契约）
+    coding_conventions:
+        id: 642a3575-6d61-461e-9711-293b8dd859b7
+        title: 基准评分登记册与 Bloom 缓存层（含交付团队契约）
+    overview:
+        id: 81ca2f3f-6534-40ee-a85e-5080d8fb7473
+        title: 基准评分登记册与 Bloom 缓存层（含交付团队契约）
+    tech_stack:
+        id: 687e26b2-c8c1-4e12-88d0-25535bb9503d
+        title: 基准评分登记册与 Bloom 缓存层（含交付团队契约）

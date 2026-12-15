@@ -405,9 +405,11 @@ fn month_range(year: i32, month: u32) -> Option<(NaiveDate, NaiveDate)> {
     }
     let first = NaiveDate::from_ymd_opt(year, month, 1)?;
     let last = if month == 12 {
-        NaiveDate::from_ymd_opt(year + ONE_YEAR, FIRST_DAY_OF_YEAR, FIRST_DAY_OF_YEAR)? - Duration::days(ONE_DAY)
+        NaiveDate::from_ymd_opt(year + ONE_YEAR, FIRST_DAY_OF_YEAR, FIRST_DAY_OF_YEAR)?
+            - Duration::days(ONE_DAY)
     } else {
-        NaiveDate::from_ymd_opt(year, month + ONE_MONTH, FIRST_DAY_OF_MONTH)? - Duration::days(ONE_DAY)
+        NaiveDate::from_ymd_opt(year, month + ONE_MONTH, FIRST_DAY_OF_MONTH)?
+            - Duration::days(ONE_DAY)
     };
     Some((first, last))
 }

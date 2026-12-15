@@ -286,11 +286,11 @@ onMounted(loadMarket)
 .ext-list__ver { color: var(--text-dim); font-size: var(--fs-xs); }
 .ext-list__desc { color: var(--text-muted); font-size: var(--fs-sm); text-align: right; }
 .ext-subtitle { font-size: var(--fs-sm); font-weight: 700; margin: var(--sp-1) 0 0; }
-.ext-steps { color: var(--text-muted); display: flex; flex-direction: column; font-size: var(--fs-sm); gap: 6px; margin: 0; padding-left: var(--sp-4); }
+.ext-steps { color: var(--text-muted); display: flex; flex-direction: column; font-size: var(--fs-sm); gap: var(--sp-2); margin: 0; padding-left: var(--sp-4); }
 .ext-link { color: var(--accent); text-decoration: none; }
 .ext-link:hover { text-decoration: underline; }
 
-.ext-cmdrow { align-items: center; background: color-mix(in srgb, var(--text) 6%, transparent); border-radius: var(--radius-sm); display: flex; gap: var(--sp-2); justify-content: space-between; padding: 8px 10px; }
+.ext-cmdrow { align-items: center; background: color-mix(in srgb, var(--text) 6%, transparent); border-radius: var(--radius-sm); display: flex; gap: var(--sp-2); justify-content: space-between; padding: var(--sp-2) var(--sp-3); }
 .ext-cmd { font-family: var(--font-mono, monospace); font-size: var(--fs-xs); word-break: break-all; }
-.ext-security { color: var(--text-muted); display: flex; flex-direction: column; font-size: var(--fs-xs); gap: 4px; margin: 0; padding-left: 16px; }
+.ext-security { color: var(--text-muted); display: flex; flex-direction: column; font-size: var(--fs-xs); gap: var(--sp-1); margin: 0; padding-left: var(--sp-4); }
 </style>

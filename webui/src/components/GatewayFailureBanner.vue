@@ -325,13 +325,13 @@ onBeforeUnmount(() => {
 }
 
 .gateway-failure__action-error {
-  margin: 4px 0 0;
+  margin: var(--sp-1) 0 0;
   font-size: var(--fs-xs);
   color: var(--danger);
 }
 
 .gateway-failure__detail {
-  margin-top: 4px;
+  margin-top: var(--sp-1);
   font-size: var(--fs-xs);
   color: var(--text-dim);
 }

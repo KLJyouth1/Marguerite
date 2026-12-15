@@ -1,7 +1,8 @@
 from __future__ import annotations
 
+import asyncio
 import sqlite3
-from datetime import datetime
+from datetime import UTC, datetime, timedelta, timezone
 
 import pytest
 
@@ -11,7 +12,7 @@ from opensquilla.gateway.boot import (
 )
 from opensquilla.gateway.routing import build_cron_route_envelope, tool_context_from_envelope
 from opensquilla.scheduler.persistence import JobStore
-from opensquilla.scheduler.types import CronJob, JobReservation, ScheduleKind
+from opensquilla.scheduler.types import CronJob, JobExecution, JobReservation, ScheduleKind
 
 
 @pytest.mark.asyncio
@@ -252,3 +253,244 @@ async def test_open_normalizes_existing_offset_timestamps_for_due_checks(tmp_pat
     assert loaded is not None
     assert loaded.next_run_at == datetime.fromisoformat("2026-05-25T08:15:00+00:00")
     assert [due_job.id for due_job in due_jobs] == ["legacy-offset-at"]
+
+
+def _job_with_schedule(job_id: str, *, next_run_at: datetime | None = None) -> CronJob:
+    return CronJob(
+        id=job_id,
+        name=job_id,
+        cron_expr="*/5 * * * *",
+        handler_key="static_message",
+        next_run_at=next_run_at,
+    )
+
+
+@pytest.mark.asyncio
+async def test_prune_runs_deletes_only_finished_history_never_jobs_or_future_runs() -> None:
+    now = datetime.now(UTC)
+    async with JobStore(":memory:") as store:
+        active = _job_with_schedule(
+            "active",
+            next_run_at=now + timedelta(hours=1),
+        )
+        paused = _job_with_schedule("paused")
+        paused.enabled = False
+        pending = _job_with_schedule(
+            "pending-due",
+            next_run_at=now - timedelta(minutes=1),
+        )
+        await store.save(active)
+        await store.save(paused)
+        await store.save(pending)
+
+        old_started = now - timedelta(days=31)
+        await store.save_execution(
+            JobExecution(
+                id="old-finished",
+                job_id=active.id,
+                started_at=old_started,
+                finished_at=old_started + timedelta(seconds=1),
+                success=True,
+            )
+        )
+        await store.save_execution(
+            JobExecution(
+                id="old-unfinished",
+                job_id=active.id,
+                started_at=old_started,
+                finished_at=None,
+                success=False,
+            )
+        )
+        await store.save_execution(
+            JobExecution(
+                id="recent-finished",
+                job_id=active.id,
+                started_at=now - timedelta(days=1),
+                finished_at=now - timedelta(days=1) + timedelta(seconds=1),
+                success=True,
+            )
+        )
+
+        deleted = await store.prune_runs(max_age_days=30, max_per_job=100)
+
+        assert deleted == 1
+        async with store._db().execute(
+            "SELECT id FROM scheduler_runs ORDER BY id"
+        ) as cursor:
+            remaining = [row[0] for row in await cursor.fetchall()]
+        assert remaining == ["old-unfinished", "recent-finished"]
+        assert (await store.get(active.id)) is not None
+        assert (await store.get(paused.id)) is not None
+        assert (await store.get(pending.id)) is not None
+        due = [job.id async for job in store.iter_due(now)]
+        assert due == [pending.id]
+
+
+@pytest.mark.asyncio
+async def test_prune_runs_keeps_newest_finished_rows_per_job() -> None:
+    now = datetime.now(UTC)
+    async with JobStore(":memory:") as store:
+        job = _job_with_schedule("history")
+        await store.save(job)
+        for index in range(4):
+            started = now - timedelta(hours=4 - index)
+            finished = started + timedelta(seconds=1)
+            await store.save_execution(
+                JobExecution(
+                    id=f"run-{index}",
+                    job_id=job.id,
+                    started_at=started,
+                    finished_at=finished,
+                    success=True,
+                )
+            )
+        await store.save_execution(
+            JobExecution(
+                id="unfinished-oldest",
+                job_id=job.id,
+                started_at=now - timedelta(hours=5),
+                finished_at=None,
+                success=False,
+            )
+        )
+
+        deleted = await store.prune_runs(max_age_days=30, max_per_job=2)
+
+        # The unfinished row is protected and does not consume the two-row
+        # retention allowance for finished history.
+        assert deleted == 2
+        executions = await store.list_executions(job.id, limit=10)
+        assert [execution.id for execution in executions] == [
+            "run-3",
+            "run-2",
+            "unfinished-oldest",
+        ]
+
+
+@pytest.mark.asyncio
+async def test_prune_runs_age_cutoff_uses_absolute_time_for_offsets() -> None:
+    now = datetime(2026, 12, 6, tzinfo=UTC)
+    cutoff = now - timedelta(days=30)
+    async with JobStore(":memory:") as store:
+        job = _job_with_schedule("offset-history")
+        await store.save(job)
+
+        # 2026-11-05T19:00:00-05:00 is exactly the UTC cutoff, although its
+        # local date/time sorts before the UTC cutoff as text.
+        recent_started = cutoff.astimezone(timezone(timedelta(hours=-5)))
+        await store.save_execution(
+            JobExecution(
+                id="at-cutoff-negative-offset",
+                job_id=job.id,
+                started_at=recent_started,
+                finished_at=recent_started + timedelta(seconds=1),
+                success=True,
+            )
+        )
+        old_started = cutoff - timedelta(days=1)
+        await store.save_execution(
+            JobExecution(
+                id="old-utc",
+                job_id=job.id,
+                started_at=old_started,
+                finished_at=old_started + timedelta(seconds=1),
+                success=True,
+            )
+        )
+
+        deleted = await store.prune_runs(max_age_days=30, max_per_job=100, now=now)
+
+        assert deleted == 1
+        executions = await store.list_executions(job.id, limit=10)
+        assert [execution.id for execution in executions] == ["at-cutoff-negative-offset"]
+
+
+@pytest.mark.asyncio
+async def test_timer_runs_history_maintenance_on_existing_loop_cadence(monkeypatch) -> None:
+    from opensquilla.scheduler.timer import SchedulerTimer
+
+    async with JobStore(":memory:") as store:
+        timer = SchedulerTimer(
+            store,
+            handlers={},
+            run_retention_days=30,
+            max_runs_per_job=100,
+            run_prune_interval_seconds=3600,
+        )
+        calls = 0
+
+        async def fake_prune(*, max_age_days: int, max_per_job: int) -> int:
+            nonlocal calls
+            calls += 1
+            assert (max_age_days, max_per_job) == (30, 100)
+            return 0
+
+        monkeypatch.setattr(store, "prune_runs", fake_prune)
+        await timer._maybe_prune_runs(now=datetime(2026, 12, 6, tzinfo=UTC))
+        await timer._maybe_prune_runs(
+            now=datetime(2026, 12, 6, 0, 59, tzinfo=UTC)
+        )
+        assert calls == 1
+
+        await timer._maybe_prune_runs(
+            now=datetime(2026, 12, 6, 1, 1, tzinfo=UTC)
+        )
+        assert calls == 2
+
+
+@pytest.mark.asyncio
+async def test_timer_history_prune_failure_is_visible_and_does_not_block_due_jobs(
+    monkeypatch,
+    caplog,
+) -> None:
+    from opensquilla.scheduler.timer import SchedulerTimer
+
+    async with JobStore(":memory:") as store:
+        job = _job_with_schedule(
+            "due-after-prune-error",
+            next_run_at=datetime.now(UTC) - timedelta(seconds=1),
+        )
+        await store.save(job)
+        timer = SchedulerTimer(store, handlers={})
+
+        async def failing_prune(*, max_age_days: int, max_per_job: int) -> int:
+            raise sqlite3.OperationalError("database locked")
+
+        monkeypatch.setattr(store, "prune_runs", failing_prune)
+        await timer._maybe_prune_runs(now=datetime.now(UTC))
+        await timer._tick()
+
+        assert "scheduler_run_history_prune_failed" in caplog.text
+        assert job.id in timer._running
+        for task in timer._running.values():
+            task.cancel()
+        await asyncio.gather(*timer._running.values(), return_exceptions=True)
+
+
+@pytest.mark.asyncio
+async def test_timer_loop_invokes_history_maintenance_after_tick(monkeypatch) -> None:
+    from opensquilla.scheduler.timer import SchedulerTimer
+
+    async with JobStore(":memory:") as store:
+        timer = SchedulerTimer(store, handlers={})
+        prune_calls = 0
+
+        async def fake_prune_runs() -> None:
+            nonlocal prune_calls
+            prune_calls += 1
+            timer._started = False
+
+        async def fake_tick() -> None:
+            assert prune_calls == 0
+
+        async def past_due() -> datetime:
+            return datetime.now(UTC) - timedelta(seconds=1)
+
+        monkeypatch.setattr(timer, "_tick", fake_tick)
+        monkeypatch.setattr(timer, "_maybe_prune_runs", fake_prune_runs)
+        monkeypatch.setattr(store, "next_due_at", past_due)
+        timer._started = True
+        await timer._loop()
+
+        assert prune_calls == 1

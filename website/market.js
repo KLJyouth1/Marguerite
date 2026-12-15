@@ -116,8 +116,8 @@
     if (!grid) return;
     grid.textContent = '';
     if (!items.length) {
-      setEmpty('后台已连接：/api/market/catalog 返回 0 件已上架商品。本页不补占位商品，也不伪造作者、价格或下载。');
-      setStatus('数据源：/api/market/catalog · 当前 0 件已上架', 'live');
+      setEmpty('作品展廊正在筹备中：暂时还没有上架作品。');
+      setStatus('当前 0 件已上架', 'live');
       return;
     }
     setEmpty('');

@@ -1,0 +1,26 @@
+schema_version: 1
+module_path: gui_tauri
+title: Marguerite Tauri 桌面客户端外壳（Rust）
+scope:
+    - gui/
+source_files: []
+depends_on: []
+related_to: []
+kk_module_id: f2b9af8f-e202-4b1c-86da-48adaefb04b8
+kk_ordinal: 1
+kk_cards:
+    architecture_design:
+        id: 65ebfa90-742a-40fd-94ef-931d5550169a
+        title: Marguerite Tauri 桌面客户端外壳（Rust）
+    coding_conventions:
+        id: ef878b7d-3554-4586-90d3-a10d2f2daa57
+        title: Marguerite Tauri 桌面客户端外壳（Rust）
+    overview:
+        id: c09ed7a3-58c3-4d9f-9154-b6451a835713
+        title: Marguerite Tauri 桌面客户端外壳（Rust）
+    tech_stack:
+        id: 053e0b10-e827-4562-b960-4d1bc439ac9e
+        title: Marguerite Tauri 桌面客户端外壳（Rust）
+    unique_setup_and_commands:
+        id: af274b1f-76c2-453a-8525-93930dbd69cd
+        title: Marguerite Tauri 桌面客户端外壳（Rust）

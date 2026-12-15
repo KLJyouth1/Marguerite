@@ -147,8 +147,8 @@ fn y2_of(s: &Step) -> i64 {
 
 /// 解析 `steps` 的 JSON 数组。空数组视为错误（避免「成功执行 0 步」的假完成）。
 pub fn parse_steps(raw: &str) -> Result<Vec<Step>> {
-    let steps: Vec<Step> = serde_json::from_str(raw)
-        .map_err(|e| anyhow!("steps 不是合法的动作数组（JSON）: {e}"))?;
+    let steps: Vec<Step> =
+        serde_json::from_str(raw).map_err(|e| anyhow!("steps 不是合法的动作数组（JSON）: {e}"))?;
     if steps.is_empty() {
         return Err(anyhow!("steps 为空：批量动作至少要有一项"));
     }
@@ -262,13 +262,7 @@ fn describe_step(s: &Step) -> String {
             x2_of(s),
             y2_of(s)
         ),
-        "scroll" => format!(
-            "scroll ({},{}) dx={} dy={}",
-            x_of(s),
-            y_of(s),
-            s.dx,
-            s.dy
-        ),
+        "scroll" => format!("scroll ({},{}) dx={} dy={}", x_of(s), y_of(s), s.dx, s.dy),
         "type" => format!("type 「{}」", clip(&s.text, 40)),
         "key" | "key_combo" => format!("{} {}", s.action, s.key),
         "wait" => format!("wait {}ms", s.ms.max(s.settle_ms)),
@@ -362,7 +356,11 @@ pub fn parse_chord(chord: &str) -> Result<Vec<u16>> {
         return Err(anyhow!("组合键为空"));
     }
     // SendKeys 专有语法（`^c` / `%{F4}` / `{ENTER}`）保持原样透传，由调用方判定。
-    let tokens: Vec<&str> = raw.split('+').map(str::trim).filter(|s| !s.is_empty()).collect();
+    let tokens: Vec<&str> = raw
+        .split('+')
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+        .collect();
     if tokens.is_empty() {
         return Err(anyhow!("组合键 {raw} 解析为空"));
     }
@@ -383,7 +381,10 @@ pub fn parse_chord(chord: &str) -> Result<Vec<u16>> {
 /// 判断是否是 SendKeys 专有语法（应以原样交给 SendKeys）。
 pub fn is_sendkeys_syntax(s: &str) -> bool {
     let t = s.trim();
-    t.starts_with('^') || t.starts_with('%') || t.starts_with('+') || t.starts_with('~')
+    t.starts_with('^')
+        || t.starts_with('%')
+        || t.starts_with('+')
+        || t.starts_with('~')
         || t.contains('{')
 }
 
@@ -391,7 +392,10 @@ pub fn is_sendkeys_syntax(s: &str) -> bool {
 pub fn chord_ps(chord: &str) -> Result<String> {
     let keys = parse_chord(chord)?;
     if keys.len() == 1 {
-        return Ok(format!("[MargUi]::Key({0},$true); [MargUi]::Key({0},$false)", keys[0]));
+        return Ok(format!(
+            "[MargUi]::Key({0},$true); [MargUi]::Key({0},$false)",
+            keys[0]
+        ));
     }
     let mut s = String::new();
     for vk in &keys[..keys.len() - 1] {
@@ -459,8 +463,16 @@ pub fn window_rect_ps(title: &str, x: i64, y: i64, w: i64, h: i64) -> String {
     let mut lines = vec![resolve_window_ps(title)];
     let (cx, cy, cw, ch) = ("$r[0]", "$r[1]", "$r[2]", "$r[3]");
     lines.push("$r=[MargUi]::Rect($hwnd)".to_string());
-    let nx = if x >= 0 { x.to_string() } else { cx.to_string() };
-    let ny = if y >= 0 { y.to_string() } else { cy.to_string() };
+    let nx = if x >= 0 {
+        x.to_string()
+    } else {
+        cx.to_string()
+    };
+    let ny = if y >= 0 {
+        y.to_string()
+    } else {
+        cy.to_string()
+    };
     let nw = if w > 0 { w.to_string() } else { cw.to_string() };
     let nh = if h > 0 { h.to_string() } else { ch.to_string() };
     lines.push(format!("[MargUi]::MoveResize($hwnd,{nx},{ny},{nw},{nh})"));
@@ -476,7 +488,8 @@ pub fn window_rect_ps(title: &str, x: i64, y: i64, w: i64, h: i64) -> String {
 /// 与 Windows-MCP 的 `App` 同思路：不要求英文系统，也不假设用户知道 exe 路径。
 pub fn app_launch_ps(app: &str, argv: &[String], cwd: &str) -> String {
     let a = app.trim();
-    let looks_like_path = a.contains('\\') || a.contains('/') || a.to_ascii_lowercase().ends_with(".exe");
+    let looks_like_path =
+        a.contains('\\') || a.contains('/') || a.to_ascii_lowercase().ends_with(".exe");
     if looks_like_path {
         let esc = a.replace('\'', "''");
         let args = if argv.is_empty() {
@@ -608,10 +621,7 @@ pub fn sequence_ps1(steps: &[Step], stop_on_error: bool) -> Result<String> {
             ));
         }
     }
-    out.push_str(&format!(
-        "Write-Output 'SEQUENCE DONE {}'\n",
-        steps.len()
-    ));
+    out.push_str(&format!("Write-Output 'SEQUENCE DONE {}'\n", steps.len()));
     Ok(out)
 }
 
@@ -632,7 +642,8 @@ pub fn scale_contract(capture: (u32, u32), delivered: (u32, u32), origin: (i64, 
     let (cw, ch) = capture;
     let (dw, dh) = delivered;
     if cw == 0 || ch == 0 || dw == 0 || dh == 0 {
-        return "capture=unknown delivered=unknown scale=1（无法确认尺寸，坐标仅供参考）".to_string();
+        return "capture=unknown delivered=unknown scale=1（无法确认尺寸，坐标仅供参考）"
+            .to_string();
     }
     if dw == cw && dh == ch {
         if origin == (0, 0) {
@@ -664,13 +675,25 @@ mod tests {
     #[test]
     fn dpi_prelude_sets_per_monitor_v2_first() {
         assert!(DPI_PRELUDE.contains("SetProcessDpiAwarenessContext"));
-        assert!(DPI_PRELUDE.contains("[IntPtr](-4)"), "-4 = PER_MONITOR_AWARE_V2");
+        assert!(
+            DPI_PRELUDE.contains("[IntPtr](-4)"),
+            "-4 = PER_MONITOR_AWARE_V2"
+        );
         // 三级回退顺序：V2 → PerMonitor → System（按**调用点**判定，
         // 类型声明里同样出现这些名字，不能拿裸名字比位置）
-        let v2 = DPI_PRELUDE.find("[Marg.Dpi]::SetProcessDpiAwarenessContext").unwrap();
-        let sh = DPI_PRELUDE.find("[Marg.Dpi]::SetProcessDpiAwareness(2)").unwrap();
-        let old = DPI_PRELUDE.find("[Marg.Dpi]::SetProcessDPIAware()").unwrap();
-        assert!(v2 < sh && sh < old, "回退顺序必须是 V2 → PerMonitor → System");
+        let v2 = DPI_PRELUDE
+            .find("[Marg.Dpi]::SetProcessDpiAwarenessContext")
+            .unwrap();
+        let sh = DPI_PRELUDE
+            .find("[Marg.Dpi]::SetProcessDpiAwareness(2)")
+            .unwrap();
+        let old = DPI_PRELUDE
+            .find("[Marg.Dpi]::SetProcessDPIAware()")
+            .unwrap();
+        assert!(
+            v2 < sh && sh < old,
+            "回退顺序必须是 V2 → PerMonitor → System"
+        );
     }
 
     #[test]
@@ -697,7 +720,10 @@ mod tests {
         let down_c = ps.find("[MargUi]::Key(67,$true)").unwrap();
         let up_c = ps.find("[MargUi]::Key(67,$false)").unwrap();
         let up_ctrl = ps.find("[MargUi]::Key(17,$false)").unwrap();
-        assert!(down_ctrl < down_c && down_c < up_c && up_c < up_ctrl, "ps={ps}");
+        assert!(
+            down_ctrl < down_c && down_c < up_c && up_c < up_ctrl,
+            "ps={ps}"
+        );
     }
 
     #[test]
@@ -750,14 +776,19 @@ mod tests {
 
     #[test]
     fn sequence_script_has_dpi_class_and_step_markers() {
-        let steps = parse_steps(
-            r#"[{"action":"move","x":5,"y":6},{"action":"key_combo","key":"ctrl+s"}]"#,
-        )
-        .unwrap();
+        let steps =
+            parse_steps(r#"[{"action":"move","x":5,"y":6},{"action":"key_combo","key":"ctrl+s"}]"#)
+                .unwrap();
         let ps = sequence_ps1(&steps, true).unwrap();
-        assert!(ps.contains("SetProcessDpiAwarenessContext"), "必须带 DPI 前置");
+        assert!(
+            ps.contains("SetProcessDpiAwarenessContext"),
+            "必须带 DPI 前置"
+        );
         assert!(ps.contains("class MargUi"), "必须带 Win32 桥");
-        assert!(ps.contains("STEP 1 ok") && ps.contains("STEP 2 ok"), "ps={ps}");
+        assert!(
+            ps.contains("STEP 1 ok") && ps.contains("STEP 2 ok"),
+            "ps={ps}"
+        );
         assert!(ps.contains("exit 2"), "stop_on_error=true 时应首错即停");
         assert!(ps.contains("SEQUENCE DONE 2"));
     }
@@ -772,7 +803,9 @@ mod tests {
     #[test]
     fn sequence_loads_sendkeys_only_when_needed() {
         let click_only = parse_steps(r#"[{"action":"click","x":1,"y":1}]"#).unwrap();
-        assert!(!sequence_ps1(&click_only, true).unwrap().contains("System.Windows.Forms"));
+        assert!(!sequence_ps1(&click_only, true)
+            .unwrap()
+            .contains("System.Windows.Forms"));
         let typing = parse_steps(r#"[{"action":"type","text":"hi"}]"#).unwrap();
         assert!(sequence_ps1(&typing, true)
             .unwrap()
@@ -795,7 +828,10 @@ mod tests {
 
         let scaled = scale_contract((2560, 1600), (1974, 873), (-1920, 0));
         assert!(scaled.contains("需乘"), "scaled={scaled}");
-        assert!(scaled.contains("origin") || scaled.contains("原点 -1920,0"), "scaled={scaled}");
+        assert!(
+            scaled.contains("origin") || scaled.contains("原点 -1920,0"),
+            "scaled={scaled}"
+        );
     }
 
     #[test]

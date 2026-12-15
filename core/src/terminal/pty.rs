@@ -31,9 +31,7 @@ use std::thread;
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use anyhow::{anyhow, Context, Result};
-use portable_pty::{
-    native_pty_system, Child, ChildKiller, CommandBuilder, MasterPty, PtySize,
-};
+use portable_pty::{native_pty_system, Child, ChildKiller, CommandBuilder, MasterPty, PtySize};
 
 use super::shells::{ShellKind, ShellProfile};
 
@@ -191,10 +189,7 @@ impl OutputRing {
     }
 
     pub fn lost_bytes(&self) -> u64 {
-        self.inner
-            .lock()
-            .unwrap_or_else(|e| e.into_inner())
-            .lost
+        self.inner.lock().unwrap_or_else(|e| e.into_inner()).lost
     }
 }
 
@@ -538,7 +533,11 @@ fn trace_pty(event: &str) {
     }
     use std::io::Write as _;
     let path = std::env::temp_dir().join("marguerite-pty-trace.log");
-    if let Ok(mut f) = std::fs::OpenOptions::new().create(true).append(true).open(path) {
+    if let Ok(mut f) = std::fs::OpenOptions::new()
+        .create(true)
+        .append(true)
+        .open(path)
+    {
         let _ = writeln!(f, "{event}");
     }
 }
@@ -610,7 +609,7 @@ fn spawn_waiter_thread(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::terminal::shells::{discover, default_profile};
+    use crate::terminal::shells::{default_profile, discover};
 
     #[test]
     fn decoder_survives_split_codepoints() {

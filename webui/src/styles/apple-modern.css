@@ -23,11 +23,13 @@ body::before {
   display: none;
 }
 
-/* Controls: filled surfaces carry hierarchy; outlines are reserved for focus. */
+/* Controls: filled surfaces carry hierarchy; outlines are reserved for focus.
+   `.control-input` 的底色/描边/圆角/内边距由 control-visual-system.css 唯一声明
+   （--bg + --border-strong，实测 ≥3:1）；本文件只保留该主题下的高度适配，
+   不再重复声明同一属性（2026-12-15 决策：消除两条同特异度规则随加载顺序漂移）。 */
 input:not([type="radio"]):not([type="checkbox"]),
 textarea,
-select,
-.control-input {
+select {
   background: var(--bg-surface-2);
   border-color: var(--field-border, transparent);
   border-radius: var(--radius-control);
@@ -35,13 +37,16 @@ select,
   padding: 9px 13px;
 }
 
+.control-input {
+  min-height: 38px;
+}
+
 /* Keyboard focus only, matching the global form-field rule in base.css —
    otherwise this later, equal-specificity :focus group re-paints the ring on a
    plain mouse click. */
 input:not([type="radio"]):not([type="checkbox"]):focus-visible,
 textarea:focus-visible,
-select:focus-visible,
-.control-input:focus-visible {
+select:focus-visible {
   background: var(--bg-surface);
   border-color: var(--field-border, transparent);
   box-shadow: var(--focus-ring);
@@ -52,7 +57,7 @@ select:focus-visible,
   border-radius: var(--radius-control);
   font-weight: 560;
   min-height: 36px;
-  padding: 8px 14px;
+  padding: var(--sp-2) var(--sp-4);
 }
 
 .btn:not(.btn--primary):not(.btn--danger) {
@@ -60,12 +65,12 @@ select:focus-visible,
 }
 
 .btn--ghost {
-  background: transparent !important;
+  background: transparent;
 }
 
 .btn--ghost:not(:disabled):hover,
 .btn--icon:not(:disabled):hover {
-  background: var(--bg-hover) !important;
+  background: var(--bg-hover);
 }
 
 .btn--primary {
@@ -76,7 +81,7 @@ select:focus-visible,
    主按钮在不可点时时看起来和可点一模一样，用户会反复点击没有反应。 */
 .btn:disabled,
 .btn[aria-disabled='true'] {
-  opacity: 0.45;
+  opacity: var(--state-disabled-opacity);
   cursor: not-allowed;
   box-shadow: none;
 }
@@ -154,6 +159,14 @@ body > .settings-overlay .settings-modal .settings-rail__item:not(:disabled):act
   inset: 14px 20px auto 20px;
 }
 
+/* 390 实测：20px 侧边距把顶栏压到 350px，左簇两枚开关加右簇四枚控件放不下，
+   「更多」触发器右缘落在视口外 15px。手机档侧边距收窄到 10px。 */
+@media (max-width: 480px) {
+  .topbar:not(.topbar--chat) {
+    inset: 10px 10px auto 10px;
+  }
+}
+
 .topbar--chat {
   background: color-mix(in srgb, var(--bg-surface) 88%, transparent);
   border: 0;
@@ -163,11 +176,11 @@ body > .settings-overlay .settings-modal .settings-rail__item:not(:disabled):act
 
 /* Sidebar: calm pill selection, roomier rows, no instrument-like accent rail. */
 .sidebar {
-  padding: 12px 8px 14px;
+  padding: var(--sp-3) var(--sp-2) var(--sp-4);
 }
 
 .sidebar-brand {
-  padding: 6px 10px 14px;
+  padding: var(--sp-2) var(--sp-3) var(--sp-4);
 }
 
 .sidebar-brand-mark {
@@ -309,7 +322,7 @@ body > .settings-overlay .settings-modal .settings-rail__item:not(:disabled):act
   align-items: center;
   gap: var(--sp-1);
   min-height: 40px;
-  padding: 4px 10px;
+  padding: var(--sp-1) var(--sp-3);
 }
 
 .sidebar-recents-eyebrow {
@@ -370,7 +383,7 @@ body > .settings-overlay .settings-modal .settings-rail__item:not(:disabled):act
   display: grid;
   flex: 0 0 auto;
   gap: var(--sp-2);
-  padding: 4px 10px 10px;
+  padding: var(--sp-1) var(--sp-3) var(--sp-3);
 }
 
 .sidebar-task-search {
@@ -379,7 +392,7 @@ body > .settings-overlay .settings-modal .settings-rail__item:not(:disabled):act
   border-radius: var(--radius-control);
   color: var(--sidebar-text-soft);
   display: flex;
-  gap: 6px;
+  gap: var(--sp-2);
   min-height: 34px;
   padding: 0 9px;
 }
@@ -625,7 +638,7 @@ body > .settings-overlay .settings-modal .settings-rail__item:not(:disabled):act
   border-radius: var(--radius-sm);
   font-weight: 540;
   min-height: 32px;
-  padding: 6px 12px;
+  padding: var(--sp-2) var(--sp-3);
 }
 
 .control-segmented__btn.is-active,
@@ -650,7 +663,7 @@ body > .settings-overlay .settings-modal .settings-rail__item:not(:disabled):act
   display: grid;
   gap: var(--sp-3);
   grid-template-columns: minmax(0, 1fr) auto;
-  padding: 8px 8px 8px 16px;
+  padding: var(--sp-2) var(--sp-2) var(--sp-2) var(--sp-4);
 }
 
 .content .hub .hub-task:focus-within {
@@ -666,7 +679,7 @@ body > .settings-overlay .settings-modal .settings-rail__item:not(:disabled):act
   font-size: var(--fs-md);
   line-height: 1.5;
   min-height: 40px;
-  padding: 8px 0;
+  padding: var(--sp-2) 0;
 }
 
 .content .hub .hub-task__input:focus {
@@ -675,11 +688,19 @@ body > .settings-overlay .settings-modal .settings-rail__item:not(:disabled):act
   box-shadow: none;
 }
 
+/* 390 实测：两列栅格里 `auto` 列被换行后的操作条吃满，输入框那一列被压到 0 宽，
+   任务输入框塌成一条零宽缝隙。手机档改单列，操作条落到输入框下方。 */
+@media (max-width: 767.98px) {
+  .content .hub .hub-task {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
 .content .hub .hub-attention-clear {
   border-bottom: 1px solid var(--hairline);
   color: var(--text-dim);
   min-height: 34px;
-  padding: 0 4px 10px;
+  padding: 0 var(--sp-1) var(--sp-3);
 }
 
 .content .hub .hub-attention-clear__text {
@@ -870,7 +891,7 @@ body > .settings-overlay .settings-modal .settings-rail__item:not(:disabled):act
 
 #app .chat .chat-ai-disclaimer {
   color: var(--text-dim);
-  margin-top: 8px;
+  margin-top: var(--sp-2);
 }
 
 /* Landing-page secondary copy shares one quiet type scale. Keep composed text
@@ -918,7 +939,7 @@ body > .settings-overlay .settings-modal .settings-body {
 body > .settings-overlay .settings-modal .settings-rail {
   background: var(--bg-surface-2);
   border-right: 0;
-  gap: 4px;
+  gap: var(--sp-1);
   padding: var(--sp-4) var(--sp-3);
   width: 220px;
 }

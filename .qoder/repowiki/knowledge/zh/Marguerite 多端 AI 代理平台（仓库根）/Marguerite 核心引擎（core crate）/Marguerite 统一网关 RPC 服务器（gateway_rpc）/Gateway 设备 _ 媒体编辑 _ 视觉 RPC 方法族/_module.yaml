@@ -1,0 +1,27 @@
+schema_version: 1
+module_path: core_engine/gateway_rpc/gateway_devices_media_vision
+title: Gateway 设备 / 媒体编辑 / 视觉 RPC 方法族
+scope:
+    - core/src/gateway/devices.rs
+    - core/src/gateway/media_edit.rs
+    - core/src/gateway/vision.rs
+source_files: []
+depends_on: []
+related_to:
+    - path: core_engine/browser_computer_automation
+      reason: Gateway 的设备列表/控制方法族直接调用 Home Assistant 事件总线，形成跨边界设备管控链路
+kk_module_id: 5372076e-6fc7-432c-a156-2fbb76e7a887
+kk_ordinal: 12
+kk_cards:
+    architecture_design:
+        id: b85f3d17-c99e-4d16-9f2d-be0694d31ca3
+        title: Gateway 设备 / 媒体编辑 / 视觉 RPC 方法族
+    coding_conventions:
+        id: e43166b7-bb3a-4185-8569-26cb9c17903d
+        title: Gateway 设备 / 媒体编辑 / 视觉 RPC 方法族
+    overview:
+        id: de327256-d18e-4b2c-8be4-538c86dc56f2
+        title: Gateway 设备 / 媒体编辑 / 视觉 RPC 方法族
+    tech_stack:
+        id: 3957079b-ebe9-482d-9de9-0797f5f0d12d
+        title: Gateway 设备 / 媒体编辑 / 视觉 RPC 方法族

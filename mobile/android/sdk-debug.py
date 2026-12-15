@@ -66,9 +66,19 @@ with tempfile.TemporaryDirectory(dir=root / 'build') as temp:
         app.set(ns + 'label', 'Marguerite 验收')
         app.find('activity').set(ns + 'name', 'app.marguerite.phone.MainActivity')
     manifest.write(w / 'manifest.xml', encoding='utf-8')
-    for source, name in [(root.parents[1] / 'brand/app/android', 'brand'), (root / 'src/main/res', 'phone')]:
+    brand_gen = root / 'build/generated/res/brand'
+    if not brand_gen.is_dir():
+        raise SystemExit('缺少构建生成的品牌色（build/generated/res/brand/values/brand_colors.xml）。'
+                         '先执行 `./gradlew generateBrandColors`（或完整 gradle 构建）再跑本脚本；'
+                         '色值只许在 ui/Theme.kt 定义，本脚本不复制色值。')
+    res_inputs = [(root.parents[1] / 'brand/app/android', 'brand'), (root / 'src/main/res', 'phone'), (brand_gen, 'brandgen')]
+    for source, name in res_inputs:
         run(bt / 'aapt2.exe', 'compile', '--dir', source, '-o', w / (name + '.zip'))
-    run(bt / 'aapt2.exe', 'link', '-I', platform, '--manifest', w / 'manifest.xml', '--min-sdk-version', '24', '--target-sdk-version', '34', '--version-code', '1', '--version-name', '1.0', '-o', w / 'raw.apk', w / 'brand.zip', w / 'phone.zip')
+    link_cmd = [bt / 'aapt2.exe', 'link', '-I', platform, '--manifest', w / 'manifest.xml',
+                '--min-sdk-version', '24', '--target-sdk-version', '34', '--version-code', '1',
+                '--version-name', '1.0', '-o', w / 'raw.apk', w / 'phone.zip',
+                '-R', w / 'brand.zip', '-R', w / 'brandgen.zip', '--auto-add-overlay']
+    run(*link_cmd)
     generated = w / 'app/marguerite/phone/BuildConfig.java'
     generated.parent.mkdir(parents=True)
     generated.write_text('package app.marguerite.phone; public final class BuildConfig { public static final String SITE_BASE_URL = ' + json.dumps(site_base_url) + '; }', encoding='utf-8')

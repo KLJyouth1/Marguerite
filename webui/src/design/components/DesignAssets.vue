@@ -145,7 +145,7 @@ function place(hit: ContentHit) {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 6px 10px;
+  padding: var(--sp-2) var(--sp-3);
 }
 
 .assets__title {
@@ -169,19 +169,19 @@ function place(hit: ContentHit) {
   display: flex;
   flex-direction: column;
   min-height: 0;
-  padding: 0 8px 8px;
+  padding: 0 var(--sp-2) var(--sp-2);
 }
 
 .assets__search {
   display: flex;
-  gap: 4px;
+  gap: var(--sp-1);
 }
 
 .assets__input {
   flex: 1;
   min-width: 0;
   height: 26px;
-  border: 1px solid var(--border);
+  border: 1px solid var(--border-strong);
   border-radius: var(--radius-control);
   background: var(--bg);
   color: var(--text);
@@ -196,7 +196,7 @@ function place(hit: ContentHit) {
 
 .assets__go {
   height: 26px;
-  padding: 0 8px;
+  padding: 0 var(--sp-2);
   border: 1px solid var(--border);
   border-radius: var(--radius-control);
   background: var(--bg-elevated);
@@ -225,21 +225,21 @@ function place(hit: ContentHit) {
 
 .assets__list {
   list-style: none;
-  margin: 6px 0 0;
+  margin: var(--sp-2) 0 0;
   padding: 0;
   overflow-y: auto;
   min-height: 0;
 }
 
 .hit {
-  padding: 5px 4px;
+  padding: var(--sp-1) var(--sp-1);
   border-bottom: 1px solid var(--border);
 }
 
 .hit__main {
   display: flex;
   align-items: center;
-  gap: 4px;
+  gap: var(--sp-1);
 }
 
 .hit__type {
@@ -278,7 +278,7 @@ function place(hit: ContentHit) {
 .hit__actions {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: var(--sp-2);
 }
 
 .hit__place {

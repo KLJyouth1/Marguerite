@@ -87,16 +87,20 @@ fn error_result(e: &OcrError) -> Result<ToolResult, anyhow::Error> {
 
 /// `ocr_image`：识别工作区内一张图片。
 pub fn ocr_image_tool(workspace: PathBuf) -> Box<dyn crate::mcp::registry::ToolExecutor> {
-    let run: crate::tools::builtin::ToolFn = std::sync::Arc::new(move |args: &HashMap<String, String>| {
-        let args = args.clone();
-        let workspace = workspace.clone();
-        Box::pin(async move {
-            let raw = args.get("path").cloned().unwrap_or_default();
-            if raw.trim().is_empty() {
-                return err("ARG_MISSING", "缺少 path：请给出图片在工作区内的路径。".to_string());
-            }
-            let roots = RootSet::single(workspace);
-            let path = match roots.resolve(&raw) {
+    let run: crate::tools::builtin::ToolFn = std::sync::Arc::new(
+        move |args: &HashMap<String, String>| {
+            let args = args.clone();
+            let workspace = workspace.clone();
+            Box::pin(async move {
+                let raw = args.get("path").cloned().unwrap_or_default();
+                if raw.trim().is_empty() {
+                    return err(
+                        "ARG_MISSING",
+                        "缺少 path：请给出图片在工作区内的路径。".to_string(),
+                    );
+                }
+                let roots = RootSet::single(workspace);
+                let path = match roots.resolve(&raw) {
                 Ok(p) => p,
                 Err(e) => {
                     return err(
@@ -108,28 +112,29 @@ pub fn ocr_image_tool(workspace: PathBuf) -> Box<dyn crate::mcp::registry::ToolE
                     )
                 }
             };
-            if !path.is_file() {
-                return err(
-                    "OCR_READ_FAILED",
-                    format!("不是可读取的文件：{}", path.display()),
-                );
-            }
-            let max_chars = max_chars_from(&args);
-            let target = path.clone();
-            let outcome = match tokio::task::spawn_blocking(move || {
-                system_ocr::recognize_file_with_timeout(&target, SCREEN_OCR_TIMEOUT)
+                if !path.is_file() {
+                    return err(
+                        "OCR_READ_FAILED",
+                        format!("不是可读取的文件：{}", path.display()),
+                    );
+                }
+                let max_chars = max_chars_from(&args);
+                let target = path.clone();
+                let outcome = match tokio::task::spawn_blocking(move || {
+                    system_ocr::recognize_file_with_timeout(&target, SCREEN_OCR_TIMEOUT)
+                })
+                .await
+                {
+                    Ok(v) => v,
+                    Err(e) => return err("OCR_THREAD_PANIC", format!("OCR 线程异常退出：{e}")),
+                };
+                match outcome {
+                    Ok(out) => ok(output_json(&out, max_chars).to_string()),
+                    Err(e) => error_result(&e),
+                }
             })
-            .await
-            {
-                Ok(v) => v,
-                Err(e) => return err("OCR_THREAD_PANIC", format!("OCR 线程异常退出：{e}")),
-            };
-            match outcome {
-                Ok(out) => ok(output_json(&out, max_chars).to_string()),
-                Err(e) => error_result(&e),
-            }
-        })
-    });
+        },
+    );
     make_local_tool(
         "ocr_image",
         "用系统内置 OCR（Windows.Media.Ocr，离线、零安装）识别一张图片里的文字。\
@@ -149,59 +154,64 @@ pub fn ocr_image_tool(workspace: PathBuf) -> Box<dyn crate::mcp::registry::ToolE
 
 /// `ocr_screen`：截屏 → 系统 OCR → 返回屏幕坐标框。
 pub fn ocr_screen_tool(workspace: PathBuf) -> Box<dyn crate::mcp::registry::ToolExecutor> {
-    let run: crate::tools::builtin::ToolFn = std::sync::Arc::new(move |args: &HashMap<String, String>| {
-        let args = args.clone();
-        let workspace = workspace.clone();
-        Box::pin(async move {
-            let max_chars = max_chars_from(&args);
-            let (png, origin_x, origin_y) =
-                match crate::tools::computer_use::capture_screen_png(&workspace).await {
+    let run: crate::tools::builtin::ToolFn = std::sync::Arc::new(
+        move |args: &HashMap<String, String>| {
+            let args = args.clone();
+            let workspace = workspace.clone();
+            Box::pin(async move {
+                let max_chars = max_chars_from(&args);
+                let (png, origin_x, origin_y) =
+                    match crate::tools::computer_use::capture_screen_png(&workspace).await {
+                        Ok(v) => v,
+                        Err(e) => return err("SCREEN_CAPTURE_FAILED", format!("截屏失败：{e}")),
+                    };
+                let target = png.clone();
+                let outcome = match tokio::task::spawn_blocking(move || {
+                    system_ocr::recognize_file_with_timeout(&target, SCREEN_OCR_TIMEOUT)
+                })
+                .await
+                {
                     Ok(v) => v,
-                    Err(e) => return err("SCREEN_CAPTURE_FAILED", format!("截屏失败：{e}")),
+                    Err(e) => return err("OCR_THREAD_PANIC", format!("OCR 线程异常退出：{e}")),
                 };
-            let target = png.clone();
-            let outcome = match tokio::task::spawn_blocking(move || {
-                system_ocr::recognize_file_with_timeout(&target, SCREEN_OCR_TIMEOUT)
-            })
-            .await
-            {
-                Ok(v) => v,
-                Err(e) => return err("OCR_THREAD_PANIC", format!("OCR 线程异常退出：{e}")),
-            };
-            // 临时截图用完即删：它是中间产物，不是交付物。
-            let _ = std::fs::remove_file(&png);
-            let _ = std::fs::remove_file(format!("{}.dim", png.display()));
-            match outcome {
-                Ok(out) => {
-                    let mut payload = output_json(&out, max_chars);
-                    // 把图片像素坐标平移成**屏幕坐标**：截图原点在多屏/缩放场景下不一定是 (0,0)。
-                    if let Some(Value::Array(lines)) = payload.get_mut("lines") {
-                        for line in lines.iter_mut() {
-                            for (key, shift) in [("x", origin_x), ("y", origin_y)] {
-                                let shifted = line
-                                    .get(key)
-                                    .and_then(Value::as_f64)
-                                    .map(|v| json!(v + shift as f64));
-                                if let Some(value) = shifted {
-                                    line[key] = value;
+                // 临时截图用完即删：它是中间产物，不是交付物。
+                let _ = std::fs::remove_file(&png);
+                let _ = std::fs::remove_file(format!("{}.dim", png.display()));
+                match outcome {
+                    Ok(out) => {
+                        let mut payload = output_json(&out, max_chars);
+                        // 把图片像素坐标平移成**屏幕坐标**：截图原点在多屏/缩放场景下不一定是 (0,0)。
+                        if let Some(Value::Array(lines)) = payload.get_mut("lines") {
+                            for line in lines.iter_mut() {
+                                for (key, shift) in [("x", origin_x), ("y", origin_y)] {
+                                    let shifted = line
+                                        .get(key)
+                                        .and_then(Value::as_f64)
+                                        .map(|v| json!(v + shift as f64));
+                                    if let Some(value) = shifted {
+                                        line[key] = value;
+                                    }
                                 }
                             }
                         }
-                    }
-                    if let Some(obj) = payload.as_object_mut() {
-                        obj.insert("coordinate_space".to_string(), json!("screen"));
-                        obj.insert("screen_origin".to_string(), json!({ "x": origin_x, "y": origin_y }));
-                        obj.insert(
+                        if let Some(obj) = payload.as_object_mut() {
+                            obj.insert("coordinate_space".to_string(), json!("screen"));
+                            obj.insert(
+                                "screen_origin".to_string(),
+                                json!({ "x": origin_x, "y": origin_y }),
+                            );
+                            obj.insert(
                             "hint".to_string(),
                             json!("把某行的 x+w/2, y+h/2 交给既有鼠标点击工具即可点到那行字；坐标为 null 的行不要点。"),
                         );
+                        }
+                        ok(payload.to_string())
                     }
-                    ok(payload.to_string())
+                    Err(e) => error_result(&e),
                 }
-                Err(e) => error_result(&e),
-            }
-        })
-    });
+            })
+        },
+    );
     make_local_tool(
         "ocr_screen",
         "截取当前主屏并用系统内置 OCR 识别屏幕上的文字，返回整屏文本与逐行**屏幕坐标**\

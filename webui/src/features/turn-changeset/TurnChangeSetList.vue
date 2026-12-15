@@ -63,7 +63,7 @@
 
     <ul v-if="expanded && entries.length" class="tcs__list" data-testid="turn-changeset-list">
       <li
-        v-for="entry in entries"
+        v-for="entry in visibleEntries"
         :key="entry.id"
         class="tcs__row"
         data-testid="turn-changeset-row"
@@ -108,6 +108,19 @@
         </span>
       </li>
     </ul>
+
+    <!-- 清单上限（设计稿 §三：改动 L1 ≤5 行）：超出的部分不铺开，但必须写明
+         「另有 N 项」并给一个真实可点的展开 —— 不给一个指向别处、却查不到这几项的入口。 -->
+    <button
+      v-if="expanded && (hiddenCount > 0 || showAll)"
+      type="button"
+      class="tcs__more"
+      data-testid="turn-changeset-more"
+      :data-hidden="hiddenCount"
+      @click="showAll = !showAll"
+    >
+      {{ showAll ? t('chat.turnChangeset.fewerRows') : t('chat.turnChangeset.moreRows', { n: hiddenCount }) }}
+    </button>
 
     <div v-if="confirming" class="tcs__confirm">
       <p class="tcs__note">
@@ -170,6 +183,21 @@ const { t } = useI18n()
 const expanded = ref(false)
 const confirming = ref(false)
 const confirmingPath = ref('')
+
+/**
+ * 展开后的行数上限（设计稿 §三：改动 L1 ≤5 行）。
+ * 超过就写明「另有 N 项」并给一个真实可点的展开；摘要里的总数与展开后的行数
+ * 因此始终对得上（被折叠的部分有明确计数，不会悄悄消失）。
+ */
+const MAX_ROWS = 5
+const showAll = ref(false)
+const visibleEntries = computed(() =>
+  showAll.value ? props.entries : props.entries.slice(0, MAX_ROWS),
+)
+const hiddenCount = computed(() => props.entries.length - visibleEntries.value.length)
+
+// 换一轮 / 重新加载时回到「只列前 5 行」，不把上一次的「全部展开」带过来。
+watch(() => props.entries, () => { showAll.value = false })
 const surface = useTurnSurface(() => props.exclusiveKey || '', 'changeset')
 watch(surface.isActive, (active) => {
   if (!active && expanded.value) expanded.value = false
@@ -270,16 +298,16 @@ defineExpose({ requestRevert })
 .tcs__bar {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: var(--sp-2);
   min-width: 0;
-  padding-top: 4px;
+  padding-top: var(--sp-1);
 }
 
 .tcs__toggle {
   display: flex;
   flex: 1 1 auto;
   align-items: center;
-  gap: 6px;
+  gap: var(--sp-2);
   min-width: 0;
   padding: 2px 0;
   border: 0;
@@ -292,7 +320,8 @@ defineExpose({ requestRevert })
 
 .tcs__toggle:focus-visible,
 .tcs__action:focus-visible,
-.tcs__row-action:focus-visible {
+.tcs__row-action:focus-visible,
+.tcs__more:focus-visible {
   outline: none;
   box-shadow: var(--focus-ring);
 }
@@ -309,7 +338,7 @@ defineExpose({ requestRevert })
 .tcs__stats {
   display: inline-flex;
   flex: 0 0 auto;
-  gap: 5px;
+  gap: var(--sp-1);
   font-family: var(--font-mono);
   font-variant-numeric: tabular-nums;
 }
@@ -326,7 +355,7 @@ defineExpose({ requestRevert })
   display: inline-flex;
   flex: 0 0 auto;
   align-items: center;
-  gap: 4px;
+  gap: var(--sp-1);
   padding: 1px 8px;
   border: 1px solid var(--border);
   border-radius: var(--radius-sm);
@@ -359,7 +388,7 @@ defineExpose({ requestRevert })
 
 .tcs__note {
   margin: 0;
-  padding: 4px 0 0;
+  padding: var(--sp-1) 0 0;
   color: var(--text-muted);
   line-height: 1.5;
 }
@@ -372,8 +401,8 @@ defineExpose({ requestRevert })
   display: flex;
   flex-direction: column;
   gap: 2px;
-  margin: 4px 0 0;
-  padding: 4px 0 0;
+  margin: var(--sp-1) 0 0;
+  padding: var(--sp-1) 0 0;
   border-top: 1px dashed var(--hairline);
   list-style: none;
 }
@@ -381,7 +410,7 @@ defineExpose({ requestRevert })
 .tcs__row {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: var(--sp-2);
   min-width: 0;
   padding: 1px 0;
 }
@@ -389,7 +418,7 @@ defineExpose({ requestRevert })
 .tcs__op {
   flex: 0 0 auto;
   min-width: 2.4em;
-  padding: 0 4px;
+  padding: 0 var(--sp-1);
   border-radius: var(--radius-xs);
   background: var(--bg-hover);
   color: var(--text-muted);
@@ -473,12 +502,35 @@ defineExpose({ requestRevert })
   opacity: var(--state-disabled-opacity);
 }
 
+/* 行数上限的展开入口：与 `.tcs__action` 同一套按钮语法，只是更轻（无危险色）。 */
+.tcs__more {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-1);
+  margin-top: var(--sp-1);
+  padding: 1px 8px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--text-muted);
+  font: inherit;
+  cursor: pointer;
+  transition:
+    color var(--dur-fast) var(--ease-standard),
+    background-color var(--dur-fast) var(--ease-standard);
+}
+
+.tcs__more:hover {
+  background: var(--bg-hover);
+  color: var(--text);
+}
+
 .tcs__confirm {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 6px;
-  margin-top: 4px;
+  gap: var(--sp-2);
+  margin-top: var(--sp-1);
 }
 
 .tcs__confirm .tcs__note {
@@ -488,6 +540,12 @@ defineExpose({ requestRevert })
 @media (max-width: 640px) {
   .tcs__source {
     display: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tcs__more {
+    transition: none;
   }
 }
 </style>

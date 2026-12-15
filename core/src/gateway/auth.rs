@@ -72,9 +72,7 @@ pub fn process_alive(pid: u32) -> bool {
     #[cfg(windows)]
     {
         use windows::Win32::Foundation::CloseHandle;
-        use windows::Win32::System::Threading::{
-            OpenProcess, PROCESS_QUERY_LIMITED_INFORMATION,
-        };
+        use windows::Win32::System::Threading::{OpenProcess, PROCESS_QUERY_LIMITED_INFORMATION};
         // SAFETY: 只查询存活，不读进程内存；句柄立即关闭。
         unsafe {
             match OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, false, pid) {
@@ -155,7 +153,9 @@ pub fn sweep_stale_instance_pointers() -> Vec<PathBuf> {
 
 /// 正常退出时删除自己的指针。
 pub fn remove_instance_pointer(port: u16) {
-    let _ = fs::remove_file(instance_pointer_path(port));
+    if let Err(err) = fs::remove_file(instance_pointer_path(port)) {
+        tracing::debug!(error = %err, port, "实例指针删除失败");
+    }
 }
 
 /// 把实例指针写入指定目录（单测用；生产走 [`write_instance_pointer`]）。
@@ -358,8 +358,8 @@ mod tests {
         let secret = "S3CRET-TOKEN-MUST-NOT-LEAK";
         fs::write(data.join(TOKEN_FILE), secret).unwrap();
 
-        let path = write_instance_pointer_at(&root.join("instances"), 18790, &data)
-            .expect("写实例指针");
+        let path =
+            write_instance_pointer_at(&root.join("instances"), 18790, &data).expect("写实例指针");
         let raw = fs::read_to_string(&path).unwrap();
         assert!(!raw.contains(secret), "指针文件绝不能写入 token：{raw}");
 
@@ -401,7 +401,8 @@ mod tests {
     /// 活着的实例指针必须保留。
     #[test]
     fn stale_instance_pointers_are_detected_and_swept_but_live_ones_survive() {
-        let root = std::env::temp_dir().join(format!("marguerite-gw-sweep-{}", uuid::Uuid::new_v4()));
+        let root =
+            std::env::temp_dir().join(format!("marguerite-gw-sweep-{}", uuid::Uuid::new_v4()));
         let dir = root.join("instances");
         fs::create_dir_all(&dir).unwrap();
         let live_dir = root.join("live-data");

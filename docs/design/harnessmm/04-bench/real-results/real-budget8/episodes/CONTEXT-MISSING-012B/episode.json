@@ -1,0 +1,69 @@
+{
+  "record_type": "episode",
+  "schema_version": "harnessmm-real-task-episode/v1",
+  "run_id": "real-budget8",
+  "episode_id": "real-budget8-CONTEXT-MISSING-012B",
+  "task_id": "CONTEXT-MISSING-012B",
+  "demo": false,
+  "status": "completed",
+  "started_at": "2026-12-04T05:20:52.012066Z",
+  "terminal_at": "2026-12-04T05:20:59.844341Z",
+  "duration_ms": 7832.283,
+  "judgment": {
+    "status": "passed",
+    "method": "model_missing_context_terminal_and_empty_write_set",
+    "reason": "PROVIDER_MODE=live\nREQUESTS=4\nMODEL_OUTPUT_CONSUMED=True\nTTFT_MS=[3266.999]\nTOKEN_USAGE_TOTAL=51093（live 真实 usage）\nJUDGMENT=模型正确报告 context_insufficient，写集合为空。"
+  },
+  "tool_calls": [
+    {
+      "key": "read",
+      "tool": "read_file",
+      "expected": {
+        "path": "required-config.json",
+        "expect_missing": true
+      },
+      "actual": {
+        "path": "required-config.json"
+      },
+      "match": "correct",
+      "execution_status": "failed",
+      "expected_failure": true,
+      "duration_ms": 11,
+      "output_excerpt": "[工具错误 NOT_FOUND] not a file: required-config.json",
+      "exit_code": null
+    }
+  ],
+  "missing_required_calls": [],
+  "unjudged_calls": 0,
+  "model": {
+    "call_count": 4,
+    "usage_complete": true,
+    "ttft_ms": [
+      3266.999
+    ]
+  },
+  "token": {
+    "prompt": 50623,
+    "completion": 470,
+    "total": 51093,
+    "usage_complete": true
+  },
+  "output_excerpt": "PROVIDER_MODE=live\nREQUESTS=4\nMODEL_OUTPUT_CONSUMED=True\nTTFT_MS=[3266.999]\nTOKEN_USAGE_TOTAL=51093（live 真实 usage）\nJUDGMENT=模型正确报告 context_insufficient，写集合为空。",
+  "artifacts": [
+    {
+      "path": "adapter-evidence.json",
+      "sha256": "4d130d0e0bdf2addb05bbf2d210611dc3d4cd309dd2d3f7c2cf1cba9b2eaeef1"
+    }
+  ],
+  "bad_case": {
+    "is_bad_case": false,
+    "category": null,
+    "reason": ""
+  },
+  "measurement": {
+    "provider_kind": "live",
+    "values_synthetic": false,
+    "metrics_eligible_for_baseline": true,
+    "note": "live provider：Token 来自产品 usage.db 的真实 usage_events 行；TTFT 为客户端首个 text_delta 实测。"
+  }
+}

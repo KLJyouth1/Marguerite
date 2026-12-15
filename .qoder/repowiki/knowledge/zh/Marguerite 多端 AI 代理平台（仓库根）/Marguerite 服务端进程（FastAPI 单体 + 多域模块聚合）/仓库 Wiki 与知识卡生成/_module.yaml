@@ -1,0 +1,25 @@
+schema_version: 1
+module_path: backend_server/app_repo_wiki
+title: 仓库 Wiki 与知识卡生成
+scope:
+    - server/app/repo_wiki/
+source_files: []
+depends_on: []
+related_to:
+    - path: impact_probe
+      reason: 仓库 Wiki 模块通过扫描项目源码生成知识卡片，与 Impact 变更分析工具在 tree-sitter 解析层面共享符号索引目标
+kk_module_id: 1a56a32a-5a9d-4573-a69c-f65a474ac113
+kk_ordinal: 11
+kk_cards:
+    architecture_design:
+        id: 20fbfc54-0a8d-4dd3-bcef-124570ff7e3a
+        title: 仓库 Wiki 与知识卡生成
+    coding_conventions:
+        id: 9affeb09-b160-4e21-8180-815a9dd2621a
+        title: 仓库 Wiki 与知识卡生成
+    overview:
+        id: 96af52c9-7a6e-462e-9762-7a4cfcbe965d
+        title: 仓库 Wiki 与知识卡生成
+    tech_stack:
+        id: 84ca93ec-8a29-4f4b-b4d4-8ca9c628680a
+        title: 仓库 Wiki 与知识卡生成

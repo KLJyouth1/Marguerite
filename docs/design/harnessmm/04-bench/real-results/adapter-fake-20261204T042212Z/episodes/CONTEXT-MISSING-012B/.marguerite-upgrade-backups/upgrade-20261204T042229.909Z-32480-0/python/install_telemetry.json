@@ -1,0 +1,15 @@
+{
+  "first_seen_at": "2026-08-10T12:57:34Z",
+  "install_id": "40b03067233ee0339dffa4039d2462b11ec4566ea56bc40f170505ea48d89da1",
+  "install_id_source": "stable-v2-mac",
+  "last_attempt_at": "2026-11-09T15:14:31Z",
+  "last_error": null,
+  "last_skip_reason": null,
+  "last_success_at": "2026-11-09T15:14:31Z",
+  "schema_version": 1,
+  "uploaded_install": true,
+  "uploaded_versions": [
+    "0.0.0+unknown",
+    "0.5.2"
+  ]
+}

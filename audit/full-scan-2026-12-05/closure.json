@@ -1,0 +1,1759 @@
+[
+ {
+  "id": "CST-01",
+  "sev": "P0",
+  "status": "FIXED",
+  "evidence": "tui/src/main.rs:31 现于 Config::load() 前调用 upgrade_guard::startup_preflight()，失败 exit(2)（FIX-02 落地）。",
+  "checked_at": "2026-12-05"
+ },
+ {
+  "id": "CTL-01",
+  "sev": "P0",
+  "status": "FIXED",
+  "evidence": "core/src/tools/builtin/helpers.rs:140-141 增 MAX_WALK_DEPTH=32/MAX_WALK_FILES=50_000；walk_files_inner 用 entry.file_type() 且 is_symlink() 时 continue（FIX-01 落地）。",
+  "checked_at": "2026-12-05"
+ },
+ {
+  "id": "CA-01",
+  "sev": "P1",
+  "status": "STILL_OPEN",
+  "evidence": "文件仍在且描述成立: `skills/blender-skills/.git/config:6`、`skills/blender-skills/version.json:2`",
+  "checked_at": "2026-12-05"
+ },
+ {
+  "id": "CA-02",
+  "sev": "P1",
+  "status": "STILL_OPEN",
+  "evidence": "文件仍在且描述成立: `skills/codebuddy/`（170 目录）、根 `LICENSE:1-3`",
+  "checked_at": "2026-12-05"
+ },
+ {
+  "id": "CA-03",
+  "sev": "P1",
+  "status": "STILL_OPEN",
+  "evidence": "文件仍在且描述成立: `deploy/baota/requirements.txt:1-20` 与 `deploy/baota/wheels/*.whl`（28 个，全部 tracked）",
+  "checked_at": "2026-12-05"
+ },
+ {
+  "id": "CA-04",
+  "sev": "P1",
+  "status": "STILL_OPEN",
+  "evidence": "文件仍在且描述成立: `website/download.html:59,72,85,105`",
+  "checked_at": "2026-12-05"
+ },
+ {
+  "id": "CRT-01",
+  "sev": "P1",
+  "status": "STILL_OPEN",
+  "evidence": "文件仍在且描述成立: `core/src/gateway/chat.rs:3030`、`3180-3181`、`4655-4656`；`core/src/agent/tool_cycle.rs:186-209`；`core/src/agent/stream_lo",
+  "checked_at": "2026-12-05"
+ },
+ {
+  "id": "CRT-02",
+  "sev": "P1",
+  "status": "STILL_OPEN",
+  "evidence": "文件仍在且描述成立: `core/src/gateway/server.rs:936-945`、`979`；`core/src/gateway/chat.rs:1012`",
+  "checked_at": "2026-12-05"
+ },
+ {
+  "id": "CRT-03",
+  "sev": "P1",
+  "status": "STILL_OPEN",
+  "evidence": "文件仍在且描述成立: `core/src/gateway/server.rs:959-968`、`988-1008`",
+  "checked_at": "2026-12-05"
+ },
+ {
+  "id": "CRT-04",
+  "sev": "P1",
+  "status": "FIXED",
+  "evidence": "core/src/model/llm.rs:2192/2681 改 take_utf8_stream(&mut pending_utf8, &bytes) 字节级重组，:6943 fn take_utf8_stream + :6973 单测覆盖。",
+  "checked_at": "2026-12-05"
+ },
+ {
+  "id": "CRT-05",
+  "sev": "P1",
+  "status": "STILL_OPEN",
+  "evidence": "文件仍在且描述成立: `core/src/gateway/methods.rs:5931`（`PROBE_TIMEOUT_SECS=3`）、`2499-2517`（`py_call_timeout`）、`890-944`（`is_read_only_method",
+  "checked_at": "2026-12-05"
+ },
+ {
+  "id": "CRT-06",
+  "sev": "P1",
+  "status": "STILL_OPEN",
+  "evidence": "文件仍在且描述成立: `core/src/context/recipe.rs`(1177 行)、`core/src/harness/decision_reuse.rs`(1132)、`core/src/agent/capability_bench.rs`(911",
+  "checked_at": "2026-12-05"
+ },
+ {
+  "id": "CRT-07",
+  "sev": "P1",
+  "status": "STILL_OPEN",
+  "evidence": "文件仍在且描述成立: `core/src/serve/acp/listener.rs:32-44`；`core/src/serve/acp/session.rs:261-329`、`342-356`；`core/src/cli/program.rs:1716`、",
+  "checked_at": "2026-12-05"
+ },
+ {
+  "id": "CRT-08",
+  "sev": "P1",
+  "status": "STILL_OPEN",
+  "evidence": "文件仍在且描述成立: `core/src/gateway/server.rs:500-515`；`core/src/gateway/auth.rs:155-159`",
+  "checked_at": "2026-12-05"
+ },
+ {
+  "id": "CRT-09",
+  "sev": "P1",
+  "status": "STILL_OPEN",
+  "evidence": "文件仍在且描述成立: `core/src/serve/acp/listener.rs:36`",
+  "checked_at": "2026-12-05"
+ },
+ {
+  "id": "CRT-10",
+  "sev": "P1",
+  "status": "STILL_OPEN",
+  "evidence": "文件仍在且描述成立: `core/src/events/bus.rs:93-128`",
+  "checked_at": "2026-12-05"
+ },
+ {
+  "id": "CRT-11",
+  "sev": "P1",
+  "status": "STILL_OPEN",
+  "evidence": "文件仍在且描述成立: `core/src/agent/stream_loop.rs:1206-1207`、`1239-1241`、`1632-1655`、`1762-1772`、`1837-1846`；`core/src/agent/turn_checkpoin",
+  "checked_at": "2026-12-05"
+ },
+ {
+  "id": "CRT-12",
+  "sev": "P1",
+  "status": "STILL_OPEN",
+  "evidence": "文件仍在且描述成立: `core/src/gateway/server.rs:1895-1897`、`1905-1914`、`704-707`",
+  "checked_at": "2026-12-05"
+ },
+ {
+  "id": "CST-02",
+  "sev": "P1",
+  "status": "STILL_OPEN",
+  "evidence": "文件仍在且描述成立: `core/src/memory/curve.rs:281,328,397`；`core/src/memory/schema.rs:177-196`",
+  "checked_at": "2026-12-05"
+ },
+ {
+  "id": "CST-03",
+  "sev": "P1",
+  "status": "STILL_OPEN",
+  "evidence": "文件仍在且描述成立: `core/src/harness_evo/mod.rs`（1084 行）、`core/src/harness_evo/tests.rs`（358 行）",
+  "checked_at": "2026-12-05"
+ },
+ {
+  "id": "CST-04",
+  "sev": "P1",
+  "status": "STILL_OPEN",
+  "evidence": "文件仍在且描述成立: `core/src/lib.rs:48-50,128-131`；`core/src/genui/*`（1357 行）",
+  "checked_at": "2026-12-05"
+ },
+ {
+  "id": "CST-05",
+  "sev": "P1",
+  "status": "FIXED",
+  "evidence": "core/src/persistence/session.rs:396 增 CREATE INDEX idx_session_messages_session(session_id,...)，纯 session_id 查询有索引（FIX-05）。",
+  "checked_at": "2026-12-05"
+ },
+ {
+  "id": "CST-06",
+  "sev": "P1",
+  "status": "FIXED",
+  "evidence": "core/src/persistence/mod.rs:118 file.sync_all() + :125 父目录 dir.sync_all()，原子写抗掉电（FIX-06）。",
+  "checked_at": "2026-12-05"
+ },
+ {
+  "id": "CTE-01",
+  "sev": "P1",
+  "status": "STILL_OPEN",
+  "evidence": "文件仍在且描述成立: `scripts/verify.sh:269-288`（`check_core_integration_tests`）、`scripts/verify.sh:239`",
+  "checked_at": "2026-12-05"
+ },
+ {
+  "id": "CTE-02",
+  "sev": "P1",
+  "status": "STILL_OPEN",
+  "evidence": "文件仍在且描述成立: `core/tests/session_refs_v1.rs`（`??` 未跟踪）、`core/src/gateway/session_refs/*`（5 文件 `??`）、`core/src/gateway/protocol.rs:112",
+  "checked_at": "2026-12-05"
+ },
+ {
+  "id": "CTE-03",
+  "sev": "P1",
+  "status": "STILL_OPEN",
+  "evidence": "文件仍在且描述成立: `core/Cargo.toml:196-200`",
+  "checked_at": "2026-12-05"
+ },
+ {
+  "id": "CTL-03",
+  "sev": "P1",
+  "status": "STILL_OPEN",
+  "evidence": "文件仍在且描述成立: core/src/sandbox/policy.rs:21-27、:255-257、:268；core/src/sandbox/policy_store.rs:16-18",
+  "checked_at": "2026-12-05"
+ },
+ {
+  "id": "CTL-04",
+  "sev": "P1",
+  "status": "STILL_OPEN",
+  "evidence": "文件仍在且描述成立: core/src/security/exec.rs:357-365、:385",
+  "checked_at": "2026-12-05"
+ },
+ {
+  "id": "CTL-05",
+  "sev": "P1",
+  "status": "STILL_OPEN",
+  "evidence": "文件仍在且描述成立: core/src/tools/builtin/fs.rs:134-139、:427、:487",
+  "checked_at": "2026-12-05"
+ },
+ {
+  "id": "CTL-06",
+  "sev": "P1",
+  "status": "STILL_OPEN",
+  "evidence": "文件仍在且描述成立: core/src/tools/builtin/fs.rs:192、:247-251、:543-552",
+  "checked_at": "2026-12-05"
+ },
+ {
+  "id": "CTL-07",
+  "sev": "P1",
+  "status": "STILL_OPEN",
+  "evidence": "文件仍在且描述成立: core/src/tools/builtin/file_ops.rs:181-187",
+  "checked_at": "2026-12-05"
+ },
+ {
+  "id": "CTL-08",
+  "sev": "P1",
+  "status": "STILL_OPEN",
+  "evidence": "文件仍在且描述成立: core/src/automation/long_running.rs:555-569、:731-792、:439-441、:572-585",
+  "checked_at": "2026-12-05"
+ },
+ {
+  "id": "CTL-09",
+  "sev": "P1",
+  "status": "STILL_OPEN",
+  "evidence": "文件仍在且描述成立: core/src/tools/media_workflow.rs:1-26、core/src/tools/layered.rs:1-18",
+  "checked_at": "2026-12-05"
+ },
+ {
+  "id": "CTL-10",
+  "sev": "P1",
+  "status": "STILL_OPEN",
+  "evidence": "文件仍在且描述成立: core/src/tools/builtin/web.rs:401",
+  "checked_at": "2026-12-05"
+ },
+ {
+  "id": "CTL-11",
+  "sev": "P1",
+  "status": "STILL_OPEN",
+  "evidence": "文件仍在且描述成立: core/src/tools/builtin/utils.rs:25-38、core/src/tools/builtin/helpers.rs:154-168",
+  "checked_at": "2026-12-05"
+ },
+ {
+  "id": "CTL-12",
+  "sev": "P1",
+  "status": "STILL_OPEN",
+  "evidence": "文件仍在且描述成立: core/src/tools/builtin/web.rs:158-159、:206-207；core/src/tools/file_change.rs:554-597",
+  "checked_at": "2026-12-05"
+ },
+ {
+  "id": "GUI-01",
+  "sev": "P1",
+  "status": "STILL_OPEN",
+  "evidence": "文件仍在且描述成立: `gui/src-tauri/src/mallow_pet.rs:34-40`",
+  "checked_at": "2026-12-05"
+ },
+ {
+  "id": "GUI-02",
+  "sev": "P1",
+  "status": "STILL_OPEN",
+  "evidence": "文件仍在且描述成立: `gui/src-tauri/build.rs:431-488`、`lib.rs:7011`、`capabilities/default.json:8-67`、`webui/src/components/settings/DesktopRu",
+  "checked_at": "2026-12-05"
+ },
+ {
+  "id": "GUI-03",
+  "sev": "P1",
+  "status": "STILL_OPEN",
+  "evidence": "文件仍在且描述成立: `gui/src-tauri/entitlement-public-keys.json:2-5`、`licensing.rs:1030-1043`、`server/app/config.py:49`、`server/scripts/boot",
+  "checked_at": "2026-12-05"
+ },
+ {
+  "id": "GUI-04",
+  "sev": "P1",
+  "status": "STILL_OPEN",
+  "evidence": "文件仍在且描述成立: `scripts/package_app.cmd:31`、`scripts/package_full.cmd:21`、`gui/src-tauri/src/licensing.rs:20-27`",
+  "checked_at": "2026-12-05"
+ },
+ {
+  "id": "GUI-05",
+  "sev": "P1",
+  "status": "STILL_OPEN",
+  "evidence": "文件仍在且描述成立: `gui/src-tauri/src/device_control.rs:1-39,53-69,541,577`、`lib.rs:10-19,6910-7028`、`webui/src/composables/useDeviceContro",
+  "checked_at": "2026-12-05"
+ },
+ {
+  "id": "PY-API-01",
+  "sev": "P1",
+  "status": "STILL_OPEN",
+  "evidence": "文件仍在且描述成立: `pyengine/src/opensquilla/gateway/design.py:1399`、`gateway/memory_routes.py:37`、`gateway/search_routes.py:108`",
+  "checked_at": "2026-12-05"
+ },
+ {
+  "id": "PY-BILL-01",
+  "sev": "P1",
+  "status": "FIXED",
+  "evidence": "pyengine/gateway/studio_budget.py:277-279 现 import 并调用 video_price_per_second；test_studio_pipeline.py:220 亦有调用，零调用方死代码已接线。",
+  "checked_at": "2026-12-05"
+ },
+ {
+  "id": "PY-RT-01",
+  "sev": "P1",
+  "status": "STILL_OPEN",
+  "evidence": "文件仍在且描述成立: `pyengine/src/opensquilla/gateway/studio.py:4737`",
+  "checked_at": "2026-12-05"
+ },
+ {
+  "id": "PY-RT-02",
+  "sev": "P1",
+  "status": "STILL_OPEN",
+  "evidence": "文件仍在且描述成立: `pyengine/src/opensquilla/gateway/boot.py:4047,5002,2912`",
+  "checked_at": "2026-12-05"
+ },
+ {
+  "id": "PY-SUPPLY-01",
+  "sev": "P1",
+  "status": "STILL_OPEN",
+  "evidence": "文件仍在且描述成立: `pyengine/vendor/review-kit/`",
+  "checked_at": "2026-12-05"
+ },
+ {
+  "id": "PY-TEST-01",
+  "sev": "P1",
+  "status": "STILL_OPEN",
+  "evidence": "文件仍在且描述成立: `scripts/verify.sh:1422,1453,1494`",
+  "checked_at": "2026-12-05"
+ },
+ {
+  "id": "SD-01",
+  "sev": "P1",
+  "status": "STILL_OPEN",
+  "evidence": "文件仍在且描述成立: `.github/workflows/ci.yml:31-34`、`ci.yml:54,120,209,298,351,423`、`ci.yml:409,455`",
+  "checked_at": "2026-12-05"
+ },
+ {
+  "id": "SD-02",
+  "sev": "P1",
+  "status": "STILL_OPEN",
+  "evidence": "文件仍在且描述成立: `README.md:14,118,388,412-415,426,428`；`scripts/gate-facts.json:56-81`；`scripts/check-readme-claims.py:155-172,499-519`",
+  "checked_at": "2026-12-05"
+ },
+ {
+  "id": "SD-03",
+  "sev": "P1",
+  "status": "STILL_OPEN",
+  "evidence": "文件仍在且描述成立: `scripts/verify.sh:2338-2410`（--all）vs `:2214-2227`（--governance）、`:2283`（--core）、`:1933-1935`",
+  "checked_at": "2026-12-05"
+ },
+ {
+  "id": "SRV-01",
+  "sev": "P1",
+  "status": "STILL_OPEN",
+  "evidence": "文件仍在且描述成立: deploy/baota/requirements.txt:1-20、deploy/baota/install.sh:17、deploy/baota/wheels/",
+  "checked_at": "2026-12-05"
+ },
+ {
+  "id": "SRV-02",
+  "sev": "P1",
+  "status": "STILL_OPEN",
+  "evidence": "文件仍在且描述成立: server/app/multitenant/db.py:386-411、migrations/005_quota_ledger_negative_consumed.sql:43-45、migrations/013_balance_floo",
+  "checked_at": "2026-12-05"
+ },
+ {
+  "id": "SRV-03",
+  "sev": "P1",
+  "status": "STILL_OPEN",
+  "evidence": "文件仍在且描述成立: server/app/main.py:365-376、main.py:213-224、main.py:303-318、gateway/api.py:56-60、commerce/api.py:25-29、admin_ops.py:41-45",
+  "checked_at": "2026-12-05"
+ },
+ {
+  "id": "SRV-04",
+  "sev": "P1",
+  "status": "STILL_OPEN",
+  "evidence": "文件仍在且描述成立: server/app/db.py:28-37、server/app/multitenant/db.py:309-320、main.py:510+535、main.py:811-825",
+  "checked_at": "2026-12-05"
+ },
+ {
+  "id": "SRV-05",
+  "sev": "P1",
+  "status": "STILL_OPEN",
+  "evidence": "文件仍在且描述成立: deploy/baota/scripts/backup_db.py:16-24、deploy/baota/backup.sh:11、server/app/db.py:21-25",
+  "checked_at": "2026-12-05"
+ },
+ {
+  "id": "SRV-06",
+  "sev": "P1",
+  "status": "STILL_OPEN",
+  "evidence": "文件仍在且描述成立: server/app/multitenant/wechat_pay.py:164-176、server/app/multitenant/payments.py:494-510",
+  "checked_at": "2026-12-05"
+ },
+ {
+  "id": "SRV-07",
+  "sev": "P1",
+  "status": "FIXED",
+  "evidence": "deploy/baota/.env.example:4 已含 MARGUERITE_ENV=production；server/app/config.py:61-67 production_mode() 显式判定。",
+  "checked_at": "2026-12-05"
+ },
+ {
+  "id": "SRV-08",
+  "sev": "P1",
+  "status": "STILL_OPEN",
+  "evidence": "文件仍在且描述成立: btpanel-mcp/btpanel_mcp/mcp_server.py:34-42,208-216,265-280、code_check.py:223-225",
+  "checked_at": "2026-12-05"
+ },
+ {
+  "id": "WEB-01",
+  "sev": "P1",
+  "status": "FIXED",
+  "evidence": "webui/src/components/settings/SettingsDialog.vue:341-343 现 import RecentActivityPanel/BudgetPanel/TaskCostPanel，模板 :256-258 正常渲染（FIX-04）。",
+  "checked_at": "2026-12-05"
+ },
+ {
+  "id": "WEB-02",
+  "sev": "P1",
+  "status": "STILL_OPEN",
+  "evidence": "文件仍在且描述成立: `webui/src/components/marguerite/CodingWorkspace.vue:278,425-452`；`webui/src/components/coding/codingWorkspaceBridge.ts:",
+  "checked_at": "2026-12-05"
+ },
+ {
+  "id": "WEB-03",
+  "sev": "P1",
+  "status": "STILL_OPEN",
+  "evidence": "文件仍在且描述成立: `webui/src/composables/chat/useChatMetaDraftRecovery.ts:8,38`；`core/src/gateway/protocol.rs:757`；`pyengine/src/opensquil",
+  "checked_at": "2026-12-05"
+ },
+ {
+  "id": "WEB-04",
+  "sev": "P1",
+  "status": "STILL_OPEN",
+  "evidence": "文件仍在且描述成立: `webui/src/views/ChatView.vue:4132-4134,4288-4289,5349-5351,5566-5570`；`webui/src/components/AppRouterView.vue:9`；`webui",
+  "checked_at": "2026-12-05"
+ },
+ {
+  "id": "CA-05",
+  "sev": "P2",
+  "status": "STILL_OPEN",
+  "evidence": "文件仍在且描述成立: `skills/codebuddy/deep-research//SKILL.md`（10 个）、`skills/codebuddy/ima-skills/{knowledge-base,notes}/SKILL.md:1`",
+  "checked_at": "2026-12-05"
+ },
+ {
+  "id": "CA-06",
+  "sev": "P2",
+  "status": "STILL_OPEN",
+  "evidence": "文件仍在且描述成立: `skills/blender-skills/.claude/skills/*` 与 `.cursor/skills/*`、`skills/trae/{brand-guidelines,canvas-design}` vs `skills/",
+  "checked_at": "2026-12-05"
+ },
+ {
+  "id": "CA-07",
+  "sev": "P2",
+  "status": "STILL_OPEN",
+  "evidence": "文件仍在且描述成立: `skills/codebuddy/skill-creator/SKILL.md`、`nano-pdf/SKILL.md` 等 12 个，对照 `pyengine/src/opensquilla/skills/bundled/*/SKILL",
+  "checked_at": "2026-12-05"
+ },
+ {
+  "id": "CA-08",
+  "sev": "P2",
+  "status": "STALE",
+  "evidence": "deliverables 树已重组，license-tiers.js 全仓 find 无命中（原 website-release-candidate/0.2.22 路径已不存在）。",
+  "checked_at": "2026-12-05"
+ },
+ {
+  "id": "CA-09",
+  "sev": "P2",
+  "status": "STILL_OPEN",
+  "evidence": "文件仍在且描述成立: `bench/tasks/01-refactor.json`（0 字节）、`bench/run.py:602`",
+  "checked_at": "2026-12-05"
+ },
+ {
+  "id": "CA-10",
+  "sev": "P2",
+  "status": "STILL_OPEN",
+  "evidence": "文件仍在且描述成立: `skills/codebuddy/canvas-design/canvas-fonts/`（65）、`skills/codebuddy/frontend-dev/canvas-fonts/`（54）、`skills/trae/canvas",
+  "checked_at": "2026-12-05"
+ },
+ {
+  "id": "CA-11",
+  "sev": "P2",
+  "status": "STILL_OPEN",
+  "evidence": "文件仍在且描述成立: `website/assets/brand/`（40 组与 `brand/` 逐字节相同）",
+  "checked_at": "2026-12-05"
+ },
+ {
+  "id": "CA-12",
+  "sev": "P2",
+  "status": "STILL_OPEN",
+  "evidence": "文件仍在且描述成立: `generated/blender/cube_scene.blend`(460 KB)、`generated/renders/cube_render.png`(868 KB)、`generated/images/night-cockpit",
+  "checked_at": "2026-12-05"
+ },
+ {
+  "id": "CA-13",
+  "sev": "P2",
+  "status": "STILL_OPEN",
+  "evidence": "文件仍在且描述成立: `skills/codebuddy/minimax-docx/scripts/dotnet/*/obj/Debug/net8.0/*`（10 个）",
+  "checked_at": "2026-12-05"
+ },
+ {
+  "id": "CA-14",
+  "sev": "P2",
+  "status": "STILL_OPEN",
+  "evidence": "文件仍在且描述成立: `impact/Cargo.toml:7`、根 `Cargo.toml` members",
+  "checked_at": "2026-12-05"
+ },
+ {
+  "id": "CRT-13",
+  "sev": "P2",
+  "status": "STILL_OPEN",
+  "evidence": "文件仍在且描述成立: `core/src/orchestration/cancel.rs:10-11` vs `core/src/orchestration/mod.rs:2175`、`3893`、`3993`",
+  "checked_at": "2026-12-05"
+ },
+ {
+  "id": "CRT-14",
+  "sev": "P2",
+  "status": "STILL_OPEN",
+  "evidence": "文件仍在且描述成立: `core/src/serve/acp/listener.rs:47-52`",
+  "checked_at": "2026-12-05"
+ },
+ {
+  "id": "CRT-15",
+  "sev": "P2",
+  "status": "STILL_OPEN",
+  "evidence": "文件仍在且描述成立: `core/src/gateway/chat.rs:3161-3176`",
+  "checked_at": "2026-12-05"
+ },
+ {
+  "id": "CRT-16",
+  "sev": "P2",
+  "status": "STILL_OPEN",
+  "evidence": "文件仍在且描述成立: `core/src/model/llm.rs:2190-2195`、`2677-2681`",
+  "checked_at": "2026-12-05"
+ },
+ {
+  "id": "CRT-17",
+  "sev": "P2",
+  "status": "STILL_OPEN",
+  "evidence": "文件仍在且描述成立: `core/src/gateway/local_models.rs:1421-1433`、`1510-1530`",
+  "checked_at": "2026-12-05"
+ },
+ {
+  "id": "CRT-18",
+  "sev": "P2",
+  "status": "STILL_OPEN",
+  "evidence": "文件仍在且描述成立: `core/src/gateway/chat.rs:1407-1425`（仅 `chat.retry` 收口 `STALE_RUNNING`）",
+  "checked_at": "2026-12-05"
+ },
+ {
+  "id": "CRT-19",
+  "sev": "P2",
+  "status": "STILL_OPEN",
+  "evidence": "文件仍在且描述成立: `core/src/model/llm.rs:794`",
+  "checked_at": "2026-12-05"
+ },
+ {
+  "id": "CRT-20",
+  "sev": "P2",
+  "status": "STILL_OPEN",
+  "evidence": "文件仍在且描述成立: `core/src/events/bus.rs:152-170`；`core/src/gateway/protocol.rs:848-858`",
+  "checked_at": "2026-12-05"
+ },
+ {
+  "id": "CRT-21",
+  "sev": "P2",
+  "status": "STILL_OPEN",
+  "evidence": "文件仍在且描述成立: `chat.rs:3030`(90s)、`chat.rs:5930`(`IDLE_TIMEOUT_SECS=900`)、`methods.rs:5931`(3s)、`server.rs:728`(180s idle)、`server.rs:",
+  "checked_at": "2026-12-05"
+ },
+ {
+  "id": "CRT-22",
+  "sev": "P2",
+  "status": "STILL_OPEN",
+  "evidence": "文件仍在且描述成立: `core/src/gateway/server.rs:976-979`",
+  "checked_at": "2026-12-05"
+ },
+ {
+  "id": "CRT-23",
+  "sev": "P2",
+  "status": "STILL_OPEN",
+  "evidence": "文件仍在且描述成立: `core/src/serve/acp/listener.rs:47-66`",
+  "checked_at": "2026-12-05"
+ },
+ {
+  "id": "CRT-24",
+  "sev": "P2",
+  "status": "STILL_OPEN",
+  "evidence": "文件仍在且描述成立: `core/src/gateway/chat.rs:1601-1603`、`core/src/gateway/chat_turn_recovery.rs:240-246`；`core/src/agent/tool_cycle.rs:1122",
+  "checked_at": "2026-12-05"
+ },
+ {
+  "id": "CRT-25",
+  "sev": "P2",
+  "status": "STILL_OPEN",
+  "evidence": "文件仍在且描述成立: `gateway/chat.rs:294`、`model/router.rs:620``901`、`model/registry.rs:783`、`agent/subagent.rs:678``704`、`plan/mod.rs:1532`",
+  "checked_at": "2026-12-05"
+ },
+ {
+  "id": "CST-07",
+  "sev": "P2",
+  "status": "FIXED",
+  "evidence": "core/src/usage/mod.rs:110-113 增 idx_usage_events_session(session,created_ms) 与 idx_usage_events_created（FIX-07）。",
+  "checked_at": "2026-12-05"
+ },
+ {
+  "id": "CST-08",
+  "sev": "P2",
+  "status": "FIXED",
+  "evidence": "core/src/schedule/mod.rs:345 fn pending() 用 WHERE fired=0 ORDER BY next_fire_ms ASC；next_due_at/claim_due_at 改用之（FIX-08）。",
+  "checked_at": "2026-12-05"
+ },
+ {
+  "id": "CST-09",
+  "sev": "P2",
+  "status": "STILL_OPEN",
+  "evidence": "文件仍在且描述成立: `core/src/persistence/mod.rs:28-47`（不变量条文）vs `core/src/goal/mod.rs:310-330`、`core/src/schedule/mod.rs:113-129`、`core/src",
+  "checked_at": "2026-12-05"
+ },
+ {
+  "id": "CST-10",
+  "sev": "P2",
+  "status": "STILL_OPEN",
+  "evidence": "文件仍在且描述成立: `core/src/audit_store/mod.rs:86-104`（禁 UPDATE/DELETE 触发器）、`122-148`（append）、`162-196`（verify_chain 要求 id 从 1 连续）",
+  "checked_at": "2026-12-05"
+ },
+ {
+  "id": "CST-11",
+  "sev": "P2",
+  "status": "STILL_OPEN",
+  "evidence": "文件仍在且描述成立: `core/src/observability/rotation.rs:57-70,85-116`",
+  "checked_at": "2026-12-05"
+ },
+ {
+  "id": "CST-12",
+  "sev": "P2",
+  "status": "STILL_OPEN",
+  "evidence": "文件仍在且描述成立: `core/src/gateway/security_seam.rs:239-243`；`core/src/gateway/server.rs:1435-1444`；`core/src/audit_store/mod.rs:122-148`",
+  "checked_at": "2026-12-05"
+ },
+ {
+  "id": "CST-13",
+  "sev": "P2",
+  "status": "STILL_OPEN",
+  "evidence": "文件仍在且描述成立: `core/src/persistence/activity_store.rs:89-108`",
+  "checked_at": "2026-12-05"
+ },
+ {
+  "id": "CST-14",
+  "sev": "P2",
+  "status": "STILL_OPEN",
+  "evidence": "文件仍在且描述成立: `core/src/orchestration/mod.rs:1902-1915`（经 `team::execute_team` 进入 team 子域）",
+  "checked_at": "2026-12-05"
+ },
+ {
+  "id": "CST-15",
+  "sev": "P2",
+  "status": "STILL_OPEN",
+  "evidence": "文件仍在且描述成立: `core/src/collab/`（9 文件 ≈1100 行）；外部引用仅 `core/src/tui/workbench/mod.rs:43,669,683`",
+  "checked_at": "2026-12-05"
+ },
+ {
+  "id": "CST-16",
+  "sev": "P2",
+  "status": "STILL_OPEN",
+  "evidence": "文件仍在且描述成立: `core/src/tui/workbench/workspace_watcher.rs:62-88`",
+  "checked_at": "2026-12-05"
+ },
+ {
+  "id": "CST-17",
+  "sev": "P2",
+  "status": "STILL_OPEN",
+  "evidence": "文件仍在且描述成立: `core/src/goal/mod.rs:310-330,337-360`；`core/src/schedule/mod.rs:140-160`；`core/src/persistence/session.rs:213-251`",
+  "checked_at": "2026-12-05"
+ },
+ {
+  "id": "CST-18",
+  "sev": "P2",
+  "status": "STILL_OPEN",
+  "evidence": "文件仍在且描述成立: `core/src/plugins/mod.rs:91-116`、`core/src/plugins/manifest.rs:1054-1082`、`core/src/plugins/patch.rs:320-325`",
+  "checked_at": "2026-12-05"
+ },
+ {
+  "id": "CTE-04",
+  "sev": "P2",
+  "status": "STILL_OPEN",
+  "evidence": "文件仍在且描述成立: `core/src/tui/chat.rs:124-178,193-196,201`、`core/src/tui/workbench/region/main.rs:149`、`core/src/tui/workbench/mod.rs:78",
+  "checked_at": "2026-12-05"
+ },
+ {
+  "id": "CTE-05",
+  "sev": "P2",
+  "status": "FIXED",
+  "evidence": "core/src/tui/workbench/state.rs:406-410 增 MAX_TERMINAL_LINES=2000/MAX_TOOL_ENTRIES=500/MAX_PROBLEMS=200，push 后裁剪（FIX-09）。",
+  "checked_at": "2026-12-05"
+ },
+ {
+  "id": "CTE-06",
+  "sev": "P2",
+  "status": "STILL_OPEN",
+  "evidence": "文件仍在且描述成立: `core/tests/animation_pipelines_e2e.rs:172,248,305`（3 个 `#[ignore]`）、`:190-193,260-263,311-315`（缺依赖 `return`）；`kb_shard_",
+  "checked_at": "2026-12-05"
+ },
+ {
+  "id": "CTE-07",
+  "sev": "P2",
+  "status": "STILL_OPEN",
+  "evidence": "文件仍在且描述成立: `core/examples/d4_migration_probe.rs:1`；`core/examples/verify_wire_live.rs:1,17-21,131`",
+  "checked_at": "2026-12-05"
+ },
+ {
+  "id": "CTE-08",
+  "sev": "P2",
+  "status": "STILL_OPEN",
+  "evidence": "文件仍在且描述成立: `core/examples/nl_drive.rs:21,85`；`core/src/guard/elevated.rs:13,20-22,29,132-147,217-253`",
+  "checked_at": "2026-12-05"
+ },
+ {
+  "id": "CTE-09",
+  "sev": "P2",
+  "status": "STILL_OPEN",
+  "evidence": "文件仍在且描述成立: `core/examples/media_edit_demo.rs:6-9`",
+  "checked_at": "2026-12-05"
+ },
+ {
+  "id": "CTE-10",
+  "sev": "P2",
+  "status": "STILL_OPEN",
+  "evidence": "文件仍在且描述成立: `core/src/persistence/mod.rs:13-14`；`core/src/gateway/chat.rs:2590-2591`；`core/tests/capability_selection.rs:189`",
+  "checked_at": "2026-12-05"
+ },
+ {
+  "id": "CTE-11",
+  "sev": "P2",
+  "status": "STILL_OPEN",
+  "evidence": "文件仍在且描述成立: `core/src/plugins/manifest.rs:779,830`；`core/tests/plugin_manifest_gate.rs:151-167,372-375`",
+  "checked_at": "2026-12-05"
+ },
+ {
+  "id": "CTE-12",
+  "sev": "P2",
+  "status": "STILL_OPEN",
+  "evidence": "文件仍在且描述成立: `core/Cargo.toml:90-103`；`Cargo.lock`（M，+6.3KB）",
+  "checked_at": "2026-12-05"
+ },
+ {
+  "id": "CTL-02",
+  "sev": "P2",
+  "status": "STILL_OPEN",
+  "evidence": "文件仍在且描述成立: core/src/tools/terminal.rs:718-735、:1181、:1090",
+  "checked_at": "2026-12-05"
+ },
+ {
+  "id": "CTL-13",
+  "sev": "P2",
+  "status": "STILL_OPEN",
+  "evidence": "文件仍在且描述成立: core/src/tools/builtin/browser.rs:14-28、:143；core/src/tools/builtin/web.rs:487",
+  "checked_at": "2026-12-05"
+ },
+ {
+  "id": "CTL-14",
+  "sev": "P2",
+  "status": "STILL_OPEN",
+  "evidence": "文件仍在且描述成立: core/src/tools/builtin/browser.rs:142-192",
+  "checked_at": "2026-12-05"
+ },
+ {
+  "id": "CTL-15",
+  "sev": "P2",
+  "status": "STILL_OPEN",
+  "evidence": "文件仍在且描述成立: core/src/tools/trash.rs:101-186",
+  "checked_at": "2026-12-05"
+ },
+ {
+  "id": "CTL-16",
+  "sev": "P2",
+  "status": "STILL_OPEN",
+  "evidence": "文件仍在且描述成立: core/src/desktop_automation/recorder.rs:131-152、:156-174",
+  "checked_at": "2026-12-05"
+ },
+ {
+  "id": "CTL-17",
+  "sev": "P2",
+  "status": "STILL_OPEN",
+  "evidence": "文件仍在且描述成立: core/src/automation/long_running.rs:693-728、:797-801",
+  "checked_at": "2026-12-05"
+ },
+ {
+  "id": "CTL-18",
+  "sev": "P2",
+  "status": "STILL_OPEN",
+  "evidence": "文件仍在且描述成立: core/src/vault/mod.rs:59-79、:114-126、:128-141；core/src/credentials/mod.rs:328-331",
+  "checked_at": "2026-12-05"
+ },
+ {
+  "id": "CTL-19",
+  "sev": "P2",
+  "status": "STILL_OPEN",
+  "evidence": "文件仍在且描述成立: core/src/gateway/queue_rpc.rs:99-121；core/src/automation/task_queue.rs:272",
+  "checked_at": "2026-12-05"
+ },
+ {
+  "id": "CTL-20",
+  "sev": "P2",
+  "status": "STILL_OPEN",
+  "evidence": "文件仍在且描述成立: core/src/tools/builtin/fs.rs:45-53、:118、:121-131",
+  "checked_at": "2026-12-05"
+ },
+ {
+  "id": "CTL-21",
+  "sev": "P2",
+  "status": "STILL_OPEN",
+  "evidence": "文件仍在且描述成立: core/src/tools/builtin/web.rs:20-54",
+  "checked_at": "2026-12-05"
+ },
+ {
+  "id": "CTL-22",
+  "sev": "P2",
+  "status": "STILL_OPEN",
+  "evidence": "文件仍在且描述成立: core/src/guard/approval_policy.rs:708-717；core/src/tools/builtin/utils.rs:61-76",
+  "checked_at": "2026-12-05"
+ },
+ {
+  "id": "CTL-23",
+  "sev": "P2",
+  "status": "STILL_OPEN",
+  "evidence": "文件仍在且描述成立: core/src/rbac/mod.rs:1-15；core/src/gateway/kb/gateway.rs:582-584",
+  "checked_at": "2026-12-05"
+ },
+ {
+  "id": "CTL-24",
+  "sev": "P2",
+  "status": "STILL_OPEN",
+  "evidence": "文件仍在且描述成立: core/src/browser/mod.rs:306-315、:403-438",
+  "checked_at": "2026-12-05"
+ },
+ {
+  "id": "CTL-25",
+  "sev": "P2",
+  "status": "STILL_OPEN",
+  "evidence": "文件仍在且描述成立: core/src/tools/terminal.rs:42、:581-602",
+  "checked_at": "2026-12-05"
+ },
+ {
+  "id": "CTL-26",
+  "sev": "P2",
+  "status": "STILL_OPEN",
+  "evidence": "文件仍在且描述成立: core/src/devices/mqtt.rs:1-8、:44-63",
+  "checked_at": "2026-12-05"
+ },
+ {
+  "id": "CTL-27",
+  "sev": "P2",
+  "status": "STILL_OPEN",
+  "evidence": "文件仍在且描述成立: core/src/tools/builtin/fs.rs:134-135",
+  "checked_at": "2026-12-05"
+ },
+ {
+  "id": "GUI-06",
+  "sev": "P2",
+  "status": "STILL_OPEN",
+  "evidence": "文件仍在且描述成立: `lib.rs:5297-5312`（托盘 Quit）、`core/src/pyengine/sidecar.rs:1168-1196`",
+  "checked_at": "2026-12-05"
+ },
+ {
+  "id": "GUI-07",
+  "sev": "P2",
+  "status": "STILL_OPEN",
+  "evidence": "文件仍在且描述成立: `lib.rs:5820-5843`（classify_port_owner）、`:6006-6021`（health_confirms_same_instance）、`:6143-6156`（attach 判定）",
+  "checked_at": "2026-12-05"
+ },
+ {
+  "id": "GUI-08",
+  "sev": "P2",
+  "status": "STILL_OPEN",
+  "evidence": "文件仍在且描述成立: `lib.rs:5914-5944`（90s 续探后 return）、`:6319-6383`（附着就绪等待）、`:6385-6748`（正常启动）",
+  "checked_at": "2026-12-05"
+ },
+ {
+  "id": "GUI-09",
+  "sev": "P2",
+  "status": "STILL_OPEN",
+  "evidence": "文件仍在且描述成立: `lib.rs:4080-4122`",
+  "checked_at": "2026-12-05"
+ },
+ {
+  "id": "GUI-10",
+  "sev": "P2",
+  "status": "STILL_OPEN",
+  "evidence": "文件仍在且描述成立: `tauri.conf.json:74-77,120-122`、`wix/fragments/shortcuts.wxs:102-113`、`lib.rs:227-233`",
+  "checked_at": "2026-12-05"
+ },
+ {
+  "id": "GUI-11",
+  "sev": "P2",
+  "status": "STILL_OPEN",
+  "evidence": "文件仍在且描述成立: `capabilities/default.json:4-7,8-67`、`gen/schemas/capabilities.json`、`permissions/autogenerated/open_url.toml:5`、`tauri.",
+  "checked_at": "2026-12-05"
+ },
+ {
+  "id": "GUI-12",
+  "sev": "P2",
+  "status": "STILL_OPEN",
+  "evidence": "文件仍在且描述成立: `lib.rs:1199-1235`（TauriTaskBallHost）、`:899-951`、`:1126-1185`、`:7238-7265`",
+  "checked_at": "2026-12-05"
+ },
+ {
+  "id": "GUI-13",
+  "sev": "P2",
+  "status": "STILL_OPEN",
+  "evidence": "文件仍在且描述成立: `gui/src-tauri/src/commands/mcp_oauth_keyring.rs:5-19,44-58,67-83,88-102,107-121`、`lib.rs:10-19`、`webui/src/composables/",
+  "checked_at": "2026-12-05"
+ },
+ {
+  "id": "GUI-14",
+  "sev": "P2",
+  "status": "STILL_OPEN",
+  "evidence": "文件仍在且描述成立: `lib.rs:3715-3720,3767,3972-3996,4250-4340`",
+  "checked_at": "2026-12-05"
+ },
+ {
+  "id": "GUI-15",
+  "sev": "P2",
+  "status": "STILL_OPEN",
+  "evidence": "文件仍在且描述成立: `lib.rs:6842-6875`",
+  "checked_at": "2026-12-05"
+ },
+ {
+  "id": "GUI-16",
+  "sev": "P2",
+  "status": "STILL_OPEN",
+  "evidence": "文件仍在且描述成立: `lib.rs:2441-2457`（exec_command）、`:2966-3047`（fs_*）",
+  "checked_at": "2026-12-05"
+ },
+ {
+  "id": "PY-CLI-01",
+  "sev": "P2",
+  "status": "STILL_OPEN",
+  "evidence": "文件仍在且描述成立: `pyengine/src/opensquilla/gateway_client.py:77`",
+  "checked_at": "2026-12-05"
+ },
+ {
+  "id": "PY-CTX-01",
+  "sev": "P2",
+  "status": "STILL_OPEN",
+  "evidence": "文件仍在且描述成立: `pyengine/src/opensquilla/gateway/rpc/registry.py:70-77`",
+  "checked_at": "2026-12-05"
+ },
+ {
+  "id": "PY-DUP-01",
+  "sev": "P2",
+  "status": "STILL_OPEN",
+  "evidence": "文件仍在且描述成立: `pyengine/migrations/V010__meta_skill_runs.py` 与 `pyengine/migrations/V010__transcript_turn_usage.py`",
+  "checked_at": "2026-12-05"
+ },
+ {
+  "id": "PY-OBS-01",
+  "sev": "P2",
+  "status": "STILL_OPEN",
+  "evidence": "文件仍在且描述成立: `pyengine/src/opensquilla/gateway/config.py:2331-2332`、`gateway/boot.py:1876-1879`",
+  "checked_at": "2026-12-05"
+ },
+ {
+  "id": "PY-RPC-01",
+  "sev": "P2",
+  "status": "STILL_OPEN",
+  "evidence": "文件仍在且描述成立: `webui/scripts/check-rpc-contract.mjs:127-168`、`core/src/gateway/methods.rs:1667-1683`",
+  "checked_at": "2026-12-05"
+ },
+ {
+  "id": "PY-RT-03",
+  "sev": "P2",
+  "status": "STILL_OPEN",
+  "evidence": "文件仍在且描述成立: `pyengine/src/opensquilla/gateway/design.py:181-213`、`:1429-1760`",
+  "checked_at": "2026-12-05"
+ },
+ {
+  "id": "PY-SES-01",
+  "sev": "P2",
+  "status": "STILL_OPEN",
+  "evidence": "文件仍在且描述成立: `pyengine/src/opensquilla/session/storage.py:1520-1522`、`:9601-9639`",
+  "checked_at": "2026-12-05"
+ },
+ {
+  "id": "PY-SKILL-01",
+  "sev": "P2",
+  "status": "STILL_OPEN",
+  "evidence": "文件仍在且描述成立: `skills/chinese-official-writing/SKILL.md` vs `pyengine/src/opensquilla/skills/bundled/chinese-official-writing/SKILL.md",
+  "checked_at": "2026-12-05"
+ },
+ {
+  "id": "PY-SQL-01",
+  "sev": "P2",
+  "status": "STILL_OPEN",
+  "evidence": "文件仍在且描述成立: `pyengine/src/opensquilla/memory/store.py:729-741`",
+  "checked_at": "2026-12-05"
+ },
+ {
+  "id": "PY-STUDIO-02",
+  "sev": "P2",
+  "status": "STILL_OPEN",
+  "evidence": "文件仍在且描述成立: `pyengine/src/opensquilla/gateway/studio_render.py:316`",
+  "checked_at": "2026-12-05"
+ },
+ {
+  "id": "PY-WS-01",
+  "sev": "P2",
+  "status": "STILL_OPEN",
+  "evidence": "文件仍在且描述成立: `pyengine/src/opensquilla/gateway/websocket.py:684-696`",
+  "checked_at": "2026-12-05"
+ },
+ {
+  "id": "SD-04",
+  "sev": "P2",
+  "status": "STILL_OPEN",
+  "evidence": "文件仍在且描述成立: `scripts/check-assertion-strength.mjs:24-31,749-770`；`scripts/assertion-weakening-allowlist.json:1-226`",
+  "checked_at": "2026-12-05"
+ },
+ {
+  "id": "SD-05",
+  "sev": "P2",
+  "status": "STILL_OPEN",
+  "evidence": "文件仍在且描述成立: `scripts/check-test-baselines.py:21-31,70-77,124-144`；`scripts/verify.sh:706-709`",
+  "checked_at": "2026-12-05"
+ },
+ {
+  "id": "SD-06",
+  "sev": "P2",
+  "status": "STILL_OPEN",
+  "evidence": "文件仍在且描述成立: `.gitignore:109-111`；`docs/design/`",
+  "checked_at": "2026-12-05"
+ },
+ {
+  "id": "SD-07",
+  "sev": "P2",
+  "status": "STILL_OPEN",
+  "evidence": "文件仍在且描述成立: `scripts/check-doc-size.py:26-30,55-56`；`docs/audit/2026-11-04-secret-history-scan.md`、`docs/audit/2026-11-04-closeout-p",
+  "checked_at": "2026-12-05"
+ },
+ {
+  "id": "SD-08",
+  "sev": "P2",
+  "status": "STILL_OPEN",
+  "evidence": "文件仍在且描述成立: `docs/M3_产品化_验收报告.md`、`docs/M4_分发闭环_验收说明.md`、`docs/agents/gotchas/05-release-hygiene-and-delivery.md` 等 55 个文件",
+  "checked_at": "2026-12-05"
+ },
+ {
+  "id": "SD-09",
+  "sev": "P2",
+  "status": "STILL_OPEN",
+  "evidence": "文件仍在且描述成立: `docs/design/open-problem-board-2026-11-30.md:3,6,22,34,60,61,69-71,79,88,106,108`",
+  "checked_at": "2026-12-05"
+ },
+ {
+  "id": "SD-10",
+  "sev": "P2",
+  "status": "STILL_OPEN",
+  "evidence": "文件仍在且描述成立: `COORDINATION.md:3,12`；`artifacts/coordination/claims.json`",
+  "checked_at": "2026-12-05"
+ },
+ {
+  "id": "SD-11",
+  "sev": "P2",
+  "status": "STILL_OPEN",
+  "evidence": "文件仍在且描述成立: `scripts/check-version-sync.py:89,94,227,233` 等 18 个 check-*.py",
+  "checked_at": "2026-12-05"
+ },
+ {
+  "id": "SD-12",
+  "sev": "P2",
+  "status": "STILL_OPEN",
+  "evidence": "文件仍在且描述成立: `docs/cli-reference.md:1,4,77,92,112,128,145,167,181,203,245,328,336,343,358`；`core/src/cli/argv.rs:96-119`",
+  "checked_at": "2026-12-05"
+ },
+ {
+  "id": "SD-13",
+  "sev": "P2",
+  "status": "STILL_OPEN",
+  "evidence": "文件仍在且描述成立: `scripts/change-ownership.json:1-10`；`scripts/check-change-ownership.py:19-24`",
+  "checked_at": "2026-12-05"
+ },
+ {
+  "id": "SRV-09",
+  "sev": "P2",
+  "status": "STILL_OPEN",
+  "evidence": "文件仍在且描述成立: server/app/relay.py:137,1161、server/app/main.py:535-540、audit.py:53-70、auth.py:324-346",
+  "checked_at": "2026-12-05"
+ },
+ {
+  "id": "SRV-10",
+  "sev": "P2",
+  "status": "STILL_OPEN",
+  "evidence": "文件仍在且描述成立: server/app/main.py:549-603（scan_bundle 在 async def 里）、security.py:47-74、marketplace/api.py:522,334-351",
+  "checked_at": "2026-12-05"
+ },
+ {
+  "id": "SRV-11",
+  "sev": "P2",
+  "status": "STILL_OPEN",
+  "evidence": "文件仍在且描述成立: deploy/baota/start.sh:36-37,42",
+  "checked_at": "2026-12-05"
+ },
+ {
+  "id": "SRV-12",
+  "sev": "P2",
+  "status": "STILL_OPEN",
+  "evidence": "文件仍在且描述成立: server/app/script_batch/runner.py(151)、repo_wiki/{cards,scan}.py(250)、harness/{attribution,coverage,handover,phases}.py(",
+  "checked_at": "2026-12-05"
+ },
+ {
+  "id": "SRV-13",
+  "sev": "P2",
+  "status": "STILL_OPEN",
+  "evidence": "文件仍在且描述成立: workbench/backend/marguerite_workbench/drama/（794 行 + 227 行测试）、office/（4 模块 + 142 行测试）",
+  "checked_at": "2026-12-05"
+ },
+ {
+  "id": "SRV-14",
+  "sev": "P2",
+  "status": "STILL_OPEN",
+  "evidence": "文件仍在且描述成立: deploy/baota/DEPLOY.md:18,25-50、deploy/baota/build_package.py:37,272-277,309-316",
+  "checked_at": "2026-12-05"
+ },
+ {
+  "id": "SRV-15",
+  "sev": "P2",
+  "status": "STILL_OPEN",
+  "evidence": "文件仍在且描述成立: deploy/portable/build_portable.py:190-228（生成的 install-baota.sh）、:272-279（生成的 stop.bat）",
+  "checked_at": "2026-12-05"
+ },
+ {
+  "id": "SRV-16",
+  "sev": "P2",
+  "status": "STILL_OPEN",
+  "evidence": "文件仍在且描述成立: deploy/baota/smoke.sh:32-37、deploy/baota/scripts/smoke_license.py:41-56",
+  "checked_at": "2026-12-05"
+ },
+ {
+  "id": "SRV-17",
+  "sev": "P2",
+  "status": "STILL_OPEN",
+  "evidence": "文件仍在且描述成立: deploy/portable/build_portable.py:211,364（--workers 2）、server/app/official_mcp/keys.py:4、gateway/auth.py:21-26、billing/t",
+  "checked_at": "2026-12-05"
+ },
+ {
+  "id": "SRV-18",
+  "sev": "P2",
+  "status": "STILL_OPEN",
+  "evidence": "文件仍在且描述成立: server/app/main.py:301-306,941、multitenant/db.py:386-411",
+  "checked_at": "2026-12-05"
+ },
+ {
+  "id": "SRV-19",
+  "sev": "P2",
+  "status": "STILL_OPEN",
+  "evidence": "文件仍在且描述成立: server/app/marketplace/api.py:495-533,536-573,995-996",
+  "checked_at": "2026-12-05"
+ },
+ {
+  "id": "SRV-20",
+  "sev": "P2",
+  "status": "STILL_OPEN",
+  "evidence": "文件仍在且描述成立: server/app/marketplace/api.py:516-533",
+  "checked_at": "2026-12-05"
+ },
+ {
+  "id": "SRV-21",
+  "sev": "P2",
+  "status": "STILL_OPEN",
+  "evidence": "文件仍在且描述成立: server/app/multitenant/api.py:966-980",
+  "checked_at": "2026-12-05"
+ },
+ {
+  "id": "SRV-22",
+  "sev": "P2",
+  "status": "STILL_OPEN",
+  "evidence": "文件仍在且描述成立: server/scripts/migrate_mysql.py:304-342",
+  "checked_at": "2026-12-05"
+ },
+ {
+  "id": "SRV-23",
+  "sev": "P2",
+  "status": "STILL_OPEN",
+  "evidence": "文件仍在且描述成立: workbench/backend/marguerite_workbench/api.py:71-95、config.py:34-38、security.py:25-58",
+  "checked_at": "2026-12-05"
+ },
+ {
+  "id": "SRV-24",
+  "sev": "P2",
+  "status": "STILL_OPEN",
+  "evidence": "文件仍在且描述成立: workbench/backend/marguerite_workbench/core_bridge.py:133-145,194-211,213-227,464-475,545-555",
+  "checked_at": "2026-12-05"
+ },
+ {
+  "id": "SRV-25",
+  "sev": "P2",
+  "status": "STILL_OPEN",
+  "evidence": "文件仍在且描述成立: mobile/android/build.gradle:62-63、mobile/android/README.md:1、mobile/android/ACCEPTANCE.md:22、mobile/android/sdk-debug.py",
+  "checked_at": "2026-12-05"
+ },
+ {
+  "id": "SRV-26",
+  "sev": "P2",
+  "status": "STILL_OPEN",
+  "evidence": "文件仍在且描述成立: server/uploads/*（20 个文件）、mcp/activation/*.jsonl",
+  "checked_at": "2026-12-05"
+ },
+ {
+  "id": "WEB-05",
+  "sev": "P2",
+  "status": "STILL_OPEN",
+  "evidence": "文件仍在且描述成立: `webui/src/composables/chat/chatHistoryCache.ts:15-21,48`；`webui/src/utils/chat/attachments.ts:156-163`；`webui/src/types",
+  "checked_at": "2026-12-05"
+ },
+ {
+  "id": "WEB-06",
+  "sev": "P2",
+  "status": "STILL_OPEN",
+  "evidence": "文件仍在且描述成立: `webui/src/composables/chat/useChatRenderedMessages.ts:392-400`；`webui/src/utils/chat/toParts.ts:125`；`webui/src/composa",
+  "checked_at": "2026-12-05"
+ },
+ {
+  "id": "WEB-07",
+  "sev": "P2",
+  "status": "STILL_OPEN",
+  "evidence": "文件仍在且描述成立: `webui/src/views/SandboxView.vue:11`",
+  "checked_at": "2026-12-05"
+ },
+ {
+  "id": "WEB-08",
+  "sev": "P2",
+  "status": "STILL_OPEN",
+  "evidence": "文件仍在且描述成立: `webui/src/router/index.ts:117-119`；`webui/src/components/AppRouterView.vue:2`",
+  "checked_at": "2026-12-05"
+ },
+ {
+  "id": "WEB-09",
+  "sev": "P2",
+  "status": "STILL_OPEN",
+  "evidence": "文件仍在且描述成立: `webui/src/views/chat/useChatUsageActions.ts:66-69,83-88`；`webui/src/components/sessions/SessionInspectDrawer.vue:364-41",
+  "checked_at": "2026-12-05"
+ },
+ {
+  "id": "WEB-10",
+  "sev": "P2",
+  "status": "UNVERIFIED",
+  "evidence": "26 个 .vue 无任何 import 的清单在报告 §4，规则化抽样未重跑死代码扫描，无法复核数量。",
+  "checked_at": "2026-12-05"
+ },
+ {
+  "id": "WEB-11",
+  "sev": "P2",
+  "status": "STILL_OPEN",
+  "evidence": "文件仍在且描述成立: `webui/src/utils/remoteGateway.ts:39-42`；`webui/src/views/SshCollabView.vue:447-462`",
+  "checked_at": "2026-12-05"
+ },
+ {
+  "id": "WEB-12",
+  "sev": "P2",
+  "status": "STILL_OPEN",
+  "evidence": "文件仍在且描述成立: `webui/src/views/BrowserCockpitView.vue:106,299-302`",
+  "checked_at": "2026-12-05"
+ },
+ {
+  "id": "WEB-13",
+  "sev": "P2",
+  "status": "STILL_OPEN",
+  "evidence": "文件仍在且描述成立: `webui/public/play/riftstrike/assets/`（55 个文件，31.4 MB）",
+  "checked_at": "2026-12-05"
+ },
+ {
+  "id": "CA-15",
+  "sev": "P3",
+  "status": "STILL_OPEN",
+  "evidence": "文件仍在且描述成立: `code-wiki/`（9 文件，0 tracked）",
+  "checked_at": "2026-12-05"
+ },
+ {
+  "id": "CA-16",
+  "sev": "P3",
+  "status": "STILL_OPEN",
+  "evidence": "文件仍在且描述成立: `skills/codebuddy/lark-unified/SKILL.md:162,169`；`skills/codebuddy/cloudbase/references/miniprogram-development/SKILL.md",
+  "checked_at": "2026-12-05"
+ },
+ {
+  "id": "CA-17",
+  "sev": "P3",
+  "status": "STILL_OPEN",
+  "evidence": "文件仍在且描述成立: `website/works/quartz.html:74`",
+  "checked_at": "2026-12-05"
+ },
+ {
+  "id": "CA-18",
+  "sev": "P3",
+  "status": "STILL_OPEN",
+  "evidence": "文件仍在且描述成立: `brand/web/icon-maskable-512.png` vs `brand/web/icon-512.png`",
+  "checked_at": "2026-12-05"
+ },
+ {
+  "id": "CA-19",
+  "sev": "P3",
+  "status": "STILL_OPEN",
+  "evidence": "文件仍在且描述成立: `next-gen-plan/`(20)、`blender/`(16)、`omnipilot/`(24 tracked)、`prototypes/`(1)",
+  "checked_at": "2026-12-05"
+ },
+ {
+  "id": "CA-20",
+  "sev": "P3",
+  "status": "STALE",
+  "evidence": "impact/measure/cache.js 全仓 find 无命中，文件已不在。",
+  "checked_at": "2026-12-05"
+ },
+ {
+  "id": "CA-21",
+  "sev": "P3",
+  "status": "STILL_OPEN",
+  "evidence": "文件仍在且描述成立: `website/campaigns.json:1-18`、`website/site-config.js:6-21`",
+  "checked_at": "2026-12-05"
+ },
+ {
+  "id": "CA-22",
+  "sev": "P3",
+  "status": "STILL_OPEN",
+  "evidence": "文件仍在且描述成立: `website/license-tiers.json` 与 `website/site-config.js`（同内容两份 tracked）",
+  "checked_at": "2026-12-05"
+ },
+ {
+  "id": "CRT-26",
+  "sev": "P3",
+  "status": "STILL_OPEN",
+  "evidence": "文件仍在且描述成立: `core/src/gateway/protocol.rs:306-307`",
+  "checked_at": "2026-12-05"
+ },
+ {
+  "id": "CRT-27",
+  "sev": "P3",
+  "status": "STILL_OPEN",
+  "evidence": "文件仍在且描述成立: `core/src/agent/runtime.rs:1294-1313`",
+  "checked_at": "2026-12-05"
+ },
+ {
+  "id": "CRT-28",
+  "sev": "P3",
+  "status": "STILL_OPEN",
+  "evidence": "文件仍在且描述成立: `core/src/gateway/auth.rs:155-159`",
+  "checked_at": "2026-12-05"
+ },
+ {
+  "id": "CRT-29",
+  "sev": "P3",
+  "status": "STILL_OPEN",
+  "evidence": "文件仍在且描述成立: `core/src/gateway/chat_turn_recovery.rs:321-323`",
+  "checked_at": "2026-12-05"
+ },
+ {
+  "id": "CRT-30",
+  "sev": "P3",
+  "status": "UNVERIFIED",
+  "evidence": "scope 清单内的 10 个纯测试文件需逐一对 scope 清单，未单独重跑，无法复核。",
+  "checked_at": "2026-12-05"
+ },
+ {
+  "id": "CRT-31",
+  "sev": "P3",
+  "status": "STILL_OPEN",
+  "evidence": "文件仍在且描述成立: `core/src/gateway/protocol.rs:1300-1377`；`methods.rs` 596 声明 vs 519 字面臂",
+  "checked_at": "2026-12-05"
+ },
+ {
+  "id": "CST-19",
+  "sev": "P3",
+  "status": "STILL_OPEN",
+  "evidence": "文件仍在且描述成立: `core/src/skills/loader.rs:967-996`",
+  "checked_at": "2026-12-05"
+ },
+ {
+  "id": "CST-20",
+  "sev": "P3",
+  "status": "STILL_OPEN",
+  "evidence": "文件仍在且描述成立: `core/src/persistence/task_queue.rs:119`（`expect(\"open task queue db\")`）；`core/src/persistence/mod.rs:26`（`pub use`）；vs ",
+  "checked_at": "2026-12-05"
+ },
+ {
+  "id": "CST-21",
+  "sev": "P3",
+  "status": "STILL_OPEN",
+  "evidence": "文件仍在且描述成立: `core/src/cache/hitcache.rs`（260 行）",
+  "checked_at": "2026-12-05"
+ },
+ {
+  "id": "CST-22",
+  "sev": "P3",
+  "status": "STILL_OPEN",
+  "evidence": "文件仍在且描述成立: `core/src/mcp/server.rs:1-7,34-37`；`core/src/mcp/mod.rs:15`",
+  "checked_at": "2026-12-05"
+ },
+ {
+  "id": "CST-23",
+  "sev": "P3",
+  "status": "STILL_OPEN",
+  "evidence": "文件仍在且描述成立: `core/src/observability/rotation.rs:177-194`",
+  "checked_at": "2026-12-05"
+ },
+ {
+  "id": "CST-24",
+  "sev": "P3",
+  "status": "STALE",
+  "evidence": "core/src/kb/.project_graph.rs.<uuid>.tmpdir 临时目录已清理，现仅剩 project_graph.rs.tmp。",
+  "checked_at": "2026-12-05"
+ },
+ {
+  "id": "CST-25",
+  "sev": "P3",
+  "status": "STILL_OPEN",
+  "evidence": "文件仍在且描述成立: `docs/agents/02-build-and-test.md:45`；`docs/architecture/2026-11-08-eleven-layer-architecture.md:111,288`；`docs/audit/20",
+  "checked_at": "2026-12-05"
+ },
+ {
+  "id": "CST-26",
+  "sev": "P3",
+  "status": "STILL_OPEN",
+  "evidence": "文件仍在且描述成立: `core/src/schedule/runner.rs:284`",
+  "checked_at": "2026-12-05"
+ },
+ {
+  "id": "CST-27",
+  "sev": "P3",
+  "status": "STILL_OPEN",
+  "evidence": "文件仍在且描述成立: `docs/agents/02-build-and-test.md:45` + `scripts/check-*`（未读，超范围）",
+  "checked_at": "2026-12-05"
+ },
+ {
+  "id": "CTE-13",
+  "sev": "P3",
+  "status": "STILL_OPEN",
+  "evidence": "文件仍在且描述成立: `core/tests/perf.rs:31,34,50,83,89`",
+  "checked_at": "2026-12-05"
+ },
+ {
+  "id": "CTE-14",
+  "sev": "P3",
+  "status": "STILL_OPEN",
+  "evidence": "文件仍在且描述成立: `core/tests/e2e.rs:106-122,145-149`",
+  "checked_at": "2026-12-05"
+ },
+ {
+  "id": "CTE-15",
+  "sev": "P3",
+  "status": "STILL_OPEN",
+  "evidence": "文件仍在且描述成立: `core/tests/third_party_integration.rs:7,163,181`",
+  "checked_at": "2026-12-05"
+ },
+ {
+  "id": "CTE-16",
+  "sev": "P3",
+  "status": "STILL_OPEN",
+  "evidence": "文件仍在且描述成立: `core/tests/plugin_patch_gate.rs:205-211,230-236,303`",
+  "checked_at": "2026-12-05"
+ },
+ {
+  "id": "CTE-17",
+  "sev": "P3",
+  "status": "STILL_OPEN",
+  "evidence": "文件仍在且描述成立: `core/src/cli/program.rs:189,780` vs `core/src/main.rs:129-131` vs `tui/src/main.rs:31`",
+  "checked_at": "2026-12-05"
+ },
+ {
+  "id": "CTE-18",
+  "sev": "P3",
+  "status": "STILL_OPEN",
+  "evidence": "文件仍在且描述成立: `core/examples/tui_frame.rs:16-17`；`core/src/tui/workbench/mod.rs:729,758,761,767`",
+  "checked_at": "2026-12-05"
+ },
+ {
+  "id": "CTE-19",
+  "sev": "P3",
+  "status": "STILL_OPEN",
+  "evidence": "文件仍在且描述成立: `core/tests/read_only_cli.rs:21-32` vs `core/tests/cli_bench.rs:41-43`",
+  "checked_at": "2026-12-05"
+ },
+ {
+  "id": "CTE-20",
+  "sev": "P3",
+  "status": "STILL_OPEN",
+  "evidence": "文件仍在且描述成立: `core/tests/e2e.rs:60-70,139-151,155-156`；`core/tests/perf.rs:60-82,97`",
+  "checked_at": "2026-12-05"
+ },
+ {
+  "id": "CTE-21",
+  "sev": "P3",
+  "status": "STILL_OPEN",
+  "evidence": "文件仍在且描述成立: `tui/Cargo.toml:6-7`；`tui/src/main.rs:1-38`；`core/Cargo.toml:33-34,106`",
+  "checked_at": "2026-12-05"
+ },
+ {
+  "id": "CTL-28",
+  "sev": "P3",
+  "status": "STILL_OPEN",
+  "evidence": "文件仍在且描述成立: core/src/tools/builtin/web.rs:267、:293、:295、:306、:313、:327",
+  "checked_at": "2026-12-05"
+ },
+ {
+  "id": "CTL-29",
+  "sev": "P3",
+  "status": "STILL_OPEN",
+  "evidence": "文件仍在且描述成立: core/src/automation/long_running.rs:10",
+  "checked_at": "2026-12-05"
+ },
+ {
+  "id": "GUI-17",
+  "sev": "P3",
+  "status": "STILL_OPEN",
+  "evidence": "文件仍在且描述成立: `lib.rs:5964-5974`（OnceLock）、`:7228-7235`、`:7346-7357`",
+  "checked_at": "2026-12-05"
+ },
+ {
+  "id": "GUI-18",
+  "sev": "P3",
+  "status": "STILL_OPEN",
+  "evidence": "文件仍在且描述成立: `gui/src-tauri/wix/fragments/shortcuts.wxs:73`",
+  "checked_at": "2026-12-05"
+ },
+ {
+  "id": "GUI-19",
+  "sev": "P3",
+  "status": "STALE",
+  "evidence": "gui/package.js 不存在，实际为 gui/package.json（报告用错文件名）。",
+  "checked_at": "2026-12-05"
+ },
+ {
+  "id": "GUI-20",
+  "sev": "P3",
+  "status": "STILL_OPEN",
+  "evidence": "文件仍在且描述成立: `gui/src-tauri/src/tray_menu.rs:295`",
+  "checked_at": "2026-12-05"
+ },
+ {
+  "id": "GUI-21",
+  "sev": "P3",
+  "status": "STILL_OPEN",
+  "evidence": "文件仍在且描述成立: `gui/src-tauri/src/licensing.rs:799-800`",
+  "checked_at": "2026-12-05"
+ },
+ {
+  "id": "GUI-22",
+  "sev": "P3",
+  "status": "STILL_OPEN",
+  "evidence": "文件仍在且描述成立: `lib.rs:4416-4427`",
+  "checked_at": "2026-12-05"
+ },
+ {
+  "id": "GUI-23",
+  "sev": "P3",
+  "status": "STILL_OPEN",
+  "evidence": "文件仍在且描述成立: `lib.rs:6089-6113`、`recovery.rs:308-320`",
+  "checked_at": "2026-12-05"
+ },
+ {
+  "id": "GUI-24",
+  "sev": "P3",
+  "status": "STALE",
+  "evidence": "gui/src-tauri/tauri.conf.js 不存在，Tauri2 实为 tauri.conf.json。",
+  "checked_at": "2026-12-05"
+ },
+ {
+  "id": "GUI-25",
+  "sev": "P3",
+  "status": "STILL_OPEN",
+  "evidence": "文件仍在且描述成立: `gen/schemas/{desktop-schema,windows-schema}.json`、`acl-manifests.json`、`gui/src-tauri/scripts/packs/run_pack.py`、`.giti",
+  "checked_at": "2026-12-05"
+ },
+ {
+  "id": "GUI-26",
+  "sev": "P3",
+  "status": "STILL_OPEN",
+  "evidence": "文件仍在且描述成立: `gui/src-tauri/src/{lib.rs,licensing.rs,mallow_pet.rs,build.rs}`、`examples/update_probe.rs`",
+  "checked_at": "2026-12-05"
+ },
+ {
+  "id": "PY-BOOT-01",
+  "sev": "P3",
+  "status": "STILL_OPEN",
+  "evidence": "文件仍在且描述成立: `pyengine/src/opensquilla/asyncio_utils.py:52-68`",
+  "checked_at": "2026-12-05"
+ },
+ {
+  "id": "PY-CH-01",
+  "sev": "P3",
+  "status": "STILL_OPEN",
+  "evidence": "文件仍在且描述成立: `pyengine/src/opensquilla/channels/qq.py:263-268`",
+  "checked_at": "2026-12-05"
+ },
+ {
+  "id": "PY-DOC-01",
+  "sev": "P3",
+  "status": "STILL_OPEN",
+  "evidence": "文件仍在且描述成立: `scripts/verify.sh:1402`",
+  "checked_at": "2026-12-05"
+ },
+ {
+  "id": "PY-GW-01",
+  "sev": "P3",
+  "status": "STILL_OPEN",
+  "evidence": "文件仍在且描述成立: `pyengine/src/opensquilla/gateway/rpc/registry.py:348-355`",
+  "checked_at": "2026-12-05"
+ },
+ {
+  "id": "PY-LOCK-01",
+  "sev": "P3",
+  "status": "STILL_OPEN",
+  "evidence": "文件仍在且描述成立: `pyengine/src/opensquilla/engine/session_lock.py:12-24`",
+  "checked_at": "2026-12-05"
+ },
+ {
+  "id": "PY-SEC-01",
+  "sev": "P3",
+  "status": "STILL_OPEN",
+  "evidence": "文件仍在且描述成立: `pyengine/src/opensquilla/sandbox/sensitive_paths.py:20-26,171-173`",
+  "checked_at": "2026-12-05"
+ },
+ {
+  "id": "PY-TEST-02",
+  "sev": "P3",
+  "status": "STILL_OPEN",
+  "evidence": "文件仍在且描述成立: `pyengine/tests/`（344 个文件含 `read_text()`；10 个 `*_static*` 测试）",
+  "checked_at": "2026-12-05"
+ },
+ {
+  "id": "SD-14",
+  "sev": "P3",
+  "status": "STILL_OPEN",
+  "evidence": "文件仍在且描述成立: `scripts/check-gate-coverage.py:529,537-554,600-603`；`scripts/gate-guard-manifest.json:3-130`",
+  "checked_at": "2026-12-05"
+ },
+ {
+  "id": "SD-15",
+  "sev": "P3",
+  "status": "STILL_OPEN",
+  "evidence": "文件仍在且描述成立: `.zwork-live-run-stats-check.ts`；`.zwork_i18n.py`；`.zwork_check.py`；`verify-release-2026-11-29*.log`×4；`verify-all-2026-",
+  "checked_at": "2026-12-05"
+ },
+ {
+  "id": "SD-16",
+  "sev": "P3",
+  "status": "STILL_OPEN",
+  "evidence": "文件仍在且描述成立: `.github/pull_request_template.md:31`；`.github/ISSUE_TEMPLATE/bug_report.yml:11`",
+  "checked_at": "2026-12-05"
+ },
+ {
+  "id": "SD-17",
+  "sev": "P3",
+  "status": "STILL_OPEN",
+  "evidence": "文件仍在且描述成立: `docs/agents/08-kickoff-contract.md:74`；`scripts/verify.sh:1898-1907,2341`",
+  "checked_at": "2026-12-05"
+ },
+ {
+  "id": "SD-18",
+  "sev": "P3",
+  "status": "STILL_OPEN",
+  "evidence": "文件仍在且描述成立: `AGENTS.md:46`；`README.md:502`",
+  "checked_at": "2026-12-05"
+ },
+ {
+  "id": "SD-19",
+  "sev": "P3",
+  "status": "STILL_OPEN",
+  "evidence": "文件仍在且描述成立: `scripts/verify.sh:242-256,258-263`",
+  "checked_at": "2026-12-05"
+ },
+ {
+  "id": "SD-20",
+  "sev": "P3",
+  "status": "STILL_OPEN",
+  "evidence": "文件仍在且描述成立: `scripts/verify.sh:1935`；`scripts/gate-facts.json:4`",
+  "checked_at": "2026-12-05"
+ },
+ {
+  "id": "SD-21",
+  "sev": "P3",
+  "status": "STILL_OPEN",
+  "evidence": "文件仍在且描述成立: `CHANGELOG.md:12-122`、`CHANGELOG.md:124`、`CHANGELOG.md:76-77`、`README.md:525-526`",
+  "checked_at": "2026-12-05"
+ },
+ {
+  "id": "SD-22",
+  "sev": "P3",
+  "status": "STILL_OPEN",
+  "evidence": "文件仍在且描述成立: `scripts/package_app.cmd.pre-forr.bak-202610282210`、`package_app.cmd.pre-gbk.bak`、`package_app.cmd.utf8-bak-202610291414",
+  "checked_at": "2026-12-05"
+ },
+ {
+  "id": "SRV-27",
+  "sev": "P3",
+  "status": "STILL_OPEN",
+  "evidence": "文件仍在且描述成立: deploy/baota/scripts/spawn_server.py vs server/scripts/spawn_server.py；deploy/baota/db/schema.sql vs server/db/schema.sq",
+  "checked_at": "2026-12-05"
+ },
+ {
+  "id": "SRV-28",
+  "sev": "P3",
+  "status": "UNVERIFIED",
+  "evidence": "engine.py/adapters.py 在 server/app/{governance,pricing,guardian} 多处同名，无法唯一定位报告所指文件；需凭证据文本进一步定位。",
+  "checked_at": "2026-12-05"
+ },
+ {
+  "id": "WEB-14",
+  "sev": "P3",
+  "status": "STILL_OPEN",
+  "evidence": "文件仍在且描述成立: `webui/src/composables/desktopLicenseSync.ts:15,46-51`",
+  "checked_at": "2026-12-05"
+ },
+ {
+  "id": "WEB-15",
+  "sev": "P3",
+  "status": "STILL_OPEN",
+  "evidence": "文件仍在且描述成立: `webui/src/components/GatewayFailureBanner.vue:139-147,230-238`",
+  "checked_at": "2026-12-05"
+ },
+ {
+  "id": "WEB-16",
+  "sev": "P3",
+  "status": "STILL_OPEN",
+  "evidence": "文件仍在且描述成立: `webui/src/views/VmConsoleView.vue:57-65`；`webui/src/stores/vm.ts:441-444,385-434`",
+  "checked_at": "2026-12-05"
+ },
+ {
+  "id": "WEB-17",
+  "sev": "P3",
+  "status": "STILL_OPEN",
+  "evidence": "文件仍在且描述成立: `scripts/verify.sh:1093-1112,1127,1133`；`webui/e2e/`",
+  "checked_at": "2026-12-05"
+ },
+ {
+  "id": "WEB-18",
+  "sev": "P3",
+  "status": "STALE",
+  "evidence": "scripts/silent-failures-baseline.js 已不存在，现为 scripts/silent-failures-baseline.json（改名）。",
+  "checked_at": "2026-12-05"
+ },
+ {
+  "id": "WEB-19",
+  "sev": "P3",
+  "status": "STILL_OPEN",
+  "evidence": "文件仍在且描述成立: `webui/vitest-report.json`；`webui/color-hits2.txt`；`webui/.workbuddy/memory/*.md`；`webui/scripts/{brace_check_tmp.py,che",
+  "checked_at": "2026-12-05"
+ },
+ {
+  "id": "WEB-20",
+  "sev": "P3",
+  "status": "STILL_OPEN",
+  "evidence": "文件仍在且描述成立: `webui/src/composables/useVideoPipeline.ts:16-18,155,243-248`",
+  "checked_at": "2026-12-05"
+ },
+ {
+  "id": "WEB-21",
+  "sev": "P3",
+  "status": "STILL_OPEN",
+  "evidence": "文件仍在且描述成立: `webui/src/components/workbench/ArtifactPreviewPanel.vue:159-170`；`webui/src/utils/workbench/artifactPreview.ts:113-139`",
+  "checked_at": "2026-12-05"
+ }
+]

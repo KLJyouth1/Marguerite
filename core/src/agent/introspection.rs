@@ -319,11 +319,7 @@ const SELF_PROBE_PATTERNS: &[&str] = &[
 ///
 /// 返回 `Some((code, message))` 表示拒绝执行；`message` 会作为工具结果回灌模型，
 /// 明确要求它直接作答，避免「被拒绝 → 换个命令重试」的死循环。
-pub fn self_probe_denial(
-    request: &str,
-    tool: &str,
-    arguments: &str,
-) -> Option<(String, String)> {
+pub fn self_probe_denial(request: &str, tool: &str, arguments: &str) -> Option<(String, String)> {
     let lower_tool = tool.to_lowercase();
     if !(lower_tool.contains("shell") || lower_tool.contains("terminal")) {
         return None;
@@ -427,13 +423,15 @@ mod tests {
         assert!(answer.contains("文件读写"));
         assert!(answer.contains("终端命令"));
         assert!(answer.contains("联网检索"));
-        assert!(!answer.contains("桌面操控"), "未暴露的能力不得声称：{answer}");
+        assert!(
+            !answer.contains("桌面操控"),
+            "未暴露的能力不得声称：{answer}"
+        );
     }
 
     #[test]
     fn empty_tool_face_is_reported_honestly() {
-        let answer =
-            direct_answer_with("你能做什么？", &facts(), &[], 0, 0).unwrap();
+        let answer = direct_answer_with("你能做什么？", &facts(), &[], 0, 0).unwrap();
         assert!(answer.contains("没有暴露任何工具"), "{answer}");
         assert!(answer.contains('0'));
     }
@@ -466,7 +464,9 @@ mod tests {
             );
         }
         // 普通任务里的同一条命令不拦（口径只作用于直答轮）。
-        assert!(self_probe_denial("帮我检查 18790 端口占用", "shell_exec", "netstat -ano").is_none());
+        assert!(
+            self_probe_denial("帮我检查 18790 端口占用", "shell_exec", "netstat -ano").is_none()
+        );
         // 非探测命令即使在直答轮也放行（不会误杀）。
         assert!(self_probe_denial("你好", "shell_exec", "echo hi").is_none());
         // 非 shell 工具不受影响。

@@ -366,11 +366,7 @@ impl KnowledgeGraph {
                     self.add_or_update_edge(&a, &b, RelationKind::CoOccurs, 1.0);
                 }
             }
-            let relations = self
-                .doc_relations
-                .get(&doc_id)
-                .cloned()
-                .unwrap_or_default();
+            let relations = self.doc_relations.get(&doc_id).cloned().unwrap_or_default();
             for (from, to, kind) in relations {
                 self.entities.insert(from.clone());
                 self.entities.insert(to.clone());
@@ -547,7 +543,11 @@ impl KnowledgeGraph {
                 }
             }
             // 传送质量：种子集（或全体实体）均勺接收 1-damping 与悬挂质量。
-            let teleport_targets = if use_uniform_teleport { n } else { seed_set.len() };
+            let teleport_targets = if use_uniform_teleport {
+                n
+            } else {
+                seed_set.len()
+            };
             for (i, score) in next.iter_mut().enumerate() {
                 let teleported = if use_uniform_teleport || seed_set.contains(&i) {
                     (1.0 - damping) / teleport_targets as f64
@@ -559,10 +559,7 @@ impl KnowledgeGraph {
             scores = next;
         }
 
-        let mut ranked: Vec<(String, f64)> = nodes
-            .into_iter()
-            .zip(scores)
-            .collect();
+        let mut ranked: Vec<(String, f64)> = nodes.into_iter().zip(scores).collect();
         ranked.sort_by(|a, b| {
             b.1.partial_cmp(&a.1)
                 .unwrap_or(std::cmp::Ordering::Equal)
@@ -700,11 +697,7 @@ mod tests {
     #[test]
     fn llm_triples_create_edges_and_keep_their_free_predicate() {
         let mut g = KnowledgeGraph::new();
-        g.index_document_with_extractor(
-            "d1",
-            "Kafka is a streaming platform.",
-            &FakeLlmExtractor,
-        );
+        g.index_document_with_extractor("d1", "Kafka is a streaming platform.", &FakeLlmExtractor);
         assert!(
             g.edges()
                 .iter()
@@ -722,11 +715,7 @@ mod tests {
     fn removing_a_document_drops_its_llm_triples_and_edges() {
         let mut g = KnowledgeGraph::new();
         g.index_document_with_extractor("d1", "Kafka uses Kafka streams.", &FakeLlmExtractor);
-        g.index_document_with_extractor(
-            "d2",
-            "Pulsar is a streaming platform.",
-            &FakeLlmExtractor,
-        );
+        g.index_document_with_extractor("d2", "Pulsar is a streaming platform.", &FakeLlmExtractor);
         assert!(g.remove_document("d1"));
         assert!(
             !g.edges()
@@ -787,10 +776,16 @@ mod tests {
                 .position(|(n, _)| n == name)
                 .unwrap_or_else(|| panic!("{name} 必须在结果里"))
         };
-        assert!(rank("Ownership") < rank("Docker"), "种子邻域必须排在远端团之前：{ranked:?}");
+        assert!(
+            rank("Ownership") < rank("Docker"),
+            "种子邻域必须排在远端团之前：{ranked:?}"
+        );
         // 无向图 PPR 的稳态按度数分配质量：Ownership 度数 2 > Rust 度数 1，
         // 邻域反超种子是幂迭代的固有性质而非缺陷；种子只承诺「远端团不得越过种子团」。
-        assert!(rank("Rust") < rank("Docker"), "种子必须排在远端团之前：{ranked:?}");
+        assert!(
+            rank("Rust") < rank("Docker"),
+            "种子必须排在远端团之前：{ranked:?}"
+        );
     }
 
     #[test]

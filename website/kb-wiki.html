@@ -1,0 +1,383 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>编译式知识库与证据溯源 — Marguerite</title>
+<meta name="description" content="从原始证据、citation 回读到知识卡编译：了解 Marguerite 知识库的真实能力、云端同意边界与尚未完成的时间线和矛盾视图。">
+<link rel="canonical" href="kb-wiki.html">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Marguerite">
+<meta property="og:locale" content="zh_CN">
+<meta property="og:title" content="编译式知识库与证据溯源 — Marguerite">
+<meta property="og:description" content="先定位原文，再编译结论。查看 citation、证据回读、知识卡与 structural_only 的真实边界。">
+<meta name="twitter:card" content="summary">
+<meta name="twitter:title" content="编译式知识库与证据溯源 — Marguerite">
+<meta name="twitter:description" content="原始证据 → 知识卡 → 显式取代；时间线与矛盾界面仍在规划中。">
+<link rel="icon" href="/assets/brand/favicon.ico" sizes="any">
+<link rel="icon" type="image/svg+xml" href="/assets/brand/favicon.svg">
+<link rel="apple-touch-icon" href="/assets/brand/apple-touch-icon-180.png">
+<link rel="manifest" href="/site.webmanifest">
+<meta name="theme-color" content="#0B0E14">
+<link rel="stylesheet" href="styles.css">
+<link rel="stylesheet" href="assets/nav/nav.css">
+<link rel="stylesheet" href="kb-wiki.css">
+<link rel="stylesheet" href="site-ds.css">
+<script>document.documentElement.classList.add('js');</script>
+<link rel="stylesheet" href="assets/css/site-v2.css">
+</head>
+<body class="kb-wiki-page site v2">
+<a class="skip" href="#main">跳到正文</a>
+<header class="nav">
+  <div class="nav__inner">
+    <a class="brand" href="index.html" aria-label="Marguerite 首页"><img class="brand__lockup" src="assets/brand/svg/marguerite-logo-horizontal-dark.svg" alt="Marguerite" width="240" height="56" loading="eager" decoding="async"></a>
+    <nav class="nav__links" aria-label="主导航"><a href="index.html">首页</a><a href="ecosystem.html">生态市场</a><a href="pro.html">产品</a><a href="license.html">服务档位</a><a href="market.html">商品市场</a><a href="assets.html">资产库</a><a href="docs.html">文档</a><a href="download.html">下载</a></nav>
+    <div class="nav__auth" id="siteAuth" data-auth="guest" aria-label="账户"></div>
+    <button class="nav__toggle" id="navToggle" aria-label="打开菜单" aria-expanded="false" aria-controls="navMenu"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true" focusable="false"><path d="M4 6h16M4 12h16M4 18h16"/></svg></button>
+  </div>
+  <nav class="nav__mobile" id="navMenu" aria-label="移动端导航" hidden><a href="index.html">首页</a><a href="ecosystem.html">生态市场</a><a href="pro.html">产品</a><a href="license.html">服务档位</a><a href="market.html">商品市场</a><a href="assets.html">资产库</a><a href="docs.html">文档</a><a href="download.html">下载</a><div class="nav__auth-mobile" id="siteAuthMobile" aria-label="账户"></div></nav>
+</header>
+
+<main id="main">
+  <section class="kw-hero" aria-labelledby="kw-title">
+    <div class="wrap kw-hero__grid">
+      <div class="kw-hero__copy">
+        <p class="kw-kicker"><span class="kw-kicker__mark" aria-hidden="true"></span>KB / EVIDENCE LEDGER</p>
+        <h1 id="kw-title">让每个结论，<br><span>都有原文可回。</span></h1>
+        <p class="kw-hero__lede">普通检索把片段交给模型；编译式知识库还要回答：这句话来自哪份材料的哪一块？能不能重新读回原文？新旧卡片之间，谁取代了谁？</p>
+        <div class="kw-actions">
+          <a class="btn btn--solid" href="#trace">查看一条证据链</a>
+          <a class="btn btn--ghost" href="control.html" data-control-href="/control/">打开控制台知识库</a>
+        </div>
+        <p class="kw-hero__note">控制台入口为 <code>/control/</code>。进入后打开「设置 → 记忆 → 知识库」；官网不提供伪造的设置页深链。</p>
+      </div>
+
+      <figure class="kw-dossier" aria-labelledby="dossier-title">
+        <div class="kw-dossier__bar">
+          <span id="dossier-title">EVIDENCE RECEIPT / 证据回执</span>
+          <span class="kw-status kw-status--blue">字段标本</span>
+        </div>
+        <div class="kw-dossier__body">
+          <p class="kw-dossier__query"><span>QUERY</span><code>zqxvev0001</code></p>
+          <div class="kw-citation">
+            <span class="kw-field">citation</span>
+            <code>kb://doc_0/chunk/1</code>
+          </div>
+          <blockquote class="kw-evidence-text">唯一证据标记 zqxvev0001 位于第二块。</blockquote>
+          <dl class="kw-meta-grid">
+            <div><dt>doc_id</dt><dd>doc_0</dd></div>
+            <div><dt>chunk_index</dt><dd>1</dd></div>
+            <div><dt>anchor.kind</dt><dd>legacy_chunk</dd></div>
+            <div><dt>verification</dt><dd>structural_only</dd></div>
+          </dl>
+          <p class="kw-dossier__foot">这是合成夹具对应的引用形状。该夹具没有提供页码、段落或时间戳，因此显示 <code>legacy_chunk</code>，不补造定位。</p>
+        </div>
+        <figcaption>示例不连接你的知识库，也不是实时 RPC 响应。</figcaption>
+      </figure>
+    </div>
+  </section>
+
+  <section class="kw-section kw-section--alt" id="compare" aria-labelledby="compare-title">
+    <div class="wrap">
+      <header class="kw-section-head">
+        <p class="kw-section-no">01 / COMPARE</p>
+        <div>
+          <h2 id="compare-title">检索命中，不等于知识可审计</h2>
+          <p>比较对象是「只返回片段的常见 RAG 用法」，不是说所有 RAG 实现都没有引用。Marguerite 当前的关键差别，是把 citation、原文回读与卡片结构放进同一条链路。</p>
+        </div>
+      </header>
+
+      <div class="kw-table-wrap">
+        <table class="kw-compare">
+          <thead>
+            <tr><th scope="col">问题</th><th scope="col">只返回片段的 RAG 用法</th><th scope="col">本页描述的 KB</th></tr>
+          </thead>
+          <tbody>
+            <tr>
+              <th scope="row">回答的单位</th>
+              <td>命中的文本块，或由文本块生成的一段回答。</td>
+              <td>检索保留 chunk；知识卡进一步组织 <code>claims</code> 与对应 <code>evidence</code>。</td>
+            </tr>
+            <tr>
+              <th scope="row">如何定位</th>
+              <td>可能只有文档名、序号或相似度分数。</td>
+              <td><code>kb.search</code> 返回 <code>citation</code> 与 <code>evidence</code>；解析适配器可提供页、块、段、表格、图像区域或时间戳。</td>
+            </tr>
+            <tr>
+              <th scope="row">如何复核</th>
+              <td>需要重新打开原文件，再寻找模型引用的位置。</td>
+              <td><code>kb.evidence.get</code> 只接受 KB citation，回读索引正文、锚点与现算的 <code>content_sha256</code>。</td>
+            </tr>
+            <tr>
+              <th scope="row">知识如何更新</th>
+              <td>新旧片段可能一起被召回，未必有显式取代关系。</td>
+              <td>新卡可通过 <code>supersedes</code> 指向旧卡；旧卡保留审计痕迹，<code>superseded_by</code> 记录后继。</td>
+            </tr>
+            <tr>
+              <th scope="row">验证到哪一步</th>
+              <td>取决于具体系统，不能仅凭「有引用」判断回答被原文蕴含。</td>
+              <td><code>kb.cards.lint</code> 检查断链、缺证据、重复、过期、特定形式的矛盾 claims 等结构问题；卡片仍标记 <code>structural_only</code>。</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+      <p class="kw-boundary"><strong>边界：</strong>结构检查能发现引用缺失、断链和部分冲突键，但不能证明 claim 的语义为真，也不能替代人工核验。</p>
+    </div>
+  </section>
+
+  <section class="kw-section" id="pipeline" aria-labelledby="pipeline-title">
+    <div class="wrap">
+      <header class="kw-section-head">
+        <p class="kw-section-no">02 / PIPELINE</p>
+        <div>
+          <h2 id="pipeline-title">原始证据是事实源，卡片只是编译产物</h2>
+          <p>从材料到卡片共四步。每一步都有对应的真实 RPC；没有后台任务时，不虚构 job id 或进度系统。</p>
+        </div>
+      </header>
+
+      <ol class="kw-steps">
+        <li>
+          <span class="kw-step-no">01</span>
+          <p class="kw-step-k">L0 / SOURCE</p>
+          <h3>材料入库</h3>
+          <p><code>kb.ingest</code> 接收标题、正文与可选 <code>blocks</code>；<code>kb.ingest_file</code> 读取允许根目录内的文件。页码与时间戳由调用方或解析适配器提供，网关不按正文猜测。</p>
+        </li>
+        <li>
+          <span class="kw-step-no">02</span>
+          <p class="kw-step-k">L3 / RETRIEVAL</p>
+          <h3>检索并给出引用</h3>
+          <p><code>kb.search</code> 返回 <code>doc_id</code>、<code>chunk_index</code>、<code>citation</code>、正文片段和证据锚点。旧索引没有细粒度锚点时，如实标为 <code>legacy_chunk</code>。</p>
+        </li>
+        <li>
+          <span class="kw-step-no">03</span>
+          <p class="kw-step-k">READ / EVIDENCE</p>
+          <h3>独立回读原文</h3>
+          <p><code>kb.evidence.get</code> 按 citation 取回当前索引正文、来源路径、锚点与 SHA-256。citation 不是任意路径或 URL，不能借此读取索引之外的本地文件。</p>
+        </li>
+        <li>
+          <span class="kw-step-no">04</span>
+          <p class="kw-step-k">L1 / COMPILE</p>
+          <h3>编译成知识卡</h3>
+          <p><code>kb.cards.compile</code> 支持本地确定性摘录与云端模型整理。卡片保存 claims、evidence、取代关系、编译来源和 <code>verification</code>，并可用 <code>kb.cards.lint</code> 做结构检查。</p>
+        </li>
+      </ol>
+
+      <aside class="kw-planned">
+        <div class="kw-planned__label">规划中 / NOT SHIPPED</div>
+        <div>
+          <h3>时间线与矛盾关系的专门界面</h3>
+          <p>流程的下一站是时间线与矛盾视图，但当前没有完成这类专门 UI，也没有完成实体关系图谱浏览。supersede 字段可经 <code>kb.cards.list</code> 读取，lint 结果可在知识库面板查看；这不等于已有完整的企业级知识图谱工作台。</p>
+        </div>
+      </aside>
+    </div>
+  </section>
+
+  <section class="kw-section kw-section--alt" id="trace" aria-labelledby="trace-title">
+    <div class="wrap">
+      <header class="kw-section-head">
+        <p class="kw-section-no">03 / TRACE</p>
+        <div>
+          <h2 id="trace-title">顺着一个 citation，走完整条链</h2>
+          <p>以下为字段节选与整理后的请求/响应标本，用于解释接口形状；不是实时查询，也不展示用户文档。实际字段以运行中的网关为准。</p>
+        </div>
+      </header>
+
+      <div class="kw-trace">
+        <div class="kw-tabs" role="tablist" aria-label="证据链三个阶段">
+          <button id="kw-tab-search" type="button" role="tab" aria-selected="true" aria-controls="kw-panel-search" data-kw-tab="search"><span>01</span>检索命中</button>
+          <button id="kw-tab-evidence" type="button" role="tab" aria-selected="false" aria-controls="kw-panel-evidence" data-kw-tab="evidence" tabindex="-1"><span>02</span>原文回读</button>
+          <button id="kw-tab-card" type="button" role="tab" aria-selected="false" aria-controls="kw-panel-card" data-kw-tab="card" tabindex="-1"><span>03</span>知识卡</button>
+        </div>
+
+        <section class="kw-code-panel" id="kw-panel-search" role="tabpanel" aria-labelledby="kw-tab-search" data-kw-panel="search">
+          <div class="kw-code-head"><span>REQUEST + HIT / 字段节选</span><span class="kw-file-tag">kb.search</span></div>
+          <pre><code>{
+  "request": { "query": "zqxvev0001", "topK": 1 },
+  "item": {
+    "doc_id": "doc_0",
+    "title": "synthetic-c01",
+    "chunk_index": 1,
+    "citation": "kb://doc_0/chunk/1",
+    "evidence": { "kind": "legacy_chunk", "locator": null }
+  }
+}</code></pre>
+          <p>没有页码时，不根据「第二块」编造 <code>page=2</code>。<code>chunk_index=1</code> 是索引块序号，不是书页。</p>
+        </section>
+
+        <section class="kw-code-panel" id="kw-panel-evidence" role="tabpanel" aria-labelledby="kw-tab-evidence" data-kw-panel="evidence" hidden>
+          <div class="kw-code-head"><span>EVIDENCE RECORD / 字段节选</span><button class="kw-copy" type="button" data-copy-citation>复制 citation</button></div>
+          <pre><code>{
+  "citation": "kb://doc_0/chunk/1",
+  "text": "唯一证据标记 zqxvev0001 位于第二块。",
+  "content_sha256": "810a9e08d5a66afb1d9031dd3305327b743b5f4f087d3ef313ff700768ed9919",
+  "source_path": null,
+  "anchor": { "kind": "legacy_chunk" },
+  "locator": null
+}</code></pre>
+          <p>哈希由上面这段 UTF-8 示例正文现算，用于说明 <code>content_sha256</code> 的用途；它不是公开 benchmark 成绩或用户文件指纹。</p>
+          <p class="kw-copy-status" role="status" data-copy-status></p>
+        </section>
+
+        <section class="kw-code-panel" id="kw-panel-card" role="tabpanel" aria-labelledby="kw-tab-card" data-kw-panel="card" hidden>
+          <div class="kw-code-head"><span>COMPILED CARD / 结构示例</span><span class="kw-file-tag">deterministic</span></div>
+          <pre><code>{
+  "scope": "source:doc_0",
+  "claims": ["唯一证据标记 zqxvev0001 位于第二块。"],
+  "evidence": [
+    "kb://doc_0/chunk/1#sha256=810a9e08…ed9919"
+  ],
+  "supersedes": null,
+  "superseded_by": null,
+  "compiled_by": "deterministic",
+  "verification": "structural_only",
+  "active": true
+}</code></pre>
+          <p>此处省略由证据内容生成的卡片 id、时间与置信度。证据后缀保存完整哈希；示例为便于阅读使用省略号，不能当作可解析的真实 citation。</p>
+        </section>
+      </div>
+
+      <details class="kw-anchors">
+        <summary>查看锚点字段：哪些能证明位置，哪些不能</summary>
+        <div class="kw-anchor-grid">
+          <div><code>page / block / paragraph</code><p>文档页码、块标识与段落序号；适用于解析器确实提供这些信息的材料。</p></div>
+          <div><code>t_start_ms / t_end_ms</code><p>音视频或转写片段的起止时间，单位为毫秒；有字段不等于移动 App 已自动入库。</p></div>
+          <div><code>table / cell</code><p>表格标识与单元格位置，用于表格类证据。</p></div>
+          <div><code>bbox / extractor</code><p>图像区域坐标与解析器/转录器版本；坐标格式由真实适配器提供。</p></div>
+        </div>
+        <p class="kw-boundary">所有可选锚点缺失时保持 <code>null</code> 或省略，不用 <code>0</code> 冒充。旧索引只能标记 <code>legacy_chunk</code>。</p>
+      </details>
+    </div>
+  </section>
+
+  <section class="kw-section" id="privacy" aria-labelledby="privacy-title">
+    <div class="wrap">
+      <header class="kw-section-head">
+        <p class="kw-section-no">04 / CONSENT &amp; DEPLOYMENT</p>
+        <div>
+          <h2 id="privacy-title">云端整理是显式选项，不是默认动作</h2>
+          <p>知识编译有两条路径。选择哪一条、会发送什么，应当在调用前看清楚。</p>
+        </div>
+      </header>
+
+      <div class="kw-consent-grid">
+        <article class="kw-consent-card">
+          <p class="kw-step-k">MODE / DETERMINISTIC</p>
+          <h3>本地确定性摘录</h3>
+          <p><code>mode=deterministic</code> 不调用模型，从已索引 chunk 生成原文摘录，并把 claim 与真实 citation、内容哈希绑定。</p>
+          <p class="kw-consent-card__foot">仍然只标 <code>structural_only</code>：原文被摘出，不代表语义已经独立核验。</p>
+        </article>
+        <article class="kw-consent-card kw-consent-card--cloud">
+          <p class="kw-step-k">MODE / CLOUD_MODEL</p>
+          <h3>云端模型整理</h3>
+          <p><code>mode=cloud_model</code> 必须同时传入 <code>cloud_consent=true</code>。请求会把所选资料正文发送给用户配置的模型提供方；当前编译提示最多带入该文档前 20 个证据块。</p>
+          <p class="kw-consent-card__foot">未确认会返回 <code>KB_CLOUD_CONSENT_REQUIRED</code>；模型失败或输出引用不合格时明确报错，不静默改成本地结果。</p>
+        </article>
+      </div>
+
+      <div class="kw-deploy">
+        <h3>隐私与私有化边界</h3>
+        <ul>
+          <li><span>01</span><p><strong>回环优先：</strong>桌面控制台与网关默认只监听本机回环地址，不是本页提供的公网知识库服务。</p></li>
+          <li><span>02</span><p><strong>文件读取有根目录限制：</strong><code>kb.ingest_file</code> 只接受会话工作区根或应用数据目录等允许范围内的路径；citation 回读也不接受任意文件路径。</p></li>
+          <li><span>03</span><p><strong>团队部署需另行评估：</strong>现有 RBAC 会约束相关写操作，但本地回环、云端模型同意与团队级权限审计不是同一件事。私有化交付范围应以实际部署配置和合同为准。</p></li>
+        </ul>
+      </div>
+    </div>
+  </section>
+
+  <section class="kw-section kw-section--alt" id="sources" aria-labelledby="sources-title">
+    <div class="wrap">
+      <header class="kw-section-head">
+        <p class="kw-section-no">05 / MOBILE SOURCES</p>
+        <div>
+          <h2 id="sources-title">手机负责采集，入库衔接要说清楚</h2>
+          <p>拍照、截图与视频帧可以成为原始材料，但网页本身不会读取手机相册，也不把「本机存单」冒充「已进入 KB」。</p>
+        </div>
+      </header>
+
+      <div class="kw-source-grid">
+        <article>
+          <div class="kw-source-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8h3l1.5-2h7L17 8h3v11H4Z"/><circle cx="12" cy="13" r="3.5"/></svg></div>
+          <p class="kw-step-k">CAPTURE</p>
+          <h3>拍照与文档扫描</h3>
+          <p>Android 存单库支持拍照、选图与本机 OCR，并保留识别文本和附件。</p>
+          <span class="kw-tag">已有本机采集与存单</span>
+        </article>
+        <article>
+          <div class="kw-source-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="4" width="16" height="16" rx="2"/><path d="M8 9h8M8 13h5M8 17h3"/></svg></div>
+          <p class="kw-step-k">SCREENSHOT</p>
+          <h3>截图与相册导入</h3>
+          <p>可从相册选择单张图片，或在授权后读取最近截图；权限受限时仍保留单图选择路径。</p>
+          <span class="kw-tag">不要求完整媒体授权</span>
+        </article>
+        <article>
+          <div class="kw-source-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="6" width="13" height="12" rx="2"/><path d="m16 10 5-3v10l-5-3Z"/><path d="M7 10h5"/></svg></div>
+          <p class="kw-step-k">VIDEO RESEARCH</p>
+          <h3>视频画面与要点</h3>
+          <p>投屏抓帧需要逐次明确授权，OCR、要点和图片可只在本机处理；视频帧可进入现有存单库。</p>
+          <span class="kw-tag kw-tag--warn">不宣称自动写入 KB</span>
+        </article>
+      </div>
+      <p class="kw-boundary"><strong>衔接现状：</strong>本次未核对到这些移动存单自动调用 <code>kb.ingest</code> 的生产路径。若要形成带锚点的 KB 证据，仍需由已接入的导入流程提供文本和真实 <code>blocks</code>；<code>t_start_ms</code> 字段存在，也不等于视频时间轴界面已经完成。</p>
+    </div>
+  </section>
+
+  <section class="kw-section" id="fixture" aria-labelledby="fixture-title">
+    <div class="wrap">
+      <header class="kw-section-head">
+        <p class="kw-section-no">06 / SYNTHETIC FIXTURE</p>
+        <div>
+          <h2 id="fixture-title">只展示合成示例，不借 benchmark 背书</h2>
+          <p>下面四条来自仓库的 <code>evidence-fixture.jsonl</code>。它们用唯一证据词检查定位与 citation 形状，来源明确标为 synthetic。</p>
+        </div>
+      </header>
+
+      <div class="kw-fixture-grid">
+        <div class="kw-fixture-note">
+          <span class="kw-status kw-status--warn">NOT A PUBLIC BENCHMARK</span>
+          <h3>这不是公开 benchmark 成绩</h3>
+          <p>公开 benchmark 尚未复现。这里不展示排名、准确率外推或多跳推理结论，也不把唯一 token 的 top1 命中等同于语义理解、引用蕴含或回答正确性。</p>
+        </div>
+        <div class="kw-table-wrap">
+          <table class="kw-fixture-table">
+            <thead><tr><th scope="col">case</th><th scope="col">query_token</th><th scope="col">doc / chunk</th></tr></thead>
+            <tbody>
+              <tr><td>c01</td><td><code>zqxvev0001</code></td><td><code>doc_0 / 1</code></td></tr>
+              <tr><td>c02</td><td><code>zqxvev0002</code></td><td><code>doc_1 / 1</code></td></tr>
+              <tr><td>c03</td><td><code>zqxvev0003</code></td><td><code>doc_2 / 1</code></td></tr>
+              <tr><td>c04</td><td><code>zqxvev0004</code></td><td><code>doc_3 / 1</code></td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="kw-cta" aria-labelledby="cta-title">
+    <div class="wrap kw-cta__inner">
+      <p class="kw-kicker">YOUR OWN SOURCES / YOUR OWN EVIDENCE</p>
+      <h2 id="cta-title">用自己的材料，核对一次引用</h2>
+      <p>启动桌面端并打开 <code>/control/</code>，在「设置 → 记忆 → 知识库」中搜索、打开证据、编译卡片。不同版本的接口与界面可能不同；若方法不可用，以网关能力探测为准。</p>
+      <div class="kw-actions">
+        <a class="btn btn--solid" href="control.html" data-control-href="/control/">打开控制台</a>
+        <a class="btn btn--ghost" href="download.html">下载桌面端</a>
+        <a class="kw-text-link" href="docs.html">阅读技术文档</a>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer class="foot">
+  <div class="wrap foot__grid">
+    <div class="foot__brand"><img class="foot__lockup" src="assets/brand/svg/marguerite-logo-horizontal-dark.svg" alt="Marguerite" width="240" height="56" loading="lazy" decoding="async"><p class="foot__tag">本地优先的桌面 AI Agent 工作台。结论可以编译，证据必须留痕。</p></div>
+    <nav class="foot__col" aria-label="相关页面"><h2 class="foot__h">继续阅读</h2><ul><li><a href="docs.html">技术文档</a></li><li><a href="field-notes.html">案例与开发史</a></li><li><a href="pro.html">产品总览</a></li><li><a href="download.html">下载桌面端</a></li></ul></nav>
+    <div class="foot__col"><h2 class="foot__h">本页口径</h2><p class="kw-foot-note">能力说明对应 <code>kb.search</code>、<code>kb.evidence.get</code>、<code>kb.cards.compile</code>、<code>kb.cards.list</code> 与 <code>kb.cards.lint</code>。时间线、矛盾图谱及移动材料自动入库不标为已完成。</p></div>
+  </div>
+</footer>
+
+<script src="main.js" defer></script>
+<script src="site-auth.js" defer></script>
+<script src="assets/nav/nav.js" defer></script>
+<script src="kb-wiki.js" defer></script>
+</body>
+</html>

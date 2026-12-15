@@ -67,7 +67,10 @@ impl QueueStatus {
 
     /// 仍在活跃生命周期中（可继续演进）
     pub fn is_active(&self) -> bool {
-        matches!(self, QueueStatus::Queued | QueueStatus::Running | QueueStatus::Paused)
+        matches!(
+            self,
+            QueueStatus::Queued | QueueStatus::Running | QueueStatus::Paused
+        )
     }
 }
 
@@ -98,11 +101,49 @@ pub struct QueueItem {
     pub metadata: String,
 }
 
+/// 生产 backlog 硬上限：内存与库中的任务总数（含全部状态）不得超过该值。
+///
+/// `queue.start` 因本进程没有执行器而被明确拒绝，入队任务因此永远不会自行离开
+/// Queued 状态 —— 只靠「淘汰终态」给不出任何上界，必须有硬上限 + 可见拒绝，
+/// 否则长跑进程里 backlog 随入队次数线性增长（内存与 SQLite 双份）。
+pub const MAX_QUEUE_ITEMS: usize = 512;
+
+/// 终态（completed / failed / cancelled）保留条数上限：超出按 `updated_at_ms`
+/// 淘汰最老的。活跃任务（queued / running / paused）永不淘汰。
+pub const TERMINAL_RETENTION: usize = 128;
+
+/// 入队被拒绝的原因（拒绝必须可见，不得静默丢弃）。
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum QueueError {
+    /// backlog 已达硬上限，且剩余全部是活跃任务（没有可淘汰的终态条目）。
+    BacklogFull {
+        /// 当前活跃任务数。
+        active: usize,
+        /// 硬上限。
+        cap: usize,
+    },
+}
+
+impl std::fmt::Display for QueueError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            QueueError::BacklogFull { active, cap } => write!(
+                f,
+                "队列 backlog 已达上限 {cap}（当前 {active} 条全部处于活跃状态，没有可淘汰的终态任务）；请先取消或清理队列任务"
+            ),
+        }
+    }
+}
+
+impl std::error::Error for QueueError {}
+
 /// 持久任务队列
 #[derive(Debug, Default)]
 pub struct TaskQueue {
     items: Vec<QueueItem>,
     seq: u64,
+    /// 已被保留策略淘汰、但尚未从 SQLite 删除的 id；由 [`TaskQueue::persist`] 落盘删除。
+    pruned: Vec<String>,
 }
 
 fn now_ms() -> i64 {
@@ -115,6 +156,9 @@ impl TaskQueue {
     }
 
     /// 入队（排队等待）。返回任务 ID。
+    ///
+    /// backlog 已达 [`MAX_QUEUE_ITEMS`] 且没有可淘汰的终态任务时**拒绝入队**并返回
+    /// [`QueueError::BacklogFull`] —— 不静默丢弃，也不返回「看起来成功」的 id。
     pub fn enqueue(
         &mut self,
         title: impl Into<String>,
@@ -122,7 +166,15 @@ impl TaskQueue {
         mode: impl Into<String>,
         session: impl Into<String>,
         priority: i32,
-    ) -> String {
+    ) -> Result<String, QueueError> {
+        self.enforce_retention();
+        if self.items.len() >= MAX_QUEUE_ITEMS {
+            let active = self.items.iter().filter(|i| i.status.is_active()).count();
+            return Err(QueueError::BacklogFull {
+                active,
+                cap: MAX_QUEUE_ITEMS,
+            });
+        }
         self.seq += 1;
         let id = format!("q_{}", self.seq);
         let now = now_ms();
@@ -147,12 +199,54 @@ impl TaskQueue {
             &session_s,
             serde_json::json!({ "task_id": id, "title": title_s, "status": "queued" }),
         );
-        id
+        Ok(id)
+    }
+
+    /// 保留策略：终态任务只保留最近 [`TERMINAL_RETENTION`] 条。
+    ///
+    /// 返回本次淘汰条数；被淘汰的 id 记入 `pruned`，由 [`Self::persist`] 在同一事务里
+    /// 从 SQLite 删除 —— 否则淘汰只发生在内存里，库仍然无界增长。
+    pub fn enforce_retention(&mut self) -> usize {
+        let mut terminal: Vec<(i64, String)> = self
+            .items
+            .iter()
+            .filter(|i| !i.status.is_active())
+            .map(|i| (i.updated_at_ms, i.id.clone()))
+            .collect();
+        terminal.sort();
+        let excess = terminal.len().saturating_sub(TERMINAL_RETENTION);
+        if excess == 0 {
+            return 0;
+        }
+        let victims: HashSet<String> = terminal
+            .into_iter()
+            .take(excess)
+            .map(|(_, id)| id)
+            .collect();
+        let before = self.items.len();
+        self.pruned.extend(victims.iter().cloned());
+        self.items.retain(|i| !victims.contains(&i.id));
+        before - self.items.len()
+    }
+
+    /// 可观测：当前 backlog 条数（含全部状态）。
+    pub fn len(&self) -> usize {
+        self.items.len()
+    }
+
+    /// 可观测：当前活跃（queued / running / paused）任务数。
+    pub fn active_len(&self) -> usize {
+        self.items.iter().filter(|i| i.status.is_active()).count()
     }
 
     /// 开始执行：Queued → Running
     pub fn start(&mut self, id: &str) -> bool {
-        self.transition(id, |s| matches!(s, QueueStatus::Queued), QueueStatus::Running, None)
+        self.transition(
+            id,
+            |s| matches!(s, QueueStatus::Queued),
+            QueueStatus::Running,
+            None,
+        )
     }
 
     /// 暂停：Queued / Running → Paused
@@ -209,8 +303,17 @@ impl TaskQueue {
 
     /// 完成：Running → Completed
     pub fn complete(&mut self, id: &str) -> bool {
-        let session = self.items.iter().find(|i| i.id == id).map(|i| i.session.clone());
-        let ok = self.transition(id, |s| s == QueueStatus::Running, QueueStatus::Completed, None);
+        let session = self
+            .items
+            .iter()
+            .find(|i| i.id == id)
+            .map(|i| i.session.clone());
+        let ok = self.transition(
+            id,
+            |s| s == QueueStatus::Running,
+            QueueStatus::Completed,
+            None,
+        );
         if ok {
             // M3-D1 产品事件：任务完成
             crate::events::product::emit(
@@ -225,7 +328,11 @@ impl TaskQueue {
     /// 失败：Running / Queued → Failed
     pub fn fail(&mut self, id: &str, err: impl Into<String>) -> bool {
         let msg = err.into();
-        let session = self.items.iter().find(|i| i.id == id).map(|i| i.session.clone());
+        let session = self
+            .items
+            .iter()
+            .find(|i| i.id == id)
+            .map(|i| i.session.clone());
         let i = match self.items.iter_mut().find(|i| i.id == id) {
             Some(i) => i,
             None => return false,
@@ -318,7 +425,11 @@ impl TaskQueue {
         if cur.0 == other.0 {
             return false;
         }
-        for i in self.items.iter_mut().filter(|i| i.id == cur.0 || i.id == other.0) {
+        for i in self
+            .items
+            .iter_mut()
+            .filter(|i| i.id == cur.0 || i.id == other.0)
+        {
             if i.status != QueueStatus::Queued {
                 return false;
             }
@@ -396,11 +507,6 @@ impl TaskQueue {
         self.items.iter().find(|i| i.id == id)
     }
 
-    /// 任务数
-    pub fn len(&self) -> usize {
-        self.items.len()
-    }
-
     pub fn is_empty(&self) -> bool {
         self.items.is_empty()
     }
@@ -447,11 +553,12 @@ mod db {
 }
 
 impl TaskQueue {
-    /// 持久化全部任务到 SQLite（幂等 upsert）。
-    pub fn persist(&self) -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
-        let conn = db::open()?;
-        for i in &self.items {
-            conn.execute(
+    /// 持久化全部任务到 SQLite（单事务批量 upsert + 删除已被保留策略淘汰的行）。
+    pub fn persist(&mut self) -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
+        let mut conn = db::open()?;
+        let tx = conn.transaction()?;
+        {
+            let mut upsert = tx.prepare(
                 "INSERT INTO queue_items
                     (id, title, goal, mode, session, status, priority,
                      created_at_ms, updated_at_ms, error, metadata)
@@ -461,49 +568,74 @@ impl TaskQueue {
                     session=excluded.session, status=excluded.status, priority=excluded.priority,
                     created_at_ms=excluded.created_at_ms, updated_at_ms=excluded.updated_at_ms,
                     error=excluded.error, metadata=excluded.metadata",
-                rusqlite::params![
-                    i.id, i.title, i.goal, i.mode, i.session, i.status.as_str(), i.priority,
-                    i.created_at_ms, i.updated_at_ms, i.error, i.metadata
-                ],
             )?;
+            for i in &self.items {
+                upsert.execute(rusqlite::params![
+                    i.id,
+                    i.title,
+                    i.goal,
+                    i.mode,
+                    i.session,
+                    i.status.as_str(),
+                    i.priority,
+                    i.created_at_ms,
+                    i.updated_at_ms,
+                    i.error,
+                    i.metadata
+                ])?;
+            }
+            if !self.pruned.is_empty() {
+                let mut del = tx.prepare("DELETE FROM queue_items WHERE id = ?1")?;
+                for id in &self.pruned {
+                    del.execute(rusqlite::params![id])?;
+                }
+            }
         }
+        tx.commit()?;
+        self.pruned.clear();
         Ok(())
     }
 
     /// 从 SQLite 恢复全部任务（已有 id 不覆盖）。
     pub fn restore(&mut self) -> Result<usize, Box<dyn std::error::Error + Send + Sync>> {
-        let conn = db::open()?;
-        let mut stmt = conn.prepare(
-            "SELECT id, title, goal, mode, session, status, priority,
-                    created_at_ms, updated_at_ms, error, metadata
-             FROM queue_items",
-        )?;
-        let rows = stmt.query_map([], |row| {
-            let raw_status = row.get::<_, String>(5)?;
-            let status = QueueStatus::from_key(&raw_status).map_err(|error| {
-                rusqlite::Error::FromSqlConversionFailure(
-                    5,
-                    rusqlite::types::Type::Text,
-                    Box::new(std::io::Error::new(std::io::ErrorKind::InvalidData, error)),
-                )
+        let rows: Vec<QueueItem> = {
+            let conn = db::open()?;
+            let mut stmt = conn.prepare(
+                "SELECT id, title, goal, mode, session, status, priority,
+                        created_at_ms, updated_at_ms, error, metadata
+                 FROM queue_items",
+            )?;
+            let mapped = stmt.query_map([], |row| {
+                let raw_status = row.get::<_, String>(5)?;
+                let status = QueueStatus::from_key(&raw_status).map_err(|error| {
+                    rusqlite::Error::FromSqlConversionFailure(
+                        5,
+                        rusqlite::types::Type::Text,
+                        Box::new(std::io::Error::new(std::io::ErrorKind::InvalidData, error)),
+                    )
+                })?;
+                Ok(QueueItem {
+                    id: row.get::<_, String>(0)?,
+                    title: row.get::<_, String>(1)?,
+                    goal: row.get::<_, String>(2)?,
+                    mode: row.get::<_, String>(3)?,
+                    session: row.get::<_, String>(4)?,
+                    status,
+                    priority: row.get::<_, i32>(6)?,
+                    created_at_ms: row.get::<_, i64>(7)?,
+                    updated_at_ms: row.get::<_, i64>(8)?,
+                    error: row.get::<_, Option<String>>(9)?,
+                    metadata: row.get::<_, String>(10)?,
+                })
             })?;
-            Ok(QueueItem {
-                id: row.get::<_, String>(0)?,
-                title: row.get::<_, String>(1)?,
-                goal: row.get::<_, String>(2)?,
-                mode: row.get::<_, String>(3)?,
-                session: row.get::<_, String>(4)?,
-                status,
-                priority: row.get::<_, i32>(6)?,
-                created_at_ms: row.get::<_, i64>(7)?,
-                updated_at_ms: row.get::<_, i64>(8)?,
-                error: row.get::<_, Option<String>>(9)?,
-                metadata: row.get::<_, String>(10)?,
-            })
-        })?;
+            let mut v = Vec::new();
+            for row in mapped {
+                v.push(row?);
+            }
+            v
+        };
         let mut loaded = 0;
-        for row in rows {
-            let i = row?;
+        for i in rows {
             if !self.items.iter().any(|x| x.id == i.id) {
                 if let Ok(n) = i.id.trim_start_matches("q_").parse::<u64>() {
                     self.seq = self.seq.max(n);
@@ -511,6 +643,11 @@ impl TaskQueue {
                 self.items.push(i);
                 loaded += 1;
             }
+        }
+        // 恢复后立刻套用保留策略并把淘汰项从库里删掉 —— 否则重启只是把无界增长
+        // 从内存搬进 SQLite，磁盘侧依旧线性增长。
+        if self.enforce_retention() > 0 {
+            self.persist()?;
         }
         Ok(loaded)
     }
@@ -570,21 +707,123 @@ mod tests {
     }
 
     /// 返回 (db 路径, 环境变量守卫)。守卫 Drop 时清除 `MARGUERITE_QUEUE_DB` 覆盖。
-    fn with_temp_db(tag: &str) -> (std::path::PathBuf, crate::tests::test_serialization::EnvVarGuard) {
-        let dir = std::env::temp_dir().join(format!("marguerite_queue_t_{}_{}", tag, std::process::id()));
+    fn with_temp_db(
+        tag: &str,
+    ) -> (
+        std::path::PathBuf,
+        crate::tests::test_serialization::EnvVarGuard,
+    ) {
+        let dir =
+            std::env::temp_dir().join(format!("marguerite_queue_t_{}_{}", tag, std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();
         let path = dir.join("queue.db");
-        let guard = crate::tests::test_serialization::EnvVarGuard::set("MARGUERITE_QUEUE_DB", path.as_os_str());
+        let guard = crate::tests::test_serialization::EnvVarGuard::set(
+            "MARGUERITE_QUEUE_DB",
+            path.as_os_str(),
+        );
         (path, guard)
+    }
+
+    /// 回归：backlog 必须有硬上限，且满载拒绝必须可见（不静默丢弃）。
+    ///
+    /// 旧实现 `items` 只 push 从不淘汰，且 `queue.start` 因无执行器被拒绝 —— 入队任务
+    /// 永远停在 Queued，backlog 随入队次数线性增长（内存与 SQLite 双份）。
+    #[test]
+    fn backlog_is_bounded_and_full_refusal_is_visible() {
+        let mut q = TaskQueue::new();
+        for _ in 0..MAX_QUEUE_ITEMS {
+            q.enqueue("t", "g", "agent", "s", 5).unwrap();
+        }
+        assert_eq!(q.len(), MAX_QUEUE_ITEMS, "前置条件：灌满硬上限");
+        assert_eq!(
+            q.active_len(),
+            MAX_QUEUE_ITEMS,
+            "前置条件：全部处于活跃状态，无可淘汰项"
+        );
+
+        let refused = q.enqueue("溢出", "g", "agent", "s", 5);
+        assert_eq!(
+            refused,
+            Err(QueueError::BacklogFull {
+                active: MAX_QUEUE_ITEMS,
+                cap: MAX_QUEUE_ITEMS,
+            }),
+            "backlog 满载必须明确拒绝，而不是静默丢弃或继续增长"
+        );
+        assert_eq!(q.len(), MAX_QUEUE_ITEMS, "拒绝入队不得改变队列长度");
+    }
+
+    /// 回归：终态任务必须按条数上限淘汰，且淘汰项要从 SQLite 里真的删掉。
+    #[test]
+    fn terminal_items_are_evicted_and_deleted_from_sqlite() {
+        let _g = lock_tests();
+        let (db, _env) = with_temp_db("terminal_retention");
+
+        let mut q = TaskQueue::new();
+        let mut ids = Vec::new();
+        for _ in 0..(TERMINAL_RETENTION + 20) {
+            let id = q.enqueue("t", "g", "agent", "s", 5).unwrap();
+            q.start(&id);
+            q.complete(&id);
+            ids.push(id);
+        }
+        // `enqueue` 本身就会先套一次保留策略，所以循环结束时终态只超出 1 条。
+        assert_eq!(
+            q.enforce_retention(),
+            1,
+            "超出保留条数的终态任务必须被淘汰（enqueue 已增量淘汰其余部分）"
+        );
+        assert_eq!(q.len(), TERMINAL_RETENTION);
+        assert!(q.get(&ids[0]).is_none(), "最老的终态任务必须被淘汰");
+
+        q.persist().unwrap();
+        let conn = rusqlite::Connection::open(&db).unwrap();
+        let rows: i64 = conn
+            .query_row("SELECT COUNT(*) FROM queue_items", [], |r| r.get(0))
+            .unwrap();
+        assert_eq!(
+            rows as usize, TERMINAL_RETENTION,
+            "被淘汰的终态任务必须从 SQLite 删除，否则磁盘侧仍无界增长"
+        );
+    }
+
+    /// 回归：恢复后必须立刻套用保留策略并回写库，不能把无界增长搬进磁盘。
+    #[test]
+    fn restore_applies_retention_and_rewrites_db() {
+        let _g = lock_tests();
+        let (db, _env) = with_temp_db("restore_retention");
+
+        let mut q = TaskQueue::new();
+        for _ in 0..(TERMINAL_RETENTION + 15) {
+            let id = q.enqueue("t", "g", "agent", "s", 5).unwrap();
+            q.start(&id);
+            q.fail(&id, "boom");
+        }
+        q.persist().unwrap();
+
+        let mut restored = TaskQueue::new();
+        restored.restore().unwrap();
+        assert_eq!(
+            restored.len(),
+            TERMINAL_RETENTION,
+            "恢复后必须套用保留策略，实际 {} 条（上限 {}）",
+            restored.len(),
+            TERMINAL_RETENTION
+        );
+        let conn = rusqlite::Connection::open(&db).unwrap();
+        let rows: i64 = conn
+            .query_row("SELECT COUNT(*) FROM queue_items", [], |r| r.get(0))
+            .unwrap();
+        assert_eq!(rows as usize, TERMINAL_RETENTION);
     }
 
     #[test]
     fn enqueue_lists_backlog() {
         let _g = QUEUE_TESTS_LOCK.lock().unwrap();
         let mut q = TaskQueue::new();
-        let a = q.enqueue("整理文档", "t1", "agent", "s1", 5);
-        let b = q.enqueue("生成报告", "t2", "executor", "s1", 1);
+        let a = q.enqueue("整理文档", "t1", "agent", "s1", 5).unwrap();
+        let b = q.enqueue("生成报告", "t2", "executor", "s1", 1).unwrap();
         assert_eq!(q.len(), 2);
         assert_ne!(a, b);
         assert_eq!(q.get(&a).unwrap().status, QueueStatus::Queued);
@@ -596,7 +835,7 @@ mod tests {
     fn lifecycle_start_pause_resume_cancel() {
         let _g = QUEUE_TESTS_LOCK.lock().unwrap();
         let mut q = TaskQueue::new();
-        let id = q.enqueue("x", "g", "agent", "s", 1);
+        let id = q.enqueue("x", "g", "agent", "s", 1).unwrap();
         assert!(q.start(&id));
         assert_eq!(q.get(&id).unwrap().status, QueueStatus::Running);
         assert!(q.pause(&id));
@@ -617,12 +856,12 @@ mod tests {
     fn complete_and_fail() {
         let _g = QUEUE_TESTS_LOCK.lock().unwrap();
         let mut q = TaskQueue::new();
-        let ok = q.enqueue("ok", "g", "agent", "s", 0);
+        let ok = q.enqueue("ok", "g", "agent", "s", 0).unwrap();
         assert!(q.start(&ok));
         assert!(q.complete(&ok));
         assert_eq!(q.get(&ok).unwrap().status, QueueStatus::Completed);
 
-        let bad = q.enqueue("bad", "g", "agent", "s", 0);
+        let bad = q.enqueue("bad", "g", "agent", "s", 0).unwrap();
         assert!(q.start(&bad));
         assert!(q.fail(&bad, "磁盘不足"));
         assert_eq!(q.get(&bad).unwrap().status, QueueStatus::Failed);
@@ -646,12 +885,12 @@ mod tests {
     fn next_pending_prefers_priority_then_oldest() {
         let _g = QUEUE_TESTS_LOCK.lock().unwrap();
         let mut q = TaskQueue::new();
-        q.enqueue("low", "g", "agent", "s", 9);
-        q.enqueue("high", "g", "agent", "s", 1);
-        q.enqueue("mid", "g", "agent", "s", 5);
+        q.enqueue("low", "g", "agent", "s", 9).unwrap();
+        q.enqueue("high", "g", "agent", "s", 1).unwrap();
+        q.enqueue("mid", "g", "agent", "s", 5).unwrap();
         assert_eq!(q.next_pending().unwrap().title, "high");
         // 已完成的不参与调度
-        let done = q.enqueue("done", "g", "agent", "s", 0);
+        let done = q.enqueue("done", "g", "agent", "s", 0).unwrap();
         assert!(q.start(&done));
         assert!(q.complete(&done));
         assert_eq!(q.next_pending().unwrap().title, "high");
@@ -661,9 +900,9 @@ mod tests {
     fn move_step_reorders_queued_priority() {
         let _g = QUEUE_TESTS_LOCK.lock().unwrap();
         let mut q = TaskQueue::new();
-        let a = q.enqueue("a", "g", "agent", "s", 3);
-        let b = q.enqueue("b", "g", "agent", "s", 2);
-        let c = q.enqueue("c", "g", "agent", "s", 1);
+        let a = q.enqueue("a", "g", "agent", "s", 3).unwrap();
+        let b = q.enqueue("b", "g", "agent", "s", 2).unwrap();
+        let c = q.enqueue("c", "g", "agent", "s", 1).unwrap();
         assert_eq!(q.next_pending().unwrap().id, c);
         // b 上移一步 → b 与 c 交换优先级，b 成为最优先
         assert!(q.move_step(&b, true));
@@ -679,7 +918,7 @@ mod tests {
         assert_eq!(q.next_pending().unwrap().id, a);
         // 不存在/非 Queued 的任务不可调整顺序
         assert!(!q.move_step("q_zzz", true));
-        let done = q.enqueue("done", "g", "agent", "s", 0);
+        let done = q.enqueue("done", "g", "agent", "s", 0).unwrap();
         assert!(q.start(&done));
         assert!(q.complete(&done));
         assert!(!q.move_step(&done, true));
@@ -693,9 +932,9 @@ mod tests {
     fn move_step_works_when_all_queued_share_priority() {
         let _g = lock_tests();
         let mut q = TaskQueue::new();
-        let a = q.enqueue("a", "g", "agent", "s", 5);
-        let _b = q.enqueue("b", "g", "agent", "s", 5);
-        let c = q.enqueue("c", "g", "agent", "s", 5);
+        let a = q.enqueue("a", "g", "agent", "s", 5).unwrap();
+        let _b = q.enqueue("b", "g", "agent", "s", 5).unwrap();
+        let c = q.enqueue("c", "g", "agent", "s", 5).unwrap();
         assert_eq!(q.next_pending().unwrap().id, a, "同档按入队顺序 FIFO");
 
         // c 上移一步 → 排到 b 之前，仍在 a 之后
@@ -703,7 +942,11 @@ mod tests {
         assert_eq!(q.next_pending().unwrap().id, a);
         // 再上移一步 → c 成为最优先
         assert!(q.move_step(&c, true));
-        assert_eq!(q.next_pending().unwrap().id, c, "同档上移必须真实改变调度序");
+        assert_eq!(
+            q.next_pending().unwrap().id,
+            c,
+            "同档上移必须真实改变调度序"
+        );
         // 列表顺序（前端队列表格的渲染序）必须跟着变，否则用户看到「点了没用」
         assert_eq!(q.list()[0].id, c, "队列表格的首行必须是新的最优先任务");
         // 已最优先，不能再上移
@@ -753,11 +996,11 @@ mod tests {
         let (path, _db_env) = with_temp_db("queue-reorder-persist");
         {
             let mut q = TaskQueue::new();
-            let a = q.enqueue("a", "g", "agent", "s", 5);
-            let b = q.enqueue("b", "g", "agent", "s", 5);
-            let c = q.enqueue("c", "g", "agent", "s", 5);
+            let a = q.enqueue("a", "g", "agent", "s", 5).unwrap();
+            let b = q.enqueue("b", "g", "agent", "s", 5).unwrap();
+            let c = q.enqueue("c", "g", "agent", "s", 5).unwrap();
             // 非 Queued 任务不参与重排、不被改动
-            let running = q.enqueue("run", "g", "agent", "s", 9);
+            let running = q.enqueue("run", "g", "agent", "s", 9).unwrap();
             assert!(q.start(&running));
             // 拖拽终局：c 提到最前，b 次之，a 垫底
             assert!(q.reorder(&[c.clone(), b.clone(), a.clone()]));
@@ -791,8 +1034,8 @@ mod tests {
     fn reorder_rejects_incomplete_or_unknown_sets() {
         let _g = lock_tests();
         let mut q = TaskQueue::new();
-        let a = q.enqueue("a", "g", "agent", "s", 5);
-        let b = q.enqueue("b", "g", "agent", "s", 5);
+        let a = q.enqueue("a", "g", "agent", "s", 5).unwrap();
+        let b = q.enqueue("b", "g", "agent", "s", 5).unwrap();
         let original: Vec<String> = q.list().iter().map(|i| i.id.clone()).collect();
         // 遗漏 b
         assert!(!q.reorder(std::slice::from_ref(&a)));
@@ -812,7 +1055,9 @@ mod tests {
         let (path, _db_env) = with_temp_db("p1");
         {
             let mut q = TaskQueue::new();
-            let id = q.enqueue("跨会话任务", "goal1", "bloom", "sess_a", 3);
+            let id = q
+                .enqueue("跨会话任务", "goal1", "bloom", "sess_a", 3)
+                .unwrap();
             assert!(q.pause(&id));
             q.persist().unwrap();
         }
@@ -822,12 +1067,11 @@ mod tests {
         let item = q2.get("q_1").unwrap();
         assert_eq!(item.title, "跨会话任务");
         assert_eq!(item.status, QueueStatus::Paused); // 暂停态跨会话保留
-        // 恢复后可继续生命周期
+                                                      // 恢复后可继续生命周期
         assert!(q2.resume("q_1"));
         assert_eq!(q2.get("q_1").unwrap().status, QueueStatus::Queued);
         let _ = std::fs::remove_dir_all(path.parent().unwrap());
     }
-
 
     #[test]
     fn restore_rejects_unknown_status_instead_of_requeueing_it() {
@@ -835,7 +1079,7 @@ mod tests {
         let (path, _db_env) = with_temp_db("queue-unknown-status");
         {
             let mut q = TaskQueue::new();
-            q.enqueue("不能悄悄重排", "goal", "agent", "s", 0);
+            q.enqueue("不能悄悄重排", "goal", "agent", "s", 0).unwrap();
             q.persist().unwrap();
         }
         let conn = db::open().unwrap();
@@ -856,8 +1100,8 @@ mod tests {
         let (path, _db_env) = with_temp_db("p2");
         {
             let mut q = TaskQueue::new();
-            let a = q.enqueue("run", "g", "agent", "s", 0);
-            let b = q.enqueue("done", "g", "agent", "s", 0);
+            let a = q.enqueue("run", "g", "agent", "s", 0).unwrap();
+            let b = q.enqueue("done", "g", "agent", "s", 0).unwrap();
             assert!(q.start(&a));
             assert!(q.start(&b));
             assert!(q.complete(&b));

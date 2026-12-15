@@ -1,0 +1,22 @@
+{
+  "schemaVersion": 1,
+  "runId": "wf_2e599ea7213d4996",
+  "name": "inline",
+  "status": "failed",
+  "concurrency": {
+    "requested": 10,
+    "ceiling": 14,
+    "limit": 10,
+    "cap": 10,
+    "sharedActive": 0
+  },
+  "startedAt": 1796483699840,
+  "updatedAt": 1796483700039,
+  "agents": [],
+  "completedAgents": 0,
+  "totalAgents": 0,
+  "spentTokens": 0,
+  "message": "options.readOnly.map is not a function. (In 'options.readOnly.map((item) => item.trim())', 'options.readOnly.map' is undefined)",
+  "currentPhase": "完整性与覆盖边界批判",
+  "phaseIndex": 2
+}

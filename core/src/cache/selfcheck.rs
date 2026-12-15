@@ -154,7 +154,6 @@ fn repair_hint(diagnostics: &str, retry: bool, circuit_open: bool) -> String {
     format!("命令失败且不可重试；请修复确定性约束：{}", diagnostics)
 }
 
-
 // MAGIC-NUMBERS: 以下常量替代原先散落在调用点的裸数字。
 /// 首次自检：还没重试过。
 const NO_ATTEMPTS: usize = 0;

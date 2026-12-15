@@ -1,5 +1,3 @@
-
-
 //! DSH schedule 会话级提醒移植（上游 dsh-schedule 包）
 //!
 //! 三种触发（对齐上游 ScheduleRecord）：
@@ -29,6 +27,35 @@ pub const MIN_EVERY_INTERVAL_SECONDS: u64 = 300;
 ///
 /// 该值是稳定字符串，写进事件载荷与日志，供 UI 展示「错过的那次已补，不会补全部」。
 pub const MISSED_CATCH_UP_POLICY: &str = "once";
+
+/// `schedule_runs` 幂等台账的保留天数：超过即删除。
+///
+/// 台账此前只 INSERT 从不 DELETE —— 每投递一次就多一行，长跑进程里按投递次数
+/// 线性增长。幂等性不依赖旧行：一次性提醒一旦 `fired=1` 就不再进 `pending()`，
+/// `every` 的 `delivery_key` 含已推进过的 `next_fire_ms`，旧锚点不会再次被 claim。
+pub const SCHEDULE_RUNS_RETENTION_DAYS: i64 = 30;
+
+/// `schedule_runs` 保留条数上限（时间窗之外再按条数兜底，只留最近的）。
+pub const SCHEDULE_RUNS_MAX_ROWS: i64 = 5_000;
+
+/// 已触发（`fired=1`）一次性提醒的保留天数：超过即删除。
+///
+/// 未触发的提醒与 `every` 提醒（`fired` 恒为 0）永不清理 —— 它们是活体配置。
+pub const FIRED_REMINDERS_RETENTION_DAYS: i64 = 30;
+
+const MS_PER_DAY: i64 = 86_400_000;
+
+/// 清理节流：两次全表清理之间至少间隔这么久。
+const PURGE_INTERVAL_MS: i64 = 3_600_000;
+
+/// 一次保留期清理的实际删除量（可观测：证明清理真的发生，而不是静默无操作）。
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct SchedulePurge {
+    /// 本次删除的 `schedule_runs` 行数。
+    pub runs_deleted: usize,
+    /// 本次删除的已触发 `reminders` 行数。
+    pub reminders_deleted: usize,
+}
 
 /// 一次真正的到期投递（带落库幂等键与补跑标记）。
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -106,6 +133,8 @@ pub struct Reminder {
 /// 会话提醒台账。
 pub struct ScheduleStore {
     conn: rusqlite::Connection,
+    /// 上一次执行保留期清理的时刻（节流用；0 = 本进程尚未清理过）。
+    last_purge_ms: i64,
 }
 
 impl ScheduleStore {
@@ -124,7 +153,10 @@ impl ScheduleStore {
         // 多连接并发（调度 runner / 网关 RPC / CLI）时不要立刻报 locked：
         // 写事务很短，5s 忙等足以避免「恰好同时写」被当成失败。
         let _ = conn.busy_timeout(std::time::Duration::from_secs(SCHEDULE_DB_TIMEOUT_SECS));
-        let store = Self { conn };
+        let store = Self {
+            conn,
+            last_purge_ms: 0,
+        };
         store.ensure_schema()?;
         Ok(store)
     }
@@ -338,6 +370,26 @@ impl ScheduleStore {
         }
     }
 
+    /// 未触发提醒（跨会话；供扫描驱动）。
+    ///
+    /// `all()` 包含已触发的历史行；调度循环每 tick 只需要未触发项，
+    /// 在 SQL 层过滤可避免历史越长扫描越慢。
+    fn pending(&self) -> Vec<Reminder> {
+        let mut stmt = match self.conn.prepare(
+            "SELECT id, session_id, trigger_kind, trigger_value, message,
+                    created_at_ms, next_fire_ms, fired, agent_id
+             FROM reminders WHERE fired = 0 ORDER BY next_fire_ms ASC",
+        ) {
+            Ok(s) => s,
+            Err(_) => return vec![],
+        };
+        let rows = stmt.query_map([], Self::row_to_reminder);
+        match rows {
+            Ok(iter) => iter.filter_map(|r| r.ok()).collect(),
+            Err(_) => vec![],
+        }
+    }
+
     /// 到期提醒（纯查询）：`next_fire_ms <= now && !fired`。
     ///
     /// 副作用（对齐上游投影语义，仅当到期才发生）：
@@ -398,11 +450,7 @@ impl ScheduleStore {
     /// 调度循环用它「睡到到期点」而不是固定轮询，把 `next_run` 误差压到
     /// 一次 sleep 唤醒 + 一条 SQL（实测见 `runner` 模块测试）。
     pub fn next_due_at(&self) -> Option<i64> {
-        self.all()
-            .into_iter()
-            .filter(|r| !r.fired)
-            .map(|r| r.next_fire_ms)
-            .min()
+        self.pending().into_iter().map(|r| r.next_fire_ms).min()
     }
 
     /// 到期投递（跨会话、落库幂等）：返回**本次真正抢到**的投递。
@@ -415,10 +463,13 @@ impl ScheduleStore {
     /// - `cutoff_ms` 允许只认「在某个时刻之前就已到期」的项（启动补跑用）。
     /// - `missed` 只影响标记，不改变推进规则。
     pub fn claim_due_at(&mut self, now_ms: i64, cutoff_ms: i64, missed: bool) -> Vec<DueDelivery> {
+        // 保留期清理挂在扫描入口（主循环与启动补跑都经过这里），不依赖任何
+        // 「记得调用清理」的外部约定。
+        let _ = self.purge_if_due(now_ms);
         let due: Vec<Reminder> = self
-            .all()
+            .pending()
             .into_iter()
-            .filter(|r| !r.fired && r.next_fire_ms <= cutoff_ms)
+            .filter(|r| r.next_fire_ms <= cutoff_ms)
             .collect();
         if due.is_empty() {
             return Vec::new();
@@ -502,6 +553,83 @@ impl ScheduleStore {
         self.claim_due_at(now_ms, now_ms, false)
     }
 
+    /// 可观测：`schedule_runs` 当前行数。
+    pub fn runs_count(&self) -> usize {
+        self.conn
+            .query_row("SELECT COUNT(*) FROM schedule_runs", [], |row| {
+                row.get::<_, i64>(0)
+            })
+            .map(|n| n.max(0) as usize)
+            .unwrap_or(0)
+    }
+
+    /// 可观测：`reminders` 当前行数。
+    pub fn reminders_count(&self) -> usize {
+        self.conn
+            .query_row("SELECT COUNT(*) FROM reminders", [], |row| {
+                row.get::<_, i64>(0)
+            })
+            .map(|n| n.max(0) as usize)
+            .unwrap_or(0)
+    }
+
+    /// 保留期清理：删除超期的 `schedule_runs` 与已触发的一次性 `reminders`。
+    ///
+    /// 时钟由调用方给（与 `claim_due_at` 同一口径），不使用墙钟 —— 测试与生产
+    /// 走同一条判定线，不会因为「测试数据的时间戳很旧」而被误删。
+    pub fn purge_expired(&mut self, now_ms: i64) -> SchedulePurge {
+        let runs_cutoff =
+            now_ms.saturating_sub(SCHEDULE_RUNS_RETENTION_DAYS.saturating_mul(MS_PER_DAY));
+        let fired_cutoff =
+            now_ms.saturating_sub(FIRED_REMINDERS_RETENTION_DAYS.saturating_mul(MS_PER_DAY));
+        let mut report = SchedulePurge::default();
+
+        report.runs_deleted += self
+            .conn
+            .execute(
+                "DELETE FROM schedule_runs WHERE fired_at_ms < ?1",
+                rusqlite::params![runs_cutoff],
+            )
+            .unwrap_or(0);
+        // 条数兜底：只保留 fired_at_ms 最新的 SCHEDULE_RUNS_MAX_ROWS 条。
+        report.runs_deleted += self
+            .conn
+            .execute(
+                "DELETE FROM schedule_runs WHERE delivery_key IN (
+                     SELECT delivery_key FROM schedule_runs
+                      ORDER BY fired_at_ms DESC, delivery_key DESC
+                      LIMIT -1 OFFSET ?1
+                 )",
+                rusqlite::params![SCHEDULE_RUNS_MAX_ROWS],
+            )
+            .unwrap_or(0);
+        report.reminders_deleted += self
+            .conn
+            .execute(
+                "DELETE FROM reminders WHERE fired = 1 AND next_fire_ms < ?1",
+                rusqlite::params![fired_cutoff],
+            )
+            .unwrap_or(0);
+
+        if report.runs_deleted > 0 || report.reminders_deleted > 0 {
+            tracing::info!(
+                runs_deleted = report.runs_deleted,
+                reminders_deleted = report.reminders_deleted,
+                "schedule 保留期清理已执行"
+            );
+        }
+        report
+    }
+
+    /// 节流版清理：距上次清理不足 [`PURGE_INTERVAL_MS`] 时跳过。
+    pub fn purge_if_due(&mut self, now_ms: i64) -> Option<SchedulePurge> {
+        if now_ms.saturating_sub(self.last_purge_ms) < PURGE_INTERVAL_MS {
+            return None;
+        }
+        self.last_purge_ms = now_ms;
+        Some(self.purge_expired(now_ms))
+    }
+
     /// 启动补跑：只认「进程启动前就已到期」的项，合并且标记 `missed`。
     ///
     /// 语义选择 = [`MISSED_CATCH_UP_POLICY`]（补一次，不补全部）。
@@ -578,11 +706,19 @@ fn pet_text(act: crate::cli::dslash::PetAction) -> String {
     use crate::cli::dslash::PetAction;
     match act {
         PetAction::Pet | PetAction::Feed => {
-            let which = if matches!(act, PetAction::Feed) { "feed" } else { "pet" };
+            let which = if matches!(act, PetAction::Feed) {
+                "feed"
+            } else {
+                "pet"
+            };
             match crate::workbench::pet::interact(which) {
                 Ok(v) => format!(
                     "{}：心情 {} · 能量 {} · 好感度 {}",
-                    if which == "feed" { "已投喂" } else { "已互动" },
+                    if which == "feed" {
+                        "已投喂"
+                    } else {
+                        "已互动"
+                    },
                     v.mood,
                     v.energy,
                     v.affection
@@ -592,7 +728,10 @@ fn pet_text(act: crate::cli::dslash::PetAction) -> String {
         }
         PetAction::Status => {
             let v = crate::workbench::pet::status();
-            format!("心情 {} · 能量 {} · 好感度 {}", v.mood, v.energy, v.affection)
+            format!(
+                "心情 {} · 能量 {} · 好感度 {}",
+                v.mood, v.energy, v.affection
+            )
         }
         PetAction::Companion => {
             let view = c::companion_view(false);
@@ -731,7 +870,10 @@ fn games_text(cmd: &crate::cli::dslash::GamesCmd) -> String {
             for g in games {
                 lines.push(format!("  {:<10} {:<16}（{}）", g.id, g.name, g.controls));
             }
-            lines.push("玩法：/games play <id> <动作...>（如 /games play tictactoe 0 3 1 4 2）".to_string());
+            lines.push(
+                "玩法：/games play <id> <动作...>（如 /games play tictactoe 0 3 1 4 2）"
+                    .to_string(),
+            );
             lines.join("\n")
         }
         GamesCmd::Play { game_id, moves } => {
@@ -931,7 +1073,6 @@ fn shade(tokens: i64, max: i64) -> char {
     }
 }
 
-
 // MAGIC-NUMBERS: 以下常量替代原先散落在调用点的裸数字。
 /// 调度库的锁等待上限（秒）。
 const SCHEDULE_DB_TIMEOUT_SECS: u64 = 5;
@@ -957,6 +1098,101 @@ mod tests {
     }
 
     const NOW: i64 = 1_700_000_000_000;
+
+    /// 回归：`schedule_runs` 与已触发的一次性提醒必须有保留期（天数 + 条数）。
+    ///
+    /// 旧实现两张表都只 INSERT / UPDATE 从不 DELETE：每投递一次多一行 `schedule_runs`，
+    /// 每个一次性提醒触发后永久留在 `reminders` 里，长跑进程按投递次数线性增长。
+    #[test]
+    fn schedule_runs_and_fired_reminders_are_purged_by_retention() {
+        let _g = lock_tests();
+        let mut store = ScheduleStore::open(Some(isolated_db("purge"))).unwrap();
+
+        // 1) 一次性提醒：注册 → 到点投递（fired=1）→ 落一行 schedule_runs。
+        let old_now = NOW - (SCHEDULE_RUNS_RETENTION_DAYS + 5) * MS_PER_DAY;
+        let r = store
+            .register(
+                "s1",
+                "老提醒",
+                ReminderTrigger::After { seconds: 60 },
+                old_now,
+            )
+            .unwrap();
+        let delivered = store.claim_due_at(old_now + 60_000, old_now + 60_000, false);
+        assert_eq!(delivered.len(), 1, "老提醒必须先真的投递一次");
+        let old_key = delivered[0].delivery_key.clone();
+        assert_eq!(store.runs_count(), 1);
+        assert_eq!(store.reminders_count(), 1);
+
+        // 2) 条数上限：直接灌超过上限的 schedule_runs 行（时间戳在窗口内）。
+        {
+            let conn = &store.conn;
+            let tx = conn.unchecked_transaction().unwrap();
+            for i in 0..(SCHEDULE_RUNS_MAX_ROWS + 50) {
+                tx.execute(
+                    "INSERT OR IGNORE INTO schedule_runs
+                       (delivery_key, reminder_id, session_id, due_at_ms, fired_at_ms, missed, outcome)
+                     VALUES (?1, ?2, 's1', ?3, ?3, 0, 'delivered')",
+                    rusqlite::params![format!("flood-{i}"), r.id, NOW - 1_000],
+                )
+                .unwrap();
+            }
+            tx.commit().unwrap();
+        }
+        assert!(
+            store.runs_count() > SCHEDULE_RUNS_MAX_ROWS as usize,
+            "前置条件：灌入后必须超过条数上限"
+        );
+
+        // 3) 一次清理必须把超期行与超额行都清掉。
+        store.purge_expired(NOW);
+        assert_eq!(
+            store.reminders_count(),
+            0,
+            "已触发且超过保留天数的一次性提醒必须被清理"
+        );
+        assert!(
+            store.runs_count() <= SCHEDULE_RUNS_MAX_ROWS as usize,
+            "schedule_runs 必须受条数上限约束，实际 {} 行（上限 {}）",
+            store.runs_count(),
+            SCHEDULE_RUNS_MAX_ROWS
+        );
+        let old_still_there: i64 = store
+            .conn
+            .query_row(
+                "SELECT COUNT(*) FROM schedule_runs WHERE delivery_key = ?1",
+                rusqlite::params![old_key],
+                |row| row.get(0),
+            )
+            .unwrap();
+        assert_eq!(
+            old_still_there, 0,
+            "超过保留天数的 schedule_runs 行必须按时间窗删除，不能只靠条数上限兜底"
+        );
+
+        // 4) 活体配置永不误删：未触发提醒与 every 提醒必须保留。
+        let live = store
+            .register(
+                "s1",
+                "未来提醒",
+                ReminderTrigger::After { seconds: 60 },
+                NOW,
+            )
+            .unwrap();
+        let every = store
+            .register(
+                "s1",
+                "周期提醒",
+                ReminderTrigger::Every {
+                    interval_seconds: 600,
+                },
+                NOW,
+            )
+            .unwrap();
+        store.purge_expired(NOW);
+        assert!(store.list("s1").iter().any(|x| x.id == live.id));
+        assert!(store.list("s1").iter().any(|x| x.id == every.id));
+    }
 
     #[test]
     fn register_after_fires_once() {
@@ -1268,10 +1504,7 @@ mod tests {
             assert_eq!(r.chars().count(), 8 + 13, "每行必须铺满 13 格：{r}");
         }
         assert!(out.contains("图例"), "got: {out}");
-        assert!(
-            !out.contains("台账为空"),
-            "已有记录却报空台账：{out}"
-        );
+        assert!(!out.contains("台账为空"), "已有记录却报空台账：{out}");
     }
 
     /// `/usage balance`：本仓没有账户接口，只能给预算实测——**不得**编货币数字
@@ -1310,7 +1543,12 @@ mod tests {
             )
             .unwrap();
         let r_legacy = store
-            .register("legacy-session", "旧提醒", ReminderTrigger::After { seconds: 60 }, NOW)
+            .register(
+                "legacy-session",
+                "旧提醒",
+                ReminderTrigger::After { seconds: 60 },
+                NOW,
+            )
             .unwrap();
         assert_eq!(r_a.agent_id.as_deref(), Some("bot-a"));
         assert_eq!(r_b.agent_id.as_deref(), Some("bot-b"));
@@ -1347,16 +1585,8 @@ mod tests {
         );
 
         // A 的提醒只在 A 的上下文触发；用 B 的身份跑 A 的会话 → 0。
-        let fired_a = store.due_scoped(
-            "agent:bot-a:webchat:1",
-            Some("bot-a"),
-            NOW + 60_000,
-        );
-        let crossed = store.due_scoped(
-            "agent:bot-a:webchat:1",
-            Some("bot-b"),
-            NOW + 60_000,
-        );
+        let fired_a = store.due_scoped("agent:bot-a:webchat:1", Some("bot-a"), NOW + 60_000);
+        let crossed = store.due_scoped("agent:bot-a:webchat:1", Some("bot-b"), NOW + 60_000);
         println!(
             "ROUTINE_FIRE fired_a={} crossed_b={}",
             fired_a.len(),
@@ -1382,12 +1612,20 @@ mod tests {
         println!(
             "ROUTINE_REOPEN all={} bot_a={} bot_b={} legacy_null={}",
             all.len(),
-            all.iter().filter(|r| r.agent_id.as_deref() == Some("bot-a")).count(),
-            all.iter().filter(|r| r.agent_id.as_deref() == Some("bot-b")).count(),
+            all.iter()
+                .filter(|r| r.agent_id.as_deref() == Some("bot-a"))
+                .count(),
+            all.iter()
+                .filter(|r| r.agent_id.as_deref() == Some("bot-b"))
+                .count(),
             all.iter().filter(|r| r.agent_id.is_none()).count()
         );
         assert_eq!(all.len(), 3, "重启后提醒一条不许丢");
-        let count = |id: &str| all.iter().filter(|r| r.agent_id.as_deref() == Some(id)).count();
+        let count = |id: &str| {
+            all.iter()
+                .filter(|r| r.agent_id.as_deref() == Some(id))
+                .count()
+        };
         assert_eq!(count("bot-a"), 1, "bot-a 的 routine 必须仍在");
         assert_eq!(count("bot-b"), 1, "bot-b 的 routine 必须仍在");
         assert_eq!(

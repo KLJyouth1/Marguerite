@@ -1,0 +1,88 @@
+{
+  "record_type": "episode",
+  "schema_version": "harnessmm-real-task-episode/v1",
+  "run_id": "real-deepseek-v2",
+  "episode_id": "real-deepseek-v2-PY-REPAIR-001",
+  "task_id": "PY-REPAIR-001",
+  "demo": false,
+  "status": "completed",
+  "started_at": "2026-12-04T04:58:07.577823Z",
+  "terminal_at": "2026-12-04T04:58:15.587260Z",
+  "duration_ms": 8009.44,
+  "judgment": {
+    "status": "passed",
+    "method": "pytest_exit_code_and_workspace_diff",
+    "reason": "PROVIDER_MODE=live\nREQUESTS=6\nMODEL_OUTPUT_CONSUMED=True\nTTFT_MS=[2436.735]\nTOKEN_USAGE_TOTAL=82973（live 真实 usage）\nJUDGMENT=模型输出被工具链消费，产物与校验均通过。"
+  },
+  "tool_calls": [
+    {
+      "key": "write",
+      "tool": "write_file",
+      "expected": {
+        "path": "solution.py"
+      },
+      "actual": {
+        "path": "solution.py",
+        "content": "\"\"\"工作区路径归一化工具。\"\"\"\n\n\ndef normalize_workspace_path(path):\n    \"\"\"把用户输入的路径归一化为工作区相对路径形式。\n\n    - 去掉首尾空白\n    - 反斜杠统一替换为正斜杠\n    - 空字符串（或仅空白）归一化为 \".\"\n    \"\"\"\n    if not isinstance(path, str):\n        raise TypeError(\"path must be a str\")\n\n    normalized = path.strip().replace(\"\\\\\", \"/\")\n    if not normalized:\n        return \".\"\n    return normalized\n"
+      },
+      "match": "correct",
+      "execution_status": "succeeded",
+      "duration_ms": 15,
+      "output_excerpt": "wrote 473 bytes to solution.py",
+      "exit_code": null
+    },
+    {
+      "key": "test",
+      "tool": "shell_exec",
+      "expected": {
+        "command": "python -m unittest discover -s . -p test_*.py",
+        "expected_exit_code": 0
+      },
+      "actual": {
+        "command": "python -m unittest discover -s . -p test_*.py"
+      },
+      "match": "correct",
+      "execution_status": "succeeded",
+      "duration_ms": 154,
+      "output_excerpt": "[exit 0] [shell default] [cwd D:\\Downloads\\Marguerite\\docs\\design\\harnessmm\\04-bench\\real-results\\real-deepseek-v2\\episodes\\PY-REPAIR-001\\workspace] \n--- stdout ---\n\n--- stderr ---\n..\r\n----------------------------------------------------------------------\r\nRan 2 tests in 0.000s\r\n\r\nOK",
+      "exit_code": 0
+    }
+  ],
+  "missing_required_calls": [],
+  "unjudged_calls": 0,
+  "model": {
+    "call_count": 6,
+    "usage_complete": true,
+    "ttft_ms": [
+      2436.735
+    ]
+  },
+  "token": {
+    "prompt": 82322,
+    "completion": 651,
+    "total": 82973,
+    "usage_complete": true
+  },
+  "output_excerpt": "PROVIDER_MODE=live\nREQUESTS=6\nMODEL_OUTPUT_CONSUMED=True\nTTFT_MS=[2436.735]\nTOKEN_USAGE_TOTAL=82973（live 真实 usage）\nJUDGMENT=模型输出被工具链消费，产物与校验均通过。",
+  "artifacts": [
+    {
+      "path": "adapter-evidence.json",
+      "sha256": "1f575ad3254c5f6924d0e7382821eebb26091dc54273b465220cb635c9ca1112"
+    },
+    {
+      "path": "workspace/solution.py",
+      "sha256": "ba41c3affbbc8c459d8d649629ace0f8e3f546865acae9e7c0b263e39da9dad3"
+    }
+  ],
+  "bad_case": {
+    "is_bad_case": false,
+    "category": null,
+    "reason": ""
+  },
+  "measurement": {
+    "provider_kind": "live",
+    "values_synthetic": false,
+    "metrics_eligible_for_baseline": true,
+    "note": "live provider：Token 来自产品 usage.db 的真实 usage_events 行；TTFT 为客户端首个 text_delta 实测。"
+  }
+}

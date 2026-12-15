@@ -91,7 +91,9 @@ fn envelope_failure(v: &Value, action: &str, what: &str) -> ToolResult {
 }
 
 fn arg_str(args: &HashMap<String, String>, key: &str) -> String {
-    args.get(key).map(|s| s.trim().to_string()).unwrap_or_default()
+    args.get(key)
+        .map(|s| s.trim().to_string())
+        .unwrap_or_default()
 }
 
 fn arg_bool(args: &HashMap<String, String>, key: &str) -> bool {
@@ -120,10 +122,11 @@ fn plan_mode_denial(action: &str) -> Option<ToolResult> {
 
 /// 产物中心工具：读/登记/打开交付产物，与前端产物抽屉同一数据源、同一处理函数。
 pub fn artifacts_tool() -> Box<dyn ToolExecutor> {
-    let run: crate::tools::builtin::ToolFn = std::sync::Arc::new(|args: &HashMap<String, String>| {
-        let args = args.clone();
-        Box::pin(async move { run_artifacts_tool(args).await })
-    });
+    let run: crate::tools::builtin::ToolFn =
+        std::sync::Arc::new(|args: &HashMap<String, String>| {
+            let args = args.clone();
+            Box::pin(async move { run_artifacts_tool(args).await })
+        });
     crate::tools::builtin::make_local_tool(
         "artifacts",
         "产物中心（工作台「产物」面板背后的台账）：动作 action=list|get|register|open。\
@@ -155,7 +158,10 @@ async fn run_artifacts_tool(args: HashMap<String, String>) -> Result<ToolResult>
     let action = arg_str(&args, "action").to_ascii_lowercase();
     if action.is_empty() {
         return err(
-            format!("artifacts 需要 action（{}）", ARTIFACT_TOOL_ACTIONS.join("|")),
+            format!(
+                "artifacts 需要 action（{}）",
+                ARTIFACT_TOOL_ACTIONS.join("|")
+            ),
             "INVALID_PARAMS",
         );
     }
@@ -191,13 +197,17 @@ async fn run_artifacts_tool(args: HashMap<String, String>) -> Result<ToolResult>
         "get" => {
             let id = arg_str(&args, "id");
             if id.is_empty() {
-                return err("artifacts get 需要 id（先用 action=list 取）".to_string(), "INVALID_PARAMS");
+                return err(
+                    "artifacts get 需要 id（先用 action=list 取）".to_string(),
+                    "INVALID_PARAMS",
+                );
             }
             let v = crate::gateway::artifacts::artifacts_get(&json!({ "id": id }));
             if envelope_ok(&v) {
                 ok(format!(
                     "产物详情:\n{}",
-                    serde_json::to_string_pretty(&v["data"]).unwrap_or_else(|_| v["data"].to_string())
+                    serde_json::to_string_pretty(&v["data"])
+                        .unwrap_or_else(|_| v["data"].to_string())
                 ))
             } else {
                 Ok(envelope_failure(&v, "get", "产物中心"))
@@ -223,7 +233,11 @@ async fn run_artifacts_tool(args: HashMap<String, String>) -> Result<ToolResult>
             }
             let kind = {
                 let k = arg_str(&args, "kind");
-                if k.is_empty() { "registered".to_string() } else { k }
+                if k.is_empty() {
+                    "registered".to_string()
+                } else {
+                    k
+                }
             };
             let v = crate::gateway::artifacts::artifacts_register(&json!({
                 "session_key": session,
@@ -260,7 +274,10 @@ async fn run_artifacts_tool(args: HashMap<String, String>) -> Result<ToolResult>
             let id = arg_str(&args, "id");
             let path = arg_str(&args, "path");
             if id.is_empty() && path.is_empty() {
-                return err("artifacts open 需要 id 或 path 之一".to_string(), "INVALID_PARAMS");
+                return err(
+                    "artifacts open 需要 id 或 path 之一".to_string(),
+                    "INVALID_PARAMS",
+                );
             }
             let mut params = json!({});
             if !id.is_empty() {
@@ -344,10 +361,11 @@ fn render_artifact_list(v: &Value, args: &HashMap<String, String>) -> String {
 
 /// 团队看板工具：成员动向与团队编排预设，读的是 `team.members` / `team.compositions.list`。
 pub fn team_board_tool() -> Box<dyn ToolExecutor> {
-    let run: crate::tools::builtin::ToolFn = std::sync::Arc::new(|args: &HashMap<String, String>| {
-        let args = args.clone();
-        Box::pin(async move { run_team_board_tool(args).await })
-    });
+    let run: crate::tools::builtin::ToolFn =
+        std::sync::Arc::new(|args: &HashMap<String, String>| {
+            let args = args.clone();
+            Box::pin(async move { run_team_board_tool(args).await })
+        });
     crate::tools::builtin::make_local_tool(
         "team_board",
         "团队看板（工作台右侧成员卡片的背后数据）：动作 action=members|compositions。\
@@ -384,9 +402,11 @@ async fn run_team_board_tool(args: HashMap<String, String>) -> Result<ToolResult
             } else {
                 explicit
             };
-            let v = crate::orchestration::member_registry::snapshot(
-                if session.is_empty() { None } else { Some(session.as_str()) },
-            );
+            let v = crate::orchestration::member_registry::snapshot(if session.is_empty() {
+                None
+            } else {
+                Some(session.as_str())
+            });
             if v["ok"].as_bool().unwrap_or(false) {
                 ok(render_members(&v))
             } else {
@@ -411,7 +431,8 @@ async fn run_team_board_tool(args: HashMap<String, String>) -> Result<ToolResult
                 ok(render_compositions(&v))
             } else {
                 Ok(ToolResult::Error {
-                    message: "团队预设列表读取失败（team.compositions.list 未回 ok:true）".to_string(),
+                    message: "团队预设列表读取失败（team.compositions.list 未回 ok:true）"
+                        .to_string(),
                     code: "TEAM_COMPOSITIONS_UNAVAILABLE".to_string(),
                 })
             }
@@ -468,7 +489,11 @@ fn render_members(v: &Value) -> String {
             .or_else(|| v["form"].as_bool().map(|_| "未知"))
             .unwrap_or("未知"),
         v["runId"].as_str().unwrap_or("-"),
-        if from_disk { "落盘快照（内存态已随进程重启丢失）" } else { "实时投影" },
+        if from_disk {
+            "落盘快照（内存态已随进程重启丢失）"
+        } else {
+            "实时投影"
+        },
         lines.join("\n")
     );
     if dropped > 0 {
@@ -552,7 +577,10 @@ mod tests {
             "member_registry::snapshot(",
             "team_compositions_list()",
         ] {
-            assert!(source.contains(handler), "未复用既有 RPC 处理函数：{handler}");
+            assert!(
+                source.contains(handler),
+                "未复用既有 RPC 处理函数：{handler}"
+            );
         }
         assert_eq!(ARTIFACT_TOOL_ACTIONS, &["list", "get", "register", "open"]);
         assert_eq!(TEAM_BOARD_ACTIONS, &["members", "compositions"]);
@@ -561,8 +589,14 @@ mod tests {
     /// 未知动作必须是结构化失败，不能伪装成功（R-10）。
     #[tokio::test]
     async fn unknown_actions_fail_loudly() {
-        for (tool, name) in [(artifacts_tool(), "artifacts"), (team_board_tool(), "team_board")] {
-            let out = tool.execute(&args(&[("action", "teleport")])).await.unwrap();
+        for (tool, name) in [
+            (artifacts_tool(), "artifacts"),
+            (team_board_tool(), "team_board"),
+        ] {
+            let out = tool
+                .execute(&args(&[("action", "teleport")]))
+                .await
+                .unwrap();
             match out {
                 ToolResult::Error { code, message } => {
                     assert_eq!(code, "UNSUPPORTED_ACTION", "{name} 应给稳定错误码");
@@ -585,7 +619,11 @@ mod tests {
         assert_eq!(gateway_error_code("open", 1502), "OPEN_IN_SYSTEM_FAILED");
         // 未登记的码也要可 grep，而不是塌成一句「失败了」。
         assert_eq!(gateway_error_code("get", 1999), "GATEWAY_E1999");
-        let f = envelope_failure(&json!({"code": 1404, "message": "产物不存在"}), "get", "产物中心");
+        let f = envelope_failure(
+            &json!({"code": 1404, "message": "产物不存在"}),
+            "get",
+            "产物中心",
+        );
         match f {
             ToolResult::Error { message, code } => {
                 assert_eq!(code, "ARTIFACT_NOT_FOUND");
@@ -609,14 +647,14 @@ mod tests {
             "next_cursor": 111
         });
         let text = render_artifact_list(&v, &args(&[]));
-        assert!(text.contains("2 条登记（其中 1 条文件已不在磁盘上）"), "{text}");
+        assert!(
+            text.contains("2 条登记（其中 1 条文件已不在磁盘上）"),
+            "{text}"
+        );
         assert!(text.contains("在磁盘=false"), "{text}");
         assert!(text.contains("cursor=111"), "{text}");
         // 空面板给的是「没有产物」，不是伪造清单。
-        let empty = render_artifact_list(
-            &json!({"artifacts": [], "has_more": false}),
-            &args(&[]),
-        );
+        let empty = render_artifact_list(&json!({"artifacts": [], "has_more": false}), &args(&[]));
         assert!(empty.contains("目前没有登记的产物"), "{empty}");
     }
 
@@ -633,13 +671,16 @@ mod tests {
         assert!(text.contains("工具调用=5"), "{text}");
         assert!(text.contains("另有 3 名成员未进入投影"), "{text}");
         // 没有运行记录时如实说明，不伪造成员。
-        let none = render_members(&json!({"ok": true, "members": [], "note": "当前没有团队编排运行记录"}));
+        let none =
+            render_members(&json!({"ok": true, "members": [], "note": "当前没有团队编排运行记录"}));
         assert!(none.contains("当前没有团队编排运行记录"), "{none}");
     }
 
     #[test]
     fn compositions_render_handles_empty() {
-        assert!(render_compositions(&json!({"ok": true, "items": []})).contains("还没有保存过团队预设"));
+        assert!(
+            render_compositions(&json!({"ok": true, "items": []})).contains("还没有保存过团队预设")
+        );
         let text = render_compositions(&json!({
             "ok": true,
             "items": [{"id": "t1", "name": "PPT 团队", "goal": "做一份季度汇报", "members": [{"role": "撰稿"}, {"role": "设计"}]}]
@@ -699,7 +740,10 @@ mod tests {
         // 文件被删掉后，面板读到的必须是「在磁盘=false」，而不是继续宣布交付还在。
         std::fs::remove_file(&file).unwrap();
         let listed = artifacts_tool()
-            .execute(&args(&[("action", "list"), ("session_key", session.as_str())]))
+            .execute(&args(&[
+                ("action", "list"),
+                ("session_key", session.as_str()),
+            ]))
             .await
             .unwrap();
         match listed {
@@ -747,7 +791,10 @@ mod tests {
         }
         // 只读动作在 Plan 模式照常可用（面板认知不受影响）。
         let listed = artifacts_tool()
-            .execute(&args(&[("action", "list"), ("session_key", session.as_str())]))
+            .execute(&args(&[
+                ("action", "list"),
+                ("session_key", session.as_str()),
+            ]))
             .await
             .unwrap();
         assert!(matches!(listed, ToolResult::Success { .. }), "{listed:?}");
@@ -767,7 +814,10 @@ mod tests {
         file_change::record_artifact_with_session(&session, &file.to_string_lossy(), "created");
 
         let listed = artifacts_tool()
-            .execute(&args(&[("action", "list"), ("session_key", session.as_str())]))
+            .execute(&args(&[
+                ("action", "list"),
+                ("session_key", session.as_str()),
+            ]))
             .await
             .unwrap();
         let id = match listed {
@@ -791,7 +841,10 @@ mod tests {
         match got {
             ToolResult::Success { data, .. } => {
                 assert!(data.contains(&session), "详情要带会话归属：{data}");
-                assert!(data.contains(&"docx-bytes".len().to_string()), "大小要如实：{data}");
+                assert!(
+                    data.contains(&"docx-bytes".len().to_string()),
+                    "大小要如实：{data}"
+                );
             }
             other => panic!("get 应成功：{other:?}"),
         }
@@ -810,7 +863,13 @@ mod tests {
         let out = artifacts_tool()
             .execute(&args(&[
                 ("action", "register"),
-                ("path", std::env::temp_dir().join(format!("mgt_wb_missing_{}.md", uuid::Uuid::new_v4())).to_string_lossy().as_ref()),
+                (
+                    "path",
+                    std::env::temp_dir()
+                        .join(format!("mgt_wb_missing_{}.md", uuid::Uuid::new_v4()))
+                        .to_string_lossy()
+                        .as_ref(),
+                ),
                 ("session_key", "sess-wb-missing"),
             ]))
             .await
@@ -829,7 +888,10 @@ mod tests {
     async fn team_board_reports_no_run_honestly() {
         let session = format!("sess-wb-no-run-{}", uuid::Uuid::new_v4());
         let out = team_board_tool()
-            .execute(&args(&[("action", "members"), ("session", session.as_str())]))
+            .execute(&args(&[
+                ("action", "members"),
+                ("session", session.as_str()),
+            ]))
             .await
             .unwrap();
         match out {
@@ -844,7 +906,11 @@ mod tests {
         }
         // 未知 action 仍然是结构化失败。
         let bad = team_board_tool()
-            .execute(&args(&[("action", "members"), ("session", session.as_str()), ("nope", "1")]))
+            .execute(&args(&[
+                ("action", "members"),
+                ("session", session.as_str()),
+                ("nope", "1"),
+            ]))
             .await
             .unwrap();
         assert!(matches!(bad, ToolResult::Success { .. }));

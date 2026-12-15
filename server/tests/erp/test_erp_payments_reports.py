@@ -123,19 +123,18 @@ def test_audit_coverage_and_append_only(db) -> None:
                     "price_minor": 100, "tax_rate_bp": 0}],
         )
         orders.confirm_order(connection, org_id=org, user_id=admin, order_id=order["id"])
+        # 付款流水也要有行：DELETE 负例才真正踩到 append-only 触发器
+        # （BEFORE DELETE 逐行触发，空表 DELETE 不会触发任何触发器）。
+        orders.move_order(connection, org_id=org, user_id=admin, order_id=order["id"],
+                          lines=[{"product_id": product["id"], "qty_milli": 1_000}])
+        payments.post_payment(connection, org_id=org, user_id=admin,
+                              order_id=order["id"], amount_minor=order["total_minor"])
         entries = reports.audit_entries(connection, org_id=org, user_id=admin, limit=500)
         actions = {e["action"] for e in entries}
         assert {
             "erp.master.update.product", "erp.stock.document.inbound",
             "erp.order.create.sales", "erp.order.transition.sales",
         } <= actions
-        # append-only：UPDATE / DELETE 审计与付款流水被触发器拒绝
-        path = str(db.url).removeprefix("sqlite:///")
-        with sqlite3.connect(path) as raw:
-            with pytest.raises(sqlite3.IntegrityError):
-                raw.execute("UPDATE mt_audit_log SET action='tampered' WHERE org_id=?", (org,))
-            with pytest.raises(sqlite3.IntegrityError):
-                raw.execute("DELETE FROM erp_payments WHERE org_id=?", (org,))
         # 业务角色（销售）读审计 → 403（矩阵：审计日志仅 admin 可读、finance 读）
         from app.multitenant.util import now_ms
 
@@ -157,6 +156,15 @@ def test_audit_coverage_and_append_only(db) -> None:
         with pytest.raises(ApiError) as denied:
             reports.audit_entries(connection, org_id=org, user_id=sales_user_id)
         assert denied.value.status_code == 403
+    # append-only：UPDATE / DELETE 审计与付款流水被触发器拒绝。必须在上面的
+    # 写事务提交之后用旁路连接验证：事务仍持写锁时旁路写只会撞 BUSY
+    # （database is locked），踩不到触发器，验不到 append-only 本身。
+    path = str(db.url).removeprefix("sqlite:///")
+    with sqlite3.connect(path) as raw:
+        with pytest.raises(sqlite3.IntegrityError):
+            raw.execute("UPDATE mt_audit_log SET action='tampered' WHERE org_id=?", (org,))
+        with pytest.raises(sqlite3.IntegrityError):
+            raw.execute("DELETE FROM erp_payments WHERE org_id=?", (org,))
 
 
 def test_stock_balance_xlsx_numeric_cells(db) -> None:

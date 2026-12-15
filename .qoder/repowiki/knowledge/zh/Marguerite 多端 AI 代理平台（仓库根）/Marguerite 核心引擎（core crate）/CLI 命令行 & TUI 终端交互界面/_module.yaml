@@ -1,0 +1,28 @@
+schema_version: 1
+module_path: core_engine/cli_and_tui
+title: CLI 命令行 & TUI 终端交互界面
+scope:
+    - core/src/cli/
+    - core/src/tui/
+    - core/src/bin/
+source_files: []
+depends_on: []
+related_to: []
+kk_module_id: ffbe4add-c2b5-43fb-aad8-13b060b48c6f
+kk_ordinal: 6
+kk_cards:
+    architecture_design:
+        id: 163c2f81-8d61-47db-8b7a-aa5797633fc2
+        title: CLI 命令行 & TUI 终端交互界面
+    coding_conventions:
+        id: f69d9ca1-aff6-422e-8aa6-ee143a53cfc5
+        title: CLI 命令行 & TUI 终端交互界面
+    overview:
+        id: c1c01175-b853-4fd8-b192-e2310ed484f5
+        title: CLI 命令行 & TUI 终端交互界面
+    tech_stack:
+        id: 793c8ce6-ced2-4a25-85a0-73202607f6bc
+        title: CLI 命令行 & TUI 终端交互界面
+    unique_setup_and_commands:
+        id: ca32d26b-a02b-4076-9d26-6e26992b0680
+        title: CLI 命令行 & TUI 终端交互界面

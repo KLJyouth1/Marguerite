@@ -49,14 +49,20 @@ def test_price_campaign_and_manual_quota_changes_are_audited(mt_client):
     paid = mt_client.post("/api/v1/payments/sandbox/callback", content=body, headers=callback_headers)
     assert paid.status_code == 200, paid.text
 
+    # 当期 granted = 注册试用 300_000 + cloud_starter 3_000_000（bec1cb7f）；
+    # 人工补偿 +5 后为 3_300_005，hard_limit 同步抬到同值。
     adjusted = mt_client.post(f"/api/v1/admin/orgs/{org_id}/quota/adjust", json={
-        "unit": "token", "delta": 5, "hard_limit": 3_000_005, "reason": "人工补偿",
+        "unit": "token", "delta": 5, "hard_limit": 3_300_005, "reason": "人工补偿",
     }, headers=headers)
     assert adjusted.status_code == 200, adjusted.text
-    assert adjusted.json()["granted"] == 3_000_005
-    assert adjusted.json()["hard_limit"] == 3_000_005
+    assert adjusted.json()["granted"] == 3_300_005
+    assert adjusted.json()["hard_limit"] == 3_300_005
 
-    audit = mt_client.get("/api/v1/admin/audit", headers=headers)
+    # mt_audit_log 的后台查询面是 /api/admin/billing/audit（billing/admin_api.py）。
+    # /api/v1/admin/audit 已由管控闭环治理引擎接管（governance/router.py，先挂载，
+    # 返回 {"entries": [...]} 治理审计；website/admin/audit.html 是其产品消费方），
+    # 不再回 mt_audit_log——本用例断言的是计费/价格/配额操作留痕，走 billing 面。
+    audit = mt_client.get("/api/admin/billing/audit", headers=headers)
     assert audit.status_code == 200, audit.text
     rows = audit.json()
     actions = {row["action"] for row in rows}

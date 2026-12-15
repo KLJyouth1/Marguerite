@@ -13,9 +13,9 @@
 
 // `anyhow!` / `Context` 只被 `#[cfg(windows)]` 的实现用到；无条件导入会在
 // Linux 上变成 unused_imports，而门禁是 `-D warnings`（CI 的 ubuntu 作业实测红）。
+use anyhow::Result;
 #[cfg(windows)]
 use anyhow::{anyhow, Context};
-use anyhow::Result;
 
 /// 默认内存上限（MiB）。保守取值：覆盖 embedding 索引 / 正常多任务，
 /// 仍能拦住失控泄漏（本机真实压测见报告）。
@@ -45,7 +45,11 @@ pub(crate) fn parse_sidecar_max_mem_mb(raw: Option<&str>) -> Option<u64> {
 
 /// 读取当前进程环境的上限（便捷封装）。
 pub(crate) fn limit_mb_from_env() -> Option<u64> {
-    parse_sidecar_max_mem_mb(std::env::var("MARGUERITE_SIDECAR_MAX_MEM_MB").ok().as_deref())
+    parse_sidecar_max_mem_mb(
+        std::env::var("MARGUERITE_SIDECAR_MAX_MEM_MB")
+            .ok()
+            .as_deref(),
+    )
 }
 
 /// MiB → 字节（用 MiB = 1024*1024，与任务/系统口径一致）。
@@ -62,10 +66,10 @@ mod imp {
     use windows::core::PCWSTR;
     use windows::Win32::Foundation::HANDLE;
     use windows::Win32::System::JobObjects::{
-        AssignProcessToJobObject, CreateJobObjectW, SetInformationJobObject,
-        JOBOBJECT_BASIC_LIMIT_INFORMATION, JOBOBJECT_EXTENDED_LIMIT_INFORMATION,
-        JOB_OBJECT_LIMIT_JOB_MEMORY,
-        JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE, JobObjectExtendedLimitInformation,
+        AssignProcessToJobObject, CreateJobObjectW, JobObjectExtendedLimitInformation,
+        SetInformationJobObject, JOBOBJECT_BASIC_LIMIT_INFORMATION,
+        JOBOBJECT_EXTENDED_LIMIT_INFORMATION, JOB_OBJECT_LIMIT_JOB_MEMORY,
+        JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE,
     };
 
     /// 持有 Job Object 句柄；drop 时关闭（围栏随之结束）。

@@ -97,6 +97,8 @@ fn server(name: &str, script: &Path) -> McpServerConfig {
         enabled: true,
         dsn: None,
         secret_env: Vec::new(),
+        bearer_token_env: None,
+        bearer_token_ref: None,
     }
 }
 
@@ -150,16 +152,22 @@ fn now_stamp() -> String {
 
 /// 把「本轮证据」打成一行：PID / initialize 计数 / 谁没被连 / 五类计数。
 /// 断言才是判据，这些打印只是给人看的对账材料（`--nocapture` 可见）。
-fn print_turn(round: &str, report: &crate::mcp::activation::ActivationReport, hosts: &[(String, String)]) {
+fn print_turn(
+    round: &str,
+    report: &crate::mcp::activation::ActivationReport,
+    hosts: &[(String, String)],
+) {
     let hosts: Vec<String> = hosts
         .iter()
-        .map(|(server, endpoint)| match HostManager::global().status(endpoint) {
-            Some(status) => format!(
-                "{server}: pid={:?} initializeCount={} ready={}",
-                status.pid, status.initialize_count, status.ready
-            ),
-            None => format!("{server}: <未拉起>"),
-        })
+        .map(
+            |(server, endpoint)| match HostManager::global().status(endpoint) {
+                Some(status) => format!(
+                    "{server}: pid={:?} initializeCount={} ready={}",
+                    status.pid, status.initialize_count, status.ready
+                ),
+                None => format!("{server}: <未拉起>"),
+            },
+        )
         .collect();
     let detached: Vec<String> = report
         .detached
@@ -257,7 +265,10 @@ async fn real_turn_activates_only_matched_server_and_persists_record() {
     let lines = report_lines(&ws, "sess-turn");
     eprintln!(
         "[persist] path={} lines={} keys={:?}",
-        ws.join("mcp").join("activation").join("sess-turn.jsonl").display(),
+        ws.join("mcp")
+            .join("activation")
+            .join("sess-turn.jsonl")
+            .display(),
         lines.len(),
         lines[0]["report"]
             .as_object()
@@ -308,7 +319,9 @@ async fn two_turns_reuse_same_process() {
     second
         .activate_mcp_for_turn("再汇总一次 .xlsx 报表", "sess-reuse")
         .await;
-    let status = HostManager::global().status(&endpoint).expect("第二轮应复用现有进程");
+    let status = HostManager::global()
+        .status(&endpoint)
+        .expect("第二轮应复用现有进程");
     print_turn(
         "reuse/round-2",
         second.last_mcp_activation().unwrap(),
@@ -316,13 +329,16 @@ async fn two_turns_reuse_same_process() {
     );
     assert_eq!(status.pid, Some(pid_first), "两轮之间必须复用同一个 PID");
     assert_eq!(status.initialize_count, 1, "复用不得重新 initialize");
-    assert!(second.last_mcp_activation().unwrap().enabled.contains(&"excel".to_string()));
+    assert!(second
+        .last_mcp_activation()
+        .unwrap()
+        .enabled
+        .contains(&"excel".to_string()));
 
     let lines = report_lines(&ws, "sess-reuse");
     assert_eq!(lines.len(), 2);
-    let pid_line = |line: &serde_json::Value| {
-        line["hosts"][0]["pid"].as_u64().map(|pid| pid as u32)
-    };
+    let pid_line =
+        |line: &serde_json::Value| line["hosts"][0]["pid"].as_u64().map(|pid| pid as u32);
     assert_eq!(pid_line(&lines[0]), Some(pid_first));
     assert_eq!(pid_line(&lines[1]), Some(pid_first), "第二轮记录同一 PID");
 
@@ -350,7 +366,11 @@ async fn real_turn_caps_total_injected_tools_at_forty() {
         .map(|s| (s.name.clone(), endpoint_of(s)))
         .collect();
     assert_eq!(
-        endpoints.iter().map(|(_, ep)| ep).collect::<std::collections::BTreeSet<_>>().len(),
+        endpoints
+            .iter()
+            .map(|(_, ep)| ep)
+            .collect::<std::collections::BTreeSet<_>>()
+            .len(),
         names.len(),
         "不同配置键必须得到不同端点"
     );
@@ -374,7 +394,10 @@ async fn real_turn_caps_total_injected_tools_at_forty() {
             spawned += 1;
             assert_eq!(status.initialize_count, 1, "{name} 只许 initialize 一次");
             if let Some(pid) = status.pid {
-                assert!(pids.insert(pid), "{name} 与其他 server 共用了子进程 pid={pid}");
+                assert!(
+                    pids.insert(pid),
+                    "{name} 与其他 server 共用了子进程 pid={pid}"
+                );
             }
         }
     }

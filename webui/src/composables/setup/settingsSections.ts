@@ -18,10 +18,17 @@ export const SETTINGS_SECTIONS = [
   // update controls. It is client-like (no readiness/RPC state, never dirty) and hidden on
   // web, where the host does not own a gateway process.
   { id: 'runtime', label: 'Runtime', icon: 'monitor', client: true, desktopOnly: true, group: 'gateway' },
+  // 多屏布局（window.* RPC）：把控制台视图开成独立窗口、挪到指定屏幕、关闭。
+  // 桌面专属：宿主是桌面壳，web 上没有任何窗口可编排（面板在 web 上也不出现）。
+  // client 型：RPC 动作面，不入 readiness / dirty 栏。
+  { id: 'windows', label: 'Windows', icon: 'monitor', client: true, desktopOnly: true, group: 'gateway' },
   // Doctor is a read-only health surface backed by doctor.status. It renders
   // before config loads (client-like, no readiness/dirty bar, no save) and is
   // available on web and desktop, where a matching deep link resolves.
   { id: 'doctor', label: 'Doctor', icon: 'gauge', client: true, desktopOnly: false, group: 'gateway' },
+  // 手机配对（node.* RPC）：出码 / 设备台账 / 撤销。是 RPC 动作面而非 config 表单：
+  // client 型，不入 readiness/dirty 栏；旧网关缺这三个方法时面板自显诚实降级态。
+  { id: 'devices', label: 'Devices', icon: 'key', client: true, desktopOnly: false, group: 'gateway' },
   // --- AI configuration: Model Service -> Model Routing ---
   { id: 'provider', label: 'Model Service', icon: 'model', client: false, desktopOnly: false, group: 'ai' },
   { id: 'modelStrategy', label: 'Model Routing', icon: 'router', client: false, desktopOnly: false, group: 'ai' },
@@ -32,6 +39,10 @@ export const SETTINGS_SECTIONS = [
   // own. Client-like: it is an RPC action surface (no readiness form, never
   // dirty), and every action in it is reversible.
   { id: 'assistant', label: 'Assistant', icon: 'agents', client: true, desktopOnly: false, group: 'preferences' },
+  // 会话空间：会话引用（session_refs.*）与会话人格（session.persona.*）。
+  // 纯 RPC 动作面（非 config 表单）：client 型，不入 readiness / dirty 栏；
+  // 13 个 session_refs 方法 + 3 个 persona 方法在这里才有真实入口。
+  { id: 'sessionSpace', label: 'Session Space', icon: 'agents', client: true, desktopOnly: false, group: 'preferences' },
   { id: 'privacy', label: 'Privacy', icon: 'shield', client: false, desktopOnly: false, group: 'preferences' },
   // Sandbox policy is versioned independently from the main config form and
   // owns its own conflict-aware save controls.
@@ -46,6 +57,10 @@ export const SETTINGS_SECTIONS = [
   { id: 'appearance', label: 'Appearance', icon: 'monitor', client: true, desktopOnly: false, group: 'preferences' },
   { id: 'keyboard', label: 'Keyboard', icon: 'keyboard', client: true, desktopOnly: false, group: 'preferences' },
   { id: 'advanced', label: 'Advanced', icon: 'gauge', client: true, desktopOnly: false, group: 'preferences' },
+  // P0-4 本地用量统计：只读本机 usage 台账（usage.query）的三视图 + 导出。
+  // 纯 RPC 只读面（非 config 表单）：client 型，不入 readiness / dirty 栏；
+  // 数据全程本机，无上传通路，面板内显式声明口径。
+  { id: 'localUsage', label: 'Local Usage', icon: 'gauge', client: true, desktopOnly: false, group: 'preferences' },
   // --- 扩展与能力中心：插件/预设/市场/皮肤/宠物/图谱/协同/SSH 统一收纳 ---
   // 全部 client 型：本地浏览偏好，不入 readiness/dirty 栏。
   { id: 'plugins', label: 'Plugins', icon: 'plugin', client: true, desktopOnly: false, group: 'extensions' },

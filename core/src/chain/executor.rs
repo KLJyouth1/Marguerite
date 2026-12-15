@@ -554,57 +554,57 @@ impl ChainExecutor {
                             session,
                         ));
                     } else {
-                    let gate = self.mode.approval_gate();
-                    let args = serde_json::to_string(&p.params).unwrap_or_default();
-                    // M2-C1 Intent Preview：对即将执行的步骤做结构化意图识别 + 高风险判定。
-                    // high_risk 命中（删除/重置/覆盖/终止/批量破坏/危险命令）→ 提级 High，
-                    // 并随 Approval 事件注入 `intent` 字段供双端确认卡渲染。
-                    let intention = crate::guard::tool_intent::analyze(&step.target, &p.params);
-                    let risk = if intention.high_risk {
-                        RiskLevel::High
-                    } else {
-                        RiskLevel::Medium
-                    };
-                    // v3.3：审批挂起时发布 approval 事件（WebUI ApprovalCard 据此渲染
-                    // 批准/拒绝卡片；此前审批只在链内部轮询，前端永远看不到）。
-                    // 多 pending：同一门可同时挂起多条步骤审批，不再有「已有挂起」忙分支。
-                    let pending = gate.request(&step.target, args, risk);
-                    // M2-C1：把挂起审批注册进全局注册表，GUI/WebUI 裁决桥（approve/deny 命令）
-                    // 通过 approval_id 定位所属 gate 并裁决，无需各自复制门控状态。
-                    crate::guard::approval_registry::global_registry()
-                        .register(gate.clone(), &pending);
-                    self.emit(Envelope::new(
-                        crate::events::envelope::EventType::Approval,
-                        serde_json::json!({
-                            "approval_id": pending.id,
-                            "tool": step.target,
-                            "args_preview": {
-                                "args": pending.args,
-                                "risk": format!("{:?}", pending.risk),
-                            },
-                            // M2-C1：结构化意图预览（操作类型/目标对象/影响范围/副作用/不可逆）
-                            "intent": serde_json::to_value(&intention).unwrap_or_default(),
-                            "reason": reason,
-                            "session_key": session,
-                            "key": session,
-                        }),
-                        session,
-                    ));
-                    // 等待裁决：订阅审批门的 record() 唤醒，不轮询（三个审批入口共用同一实现）
-                    let msg = gate.wait(&pending).await;
-                    // M2-C1：审批已消费（Approved/Denied/Timeout），从全局注册表移除
-                    crate::guard::approval_registry::global_registry().unregister(&pending.id);
-                    let msg = match msg {
-                        ApprovalOutcome::Approved => None,
-                        ApprovalOutcome::Denied => Some(format!("审批被拒绝: {reason}")),
-                        ApprovalOutcome::Timeout => Some("审批超时".to_string()),
-                        ApprovalOutcome::Pending => Some(format!("审批未通过: {reason}")),
-                    };
-                    if let Some(msg) = msg {
-                        let exec = StepExec::failed(&step.step_id, msg.clone(), 0);
-                        self.emit(Envelope::tool_result(session, &step.target, false, &msg));
-                        return (vec![exec], true);
-                    }
+                        let gate = self.mode.approval_gate();
+                        let args = serde_json::to_string(&p.params).unwrap_or_default();
+                        // M2-C1 Intent Preview：对即将执行的步骤做结构化意图识别 + 高风险判定。
+                        // high_risk 命中（删除/重置/覆盖/终止/批量破坏/危险命令）→ 提级 High，
+                        // 并随 Approval 事件注入 `intent` 字段供双端确认卡渲染。
+                        let intention = crate::guard::tool_intent::analyze(&step.target, &p.params);
+                        let risk = if intention.high_risk {
+                            RiskLevel::High
+                        } else {
+                            RiskLevel::Medium
+                        };
+                        // v3.3：审批挂起时发布 approval 事件（WebUI ApprovalCard 据此渲染
+                        // 批准/拒绝卡片；此前审批只在链内部轮询，前端永远看不到）。
+                        // 多 pending：同一门可同时挂起多条步骤审批，不再有「已有挂起」忙分支。
+                        let pending = gate.request(&step.target, args, risk);
+                        // M2-C1：把挂起审批注册进全局注册表，GUI/WebUI 裁决桥（approve/deny 命令）
+                        // 通过 approval_id 定位所属 gate 并裁决，无需各自复制门控状态。
+                        crate::guard::approval_registry::global_registry()
+                            .register(gate.clone(), &pending);
+                        self.emit(Envelope::new(
+                            crate::events::envelope::EventType::Approval,
+                            serde_json::json!({
+                                "approval_id": pending.id,
+                                "tool": step.target,
+                                "args_preview": {
+                                    "args": pending.args,
+                                    "risk": format!("{:?}", pending.risk),
+                                },
+                                // M2-C1：结构化意图预览（操作类型/目标对象/影响范围/副作用/不可逆）
+                                "intent": serde_json::to_value(&intention).unwrap_or_default(),
+                                "reason": reason,
+                                "session_key": session,
+                                "key": session,
+                            }),
+                            session,
+                        ));
+                        // 等待裁决：订阅审批门的 record() 唤醒，不轮询（三个审批入口共用同一实现）
+                        let msg = gate.wait(&pending).await;
+                        // M2-C1：审批已消费（Approved/Denied/Timeout），从全局注册表移除
+                        crate::guard::approval_registry::global_registry().unregister(&pending.id);
+                        let msg = match msg {
+                            ApprovalOutcome::Approved => None,
+                            ApprovalOutcome::Denied => Some(format!("审批被拒绝: {reason}")),
+                            ApprovalOutcome::Timeout => Some("审批超时".to_string()),
+                            ApprovalOutcome::Pending => Some(format!("审批未通过: {reason}")),
+                        };
+                        if let Some(msg) = msg {
+                            let exec = StepExec::failed(&step.step_id, msg.clone(), 0);
+                            self.emit(Envelope::tool_result(session, &step.target, false, &msg));
+                            return (vec![exec], true);
+                        }
                     } // end of trust-skip else
                 }
             }
@@ -985,7 +985,6 @@ fn has_dependency(s: &ChainStep) -> bool {
         || s.fallback.as_deref().is_some_and(has_dependency)
 }
 
-
 // MAGIC-NUMBERS: 以下常量替代原先散落在调用点的裸数字。
 /// 批次之间的让出间隔，避免独占调度线程。
 const YIELD_SLEEP_MS: u64 = 30;
@@ -1009,7 +1008,8 @@ mod tests {
     // 审批、事件总线与 tiered 记忆共用同一把进程级测试闸；取锁容忍 panic 毒化，
     // 避免一个失败用例把后续 C1 测试全部级联打红。
     #[track_caller]
-    fn c1_registry_lock() -> impl std::future::Future<Output = tokio::sync::MutexGuard<'static, ()>> {
+    fn c1_registry_lock() -> impl std::future::Future<Output = tokio::sync::MutexGuard<'static, ()>>
+    {
         crate::tests::test_serialization::lock()
     }
 
@@ -1661,7 +1661,12 @@ mod tests {
 
         let mut with_fallback = mk("with-fallback", None);
         with_fallback.fallback = Some(Box::new(mk("dependent-fallback", Some("{{s2.output}}"))));
-        let groups = split_parallel_groups(&[mk("s1", None), mk("s2", None), with_fallback, mk("s4", None)]);
+        let groups = split_parallel_groups(&[
+            mk("s1", None),
+            mk("s2", None),
+            with_fallback,
+            mk("s4", None),
+        ]);
         assert_eq!(groups.len(), 3, "fallback 含依赖也必须独占一组");
         assert_eq!(groups[1][0].step_id, "with-fallback");
     }
@@ -1890,14 +1895,19 @@ mod tests {
         assert!(out.succeeded(), "批准后应执行成功");
 
         // 1) 风险提级 + 全局注册确已生效
-        assert_eq!(raised.load(Ordering::SeqCst), 1, "高风险步骤必须提级 Risk::High");
-        assert_eq!(reg_seen.load(Ordering::SeqCst), 1, "挂起审批必须进全局注册表");
+        assert_eq!(
+            raised.load(Ordering::SeqCst),
+            1,
+            "高风险步骤必须提级 Risk::High"
+        );
+        assert_eq!(
+            reg_seen.load(Ordering::SeqCst),
+            1,
+            "挂起审批必须进全局注册表"
+        );
         // 2) 审批消费后注册表不再索引该 ID
         let ids = crate::guard::approval_registry::global_registry().pending_ids();
-        assert!(
-            ids.is_empty(),
-            "审批消费后全局注册表应清空，实际: {ids:?}"
-        );
+        assert!(ids.is_empty(), "审批消费后全局注册表应清空，实际: {ids:?}");
         // 3) Approval 事件结构化 intent 完整（WebUI/GUI 确认卡渲染依据）
         let history: Vec<Envelope> = bus.history(since);
         let appr: Vec<&Envelope> = history
@@ -1922,7 +1932,9 @@ mod tests {
         assert!(
             payload["intent"]["side_effects"]
                 .as_array()
-                .map(|a| a.iter().any(|s| s.as_str().unwrap_or("").contains("可恢复")))
+                .map(|a| a
+                    .iter()
+                    .any(|s| s.as_str().unwrap_or("").contains("可恢复")))
                 .unwrap_or(false),
             "副作用必须说明删除转回收站、可恢复: {:?}",
             payload["intent"]["side_effects"]
@@ -2063,11 +2075,7 @@ mod tests {
         assert_eq!(state.calls(), 0, "拒绝后不得调用工具");
         let ids = crate::guard::approval_registry::global_registry().pending_ids();
         assert!(ids.is_empty(), "拒绝后注册表应清空: {ids:?}");
-        let types: Vec<EventType> = bus
-            .history(since)
-            .iter()
-            .map(|e| e.r#type)
-            .collect();
+        let types: Vec<EventType> = bus.history(since).iter().map(|e| e.r#type).collect();
         assert!(types.contains(&EventType::Approval), "应发布审批事件");
     }
 
@@ -2105,7 +2113,12 @@ mod tests {
             let allow_mock = MockTool::new(tool, "ok", &allow_state);
             // Agent 档对普通写本来就要求确认；allow 基线必须使用 Bloom 的
             // auto_approve，才能把“策略 Allow”与“模式 Confirm”分开。
-            let allow_fx = build(&allow_state, vec![Box::new(allow_mock)], vec![], bloom_mode());
+            let allow_fx = build(
+                &allow_state,
+                vec![Box::new(allow_mock)],
+                vec![],
+                bloom_mode(),
+            );
             let allow_step = tool_step("allow", tool, params_map(&[("path", "inside.txt")]));
             let allowed = allow_fx
                 .executor

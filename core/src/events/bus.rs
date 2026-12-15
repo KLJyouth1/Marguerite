@@ -20,15 +20,38 @@ pub const DEFAULT_HISTORY_CAPACITY: usize = 2000;
 /// 单个订阅者事件缓冲上限（有界：提供反压，防止慢消费者拖垮发布方内存）
 pub const SUBSCRIBER_BUFFER_CAPACITY: usize = 1024;
 
+/// 每个慢订阅者最多排队等待补送的终态帧数。
+///
+/// 每个订阅者最多一个异步补送任务，队列本身有界；不同订阅者分别计算额度。
+/// 达到上限后新终态帧会被丢弃，但必须同时增加 `dropped` / `terminal_lost` 并 warn。
+pub const MAX_TERMINAL_RESENDS_IN_FLIGHT: usize = 64;
+
+/// 单个订阅者的终态补送队列与 worker 状态。
+#[derive(Debug, Default)]
+struct PendingTerminalState {
+    queue: VecDeque<Envelope>,
+    worker_running: bool,
+}
+
+#[derive(Debug)]
+struct Subscriber {
+    tx: mpsc::Sender<Envelope>,
+    pending: Mutex<PendingTerminalState>,
+}
+
 /// 事件总线
 #[derive(Debug, Clone)]
 pub struct EventBus {
     /// 历史回放缓冲（信封与发布时刻在同一锁内成对写入，杜绝回放错位）
     history: Arc<Mutex<VecDeque<(Envelope, Instant)>>>,
-    /// 主题 → 订阅者发送端列表（有界 `mpsc::Sender`，提供反压）
-    subs: Arc<Mutex<HashMap<String, Vec<mpsc::Sender<Envelope>>>>>,
-    /// 因订阅者缓冲满而丢弃的事件计数（可观测性）
+    /// 主题 → 订阅者列表（有界主通道 + 每订阅者有界终态补送队列）
+    subs: Arc<Mutex<HashMap<String, Vec<Arc<Subscriber>>>>>,
+    /// 因订阅者缓冲满或终态补送队列满而丢弃的事件总数（可观测性）
     dropped: Arc<AtomicU64>,
+    /// 已接受但尚未送入订阅者主通道的终态帧总数（跨订阅者 gauge）
+    terminal_resends: Arc<AtomicU64>,
+    /// 因终态补送队列满 / 无运行时而明确放弃的终态帧数
+    terminal_lost: Arc<AtomicU64>,
     /// 回放缓冲上限
     capacity: usize,
 }
@@ -41,6 +64,8 @@ impl EventBus {
             history: Arc::new(Mutex::new(VecDeque::with_capacity(cap))),
             subs: Arc::new(Mutex::new(HashMap::new())),
             dropped: Arc::new(AtomicU64::new(0)),
+            terminal_resends: Arc::new(AtomicU64::new(0)),
+            terminal_lost: Arc::new(AtomicU64::new(0)),
             capacity: cap,
         }
     }
@@ -56,7 +81,10 @@ impl EventBus {
             .unwrap_or_else(|e| e.into_inner())
             .entry(topic.to_string())
             .or_default()
-            .push(tx);
+            .push(Arc::new(Subscriber {
+                tx,
+                pending: Mutex::new(PendingTerminalState::default()),
+            }));
         rx
     }
 
@@ -71,9 +99,9 @@ impl EventBus {
             }
         }
 
-        // 2) 收集匹配订阅者（持锁期间仅克隆发送端，发送在锁外进行）
+        // 2) 收集匹配订阅者（持锁期间仅克隆 Arc，发送在锁外进行）
         let route = env.route_key();
-        let mut targets: Vec<mpsc::Sender<Envelope>> = Vec::new();
+        let mut targets: Vec<Arc<Subscriber>> = Vec::new();
         {
             let subs = self.subs.lock().unwrap_or_else(|e| e.into_inner());
             for (pattern, senders) in subs.iter() {
@@ -89,7 +117,8 @@ impl EventBus {
         // 又从不摘除 —— 重连次数越多，`subs` 越长、每次 publish 的扇出成本越高，
         // 丢弃计数也被污染，真正的「慢消费者丢帧」反而查不出来（真机 2026-10-24 排查受此拖累）。
         let mut closed = 0usize;
-        for tx in targets {
+        for subscriber in targets {
+            let tx = &subscriber.tx;
             match tx.try_send(env.clone()) {
                 Ok(_) => {}
                 Err(mpsc::error::TrySendError::Full(rejected)) => {
@@ -98,21 +127,7 @@ impl EventBus {
                     // 无声卡死）。这里改为异步排队，等订阅者腾出空间后补送，
                     // 绝不静默丢终态。非终态继续按反压策略丢弃并计数。
                     if Self::is_terminal(&rejected) {
-                        match tokio::runtime::Handle::try_current() {
-                            Ok(handle) => {
-                                handle.spawn(async move {
-                                    // 订阅者断开时 send 返回 Err，属正常回收，忽略即可。
-                                    let _ = tx.send(rejected).await;
-                                });
-                            }
-                            Err(_) => {
-                                self.dropped.fetch_add(1, Ordering::Relaxed);
-                                warn!(
-                                    route = route,
-                                    "订阅者缓冲已满且无 Tokio 运行时，终态帧无法排队补送"
-                                );
-                            }
-                        }
+                        self.enqueue_terminal(&subscriber, rejected, &route);
                         continue;
                     }
                     self.dropped.fetch_add(1, Ordering::Relaxed);
@@ -129,15 +144,192 @@ impl EventBus {
         if closed > 0 {
             let mut subs = self.subs.lock().unwrap_or_else(|e| e.into_inner());
             subs.retain(|_, senders| {
-                senders.retain(|tx| !tx.is_closed());
+                senders.retain(|subscriber| !subscriber.tx.is_closed());
                 !senders.is_empty()
             });
         }
     }
 
+    /// 终态帧进入每订阅者有界补送队列；不阻塞 publish。
+    fn enqueue_terminal(&self, subscriber: &Arc<Subscriber>, env: Envelope, route: &str) {
+        let mut pending = subscriber.pending.lock().unwrap_or_else(|e| e.into_inner());
+        let duplicate = pending
+            .queue
+            .iter()
+            .any(|queued| Self::same_turn_terminal(queued, &env));
+        if duplicate {
+            // 重试/取消路径可能重复发布同一轮 Done/Error。只合并待送队列中的重复项；
+            // 已进入主通道的帧无法撤回，也不为了去重增加无界状态。
+            return;
+        }
+        if pending.queue.len() >= MAX_TERMINAL_RESENDS_IN_FLIGHT {
+            self.dropped.fetch_add(1, Ordering::Relaxed);
+            self.terminal_lost.fetch_add(1, Ordering::Relaxed);
+            warn!(
+                route,
+                session = %env.session,
+                event_type = env.r#type.as_str(),
+                limit = MAX_TERMINAL_RESENDS_IN_FLIGHT,
+                dropped_events = self.dropped.load(Ordering::Relaxed),
+                terminal_lost = self.terminal_lost.load(Ordering::Relaxed),
+                "慢消费者终态补送队列已满，明确丢弃终态帧；客户端可能停留在运行态"
+            );
+            return;
+        }
+        pending.queue.push_back(env.clone());
+        self.terminal_resends.fetch_add(1, Ordering::AcqRel);
+        if pending.worker_running {
+            return;
+        }
+
+        let Ok(handle) = tokio::runtime::Handle::try_current() else {
+            pending.queue.pop_back();
+            self.terminal_resends.fetch_sub(1, Ordering::AcqRel);
+            self.dropped.fetch_add(1, Ordering::Relaxed);
+            self.terminal_lost.fetch_add(1, Ordering::Relaxed);
+            warn!(
+                route,
+                session = %env.session,
+                "订阅者缓冲已满且无 Tokio 运行时，终态帧无法排队补送，已计入 terminal_lost"
+            );
+            return;
+        };
+
+        pending.worker_running = true;
+        let subscriber = Arc::clone(subscriber);
+        let counter = Arc::clone(&self.terminal_resends);
+        let dropped = Arc::clone(&self.dropped);
+        let terminal_lost = Arc::clone(&self.terminal_lost);
+        handle.spawn(async move {
+            loop {
+                // 锁只覆盖同步出队；guard 必须在任何 await 之前离开作用域。
+                let next = {
+                    let mut pending = subscriber.pending.lock().unwrap_or_else(|e| e.into_inner());
+                    match pending.queue.pop_front() {
+                        Some(env) => Some(env),
+                        None => {
+                            // 持锁标记空闲：后续 enqueue 看到 false 后会启动新 worker，
+                            // 不会出现「队列有帧但没有任务」的竞态。
+                            pending.worker_running = false;
+                            None
+                        }
+                    }
+                };
+                let Some(env) = next else { break };
+
+                // 断开后 send 返回 Err；队列中剩余终态帧不再可能送达，必须计入
+                // terminal_lost 并清空，不能留下永不释放的队列和 worker 计数。
+                if subscriber.tx.send(env).await.is_err() {
+                    Self::fail_pending_terminals(
+                        &subscriber,
+                        &counter,
+                        &dropped,
+                        &terminal_lost,
+                        1,
+                    );
+                    break;
+                }
+                counter.fetch_sub(1, Ordering::AcqRel);
+            }
+        });
+    }
+
+    fn fail_pending_terminals(
+        subscriber: &Arc<Subscriber>,
+        counter: &AtomicU64,
+        dropped: &AtomicU64,
+        terminal_lost: &AtomicU64,
+        failed_in_flight: u64,
+    ) {
+        let mut pending = subscriber.pending.lock().unwrap_or_else(|e| e.into_inner());
+        let queued = pending.queue.len() as u64;
+        let lost = queued + failed_in_flight;
+        pending.queue.clear();
+        pending.worker_running = false;
+        counter.fetch_sub(lost, Ordering::AcqRel);
+        dropped.fetch_add(lost, Ordering::Relaxed);
+        terminal_lost.fetch_add(lost, Ordering::Relaxed);
+        warn!(
+            queued_lost = lost,
+            terminal_lost = terminal_lost.load(Ordering::Relaxed),
+            "慢消费者已断开，待补送终态帧无法投递并已明确计数"
+        );
+    }
+
+    /// 同一轮的重复终态帧合并键。所有出现的稳定标识都必须一致；任一侧多出
+    /// attempt/reason/code 等区分字段时也不合并，避免误吞不同重试或不同结局的终态。
+    fn same_turn_terminal(a: &Envelope, b: &Envelope) -> bool {
+        if a.r#type != b.r#type || a.session != b.session {
+            return false;
+        }
+        const ID_KEYS: &[&str] = &[
+            "task_id",
+            "turn_id",
+            "run_id",
+            "clientRequestId",
+            "client_request_id",
+        ];
+        const DIFFERENTIATORS: &[&str] = &["attempt", "reason", "code"];
+        let mut identified = false;
+        for key in ID_KEYS {
+            let av = a.payload.get(*key);
+            let bv = b.payload.get(*key);
+            if av.is_some() || bv.is_some() {
+                if av != bv {
+                    return false;
+                }
+                identified = true;
+            }
+        }
+        if !identified {
+            return false;
+        }
+        DIFFERENTIATORS.iter().all(|key| {
+            let av = a.payload.get(*key);
+            let bv = b.payload.get(*key);
+            av.is_none() && bv.is_none() || av == bv
+        })
+    }
+
     /// 因订阅者缓冲满而累计丢弃的事件数（可观测性 / 反压告警）
     pub fn dropped_events(&self) -> u64 {
         self.dropped.load(Ordering::Relaxed)
+    }
+
+    /// 明确放弃的终态帧数（队列满、无运行时或订阅者断开时未送达的待补送帧）。
+    pub fn terminal_lost_events(&self) -> u64 {
+        self.terminal_lost.load(Ordering::Relaxed)
+    }
+
+    /// 当前已排队、尚未送入订阅者主通道的终态帧数。
+    pub fn pending_terminal_resends(&self) -> u64 {
+        self.terminal_resends.load(Ordering::Acquire)
+    }
+
+    /// 可观测性快照（供 `doctor.status` 暴露；**不新增 RPC 方法**）。
+    ///
+    /// 为什么需要：丢帧 / 终态丢失此前只写 `warn` 日志与原子计数，没有任何 RPC 能读到，
+    /// 长稳运行下「界面卡在流式中」无法从外部归因。这里把**已有的**计数与容量常量
+    /// 一次性吐出来，不新造指标。
+    pub fn observability_snapshot(&self) -> serde_json::Value {
+        let subscribers: usize = self
+            .subs
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .values()
+            .map(|senders| senders.len())
+            .sum();
+        let history_len = self.history.lock().unwrap_or_else(|e| e.into_inner()).len();
+        serde_json::json!({
+            "droppedEvents": self.dropped_events(),
+            "terminalLostEvents": self.terminal_lost_events(),
+            "pendingTerminalResends": self.pending_terminal_resends(),
+            "subscribers": subscribers,
+            "historyLen": history_len,
+            "historyCapacity": self.capacity,
+            "subscriberBufferCapacity": SUBSCRIBER_BUFFER_CAPACITY,
+            "maxTerminalResendsInFlight": MAX_TERMINAL_RESENDS_IN_FLIGHT,
+        })
     }
 
     /// 是否为「回合终态」事件：客户端据此结束流式渲染。
@@ -232,6 +424,22 @@ mod tests {
 
     fn env(session: &str, ty: EventType) -> Envelope {
         Envelope::new(ty, json!({}), session)
+    }
+
+    fn terminal_for_turn(session: &str, task_id: &str, ty: EventType) -> Envelope {
+        Envelope::new(ty, json!({"task_id": task_id, "terminal": true}), session)
+    }
+
+    async fn wait_terminal_lost(bus: &EventBus, expected: u64) {
+        tokio::time::timeout(Duration::from_secs(2), async {
+            while bus.terminal_lost_events() < expected {
+                tokio::task::yield_now().await;
+            }
+        })
+        .await
+        .expect("断开后的待补送终态帧必须计入 terminal_lost");
+        assert_eq!(bus.terminal_lost_events(), expected);
+        assert_eq!(bus.pending_terminal_resends(), 0);
     }
 
     // ---- E3 通配匹配 ----
@@ -372,6 +580,169 @@ mod tests {
         assert_eq!(bus.dropped_events(), 0, "终态帧不得计入丢弃");
     }
 
+    /// 终态补送队列是**每订阅者有界**的，且每个订阅者最多一个 worker。
+    /// 慢消费者永不 drain 时，超出容量的终态帧必须明确计入 dropped/terminal_lost。
+    #[tokio::test]
+    async fn terminal_resend_tasks_are_bounded_under_persistent_backpressure() {
+        let bus = EventBus::default();
+        let _rx = bus.subscribe("**"); // 持有但不读走 → 订阅者缓冲永满
+        for _ in 0..SUBSCRIBER_BUFFER_CAPACITY {
+            bus.publish(env("filler", EventType::Progress));
+        }
+        let overflow = 40usize;
+        for i in 0..(MAX_TERMINAL_RESENDS_IN_FLIGHT + overflow) {
+            bus.publish(terminal_for_turn(
+                "s",
+                &format!("term{i}"),
+                EventType::Error,
+            ));
+        }
+        let pending = bus.pending_terminal_resends() as usize;
+        assert_eq!(pending, MAX_TERMINAL_RESENDS_IN_FLIGHT);
+        assert_eq!(bus.terminal_lost_events(), overflow as u64);
+        assert_eq!(bus.dropped_events(), overflow as u64);
+
+        let workers: usize = bus
+            .subs
+            .lock()
+            .unwrap()
+            .values()
+            .flatten()
+            .filter(|subscriber| subscriber.pending.lock().unwrap().worker_running)
+            .count();
+        assert_eq!(workers, 1, "同一慢订阅者只能有一个补送任务");
+    }
+
+    #[tokio::test]
+    async fn disconnected_slow_subscriber_releases_queue_and_reports_terminal_loss() {
+        let bus = EventBus::default();
+        let rx = bus.subscribe("**");
+        for _ in 0..SUBSCRIBER_BUFFER_CAPACITY {
+            bus.publish(env("filler", EventType::Progress));
+        }
+        for i in 0..8 {
+            bus.publish(terminal_for_turn(
+                "s",
+                &format!("disconnect-{i}"),
+                EventType::Error,
+            ));
+        }
+        assert_eq!(bus.pending_terminal_resends(), 8);
+        drop(rx);
+        wait_terminal_lost(&bus, 8).await;
+        assert_eq!(bus.dropped_events(), 8);
+    }
+
+    #[tokio::test]
+    async fn duplicate_terminal_frames_for_same_turn_do_not_accumulate() {
+        let bus = EventBus::default();
+        let _rx = bus.subscribe("**");
+        for _ in 0..SUBSCRIBER_BUFFER_CAPACITY {
+            bus.publish(env("filler", EventType::Progress));
+        }
+        for _ in 0..10 {
+            bus.publish(terminal_for_turn("s", "same-turn", EventType::Done));
+        }
+        bus.publish(terminal_for_turn("s", "other-turn", EventType::Done));
+        assert_eq!(bus.pending_terminal_resends(), 2);
+        assert_eq!(bus.terminal_lost_events(), 0);
+        assert_eq!(bus.dropped_events(), 0);
+    }
+
+    #[tokio::test]
+    async fn terminal_worker_drains_and_can_be_reused_after_backpressure_clears() {
+        let bus = EventBus::default();
+        let mut rx = bus.subscribe("**");
+        for _ in 0..SUBSCRIBER_BUFFER_CAPACITY {
+            bus.publish(env("filler", EventType::Progress));
+        }
+        bus.publish(terminal_for_turn("s", "first", EventType::Done));
+        assert_eq!(bus.pending_terminal_resends(), 1);
+
+        let first = tokio::time::timeout(Duration::from_secs(2), async {
+            loop {
+                if let Ok(envelope) = rx.try_recv() {
+                    if envelope.payload["task_id"] == "first" {
+                        break;
+                    }
+                }
+                tokio::task::yield_now().await;
+            }
+        })
+        .await;
+        assert!(first.is_ok(), "消费者 drain 后第一个终态必须补送成功");
+        tokio::time::timeout(Duration::from_secs(2), async {
+            while bus.pending_terminal_resends() != 0 {
+                tokio::task::yield_now().await;
+            }
+        })
+        .await
+        .expect("补送计数应在发送完成后归零");
+
+        // 等 worker 标记空闲，再制造一次满缓冲并发布新终态；若 worker_running
+        // 卡在 true，新帧会永久躺在队列里，本测试超时失败。
+        tokio::time::timeout(Duration::from_secs(2), async {
+            loop {
+                let idle = bus
+                    .subs
+                    .lock()
+                    .unwrap()
+                    .values()
+                    .flatten()
+                    .all(|s| !s.pending.lock().unwrap().worker_running);
+                if idle {
+                    break;
+                }
+                tokio::task::yield_now().await;
+            }
+        })
+        .await
+        .expect("worker 应在队列清空后标记空闲");
+
+        // 清空主通道并再次填满，确保第二次终态也必须走补送路径。
+        while rx.try_recv().is_ok() {}
+        for _ in 0..SUBSCRIBER_BUFFER_CAPACITY {
+            bus.publish(env("filler2", EventType::Progress));
+        }
+        bus.publish(terminal_for_turn("s", "second", EventType::Error));
+        let second = tokio::time::timeout(Duration::from_secs(2), async {
+            loop {
+                if let Ok(envelope) = rx.try_recv() {
+                    if envelope.payload["task_id"] == "second" {
+                        break;
+                    }
+                }
+                tokio::task::yield_now().await;
+            }
+        })
+        .await;
+        assert!(second.is_ok(), "空闲后的新终态必须能再次启动补送 worker");
+        assert_eq!(bus.terminal_lost_events(), 0);
+    }
+
+    #[tokio::test]
+    async fn terminal_queue_capacity_is_per_subscriber() {
+        let bus = EventBus::default();
+        let _rx1 = bus.subscribe("**");
+        let _rx2 = bus.subscribe("**");
+        // 两个订阅者的主通道分别填满；同一 publish 会分别尝试入各自队列。
+        for _ in 0..SUBSCRIBER_BUFFER_CAPACITY {
+            bus.publish(env("filler", EventType::Progress));
+        }
+        for i in 0..MAX_TERMINAL_RESENDS_IN_FLIGHT {
+            bus.publish(terminal_for_turn(
+                "s",
+                &format!("per-sub-{i}"),
+                EventType::Error,
+            ));
+        }
+        assert_eq!(
+            bus.pending_terminal_resends(),
+            (MAX_TERMINAL_RESENDS_IN_FLIGHT * 2) as u64
+        );
+        assert_eq!(bus.terminal_lost_events(), 0);
+    }
+
     /// 非终态帧仍遵循反压策略：缓冲满时丢弃并计数（不能因为终态保送而失去告警）。
     #[tokio::test]
     async fn non_terminal_frames_still_drop_under_backpressure() {
@@ -412,10 +783,7 @@ mod tests {
             let bus = bus.clone();
             workers.push(std::thread::spawn(move || {
                 for i in 0..8 {
-                    bus.publish(env(
-                        &format!("worker-{worker}-{i}"),
-                        EventType::Progress,
-                    ));
+                    bus.publish(env(&format!("worker-{worker}-{i}"), EventType::Progress));
                 }
             }));
         }

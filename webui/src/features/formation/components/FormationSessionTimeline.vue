@@ -121,7 +121,7 @@
 
 <script setup lang="ts">
 import { computed, nextTick, ref, watch } from 'vue'
-import { C, ROLE_META, STATUS_META } from '../copy'
+import { C, ROLE_META, STATUS_META, verdictText } from '../copy'
 import { formatTokens } from '../format'
 import type { AgentStatus, FormationNode, FormationRun } from '../types'
 
@@ -139,16 +139,7 @@ const cards = computed(() =>
   (props.run?.nodes ?? []).filter((node) => node.kind !== 'lead'),
 )
 
-const verdictLabel = computed(() => {
-  const code = props.run?.verdict.code ?? ''
-  const labels: Record<string, string> = {
-    pass: '通过',
-    failed: '失败',
-    cancelled: '取消',
-    stopped: '止损',
-  }
-  return labels[code] ?? (code || C.session.noData)
-})
+const verdictLabel = computed(() => verdictText(props.run?.verdict.code ?? ''))
 
 const verdictPill = computed(() => {
   const code = props.run?.verdict.code
@@ -209,7 +200,7 @@ watch(
   border-radius: var(--radius-card);
   display: flex;
   flex-direction: column;
-  gap: 4px;
+  gap: var(--sp-1);
   padding: var(--sp-4) var(--sp-5);
 }
 
@@ -424,7 +415,7 @@ watch(
   font-size: var(--fs-2xs);
   font-weight: 700;
   line-height: 1;
-  padding: 6px;
+  padding: var(--sp-2);
 }
 
 .agent-card__ident {
@@ -573,7 +564,7 @@ watch(
   flex-direction: column;
   font-family: var(--font-mono);
   font-size: var(--fs-2xs);
-  gap: 4px;
+  gap: var(--sp-1);
   line-height: 1.5;
   list-style: none;
   margin: var(--sp-2) 0 0;

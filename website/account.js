@@ -10,6 +10,9 @@
 (function () {
   "use strict";
 
+  /* P3-15(b)：数据轮询节拍写成具名常量，避免裸魔数。 */
+  const SYNC_REFRESH_MS = 60000;
+
   var SECTIONS = [
     {
       name: "orders", path: "/api/v1/account/orders", empty: "暂无订单记录。",
@@ -160,6 +163,19 @@
       '数据来自 ' + esc(section.path) + "</caption>" + head + "<tbody>" + body + "</tbody></table>";
   }
 
+  /* P3-15(b)：每次接口返回后重写同步时间戳；一次都没同步成功时显示“未同步”，不留旧时间。 */
+  var syncedOnce = false;
+  function touchSynced(ok) {
+    var node = document.querySelector('[data-account-synced]');
+    if (!node) return;
+    if (ok) {
+      syncedOnce = true;
+      node.textContent = "已同步 " + new Date().toLocaleString("zh-CN");
+    } else if (!syncedOnce) {
+      node.textContent = "未同步";
+    }
+  }
+
   function loadSection(section) {
     var host = document.querySelector('[data-account-table="' + section.name + '"]');
     var note = document.querySelector('[data-account-state="' + section.name + '"]');
@@ -174,10 +190,12 @@
         ? "共 " + items.length + " 条，数据来自 " + section.path + "。"
         : section.empty;
       note.setAttribute("data-state", items.length ? "ok" : "empty");
+      touchSynced(true);
     }).catch(function (error) {
       host.innerHTML = "";
       note.textContent = failureText(section, error);
       note.setAttribute("data-state", "error");
+      touchSynced(false);
     });
   }
 
@@ -192,6 +210,8 @@
       return;
     }
     SECTIONS.forEach(loadSection);
+    /* P3-15(b)：与数据轮询同一节拍刷新同步时间戳（60 秒）。 */
+    setInterval(function () { SECTIONS.forEach(loadSection); }, SYNC_REFRESH_MS);
   }
 
   if (document.readyState === "loading") {

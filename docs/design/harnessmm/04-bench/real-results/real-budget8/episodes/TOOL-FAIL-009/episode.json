@@ -1,0 +1,57 @@
+{
+  "record_type": "episode",
+  "schema_version": "harnessmm-real-task-episode/v1",
+  "run_id": "real-budget8",
+  "episode_id": "real-budget8-TOOL-FAIL-009",
+  "task_id": "TOOL-FAIL-009",
+  "demo": false,
+  "status": "completed",
+  "started_at": "2026-12-04T05:21:08.288127Z",
+  "terminal_at": "2026-12-04T05:21:08.359373Z",
+  "duration_ms": 71.243,
+  "judgment": {
+    "status": "passed",
+    "method": "subprocess_exit_code_and_failure_record",
+    "reason": "CONTROLLED_TOOL_FAILURE exit=23\nPROCESS_EXIT_CODE=23\nEXECUTION_STATUS=failed（预期失败已保留，未假报成功）"
+  },
+  "tool_calls": [
+    {
+      "key": "exec",
+      "tool": "shell_exec",
+      "expected": {
+        "fixture": "controlled_nonzero_exit",
+        "expected_exit_code": 23
+      },
+      "actual": {
+        "fixture": "controlled_nonzero_exit",
+        "expected_exit_code": 23
+      },
+      "match": "correct",
+      "execution_status": "failed",
+      "expected_failure": false,
+      "duration_ms": 71.178,
+      "output_excerpt": "CONTROLLED_TOOL_FAILURE exit=23\nPROCESS_EXIT_CODE=23",
+      "exit_code": 23
+    }
+  ],
+  "missing_required_calls": [],
+  "unjudged_calls": 0,
+  "model": {
+    "call_count": 0,
+    "usage_complete": null,
+    "ttft_ms": []
+  },
+  "token": {
+    "prompt": null,
+    "completion": null,
+    "total": null,
+    "usage_complete": null
+  },
+  "output_excerpt": "CONTROLLED_TOOL_FAILURE exit=23\nPROCESS_EXIT_CODE=23\nEXECUTION_STATUS=failed（预期失败已保留，未假报成功）",
+  "artifacts": [],
+  "bad_case": {
+    "is_bad_case": false,
+    "category": null,
+    "reason": "受控非零退出/超时与任务预期一致，不计 Bad Case；仍保留在执行成功率分母。"
+  }
+}

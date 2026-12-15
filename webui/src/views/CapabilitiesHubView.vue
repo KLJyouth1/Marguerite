@@ -207,7 +207,7 @@ onMounted(load)
 }
 
 .hub-kicker {
-  margin: 0 0 4px;
+  margin: 0 0 var(--sp-1);
   font-family: var(--font-mono);
   font-size: var(--fs-2xs);
   letter-spacing: 0.22em;
@@ -220,7 +220,7 @@ onMounted(load)
 .hub-meter {
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: var(--sp-3);
 }
 
 .hub-meter__bar {
@@ -239,11 +239,11 @@ onMounted(load)
 .hub-pills {
   display: flex;
   flex-wrap: wrap;
-  gap: 8px;
+  gap: var(--sp-2);
 }
 
 .hub-pill {
-  padding: 4px 10px;
+  padding: var(--sp-1) var(--sp-3);
   border-radius: var(--radius-pill);
   background: color-mix(in srgb, var(--text) 8%, var(--card));
   font-size: var(--fs-xs);
@@ -254,7 +254,7 @@ onMounted(load)
 
 .hub-registry {
   margin-top: var(--sp-4);
-  padding-top: 16px;
+  padding-top: var(--sp-4);
   border-top: 1px dashed var(--hairline);
 }
 
@@ -262,7 +262,7 @@ onMounted(load)
   display: flex;
   flex-direction: column;
   gap: 3px;
-  margin-bottom: 10px;
+  margin-bottom: var(--sp-3);
 }
 
 .hub-registry__head b { font-family: var(--font-display); font-size: var(--fs-sm); }
@@ -271,14 +271,14 @@ onMounted(load)
 .hub-registry__grid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
-  gap: 10px;
+  gap: var(--sp-3);
 }
 
 .hub-reg-group {
   display: flex;
   flex-direction: column;
-  gap: 8px;
-  padding: 12px 14px;
+  gap: var(--sp-2);
+  padding: var(--sp-3) var(--sp-4);
   background: var(--card);
   border: 1px solid var(--hairline);
   border-radius: var(--radius-md);
@@ -303,7 +303,7 @@ onMounted(load)
   display: flex;
   align-items: baseline;
   justify-content: space-between;
-  gap: 10px;
+  gap: var(--sp-3);
 }
 
 .hub-reg-group__row b { font-size: var(--fs-xs); }
@@ -312,13 +312,13 @@ onMounted(load)
 .hub-reg-group__items {
   display: flex;
   flex-wrap: wrap;
-  gap: 5px;
+  gap: var(--sp-1);
 }
 
 .hub-reg-cap {
   display: inline-flex;
   align-items: center;
-  gap: 5px;
+  gap: var(--sp-1);
   padding: 3px 8px;
   border-radius: var(--radius-pill);
   background: color-mix(in srgb, var(--text) 7%, transparent);
@@ -333,8 +333,8 @@ onMounted(load)
 .hub-reg-cap--narrative { opacity: 0.65; }
 
 .hub-registry-empty {
-  margin-top: 14px;
-  padding: 10px 14px;
+  margin-top: var(--sp-4);
+  padding: var(--sp-3) var(--sp-4);
   border: 1px dashed var(--hairline);
   border-radius: var(--radius-sm);
   color: var(--text-dim);
@@ -344,15 +344,15 @@ onMounted(load)
 .hub-grid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
-  gap: 12px;
+  gap: var(--sp-3);
 }
 
 .hub-card {
   display: grid;
   grid-template-columns: auto 1fr auto;
-  gap: 12px;
+  gap: var(--sp-3);
   align-items: start;
-  padding: 16px;
+  padding: var(--sp-4);
   background:
     linear-gradient(145deg, color-mix(in srgb, var(--accent) 7%, transparent), transparent 48%),
     var(--card);
@@ -377,7 +377,7 @@ onMounted(load)
 .hub-card__body {
   display: flex;
   flex-direction: column;
-  gap: 4px;
+  gap: var(--sp-1);
   min-width: 0;
 }
 

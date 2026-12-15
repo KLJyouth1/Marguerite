@@ -119,7 +119,12 @@ impl SessionThinkingPrefs {
     }
 
     /// 设定持久档位（会话创建/切换/请求级持久化都走这里）。
-    pub fn set_effort(&mut self, effort: ThinkingEffort, source: EffortSource, note: impl Into<String>) {
+    pub fn set_effort(
+        &mut self,
+        effort: ThinkingEffort,
+        source: EffortSource,
+        note: impl Into<String>,
+    ) {
         self.effort = effort;
         self.updated_at = now_ts();
         self.push_record(EffortRecord {
@@ -228,8 +233,7 @@ fn read_from(path: &std::path::Path) -> Option<SessionThinkingPrefs> {
 /// 落盘会话思考偏好。
 pub fn save(prefs: &SessionThinkingPrefs) -> Result<()> {
     let dir = thinking_dir();
-    std::fs::create_dir_all(&dir)
-        .with_context(|| format!("create {}", dir.display()))?;
+    std::fs::create_dir_all(&dir).with_context(|| format!("create {}", dir.display()))?;
     let raw = serde_json::to_vec_pretty(prefs)?;
     let tmp = path_for(&prefs.session_key).with_extension("tmp");
     std::fs::write(&tmp, &raw).with_context(|| format!("write {}", tmp.display()))?;
@@ -291,10 +295,7 @@ pub fn update_anchors(session: &str, f: impl FnOnce(&mut ContextAnchors)) {
 /// 会话档位 → 请求体档位解析：会话持久档位优先，缺失/损坏回落 spec 档位。
 ///
 /// 供编排层等生产注入点复用（模式规格声明是默认档，用户显式选择的会话档位覆盖它）。
-pub fn resolve_effort(
-    session: Option<&str>,
-    spec_effort: ThinkingEffort,
-) -> ThinkingEffort {
+pub fn resolve_effort(session: Option<&str>, spec_effort: ThinkingEffort) -> ThinkingEffort {
     session
         .and_then(load)
         .map(|p| p.effort)
@@ -346,7 +347,11 @@ mod tests {
         // 请求记录只进历史不动档位
         note_request(&sk, ThinkingEffort::Max, "req1");
         let loaded = load(&sk).unwrap();
-        assert_eq!(loaded.effort, ThinkingEffort::Deep, "note_request 不得改持久档位");
+        assert_eq!(
+            loaded.effort,
+            ThinkingEffort::Deep,
+            "note_request 不得改持久档位"
+        );
         assert_eq!(loaded.history.len(), 2);
         assert!(loaded.anchors.last_request_at.is_some());
 

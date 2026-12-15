@@ -116,7 +116,9 @@ describe('CodingWorkspace — 完全授权开关', () => {
   it('开启后：点 Run 跳过审批卡直接执行，并写审计记录', async () => {
     presetEnabled()
     const wrapper = mountWorkspace()
-    expect(wrapper.find('[data-testid="full-auth-notice"]').exists()).toBe(true)
+    const notice = wrapper.find('[data-testid="full-auth-notice"]')
+    expect(notice.exists()).toBe(true)
+    expect(notice.text()).toMatch(/does not execute|do not execute|不会执行/)
     requestViaHost(wrapper, 'run')
     await nextTick()
     expect(wrapper.find('[data-testid="approval-card"]').exists()).toBe(false)

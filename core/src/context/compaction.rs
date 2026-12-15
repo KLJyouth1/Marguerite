@@ -81,7 +81,11 @@ pub struct Section {
 
 impl Section {
     pub fn new(kind: SectionKind, tokens: u64, items: usize) -> Self {
-        Self { kind, tokens, items }
+        Self {
+            kind,
+            tokens,
+            items,
+        }
     }
 }
 
@@ -95,7 +99,10 @@ pub struct Occupancy {
 
 impl Occupancy {
     pub fn new(window: u64) -> Self {
-        Self { sections: Vec::new(), window }
+        Self {
+            sections: Vec::new(),
+            window,
+        }
     }
 
     pub fn push(mut self, kind: SectionKind, tokens: u64, items: usize) -> Self {
@@ -346,7 +353,10 @@ impl CompactionBackend for OfflineBackend {
                 shrink(before, RATIO_PRUNE_TOOL_RESULTS),
                 "工具结果只留头尾，完整原文走 spool/CCR 指纹取回",
             ),
-            Stage::OffloadImages => (shrink(before, RATIO_OFFLOAD_IMAGES), "图片换占位符 + 落盘引用"),
+            Stage::OffloadImages => (
+                shrink(before, RATIO_OFFLOAD_IMAGES),
+                "图片换占位符 + 落盘引用",
+            ),
             Stage::CollapseTurns => (
                 shrink(before, RATIO_COLLAPSE_TURNS),
                 "已完结回合折叠为「结论 + 依据引用」",
@@ -355,9 +365,10 @@ impl CompactionBackend for OfflineBackend {
                 shrink(before, RATIO_SUMMARIZE),
                 "离线模板摘要（不调模型，保证断网可用）",
             ),
-            Stage::HardTruncate => {
-                (shrink(before, RATIO_HARD_TRUNCATE), "兜底硬截断：只在前几级不足时执行")
-            }
+            Stage::HardTruncate => (
+                shrink(before, RATIO_HARD_TRUNCATE),
+                "兜底硬截断：只在前几级不足时执行",
+            ),
         };
         StageOutcome {
             stage,
@@ -430,7 +441,10 @@ mod tests {
     use super::*;
 
     fn resolved(trigger: u64, retain: u64) -> ResolvedCompaction {
-        ResolvedCompaction { trigger_tokens: trigger, retain_tokens: retain }
+        ResolvedCompaction {
+            trigger_tokens: trigger,
+            retain_tokens: retain,
+        }
     }
 
     fn occ(used: u64, window: u64) -> Occupancy {
@@ -455,7 +469,11 @@ mod tests {
     fn pressure_uses_integer_permille() {
         assert_eq!(occ(800, 1000).pressure_permille(), 800);
         assert_eq!(occ(999, 1000).pressure_permille(), 999);
-        assert_eq!(occ(500, 0).pressure_permille(), 0, "window=0 视为未配置，不许除零");
+        assert_eq!(
+            occ(500, 0).pressure_permille(),
+            0,
+            "window=0 视为未配置，不许除零"
+        );
         let huge = Occupancy::new(u64::MAX).push(SectionKind::History, u64::MAX, 1);
         assert!(huge.pressure_permille() >= PERMILLE);
     }
@@ -464,7 +482,10 @@ mod tests {
     fn no_plan_under_trigger() {
         // 触发判定归 compaction_policy：这里必须尊重它的结论
         assert!(plan(&occ(700, 1000), &resolved(800, 200)).is_none());
-        assert!(plan(&occ(800, 1000), &resolved(800, 200)).is_some(), "等于触发点也应压缩");
+        assert!(
+            plan(&occ(800, 1000), &resolved(800, 200)).is_some(),
+            "等于触发点也应压缩"
+        );
     }
 
     #[test]
@@ -492,9 +513,11 @@ mod tests {
     #[test]
     fn hard_truncate_only_when_nothing_else_covers() {
         // 只有 system+tools 撑爆：前四级都没货，只剩兜底
-        let o = Occupancy::new(1000)
-            .push(SectionKind::System, 600, 1)
-            .push(SectionKind::Tools, 500, 20);
+        let o = Occupancy::new(1000).push(SectionKind::System, 600, 1).push(
+            SectionKind::Tools,
+            500,
+            20,
+        );
         let p = plan(&o, &resolved(800, 200)).expect("应给计划");
         assert_eq!(p.stages, vec![Stage::HardTruncate]);
     }
@@ -520,7 +543,12 @@ mod tests {
         let p = plan(&o, &resolved(800, 200)).unwrap();
         let rec = apply(&o, &p, &OfflineBackend, 1);
         if let Some(pos) = rec.stages.iter().position(|s| s.after <= p.target_tokens) {
-            assert_eq!(pos, rec.stages.len() - 1, "达标后仍在继续压：{:?}", rec.stages);
+            assert_eq!(
+                pos,
+                rec.stages.len() - 1,
+                "达标后仍在继续压：{:?}",
+                rec.stages
+            );
         }
     }
 
@@ -556,7 +584,10 @@ mod tests {
             "window",
             "pressure_permille",
         ] {
-            assert!(v[key].is_u64(), "{key} 必须是整数（浮点会破坏重放的字节相等）");
+            assert!(
+                v[key].is_u64(),
+                "{key} 必须是整数（浮点会破坏重放的字节相等）"
+            );
         }
         assert_eq!(v["saved"], json!(rec.saved()));
         assert_eq!(v["stages"].as_array().unwrap().len(), rec.stages.len());
@@ -576,7 +607,11 @@ mod tests {
         assert_eq!(b.name(), "offline");
         let out = b.run(Stage::Summarize, 10_000);
         assert!(out.after < out.before);
-        assert_eq!(out.dropped.len(), 0, "离线后端不逐条记账时留空，不伪造 dropped");
+        assert_eq!(
+            out.dropped.len(),
+            0,
+            "离线后端不逐条记账时留空，不伪造 dropped"
+        );
     }
 
     #[test]

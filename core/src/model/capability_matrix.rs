@@ -195,8 +195,16 @@ pub struct ModelCapabilityEntry {
     pub profile_id: String,
     pub provider: String,
     pub model: String,
+    /// 档案接入端点。路由器用它核对同身份候选，避免把同名模型的能力跨端点套用。
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub base_url: Option<String>,
     /// 上下文窗口（token）。
     pub context_window: u32,
+    /// `context_window` 是否有档案显式声明（协议契约或已声明的 `tier_caps`）。
+    ///
+    /// false 时的数值只是档位准入线/缺省展示值，不能用于“已确认上下文不足”的改选。
+    #[serde(default)]
+    pub context_window_declared: bool,
     /// 单次最大输出 token（含共享的思考预算）。
     pub max_output_tokens: u32,
     /// 原生工具调用。
@@ -211,6 +219,9 @@ pub struct ModelCapabilityEntry {
     pub reasoning: ReasoningCapability,
     /// 多模态**输入**（`image` = 读图，`audio` = 音频理解，`video` = 视频理解）。
     pub multimodal: MultimodalCaps,
+    /// 各模态是否有明确证据。`false` 表示名称保守识别/缺省值，不能当作“明确不支持”。
+    #[serde(default)]
+    pub multimodal_evidence: MultimodalEvidence,
     /// 并发上限；`0` = 未声明/未知。
     pub concurrency_limit: u32,
     /// 计费口径。
@@ -234,7 +245,9 @@ impl ModelCapabilityEntry {
             profile_id: profile_id.into(),
             provider: provider.into(),
             model: model.into(),
+            base_url: None,
             context_window: 0,
+            context_window_declared: false,
             max_output_tokens: 0,
             native_tool_calls: CapabilityState::Unknown,
             parallel_tool_calls: CapabilityState::Unknown,
@@ -242,6 +255,7 @@ impl ModelCapabilityEntry {
             streaming: CapabilityState::Unknown,
             reasoning: ReasoningCapability::default(),
             multimodal: MultimodalCaps::default(),
+            multimodal_evidence: MultimodalEvidence::default(),
             concurrency_limit: UNLIMITED_CONCURRENCY,
             billing: BillingBasis::default(),
             tier: ModelTier::Balanced,
@@ -257,7 +271,12 @@ impl ModelCapabilityEntry {
     pub fn from_profile(p: &ModelProfile) -> Self {
         let declared = p.tier_caps_declared;
         let tier_caps: TierCaps = if declared { p.tier_caps } else { p.tier.caps() };
-        let context_window = if declared && p.tier_caps.context_window > 0 {
+        let context_declared =
+            p.capability.context.default_tokens > 0 || (declared && p.tier_caps.context_window > 0);
+        // 与 `ModelProfile::to_llm_config()` 同优先级：协议契约 > 显式 tier_caps > 档位缺省。
+        let context_window = if p.capability.context.default_tokens > 0 {
+            p.capability.context.default_tokens
+        } else if declared && p.tier_caps.context_window > 0 {
             p.tier_caps.context_window
         } else {
             p.tier.caps().context_window
@@ -268,7 +287,9 @@ impl ModelCapabilityEntry {
             profile_id: p.id.clone(),
             provider: p.provider.clone(),
             model: p.model.clone(),
+            base_url: Some(p.base_url.clone()),
             context_window,
+            context_window_declared: context_declared,
             max_output_tokens: p.max_tokens,
             native_tool_calls: offer.native_tool_calls,
             parallel_tool_calls: offer.parallel_tool_calls,
@@ -276,6 +297,7 @@ impl ModelCapabilityEntry {
             streaming: streaming_state(p, &offer),
             reasoning: reasoning_of(declared, tier_caps),
             multimodal: multimodal_of(p, declared, tier_caps),
+            multimodal_evidence: multimodal_evidence_of(p, declared),
             // 档案结构里没有并发声明位：保持 0（未知），不按 provider 猜。
             concurrency_limit: UNLIMITED_CONCURRENCY,
             billing: billing_of(p, declared, tier_caps),
@@ -325,6 +347,27 @@ fn multimodal_of(p: &ModelProfile, declared: bool, caps: TierCaps) -> Multimodal
     }
 }
 
+/// 模态事实的证据来源。只有用户显式声明/档位声明或新鲜实测才算“已知”；
+/// 名称保守识别只提供正向猜测，不能反过来证明某模态不支持。
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
+pub struct MultimodalEvidence {
+    pub text: bool,
+    pub image: bool,
+    pub audio: bool,
+    pub video: bool,
+}
+
+fn multimodal_evidence_of(p: &ModelProfile, tier_declared: bool) -> MultimodalEvidence {
+    let declared = p.capabilities.declared;
+    MultimodalEvidence {
+        // 文本是所有对话档案的保底能力；其余项必须有明确声明。
+        text: true,
+        image: declared || tier_declared,
+        audio: declared || tier_declared,
+        video: declared || tier_declared,
+    }
+}
+
 fn streaming_state(p: &ModelProfile, offer: &OfferingCapabilities) -> CapabilityState {
     if p.tier_caps_declared {
         return if p.tier_caps.streaming_stable {
@@ -371,10 +414,9 @@ impl CapabilityMatrix {
     /// 从 `models.json` 的注册表全量推导。
     pub fn from_registry(registry: &ModelRegistry) -> Self {
         let mut matrix = Self::default();
-        let access = crate::model::access::ModelAccessStore::load_from(
-            &crate::model::access::store_path(),
-        )
-        .unwrap_or_default();
+        let access =
+            crate::model::access::ModelAccessStore::load_from(&crate::model::access::store_path())
+                .unwrap_or_default();
         let now_ms = crate::model::access::now_ms();
         for profile in registry.list() {
             let mut entry = ModelCapabilityEntry::from_profile(profile);
@@ -713,8 +755,14 @@ fn evaluate(
         }
     }
 
-    // 2) 上下文。
-    if entry.context_window >= c.min_context_tokens {
+    // 2) 上下文。只有显式声明的窗口才能据此判定不足；未声明时填入的是档位缺省值，
+    //    把它当硬事实会把未知模型错误排除（与 native_tool_calls 的三态纪律一致）。
+    // 两个「充分」分支合并成一条布尔式：clippy 的 if_same_then_else 指出的正是
+    // 这里并无第二套语义 —— 0 门槛、未声明、已声明且达标，三者都只能推出「充分」。
+    if c.min_context_tokens == 0
+        || !entry.context_window_declared
+        || entry.context_window >= c.min_context_tokens
+    {
         reasons.push(ReasonCode::ContextSufficient);
     } else {
         reasons.push(ReasonCode::ContextInsufficient);
@@ -749,10 +797,7 @@ fn evaluate(
     );
 
     // 4) 多模态输入是硬约束：没有证据就是不支持（不因非严格模式放行）。
-    if !entry
-        .multimodal
-        .satisfies_modalities(c.required_modalities)
-    {
+    if !entry.multimodal.satisfies_modalities(c.required_modalities) {
         reasons.push(ReasonCode::ModalityUnsupported);
         ok = false;
     }
@@ -841,17 +886,15 @@ fn reasoning_gate(
 }
 
 /// 排序：档位距离 → 输出成本（低者优先）→ 上下文（大者优先）→ id 字典序。
-fn compare_candidates(preferred: ModelTier) -> impl Fn(&CandidateEvaluation, &CandidateEvaluation) -> Ordering {
+fn compare_candidates(
+    preferred: ModelTier,
+) -> impl Fn(&CandidateEvaluation, &CandidateEvaluation) -> Ordering {
     move |a, b| {
         let da = tier_distance(a.tier, preferred);
         let db = tier_distance(b.tier, preferred);
         let cost = |e: &CandidateEvaluation| e.output_cost_usd_per_million.unwrap_or(f64::MAX);
         da.cmp(&db)
-            .then_with(|| {
-                cost(a)
-                    .partial_cmp(&cost(b))
-                    .unwrap_or(Ordering::Equal)
-            })
+            .then_with(|| cost(a).partial_cmp(&cost(b)).unwrap_or(Ordering::Equal))
             .then_with(|| b.context_window.cmp(&a.context_window))
             .then_with(|| a.profile_id.cmp(&b.profile_id))
     }
@@ -871,9 +914,7 @@ fn selected_reasons(ranked: &[CandidateEvaluation], preferred: ModelTier) -> Vec
         let runner_distance = tier_distance(runner_up.tier, preferred);
         if winner_distance == runner_distance {
             let wc = winner.output_cost_usd_per_million.unwrap_or(f64::MAX);
-            let rc = runner_up
-                .output_cost_usd_per_million
-                .unwrap_or(f64::MAX);
+            let rc = runner_up.output_cost_usd_per_million.unwrap_or(f64::MAX);
             if wc < rc {
                 out.push(ReasonCode::CostPreferred);
             } else if wc == rc {
@@ -897,7 +938,6 @@ fn dedup(codes: Vec<ReasonCode>) -> Vec<ReasonCode> {
     }
     out
 }
-
 
 // MAGIC-NUMBERS: 以下常量替代原先散落在调用点的裸数字。
 /// 0 = 不限并发（能力矩阵的约定值）。
@@ -939,15 +979,11 @@ mod tests {
         }
     }
 
-    fn entry(
-        id: &str,
-        tier: ModelTier,
-        context: u32,
-        cost: f64,
-    ) -> ModelCapabilityEntry {
+    fn entry(id: &str, tier: ModelTier, context: u32, cost: f64) -> ModelCapabilityEntry {
         let mut e = ModelCapabilityEntry::new(id, "custom", id);
         e.tier = tier;
         e.context_window = context;
+        e.context_window_declared = true;
         e.max_output_tokens = 4096;
         e.tier_caps_declared = true;
         e.capabilities_declared = true;
@@ -979,7 +1015,12 @@ mod tests {
         caps.cost_per_m_in = 1.32;
         caps.cost_per_m_out = 3.96;
         caps.max_reasoning = ThinkingEffort::Max;
-        let p = declared_profile("deepseek-v4-pro", "deepseek-v4-pro", ModelTier::Flagship, caps);
+        let p = declared_profile(
+            "deepseek-v4-pro",
+            "deepseek-v4-pro",
+            ModelTier::Flagship,
+            caps,
+        );
         let e = ModelCapabilityEntry::from_profile(&p);
 
         assert_eq!(e.context_window, 1_000_000, "上下文必须来自档案声明");
@@ -1001,7 +1042,11 @@ mod tests {
 
     #[test]
     fn undeclared_profile_uses_tier_ceiling_and_marks_unverified() {
-        let p = undeclared_profile("deepseek-v4-flash", "deepseek-v4-flash", ModelTier::Balanced);
+        let p = undeclared_profile(
+            "deepseek-v4-flash",
+            "deepseek-v4-flash",
+            ModelTier::Balanced,
+        );
         let e = ModelCapabilityEntry::from_profile(&p);
 
         // 未声明时上下文取档位准入线（与 to_llm_config 同口径），不是 1M。
@@ -1158,11 +1203,8 @@ mod tests {
 
         // 宽松模式：Unsupported 必拒；Unknown 放行但带 Unknown 理由。
         assert_eq!(d.selected.as_deref(), Some("tools-ok"));
-        assert!(d
-            .ranked
-            .iter()
-            .any(|e| e.profile_id == "tools-unknown"
-                && e.reasons.contains(&ReasonCode::ToolCallingUnknown)));
+        assert!(d.ranked.iter().any(|e| e.profile_id == "tools-unknown"
+            && e.reasons.contains(&ReasonCode::ToolCallingUnknown)));
         assert!(d.excluded.iter().any(|e| {
             e.profile_id == "tools-no" && e.reasons.contains(&ReasonCode::ToolCallingUnsupported)
         }));
@@ -1232,7 +1274,11 @@ mod tests {
         let mut req = request(TaskKind::Chat, Difficulty::Standard);
         req.constraints.max_output_usd_per_million = Some(5.0);
         let d = matrix.recommend(&req);
-        assert_eq!(d.selected.as_deref(), Some("cheap"), "未知成本在宽松模式放行");
+        assert_eq!(
+            d.selected.as_deref(),
+            Some("cheap"),
+            "未知成本在宽松模式放行"
+        );
         assert!(d.excluded.iter().any(|e| {
             e.profile_id == "pricey" && e.reasons.contains(&ReasonCode::CostOverCeiling)
         }));
@@ -1243,8 +1289,7 @@ mod tests {
         assert!(
             d.excluded
                 .iter()
-                .any(|e| e.profile_id == "unknown"
-                    && e.reasons.contains(&ReasonCode::CostUnknown)),
+                .any(|e| e.profile_id == "unknown" && e.reasons.contains(&ReasonCode::CostUnknown)),
             "严格模式下无法验证成本必须拒绝"
         );
     }
@@ -1288,9 +1333,7 @@ mod tests {
         let d2 = matrix.recommend(&request(TaskKind::Code, Difficulty::Standard));
         assert_eq!(d1, d2, "同输入必须同输出");
         assert_eq!(d1.selected.as_deref(), Some("aaa"), "打平时按 id 字典序");
-        assert!(d1
-            .reason_codes
-            .contains(&ReasonCode::LexicographicTiebreak));
+        assert!(d1.reason_codes.contains(&ReasonCode::LexicographicTiebreak));
     }
 
     #[test]
@@ -1324,10 +1367,7 @@ mod tests {
         req.pinned_profile = Some("pinned-small".into());
         let d = matrix.recommend(&req);
 
-        assert_eq!(
-            d.selected, None,
-            "钉住模型不满足约束时不得回退到自动选择"
-        );
+        assert_eq!(d.selected, None, "钉住模型不满足约束时不得回退到自动选择");
         assert!(d.reason_codes.contains(&ReasonCode::PinnedConflict));
         // 有其它可用候选，只是被用户钉住的模型冲突：不能谎报「无候选」。
         assert!(!d.reason_codes.contains(&ReasonCode::NoEligibleCandidate));
@@ -1367,7 +1407,10 @@ mod tests {
             ReasonCode::NoEligibleCandidate.as_str(),
             "no_eligible_candidate"
         );
-        assert_eq!(ReasonCode::ContextInsufficient.as_str(), "context_insufficient");
+        assert_eq!(
+            ReasonCode::ContextInsufficient.as_str(),
+            "context_insufficient"
+        );
         assert_eq!(ReasonCode::CostOverCeiling.as_str(), "cost_over_ceiling");
         assert_eq!(ReasoningMode::Unknown.as_str(), "unknown");
         assert_eq!(BillingUnit::PerMillionTokens.as_str(), "per_million_tokens");

@@ -1,5 +1,3 @@
-
-
 //! 自动编排 dispatcher（C 期）
 //!
 //! 这是「比 标准 AI 助手 强数倍」的编排内核：给定用户一句话，agent **自动**
@@ -18,9 +16,9 @@ pub mod cancel;
 pub mod choice;
 pub mod dag;
 pub mod deliverable;
-pub mod member_registry;
 #[cfg(test)]
 mod mcp_activation_tests;
+pub mod member_registry;
 pub mod task_state;
 
 use chrono::{DateTime, Utc};
@@ -34,7 +32,9 @@ use serde_json::{json, Value};
 
 use crate::agent::runtime::{AgentRuntime, AgentState};
 use crate::agent::stream_loop::AgentEvent;
-use crate::agent::subagent::{ProductReverify, ProgressReporter, SubAgentConfig, SubAgentManager, SubAgentStatus};
+use crate::agent::subagent::{
+    ProductReverify, ProgressReporter, SubAgentConfig, SubAgentManager, SubAgentStatus,
+};
 use crate::agent::team::Team;
 use crate::agent::tool_cycle::ToolResult;
 use crate::automation::{Automation, AutomationManager, JobKind};
@@ -260,7 +260,10 @@ impl OrchestrationOutcome {
             if self.completion_verdict.warnings.is_empty() {
                 "完成门禁未通过".to_string()
             } else {
-                format!("完成门禁未通过：{}", self.completion_verdict.warnings.join("；"))
+                format!(
+                    "完成门禁未通过：{}",
+                    self.completion_verdict.warnings.join("；")
+                )
             }
         });
         reporter.finish_run(
@@ -556,7 +559,6 @@ fn connect_configured_mcp_clients(config: &Config) -> Vec<ConfiguredMcp> {
         let name = srv.name.clone();
         let log_name = name.clone();
         let args = srv.args.clone();
-        let env = srv.env.clone();
         let desc = url.clone().unwrap_or_else(|| format!("command={command}"));
         let enabled = srv.enabled;
         let catalog_id = if url.is_none() {
@@ -566,10 +568,15 @@ fn connect_configured_mcp_clients(config: &Config) -> Vec<ConfiguredMcp> {
         };
 
         if catalog_id.is_some() {
-            let client = match &url {
-                Some(u) => crate::mcp::client::McpClient::new(u),
-                // 端点身份带配置键：两条配置命令行相同也不会被当成同一台。
-                None => crate::mcp::client::McpClient::new_stdio_scoped(&name, &command, &args, env),
+            // HTTP 与 stdio 统一走 client_from_config：Bearer 由它解析，
+            // 凭证缺失 / 损坏时 fail-closed 跳过该台，绝不退化成匿名请求。
+            let credentials = crate::gateway::chat::gateway_credentials();
+            let client = match crate::mcp::client_from_config(srv, Some(credentials.as_ref())) {
+                Ok(client) => client,
+                Err(e) => {
+                    eprintln!("[mcp] 跳过 {log_name}：{e}");
+                    continue;
+                }
             };
             let endpoint = client.endpoint_identity();
             servers.push(ConfiguredMcp {
@@ -588,7 +595,7 @@ fn connect_configured_mcp_clients(config: &Config) -> Vec<ConfiguredMcp> {
             continue;
         }
         let thread_name = name.clone();
-        let instance_key = name.clone();
+        let srv_for_thread = srv.clone();
         let handle = std::thread::spawn(move || {
             let rt = match ::tokio::runtime::Builder::new_current_thread()
                 .enable_all()
@@ -601,14 +608,16 @@ fn connect_configured_mcp_clients(config: &Config) -> Vec<ConfiguredMcp> {
                 }
             };
             rt.block_on(async move {
-                let client = match url {
-                    Some(u) => crate::mcp::client::McpClient::new(&u),
-                    None => crate::mcp::client::McpClient::new_stdio_scoped(
-                        &instance_key,
-                        &command,
-                        &args,
-                        env,
-                    ),
+                let credentials = crate::gateway::chat::gateway_credentials();
+                let client = match crate::mcp::client_from_config(
+                    &srv_for_thread,
+                    Some(credentials.as_ref()),
+                ) {
+                    Ok(client) => client,
+                    Err(e) => {
+                        eprintln!("[mcp] 跳过 {log_name} ({desc})：{e}");
+                        return None;
+                    }
                 };
                 if let Err(e) = client.connect().await {
                     eprintln!("[mcp] 连接 {log_name} ({desc}) 失败: {e}");
@@ -936,7 +945,10 @@ impl Orchestrator {
                 why = ?why,
                 "档位治理已接线：候选链将按该档准入线过滤"
             );
+            let matrix =
+                crate::model::capability_matrix::CapabilityMatrix::from_registry(&registry);
             model_router = model_router
+                .with_capability_sources(registry.clone(), matrix)
                 .with_tier_governance(tier, registry, credentials)
                 // 用户显式排序（model_routing.candidate_models）：只改候选链顺序，
                 // 不放行被准入线拒绝的档案 —— 见 TierGovernance 的字段注释。
@@ -989,8 +1001,7 @@ impl Orchestrator {
         // MCP 接入：catalog 托管的 server 只建客户端、不连接（按回合命中后再连）；
         // 用户自定义的 HTTP/stdio server 保持装配即连接。两者都 best-effort，
         // 失败不影响引擎启动。
-        let mcp_servers =
-            prebuilt_mcp.unwrap_or_else(|| connect_configured_mcp_clients(&config));
+        let mcp_servers = prebuilt_mcp.unwrap_or_else(|| connect_configured_mcp_clients(&config));
         for server in &mcp_servers {
             if server.enabled {
                 tool_registry.add_mcp_client(server.client.clone());
@@ -1672,9 +1683,8 @@ impl Orchestrator {
         outcome: Option<&OrchestrationOutcome>,
     ) {
         let tool_count = self.tool_registry.list_tools().len();
-        let tier = PassTier::from_scale(
-            crate::agent::budget_policy::resolve(text, 0, tool_count).scale,
-        );
+        let tier =
+            PassTier::from_scale(crate::agent::budget_policy::resolve(text, 0, tool_count).scale);
         if !tier.keeps_ledger() {
             return;
         }
@@ -1721,10 +1731,13 @@ impl Orchestrator {
             if !server.enabled || !matched.contains(&catalog_id) {
                 continue;
             }
-            let connect = tokio::time::timeout(std::time::Duration::from_secs(CONNECT_TIMEOUT_SECS), async {
-                server.client.connect().await?;
-                server.client.list_tools().await.map(|_| ())
-            })
+            let connect = tokio::time::timeout(
+                std::time::Duration::from_secs(CONNECT_TIMEOUT_SECS),
+                async {
+                    server.client.connect().await?;
+                    server.client.list_tools().await.map(|_| ())
+                },
+            )
             .await;
             match connect {
                 Ok(Ok(())) => {}
@@ -1856,7 +1869,11 @@ impl Orchestrator {
                 }))
                 .collect::<Vec<_>>(),
         });
-        match std::fs::OpenOptions::new().create(true).append(true).open(&path) {
+        match std::fs::OpenOptions::new()
+            .create(true)
+            .append(true)
+            .open(&path)
+        {
             Ok(mut file) => {
                 if let Err(err) = writeln!(file, "{line}") {
                     eprintln!("[mcp] 写激活记录失败 {}: {err}", path.display());
@@ -2243,9 +2260,8 @@ impl Orchestrator {
         // 账本块只在本回合装配时读一次，回合内字节不变 —— 稳定前缀与 KV 缓存不受影响；
         // 开关（`MARGUERITE_HARNESS_LEDGER_CONTEXT`）默认关闭，理由见
         // `harness::working_ledger::CONTEXT_INJECTION_ENV`。
-        let tier = PassTier::from_scale(
-            crate::agent::budget_policy::resolve(text, 0, tools.len()).scale,
-        );
+        let tier =
+            PassTier::from_scale(crate::agent::budget_policy::resolve(text, 0, tools.len()).scale);
         let session_key = self.session.clone();
         if let Some(block) = session_key
             .as_deref()
@@ -2623,7 +2639,10 @@ impl Orchestrator {
 
         let report_error = |error: anyhow::Error| {
             if let Some(r) = &deep_reporter {
-                r.finish_run("run_failed", json!({ "ok": false, "error": error.to_string() }));
+                r.finish_run(
+                    "run_failed",
+                    json!({ "ok": false, "error": error.to_string() }),
+                );
             }
             error
         };
@@ -2898,8 +2917,16 @@ impl Orchestrator {
                 }
                 Err(e) => {
                     self.emit_thinking(&format!("> 蜂群编排不可用（{e}），降级为专家团队 DAG。"));
-                    let (reply, parts, verdict) = self.run_team_dag(text, dag::DagKind::Build).await?;
-                    self.finish_dispatch(text, analysis, AgentMode::ExpertTeam, reply, parts, verdict)
+                    let (reply, parts, verdict) =
+                        self.run_team_dag(text, dag::DagKind::Build).await?;
+                    self.finish_dispatch(
+                        text,
+                        analysis,
+                        AgentMode::ExpertTeam,
+                        reply,
+                        parts,
+                        verdict,
+                    )
                 }
             }
         }
@@ -2907,7 +2934,9 @@ impl Orchestrator {
         if let Some(r) = &reporter {
             match &outcome {
                 Ok(o) => o.report_completion(r),
-                Err(e) => r.finish_run("run_failed", json!({ "ok": false, "error": e.to_string() })),
+                Err(e) => {
+                    r.finish_run("run_failed", json!({ "ok": false, "error": e.to_string() }))
+                }
             }
         }
         outcome
@@ -3853,6 +3882,14 @@ impl Orchestrator {
             Some(_) => specs,
             None => expand_swarm_specs(specs, goal, members),
         };
+        // 0 成员 fail-fast：成员集为空是配置/检测问题，不是执行失败。原先会照常
+        // 走完空波 p2p，再花一次模型调用做综合，最后才在收尾处报「0 名成员，失败」——
+        // 一轮执行白烧。这里在派发前直接拒绝，并给出可操作提示。
+        if specs.is_empty() {
+            return Err(anyhow!(
+                "团队配置为空：0 名成员。自动角色检测与名册展开都未产出成员——请先在输入框选择团队成员，或在目标里补充要交付的内容后重试。"
+            ));
+        }
         // 用户选定并行规模时如实标注「按并行规模 N」，避免卡片写成「自动角色检测」误导。
         let size_note = match roster_note {
             Some(note) if members >= 2 => format!("{note} · 并行规模 ≥{members}"),
@@ -4195,7 +4232,10 @@ impl Orchestrator {
             return verdict;
         };
         verdict.allowed = false;
-        if !verdict.blocked_by.contains(&BlockReason::VerificationFailed) {
+        if !verdict
+            .blocked_by
+            .contains(&BlockReason::VerificationFailed)
+        {
             verdict.blocked_by.push(BlockReason::VerificationFailed);
         }
         verdict.warnings.push(format!(
@@ -4275,9 +4315,7 @@ impl Orchestrator {
         let Some(session) = self.session.as_deref() else {
             return Vec::new();
         };
-        let cutoff = Utc::now().timestamp()
-            - elapsed.unwrap_or(0.0).ceil() as i64
-            - 2;
+        let cutoff = Utc::now().timestamp() - elapsed.unwrap_or(0.0).ceil() as i64 - 2;
         let mut seen = std::collections::HashSet::new();
         let mut out = Vec::new();
         for change in crate::tools::file_change::list_file_changes_for(session, 50) {
@@ -5691,7 +5729,8 @@ mod tests {
                 total_elapsed_ms: 0,
             };
             outcome.report_completion(&reporter);
-            let frames: Vec<_> = drain_bus(&mut rx).into_iter()
+            let frames: Vec<_> = drain_bus(&mut rx)
+                .into_iter()
                 .filter(|event| {
                     matches!(
                         event.payload["phase"].as_str(),
@@ -5703,14 +5742,21 @@ mod tests {
             let payload = &frames[0].payload;
             assert_eq!(
                 payload["phase"],
-                if allowed { "run_completed" } else { "run_failed" }
+                if allowed {
+                    "run_completed"
+                } else {
+                    "run_failed"
+                }
             );
             assert_eq!(payload["ok"], allowed);
             assert_eq!(payload["reply"], outcome.lead_reply);
             assert_eq!(payload["summaries"][0], "成员输出");
             if !allowed {
                 assert_eq!(payload["verificationStatus"], "blocked");
-                assert!(payload["error"].as_str().unwrap().contains("产物验收后已变更"));
+                assert!(payload["error"]
+                    .as_str()
+                    .unwrap()
+                    .contains("产物验收后已变更"));
             }
         }
     }
@@ -5914,10 +5960,8 @@ mod tests {
 
     #[test]
     fn finish_dispatch_records_accepted_products_and_modules() {
-        let dir = std::env::temp_dir().join(format!(
-            "marguerite-orch-impact-{}",
-            uuid::Uuid::new_v4()
-        ));
+        let dir =
+            std::env::temp_dir().join(format!("marguerite-orch-impact-{}", uuid::Uuid::new_v4()));
         let core_dir = dir.join("core");
         let webui_dir = dir.join("webui");
         std::fs::create_dir_all(&core_dir).unwrap();
@@ -5963,10 +6007,8 @@ mod tests {
     /// 派发级复核（未变）：账本产物没动 → 不追加拦截，裁决与基础门禁一致。
     #[test]
     fn finish_dispatch_releases_run_when_products_unchanged() {
-        let dir = std::env::temp_dir().join(format!(
-            "marguerite-orch-digest-{}",
-            uuid::Uuid::new_v4()
-        ));
+        let dir =
+            std::env::temp_dir().join(format!("marguerite-orch-digest-{}", uuid::Uuid::new_v4()));
         std::fs::create_dir_all(&dir).unwrap();
         let file = dir.join("deliverable.md");
         std::fs::write(&file, "成员交付的第一版").unwrap();
@@ -5980,12 +6022,22 @@ mod tests {
         let reply = "本次只整理了既有内容，没有新增文件，结论见上。".to_string();
         let base = orch.evaluate_completion(text, &reply, &[], None);
         let finished = orch
-            .finish_dispatch(text, analysis.clone(), analysis.strategy, reply, vec![], None)
+            .finish_dispatch(
+                text,
+                analysis.clone(),
+                analysis.strategy,
+                reply,
+                vec![],
+                None,
+            )
             .expect("finish_dispatch 应成功");
 
         assert_eq!(finished.completion_verdict.allowed, base.allowed);
         assert!(
-            !finished.completion_verdict.evidence.contains_key("runProductChanged"),
+            !finished
+                .completion_verdict
+                .evidence
+                .contains_key("runProductChanged"),
             "产物未变时不得留下变更证据"
         );
         assert!(
@@ -6003,10 +6055,8 @@ mod tests {
     /// 派发级复核（变了）：成员 Done 之后 lead 覆盖同名文件 → 整单退回并列出变更文件。
     #[test]
     fn finish_dispatch_rejects_run_when_products_changed_after_member_done() {
-        let dir = std::env::temp_dir().join(format!(
-            "marguerite-orch-digest-{}",
-            uuid::Uuid::new_v4()
-        ));
+        let dir =
+            std::env::temp_dir().join(format!("marguerite-orch-digest-{}", uuid::Uuid::new_v4()));
         std::fs::create_dir_all(&dir).unwrap();
         let file = dir.join("deliverable.md");
         std::fs::write(&file, "成员交付的第一版").unwrap();
@@ -6029,7 +6079,10 @@ mod tests {
             )
             .expect("finish_dispatch 应成功");
 
-        assert!(!finished.completion_verdict.allowed, "成员 Done 后产物变了必须整单退回");
+        assert!(
+            !finished.completion_verdict.allowed,
+            "成员 Done 后产物变了必须整单退回"
+        );
         assert!(
             finished
                 .completion_verdict
@@ -6046,7 +6099,10 @@ mod tests {
             "必须列出变了的文件，不能只说哈希不符"
         );
         assert_eq!(
-            finished.completion_verdict.evidence.get("runProductChanged"),
+            finished
+                .completion_verdict
+                .evidence
+                .get("runProductChanged"),
             Some(&path),
             "证据里要能读到变更清单"
         );
@@ -6263,7 +6319,11 @@ mod tests {
                 s.task.contains("write_file") && s.system_prompt.contains("write_file"),
                 "worker 必须被显式要求 write_file 落盘"
             );
-            assert_ne!(s.complexity, Complexity::Simple, "创作/文档分片不应是 Simple");
+            assert_ne!(
+                s.complexity,
+                Complexity::Simple,
+                "创作/文档分片不应是 Simple"
+            );
         }
     }
 
@@ -7419,12 +7479,9 @@ mod tests {
 
         // 用确定性的 400 响应替代不可达端口：后者会触发多轮 connect/backoff，
         // 把 10s 用例预算耗在重试上，测到的就不再是终态收口语义。
-        let server = crate::tests::mock_http::CountingHttpServer::start(
-            400,
-            "bad request",
-            "text/plain",
-        )
-        .await;
+        let server =
+            crate::tests::mock_http::CountingHttpServer::start(400, "bad request", "text/plain")
+                .await;
         let mut cfg = offline_cfg();
         cfg.model.base_url = server.url("/v1");
 
@@ -7455,7 +7512,9 @@ mod tests {
         assert_eq!(terminals.len(), 1, "错误路径必须有唯一运行终态");
         assert_eq!(terminals[0].payload["phase"], "run_failed");
         assert_eq!(terminals[0].payload["ok"], false);
-        assert!(terminals[0].payload["error"].as_str().is_some_and(|s| !s.is_empty()));
+        assert!(terminals[0].payload["error"]
+            .as_str()
+            .is_some_and(|s| !s.is_empty()));
         let notice = events
             .iter()
             .filter(|e| e.payload["phase"] == "run_started")
@@ -8969,7 +9028,10 @@ mod tests {
         assert_eq!(terminal["ok"], false);
         assert_eq!(terminal["verificationStatus"], "blocked");
         assert_eq!(terminal["reply"], clip_text(&outcome.lead_reply, 8000));
-        assert!(terminal["error"].as_str().unwrap().contains("完成门禁未通过"));
+        assert!(terminal["error"]
+            .as_str()
+            .unwrap()
+            .contains("完成门禁未通过"));
         // payload 字段与前端 `useOrchestrationRuns` 的读取键逐一对齐：
         // runId / memberId / role / elapsedMs / summary 都必须存在且非空。
         let run_id = frames[0]["runId"].as_str().unwrap_or_default();
@@ -9066,7 +9128,10 @@ mod tests {
         assert_eq!(terminals[0].payload["phase"], "run_failed");
         assert_eq!(terminals[0].payload["ok"], false);
         assert_eq!(terminals[0].payload["verificationStatus"], "blocked");
-        assert_eq!(terminals[0].payload["reply"], clip_text(&outcome.lead_reply, 8000));
+        assert_eq!(
+            terminals[0].payload["reply"],
+            clip_text(&outcome.lead_reply, 8000)
+        );
     }
 }
 

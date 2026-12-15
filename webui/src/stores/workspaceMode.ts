@@ -75,6 +75,10 @@ const SHARED_ROUTE_PREFIXES = [
   '/capabilities-hub',
   '/settings',
   '/account',
+  // M-2（2026-12-03）：/sessions 是侧栏「项目」入口，四个模式的 rail 都挂它
+  // （WorkspaceModeRail.primary 与模式无关）。它归 Office 独占时，从 Video
+  // 点「项目」会被 syncFromPath 静默改写成 Office。共享路由不得劫持当前模式。
+  '/sessions',
 ]
 
 function matchesRoutePrefix(path: string, prefix: string): boolean {
@@ -111,7 +115,9 @@ export const WORKSPACE_MODES: WorkspaceModeDef[] = [
     shortLabelKey: 'workspace.mode.workShort',
     icon: 'listChecks',
     defaultRoute: '/task',
-    ownedPrefixes: ['/task', '/sessions', '/skills', '/cron', '/knowledge'],
+    // /sessions 已移入 SHARED_ROUTE_PREFIXES（M-2）：它仍是 Office 的导航
+    // 目的地（见 items），但不再作为模式归属证据改写当前模式。
+    ownedPrefixes: ['/task', '/skills', '/cron', '/knowledge'],
     items: [
       { path: '/task', labelKey: 'task.title', icon: 'listChecks' },
       { path: '/chat', labelKey: 'workspace.item.chat', icon: 'chat' },
@@ -160,6 +166,22 @@ export const WORKSPACE_MODES: WorkspaceModeDef[] = [
     items: [],
   },
 ]
+
+/**
+ * 是否已有落盘的模式偏好（新键，或待一次性迁移的旧键）。
+ *
+ * App 启动时用它区分「新档案」与「老用户」：新档案由 App 显式落到中性 Home
+ * （见 App.vue 的启动初始化），老用户的显式选择一律不被覆盖。store 自身的
+ * 缺省值仍是 video —— 那是「读不到任何偏好」时的内存回退，不是新档案的落点。
+ */
+export function hasStoredWorkspaceMode(): boolean {
+  try {
+    return Boolean(localStorage.getItem(STORAGE_KEY) || localStorage.getItem(LEGACY_STORAGE_KEY))
+  } catch (error) {
+    console.warn('[F10] workspace mode presence check failed', error)
+    return false
+  }
+}
 
 function readStoredMode(): WorkspaceModeId {
   try {
@@ -228,8 +250,10 @@ export const useWorkspaceModeStore = defineStore('workspaceMode', () => {
 
   /** Explicit switch: the caller decides whether to navigate. */
   function setMode(next: WorkspaceModeId) {
-    if (!isModeId(next) || mode.value === next) return
-    mode.value = next
+    if (!isModeId(next)) return
+    if (mode.value !== next) mode.value = next
+    // M-2（2026-12-03）：显式选择即使与当前值相同也落盘（write-through），
+    // 保证「从 Video 点共享路由再 reload」仍恢复用户显式选择，而非仅靠默认值巧合。
     persist(next)
   }
 

@@ -15,14 +15,15 @@
 //!
 //! ## 安全边界
 //! - **不经过 shell**：`Command` 直接 spawn，`args` 原样传参 → 无命令注入面。
-//! - `env` 只透传显式声明的键（不继承额外凭据注入）。
+//! - 先清空继承环境，只注入系统运行必需键与清单 `env` 显式声明的键；
+//!   API token、云凭据、代理 URL 中的凭据等其余宿主变量不会传给第三方进程。
 //! - 每次请求都有超时（默认 20s，钳制到 1..=120s）；超时后调用方拿到结构化错误。
 //! - 进程在 `Drop` 时 `start_kill`，避免退出后残留子进程。
 
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::process::Stdio;
-use std::sync::{Mutex, OnceLock};
+use std::sync::{Arc, Mutex, OnceLock};
 use std::time::Duration;
 
 use serde::{Deserialize, Serialize};
@@ -79,26 +80,25 @@ impl Proc {
         self.seq += 1;
         let id = self.seq;
         let frame = json!({ "jsonrpc": "2.0", "id": id, "method": method, "params": params });
-        self.stdin
-            .write_all(format!("{frame}\n").as_bytes())
-            .await
-            .map_err(|e| format!("写入插件 stdin 失败: {e}"))?;
-        self.stdin
-            .flush()
-            .await
-            .map_err(|e| format!("flush 插件 stdin 失败: {e}"))?;
-
+        let line = format!("{frame}\n");
+        let timeout_ms = self.timeout.as_millis();
         let deadline = tokio::time::Instant::now() + self.timeout;
+        // 写路径也必须受超时约束：子进程不读 stdin 时管道会写满，
+        // `write_all` 会永久挂住，连读超时都轮不到——一次卡死就会拖垮整个插件子系统。
+        let write = async {
+            self.stdin.write_all(line.as_bytes()).await?;
+            self.stdin.flush().await
+        };
+        tokio::time::timeout_at(deadline, write)
+            .await
+            .map_err(|_| format!("写入 `{method}` 请求超时（{timeout_ms}ms，插件未读取 stdin）"))?
+            .map_err(|e| format!("写入插件 stdin 失败: {e}"))?;
+
         loop {
             let mut buf = String::new();
             let read = tokio::time::timeout_at(deadline, self.stdout.read_line(&mut buf))
                 .await
-                .map_err(|_| {
-                    format!(
-                        "等待 `{method}` 响应超时（{}ms）",
-                        self.timeout.as_millis()
-                    )
-                })?
+                .map_err(|_| format!("等待 `{method}` 响应超时（{timeout_ms}ms）"))?
                 .map_err(|e| format!("读取插件 stdout 失败: {e}"))?;
             if read == 0 {
                 return Err("插件进程已退出（stdout EOF）".to_string());
@@ -118,11 +118,18 @@ impl Proc {
 
     async fn notify(&mut self, method: &str, params: Value) -> Result<(), String> {
         let frame = json!({ "jsonrpc": "2.0", "method": method, "params": params });
-        self.stdin
-            .write_all(format!("{frame}\n").as_bytes())
+        let line = format!("{frame}\n");
+        let timeout_ms = self.timeout.as_millis();
+        let deadline = tokio::time::Instant::now() + self.timeout;
+        // 与 request 同一理由：通知也走 stdin，子进程不读同样会写满管道。
+        let write = async {
+            self.stdin.write_all(line.as_bytes()).await?;
+            self.stdin.flush().await
+        };
+        tokio::time::timeout_at(deadline, write)
             .await
-            .map_err(|e| format!("写入插件 stdin 失败: {e}"))?;
-        self.stdin.flush().await.map_err(|e| e.to_string())
+            .map_err(|_| format!("写入 `{method}` 通知超时（{timeout_ms}ms）"))?
+            .map_err(|e| e.to_string())
     }
 }
 
@@ -133,11 +140,15 @@ impl Drop for Proc {
     }
 }
 
-static PROCS: OnceLock<tokio::sync::Mutex<HashMap<String, Proc>>> = OnceLock::new();
+/// 运行中插件表。每个 `Proc` 自带一把锁：`call` 只锁目标插件，
+/// 不再持有全局表锁等待子进程 IO —— 否则一个插件的卡死会让所有插件的
+/// `start`/`stop`/`list` 一起排队。
+type Procs = tokio::sync::Mutex<HashMap<String, Arc<tokio::sync::Mutex<Proc>>>>;
+static PROCS: OnceLock<Procs> = OnceLock::new();
 /// 供**同步** `plugins.coverage` 读取的最近状态快照（非实时，start/stop/call 时刷新）。
 static SNAPSHOT: OnceLock<Mutex<HashMap<String, Value>>> = OnceLock::new();
 
-fn procs() -> &'static tokio::sync::Mutex<HashMap<String, Proc>> {
+fn procs() -> &'static Procs {
     PROCS.get_or_init(|| tokio::sync::Mutex::new(HashMap::new()))
 }
 
@@ -176,14 +187,57 @@ fn resolve_cwd(cwd: Option<&str>, base: &Path) -> PathBuf {
     }
 }
 
+/// 第三方 MCP 进程可继承的宿主系统键。
+///
+/// 不能直接复用完整沙箱白名单：`HOME` / `USERPROFILE` / `APPDATA` 会让进程读到
+/// 用户配置与缓存；`HTTP_PROXY` / `HTTPS_PROXY` 可能内嵌账号密码。这里只保留
+/// 可执行文件解析、系统库与临时目录所需的最小集合。插件需要其他变量时必须在
+/// 清单 `mcp.env` 中显式声明。
+const SYSTEM_ENV_KEYS: &[&str] = &[
+    "PATH",
+    "PATHEXT",
+    "SystemRoot",
+    "SystemDrive",
+    "WINDIR",
+    "COMSPEC",
+    "TEMP",
+    "TMP",
+    "LANG",
+    "LC_ALL",
+    "TERM",
+];
+
+#[cfg(windows)]
+fn env_key_eq(left: &str, right: &str) -> bool {
+    left.eq_ignore_ascii_case(right)
+}
+
+#[cfg(not(windows))]
+fn env_key_eq(left: &str, right: &str) -> bool {
+    left == right
+}
+
+/// 先清空宿主环境，再注入系统必需值和插件显式声明的值。
+///
+/// Windows 的环境变量名不区分大小写：若清单声明 `path`，必须移除已复制的
+/// `PATH`，否则 `env`/`envs` 的顺序组合可能留下两个同名项，实际取值不确定。
+fn apply_child_environment(cmd: &mut Command, declared: &HashMap<String, String>) {
+    cmd.env_clear();
+    for key in SYSTEM_ENV_KEYS {
+        if declared.keys().any(|name| env_key_eq(name, key)) {
+            continue;
+        }
+        if let Some(value) = std::env::var_os(key) {
+            cmd.env(key, value);
+        }
+    }
+    cmd.envs(declared);
+}
+
 /// 启动插件 MCP 进程并完成 `initialize` + `tools/list`。
 ///
 /// `base` 是清单所在目录（相对路径基准）。
-pub async fn start(
-    name: &str,
-    spec: &McpLaunchSpec,
-    base: &Path,
-) -> Result<Value, String> {
+pub async fn start(name: &str, spec: &McpLaunchSpec, base: &Path) -> Result<Value, String> {
     if name.trim().is_empty() {
         return Err("插件名不可为空".to_string());
     }
@@ -202,9 +256,7 @@ pub async fn start(
         .stdout(Stdio::piped())
         .stderr(Stdio::null())
         .kill_on_drop(true);
-    for (k, v) in &spec.env {
-        cmd.env(k, v);
-    }
+    apply_child_environment(&mut cmd, &spec.env);
     let mut child = cmd
         .spawn()
         .map_err(|e| format!("启动插件进程失败（{}）: {e}", exe.display()))?;
@@ -257,7 +309,10 @@ pub async fn start(
             "command": spec.command,
         }),
     );
-    procs().lock().await.insert(name.to_string(), proc);
+    procs()
+        .lock()
+        .await
+        .insert(name.to_string(), Arc::new(tokio::sync::Mutex::new(proc)));
     Ok(json!({
         "ok": true,
         "name": name,
@@ -276,10 +331,16 @@ pub async fn stop(name: &str) -> Value {
     let was_running = removed.is_some();
     // kill_on_drop 只在 drop 时发 kill 信号、不等收尸：显式 kill + wait 确认进程真的退出，
     // 退出码进响应 —— 「已停止」必须是进程侧事实，不是句柄从表里消失。
+    // 若此刻正有一次 `call` 持有该插件锁，这里会等它结束（call 自身有读写超时兜底）。
     let exit_code = match removed {
-        Some(mut proc) => {
+        Some(arc) => {
+            let mut proc = arc.lock().await;
             let _ = proc.child.kill().await;
-            proc.child.wait().await.ok().and_then(|status| status.code())
+            proc.child
+                .wait()
+                .await
+                .ok()
+                .and_then(|status| status.code())
         }
         None => None,
     };
@@ -301,7 +362,12 @@ fn refresh_liveness() {
         return;
     };
     let mut dead: Vec<(String, String)> = Vec::new();
-    for (name, proc) in procs.iter_mut() {
+    for (name, arc) in procs.iter() {
+        // 单插件锁拿不到说明它正被 `call` 使用：保持现状，不把活着的插件误判成死的，
+        // 也不阻塞一次状态查询。
+        let Ok(mut proc) = arc.try_lock() else {
+            continue;
+        };
         match proc.child.try_wait() {
             Ok(Some(status)) => {
                 dead.push((name.clone(), format!("进程已退出（{status}）")));
@@ -355,30 +421,38 @@ pub fn list() -> Value {
 
 /// 调用插件工具。
 pub async fn call(name: &str, tool: &str, args: Value) -> Result<Value, String> {
-    let mut guard = procs().lock().await;
+    // 只持全局表锁取一次 Arc，随后立刻释放：真正的等待发生在该插件自己的锁上。
+    let arc = {
+        let guard = procs().lock().await;
+        guard.get(name).cloned()
+    };
+    let Some(arc) = arc else {
+        return Err(format!("插件 `{name}` 未运行（先 plugins.mcp.start）"));
+    };
+    let mut proc = arc.lock().await;
     // 快照说 running 不代表进程还活着：先向子进程要一次真实状态，
     // 已退出就移除并回报原因，而不是把调用打到死进程上再抛 IO 错。
-    let dead_status = match guard.get_mut(name) {
-        Some(proc) => proc.child.try_wait().ok().flatten(),
-        None => None,
-    };
+    let dead_status = proc.child.try_wait().ok().flatten();
     if let Some(status) = dead_status {
         let reason = format!("插件 `{name}` 进程已退出（{status}），请重新 plugins.mcp.start");
-        guard.remove(name);
-        drop(guard);
+        drop(proc);
+        {
+            let mut guard = procs().lock().await;
+            // 仅当表里仍是这只 Arc 时才移除：期间可能已被 start 换成新进程。
+            if guard.get(name).is_some_and(|cur| Arc::ptr_eq(cur, &arc)) {
+                guard.remove(name);
+            }
+        }
         set_snapshot(
             name,
             json!({ "running": false, "tools": [], "error": reason }),
         );
         return Err(reason);
     }
-    let proc = guard
-        .get_mut(name)
-        .ok_or_else(|| format!("插件 `{name}` 未运行（先 plugins.mcp.start）"))?;
     let result = proc
         .request("tools/call", json!({ "name": tool, "arguments": args }))
         .await?;
-    drop(guard);
+    drop(proc);
     Ok(json!({ "ok": true, "name": name, "tool": tool, "result": result }))
 }
 
@@ -413,8 +487,13 @@ pub async fn stop_all() -> usize {
     let mut guard = procs().lock().await;
     let names: Vec<String> = guard.keys().cloned().collect();
     for name in &names {
-        set_snapshot(name, json!({ "running": false, "tools": [], "error": Value::Null }));
+        set_snapshot(
+            name,
+            json!({ "running": false, "tools": [], "error": Value::Null }),
+        );
     }
+    // 清表即移除所有 Arc；若有 `call` 仍持有某只 Arc，该进程会在那次调用
+    // 结束（受读写超时约束）后随 Arc 析构而 kill_on_drop——不会无限期存活。
     guard.clear();
     names.len()
 }
@@ -444,14 +523,14 @@ pub(crate) async fn debug_insert_running_proc(name: &str) {
     let stdout = child.stdout.take().expect("test child stdout");
     procs().lock().await.insert(
         name.to_string(),
-        Proc {
+        Arc::new(tokio::sync::Mutex::new(Proc {
             child,
             stdin,
             stdout: BufReader::new(stdout),
             seq: 0,
             tools: Vec::new(),
             timeout: Duration::from_secs(5),
-        },
+        })),
     );
     set_snapshot(
         name,
@@ -469,13 +548,14 @@ mod tests {
             r#"{"command":"python","args":["server.py"],"cwd":".","timeoutMs":8000}"#,
         )
         .unwrap();
-        assert_eq!(camel.timeout_ms, 8_000, "camelCase 必须生效（不能静默回默认值）");
+        assert_eq!(
+            camel.timeout_ms, 8_000,
+            "camelCase 必须生效（不能静默回默认值）"
+        );
         assert_eq!(camel.effective_timeout(), Duration::from_millis(8_000));
 
-        let snake: McpLaunchSpec = serde_json::from_str(
-            r#"{"command":"python","timeout_ms":3000}"#,
-        )
-        .unwrap();
+        let snake: McpLaunchSpec =
+            serde_json::from_str(r#"{"command":"python","timeout_ms":3000}"#).unwrap();
         assert_eq!(snake.timeout_ms, 3_000, "snake_case 别名必须兼容");
     }
 
@@ -525,6 +605,91 @@ mod tests {
         assert_eq!(resolve_cwd(None, base), base.to_path_buf());
         assert_eq!(resolve_cwd(Some("  "), base), base.to_path_buf());
         assert_eq!(resolve_cwd(Some("sub"), base), base.join("sub"));
+    }
+
+    const ENV_PROBE: &str = "MARGUERITE_MCP_ENV_PROBE_CHILD";
+    const ENV_FAKE_SECRET: &str = "MARGUERITE_MCP_FAKE_CLOUD_CREDENTIAL";
+    const ENV_DECLARED: &str = "MARGUERITE_MCP_DECLARED_SETTING";
+    const ENV_EXPECTED_SYSTEM_KEY: &str = "MARGUERITE_MCP_EXPECTED_SYSTEM_KEY";
+    const ENV_EXPECTED_SYSTEM_VALUE: &str = "MARGUERITE_MCP_EXPECTED_SYSTEM_VALUE";
+
+    struct RestoreEnv {
+        key: &'static str,
+        previous: Option<std::ffi::OsString>,
+    }
+
+    impl Drop for RestoreEnv {
+        fn drop(&mut self) {
+            match self.previous.take() {
+                Some(value) => std::env::set_var(self.key, value),
+                None => std::env::remove_var(self.key),
+            }
+        }
+    }
+
+    /// 子进程入口：断言失败会以非零退出码回传父测试。
+    fn run_environment_probe_if_requested() {
+        if std::env::var_os(ENV_PROBE).is_none() {
+            return;
+        }
+        assert!(
+            std::env::var_os(ENV_FAKE_SECRET).is_none(),
+            "未声明的宿主敏感变量不得出现在 MCP 子进程"
+        );
+        assert_eq!(
+            std::env::var(ENV_DECLARED).as_deref(),
+            Ok("declared-fake-value"),
+            "清单显式声明的变量必须可见"
+        );
+        let system_key =
+            std::env::var(ENV_EXPECTED_SYSTEM_KEY).expect("测试应传入一个父进程实际存在的系统键名");
+        let expected =
+            std::env::var_os(ENV_EXPECTED_SYSTEM_VALUE).expect("测试应传入系统键的期望值");
+        assert_eq!(
+            std::env::var_os(&system_key).as_ref(),
+            Some(&expected),
+            "系统必需键 {system_key} 必须按原值注入"
+        );
+        std::process::exit(0);
+    }
+
+    /// 用当前测试二进制作为真实子进程，证明不是只过滤了返回值：
+    /// 父进程临时放入假云凭据，子进程必须看不到；显式声明键和系统键必须可见。
+    #[tokio::test]
+    async fn child_environment_hides_undeclared_secrets_and_keeps_allowlist() {
+        run_environment_probe_if_requested();
+
+        let previous = std::env::var_os(ENV_FAKE_SECRET);
+        std::env::set_var(ENV_FAKE_SECRET, "fake-not-a-real-credential");
+        let _restore = RestoreEnv {
+            key: ENV_FAKE_SECRET,
+            previous,
+        };
+
+        let (system_key, system_value) = SYSTEM_ENV_KEYS
+            .iter()
+            .find_map(|key| std::env::var(key).ok().map(|value| (*key, value)))
+            .expect("测试进程至少应有一个可按 UTF-8 读取的系统必需环境键");
+        let mut declared = HashMap::new();
+        declared.insert(ENV_PROBE.to_string(), "1".to_string());
+        declared.insert(ENV_DECLARED.to_string(), "declared-fake-value".to_string());
+        declared.insert(ENV_EXPECTED_SYSTEM_KEY.to_string(), system_key.to_string());
+        declared.insert(ENV_EXPECTED_SYSTEM_VALUE.to_string(), system_value);
+
+        let test_name =
+            "plugins::mcp_launch::tests::child_environment_hides_undeclared_secrets_and_keeps_allowlist";
+        let mut cmd = Command::new(std::env::current_exe().expect("当前测试可执行文件"));
+        cmd.args([test_name, "--exact", "--nocapture"])
+            .stdin(Stdio::null())
+            .stdout(Stdio::piped())
+            .stderr(Stdio::piped());
+        apply_child_environment(&mut cmd, &declared);
+        let output = cmd.output().await.expect("启动环境探针子进程失败");
+        assert!(
+            output.status.success(),
+            "环境探针子进程失败：\n{}",
+            String::from_utf8_lossy(&output.stderr)
+        );
     }
 
     #[tokio::test]

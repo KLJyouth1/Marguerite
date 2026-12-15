@@ -269,13 +269,36 @@ fn complexity_tier(input: &ClassifyInput) -> PersonaTier {
     let has = |kws: &[&str]| kws.iter().any(|k| lower.contains(&k.to_ascii_lowercase()));
 
     if has(&[
-        "代码", "函数", "重构", "bug", "修复", "cargo", "rust", "python", "impl ", "fn ",
-        "code", "refactor", "api", "数据库", "sql",
+        "代码",
+        "函数",
+        "重构",
+        "bug",
+        "修复",
+        "cargo",
+        "rust",
+        "python",
+        "impl ",
+        "fn ",
+        "code",
+        "refactor",
+        "api",
+        "数据库",
+        "sql",
     ]) {
         PersonaTier::Coder
     } else if has(&[
-        "工具", "终端", "shell", "浏览器", "桌面", "脚本", "部署", "运维", "deploy", "terminal",
-        "browser", "自动化",
+        "工具",
+        "终端",
+        "shell",
+        "浏览器",
+        "桌面",
+        "脚本",
+        "部署",
+        "运维",
+        "deploy",
+        "terminal",
+        "browser",
+        "自动化",
     ]) {
         PersonaTier::Tooler
     } else if input.context_tokens_est >= COMPLEXITY_CONTEXT_TOKENS {

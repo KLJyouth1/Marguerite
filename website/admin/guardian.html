@@ -21,6 +21,39 @@
 <link rel="stylesheet" href="../assets/nav/nav.css">
 <link rel="stylesheet" href="../assets/atlas/atlas.css">
 <link rel="stylesheet" href="admin.css">
+<link rel="stylesheet" href="admin-viz.css">
+<style>
+/* 超脑值班分区（#superbrain）：四个 tab、值班摘要四指标、告警确认与误报、
+   kill-switch 二次确认、身份核验。变量全部取自 styles.css，本块不新造颜色。 */
+.sb { margin: 0 0 1.6rem; }
+.sb-tabs { display: flex; flex-wrap: wrap; gap: .5rem; margin: 0 0 1rem; }
+.sb-tab {
+  min-height: 44px; padding: .4rem 1rem; border: 1px solid var(--border-2);
+  border-radius: 999px; background: transparent; color: var(--text-2);
+  font: inherit; cursor: pointer;
+}
+.sb-tab[aria-selected="true"] {
+  background: var(--accent-soft); color: var(--accent); border-color: var(--accent);
+}
+.sb-view { margin: 0 0 1.4rem; }
+.sb-thread {
+  border: 1px solid var(--border); border-radius: .6rem; padding: .8rem;
+  min-height: 5rem; max-height: 24rem; overflow: auto; margin: 0 0 .8rem;
+}
+.sb-msg { margin: 0 0 .7rem; line-height: 1.7; }
+.sb-msg b { display: block; font-size: .82rem; color: var(--text-3); font-weight: 600; }
+.sb-card { border: 1px solid var(--border); border-radius: .6rem; padding: .6rem .8rem; margin: 0 0 .6rem; }
+.sb-composer { display: flex; flex-wrap: wrap; gap: .6rem; align-items: center; margin: 0 0 .6rem; }
+.sb-composer input {
+  flex: 1 1 16rem; min-height: 44px; padding: .4rem .7rem;
+  border: 1px solid var(--border-2); border-radius: .6rem;
+  background: transparent; color: var(--text); font: inherit;
+}
+.sb-label { font-size: .88rem; color: var(--text-2); }
+.sb-item { border-bottom: 1px solid var(--border); padding: .6rem 0; }
+.sb-item__acts { display: flex; flex-wrap: wrap; gap: .5rem; margin: .4rem 0 0; }
+.sb-metric { font-size: 1.4rem; font-weight: 700; }
+</style>
 </head>
 <body>
 
@@ -89,11 +122,132 @@
 <p class="admin-src">数据来源：<strong>未接通</strong>：大管家后端（监督者、记忆系统、模型无关层）处于骨架阶段，指挥台分区暂无真实数据源；本页所有卡片、队列、名册、日志视图在接通前一律标“未接通”，不编数字、不做假执行。模型配置、抖音分区、安全运维、财务核对见本页下方各分区。服务端阶段 3–6 的纯函数模块已写（<code>server/app/guardian/douyin.py</code> 三段式、<code>subagents.py</code> 九子智能体分批上线、<code>security_ops.py</code> 安全运维闭环、<code>finance.py</code> 财务核对函数），未接路由、未部署到服务器、未接入运行链，指挥台接口仍待部署。</p>
 <p class="admin-src">可见角色：仅所有者（Noah）可见；RBAC 四层骨架（所有者唯一 → 管理员 → 单职能窄角色 → 只读），权限 enforcement 需后端。</p>
 
+<section class="viz-card" aria-labelledby="vizGuardianTitle">
+  <div class="viz-card__head">
+    <h2 class="viz-card__title" id="vizGuardianTitle">九智能体 · 状态环</h2>
+    <em class="admin-badge">未接通</em>
+  </div>
+  <div class="viz-ring" role="img" aria-label="九个智能体状态示意：均未接通，后端未部署，不显示任何数字">
+    <svg viewBox="0 0 120 120" aria-hidden="true" focusable="false">
+      <circle class="viz-ring__track" cx="60" cy="60" r="46"></circle>
+      <circle class="viz-ring__progress viz-ring__progress--off" cx="60" cy="60" r="46"></circle>
+      <g class="viz-ring__dots">
+        <circle class="viz-dot viz-dot--off" cx="60" cy="6" r="3"></circle>
+        <circle class="viz-dot viz-dot--off" cx="92.4" cy="21" r="3"></circle>
+        <circle class="viz-dot viz-dot--off" cx="106" cy="54" r="3"></circle>
+        <circle class="viz-dot viz-dot--off" cx="93.6" cy="90" r="3"></circle>
+        <circle class="viz-dot viz-dot--off" cx="65.4" cy="106" r="3"></circle>
+        <circle class="viz-dot viz-dot--off" cx="28.8" cy="96" r="3"></circle>
+        <circle class="viz-dot viz-dot--off" cx="14" cy="63" r="3"></circle>
+        <circle class="viz-dot viz-dot--off" cx="26.4" cy="27" r="3"></circle>
+        <circle class="viz-dot viz-dot--off" cx="54" cy="12" r="3"></circle>
+      </g>
+    </svg>
+    <span class="viz-ring__center"><b>—</b><small>状态<br>未接通</small></span>
+    <div class="viz-ring__meta"><b>九个子智能体 · 状态未接通</b><span>状态、成本、失败日志等动态字段依赖后端接口，接通前一律标“未接通”，不编数字、不做假执行。</span></div>
+  </div>
+  <div class="viz-legend"><span><i class="viz-dot viz-dot--off"></i>未接通（当前）</span><span><i class="viz-dot viz-dot--on"></i>已接通（需真实接口）</span></div>
+  <p class="viz-card__note">圆点仅表示“有无真实数据源”：全部灰描边 = 全部未接通；本卡<strong>不显示任何数字</strong>，也不代表接通进度。</p>
+</section>
+
 <h2>总览：只放异常与待决</h2>
 <p class="admin-note">正常状态折叠；死掉的任务显示为失败，不显“ok”。</p>
 <div class="admin-grid">
 <section class="admin-card" aria-label="待审核 Skill 数"><h3>待审核 Skill 数</h3><p><em class="admin-badge">未接通</em></p><p class="admin-note">需要的接口：<code>/api/v1/admin/review/skills</code></p><p><a href="review-skills.html">去 Skill 上架审核队列</a></p></section><section class="admin-card" aria-label="待处理举报数"><h3>待处理举报数</h3><p><em class="admin-badge">未接通</em></p><p class="admin-note">需要的接口：<code>/api/v1/admin/review/reports</code>（举报队列；此前误写为 Skill 队列接口，2026-11-30 闭环审计 D-05 已修正）</p><p><a href="review-skills.html">去审核队列（举报关联的条目在该队列中处理）</a></p></section><section class="admin-card" aria-label="待结算分成笔数"><h3>待结算分成笔数</h3><p><em class="admin-badge">未接通</em></p><p class="admin-note">需要的接口：<code>/api/v1/admin/finance</code></p><p><a href="finance.html">去财务总览</a></p></section><section class="admin-card" aria-label="待复核舆情数"><h3>待复核舆情数</h3><p><em class="admin-badge" id="guardianOpinionBadge">未接通</em></p><p class="admin-note">需要的接口：<code>/api/v1/admin/guardian/opinion</code>（待部署）</p><p class="admin-note">舆情分级 N1/N2/N3 按管控稿 §7；舆情本身不是证据，舆情触发的是“复核”，不是“处置”。</p></section><section class="admin-card" aria-label="大管家待决"><h3>大管家待决</h3><p><em class="admin-badge" id="guardianPendingBadge">未接通</em></p><p class="admin-note">审批队列数、未完成领域数、告警数。需要的接口：<code>/api/v1/admin/guardian/pending</code>（待部署）</p><p><a href="#approval">去审批队列</a></p></section>
 </div>
+
+<h2 id="superbrain">超脑值班</h2>
+<p class="admin-note">本分区与浏览器扩展（<code>extensions/superbrain</code>）是同一套能力、同一批接口：四个分区（对话 / 审批记录 / 设置 / 系统体检）、值班摘要四指标（待确认 / 待升级 / 自动防御 / 邮件通道）、告警确认与误报、kill-switch 二次确认、身份核验。沿用本页总览原则——只展示异常与待决；沉默纪律——平时只报异常与待决，每天一封晨报。读写接口都只认 owner 会话（见 <code>server/app/superbrain/alerts_api.py</code> 与 <code>agent_api.py</code>）；写操作带 <code>X-Admin-CSRF</code>，审批人由服务端从已认证身份推导，本页不传 <code>approved_by</code>。接口未部署、未登录或未完成多因子核验时，本分区只显示「未接通」与原因，不编数字、不做假执行。</p>
+
+<div class="sb" data-sb-root>
+  <div class="sb-tabs" role="tablist" aria-label="超脑值班分区">
+    <button class="sb-tab" type="button" role="tab" id="sb-tab-chat" aria-controls="sb-view-chat" aria-selected="true" data-sb-tab="chat">对话</button>
+    <button class="sb-tab" type="button" role="tab" id="sb-tab-approvals" aria-controls="sb-view-approvals" aria-selected="false" data-sb-tab="approvals" tabindex="-1">审批记录</button>
+    <button class="sb-tab" type="button" role="tab" id="sb-tab-settings" aria-controls="sb-view-settings" aria-selected="false" data-sb-tab="settings" tabindex="-1">设置</button>
+    <button class="sb-tab" type="button" role="tab" id="sb-tab-system" aria-controls="sb-view-system" aria-selected="false" data-sb-tab="system" tabindex="-1">系统体检</button>
+  </div>
+  <p class="admin-note" data-sb-identity role="status">身份核验：正在确认管理台会话…</p>
+  <section class="sb-view" id="sb-view-chat" role="tabpanel" aria-labelledby="sb-tab-chat">
+    <div class="sb-thread" data-sb-thread role="log" aria-live="polite"></div>
+    <form class="sb-composer" data-sb-chat-form novalidate>
+      <label class="sb-label" for="sbChatInput">给超脑发消息</label>
+      <input id="sbChatInput" type="text" autocomplete="off" placeholder="问超脑当前状态（对话本身不执行任何动作）" disabled>
+      <button class="btn btn--sm" type="submit" data-sb-chat-send disabled>发送</button>
+    </form>
+    <p class="admin-note" data-sb-chat-note>未接通：对话接口只认 owner 会话，且服务端要配好模型密钥；未接通时不显示任何回复，也不显示假回复。</p>
+  </section>
+
+  <section class="sb-view" id="sb-view-approvals" role="tabpanel" aria-labelledby="sb-tab-approvals" hidden>
+    <div class="admin-grid">
+      <section class="admin-card" aria-label="待确认"><h3>待确认</h3><p class="sb-metric" data-sb-metric="alerts">—</p><p class="admin-note" data-sb-metric-note="alerts">未接通</p></section>
+      <section class="admin-card" aria-label="待升级"><h3>待升级</h3><p class="sb-metric" data-sb-metric="due">—</p><p class="admin-note" data-sb-metric-note="due">未接通</p></section>
+      <section class="admin-card" aria-label="自动防御"><h3>自动防御</h3><p class="sb-metric" data-sb-metric="defense">—</p><p class="admin-note" data-sb-metric-note="defense">未接通</p></section>
+      <section class="admin-card" aria-label="邮件通道"><h3>邮件通道</h3><p class="sb-metric" data-sb-metric="mail">—</p><p class="admin-note" data-sb-metric-note="mail">未接通</p></section>
+    </div>
+    <p class="sb-item__acts">
+      <button class="btn btn--sm" type="button" data-sb-digest disabled>看今日晨报</button>
+      <button class="btn btn--sm" type="button" data-sb-refresh>刷新</button>
+      <button class="btn btn--sm" type="button" data-sb-escalate disabled>立即升级扫描</button>
+    </p>
+    <div class="sb-card" data-sb-digest-box hidden></div>
+    <div class="sb-card" data-sb-escalate-box hidden></div>
+    <h3>待批与告警</h3>
+    <p class="admin-note">同一根因一小时内只发一次，重复只计数；page 立即走邮件，ticket 到期未确认升级邮件，info 只进晨报。每条未确认告警可「确认」或「误报」——误报会让该根因规则降档一级并记录，只影响此后新收的同根因告警，不改写历史。</p>
+    <div data-sb-alerts>未接通：无真实告警源。</div>
+    <h3>待升级</h3>
+    <div data-sb-due>未接通</div>
+    <h3>最近巡检 / 异常时间线</h3>
+    <div data-sb-timeline>未接通</div>
+  </section>
+
+  <section class="sb-view" id="sb-view-settings" role="tabpanel" aria-labelledby="sb-tab-settings" hidden>
+    <section class="admin-card" aria-label="kill-switch">
+      <h3>kill-switch（两个闸，不是同一个按钮）</h3>
+      <p class="admin-note">停自动防御 = 防御器回 log_only（只记录、不响应）；接管 = 之后所有动作都要 Noah 点，超脑只读；恢复常态 = 按审批门继续。每次切换都记操作人、时间与原因。启用前必演练。</p>
+      <p><label class="sb-label" for="sbKillReason">切换原因（写进历史）</label> <input id="sbKillReason" type="text" maxlength="500" placeholder="为什么切" disabled></p>
+      <p class="sb-item__acts">
+        <button class="btn btn--sm" type="button" data-sb-kill="stop-defense" disabled>停自动防御（回 log_only）</button>
+        <button class="btn btn--sm" type="button" data-sb-kill="takeover" disabled>接管（之后都要 Noah 点）</button>
+        <button class="btn btn--sm" type="button" data-sb-kill="resume" disabled>恢复常态</button>
+      </p>
+      <p class="admin-note" data-sb-kill-note>未接通：kill-switch 接口未接通，按钮禁用。</p>
+    </section>
+    <section class="admin-card" aria-label="扩展 token">
+      <h3>扩展 token</h3>
+      <p class="admin-note">token 短期、绑定设备、只能调超脑接口，不能调用户 / 财务 / 支付接口；明文只在签发时显示一次，服务端只存哈希。签发与列表在值班面板里做，本页只留一键吊销。</p>
+      <p class="sb-item__acts"><button class="btn btn--sm" type="button" data-sb-tokens-revoke-all disabled>一键吊销全部扩展 token</button></p>
+      <p class="admin-note" data-sb-tokens-note>未接通：按钮禁用。</p>
+    </section>
+    <section class="admin-card" aria-label="身份核验">
+      <h3>身份核验</h3>
+      <p class="admin-note">超脑只认已登录并完成多因子核验的 owner。浏览器里没登录，本页拿不到任何数据；本页不带扩展 token，也不替任何人代跑。</p>
+      <p class="sb-item__acts"><a class="btn btn--sm" href="/account/?mode=login&amp;next=%2Fadmin%2Flogin">去登录 / 核验</a></p>
+      <p class="admin-note" data-sb-identity-detail>未接通</p>
+    </section>
+    <section class="admin-card" aria-label="扩展权限开关">
+      <h3>权限开关（扩展）</h3>
+      <p class="admin-note">观察 / 通知 / 触发已批准的维护动作 / 起草修复四档开关存在扩展本机存储里，服务端不持有，服务端也没有对应接口——本页如实显示「未接通」，不显示开关状态。</p>
+      <ul class="admin-todos">
+        <li>观察（健康 / 告警 / 审批只读）— 未接通</li>
+        <li>通知（浏览器通知与角标）— 未接通</li>
+        <li>触发已批准的维护动作 — 未接通</li>
+        <li>起草修复（diff 展示，批准后才执行）— 未接通</li>
+      </ul>
+    </section>
+  </section>
+
+  <section class="sb-view" id="sb-view-system" role="tabpanel" aria-labelledby="sb-tab-system" hidden>
+    <h3>系统体检（只读）</h3>
+    <div class="admin-grid">
+      <section class="admin-card" aria-label="维护"><h3>维护</h3><p data-sb-maintenance>未接通</p></section>
+      <section class="admin-card" aria-label="部署完整性"><h3>部署完整性</h3><p data-sb-integrity>未接通</p></section>
+      <section class="admin-card" aria-label="子智能体名册"><h3>子智能体名册</h3><p data-sb-agents>未接通</p></section>
+    </div>
+    <p class="admin-note" data-sb-version>版本：未接通</p>
+    <p class="sb-item__acts"><button class="btn btn--sm" type="button" data-sb-refresh>刷新</button></p>
+  </section>
+</div>
+<p class="admin-note">误报反馈：告警列表里每条未确认告警可点“误报”，该根因规则自动降档一级（page → ticket → info）并记录；降档只影响此后新收的同根因告警，不改写历史。邮件通道诚实状态：沙箱模式（<code>MT_MAIL_MODE=sandbox</code>）下显示“未发出”，绝不显示“已发送”；上线前置：<code>MT_MAIL_MODE=smtp</code> + 已验证的 SMTP。</p>
 
 <h2>晨报</h2>
 <p><em class="admin-badge" id="guardianBriefBadge">未接通</em></p>
@@ -143,7 +297,7 @@
 <p class="admin-note">模型状态：待配置。需要的接口：<code>/api/v1/admin/guardian/model-config</code>（待部署）。服务端实现见 <code>server/app/guardian/registry.py</code>、<code>adapters.py</code>、<code>probe.py</code>。</p>
 <div class="admin-grid">
 <section class="admin-card" aria-label="模型 API（凭证）"><h3>模型 API（凭证）</h3><p class="admin-note">占位符：<code>vault://guardian/providers/&lt;provider-id&gt;/api-key</code>。只存引用，绝不存明文密钥；后台只显示掩码。</p><p><input type="password" placeholder="凭证引用占位符，不填真实密钥" disabled aria-label="模型 API 凭证引用"></p></section>
-<section class="admin-card" aria-label="接入地址"><h3>接入地址（base_url）</h3><p class="admin-note">换厂商只改一行配置：base_url + key + 模型名。</p><p><input type="url" placeholder="https://api.example.com/v1" disabled aria-label="接入地址"></p></section>
+<section class="admin-card" aria-label="接入地址"><h3>接入地址（base_url）</h3><p class="admin-note">换厂商只改一行配置：base_url + key + 模型名。</p><p><input type="url" placeholder="填厂商的接口根地址（未接通，不填真实地址）" disabled aria-label="接入地址"></p></section>
 <section class="admin-card" aria-label="协议选择"><h3>协议选择</h3><p class="admin-note">OpenAI 兼容（默认实现）/ Anthropic 原生 / Gemini 原生；Responses API 仅预留枚举位，首期不实现。</p><p><select disabled aria-label="协议选择"><option>OpenAI 兼容</option><option>Anthropic 原生（未实现，待接入）</option><option>Gemini 原生（未实现，待接入）</option></select></p></section>
 <section class="admin-card" aria-label="模型名称"><h3>模型名称</h3><p class="admin-note">注册表模型标识。新模型默认“未知能力”，首次调用只做最小能力探测。</p><p><input type="text" placeholder="模型标识" disabled aria-label="模型名称"></p></section>
 </div>
@@ -218,7 +372,7 @@
 <img class="foot__cabin" src="../assets/brand/svg/cabin-silhouette.svg" alt="" aria-hidden="true" loading="lazy" decoding="async">
 </footer>
 <script src="../login-host-guard.js" defer></script>
-<script src="admin.js" defer></script>
+<script src="legacy-admin.js" defer></script>
 <script src="../site-auth.js" defer></script>
 <script src="../assets/brand-bloom.js" defer></script>
 <script src="../assets/nav/nav.js" defer></script>
@@ -306,5 +460,515 @@
 })();
 </script>
 
+<script>
+/* 超脑值班分区接线：与浏览器扩展同一批同源接口（读 /api/superbrain/ 下的只读端点，
+   写操作带 X-Admin-CSRF）。规则：
+   - 先过身份核验（GET /api/admin/session）；未登录或未完成多因子核验时整区只显示
+     「未接通」与原因，写按钮保持禁用。
+   - 任何接口失败都如实写「未接通：<原因>」，不编数字、不做假执行。
+   - 写动作（告警确认、误报、kill-switch、吊销 token、对话写动作卡）都要人工确认；
+     kill-switch 要二次确认；对话写动作卡另带 confirmed=true，审批人由服务端从
+     已认证身份推导，本页不传 approved_by。
+   - 所有文本走 textContent，不拼 innerHTML。 */
+(function () {
+  'use strict';
+  var root = document.querySelector('[data-sb-root]');
+  if (!root) return;
+  var API = '/api/superbrain';
+  var csrf = '';
+  var owner = false;
+
+  function $(sel, scope) { return (scope || root).querySelector(sel); }
+  function $$(sel, scope) {
+    return Array.prototype.slice.call((scope || root).querySelectorAll(sel));
+  }
+  function clear(node) { while (node && node.firstChild) node.removeChild(node.firstChild); }
+  function make(tag, cls, text) {
+    var node = document.createElement(tag);
+    if (cls) node.className = cls;
+    if (text !== undefined && text !== null) node.textContent = String(text);
+    return node;
+  }
+  function setText(sel, text) {
+    var node = $(sel);
+    if (node) node.textContent = text;
+  }
+  function reasonOf(status) {
+    if (status === 401) return '未登录（HTTP 401）';
+    if (status === 403) return '无权限或未完成多因子核验（HTTP 403）';
+    if (status === 404) return '接口未部署（HTTP 404）';
+    if (status === 409) return '需要人工确认（HTTP 409）';
+    if (status === 503) return '服务端未接线（HTTP 503）';
+    if (status === 0) return '接口不可达';
+    return '接口返回 HTTP ' + status;
+  }
+  function errorText(res) {
+    var data = res && res.data;
+    var detail = data && (data.error || data.detail);
+    if (typeof detail === 'string' && detail) return detail;
+    return reasonOf(res ? res.status : 0);
+  }
+  function readResponse(r) {
+    return r.text().then(function (text) {
+      var data = null;
+      try { data = text ? JSON.parse(text) : null; } catch (e) {}
+      return { ok: r.ok, status: r.status, data: data };
+    });
+  }
+  function get(path) {
+    return fetch(API + path, {
+      method: 'GET', credentials: 'same-origin', cache: 'no-store',
+      headers: { Accept: 'application/json' }
+    }).then(readResponse).catch(function () {
+      return { ok: false, status: 0, data: null };
+    });
+  }
+  function post(path, body) {
+    return fetch(API + path, {
+      method: 'POST', credentials: 'same-origin', cache: 'no-store',
+      headers: {
+        'Content-Type': 'application/json', Accept: 'application/json',
+        'X-Admin-CSRF': csrf
+      },
+      body: JSON.stringify(body || {})
+    }).then(readResponse).catch(function () {
+      return { ok: false, status: 0, data: null };
+    });
+  }
+
+  /* ---- 分区切换 ---- */
+  var VIEWS = ['chat', 'approvals', 'settings', 'system'];
+  var tabs = $$('[data-sb-tab]');
+  function showTab(name) {
+    tabs.forEach(function (tab) {
+      var on = tab.getAttribute('data-sb-tab') === name;
+      tab.setAttribute('aria-selected', on ? 'true' : 'false');
+      if (on) tab.removeAttribute('tabindex'); else tab.setAttribute('tabindex', '-1');
+    });
+    VIEWS.forEach(function (view) {
+      var panel = document.getElementById('sb-view-' + view);
+      if (panel) panel.hidden = view !== name;
+    });
+  }
+  tabs.forEach(function (tab, index) {
+    tab.addEventListener('click', function () { showTab(tab.getAttribute('data-sb-tab')); });
+    tab.addEventListener('keydown', function (event) {
+      if (event.key !== 'ArrowRight' && event.key !== 'ArrowLeft') return;
+      event.preventDefault();
+      var step = event.key === 'ArrowRight' ? 1 : tabs.length - 1;
+      var target = tabs[(index + step) % tabs.length];
+      target.focus();
+      showTab(target.getAttribute('data-sb-tab'));
+    });
+  });
+
+  /* ---- 身份核验与写开关 ---- */
+  function setWriteEnabled(enabled) {
+    ['[data-sb-kill]', '[data-sb-tokens-revoke-all]', '[data-sb-digest]',
+     '[data-sb-escalate]', '[data-sb-chat-send]', '#sbChatInput', '#sbKillReason'
+    ].forEach(function (sel) {
+      $$(sel).forEach(function (node) { node.disabled = !enabled; });
+    });
+  }
+  function setIdentity(text, connected) {
+    setText('[data-sb-identity]', '身份核验：' + text);
+    setText('[data-sb-identity-detail]', text);
+    owner = connected;
+    setWriteEnabled(connected);
+  }
+  function setMetric(name, value, note) {
+    var node = $('[data-sb-metric="' + name + '"]');
+    var noteNode = $('[data-sb-metric-note="' + name + '"]');
+    if (node) node.textContent = (value === null || value === undefined) ? '—' : String(value);
+    if (noteNode) noteNode.textContent = note || '';
+  }
+  function markUnconnected(reason) {
+    ['alerts', 'due', 'defense', 'mail'].forEach(function (name) {
+      setMetric(name, '—', '未接通：' + reason);
+    });
+    setText('[data-sb-alerts]', '未接通：' + reason + '（没有可读的真实告警源）。');
+    setText('[data-sb-due]', '未接通：' + reason);
+    setText('[data-sb-timeline]', '未接通：' + reason);
+    setText('[data-sb-kill-note]', '未接通：' + reason + '，按钮禁用。');
+    setText('[data-sb-tokens-note]', '未接通：' + reason + '，按钮禁用。');
+    setText('[data-sb-chat-note]', '未接通：' + reason + '；未接通时不显示任何回复。');
+    setText('[data-sb-maintenance]', '未接通：' + reason);
+    setText('[data-sb-integrity]', '未接通：' + reason);
+    setText('[data-sb-agents]', '未接通：' + reason);
+    setText('[data-sb-version]', '版本：未接通：' + reason);
+  }
+
+  /* ---- 值班摘要四指标 + 告警清单 ---- */
+  function alertItem(alert) {
+    var item = make('div', 'sb-item');
+    var title = make('p', null, (alert.name || '（接口未返回名称）') + ' · ' + (alert.severity || '—'));
+    item.appendChild(title);
+    item.appendChild(make('p', 'admin-note',
+      '服务：' + (alert.service || '—') + ' · 根因：' + (alert.root_cause || '—')
+      + ' · 产生：' + (alert.created_at || '—')
+      + (alert.acknowledged_at ? ' · 已确认（' + alert.acknowledged_at + '）' : ' · 未确认')
+      + (alert.suppressed_count ? ' · 重复被压住 ' + alert.suppressed_count + ' 次' : '')));
+    if (alert.runbook) item.appendChild(make('p', 'admin-note', '处置手册：' + alert.runbook));
+    var acts = make('div', 'sb-item__acts');
+    var ack = make('button', 'btn btn--sm', '确认');
+    ack.type = 'button';
+    ack.disabled = !owner || Boolean(alert.acknowledged_at);
+    ack.addEventListener('click', function () {
+      post('/alerts/' + encodeURIComponent(alert.key) + '/acknowledge', {}).then(function (res) {
+        if (!res.ok) {
+          item.appendChild(make('p', 'admin-note', '未执行：' + errorText(res)));
+          return;
+        }
+        refresh();
+      });
+    });
+    var fp = make('button', 'btn btn--sm', '误报');
+    fp.type = 'button';
+    fp.disabled = !owner;
+    fp.addEventListener('click', function () {
+      if (!window.confirm('把根因「' + (alert.root_cause || alert.key) + '」标成误报？该根因规则会降档一级并记录，只影响此后新收的同根因告警。')) return;
+      post('/alerts/' + encodeURIComponent(alert.root_cause || alert.key) + '/false-positive',
+        { note: '值班面板标记误报' }).then(function (res) {
+        if (!res.ok) {
+          item.appendChild(make('p', 'admin-note', '未执行：' + errorText(res)));
+          return;
+        }
+        refresh();
+      });
+    });
+    acts.appendChild(ack);
+    acts.appendChild(fp);
+    item.appendChild(acts);
+    return item;
+  }
+
+  function renderAlerts(res) {
+    var host = $('[data-sb-alerts]');
+    var dueHost = $('[data-sb-due]');
+    var timelineHost = $('[data-sb-timeline]');
+    if (!host || !dueHost || !timelineHost) return;
+    clear(host); clear(dueHost); clear(timelineHost);
+    if (!res.ok) {
+      host.appendChild(make('p', 'admin-note', '未接通：' + errorText(res) + '（没有可读的真实告警源）。'));
+      dueHost.appendChild(make('p', 'admin-note', '未接通：' + errorText(res)));
+      timelineHost.appendChild(make('p', 'admin-note', '未接通：' + errorText(res)));
+      return;
+    }
+    var data = res.data || {};
+    var alerts = Array.isArray(data.alerts) ? data.alerts : [];
+    var due = Array.isArray(data.due_escalations) ? data.due_escalations : [];
+    var timeline = Array.isArray(data.abnormal_timeline) ? data.abnormal_timeline : [];
+    var unacked = alerts.filter(function (a) { return !a.acknowledged_at; });
+    host.appendChild(make('p', 'admin-note',
+      '已接通：接口返回 ' + alerts.length + ' 条告警，其中未确认 ' + unacked.length + ' 条。'));
+    alerts.slice().reverse().forEach(function (alert) { host.appendChild(alertItem(alert)); });
+    if (!due.length) {
+      dueHost.appendChild(make('p', 'admin-note', '已接通：接口返回空数组，暂无待升级告警。'));
+    } else {
+      dueHost.appendChild(make('p', 'admin-note', '已接通：待升级 ' + due.length + ' 条。'));
+      var dueList = make('ul', 'admin-todos');
+      due.forEach(function (alert) {
+        dueList.appendChild(make('li', null,
+          (alert.name || '—') + ' · ' + (alert.severity || '—') + ' · ' + (alert.created_at || '—')));
+      });
+      dueHost.appendChild(dueList);
+    }
+    if (!timeline.length) {
+      timelineHost.appendChild(make('p', 'admin-note', '已接通：接口返回空数组，暂无异常时间线。'));
+    } else {
+      var timelineList = make('ul', 'admin-todos');
+      timeline.forEach(function (entry) {
+        timelineList.appendChild(make('li', null,
+          (entry.service || '—') + ' · ' + (entry.status || '—') + ' · ' + (entry.created_at || '—')));
+      });
+      timelineHost.appendChild(timelineList);
+    }
+  }
+
+  function refresh() {
+    return get('/status').then(function (res) {
+      if (!res.ok) { markUnconnected(errorText(res)); return null; }
+      var d = res.data || {};
+      var ks = d.kill_switch || {};
+      var mail = d.mail || {};
+      setMetric('alerts', d.alerts_unacknowledged, '未确认告警（接口实数）');
+      setMetric('due', d.due_escalations, '到期未确认、应升级的告警');
+      setMetric('defense', ks.defense_effective_mode,
+        'kill-switch：' + (ks.mode || '—') + ' · 上次切换：' + (ks.changed_by || '—') + ' ' + (ks.changed_at || ''));
+      setMetric('mail', mail.delivers_mail ? '可投递' : '未发出', mail.detail || '');
+      setText('[data-sb-kill-note]',
+        '已接通：切换前要二次确认，原因写进历史。当前模式 ' + (ks.mode || '—') + '。');
+      setText('[data-sb-tokens-note]',
+        '已接通：活跃扩展 token ' + (d.tokens_active === undefined ? '—' : d.tokens_active) + ' 个。');
+      return get('/alerts').then(renderAlerts);
+    }).then(loadSystem);
+  }
+
+  /* ---- 晨报与升级扫描 ---- */
+  function loadDigest() {
+    var box = $('[data-sb-digest-box]');
+    if (!box) return Promise.resolve();
+    box.hidden = false;
+    clear(box);
+    box.appendChild(make('p', 'admin-note', '正在读取今日晨报…'));
+    return get('/alerts/digest').then(function (res) {
+      clear(box);
+      if (!res.ok) {
+        box.appendChild(make('p', 'admin-note', '未接通：' + errorText(res)));
+        return;
+      }
+      var d = res.data || {};
+      box.appendChild(make('p', null,
+        '晨报（生成于 ' + (d.generated_at || '—') + '）：未确认 ' + (d.unacknowledged || 0)
+        + ' 条 · 被压住的重复 ' + (d.suppressed_duplicates || 0)
+        + ' 条 · 异常时间线 ' + (d.abnormal_timeline || 0)
+        + ' 条 · 误报反馈 ' + (d.false_positive_feedback || 0) + ' 条。'));
+      var items = Array.isArray(d.items) ? d.items : [];
+      if (!items.length) {
+        box.appendChild(make('p', 'admin-note', '晨报没有待决条目。'));
+        return;
+      }
+      var list = make('ul', 'admin-todos');
+      items.forEach(function (item) {
+        list.appendChild(make('li', null,
+          (item.name || '—') + ' · ' + (item.severity || '—') + ' · ' + (item.created_at || '—')));
+      });
+      box.appendChild(list);
+    });
+  }
+
+  function escalateDue() {
+    var box = $('[data-sb-escalate-box]');
+    if (!box) return Promise.resolve();
+    box.hidden = false;
+    clear(box);
+    box.appendChild(make('p', 'admin-note', '正在跑一次到期升级扫描…'));
+    return post('/alerts/escalate-due', {}).then(function (res) {
+      clear(box);
+      if (!res.ok) {
+        box.appendChild(make('p', 'admin-note', '未执行：' + errorText(res)));
+        return;
+      }
+      var items = (res.data && res.data.escalated) || [];
+      box.appendChild(make('p', null, '扫描完成：共 ' + items.length + ' 条。'));
+      var list = make('ul', 'admin-todos');
+      items.forEach(function (item) {
+        list.appendChild(make('li', null,
+          (item.alert_key || '—') + ' · ' + (item.action || '—') + ' · '
+          (item.delivered ? '已发出' : ('未发出：' + (item.reason || '—')))));
+      });
+      box.appendChild(list);
+    });
+  }
+
+  /* ---- kill-switch（两个闸，二次确认）---- */
+  $$('[data-sb-kill]').forEach(function (button) {
+    button.addEventListener('click', function () {
+      if (!owner) return;
+      var action = button.getAttribute('data-sb-kill');
+      var label = button.textContent;
+      var reasonNode = $('#sbKillReason');
+      var reason = reasonNode ? reasonNode.value : '';
+      if (!window.confirm('确认执行「' + label + '」？切换立即生效，并记入历史。')) return;
+      if (!window.confirm('二次确认：真的要执行「' + label + '」？')) return;
+      post('/kill-switch/' + action, { reason: reason }).then(function (res) {
+        var note = $('[data-sb-kill-note]');
+        if (!res.ok) {
+          if (note) note.textContent = '未执行：' + errorText(res);
+          return;
+        }
+        var d = res.data || {};
+        if (note) note.textContent = (d.changed ? '已切换：' : '未变更：') + (d.detail || '');
+        refresh();
+      });
+    });
+  });
+
+  /* ---- 扩展 token 一键吊销 ---- */
+  $$('[data-sb-tokens-revoke-all]').forEach(function (button) {
+    button.addEventListener('click', function () {
+      if (!owner) return;
+      if (!window.confirm('确定吊销全部扩展 token？已签发的扩展会立即失效。')) return;
+      post('/tokens/revoke-all', {}).then(function (res) {
+        var note = $('[data-sb-tokens-note]');
+        if (!res.ok) {
+          if (note) note.textContent = '未执行：' + errorText(res);
+          return;
+        }
+        if (note) note.textContent = '已吊销 ' + ((res.data && res.data.revoked_count) || 0) + ' 个 token。';
+        refresh();
+      });
+    });
+  });
+
+  /* ---- 对话（对话本身不执行任何动作；写动作卡要人工确认）---- */
+  function appendMessage(who, text) {
+    var thread = $('[data-sb-thread]');
+    if (!thread) return;
+    var msg = make('div', 'sb-msg');
+    msg.appendChild(make('b', null, who));
+    msg.appendChild(make('span', null, text));
+    thread.appendChild(msg);
+    thread.scrollTop = thread.scrollHeight;
+  }
+  function appendActionCard(card) {
+    var thread = $('[data-sb-thread]');
+    if (!thread || !card) return;
+    var box = make('div', 'sb-card');
+    box.appendChild(make('p', null,
+      (card.kind === 'write' ? '写动作卡（待批）：' : '只读动作卡：') + (card.label || card.type || '—')));
+    if (card.target) box.appendChild(make('p', 'admin-note', '目标：' + card.target));
+    if (card.impact) box.appendChild(make('p', 'admin-note', '影响：' + card.impact));
+    var acts = make('div', 'sb-item__acts');
+    var button = make('button', 'btn btn--sm', card.kind === 'write' ? '批准并执行' : '执行（只读）');
+    button.type = 'button';
+    button.disabled = !owner;
+    button.addEventListener('click', function () {
+      if (card.kind === 'write') {
+        if (!window.confirm('批准执行写动作「' + (card.label || card.type) + '」？目标：' + (card.target || '—'))) return;
+        post('/agent/actions/write', {
+          action: card.type, target: card.target || '',
+          reason: '值班面板人工确认', confirmed: true
+        }).then(function (res) {
+          box.appendChild(make('p', 'admin-note',
+            res.ok ? ('已执行：' + JSON.stringify(res.data && res.data.evidence)) : ('未执行：' + errorText(res))));
+        });
+        return;
+      }
+      post('/agent/actions/read', { action: card.type, target: card.target || '' }).then(function (res) {
+        box.appendChild(make('p', 'admin-note',
+          res.ok ? ('结果：' + JSON.stringify(res.data && res.data.result)) : ('未执行：' + errorText(res))));
+      });
+    });
+    acts.appendChild(button);
+    box.appendChild(acts);
+    thread.appendChild(box);
+    thread.scrollTop = thread.scrollHeight;
+  }
+  var chatForm = $('[data-sb-chat-form]');
+  if (chatForm) {
+    chatForm.addEventListener('submit', function (event) {
+      event.preventDefault();
+      if (!owner) return;
+      var input = $('#sbChatInput');
+      var message = input ? input.value.trim() : '';
+      if (!message) return;
+      if (input) input.value = '';
+      appendMessage('你', message);
+      post('/agent/chat', { message: message }).then(function (res) {
+        if (!res.ok) {
+          appendMessage('超脑', '未接通：' + errorText(res));
+          return;
+        }
+        var d = res.data || {};
+        appendMessage('超脑', d.reply || '（接口没有返回回复正文）');
+        (Array.isArray(d.actions) ? d.actions : []).forEach(appendActionCard);
+      });
+    });
+  }
+
+  /* ---- 系统体检（只读）---- */
+  function loadSystem() {
+    return Promise.all([
+      get('/maintenance/status'),
+      get('/integrity/status'),
+      get('/agents'),
+      fetch('/api/version', {
+        method: 'GET', credentials: 'same-origin', cache: 'no-store',
+        headers: { Accept: 'application/json' }
+      }).then(readResponse).catch(function () {
+        return { ok: false, status: 0, data: null };
+      })
+    ]).then(function (results) {
+      var maintenance = results[0];
+      var integrity = results[1];
+      var agents = results[2];
+      var version = results[3];
+      var host = $('[data-sb-maintenance]');
+      if (host) {
+        clear(host);
+        if (!maintenance.ok) {
+          host.appendChild(make('p', 'admin-note', '未接通：' + errorText(maintenance)));
+        } else {
+          var m = maintenance.data || {};
+          host.appendChild(make('p', null, '状态：' + (m.status || '—')));
+          if (m.note) host.appendChild(make('p', 'admin-note', m.note));
+        }
+      }
+      host = $('[data-sb-integrity]');
+      if (host) {
+        clear(host);
+        if (!integrity.ok) {
+          host.appendChild(make('p', 'admin-note', '未接通：' + errorText(integrity)));
+        } else {
+          var i = integrity.data || {};
+          host.appendChild(make('p', null, '状态：' + (i.status || '—')
+            + ' · 是否一致：' + (i.clean === null || i.clean === undefined ? '—' : String(i.clean))));
+          if (i.reason) host.appendChild(make('p', 'admin-note', i.reason));
+        }
+      }
+      host = $('[data-sb-agents]');
+      if (host) {
+        clear(host);
+        if (!agents.ok) {
+          host.appendChild(make('p', 'admin-note', '未接通：' + errorText(agents)));
+        } else {
+          var roster = Array.isArray(agents.data) ? agents.data : [];
+          var list = make('ul', 'admin-todos');
+          roster.forEach(function (entry) {
+            list.appendChild(make('li', null,
+              (entry.name || entry.id || '—') + ' — 状态：' + (entry.status || '未接通')
+              + (entry.detail ? '（' + entry.detail + '）' : '')));
+          });
+          host.appendChild(list);
+        }
+      }
+      if (!version.ok) {
+        setText('[data-sb-version]', '版本：未接通：' + errorText(version));
+      } else {
+        var v = version.data || {};
+        setText('[data-sb-version]',
+          '版本：' + (v.version || 'unknown') + ' · commit：' + (v.commit_sha || 'unknown')
+          + ' · 构建时间：' + (v.build_time || '未提供') + ' · 来源：' + (v.source || 'unknown'));
+      }
+    });
+  }
+
+  /* ---- 启动 ---- */
+  $$('[data-sb-refresh]').forEach(function (button) {
+    button.addEventListener('click', function () { refresh(); });
+  });
+  $$('[data-sb-digest]').forEach(function (button) {
+    button.addEventListener('click', function () { loadDigest(); });
+  });
+  $$('[data-sb-escalate]').forEach(function (button) {
+    button.addEventListener('click', function () { escalateDue(); });
+  });
+  setWriteEnabled(false);
+  if (location.protocol === 'file:') {
+    setIdentity('未接通：本地文件预览没有同源接口，本分区不探测、不显示任何数据。', false);
+    markUnconnected('本地文件预览：没有同源接口');
+    return;
+  }
+  fetch('/api/admin/session', {
+    method: 'GET', credentials: 'same-origin', cache: 'no-store',
+    headers: { Accept: 'application/json' }
+  }).then(readResponse).catch(function () {
+    return { ok: false, status: 0, data: null };
+  }).then(function (res) {
+    if (!res.ok) {
+      csrf = '';
+      setIdentity('未接通：' + reasonOf(res.status)
+        + '——超脑只认已登录并完成多因子核验的 owner；本分区不编数字、不做假执行。', false);
+      markUnconnected(reasonOf(res.status));
+      return;
+    }
+    csrf = (res.data && res.data.csrf_token) || '';
+    setIdentity('已通过（' + ((res.data && res.data.username) || 'owner')
+      + '，多因子已核验）；写操作带 X-Admin-CSRF。', true);
+    return refresh();
+  });
+})();
+</script>
 </body>
 </html>

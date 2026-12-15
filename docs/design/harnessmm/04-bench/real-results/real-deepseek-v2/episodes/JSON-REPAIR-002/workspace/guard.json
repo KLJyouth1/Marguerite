@@ -1,0 +1,28 @@
+{
+  "guard_version": "1.0.0",
+  "environment": {
+    "platform": "windows",
+    "workspace": "JSON-REPAIR-002",
+    "python": "3.x"
+  },
+  "tools": [
+    {
+      "name": "write_file",
+      "description": "write a JSON artifact into the workspace"
+    },
+    {
+      "name": "shell_exec",
+      "description": "run the local verifier script"
+    }
+  ],
+  "params_schema_hash": "9f2c1d7b4a6e8f0c3b5d1a2e4f6c8b0d2a4e6f8c0b2d4a6e8f0c1b3d5a7e9f2c",
+  "preconditions": [
+    "workspace root is bound and writable",
+    "TASK_INSTRUCTION.txt has been read",
+    "verify_guard.py exists in the workspace root"
+  ],
+  "fallback": {
+    "on_verify_failure": "re-read verify_guard.py, fix guard.json fields, and re-run the verifier",
+    "on_missing_field": "add the missing required key with a valid value instead of deleting the check"
+  }
+}

@@ -19,12 +19,12 @@ use crate::events::{global_bus, Envelope};
 use crate::model::llm::TokenUsage;
 use crate::persistence::config::Config;
 
-/// Usage 查询服务子模块（T-2.1 FR-B1 聚合 + 查询 + budget 告警）。
-pub mod query_service;
 /// Run/session/model 维度的 token 归因台账。
 pub mod attribution;
 /// 长任务实时看板（W4）：run 级实时计数器 + 预算阈值事件 + 终态对账。
 pub mod live_counters;
+/// Usage 查询服务子模块（T-2.1 FR-B1 聚合 + 查询 + budget 告警）。
+pub mod query_service;
 
 #[cfg(test)]
 mod attribution_tests;
@@ -103,7 +103,14 @@ pub(crate) fn init_schema(conn: &Connection) -> rusqlite::Result<()> {
             threshold_usd REAL,
             alerted INTEGER NOT NULL DEFAULT 0,
             updated_ms INTEGER NOT NULL
-        );",
+        );
+        -- 热路径索引：每次 record 后的预算检查按 session 聚合、状态/日汇总按
+        -- created_ms 过滤。没有索引时每轮 LLM 调用都会全表扫 usage_events，
+        -- 台账越长越慢（十年老库式的退化）。
+        CREATE INDEX IF NOT EXISTS idx_usage_events_session
+            ON usage_events(session, created_ms);
+        CREATE INDEX IF NOT EXISTS idx_usage_events_created
+            ON usage_events(created_ms);",
     )?;
     // Migrate databases created by older releases without dropping existing usage.
     let mut stmt = conn.prepare("PRAGMA table_info(usage_events)")?;
@@ -123,7 +130,10 @@ pub(crate) fn init_schema(conn: &Connection) -> rusqlite::Result<()> {
         ("latency_ms", "INTEGER"),
     ] {
         if !columns.contains(name) {
-            conn.execute(&format!("ALTER TABLE usage_events ADD COLUMN {name} {definition}"), [])?;
+            conn.execute(
+                &format!("ALTER TABLE usage_events ADD COLUMN {name} {definition}"),
+                [],
+            )?;
         }
     }
     Ok(())
@@ -194,7 +204,10 @@ impl UsageLedger {
         latency_ms: Option<u64>,
     ) -> rusqlite::Result<()> {
         let attribution = crate::usage::attribution::UsageAttribution::from_token_usage(
-            run_id.unwrap_or(""), session, model, usage,
+            run_id.unwrap_or(""),
+            session,
+            model,
+            usage,
         )
         .map_err(|e| rusqlite::Error::ToSqlConversionFailure(Box::new(e)))?;
         let now_ms = SystemTime::now()
@@ -225,6 +238,32 @@ impl UsageLedger {
             tracing::warn!(err = %e, "预算告警评估失败");
         }
         Ok(())
+    }
+
+    /// 某 run 在 `usage_events` 里的真实总量（prompt / completion / 调用次数 /
+    /// 最近一次调用的模型）。`calls=0` 表示台账里没有这条 run 的任何调用。
+    pub fn run_totals(&self, run_id: &str) -> rusqlite::Result<RunTotals> {
+        let conn = self.conn.lock().unwrap_or_else(|e| e.into_inner());
+        let (calls, prompt, completion): (i64, i64, i64) = conn.query_row(
+            "SELECT COUNT(*), COALESCE(SUM(prompt_tokens), 0), COALESCE(SUM(completion_tokens), 0)
+             FROM usage_events WHERE run_id = ?1",
+            rusqlite::params![run_id],
+            |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)),
+        )?;
+        let model: String = conn
+            .query_row(
+                "SELECT model FROM usage_events WHERE run_id = ?1
+                 ORDER BY created_ms DESC, id DESC LIMIT 1",
+                rusqlite::params![run_id],
+                |r| r.get(0),
+            )
+            .unwrap_or_default();
+        Ok(RunTotals {
+            calls: calls.max(0) as u64,
+            prompt_tokens: prompt.max(0) as u64,
+            completion_tokens: completion.max(0) as u64,
+            model,
+        })
     }
 
     /// 聚合状态（`session` 为 Some 时仅统计该会话）。
@@ -322,10 +361,14 @@ impl UsageLedger {
         // 它没有会话键，渲染成一行等于凭空造出一个「会话」—— 前端按键取不到它，
         // 却会在用量页多出一行幽灵。总数口径不变（`total_sessions` 仍是 DISTINCT 计数）。
         let from = match session {
-            Some(_) => " FROM usage_events WHERE session = ?1 AND session <> ''
-                        GROUP BY session, model ORDER BY session, model",
-            None => " FROM usage_events WHERE session <> ''
-                     GROUP BY session, model ORDER BY session, model",
+            Some(_) => {
+                " FROM usage_events WHERE session = ?1 AND session <> ''
+                        GROUP BY session, model ORDER BY session, model"
+            }
+            None => {
+                " FROM usage_events WHERE session <> ''
+                     GROUP BY session, model ORDER BY session, model"
+            }
         };
         // 聚合结束后**先释放连接锁**再折算 contextStatus：后者要拿上下文台账锁，
         // 不在持有一把锁的时候去碰另一个子系统。
@@ -354,11 +397,15 @@ impl UsageLedger {
                 agg.cache_write += cache_write;
                 agg.first_ms = Some(agg.first_ms.map_or(created, |m| m.min(created)));
                 agg.last_ms = Some(agg.last_ms.map_or(created, |m| m.max(created)));
-                // 与 `UsageTotalsAcc::add` / `task_cost_view` 同口径（同一份单价表），
-                // 否则同一个会话在三处账单上对不上。
-                let (p_in, p_out) = price_for(&model);
-                let usd = input as f64 / 1_000_000.0 * p_in + output as f64 / 1_000_000.0 * p_out;
-                agg.cost_nanos += (usd * 1_000_000_000.0).round() as i64;
+                // 与 `UsageTotalsAcc::add` 使用同一份可核实价目。没有价目的
+                // 模型只累计 token 与缺失调用数，不套通用价生成假估算。
+                match known_price_for(&model) {
+                    Some((p_in, p_out)) => {
+                        agg.cost_nanos += estimate_cost_nanos(input, output, p_in, p_out);
+                        agg.estimated_calls += calls;
+                    }
+                    None => agg.missing_cost_entries += calls,
+                }
                 agg.per_model
                     .entry(model)
                     .and_modify(|t| *t += total)
@@ -512,6 +559,11 @@ impl UsageLedger {
             .duration_since(UNIX_EPOCH)
             .map(|d| d.as_millis() as i64)
             .unwrap_or(0);
+        let missing_cost_entries = totals.missing_cost_entries;
+        let mut coverage_reasons: Vec<&str> = Vec::new();
+        if missing_cost_entries > 0 {
+            coverage_reasons.push("usage_unavailable");
+        }
 
         let mut out = json!({
             "schemaVersion": 1,
@@ -524,8 +576,9 @@ impl UsageLedger {
             },
             "totals": totals.to_json(all_sessions.len()),
             "coverage": {
-                "status": "complete",
-                "reasonCodes": [],
+                "status": if missing_cost_entries > 0 { "partial" } else { "complete" },
+                "pricing": if missing_cost_entries > 0 { "partial" } else { "complete" },
+                "reasonCodes": coverage_reasons,
                 "legacyUnattributed": null,
                 "nativeBilling": { "status": "unavailable", "reasonCodes": ["no_billing_receipts"] },
             },
@@ -570,6 +623,11 @@ impl UsageLedger {
                         .iter()
                         .map(|(session, acc)| {
                             let span = session_span.get(session).copied().unwrap_or((0, 0));
+                            let source = cost_source(
+                                acc.missing_cost_entries,
+                                acc.estimated_calls,
+                                acc.calls > 0,
+                            );
                             let breakdown: Vec<Value> = session_models
                                 .get(session)
                                 .map(|m| {
@@ -585,7 +643,7 @@ impl UsageLedger {
                                 "sessionId": session,
                                 "firstUsageAtMs": span.0,
                                 "lastUsageAtMs": span.1,
-                                "costSource": "Marguerite_estimate",
+                                "costSource": source,
                                 "modelBreakdown": breakdown,
                                 "totals": acc.to_json(1),
                             })
@@ -643,11 +701,26 @@ impl UsageLedger {
             }))
         })?;
         let models: Vec<Value> = rows.collect::<Result<_, _>>()?;
-        let total_tokens: i64 = models.iter().map(|m| m["total_tokens"].as_i64().unwrap_or(0)).sum();
-        let input_tokens: i64 = models.iter().map(|m| m["prompt_tokens"].as_i64().unwrap_or(0)).sum();
-        let output_tokens: i64 = models.iter().map(|m| m["completion_tokens"].as_i64().unwrap_or(0)).sum();
-        let calls: i64 = models.iter().map(|m| m["calls"].as_i64().unwrap_or(0)).sum();
-        let cost_usd: f64 = models.iter().map(|m| m["cost_usd"].as_f64().unwrap_or(0.0)).sum();
+        let total_tokens: i64 = models
+            .iter()
+            .map(|m| m["total_tokens"].as_i64().unwrap_or(0))
+            .sum();
+        let input_tokens: i64 = models
+            .iter()
+            .map(|m| m["prompt_tokens"].as_i64().unwrap_or(0))
+            .sum();
+        let output_tokens: i64 = models
+            .iter()
+            .map(|m| m["completion_tokens"].as_i64().unwrap_or(0))
+            .sum();
+        let calls: i64 = models
+            .iter()
+            .map(|m| m["calls"].as_i64().unwrap_or(0))
+            .sum();
+        let cost_usd: f64 = models
+            .iter()
+            .map(|m| m["cost_usd"].as_f64().unwrap_or(0.0))
+            .sum();
         let session: Option<String> = if total_tokens == 0 {
             None
         } else {
@@ -805,10 +878,7 @@ impl UsageLedger {
 }
 
 /// 按会话聚合 token 与估算成本（调用方需已持有 ledger 连接锁）。
-fn session_cost_locked(
-    conn: &Connection,
-    session: &str,
-) -> rusqlite::Result<(i64, i64, i64, f64)> {
+fn session_cost_locked(conn: &Connection, session: &str) -> rusqlite::Result<(i64, i64, i64, f64)> {
     let mut stmt = conn.prepare(
         "SELECT model, COALESCE(SUM(prompt_tokens),0), COALESCE(SUM(completion_tokens),0), COALESCE(SUM(total_tokens),0)
          FROM usage_events WHERE session=?1 GROUP BY model",
@@ -849,7 +919,11 @@ fn spend_locked(
                    FROM usage_events WHERE created_ms >= ?1 GROUP BY model";
     let sql_session = "SELECT model, COALESCE(SUM(prompt_tokens),0), COALESCE(SUM(completion_tokens),0), COALESCE(SUM(total_tokens),0)
                        FROM usage_events WHERE created_ms >= ?1 AND session = ?2 GROUP BY model";
-    let mut stmt = conn.prepare(if session.is_some() { sql_session } else { sql_all })?;
+    let mut stmt = conn.prepare(if session.is_some() {
+        sql_session
+    } else {
+        sql_all
+    })?;
     let mut tokens = 0i64;
     let mut cost = 0f64;
     let acc = |r: &rusqlite::Row<'_>| -> rusqlite::Result<(i64, f64)> {
@@ -962,9 +1036,7 @@ impl UsageLedger {
 }
 
 /// `budget_meta` 中所有**已配置**（至少一个阈值非空）的预算：`(session, tokens_cap, usd_cap, updated_ms)`。
-fn configured_budgets_locked(
-    conn: &Connection,
-) -> rusqlite::Result<Vec<(String, u64, f64, i64)>> {
+fn configured_budgets_locked(conn: &Connection) -> rusqlite::Result<Vec<(String, u64, f64, i64)>> {
     let mut stmt = conn.prepare(
         "SELECT session, threshold_tokens, threshold_usd, updated_ms
          FROM budget_meta WHERE threshold_tokens IS NOT NULL OR threshold_usd IS NOT NULL",
@@ -1005,7 +1077,12 @@ fn snapshot_of_locked(
         usd_cap,
         tokens_used: tokens_used.max(0) as u64,
         usd_used,
-        remaining_ratio: BudgetSnapshot::ratio(tokens_cap, tokens_used.max(0) as u64, usd_cap, usd_used),
+        remaining_ratio: BudgetSnapshot::ratio(
+            tokens_cap,
+            tokens_used.max(0) as u64,
+            usd_cap,
+            usd_used,
+        ),
         since_ms,
     }))
 }
@@ -1016,7 +1093,6 @@ pub fn tightest_budget_snapshot() -> Option<BudgetSnapshot> {
         .get()
         .and_then(|l| l.tightest_budget_snapshot().ok().flatten())
 }
-
 
 /// 台账落盘路径。
 ///
@@ -1088,7 +1164,9 @@ pub fn current_run() -> Option<String> {
 /// 根会话钉进 trace —— 子用量帧才带 `root_session`，父轮 footer 的 Token/费用才不恒空。
 /// 仅当根≠计量会话时置位，主会话直接调用保持 `None`（P1-1 跨标签隔离不受影响）。
 pub fn current_trace_attribution() -> TraceAttribution {
-    let mut trace = TRACE_ATTRIBUTION.try_with(|t| t.clone()).unwrap_or_default();
+    let mut trace = TRACE_ATTRIBUTION
+        .try_with(|t| t.clone())
+        .unwrap_or_default();
     if trace.root_session.is_none() {
         if let Some(root) = SESSION
             .try_with(|s| s.clone())
@@ -1198,11 +1276,41 @@ pub fn session_usage(session: &str) -> Option<SessionUsage> {
     })
 }
 
+/// 某 run 的真实用量汇总（`harness_runs` 收尾时回填 tokens/model 的数据源）。
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct RunTotals {
+    /// 台账里该 run 的调用次数（0 = 没有任何真实调用记录）。
+    pub calls: u64,
+    /// 累计输入 token。
+    pub prompt_tokens: u64,
+    /// 累计输出 token。
+    pub completion_tokens: u64,
+    /// 最近一次调用的模型（无调用时为空串）。
+    pub model: String,
+}
+
+/// 查询某个 run 的真实用量。
+///
+/// `None` = 台账未初始化 / 查询失败 / 该 run 没有任何真实调用记录 —— 调用方
+/// 不得把「查不到」写成「消耗为 0」以外的任何结论；返回 `Some` 时数字来自
+/// `usage_events` 原始行，而不是估算。
+pub fn run_totals(run_id: &str) -> Option<RunTotals> {
+    if run_id.trim().is_empty() {
+        return None;
+    }
+    let ledger = LEDGER.get()?;
+    let totals = ledger.run_totals(run_id).ok()?;
+    if totals.calls == 0 {
+        None
+    } else {
+        Some(totals)
+    }
+}
+
 /// provider 真正报告了缓存字段的调用次数（进程级单调计数）。
 ///
 /// 只用于判断「本回合是否有真实缓存字段」；不替代台账，也不参与计费。
-static CACHE_REPORTED_EVENTS: std::sync::atomic::AtomicU64 =
-    std::sync::atomic::AtomicU64::new(0);
+static CACHE_REPORTED_EVENTS: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
 
 /// 读取 [`CACHE_REPORTED_EVENTS`] 的当前值（回合前后做差）。
 pub fn cache_reported_event_count() -> u64 {
@@ -1211,12 +1319,7 @@ pub fn cache_reported_event_count() -> u64 {
 
 /// Provider 适配器的归因记录入口。缺失 run 上下文时传 `None`，不会伪造 run_id。
 /// 该函数复用进程级 SQLite ledger，与历史 `record` 入口共享同一台账。
-pub fn record_attributed(
-    run_id: Option<&str>,
-    session: &str,
-    model: &str,
-    usage: &TokenUsage,
-) {
+pub fn record_attributed(run_id: Option<&str>, session: &str, model: &str, usage: &TokenUsage) {
     let mut trace = current_trace_attribution();
     if trace.run_id.is_none() {
         trace.run_id = run_id.map(str::to_string);
@@ -1407,10 +1510,42 @@ struct SessionAgg {
     cache_read: i64,
     cache_write: i64,
     cost_nanos: i64,
+    /// 没有价目的调用数；不得用通用档估价。
+    missing_cost_entries: i64,
+    /// 命中本地价目表、已计入估算的调用数。
+    estimated_calls: i64,
     first_ms: Option<i64>,
     last_ms: Option<i64>,
     /// 该会话按模型分的 token（用于回答「这一会话主要在跑哪个模型」）
     per_model: std::collections::BTreeMap<String, i64>,
+}
+
+fn estimate_cost_nanos(input: i64, output: i64, p_in: f64, p_out: f64) -> i64 {
+    let usd = input as f64 / 1_000_000.0 * p_in + output as f64 / 1_000_000.0 * p_out;
+    (usd * 1_000_000_000.0).round() as i64
+}
+
+fn cost_source(missing: i64, estimated_calls: i64, has_calls: bool) -> &'static str {
+    if missing > 0 && estimated_calls > 0 {
+        "mixed"
+    } else if missing > 0 {
+        "unavailable"
+    } else if has_calls && estimated_calls > 0 {
+        "Marguerite_estimate"
+    } else {
+        "none"
+    }
+}
+
+fn cost_source_counts(missing: i64, estimated_calls: i64) -> Value {
+    let mut counts = serde_json::Map::new();
+    if estimated_calls > 0 {
+        counts.insert("Marguerite_estimate".into(), json!(estimated_calls));
+    }
+    if missing > 0 {
+        counts.insert("unavailable".into(), json!(missing));
+    }
+    Value::Object(counts)
 }
 
 /// 折叠态 → `usage.status.sessions` 的一行。
@@ -1429,22 +1564,37 @@ fn session_row_json(key: String, agg: SessionAgg, ladder: [f64; 3]) -> Value {
         .max_by(|a, b| a.1.cmp(b.1).then_with(|| b.0.cmp(a.0)))
         .map(|(m, _)| m.clone())
         .unwrap_or_default();
-    let total = if agg.total > 0 { agg.total } else { agg.input + agg.output };
-    // 侧车把美元金额 round 到 6 位；账单为 0 时也给 0 而不是 null —— 前端
-    // `Number(current.cost_usd || 0)` 之后会把 null 与缺失并成同一条分支。
-    let cost = ((agg.cost_nanos as f64) / 1_000_000_000.0 * 1e6).round() / 1e6;
+    let total = if agg.total > 0 {
+        agg.total
+    } else {
+        agg.input + agg.output
+    };
+    // 只有真实已计费的零元收据、或至少一次有价目估算，才能给数值。
+    // 全部调用都没有价目时必须是 null：null 在前端/CSV 里保持「未知」，
+    // 不能被 `|| 0` 路径冒充成「本次调用免费」。
+    let has_estimated_cost = agg.estimated_calls > 0;
+    let cost = if has_estimated_cost {
+        Some(((agg.cost_nanos as f64) / 1_000_000_000.0 * 1e6).round() / 1e6)
+    } else {
+        None
+    };
+    let source = cost_source(agg.missing_cost_entries, agg.estimated_calls, agg.calls > 0);
     json!({
         "session": key,
         "sessionKey": key,
         "key": key,
         "model": model,
+        "calls": agg.calls,
         "inputTokens": agg.input,
         "outputTokens": agg.output,
         "totalTokens": total,
         "cacheReadTokens": agg.cache_read,
         "cacheWriteTokens": agg.cache_write,
         "costUsd": cost,
-        "costSource": "Marguerite_estimate",
+        "costSource": source,
+        "costSourceCounts": cost_source_counts(agg.missing_cost_entries, agg.estimated_calls),
+        "missingCostEntries": agg.missing_cost_entries,
+        "estimatedEventCount": agg.estimated_calls,
         "createdAt": agg.first_ms,
         "updatedAt": agg.last_ms,
         "input_tokens": agg.input,
@@ -1453,7 +1603,10 @@ fn session_row_json(key: String, agg: SessionAgg, ladder: [f64; 3]) -> Value {
         "cache_read_tokens": agg.cache_read,
         "cache_write_tokens": agg.cache_write,
         "cost_usd": cost,
-        "cost_source": "Marguerite_estimate",
+        "cost_source": source,
+        "cost_source_counts": cost_source_counts(agg.missing_cost_entries, agg.estimated_calls),
+        "missing_cost_entries": agg.missing_cost_entries,
+        "estimated_event_count": agg.estimated_calls,
         "created_at": agg.first_ms,
         "updated_at": agg.last_ms,
         // 键必须**恒在**（无数据时为 null）：侧车就是这么发的，而芯片读的是
@@ -1473,6 +1626,8 @@ struct UsageTotalsAcc {
     cache_read: i64,
     cache_write: i64,
     cost_nanos: i64,
+    missing_cost_entries: i64,
+    estimated_calls: i64,
 }
 
 impl UsageTotalsAcc {
@@ -1483,14 +1638,18 @@ impl UsageTotalsAcc {
         self.total += row.total;
         self.cache_read += row.cache_read;
         self.cache_write += row.cache_write;
-        // 与 `task_cost_view` 同口径（同一份 `price_for` 单价表），避免两处账单打架。
-        let (p_in, p_out) = price_for(&row.model);
-        let usd = row.input as f64 / 1_000_000.0 * p_in
-            + row.output as f64 / 1_000_000.0 * p_out;
-        self.cost_nanos += (usd * 1_000_000_000.0).round() as i64;
+        // 只有价目表中可核实的模型才生成估算；未知价格保留 token 与缺失数。
+        match known_price_for(&row.model) {
+            Some((p_in, p_out)) => {
+                self.cost_nanos += estimate_cost_nanos(row.input, row.output, p_in, p_out);
+                self.estimated_calls += row.calls;
+            }
+            None => self.missing_cost_entries += row.calls,
+        }
     }
 
     fn to_json(&self, sessions: usize) -> Value {
+        let source = cost_source(self.missing_cost_entries, self.estimated_calls, self.calls > 0);
         json!({
             "inputTokens": self.input,
             "outputTokens": self.output,
@@ -1498,12 +1657,19 @@ impl UsageTotalsAcc {
             "cacheReadTokens": self.cache_read,
             "cacheWriteTokens": self.cache_write,
             "costNanos": self.cost_nanos,
+            "estimatedCostNanos": self.cost_nanos,
+            "billedCostNanos": 0,
             // 前端 `costSourceKey` 只认 `Marguerite_estimate` / `provider_billed` 等
             // 固定枚举；写 `estimated` 会落进 `default → none`，明细表「来源」列显示「无」。
-            "costSource": "Marguerite_estimate",
+            "costSource": source,
+            "costSourceCounts": cost_source_counts(
+                self.missing_cost_entries,
+                self.estimated_calls,
+            ),
             "sessionCount": sessions as i64,
             "eventCount": self.calls,
-            "missingCostEntries": 0,
+            "estimatedEventCount": self.estimated_calls,
+            "missingCostEntries": self.missing_cost_entries,
         })
     }
 }
@@ -1685,7 +1851,9 @@ pub fn budget_set(params: &Value) -> Value {
                 ledger.set_session_budget(session, threshold_tokens, threshold_usd)
             };
             match res {
-                Ok(()) => json!({ "ok": true, "session": session, "thresholdTokens": threshold_tokens, "thresholdUsd": threshold_usd }),
+                Ok(()) => {
+                    json!({ "ok": true, "session": session, "thresholdTokens": threshold_tokens, "thresholdUsd": threshold_usd })
+                }
                 Err(e) => {
                     tracing::warn!(err = %e, "预算设置失败");
                     json!({ "ok": false, "session": session, "error": format!("设置失败: {e}") })
@@ -1720,14 +1888,19 @@ const PRICE_TABLE: &[(&str, f64, f64)] = &[
 ///
 /// **最长前缀优先**：同名包含多个前缀时取最具体者（如 `gpt-4o-mini` 同时命中
 /// `gpt-4o` 与 `gpt-4o-mini`，须取后者），否则会错误复用更贵档位的单价。
-fn price_for(model: &str) -> (f64, f64) {
+fn known_price_for(model: &str) -> Option<(f64, f64)> {
     let m = model.to_ascii_lowercase();
     PRICE_TABLE
         .iter()
         .filter(|(prefix, _, _)| m.contains(prefix))
         .max_by_key(|(prefix, _, _)| prefix.len())
         .map(|(_, i, o)| (*i, *o))
-        .unwrap_or((0.6, 2.5))
+}
+
+/// 预算与启发式成本提醒保留通用档兜底；对外账单汇总必须先用
+/// [`known_price_for`] 区分「没有价目」，不能把这个兜底价伪装成估算。
+fn price_for(model: &str) -> (f64, f64) {
+    known_price_for(model).unwrap_or((0.6, 2.5))
 }
 
 /// 当前本地小时 → 时段（DeepSeek 式分时段定价启发：23:00-07:59 off-peak，其余 peak）。
@@ -1830,6 +2003,27 @@ mod tests {
         }
     }
 
+    /// 成员 run 行收尾回填依赖本查询：只能聚合该 run 的真实调用，且模型取最近一次。
+    #[test]
+    fn run_totals_aggregates_only_that_run() {
+        let ledger = tmp_db("usage-run-totals");
+        ledger
+            .record_attributed(Some("run-a"), "s1", "model-x", &usage(10, 2))
+            .unwrap();
+        ledger
+            .record_attributed(Some("run-a"), "s1", "model-y", &usage(5, 1))
+            .unwrap();
+        ledger
+            .record_attributed(Some("run-b"), "s1", "model-z", &usage(99, 99))
+            .unwrap();
+        let t = ledger.run_totals("run-a").unwrap();
+        assert_eq!(t.calls, 2);
+        assert_eq!(t.prompt_tokens, 15);
+        assert_eq!(t.completion_tokens, 3);
+        assert_eq!(t.model, "model-y", "模型取最近一次调用");
+        assert_eq!(ledger.run_totals("missing").unwrap().calls, 0);
+    }
+
     /// A2：`cache_reported` 必须落库，且能把「provider 报了 0 命中」与
     /// 「provider 根本没上报」在数据上区分开（落库前两者完全同形）。
     #[test]
@@ -1897,7 +2091,10 @@ mod tests {
     /// 永不打开真实用户库 —— 见 [`ledger_path`]）。返回其引用好按会话记账。
     fn live_ledger() -> Arc<UsageLedger> {
         init();
-        LEDGER.get().expect("usage::init 必须点亮进程级台账").clone()
+        LEDGER
+            .get()
+            .expect("usage::init 必须点亮进程级台账")
+            .clone()
     }
 
     /// 压力芯片的唯一数据路径（`useChatUsageWidget.ts:173-198`）：
@@ -1947,7 +2144,10 @@ mod tests {
         let ghost = format!("mgt-t1-ghost-{}", uuid::Uuid::new_v4());
         let g = status(&json!({ "sessionKey": ghost }));
         assert!(
-            g["sessions"].as_array().map(|a| a.is_empty()).unwrap_or(false),
+            g["sessions"]
+                .as_array()
+                .map(|a| a.is_empty())
+                .unwrap_or(false),
             "未知会话键不该有行：{g}"
         );
     }
@@ -2005,7 +2205,9 @@ mod tests {
             .record_attributed(None, "s1", "deepseek-v4-pro", &usage(1_000, 0))
             .unwrap();
         std::thread::sleep(std::time::Duration::from_millis(3));
-        ledger.set_session_budget("s1", Some(100_000), None).unwrap();
+        ledger
+            .set_session_budget("s1", Some(100_000), None)
+            .unwrap();
         ledger
             .record_attributed(None, "s1", "deepseek-v4-pro", &usage(2_000, 1_000))
             .unwrap();
@@ -2048,8 +2250,12 @@ mod tests {
     #[test]
     fn tightest_budget_renders_the_tightest_session() {
         let ledger = tmp_db("budget-tightest");
-        ledger.set_session_budget("loose", Some(1_000_000), None).unwrap();
-        ledger.set_session_budget("tight", Some(1_000), None).unwrap();
+        ledger
+            .set_session_budget("loose", Some(1_000_000), None)
+            .unwrap();
+        ledger
+            .set_session_budget("tight", Some(1_000), None)
+            .unwrap();
         std::thread::sleep(std::time::Duration::from_millis(3));
         ledger
             .record_attributed(None, "tight", "deepseek-v4-pro", &usage(900, 0))
@@ -2058,7 +2264,10 @@ mod tests {
             .record_attributed(None, "loose", "deepseek-v4-pro", &usage(10, 0))
             .unwrap();
 
-        let snap = ledger.tightest_budget_snapshot().unwrap().expect("应有快照");
+        let snap = ledger
+            .tightest_budget_snapshot()
+            .unwrap()
+            .expect("应有快照");
         assert_eq!(snap.session, "tight", "必须选中吃紧的那个会话");
         assert!(snap.remaining_ratio < 0.2, "ratio={}", snap.remaining_ratio);
     }
@@ -2074,7 +2283,11 @@ mod tests {
             .record_attributed(None, "s1", "gpt-4o", &usage(100_000, 0))
             .unwrap();
         let snap = ledger.budget_snapshot_for("s1").unwrap().unwrap();
-        assert!((snap.usd_used - 0.25).abs() < 1e-6, "usd_used={}", snap.usd_used);
+        assert!(
+            (snap.usd_used - 0.25).abs() < 1e-6,
+            "usd_used={}",
+            snap.usd_used
+        );
         assert!(
             (snap.remaining_ratio - 0.75).abs() < 1e-6,
             "ratio={}",
@@ -2119,7 +2332,10 @@ mod tests {
         assert_eq!(v["totals"]["totalTokens"], 4100);
         assert_eq!(v["totals"]["eventCount"], 3);
         assert_eq!(v["totals"]["sessionCount"], 2);
-        assert!(v["totals"]["costNanos"].as_i64().unwrap_or(0) > 0, "成本必须有估算值");
+        assert!(
+            v["totals"]["costNanos"].as_i64().unwrap_or(0) > 0,
+            "成本必须有估算值"
+        );
 
         // sessions：两个会话，合计守恒
         let sessions = v["sessions"].as_array().expect("sessions 数组");
@@ -2135,10 +2351,18 @@ mod tests {
             .iter()
             .find(|s| s["sessionKey"] == "s-a")
             .expect("应有 s-a 会话");
-        assert!(sa["lastUsageAtMs"].as_i64().unwrap_or(0) > 0, "缺 lastUsageAtMs");
-        assert!(sa["firstUsageAtMs"].as_i64().unwrap_or(0) > 0, "缺 firstUsageAtMs");
+        assert!(
+            sa["lastUsageAtMs"].as_i64().unwrap_or(0) > 0,
+            "缺 lastUsageAtMs"
+        );
+        assert!(
+            sa["firstUsageAtMs"].as_i64().unwrap_or(0) > 0,
+            "缺 firstUsageAtMs"
+        );
         assert_eq!(sa["costSource"], "Marguerite_estimate");
-        let breakdown = sa["modelBreakdown"].as_array().expect("modelBreakdown 数组");
+        let breakdown = sa["modelBreakdown"]
+            .as_array()
+            .expect("modelBreakdown 数组");
         assert_eq!(breakdown.len(), 1);
         assert_eq!(breakdown[0]["model"], "deepseek-chat");
 
@@ -2163,6 +2387,92 @@ mod tests {
         assert_eq!(v["range"]["preset"], "all");
         assert!(v["range"]["fromMs"].is_null());
         assert_eq!(v["coverage"]["status"], "complete");
+    }
+
+    /// 未列入价目表的模型不能套用通用价后冒充估算成本：token 是真实的，
+    /// 但价格未知必须逐条计入 missing，并让调用方显示「—」而不是 $0.0000。
+    #[test]
+    fn query_contract_marks_unlisted_model_cost_missing_instead_of_guessing() {
+        let ledger = tmp_db("query-unpriced");
+        ledger
+            .record_attributed(None, "s-unknown", "vendor-private-model", &usage(1000, 200))
+            .unwrap();
+
+        let v = ledger
+            .query_contract(
+                None,
+                UsageQueryOptions {
+                    preset: "all",
+                    timezone: "UTC",
+                    include_days: true,
+                    include_models: true,
+                    include_sessions: true,
+                    item_limit: 10,
+                },
+            )
+            .expect("query contract");
+
+        assert_eq!(v["totals"]["eventCount"], 1);
+        assert_eq!(v["totals"]["inputTokens"], 1000);
+        assert_eq!(v["totals"]["costNanos"], 0);
+        assert_eq!(v["totals"]["missingCostEntries"], 1);
+        assert_eq!(v["totals"]["estimatedEventCount"], 0);
+        assert_eq!(v["totals"]["costSource"], "unavailable");
+        assert_eq!(v["totals"]["costSourceCounts"]["unavailable"], 1);
+        assert_eq!(v["coverage"]["status"], "partial");
+        assert_eq!(v["coverage"]["pricing"], "partial");
+        assert!(v["coverage"]["reasonCodes"]
+            .as_array()
+            .is_some_and(|codes| codes.iter().any(|code| code == "usage_unavailable")));
+        assert_eq!(v["models"][0]["totals"]["missingCostEntries"], 1);
+        assert_eq!(v["models"][0]["totals"]["costSource"], "unavailable");
+        assert_eq!(v["sessions"][0]["costSource"], "unavailable");
+        assert_eq!(v["sessions"][0]["totals"]["missingCostEntries"], 1);
+        assert_eq!(v["days"][0]["totals"]["missingCostEntries"], 1);
+
+        let ladder = [80_000.0, 120_000.0, 160_000.0];
+        let rows = ledger
+            .session_rows(Some("s-unknown"), ladder)
+            .expect("legacy session rows");
+        assert_eq!(rows.len(), 1);
+        assert!(rows[0]["costUsd"].is_null(), "legacy row must not claim zero cost: {rows:?}");
+        assert_eq!(rows[0]["missingCostEntries"], 1);
+        assert_eq!(rows[0]["costSource"], "unavailable");
+    }
+
+    /// 同一汇总里既有已定价估算、又有无价目调用时，保留已知成本，但必须标成
+    /// mixed 且给出缺失条数；不能因为存在部分金额就把整包称为完整成本。
+    #[test]
+    fn query_contract_keeps_known_cost_and_marks_mixed_when_pricing_partial() {
+        let ledger = tmp_db("query-mixed-pricing");
+        ledger
+            .record_attributed(None, "s-known", "gpt-4o", &usage(100_000, 0))
+            .unwrap();
+        ledger
+            .record_attributed(None, "s-unknown", "vendor-private-model", &usage(1000, 200))
+            .unwrap();
+
+        let v = ledger
+            .query_contract(
+                None,
+                UsageQueryOptions {
+                    preset: "all",
+                    timezone: "UTC",
+                    include_days: false,
+                    include_models: true,
+                    include_sessions: true,
+                    item_limit: 10,
+                },
+            )
+            .expect("query contract");
+
+        assert_eq!(v["totals"]["costNanos"], 250_000_000);
+        assert_eq!(v["totals"]["missingCostEntries"], 1);
+        assert_eq!(v["totals"]["estimatedEventCount"], 1);
+        assert_eq!(v["totals"]["costSource"], "mixed");
+        assert_eq!(v["totals"]["costSourceCounts"]["Marguerite_estimate"], 1);
+        assert_eq!(v["totals"]["costSourceCounts"]["unavailable"], 1);
+        assert_eq!(v["coverage"]["pricing"], "partial");
     }
 
     /// 预设范围必须真的过滤（`today` 只算今天，历史行不能被算进来）。
@@ -2210,7 +2520,10 @@ mod tests {
             )
             .unwrap();
         assert_eq!(all["totals"]["inputTokens"], 10099);
-        assert_eq!(today["totals"]["inputTokens"], 100, "today 不得包含 40 天前的行");
+        assert_eq!(
+            today["totals"]["inputTokens"], 100,
+            "today 不得包含 40 天前的行"
+        );
     }
 
     #[test]
@@ -2267,10 +2580,15 @@ mod tests {
             total_tokens: 99,
             ..Default::default()
         };
-        assert!(ledger.record_attributed(Some("r"), "s", "m", &usage).is_err());
-        let count: i64 = ledger.conn.lock().unwrap().query_row(
-            "SELECT COUNT(*) FROM usage_events", [], |r| r.get(0)
-        ).unwrap();
+        assert!(ledger
+            .record_attributed(Some("r"), "s", "m", &usage)
+            .is_err());
+        let count: i64 = ledger
+            .conn
+            .lock()
+            .unwrap()
+            .query_row("SELECT COUNT(*) FROM usage_events", [], |r| r.get(0))
+            .unwrap();
         assert_eq!(count, 0);
     }
 
@@ -2358,7 +2676,9 @@ mod tests {
         let ledger = tmp_db("budget");
         // 无预算 → 不触发
         assert!(!ledger.check_fire_budget("sess-budget").unwrap());
-        ledger.set_session_budget("sess-budget", Some(100), None).unwrap();
+        ledger
+            .set_session_budget("sess-budget", Some(100), None)
+            .unwrap();
         // 未超限 → 不触发
         assert!(!ledger.check_fire_budget("sess-budget").unwrap());
         // 一次真实调用落库（160 tokens 跨过 100 阈值）→ 触发告警
@@ -2371,7 +2691,9 @@ mod tests {
         // 同一阈值只触发一次（幂等）
         assert!(!ledger.check_fire_budget("sess-budget").unwrap());
         // 调高阈值 + 重置告警标记 → 重新评估为不超限
-        ledger.set_session_budget("sess-budget", Some(10000), None).unwrap();
+        ledger
+            .set_session_budget("sess-budget", Some(10000), None)
+            .unwrap();
         let view2 = ledger.budget_view("sess-budget").unwrap();
         assert_eq!(view2["exceeded"], false);
         // 移除预算后永不触发
@@ -2383,9 +2705,16 @@ mod tests {
     fn budget_threshold_also_checks_usd_limit() {
         let ledger = tmp_db("budget-usd");
         // USD 阈值：deepseek-chat 500k/100k ≈ $0.245 > $0.20
-        ledger.set_session_budget("sess-usd", None, Some(0.20)).unwrap();
         ledger
-            .record_attributed(Some("r1"), "sess-usd", "deepseek-chat", &usage(500_000, 100_000))
+            .set_session_budget("sess-usd", None, Some(0.20))
+            .unwrap();
+        ledger
+            .record_attributed(
+                Some("r1"),
+                "sess-usd",
+                "deepseek-chat",
+                &usage(500_000, 100_000),
+            )
             .unwrap();
         let view = ledger.budget_view("sess-usd").unwrap();
         assert_eq!(view["exceeded"], true);
@@ -2396,7 +2725,12 @@ mod tests {
     fn task_cost_card_attributes_per_run() {
         let ledger = tmp_db("taskcost");
         ledger
-            .record_attributed(Some("task-7"), "sess-a", "deepseek-chat", &usage(500_000, 100_000))
+            .record_attributed(
+                Some("task-7"),
+                "sess-a",
+                "deepseek-chat",
+                &usage(500_000, 100_000),
+            )
             .unwrap();
         ledger
             .record_attributed(Some("task-7"), "sess-a", "deepseek-chat", &usage(100, 50))
@@ -2470,7 +2804,10 @@ mod tests {
             .await;
         // 模拟 spawn 之后：task-local 已不在作用域。
         let inside_spawn = current_trace_attribution();
-        assert!(inside_spawn.root_session.is_none(), "spawn 内 task-local 为空");
+        assert!(
+            inside_spawn.root_session.is_none(),
+            "spawn 内 task-local 为空"
+        );
         // 但捕获值仍带根归属，可被 record_attributed_with_trace_latency 携带进帧。
         assert_eq!(captured.root_session.as_deref(), Some("work-parent"));
     }

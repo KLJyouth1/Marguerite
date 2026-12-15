@@ -59,13 +59,20 @@ describe('App sidebar icon-rail contract', () => {
     )
   })
 
-  it('collapses to the same six permanent entries — no group flyout any more', () => {
-    // 2026-11-03 左栏收敛：图标栏不再有「分组锚点 + 飞出菜单」，
-    // 常驻入口就是 primaryRail 的四条路由（外加新建任务与设置）。
+  it('collapses to three primary routes plus New task and Settings — no group flyout', () => {
+    // 2026-12-12 Task 1.4：primaryRail 4 → 3（/market 移回全部工具/设置卡），
+    // 图标栏常驻目的地为三路由 + 新建任务 + 设置，共 5 个。
     expect(appSource).toContain('v-for="item in primaryRail"')
     expect(appSource).not.toContain('class="sidebar-icon-anchor"')
     expect(appSource).not.toContain('function isGroupNavActive(')
     expect(appSource).not.toContain('GROUP_ICONS')
+  })
+
+  it('renders the App pinned core only in icon mode, avoiding duplicate mode-rail rows', () => {
+    expect(appSource).toContain(
+      '<div v-if="iconRailActive" class="sidebar-section sidebar-core" role="navigation"',
+    )
+    expect(appSource).toContain('v-if="!iconRailActive"\n      :show-all="showAllWorkspaceTools"')
   })
 
   it('names navigation controls independently of their hidden labels', () => {

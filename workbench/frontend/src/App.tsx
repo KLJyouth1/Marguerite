@@ -8,6 +8,7 @@ import { CloudseaBackdrop } from './components/ui/CloudseaBackdrop';
 import { MallowApp, type MallowAppState } from './components/ui/MallowApp';
 import { Daisy } from './components/ui/DaisyPattern';
 import { api } from './api/client';
+import packageJson from '../package.json';
 
 function ToastStack(): JSX.Element {
   const toasts = useWorkbenchStore((s) => s.toasts);
@@ -285,7 +286,7 @@ export default function App(): JSX.Element {
         <span className="statusbar__spacer" />
         <span><kbd>Ctrl K</kbd> 命令</span>
         <span><kbd>Enter</kbd> 发送</span>
-        <span className="statusbar__ver">v1.1.0</span>
+        <span className="statusbar__ver">v{packageJson.version}</span>
       </footer>
 
       <CommandPalette

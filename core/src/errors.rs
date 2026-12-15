@@ -172,12 +172,10 @@ mod tests {
     /// （旧实现只 sniff `e.to_string()`＝最外层 context，会误判为不可重试）。
     #[test]
     fn transient_error_mentioning_governance_gate_is_retryable() {
-        let transient = anyhow::Error::new(
-            crate::model::error_taxonomy::ProviderError::new(
-                ProviderErrorClass::Network,
-                "raw transport failure",
-            ),
-        )
+        let transient = anyhow::Error::new(crate::model::error_taxonomy::ProviderError::new(
+            ProviderErrorClass::Network,
+            "raw transport failure",
+        ))
         .context("讨论「治理门」设计时连接超时：network error");
         // 关键：Display 里确实含「治理门」，但链上有 provider 归类 → 仍判瞬时。
         assert!(transient.to_string().contains("治理门"));
@@ -199,17 +197,16 @@ mod tests {
             ProviderErrorClass::Server,
             ProviderErrorClass::Timeout,
         ] {
-            let err = anyhow::Error::new(
-                crate::model::error_taxonomy::ProviderError::new(class, "transient"),
-            );
+            let err = anyhow::Error::new(crate::model::error_taxonomy::ProviderError::new(
+                class,
+                "transient",
+            ));
             assert!(is_retryable_step_error(&err), "{class:?} 应可重试");
         }
-        let auth = anyhow::Error::new(
-            crate::model::error_taxonomy::ProviderError::new(
-                ProviderErrorClass::AuthFailed,
-                "bad key",
-            ),
-        );
+        let auth = anyhow::Error::new(crate::model::error_taxonomy::ProviderError::new(
+            ProviderErrorClass::AuthFailed,
+            "bad key",
+        ));
         assert!(!is_retryable_step_error(&auth), "鉴权失败不应重试");
     }
 

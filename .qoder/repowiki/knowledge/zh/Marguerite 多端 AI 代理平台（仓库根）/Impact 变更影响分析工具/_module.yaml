@@ -1,0 +1,26 @@
+schema_version: 1
+module_path: impact_probe
+title: Impact 变更影响分析工具
+scope:
+    - impact/
+source_files: []
+depends_on: []
+related_to: []
+kk_module_id: 756aff3b-8bde-43c8-acef-8203595fc527
+kk_ordinal: 10
+kk_cards:
+    architecture_design:
+        id: b4e41892-3b41-4f7f-b58e-fd3e99ff1357
+        title: Impact 变更影响分析工具
+    coding_conventions:
+        id: d2db66f4-0360-455a-9810-32e599967204
+        title: Impact 变更影响分析工具
+    overview:
+        id: 57365eca-a345-402f-87a4-1f591f2bf215
+        title: Impact 变更影响分析工具
+    tech_stack:
+        id: a2651e0d-f6e0-48b6-861c-dffcd3d7d360
+        title: Impact 变更影响分析工具
+    unique_setup_and_commands:
+        id: 10d61ec0-c58f-45eb-945b-0fd622b51f43
+        title: Impact 变更影响分析工具

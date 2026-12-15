@@ -401,6 +401,21 @@ impl ModelPanelView {
     }
 }
 
+/// 终端面板保留的最大行数：长跑工作台里 `cargo build` 级输出可上万行，
+/// 无上限就是单调增长的内存。与右栏 `events` 的 500 上限同一纪律。
+const MAX_TERMINAL_LINES: usize = 2_000;
+/// 工具日志保留条数上限。
+const MAX_TOOL_ENTRIES: usize = 500;
+/// 问题面板保留条数上限。
+const MAX_PROBLEMS: usize = 200;
+
+fn trim_front<T>(items: &mut Vec<T>, max: usize) {
+    let excess = items.len().saturating_sub(max);
+    if excess > 0 {
+        items.drain(0..excess);
+    }
+}
+
 /// 全局视图模型（不可变快照，渲染只读）
 #[derive(Debug, Clone)]
 pub struct WorkbenchState {
@@ -976,6 +991,7 @@ impl WorkbenchState {
                     ok: None,
                     summary: String::new(),
                 });
+                trim_front(&mut self.tools, MAX_TOOL_ENTRIES);
             }
             EventType::ToolResult => {
                 let is_terminal = str_of(&env.payload, "kind") == "terminal";
@@ -985,6 +1001,7 @@ impl WorkbenchState {
                     for line in summary.lines() {
                         self.terminal_lines.push(Line::from(line.to_string()));
                     }
+                    trim_front(&mut self.terminal_lines, MAX_TERMINAL_LINES);
                 } else if let Some(last) = self.tools.last_mut() {
                     last.ok = ok;
                     last.summary = summary;
@@ -995,6 +1012,7 @@ impl WorkbenchState {
                         ok,
                         summary,
                     });
+                    trim_front(&mut self.tools, MAX_TOOL_ENTRIES);
                 }
             }
             EventType::Approval => {
@@ -1083,6 +1101,7 @@ impl WorkbenchState {
                     severity: "error".into(),
                     message: msg,
                 });
+                trim_front(&mut self.problems, MAX_PROBLEMS);
                 self.interaction = InteractionState::Idle;
             }
             EventType::Done => {
@@ -1223,6 +1242,12 @@ impl WorkbenchState {
             EventType::MouseCluster => {}
             // 长任务实时看板（W4）：run 级用量计数快照由 Web UI 渲染，TUI 无对应视图状态，忽略。
             EventType::RunCounters => {}
+            // 任务简报状态跃迁（#19）：`session.event.brief_updated` 的简报卡属 Web 控制台
+            // 呈现面；TUI 工作台无对应视图状态，忽略（信封仍进上方事件队列，可回溯）。
+            EventType::BriefUpdated => {}
+            // 子代理监管状态卡（#33 §8.5）：`run_liveness` 的呈现面在 Web 控制台的活动面板，
+            // TUI 工作台没有对应的卡片视图，忽略（信封仍进上方事件队列，可回溯）。
+            EventType::RunLiveness => {}
         }
     }
 }
@@ -1622,6 +1647,54 @@ mod tests {
             s.ingest(Envelope::new(EventType::Status, json!({"n":i}), "s1"));
         }
         assert_eq!(s.events.len(), 500);
+    }
+
+    /// 终端行面板有界：`cargo build` 级输出上万行时只保留最近 [`MAX_TERMINAL_LINES`] 行，
+    /// 内存不随输出单调增长（丢最旧、留最新）。
+    #[test]
+    fn test_terminal_lines_bounded_to_max() {
+        let mut s = WorkbenchState::new("s1".into(), "m".into());
+        let total = MAX_TERMINAL_LINES + 500;
+        let summary: String = (0..total)
+            .map(|i| i.to_string())
+            .collect::<Vec<_>>()
+            .join("\n");
+        s.ingest(Envelope::new(
+            EventType::ToolResult,
+            json!({"kind":"terminal","tool":"shell","ok":true,"summary":summary}),
+            "s1",
+        ));
+        assert_eq!(s.terminal_lines.len(), MAX_TERMINAL_LINES);
+        // 丢最旧 500 行，首行应为第 500 行（0 起）
+        assert_eq!(s.terminal_lines[0].to_string(), "500");
+    }
+
+    /// 工具日志条数有界：超过 [`MAX_TOOL_ENTRIES`] 丢最旧。
+    #[test]
+    fn test_tool_entries_bounded_to_max() {
+        let mut s = WorkbenchState::new("s1".into(), "m".into());
+        for i in 0..(MAX_TOOL_ENTRIES + 100) {
+            s.ingest(Envelope::new(
+                EventType::ToolCall,
+                json!({"tool":format!("t{i}"),"args":[]}),
+                "s1",
+            ));
+        }
+        assert_eq!(s.tools.len(), MAX_TOOL_ENTRIES);
+    }
+
+    /// 问题面板有界：超过 [`MAX_PROBLEMS`] 丢最旧。
+    #[test]
+    fn test_problems_bounded_to_max() {
+        let mut s = WorkbenchState::new("s1".into(), "m".into());
+        for i in 0..(MAX_PROBLEMS + 50) {
+            s.ingest(Envelope::new(
+                EventType::Error,
+                json!({"message":format!("err{i}")}),
+                "s1",
+            ));
+        }
+        assert_eq!(s.problems.len(), MAX_PROBLEMS);
     }
 
     #[test]

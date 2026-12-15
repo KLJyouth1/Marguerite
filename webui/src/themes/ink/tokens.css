@@ -35,7 +35,7 @@
      2026-11-12：--border-strong 原 #C2B89F 在宣纸面上只有 1.70:1，作为悬停/
      强调边界看不见；压到 #87857F（surface 3.02:1、elevated 3.39:1）。 */
   --border: #D8D0BD;
-  --border-strong: #87857F;
+  --border-strong: #84827c; /* 2026-12-14: #87857F 压 --bg-surface-2（表单控件底）只有 2.88:1 → 3.00:1；压 --bg 3.49:1 */
   --border-focus: #b22222;
   --card: #F2EEE2;
   --hairline: #E2DBC9;

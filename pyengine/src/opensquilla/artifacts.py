@@ -1275,12 +1275,12 @@ class ArtifactStore:
             for path in sorted(native_artifact_dir.glob("*"), reverse=True):
                 try:
                     path.unlink(missing_ok=True)
-                except OSError:
-                    pass
+                except OSError as exc:
+                    _log.debug("artifact rollback could not remove %s: %s", path, exc)
             try:
                 native_artifact_dir.rmdir()
-            except OSError:
-                pass
+            except OSError as exc:
+                _log.debug("artifact rollback could not remove dir %s: %s", native_artifact_dir, exc)
             raise
         return ref
 

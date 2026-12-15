@@ -60,17 +60,23 @@ pub(crate) fn dsh_plugin_tool(workspace: PathBuf) -> Box<dyn ToolExecutor> {
                     .unwrap_or(8_000)
                     .clamp(200, 120_000);
 
-                let host = match crate::harness::dsh_plugin_host::DshPluginHost::discover(&workspace)
-                {
-                    Ok(host) => host,
-                    Err(error) => return err(error.to_string(), error.code()),
-                };
+                let host =
+                    match crate::harness::dsh_plugin_host::DshPluginHost::discover(&workspace) {
+                        Ok(host) => host,
+                        Err(error) => return err(error.to_string(), error.code()),
+                    };
                 match host
-                    .call(&plugin, &method, call_args, Duration::from_millis(timeout_ms))
+                    .call(
+                        &plugin,
+                        &method,
+                        call_args,
+                        Duration::from_millis(timeout_ms),
+                    )
                     .await
                 {
-                    Ok(value) => ok(serde_json::to_string(&value)
-                        .unwrap_or_else(|_| value.to_string())),
+                    Ok(value) => {
+                        ok(serde_json::to_string(&value).unwrap_or_else(|_| value.to_string()))
+                    }
                     Err(error) => err(error.to_string(), error.code()),
                 }
             })

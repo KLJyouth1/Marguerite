@@ -807,9 +807,9 @@ const replanDetailLabel = computed(() => {
   align-items: center;
   justify-content: space-between;
   width: 100%;
-  gap: 10px;
-  margin-top: 6px;
-  padding: 8px 10px;
+  gap: var(--sp-3);
+  margin-top: var(--sp-2);
+  padding: var(--sp-2) var(--sp-3);
   border: 1px solid var(--accent);
   border-radius: var(--radius-md);
   background: color-mix(in srgb, var(--accent) 8%, var(--bg-surface));
@@ -838,7 +838,7 @@ const replanDetailLabel = computed(() => {
 .plan-run__resume-btn {
   flex: none;
   min-height: 32px;
-  padding: 0 12px;
+  padding: 0 var(--sp-3);
   border: 1px solid var(--accent);
   border-radius: var(--radius-pill);
   background: var(--accent);
@@ -998,7 +998,7 @@ const replanDetailLabel = computed(() => {
   font-size: var(--fs-xs);
   font-weight: 600;
   line-height: 1;
-  padding: 4px 8px;
+  padding: var(--sp-1) var(--sp-2);
   white-space: nowrap;
 }
 
@@ -1022,7 +1022,7 @@ const replanDetailLabel = computed(() => {
 .plan-run__summary-count {
   display: inline-flex;
   align-items: center;
-  gap: 5px;
+  gap: var(--sp-1);
   font-variant-numeric: tabular-nums;
 }
 
@@ -1085,7 +1085,7 @@ const replanDetailLabel = computed(() => {
   display: grid;
   gap: 0;
   margin: 0;
-  padding: 4px 12px;
+  padding: var(--sp-1) var(--sp-3);
   list-style: none;
 }
 
@@ -1178,7 +1178,7 @@ const replanDetailLabel = computed(() => {
 .plan-run__b4 {
   display: grid;
   gap: var(--sp-1);
-  padding: var(--sp-2) 12px;
+  padding: var(--sp-2) var(--sp-3);
   border-top: 1px solid var(--border);
 }
 
@@ -1186,7 +1186,7 @@ const replanDetailLabel = computed(() => {
   display: flex;
   min-width: 0;
   align-items: center;
-  gap: 6px;
+  gap: var(--sp-2);
   color: var(--text-muted);
   font-size: var(--fs-xs);
   font-weight: 650;
@@ -1290,11 +1290,11 @@ const replanDetailLabel = computed(() => {
   display: flex;
   flex: 0 0 auto;
   align-items: center;
-  gap: 4px;
+  gap: var(--sp-1);
 }
 
 .plan-run__parallel-chip {
-  padding: 0 5px;
+  padding: 0 var(--sp-1);
   border: 1px solid var(--border);
   border-radius: var(--radius-xs);
   color: var(--text-muted);
@@ -1351,7 +1351,7 @@ const replanDetailLabel = computed(() => {
 .plan-run__actions {
   display: flex;
   justify-content: flex-end;
-  padding: 6px 10px 8px;
+  padding: var(--sp-2) var(--sp-3) var(--sp-2);
   border-top: 1px solid var(--border);
 }
 
@@ -1386,12 +1386,12 @@ const replanDetailLabel = computed(() => {
 .plan-run__rollback-row {
   display: flex;
   justify-content: flex-end;
-  margin-top: 6px;
+  margin-top: var(--sp-2);
 }
 
 .plan-run__rollback {
   min-height: 28px;
-  padding: 0 10px;
+  padding: 0 var(--sp-3);
   border: 1px solid var(--border);
   border-radius: var(--radius-sm);
   background: transparent;

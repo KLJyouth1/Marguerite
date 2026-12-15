@@ -137,10 +137,20 @@ pub fn bin_dir_candidates(exe_dir: &Path, cwd: &Path) -> Vec<PathBuf> {
         }
     }
     if !cwd.as_os_str().is_empty() {
-        push(cwd.join("gui").join("src-tauri").join("resources").join("bin"));
+        push(
+            cwd.join("gui")
+                .join("src-tauri")
+                .join("resources")
+                .join("bin"),
+        );
         push(cwd.join("resources").join("bin"));
         for anc in cwd.ancestors().skip(1).take(3) {
-            push(anc.join("gui").join("src-tauri").join("resources").join("bin"));
+            push(
+                anc.join("gui")
+                    .join("src-tauri")
+                    .join("resources")
+                    .join("bin"),
+            );
         }
     }
     out
@@ -179,13 +189,7 @@ mod tests {
         let pathdir = root.join("pathdir");
         touch(&pathdir.join(file_name("ffmpeg")));
 
-        let got = pick(
-            "ffmpeg",
-            Some(envp.as_path()),
-            &exe,
-            &root,
-            &[pathdir],
-        );
+        let got = pick("ffmpeg", Some(envp.as_path()), &exe, &root, &[pathdir]);
         assert_eq!(got.as_deref(), Some(envp.as_path()), "env 覆盖必须最优先");
         let _ = fs::remove_dir_all(&root);
     }
@@ -243,8 +247,14 @@ mod tests {
     #[test]
     fn missing_message_names_the_install_command() {
         let m = missing_message("ffmpeg");
-        assert!(m.contains("winget install Gyan.FFmpeg"), "必须给可执行修复命令: {m}");
+        assert!(
+            m.contains("winget install Gyan.FFmpeg"),
+            "必须给可执行修复命令: {m}"
+        );
         assert!(m.contains("MARGUERITE_FFMPEG"), "必须给环境变量兜底: {m}");
-        assert!(!missing_message("manim").contains("winget"), "非 ffmpeg 不复用该文案");
+        assert!(
+            !missing_message("manim").contains("winget"),
+            "非 ffmpeg 不复用该文案"
+        );
     }
 }

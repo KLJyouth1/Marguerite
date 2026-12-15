@@ -296,14 +296,27 @@ mod tests {
         assert!(!store.skips_approval_for(None), "无会话键时不跳过");
 
         store.set_default_mode(Some("bypass".into()));
-        assert!(store.skips_approval_for(Some("s1")), "全局默认 bypass 必须生效");
-        assert!(store.skips_approval_for(Some("any-other")), "默认对所有会话生效");
+        assert!(
+            store.skips_approval_for(Some("s1")),
+            "全局默认 bypass 必须生效"
+        );
+        assert!(
+            store.skips_approval_for(Some("any-other")),
+            "默认对所有会话生效"
+        );
 
         store.set("s1", Some("off")).unwrap();
-        assert!(!store.skips_approval_for(Some("s1")), "会话显式 off 必须压过全局默认");
+        assert!(
+            !store.skips_approval_for(Some("s1")),
+            "会话显式 off 必须压过全局默认"
+        );
 
         store.set_default_mode(Some("乱写的值".into()));
-        assert_eq!(store.default_mode(), None, "非法默认值按未设置处理，绝不能猜成放行");
+        assert_eq!(
+            store.default_mode(),
+            None,
+            "非法默认值按未设置处理，绝不能猜成放行"
+        );
         assert!(!store.skips_approval_for(Some("s2")));
     }
 

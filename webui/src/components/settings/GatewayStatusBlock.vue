@@ -18,7 +18,7 @@ defineProps<{
 .gateway-status-block {
   border-left: 3px solid var(--accent);
   display: grid;
-  gap: 5px;
+  gap: var(--sp-1);
   min-width: 0;
   padding: 2px 0 2px var(--sp-3);
 }

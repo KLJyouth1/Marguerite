@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="en" data-theme="light">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>S1 UI state fixture</title>
+    <script src="/theme-boot.js"></script>
+    <script type="module" src="/src/fixtures/ui-states.ts"></script>
+    <style>
+      body { padding: var(--sp-5); }
+      .ui-fixture { display: flex; flex-direction: column; gap: var(--sp-5); }
+      .ui-fixture__section { display: flex; flex-direction: column; gap: var(--sp-3); }
+      .ui-fixture__row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2); }
+      .ui-fixture__states { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: var(--sp-3); }
+      .ui-fixture__state-card { background: var(--bg-surface); border: 1px solid var(--edge-card-border); border-radius: var(--radius-card); }
+      .ui-fixture__shell-probe { width: 220px; min-height: 64px; padding: var(--sp-3); background: var(--shell-bg); backdrop-filter: var(--shell-backdrop); -webkit-backdrop-filter: var(--shell-backdrop); }
+      .ui-fixture__meta { background: var(--shell-meta-bg); }
+    </style>
+  </head>
+  <body>
+    <aside class="ui-fixture__shell-probe" data-testid="shell-probe">
+      <span>Shell surface</span>
+      <div class="ui-fixture__meta" data-testid="shell-meta">Meta layer</div>
+    </aside>
+    <div id="app"></div>
+  </body>
+</html>

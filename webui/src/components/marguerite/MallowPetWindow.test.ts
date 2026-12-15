@@ -3,7 +3,7 @@
 //
 // 用真实 DollCompanion.vue 挂载（不 stub 娃娃：本任务的要点就是复用它）。
 // 覆盖：无事件待机、真实事件映射、未知事件忽略、单击开聊天、右键菜单
-// （换装 / 勿扰 / 隐藏 / 恢复）、JS 兜底拖拽与贴边、勿扰静止。
+// （零换装项 / 勿扰 / 隐藏 / 恢复）、状态视频零控件、JS 兜底拖拽与贴边、勿扰静止。
 //
 // Run: `npm run test -- MallowPetWindow`（独立 harness，见 review/harness）。
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -19,6 +19,11 @@ function mountPet(props: Record<string, unknown> = {}) {
     attachTo: document.body,
     global: { plugins: [i18n] },
   })
+}
+
+/** 冲刷微任务：换源走的是 nextTick + Promise，断言前必须放行。 */
+async function flushTicks(): Promise<void> {
+  for (let i = 0; i < 8; i += 1) await Promise.resolve()
 }
 
 describe('MallowPetWindow — 渲染与真实事件映射', () => {
@@ -40,6 +45,26 @@ describe('MallowPetWindow — 渲染与真实事件映射', () => {
     expect(doll.props('size')).toBe(120)
     expect(wrapper.find('[data-testid="mallow-pet-status"]').text()).toBe('Mallow：待机')
     expect(wrapper.find('[data-testid="mallow-pet-window"]').attributes('data-state')).toBe('idle')
+  })
+
+  it('桌宠以状态视频为主形象：显式传 video，按真实状态渲染对应片', async () => {
+    vi.setSystemTime(new Date('2026-06-01T14:00:00'))
+    const wrapper = mountPet()
+    expect(wrapper.findComponent(DollCompanion).props('video')).toBe(true)
+    expect(wrapper.findAll('video').length).toBe(2)
+    await wrapper.setProps({ agentEvent: { type: 'agent-working' } as MallowPetAgentEvent })
+    await flushTicks()
+    const active = wrapper.findAll('video').find((v) => v.classes().includes('is-active'))
+    expect(active?.attributes('src')).toBe('assets/mallow/states-v3/working-w.mp4')
+  })
+
+  it('深夜提醒与成长徽章各只渲染一次（重复块已去重）', async () => {
+    vi.setSystemTime(new Date('2026-06-01T23:30:00'))
+    const wrapper = mountPet()
+    await wrapper.vm.$nextTick()
+    await flushTicks()
+    expect(wrapper.findAll('[data-testid="mallow-pet-rest-reminder"]')).toHaveLength(1)
+    expect(wrapper.findAll('[data-testid="mallow-pet-growth"]')).toHaveLength(1)
   })
 
   it('agentEvent prop 喂真实事件：thinking/working/done/error 都映射到娃娃', async () => {
@@ -107,12 +132,24 @@ describe('MallowPetWindow — 右键菜单', () => {
     return wrapper
   }
 
-  it('右键打开菜单；选视频模式发出 mode-change，娃娃换装', async () => {
+  it('菜单里没有任何换装 / 切态项：状态视频没有 mode 变体，不留可点却无响应的控件', async () => {
     const wrapper = await openMenu()
-    await wrapper.find('[data-testid="mallow-pet-menu-mode-video"]').trigger('click')
-    expect(wrapper.emitted('mode-change')).toEqual([['video']])
-    expect(wrapper.findComponent(DollCompanion).props('mode')).toBe('video')
-    expect(wrapper.find('[data-testid="mallow-pet-menu"]').exists()).toBe(false)
+    expect(wrapper.findAll('[data-testid^="mallow-pet-menu-mode-"]')).toHaveLength(0)
+    expect(wrapper.emitted('mode-change')).toBeUndefined()
+    // 菜单只剩真实有效的动作：开聊天 / 勿扰 / 隐藏（error 态才多一条“知道了”）。
+    expect(
+      wrapper.findAll('[data-testid="mallow-pet-menu"] button').map((b) => b.attributes('data-testid')),
+    ).toEqual(['mallow-pet-menu-open-chat', 'mallow-pet-menu-dnd', 'mallow-pet-menu-hide'])
+  })
+
+  it('桌宠零播放控件：<video> 无 controls，娃娃内部没有任何 button', () => {
+    const wrapper = mountPet()
+    const videos = wrapper.findAll('video')
+    expect(videos.length).toBe(2)
+    for (const video of videos) {
+      expect(video.attributes('controls')).toBeUndefined()
+    }
+    expect(wrapper.findAll('[data-testid="mallow-pet-doll"] button')).toHaveLength(0)
   })
 
   it('勿扰开关：开后真实事件也不改变娃娃，状态文字带“勿扰中”', async () => {

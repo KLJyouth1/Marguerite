@@ -166,7 +166,9 @@ fn offline_critic_pass(task: &str, artifact: &str) -> CriticVerdict {
     } else {
         // 验证证据：工件必须出现可复核的验证痕迹（命令/测试/退出码/门禁关键词）。
         let lowered = artifact.to_lowercase();
-        let markers = ["test", "verify", "cargo", "npm", "pytest", "pass", "exit 0", "[pass]"];
+        let markers = [
+            "test", "verify", "cargo", "npm", "pytest", "pass", "exit 0", "[pass]",
+        ];
         let has_evidence = markers.iter().any(|m| lowered.contains(m));
         if !has_evidence {
             issues.push(CriticIssue {
@@ -180,7 +182,10 @@ fn offline_critic_pass(task: &str, artifact: &str) -> CriticVerdict {
             issues.push(CriticIssue {
                 severity: SEVERITY_MINOR.to_string(),
                 kind: "thin_artifact".to_string(),
-                evidence: format!("工件正文仅 {} 字节，信息量不足以支撑结论", artifact.trim().len()),
+                evidence: format!(
+                    "工件正文仅 {} 字节，信息量不足以支撑结论",
+                    artifact.trim().len()
+                ),
                 suggestion: "补充结论的支撑内容".to_string(),
             });
         }
@@ -193,9 +198,7 @@ fn offline_critic_pass(task: &str, artifact: &str) -> CriticVerdict {
             suggestion: "补写任务目标后重新发起盲审".to_string(),
         });
     }
-    let approved = issues
-        .iter()
-        .all(|i| i.severity == SEVERITY_MINOR);
+    let approved = issues.iter().all(|i| i.severity == SEVERITY_MINOR);
     CriticVerdict {
         approved,
         summary: if approved {
@@ -375,7 +378,10 @@ mod tests {
             "executorModel": EXECUTOR,
         }));
         let packet = &out["review"]["blindPacket"];
-        assert!(packet.get("executor_model").is_none(), "盲审包不得带执行者模型: {packet}");
+        assert!(
+            packet.get("executor_model").is_none(),
+            "盲审包不得带执行者模型: {packet}"
+        );
         assert!(packet.get("executorModel").is_none());
         assert!(packet.get("session").is_none(), "盲审包不得带会话身份");
         // 互盲是构造路径保证的：完整记录里 context_isolated 恒 true。
@@ -436,7 +442,9 @@ mod tests {
             .as_array()
             .expect("打回必须带意见");
         assert!(
-            issues.iter().all(|i| !i["evidence"].as_str().unwrap_or("").is_empty()),
+            issues
+                .iter()
+                .all(|i| !i["evidence"].as_str().unwrap_or("").is_empty()),
             "每条打回意见都必须带证据: {issues:?}"
         );
     }
@@ -451,7 +459,9 @@ mod tests {
         }));
         assert_eq!(out["review"]["verdict"]["approved"], false);
         let issues = out["review"]["verdict"]["issues"].as_array().unwrap();
-        assert!(issues.iter().any(|i| i["kind"] == "no_verification_evidence"));
+        assert!(issues
+            .iter()
+            .any(|i| i["kind"] == "no_verification_evidence"));
     }
 
     #[test]
@@ -470,7 +480,8 @@ mod tests {
         assert_eq!(no_reason["ok"], false);
 
         // rework → 闭环，sent_back 复位
-        let done = rpc_resolve(&json!({ "id": id, "resolution": "rework", "reason": "按证据返工" }));
+        let done =
+            rpc_resolve(&json!({ "id": id, "resolution": "rework", "reason": "按证据返工" }));
         assert_eq!(done["ok"], true);
         assert_eq!(done["review"]["status"], STATUS_RESOLVED);
         assert_eq!(done["review"]["sent_back"], false);
@@ -501,8 +512,11 @@ mod tests {
     fn get_and_list_roundtrip_with_session_filter() {
         let _serial = test_serial();
         reset_for_tests();
-        let a = start_ok(json!({ "task": "任务 A", "session": "ws.a", "artifact": "cargo test exit 0 [PASS]" }));
-        let _b = start_ok(json!({ "task": "任务 B", "session": "ws.b", "artifact": "npm test exit 0" }));
+        let a = start_ok(
+            json!({ "task": "任务 A", "session": "ws.a", "artifact": "cargo test exit 0 [PASS]" }),
+        );
+        let _b =
+            start_ok(json!({ "task": "任务 B", "session": "ws.b", "artifact": "npm test exit 0" }));
         let id_a = a["review"]["id"].as_str().unwrap();
         let got = rpc_get(&json!({ "id": id_a }));
         assert_eq!(got["ok"], true);

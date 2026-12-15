@@ -254,8 +254,8 @@ defineExpose({ launch, blocking, source, args })
 .msp {
   display: flex;
   flex-direction: column;
-  gap: 14px;
-  padding: 16px;
+  gap: var(--sp-4);
+  padding: var(--sp-4);
   border: 1px solid var(--border);
   border-radius: var(--radius-card);
   background: var(--bg-surface);
@@ -275,7 +275,7 @@ defineExpose({ launch, blocking, source, args })
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: 12px;
+  gap: var(--sp-3);
 }
 
 .msp__label {
@@ -298,7 +298,7 @@ defineExpose({ launch, blocking, source, args })
 }
 
 .msp__segment-btn {
-  padding: 4px 12px;
+  padding: var(--sp-1) var(--sp-3);
   border: 0;
   border-radius: var(--radius-control);
   background: transparent;
@@ -316,14 +316,14 @@ defineExpose({ launch, blocking, source, args })
 .msp__source {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
-  gap: 8px;
+  gap: var(--sp-2);
 }
 
 .msp__option {
   display: flex;
   align-items: center;
-  gap: 8px;
-  padding: 8px 10px;
+  gap: var(--sp-2);
+  padding: var(--sp-2) var(--sp-3);
   border: 1px solid var(--border);
   border-radius: var(--radius-control);
   cursor: pointer;
@@ -346,13 +346,13 @@ defineExpose({ launch, blocking, source, args })
 .msp__field {
   display: flex;
   flex-direction: column;
-  gap: 4px;
+  gap: var(--sp-1);
 }
 
 .msp__params {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
-  gap: 10px;
+  gap: var(--sp-3);
 }
 
 .msp__input--invalid {
@@ -369,7 +369,7 @@ defineExpose({ launch, blocking, source, args })
   display: flex;
   flex-wrap: wrap;
   align-items: baseline;
-  gap: 6px;
+  gap: var(--sp-2);
   min-width: 0;
 }
 

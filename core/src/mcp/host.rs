@@ -660,7 +660,9 @@ for line in sys.stdin:
         assert!(status.ready);
         // 工具描述里的 pid 与宿主记录的 pid 一致 = 真实复用，不是「看起来快了」。
         assert!(
-            first[0].description.contains(&format!("pid={}", pid_a.unwrap())),
+            first[0]
+                .description
+                .contains(&format!("pid={}", pid_a.unwrap())),
             "工具描述必须来自同一个进程: {}",
             first[0].description
         );
@@ -678,10 +680,7 @@ for line in sys.stdin:
         // 阈值远大于已过时间：不得回收（同一判据的反面，同样不需要等待）。
         let patient = HostManager::new(Duration::from_secs(3_600), 1, Duration::from_secs(1));
         patient.list_tools(&endpoint, &spec).unwrap();
-        assert!(
-            patient.reap_idle().is_empty(),
-            "未超阈值不得回收空闲进程"
-        );
+        assert!(patient.reap_idle().is_empty(), "未超阈值不得回收空闲进程");
 
         let manager = HostManager::new(Duration::ZERO, 1, Duration::from_secs(1));
         manager.list_tools(&endpoint, &spec).unwrap();
@@ -689,17 +688,17 @@ for line in sys.stdin:
 
         let reaped = manager.reap_idle();
         assert_eq!(reaped, vec![endpoint.clone()], "空闲进程必须被回收");
-        assert!(manager.status(&endpoint).is_none(), "回收后不应留下进程状态");
+        assert!(
+            manager.status(&endpoint).is_none(),
+            "回收后不应留下进程状态"
+        );
 
         let tools = manager.list_tools(&endpoint, &spec).unwrap();
         assert_eq!(tools.len(), 3);
         let status = manager.status(&endpoint).unwrap();
         assert_ne!(status.pid.unwrap(), pid_before, "回收后必须拉起新进程");
         assert_eq!(status.generation, 1, "新进程是第 1 代");
-        assert_eq!(
-            status.initialize_count, 1,
-            "重新拉起也要只 initialize 一次"
-        );
+        assert_eq!(status.initialize_count, 1, "重新拉起也要只 initialize 一次");
         assert!(status.ready);
     }
 

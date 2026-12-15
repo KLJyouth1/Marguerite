@@ -292,10 +292,13 @@ describe('AssistantMessage activity disclosure', () => {
 
     const summary = el.querySelector('.assistant-activity__summary')
     expect(summary?.getAttribute('aria-expanded')).toBe('false')
-    expect(summary?.textContent).toContain('Turn ended · 7s')
+    // 层级（工单 A-4）：折叠行是过程的索引「活动 · N 步 · Ns」，不再用
+    // 「本轮结束」这类状态词占主视觉位（答案正文已经排在它上面）。
+    expect(summary?.textContent).toContain('Activity · 4 steps · 7s')
     expect(summary?.textContent).not.toContain('item')
     expect(el.querySelector('.assistant-activity__detail')?.textContent).toContain('1 web action')
-    expect(summary?.textContent).not.toContain('Activity ·')
+    expect(summary?.textContent).not.toContain('Completed ·')
+    expect(summary?.textContent).not.toContain('Turn ended')
     expect(el.querySelector('.assistant-activity')?.getAttribute('data-share-expanded')).toBe('false')
     expect(el.querySelector('.tool-row')).not.toBeNull()
     expect(el.querySelector('.assistant-answer--separated')).not.toBeNull()
@@ -604,8 +607,10 @@ describe('AssistantMessage activity disclosure', () => {
     }))
     await nextTick()
 
+    // 工单 A-4 层级：settled 且已确认完成的折叠行是**过程索引**
+    // （`chat.activitySteps` + 计时），不再用 `Turn ended` 状态词占主视觉位。
     expect(el.querySelector('.assistant-activity__summary')?.textContent)
-      .toBe('Turn ended')
+      .toBe('Activity · 2 steps')
   })
 
   it('uses an exact local duration when the live status snapshot provides one', async () => {
@@ -619,8 +624,9 @@ describe('AssistantMessage activity disclosure', () => {
     }))
     await nextTick()
 
+    // 折叠行 = 过程索引 + 精确计时（工单 A-4：状态词 `Turn ended` 让位给答案正文）。
     expect(el.querySelector('.assistant-activity__summary')?.textContent)
-      .toContain('Turn ended · 21s')
+      .toContain('Activity · 4 steps · 21s')
     expect(el.querySelector('.assistant-activity__detail')?.textContent).toContain('Worked for 21s')
   })
 
@@ -662,8 +668,9 @@ describe('AssistantMessage activity disclosure', () => {
     }))
     await nextTick()
 
+    // 折叠行只剩过程索引 + 计时（工单 A-4）：footprint 明细仍然收在展开态里。
     expect(el.querySelector('.assistant-activity__label')?.textContent)
-      .toBe('Turn ended · 21s')
+      .toBe('Activity · 6 steps · 21s')
     // The expanded detail preserves the exact footprint and elapsed metadata.
     expect(el.querySelector('.assistant-activity__label')?.textContent)
       .not.toContain('item')

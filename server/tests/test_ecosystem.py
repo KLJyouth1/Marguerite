@@ -302,6 +302,138 @@ def test_points_entry_settlement_exchange_and_anti_cheat(client):
     assert "DURATION_TOO_SHORT" in flagged.json()["flags"]
 
 
+def test_member_cannot_spend_org_wallet_but_owner_can(client, auth_headers):
+    owner = _register(client, "eco-owner-wallet@example.com")
+    owner_org = owner["memberships"][0]["org_id"]
+    member_email = "eco-member-wallet@example.com"
+    database = client.app.state.settings.database_url.removeprefix("sqlite:///")
+    from app.multitenant.auth import hash_password
+    from app.multitenant.util import now_ms
+
+    at = now_ms()
+    with sqlite3.connect(database) as connection:
+        connection.execute(
+            "INSERT INTO mt_users(id,email,password_hash,email_verified_at_ms,status,"
+            "created_at_ms,updated_at_ms) VALUES('u-eco-member-wallet',?,?,?,'active',?,?)",
+            (member_email, hash_password(PASSWORD), at, at, at),
+        )
+        connection.commit()
+    invited = client.post(f"/api/v1/orgs/{owner_org}/members", json={
+        "email": member_email, "role": "member",
+    })
+    assert invited.status_code == 201, invited.text
+
+    # 直接给组织账户入账，隔离余额不足与角色校验两个失败条件。
+    with sqlite3.connect(database) as connection:
+        billing_accounts.ensure_org_account(connection, owner_org, at_ms=at)
+        connection.execute(
+            "UPDATE mt_accounts SET balance_minor=100000 WHERE org_id=? AND owner_type='org'",
+            (owner_org,),
+        )
+        connection.commit()
+
+    _login(client, member_email)
+    blocked = client.post("/api/eco/wallet/exchange", json={
+        "direction": "credits_to_points", "amount": 100,
+        "idempotency_key": "member-exchange-denied",
+    })
+    assert blocked.status_code == 403, blocked.text
+    assert blocked.json()["code"] == "ECO_FINANCE_ADMIN_REQUIRED"
+
+    _publish(client, auth_headers, kind="skill", title="成员余额支付守卫", price_cents=100)
+    _login(client, member_email)
+    accepted = _accept(client, "purchase")
+    listing = client.get("/api/eco/catalog?kind=skill&page_size=10").json()["items"][0]
+    order = client.post("/api/eco/orders", json={
+        "listing_id": listing["id"],
+        "agreements": [{"code": item["code"], "version": item["version"]} for item in accepted],
+    })
+    assert order.status_code == 201, order.text
+    order_id = order.json()["order"]["id"]
+    denied_pay = client.post(f"/api/eco/orders/{order_id}/pay", json={"provider": "wallet"})
+    assert denied_pay.status_code == 403, denied_pay.text
+    assert denied_pay.json()["code"] == "ECO_FINANCE_ADMIN_REQUIRED"
+
+    # 订单归属仍是 member 本人；另建 owner 自己的订单验证允许的资金写入。
+    owner_session = _login(client, "eco-owner-wallet@example.com")
+    client.headers["X-CSRF-Token"] = owner_session["csrf_token"]
+    # owner 尚未同意过该商品的购买协议，先补协议再下单。
+    owner_accepted = _accept(client, "purchase")
+    owner_order = client.post("/api/eco/orders", json={
+        "listing_id": listing["id"],
+        "agreements": [{"code": item["code"], "version": item["version"]} for item in owner_accepted],
+    })
+    assert owner_order.status_code == 201, owner_order.text
+    owner_order_id = owner_order.json()["order"]["id"]
+    owner_pay = client.post(f"/api/eco/orders/{owner_order_id}/pay", json={"provider": "wallet"})
+    assert owner_pay.status_code == 200, owner_pay.text
+    assert owner_pay.json()["order"]["status"] == "paid"
+
+
+def test_multi_org_finance_requires_explicit_choice_and_allows_second_owner_org(client):
+    owner = _register(client, "eco-multi-owner@example.com")
+    first_org = owner["memberships"][0]["org_id"]
+    user_id = owner["user"]["id"]
+    database = client.app.state.settings.database_url.removeprefix("sqlite:///")
+    from app.multitenant.util import now_ms
+
+    at = now_ms()
+    second_org = "org-eco-second-finance"
+    client.get("/api/eco/wallet")  # 先创建该用户的 eco_wallets 行。
+    with sqlite3.connect(database) as connection:
+        connection.execute(
+            "INSERT INTO mt_orgs(id,name,status,created_at_ms,updated_at_ms) "
+            "VALUES(?,?, 'active',?,?)", (second_org, "Second Finance Org", at, at)
+        )
+        # 第一个组织降为 member；用户在第二个组织仍是 owner。
+        connection.execute(
+            "UPDATE mt_memberships SET role='member' WHERE org_id=? AND user_id=?",
+            (first_org, user_id),
+        )
+        connection.execute(
+            "INSERT INTO mt_memberships(org_id,user_id,role,created_at_ms) "
+            "VALUES(?,?,'owner',?)", (second_org, user_id, at)
+        )
+        billing_accounts.ensure_org_account(connection, second_org, at_ms=at)
+        connection.execute(
+            "UPDATE mt_accounts SET balance_minor=100000 WHERE org_id=? AND owner_type='org'",
+            (second_org,),
+        )
+        connection.commit()
+
+    # 两个组织都是 owner/admin 时，未选择必须明确要求 org_id，而不是猜第一个。
+    with sqlite3.connect(database) as connection:
+        connection.execute(
+            "UPDATE mt_memberships SET role='owner' WHERE org_id=? AND user_id=?",
+            (first_org, user_id),
+        )
+        connection.commit()
+    unselected = client.post("/api/eco/wallet/exchange", json={
+        "direction": "credits_to_points", "amount": 100,
+        "idempotency_key": "multi-org-unselected",
+    })
+    assert unselected.status_code == 409, unselected.text
+    assert unselected.json()["code"] == "ECO_ORG_ID_REQUIRED"
+
+    with sqlite3.connect(database) as connection:
+        connection.execute(
+            "UPDATE mt_memberships SET role='member' WHERE org_id=? AND user_id=?",
+            (first_org, user_id),
+        )
+        connection.commit()
+    selected = client.post("/api/eco/wallet/exchange", json={
+        "direction": "credits_to_points", "amount": 100,
+        "idempotency_key": "multi-org-selected", "org_id": second_org,
+    })
+    assert selected.status_code == 200, selected.text
+    with sqlite3.connect(database) as connection:
+        balance = connection.execute(
+            "SELECT balance_minor FROM mt_accounts WHERE org_id=? AND owner_type='org'",
+            (second_org,),
+        ).fetchone()[0]
+    assert balance == 99900
+
+
 def test_creator_submit_and_admin_review(client, auth_headers):
     _register(client, "eco-creator@example.com")
     accepted = _accept(client, "publish")
@@ -475,6 +607,76 @@ def test_refund_reverts_listing_and_creator_sales(client, auth_headers):
 
     payouts = client.get("/api/eco/admin/payouts", headers=auth_headers).json()["items"]
     assert all(item["gross_cents"] == 0 for item in payouts)
+
+
+def test_wallet_refund_uses_original_org_for_legacy_order(client, auth_headers):
+    email = "eco-legacy-refund-org@example.com"
+    identity = _register(client, email)
+    org_id = identity["memberships"][0]["org_id"]
+    _publish(client, auth_headers, kind="skill", title="历史订单退款组织", price_cents=100)
+    _register(client, email)
+    listing = client.get("/api/eco/catalog?kind=skill&page_size=10").json()["items"][0]
+    database = client.app.state.settings.database_url.removeprefix("sqlite:///")
+    from app.multitenant.util import now_ms
+    with sqlite3.connect(database) as connection:
+        billing_accounts.ensure_org_account(connection, org_id, at_ms=now_ms())
+        connection.execute(
+            "UPDATE mt_accounts SET balance_minor=100000 WHERE org_id=? AND owner_type='org'",
+            (org_id,),
+        )
+        connection.commit()
+    order_id, paid = _create_paid(client, listing["id"], provider="wallet")
+    assert paid.status_code == 200, paid.text
+    with sqlite3.connect(database) as connection:
+        # 模拟升级前的历史订单：payment_org_id 尚未记录，但原扣款账本仍在。
+        connection.execute("UPDATE eco_orders SET payment_org_id='' WHERE id=?", (order_id,))
+        connection.commit()
+    refunded = client.post(f"/api/eco/orders/{order_id}/refund", json={"reason": "历史订单退款"})
+    assert refunded.status_code == 200, refunded.text
+    with sqlite3.connect(database) as connection:
+        credit_org = connection.execute(
+            "SELECT org_id FROM mt_ledger_entries WHERE source_type='eco_order_refund' "
+            "AND source_id=? AND org_id IS NOT NULL",
+            (order_id,),
+        ).fetchone()[0]
+    assert credit_org == org_id
+
+
+def test_wallet_refund_with_unverifiable_org_stops_before_state_change(client, auth_headers):
+    email = "eco-unknown-refund-org@example.com"
+    identity = _register(client, email)
+    org_id = identity["memberships"][0]["org_id"]
+    _publish(client, auth_headers, kind="skill", title="无法确认退款组织", price_cents=100)
+    _register(client, email)
+    listing = client.get("/api/eco/catalog?kind=skill&page_size=10").json()["items"][0]
+    database = client.app.state.settings.database_url.removeprefix("sqlite:///")
+    from app.multitenant.util import now_ms
+    with sqlite3.connect(database) as connection:
+        billing_accounts.ensure_org_account(connection, org_id, at_ms=now_ms())
+        connection.execute(
+            "UPDATE mt_accounts SET balance_minor=100000 WHERE org_id=? AND owner_type='org'",
+            (org_id,),
+        )
+        connection.commit()
+    order_id, paid = _create_paid(client, listing["id"], provider="wallet")
+    assert paid.status_code == 200, paid.text
+    with sqlite3.connect(database) as connection:
+        connection.execute("UPDATE eco_orders SET payment_org_id='' WHERE id=?", (order_id,))
+        # 仅测试库中移除可核实来源；append-only 触发器先临时关闭。
+        connection.execute("DROP TRIGGER IF EXISTS mt_ledger_entries_no_update")
+        connection.execute("DROP TRIGGER IF EXISTS mt_ledger_entries_no_delete")
+        connection.execute("DELETE FROM mt_ledger_entries WHERE source_id=?", (order_id,))
+        connection.commit()
+    blocked = client.post(f"/api/eco/orders/{order_id}/refund", json={"reason": "无法确认原组织"})
+    assert blocked.status_code == 409, blocked.text
+    assert blocked.json()["code"] == "ECO_REFUND_ORG_UNKNOWN"
+    with sqlite3.connect(database) as connection:
+        status = connection.execute("SELECT status FROM eco_orders WHERE id=?", (order_id,)).fetchone()[0]
+        entitlement_status = connection.execute(
+            "SELECT status FROM eco_entitlements WHERE order_id=?", (order_id,)
+        ).fetchone()[0]
+    assert status == "paid"
+    assert entitlement_status == "active"
 
 
 def test_cookie_write_requires_csrf(client):

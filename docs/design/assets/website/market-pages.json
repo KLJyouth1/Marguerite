@@ -1,7 +1,7 @@
 {
-  "generatedAt": "2026-12-02T08:34:07.630Z",
-  "source": "http://127.0.0.1:63306",
-  "apiBase": "http://127.0.0.1:18793",
+  "generatedAt": "2026-12-15T05:33:44.185Z",
+  "source": "http://127.0.0.1:53539",
+  "apiBase": "(none: /api/* returns honest 404)",
   "pages": [
     {
       "label": "market-1440",
@@ -48,17 +48,17 @@
       ],
       "title": "生态市场 — Marguerite",
       "overflowX": false,
-      "navMarket": true,
+      "navMarket": false,
       "navAssets": true,
       "grid": true,
       "items": 1,
       "gridText": "没有符合条件的作品换个分类或清空搜索；没有真实目录时就保持空态。",
       "bridgeHeld": true,
       "consoleErrors": [
-        "Failed to load resource: the server responded with a status of 401 (Unauthorized)",
-        "Failed to load resource: the server responded with a status of 401 (Unauthorized)",
-        "Failed to load resource: the server responded with a status of 401 (Unauthorized)",
-        "Failed to load resource: the server responded with a status of 401 (Unauthorized)"
+        "Failed to load resource: the server responded with a status of 404 (Not Found)",
+        "Failed to load resource: the server responded with a status of 404 (Not Found)",
+        "Failed to load resource: the server responded with a status of 404 (Not Found)",
+        "Failed to load resource: the server responded with a status of 404 (Not Found)"
       ],
       "pass": false
     },
@@ -71,17 +71,17 @@
       ],
       "title": "生态市场 — Marguerite",
       "overflowX": false,
-      "navMarket": true,
+      "navMarket": false,
       "navAssets": true,
       "grid": true,
       "items": 1,
       "gridText": "没有符合条件的作品换个分类或清空搜索；没有真实目录时就保持空态。",
       "bridgeHeld": true,
       "consoleErrors": [
-        "Failed to load resource: the server responded with a status of 401 (Unauthorized)",
-        "Failed to load resource: the server responded with a status of 401 (Unauthorized)",
-        "Failed to load resource: the server responded with a status of 401 (Unauthorized)",
-        "Failed to load resource: the server responded with a status of 401 (Unauthorized)"
+        "Failed to load resource: the server responded with a status of 404 (Not Found)",
+        "Failed to load resource: the server responded with a status of 404 (Not Found)",
+        "Failed to load resource: the server responded with a status of 404 (Not Found)",
+        "Failed to load resource: the server responded with a status of 404 (Not Found)"
       ],
       "pass": false
     },
@@ -94,19 +94,18 @@
       ],
       "title": "资产库 — Marguerite",
       "overflowX": false,
-      "navMarket": true,
+      "navMarket": false,
       "navAssets": true,
       "status": "",
-      "empty": "资产接口失败：/api/assets 返回 HTTP 401。本页保持空态，不显示任何虚构条目。",
+      "empty": "服务信息暂不可用（站点与接口未同源部署）。 本页保持空态，不摆示例资产。",
       "emptyVisible": true,
       "catalogCards": 0,
       "detailLinks": 0,
       "assetCards": 0,
       "bridgeHeld": true,
       "consoleErrors": [
-        "Failed to load resource: the server responded with a status of 401 (Unauthorized)",
-        "Failed to load resource: the server responded with a status of 401 (Unauthorized)",
-        "Failed to load resource: the server responded with a status of 401 (Unauthorized)"
+        "Failed to load resource: the server responded with a status of 404 (Not Found)",
+        "Failed to load resource: the server responded with a status of 404 (Not Found)"
       ],
       "pass": false
     },
@@ -119,19 +118,18 @@
       ],
       "title": "资产库 — Marguerite",
       "overflowX": false,
-      "navMarket": true,
+      "navMarket": false,
       "navAssets": true,
       "status": "",
-      "empty": "资产接口失败：/api/assets 返回 HTTP 401。本页保持空态，不显示任何虚构条目。",
+      "empty": "服务信息暂不可用（站点与接口未同源部署）。 本页保持空态，不摆示例资产。",
       "emptyVisible": true,
       "catalogCards": 0,
       "detailLinks": 0,
       "assetCards": 0,
       "bridgeHeld": true,
       "consoleErrors": [
-        "Failed to load resource: the server responded with a status of 401 (Unauthorized)",
-        "Failed to load resource: the server responded with a status of 401 (Unauthorized)",
-        "Failed to load resource: the server responded with a status of 401 (Unauthorized)"
+        "Failed to load resource: the server responded with a status of 404 (Not Found)",
+        "Failed to load resource: the server responded with a status of 404 (Not Found)"
       ],
       "pass": false
     }

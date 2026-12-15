@@ -346,41 +346,41 @@ async function onFilesPicked(event: Event): Promise<void> {
 </script>
 
 <style scoped>
-.ark { display: flex; flex-direction: column; gap: 12px; padding: 16px; border-top: 1px solid var(--ark-border, var(--hairline)); }
-.ark__header { display: flex; flex-wrap: wrap; gap: 12px; justify-content: space-between; align-items: flex-start; }
+.ark { display: flex; flex-direction: column; gap: var(--sp-3); padding: var(--sp-4); border-top: 1px solid var(--ark-border, var(--hairline)); }
+.ark__header { display: flex; flex-wrap: wrap; gap: var(--sp-3); justify-content: space-between; align-items: flex-start; }
 .ark__header h2 { margin: 0; }
-.ark__subtitle { margin: 4px 0 0; color: var(--ink-muted); }
-.ark__load { display: flex; flex-direction: column; gap: 6px; }
+.ark__subtitle { margin: var(--sp-1) 0 0; color: var(--ink-muted); }
+.ark__load { display: flex; flex-direction: column; gap: var(--sp-2); }
 .ark__load-label { font-weight: 600; }
 .ark__load-error { color: var(--danger-ink); }
 .ark__load-note { color: var(--ink-muted); }
 .ark__source { color: var(--ink-muted); margin: 0; }
-.ark__empty { border: 1px dashed var(--hairline-strong); padding: 12px; }
-.ark__views { display: flex; gap: 8px; }
-.ark__view-btn { padding: 6px 12px; cursor: pointer; }
+.ark__empty { border: 1px dashed var(--hairline-strong); padding: var(--sp-3); }
+.ark__views { display: flex; gap: var(--sp-2); }
+.ark__view-btn { padding: var(--sp-2) var(--sp-3); cursor: pointer; }
 .ark__view-btn--active { font-weight: 700; text-decoration: underline; }
-.ark__cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 12px; }
-.ark__card { border: 1px solid var(--hairline-strong); padding: 12px; }
+.ark__cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: var(--sp-3); }
+.ark__card { border: 1px solid var(--hairline-strong); padding: var(--sp-3); }
 .ark__card--remind { border-color: var(--warn-line); }
 .ark__card--warn, .ark__card--risk { border-color: var(--danger-ink); }
-.ark__card-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.ark__card-head { display: flex; justify-content: space-between; align-items: center; gap: var(--sp-2); }
 .ark__card-head h3 { margin: 0; }
 .ark__badge { padding: 2px 8px; border: 1px solid currentColor; white-space: nowrap; }
 .ark__badge--remind { color: var(--mcp-guide); }
 .ark__badge--warn, .ark__badge--risk { color: var(--danger-ink); }
-.ark__card-meta { margin: 6px 0; }
+.ark__card-meta { margin: var(--sp-2) 0; }
 .ark__btn { cursor: pointer; }
-.ark__half-done, .ark__today, .ark__weekly, .ark__risks, .ark__resume { border: 1px solid var(--hairline-strong); padding: 12px; margin-top: 12px; }
-.ark__pipeline { display: flex; gap: 8px; list-style: none; padding: 0; margin: 12px 0; flex-wrap: wrap; }
-.ark__stage { padding: 4px 10px; border: 1px solid var(--hairline-strong); }
+.ark__half-done, .ark__today, .ark__weekly, .ark__risks, .ark__resume { border: 1px solid var(--hairline-strong); padding: var(--sp-3); margin-top: var(--sp-3); }
+.ark__pipeline { display: flex; gap: var(--sp-2); list-style: none; padding: 0; margin: var(--sp-3) 0; flex-wrap: wrap; }
+.ark__stage { padding: var(--sp-1) var(--sp-3); border: 1px solid var(--hairline-strong); }
 .ark__stage--done { text-decoration: line-through; color: var(--ink-muted); }
 .ark__stage--current { font-weight: 700; border-color: var(--ink-strong); }
-.ark__board { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 12px; }
-.ark__column { border: 1px solid var(--hairline-strong); padding: 8px; }
-.ark__column h4 { margin: 0 0 8px; }
+.ark__board { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: var(--sp-3); }
+.ark__column { border: 1px solid var(--hairline-strong); padding: var(--sp-2); }
+.ark__column h4 { margin: 0 0 var(--sp-2); }
 .ark__column-empty { color: var(--ink-faint); }
 .ark__log-note { color: var(--ink-muted); }
-.ark__entry { border-top: 1px solid var(--hairline); padding: 8px 0; }
+.ark__entry { border-top: 1px solid var(--hairline); padding: var(--sp-2) 0; }
 .ark__entry-body { white-space: pre-wrap; }
-.ark__project-select { margin: 0 0 8px; }
+.ark__project-select { margin: 0 0 var(--sp-2); }
 </style>

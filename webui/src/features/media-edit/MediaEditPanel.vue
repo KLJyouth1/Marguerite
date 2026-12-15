@@ -519,7 +519,7 @@ function formatTime(raw: string): string {
 .medit__toggle {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: var(--sp-2);
   width: 100%;
   min-width: 0;
   padding: 7px 10px;
@@ -552,8 +552,8 @@ function formatTime(raw: string): string {
 .medit__body {
   display: flex;
   flex-direction: column;
-  gap: 10px;
-  padding: 0 10px 10px;
+  gap: var(--sp-3);
+  padding: 0 var(--sp-3) var(--sp-3);
 }
 
 .medit__summary {
@@ -563,7 +563,7 @@ function formatTime(raw: string): string {
 }
 .medit__intent { margin: 0 0 2px; color: var(--text); font-size: var(--fs-xs); font-weight: 600; }
 .medit__target { margin: 0; color: var(--text-muted); font-size: var(--fs-2xs); font-variant-numeric: tabular-nums; }
-.medit__chips { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 6px; }
+.medit__chips { display: flex; flex-wrap: wrap; gap: var(--sp-1); margin-top: var(--sp-2); }
 .medit__chip {
   padding: 1px 7px;
   border-radius: var(--radius-pill);
@@ -577,8 +577,8 @@ function formatTime(raw: string): string {
 }
 .medit__chip--muted { opacity: 0.82; }
 
-.medit__section { display: flex; flex-direction: column; gap: 5px; }
-.medit__section-head { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
+.medit__section { display: flex; flex-direction: column; gap: var(--sp-1); }
+.medit__section-head { display: flex; align-items: baseline; justify-content: space-between; gap: var(--sp-2); }
 .medit__section-head h4 {
   margin: 0;
   color: var(--text);
@@ -639,18 +639,18 @@ function formatTime(raw: string): string {
 }
 
 .medit__segment {
-  margin-top: 4px;
+  margin-top: var(--sp-1);
   padding: 7px 8px;
   border: 1px solid var(--hairline);
   border-radius: var(--radius-sm);
   background: var(--bg);
 }
-.medit__segment-head { display: flex; flex-wrap: wrap; gap: 6px; align-items: baseline; }
+.medit__segment-head { display: flex; flex-wrap: wrap; gap: var(--sp-2); align-items: baseline; }
 .medit__segment-head strong { color: var(--accent); font-size: var(--fs-2xs); }
 .medit__segment-head span { color: var(--text-muted); font-size: var(--fs-2xs); font-variant-numeric: tabular-nums; }
 .medit__segment-line { margin: 3px 0 0; color: var(--text); font-size: var(--fs-2xs); }
 .medit__segment-why { margin: 2px 0 0; color: var(--text-muted); font-size: var(--fs-2xs); line-height: 1.45; }
-.medit__segment-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 6px; }
+.medit__segment-actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2); margin-top: var(--sp-2); }
 
 .medit__segments { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 2px; }
 .medit__seg-pick {
@@ -678,7 +678,7 @@ function formatTime(raw: string): string {
 .medit__facts {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(110px, 1fr));
-  gap: 5px 10px;
+  gap: var(--sp-1) var(--sp-3);
   margin: 0;
 }
 .medit__facts > div { min-width: 0; }
@@ -688,7 +688,7 @@ function formatTime(raw: string): string {
 .medit__note { margin: 0; color: var(--text-muted); font-size: var(--fs-2xs); line-height: 1.45; }
 .medit__note--danger { color: var(--danger); }
 .medit__note--warn { color: var(--warn, var(--accent)); }
-.medit__notes { margin: 2px 0 0; padding-left: 16px; color: var(--text-muted); font-size: var(--fs-2xs); line-height: 1.45; }
+.medit__notes { margin: 2px 0 0; padding-left: var(--sp-4); color: var(--text-muted); font-size: var(--fs-2xs); line-height: 1.45; }
 
 .medit__action {
   padding: 3px 9px;
@@ -706,13 +706,13 @@ function formatTime(raw: string): string {
   color: var(--accent);
 }
 
-.medit__versions { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
+.medit__versions { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--sp-1); }
 .medit__version-row {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: 7px;
-  padding: 4px 6px;
+  padding: var(--sp-1) var(--sp-2);
   border: 1px solid var(--hairline);
   border-radius: var(--radius-sm);
   background: var(--bg);
@@ -728,12 +728,12 @@ function formatTime(raw: string): string {
 .medit__version-dur, .medit__version-size { color: var(--text-muted); }
 .medit__version-row .medit__action { margin-left: auto; }
 
-.medit__materials { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
+.medit__materials { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--sp-1); }
 .medit__material {
   display: flex;
   flex-wrap: wrap;
   gap: 4px 9px;
-  padding: 4px 6px;
+  padding: var(--sp-1) var(--sp-2);
   border-radius: var(--radius-sm);
   background: var(--bg);
   color: var(--text-muted);

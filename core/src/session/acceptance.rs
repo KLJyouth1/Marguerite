@@ -51,7 +51,10 @@ struct Store {
 
 impl Default for Store {
     fn default() -> Self {
-        Self { version: default_version(), records: BTreeMap::new() }
+        Self {
+            version: default_version(),
+            records: BTreeMap::new(),
+        }
     }
 }
 
@@ -114,7 +117,11 @@ fn read_store(session: &str) -> Store {
         },
         Err(error) if error.kind() == std::io::ErrorKind::NotFound => Store::default(),
         Err(error) => {
-            tracing::warn!("acceptance store read failed ({}): {}", path.display(), error);
+            tracing::warn!(
+                "acceptance store read failed ({}): {}",
+                path.display(),
+                error
+            );
             Store::default()
         }
     }
@@ -139,7 +146,9 @@ pub fn get(session: &str, turn: &str) -> Option<AcceptanceRecord> {
 /// 写入 / 覆盖某回合的人工接受记录。
 pub fn set(record: AcceptanceRecord) -> Result<AcceptanceRecord> {
     let mut store = read_store(&record.session_key);
-    store.records.insert(record.turn_key.clone(), record.clone());
+    store
+        .records
+        .insert(record.turn_key.clone(), record.clone());
     write_store(&record.session_key, &store)?;
     Ok(record)
 }

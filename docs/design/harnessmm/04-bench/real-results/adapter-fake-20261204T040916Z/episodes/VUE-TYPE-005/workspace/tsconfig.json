@@ -1,0 +1,20 @@
+{
+  "extends": "D:/Downloads/Marguerite/webui/tsconfig.json",
+  "compilerOptions": {
+    "noEmit": true,
+    "baseUrl": "D:/Downloads/Marguerite/webui",
+    "paths": {
+      "vue": [
+        "./node_modules/vue"
+      ],
+      "@/*": [
+        "./src/*"
+      ]
+    }
+  },
+  "include": [
+    "EdgDecisionWorkbench.vue",
+    "typecheck-host.ts"
+  ],
+  "references": []
+}

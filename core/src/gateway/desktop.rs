@@ -444,7 +444,10 @@ mod tests {
         let v = desktop_stop(&json!({ "close_apps": true }));
         assert_eq!(code_of(&v), 0, "实际: {v}");
         assert_eq!(v["data"]["ok"], true, "实际: {v}");
-        assert_eq!(v["data"]["automation_enabled"], false, "急停必须关掉总开关: {v}");
+        assert_eq!(
+            v["data"]["automation_enabled"], false,
+            "急停必须关掉总开关: {v}"
+        );
         assert!(
             v["data"].get("closed_apps").is_none(),
             "不得再用 closed_apps 谎称应用已关闭: {v}"
@@ -454,12 +457,18 @@ mod tests {
             "close_apps:true 应如实标注句柄已释放: {v}"
         );
         let note = v["data"]["note"].as_str().unwrap_or_default();
-        assert!(note.contains("不强制关闭"), "回执必须说明不会强制关窗: {note}");
+        assert!(
+            note.contains("不强制关闭"),
+            "回执必须说明不会强制关窗: {note}"
+        );
 
         let v2 = desktop_stop(&json!({}));
         assert_eq!(code_of(&v2), 0, "实际: {v2}");
         assert_eq!(v2["data"]["ok"], true, "实际: {v2}");
-        assert_eq!(v2["data"]["handles_released"], false, "默认不释放句柄: {v2}");
+        assert_eq!(
+            v2["data"]["handles_released"], false,
+            "默认不释放句柄: {v2}"
+        );
 
         Policy::set_enabled(prior); // 复位全局 kill-switch，避免污染其它测试
     }

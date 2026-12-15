@@ -1,0 +1,29 @@
+schema_version: 1
+module_path: core_engine/orchestra_core/planner_task_runner
+title: 计划驱动任务拆解与执行编排（Planner & Plan Runner）
+scope:
+    - core/src/plan/
+    - core/src/goal/
+source_files: []
+depends_on: []
+related_to:
+    - path: core_engine/gateway_rpc/gateway_orchestration_tasks
+      reason: gateway 的编排回执与运行投影读取 PlannerPlanRunner 产生的计划与阶段状态用于回显 WebUI
+kk_module_id: 45a02bb9-cf39-4a6c-a7a0-2a255ced12fb
+kk_ordinal: 1
+kk_cards:
+    architecture_design:
+        id: a046e556-be7f-4883-bfd0-4320ee07bc2d
+        title: 计划驱动任务拆解与执行编排（Planner & Plan Runner）
+    coding_conventions:
+        id: 31a78ac5-c20a-4b03-8a34-513f8b468c78
+        title: 计划驱动任务拆解与执行编排（Planner & Plan Runner）
+    overview:
+        id: 72626675-108d-423c-b9fe-65d9ce5d0ad9
+        title: 计划驱动任务拆解与执行编排（Planner & Plan Runner）
+    tech_stack:
+        id: ef8e8c0f-d1dc-4b68-8ba6-5ab794797a31
+        title: 计划驱动任务拆解与执行编排（Planner & Plan Runner）
+    unique_setup_and_commands:
+        id: 5cb2ef55-59bc-4ce1-b811-cf46a6066215
+        title: 计划驱动任务拆解与执行编排（Planner & Plan Runner）

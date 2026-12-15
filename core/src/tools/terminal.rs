@@ -30,8 +30,8 @@ use std::time::{SystemTime, UNIX_EPOCH};
 use anyhow::{anyhow, Result};
 use serde_json::{json, Value};
 
-use crate::sandbox::audit::{default_audit_dir, AuditRecord, AuditSink};
 use crate::agent::tool_cycle::ToolResult;
+use crate::sandbox::audit::{default_audit_dir, AuditRecord, AuditSink};
 use crate::security::scanner_l3::OpKind;
 use crate::security::{normalize_workspace, CommandGuard, Preflight};
 use crate::terminal::pty::{PtyTerminal, DEFAULT_COLS, DEFAULT_ROWS};
@@ -264,8 +264,9 @@ impl TerminalSession {
 
     /// 发送控制键（只接受白名单序列，见 [`normalize_key_sequence`]）。
     pub fn write_key(&self, sequence: &str) -> Result<()> {
-        let canonical = normalize_key_sequence(sequence)
-            .ok_or_else(|| anyhow!("不支持的控制键: {sequence}（仅允许 Ctrl+C/D/Z、方向键、Tab、Esc 等）"))?;
+        let canonical = normalize_key_sequence(sequence).ok_or_else(|| {
+            anyhow!("不支持的控制键: {sequence}（仅允许 Ctrl+C/D/Z、方向键、Tab、Esc 等）")
+        })?;
         if !self.pty.is_alive() {
             return Err(anyhow!("终端已关闭"));
         }
@@ -443,9 +444,15 @@ fn resolve_shell(requested: Option<&str>) -> Result<ShellProfile> {
         return Ok(profile.clone());
     }
 
-    shells::default_profile(&list)
-        .cloned()
-        .ok_or_else(|| anyhow!("本机没有可用 shell：{} 均未找到", list.iter().map(|p| p.program.as_str()).collect::<Vec<_>>().join(", ")))
+    shells::default_profile(&list).cloned().ok_or_else(|| {
+        anyhow!(
+            "本机没有可用 shell：{} 均未找到",
+            list.iter()
+                .map(|p| p.program.as_str())
+                .collect::<Vec<_>>()
+                .join(", ")
+        )
+    })
 }
 
 // --------------------------------------------------------------------------- #
@@ -501,7 +508,8 @@ pub fn allowed_roots(params: &Value) -> Vec<PathBuf> {
 
 fn paths_equal(a: &Path, b: &Path) -> bool {
     if cfg!(windows) {
-        a.to_string_lossy().eq_ignore_ascii_case(&b.to_string_lossy())
+        a.to_string_lossy()
+            .eq_ignore_ascii_case(&b.to_string_lossy())
     } else {
         a == b
     }
@@ -573,9 +581,52 @@ pub fn resolve_terminal_cwd(
 static TERMINALS: LazyLock<Mutex<HashMap<String, Arc<TerminalSession>>>> =
     LazyLock::new(|| Mutex::new(HashMap::new()));
 
+/// 淘汰终端会话时「两次 kill 均失败」的累计次数。
+///
+/// 为什么需要：残留的后台 shell 只写一条 `warn` 日志，外部永远查不到。长稳运行下
+/// 它会静默吃掉进程句柄与 CPU，而用户看到的只是「终端越用越卡」。
+static LEAKED_PTY_TOTAL: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+
+/// 淘汰时首次 kill 失败后的重试等待。淘汰常发生在会话刚启动 / 进程正在退出时，
+/// 立即重试大概率同样落空；给一个短窗口让句柄状态收敛。
+const PTY_KILL_RETRY_DELAY_MS: u64 = 50;
+
+/// 淘汰终端时进程未能终止的累计次数快照（供 `doctor.status` 暴露；**不新增 RPC**）。
+pub fn leaked_pty_snapshot() -> serde_json::Value {
+    serde_json::json!({
+        "leakedPtyTotal": LEAKED_PTY_TOTAL.load(std::sync::atomic::Ordering::Relaxed),
+        "activeSessions": global().lock().unwrap_or_else(|e| e.into_inner()).len(),
+        "maxSessions": MAX_SESSIONS,
+    })
+}
+
 /// 全局终端注册表（内存态）
 pub fn global() -> &'static Mutex<HashMap<String, Arc<TerminalSession>>> {
     &TERMINALS
+}
+
+/// 对被淘汰会话执行「kill 失败重试一次」；两次均失败记 `leaked_pty`（不升级为强杀）。
+///
+/// `kill` 注入以便单测覆盖重试路径而无需真起 PTY；生产路径传 `PtyTerminal::kill`。
+fn kill_evicted_session(id: &str, kill: &dyn Fn() -> bool) {
+    if kill() {
+        return;
+    }
+    // 重试一次：淘汰常发生在会话刚启动 / 进程正在退出时，首次 kill 可能落空。
+    std::thread::sleep(std::time::Duration::from_millis(PTY_KILL_RETRY_DELAY_MS));
+    if kill() {
+        tracing::warn!(
+            terminal = %id,
+            "淘汰终端会话时首次终止失败，重试后成功"
+        );
+    } else {
+        let total = LEAKED_PTY_TOTAL.fetch_add(1, std::sync::atomic::Ordering::Relaxed) + 1;
+        tracing::error!(
+            terminal = %id,
+            leaked_pty_total = total,
+            "淘汰终端会话时两次终止均失败，确认残留后台 shell（不升级为强杀，避免误杀用户进程）"
+        );
+    }
 }
 
 fn register_session(session: Arc<TerminalSession>) {
@@ -589,12 +640,7 @@ fn register_session(session: Arc<TerminalSession>) {
             .map(|s| s.id())
         {
             if let Some(old) = map.remove(&evict_id) {
-                if !old.pty.kill() {
-                    tracing::warn!(
-                        terminal = %old.id(),
-                        "淘汰终端会话时进程未能终止，可能残留后台 shell"
-                    );
-                }
+                kill_evicted_session(&old.id(), &|| old.pty.kill());
             }
         }
     }
@@ -726,7 +772,9 @@ pub async fn terminal_input(params: &Value) -> Value {
     }
     let session = match get_session(id) {
         Some(s) => s,
-        None => return json!({ "ok": false, "code": "TERMINAL_NOT_FOUND", "error": "终端会话不存在" }),
+        None => {
+            return json!({ "ok": false, "code": "TERMINAL_NOT_FOUND", "error": "终端会话不存在" })
+        }
     };
     match session.write(data).await {
         Ok(()) => json!({ "ok": true }),
@@ -749,7 +797,9 @@ pub fn terminal_key(params: &Value) -> Value {
     }
     let session = match get_session(id) {
         Some(s) => s,
-        None => return json!({ "ok": false, "code": "TERMINAL_NOT_FOUND", "error": "终端会话不存在" }),
+        None => {
+            return json!({ "ok": false, "code": "TERMINAL_NOT_FOUND", "error": "终端会话不存在" })
+        }
     };
     match session.write_key(sequence) {
         Ok(()) => json!({ "ok": true, "sequence": normalize_key_sequence(sequence) }),
@@ -768,7 +818,9 @@ pub fn terminal_resize(params: &Value) -> Value {
     }
     let session = match get_session(id) {
         Some(s) => s,
-        None => return json!({ "ok": false, "code": "TERMINAL_NOT_FOUND", "error": "终端会话不存在" }),
+        None => {
+            return json!({ "ok": false, "code": "TERMINAL_NOT_FOUND", "error": "终端会话不存在" })
+        }
     };
     let cols = as_u16(params, "cols", DEFAULT_COLS);
     let rows = as_u16(params, "rows", DEFAULT_ROWS);
@@ -789,7 +841,9 @@ pub fn terminal_read(params: &Value) -> Value {
     }
     let session = match get_session(id) {
         Some(s) => s,
-        None => return json!({ "ok": false, "code": "TERMINAL_NOT_FOUND", "error": "终端会话不存在" }),
+        None => {
+            return json!({ "ok": false, "code": "TERMINAL_NOT_FOUND", "error": "终端会话不存在" })
+        }
     };
     match params.get("cursor").and_then(Value::as_u64) {
         Some(cursor) => {
@@ -843,7 +897,9 @@ pub async fn terminal_kill(params: &Value) -> Value {
     }
     let session = match get_session(id) {
         Some(s) => s,
-        None => return json!({ "ok": false, "code": "TERMINAL_NOT_FOUND", "error": "终端会话不存在" }),
+        None => {
+            return json!({ "ok": false, "code": "TERMINAL_NOT_FOUND", "error": "终端会话不存在" })
+        }
     };
     match session.kill().await {
         Ok(()) => {
@@ -977,7 +1033,10 @@ fn render_read(v: &Value) -> String {
     let (body, truncated_note) = if raw.chars().count() > MAX_TOOL_READ_CHARS {
         let kept: String = raw.chars().take(MAX_TOOL_READ_CHARS).collect();
         let dropped = raw.chars().count() - MAX_TOOL_READ_CHARS;
-        (kept, format!("（输出过长，已截断 {dropped} 个字符；用 cursor 参数继续读）"))
+        (
+            kept,
+            format!("（输出过长，已截断 {dropped} 个字符；用 cursor 参数继续读）"),
+        )
     } else {
         (raw.to_string(), String::new())
     };
@@ -1000,7 +1059,7 @@ fn render_spawn(v: &Value) -> String {
     if let Some(shell) = v["terminal"]["shell"].as_str() {
         lines.push(format!("shell={shell}"));
     }
-    if let Some(pid) = v["terminal"]["pid"] .as_u64() {
+    if let Some(pid) = v["terminal"]["pid"].as_u64() {
         lines.push(format!("pid={pid}"));
     }
     if let Some(cwd) = v["terminal"]["cwd"].as_str() {
@@ -1134,7 +1193,11 @@ async fn run_terminal_tool(args: HashMap<String, String>) -> Result<ToolResult> 
     }
     let params = tool_params(&args);
     let require_id = |v: Value, what: &str| -> std::result::Result<Value, ToolResult> {
-        if v.get("terminalId").and_then(Value::as_str).unwrap_or("").is_empty() {
+        if v.get("terminalId")
+            .and_then(Value::as_str)
+            .unwrap_or("")
+            .is_empty()
+        {
             return Err(ToolResult::Error {
                 message: format!("terminal {what} 需要 terminal_id（先用 action=spawn 创建）"),
                 code: "INVALID_PARAMS".to_string(),
@@ -1314,17 +1377,7 @@ mod tool_tests {
         // 且这些动作名与 TERMINAL_TOOL_ACTIONS 一一对应（多一个/少一个都判红）。
         assert_eq!(
             TERMINAL_TOOL_ACTIONS,
-            &[
-                "spawn",
-                "input",
-                "key",
-                "read",
-                "resize",
-                "status",
-                "kill",
-                "list",
-                "shells"
-            ]
+            &["spawn", "input", "key", "read", "resize", "status", "kill", "list", "shells"]
         );
     }
 
@@ -1348,8 +1401,14 @@ mod tool_tests {
             .expect("execute 本身不应 panic");
         match out {
             ToolResult::Error { message, code } => {
-                assert_eq!(code, "TERMINAL_SPAWN_FAILED", "应带上处理器的原始码：{code}");
-                assert!(message.contains("未执行"), "文案要如实说明没执行：{message}");
+                assert_eq!(
+                    code, "TERMINAL_SPAWN_FAILED",
+                    "应带上处理器的原始码：{code}"
+                );
+                assert!(
+                    message.contains("未执行"),
+                    "文案要如实说明没执行：{message}"
+                );
             }
             other => panic!("缺失前置必须判失败，实际 {other:?}"),
         }
@@ -1396,7 +1455,10 @@ mod tool_tests {
             ("rows", "40"),
             ("data", "echo hi"),
         ]));
-        assert_eq!(p["terminalId"], "term_1", "terminal_id 必须映射成 RPC 的 terminalId");
+        assert_eq!(
+            p["terminalId"], "term_1",
+            "terminal_id 必须映射成 RPC 的 terminalId"
+        );
         assert!(p.get("cols").is_none(), "非法 cols 不得写入");
         assert_eq!(p["rows"], 40);
         assert_eq!(p["data"], "echo hi");
@@ -1417,7 +1479,10 @@ mod tool_tests {
         }));
         assert!(text.contains("已截断 7 个字符"), "{text}");
         assert!(text.contains("cursor=1234"), "{text}");
-        assert!(text.matches('z').count() == MAX_TOOL_READ_CHARS, "只能保留上限个字符");
+        assert!(
+            text.matches('z').count() == MAX_TOOL_READ_CHARS,
+            "只能保留上限个字符"
+        );
     }
 
     /// 真实往返：工具 spawn 一条会话 → input 写一行 echo → read 抓到 stdout。
@@ -1565,7 +1630,8 @@ mod tests {
         let _ = std::fs::remove_dir_all(&base);
         std::fs::create_dir_all(&a).unwrap();
         std::fs::create_dir_all(&b).unwrap();
-        let canon = |p: &Path| strip_verbatim_prefix(&std::fs::canonicalize(p).unwrap_or(p.to_path_buf()));
+        let canon =
+            |p: &Path| strip_verbatim_prefix(&std::fs::canonicalize(p).unwrap_or(p.to_path_buf()));
 
         let params = serde_json::json!({
             "roots": [a.to_string_lossy(), b.to_string_lossy()],
@@ -1630,9 +1696,8 @@ mod tests {
         let _ = std::fs::remove_dir_all(&base);
         std::fs::create_dir_all(&primary).unwrap();
         std::fs::create_dir_all(&extra).unwrap();
-        let canon = |p: &Path| {
-            strip_verbatim_prefix(&std::fs::canonicalize(p).unwrap_or(p.to_path_buf()))
-        };
+        let canon =
+            |p: &Path| strip_verbatim_prefix(&std::fs::canonicalize(p).unwrap_or(p.to_path_buf()));
 
         let projects = vec![
             primary.to_string_lossy().to_string(),
@@ -1647,8 +1712,7 @@ mod tests {
         assert!(warning.is_none());
         assert_eq!(cwd, canon(&primary), "未给 cwd 时必须落在主根");
 
-        let (cwd2, warn2) =
-            resolve_terminal_cwd(&roots, Some(&extra.to_string_lossy()), &roots[0]);
+        let (cwd2, warn2) = resolve_terminal_cwd(&roots, Some(&extra.to_string_lossy()), &roots[0]);
         assert!(warn2.is_none(), "附加根内的绝对 cwd 不得告警: {warn2:?}");
         assert_eq!(cwd2, canon(&extra), "第二个根的绝对 cwd 必须被接受");
 
@@ -1728,7 +1792,12 @@ mod tests {
             .write("echo marguerite-terminal-check")
             .await
             .unwrap();
-        let output = wait_output(&session, "marguerite-terminal-check", Duration::from_secs(20)).await;
+        let output = wait_output(
+            &session,
+            "marguerite-terminal-check",
+            Duration::from_secs(20),
+        )
+        .await;
         assert!(session.read().1, "终端应保持存活");
         assert!(
             output.contains("marguerite-terminal-check"),
@@ -1780,8 +1849,11 @@ mod tests {
         // 根内绝对路径 / 相对路径都应直接通过
         let inside = root.join("sub");
         std::fs::create_dir_all(&inside).unwrap();
-        let (cwd2, warn2) =
-            resolve_terminal_cwd(std::slice::from_ref(&root), Some(inside.to_string_lossy().as_ref()), &root);
+        let (cwd2, warn2) = resolve_terminal_cwd(
+            std::slice::from_ref(&root),
+            Some(inside.to_string_lossy().as_ref()),
+            &root,
+        );
         assert_eq!(cwd2, inside);
         assert!(warn2.is_none());
 
@@ -1799,8 +1871,14 @@ mod tests {
         assert!(needs_continuation("echo ok \\"));
         assert!(needs_continuation("echo \"open"));
         assert!(!needs_continuation("echo ok"));
-        assert!(!needs_continuation("echo ^^"), "两个 caret 是字面量，不是续行");
-        assert!(!needs_continuation("echo \\\\"), "两个反斜杠是字面量，不是续行");
+        assert!(
+            !needs_continuation("echo ^^"),
+            "两个 caret 是字面量，不是续行"
+        );
+        assert!(
+            !needs_continuation("echo \\\\"),
+            "两个反斜杠是字面量，不是续行"
+        );
         // 引号奇偶按整段算：只看最后一行会把前一段的开引号漏掉。
         assert!(needs_continuation("echo \"open"));
         assert!(!needs_continuation("echo \"open\ntext\""));
@@ -1827,7 +1905,11 @@ mod tests {
     fn key_whitelist_rejects_arbitrary_text() {
         assert_eq!(normalize_key_sequence("ctrl-c"), Some("\u{3}"));
         assert_eq!(normalize_key_sequence("up"), Some("\u{1b}[A"));
-        assert_eq!(normalize_key_sequence("rm -rf /"), None, "任意文本不得走原始写入");
+        assert_eq!(
+            normalize_key_sequence("rm -rf /"),
+            None,
+            "任意文本不得走原始写入"
+        );
         assert_eq!(normalize_key_sequence("aaaa"), None);
     }
 
@@ -1840,7 +1922,9 @@ mod tests {
         assert!(!shells.is_empty());
         assert!(shells.iter().all(|s| s["source"].as_str().is_some()));
         if let Some(def) = v["defaultShell"].as_str() {
-            assert!(shells.iter().any(|s| s["id"] == def && s["default"] == true));
+            assert!(shells
+                .iter()
+                .any(|s| s["id"] == def && s["default"] == true));
         }
     }
 
@@ -1931,5 +2015,76 @@ mod tests {
         );
         assert!(blob.contains("\"decision\":\"deny\""), "应记录拒绝: {blob}");
         let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    // ---- LS-05（R15）：淘汰 PTY 的 kill 重试与 leaked_pty 记账 ----
+
+    /// 串行化对全局 `LEAKED_PTY_TOTAL` 的增量断言，避免并发用例互相干扰。
+    static LEAK_COUNTER_GUARD: std::sync::Mutex<()> = std::sync::Mutex::new(());
+
+    /// 首次 kill 成功 → 不重试、不计泄漏。
+    #[test]
+    fn evicted_pty_first_kill_success_skips_retry() {
+        let _guard = LEAK_COUNTER_GUARD.lock().unwrap_or_else(|e| e.into_inner());
+        let calls = std::sync::atomic::AtomicUsize::new(0);
+        let before = LEAKED_PTY_TOTAL.load(std::sync::atomic::Ordering::Relaxed);
+        kill_evicted_session("term_ok", &|| {
+            calls.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+            true
+        });
+        assert_eq!(
+            calls.load(std::sync::atomic::Ordering::SeqCst),
+            1,
+            "首次成功不得重试"
+        );
+        assert_eq!(
+            LEAKED_PTY_TOTAL.load(std::sync::atomic::Ordering::Relaxed),
+            before,
+            "首次成功不得计 leaked_pty"
+        );
+    }
+
+    /// 首次 kill 失败、重试成功 → 恰好两次尝试，不计泄漏。
+    #[test]
+    fn evicted_pty_retry_success_does_not_count_leak() {
+        let _guard = LEAK_COUNTER_GUARD.lock().unwrap_or_else(|e| e.into_inner());
+        let calls = std::sync::atomic::AtomicUsize::new(0);
+        let before = LEAKED_PTY_TOTAL.load(std::sync::atomic::Ordering::Relaxed);
+        kill_evicted_session("term_retry_ok", &|| {
+            // 第一次返回 false（落空），第二次返回 true（重试成功）。
+            calls.fetch_add(1, std::sync::atomic::Ordering::SeqCst) != 0
+        });
+        assert_eq!(
+            calls.load(std::sync::atomic::Ordering::SeqCst),
+            2,
+            "首次失败后必须重试一次"
+        );
+        assert_eq!(
+            LEAKED_PTY_TOTAL.load(std::sync::atomic::Ordering::Relaxed),
+            before,
+            "重试成功不得计 leaked_pty"
+        );
+    }
+
+    /// 两次 kill 均失败 → leaked_pty 计数 +1（仍不升级为强杀）。
+    #[test]
+    fn evicted_pty_double_kill_failure_counts_leak() {
+        let _guard = LEAK_COUNTER_GUARD.lock().unwrap_or_else(|e| e.into_inner());
+        let calls = std::sync::atomic::AtomicUsize::new(0);
+        let before = LEAKED_PTY_TOTAL.load(std::sync::atomic::Ordering::Relaxed);
+        kill_evicted_session("term_leak", &|| {
+            calls.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+            false
+        });
+        assert_eq!(
+            calls.load(std::sync::atomic::Ordering::SeqCst),
+            2,
+            "首次 + 一次重试，共两次尝试"
+        );
+        assert_eq!(
+            LEAKED_PTY_TOTAL.load(std::sync::atomic::Ordering::Relaxed),
+            before + 1,
+            "两次均失败必须计一次 leaked_pty"
+        );
     }
 }

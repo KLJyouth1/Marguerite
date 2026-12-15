@@ -30,6 +30,7 @@ from __future__ import annotations
 
 import asyncio
 import copy
+import csv
 import hashlib
 import json
 import logging
@@ -39,9 +40,9 @@ import shutil
 import subprocess
 import time
 import uuid
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Any, Callable, Iterable
+from typing import Any, Awaitable, Callable, Iterable, Sequence
 
 import httpx
 from starlette.applications import Starlette
@@ -49,13 +50,27 @@ from starlette.requests import Request
 from starlette.responses import FileResponse, JSONResponse
 from starlette.routing import Route
 
+from opensquilla.gateway import (
+    comfyui_routes,
+    studio_budget,
+    studio_contract,
+    studio_edl,
+    studio_metrics,
+    studio_refs,
+    studio_render,
+    studio_score,
+    studio_workflow,
+)
 from opensquilla.gateway.config import GatewayConfig
 from opensquilla.gateway.origin_guard import (
     forbidden_origin_response,
     request_origin_allowed,
 )
+from opensquilla.gateway.studio_contract import NODE_PENDING, NodeContract
 
-SCHEMA_VERSION = 1
+SCHEMA_VERSION = 2
+# v1 没有 sequence；读取/保存时由 shots + selectedClipAssetId 派生，不强制重写旧文件。
+MIN_SUPPORTED_SCHEMA_VERSION = 1
 logger = logging.getLogger(__name__)
 #: 生成侧声明的交付规格。`advisory` 字段告诉前端「这个值上游可能不认」。
 VIDEO_LIMITS = {
@@ -284,7 +299,7 @@ class StudioStore:
         out.sort(key=lambda p: p.get("updatedAt") or "", reverse=True)
         return out
 
-    def load(self, project_id: str) -> dict[str, Any]:
+    def load(self, project_id: str, *, normalize_edl: bool = True) -> dict[str, Any]:
         path = self.project_path(project_id)
         if not path.is_file():
             raise FileNotFoundError(project_id)
@@ -294,11 +309,18 @@ class StudioStore:
         # 旧项目没有这个字段：读取时就按内容派生，不靠前端猜。
         if not data.get("continuityStatus"):
             data["continuityStatus"] = _continuity_status(data)
+        # GET/API 需要统一 EDL；锁内比较 revision 时必须保留磁盘原始快照，
+        # 否则旧 v1 项目会因内存派生 sequence 被误判成另一版内容。
+        if normalize_edl:
+            studio_edl.normalize_project_sequence(data)
         return data
 
     def save(self, project: dict[str, Any]) -> dict[str, Any]:
         project = dict(project)
         project["updatedAt"] = _now_iso()
+        project["schemaVersion"] = SCHEMA_VERSION
+        studio_edl.normalize_project_sequence(project)
+        project.pop("baseRevision", None)
         # 状态由契约内容派生，不接受调用方自称「已完成」。
         project["continuityStatus"] = _continuity_status(project)
         _atomic_write_json(self.project_path(str(project["id"])), project)
@@ -326,6 +348,7 @@ class StudioStore:
             "shots": [],
             "assets": [],
             "jobs": [],
+            "sequence": studio_edl.create_sequence(),
             "canvas": {"nodes": [], "viewport": {"x": 0.0, "y": 0.0, "zoom": 1.0}},
             "workflow": {"nodes": [], "edges": []},
             "continuityStatus": "legacy",
@@ -780,12 +803,22 @@ def _validate_declared_completeness(
                 errors.append(f"{where}.audioPlan: 缺少声音轨 {missing}（没有就写 none）")
 
 
-def validate_project(payload: dict[str, Any]) -> None:
+def validate_project(
+    payload: dict[str, Any],
+    *,
+    media_exists: studio_edl.MediaExists | None = None,
+) -> None:
     errors: list[str] = []
     if not isinstance(payload, dict):
         raise StudioValidationError(["项目必须是 JSON 对象"])
-    if payload.get("schemaVersion") != SCHEMA_VERSION:
-        errors.append(f"schemaVersion 必须是 {SCHEMA_VERSION}")
+    if "schemaVersion" not in payload:
+        # 更旧的项目可能连 schemaVersion 都没有；按 v1 迁移，而不是拒绝打开。
+        payload["schemaVersion"] = MIN_SUPPORTED_SCHEMA_VERSION
+    schema_version = payload.get("schemaVersion")
+    if schema_version not in {MIN_SUPPORTED_SCHEMA_VERSION, SCHEMA_VERSION}:
+        errors.append(
+            f"schemaVersion 必须是 {MIN_SUPPORTED_SCHEMA_VERSION} 或 {SCHEMA_VERSION}"
+        )
     if not isinstance(payload.get("id"), str):
         errors.append("id 缺失")
 
@@ -821,6 +854,17 @@ def validate_project(payload: dict[str, Any]) -> None:
     asset_ids = {a.get("id") for a in assets}
     assets_by_id = {str(a.get("id")): a for a in assets}
     shot_order = {str(s.get("id")): i for i, s in enumerate(shots)}
+    raw_sequence = payload["sequence"] if "sequence" in payload else payload.get("edl")
+    errors.extend(
+        studio_edl.validate_sequence(
+            raw_sequence,
+            assets,
+            shots,
+            media_exists=media_exists,
+        )
+    )
+    # 校验使用原始 EDL，避免先规范化导致 tracks 类型错误等原始证据被丢掉。
+    studio_edl.normalize_project_sequence(payload)
     continuity_ids = _validate_continuity(payload, assets_by_id, shot_order, errors)
     _validate_asset_continuity(assets, continuity_ids, errors)
     _validate_shot_continuity(shots, continuity_ids, shot_order, errors)
@@ -880,6 +924,9 @@ class VideoProvider:
     key_source: str = ""
     #: 档案是否声明了密钥变量。声明了就必须有值（本机端点也不例外）。
     key_declared: bool = False
+    #: 档案声明的视频参数（`capabilities.video_params`）：多图参考通道、价目等能力
+    #: 从这里读，**不在代码里猜厂商 API**。
+    video_params: dict[str, Any] = field(default_factory=dict)
 
     @property
     def url(self) -> str:
@@ -1045,6 +1092,7 @@ def resolve_video_provider() -> VideoProvider | str:
         api_key_env=key_env or "MUSE2API_KEY",
         key_source=key_source,
         key_declared=bool(key_env),
+        video_params=dict(params) if isinstance(params, dict) else {},
     )
 
 
@@ -1197,9 +1245,255 @@ def _probe_media(path: Path) -> dict[str, Any]:
         return {"probed": False, "reason": f"ffprobe 失败：{type(exc).__name__}"}
 
 
+#: 错误码 → 失败标签（预算的「连续同类失败」停止条件按标签计数，调研 §3.6）。
+_FAILURE_LABELS = {
+    "PROJECT_INVALID": "project-invalid",
+    "PROVIDER_UNAVAILABLE": "provider-config",
+    "PROVIDER_MISSING_KEY": "provider-key",
+    "PROVIDER_HTTP_ERROR": "provider-4xx",
+    "PROVIDER_BAD_RESPONSE": "provider-response",
+    "PROVIDER_STATUS_ERROR": "provider-status",
+    "PROVIDER_BAD_RESULT": "provider-result",
+    "PROVIDER_TASK_FAILED": "upstream-failed",
+    "NETWORK_ERROR": "network",
+    "JOB_TIMEOUT": "timeout",
+    "DOWNLOAD_FAILED": "download",
+    "CANCELLED": "cancelled",
+    "JOB_INTERRUPTED": "interrupted",
+    "RETRY_BUDGET_EXCEEDED": "budget",
+    "REFERENCE_UNSUPPORTED": "reference-unsupported",
+    "GENERATION_FAILED": "unknown",
+}
+
+#: provider 未声明价目时的兜底口径（不编价格：`basis=unknown`，usd 记 0）。
+_BILLED_SECONDS_FALLBACK = float(VIDEO_LIMITS["clipSeconds"])
+
+
+def _failure_label(code: str) -> str:
+    return _FAILURE_LABELS.get(str(code or ""), str(code or "unknown").lower())
+
+
+def _billed_seconds(job: dict[str, Any], asset: dict[str, Any] | None = None) -> float:
+    """计费秒数口径：产物实测时长 > 请求时长 > 规格兜底（10s）。
+
+    三种来源在 `cost.secondsBasis` 里区分，界面与台账不能把兜底值当实测值展示。
+    """
+    if asset and asset.get("durationSec"):
+        try:
+            return max(0.0, float(asset["durationSec"]))
+        except (TypeError, ValueError):
+            pass
+    body = ((job.get("request") or {}).get("body") or {})
+    for key in ("duration",):
+        if body.get(key) is not None:
+            try:
+                return max(0.0, float(body[key]))
+            except (TypeError, ValueError):
+                pass
+    return _BILLED_SECONDS_FALLBACK
+
+
+def _pricing_hint(provider: "VideoProvider") -> dict[str, Any]:
+    """记账要用的 provider 侧口径（落在任务上，供后续成功/失败两条路复用）。
+
+    只挑**价目相关**键与端点地址：整份 `video_params` 里是请求参数（可能带内部地址、
+    开关、别的路由信息），不该进成本台账，也不该被写进项目 JSON 发布出去。
+    """
+    params = provider.video_params if isinstance(provider.video_params, dict) else {}
+    picked: dict[str, Any] = {
+        key: params[key]
+        for key in (*studio_budget.DECLARED_RATE_KEYS, *studio_budget.ALIAS_MODEL_KEYS)
+        if key in params
+    }
+    for nested in ("pricing", "price", "cost"):
+        block = params.get(nested)
+        if isinstance(block, dict):
+            inner = {
+                key: block[key]
+                for key in (*studio_budget.DECLARED_RATE_KEYS, *studio_budget.ALIAS_MODEL_KEYS)
+                if key in block
+            }
+            if inner:
+                picked[nested] = inner
+    return {"baseUrl": provider.base_url, "videoParams": picked}
+
+
+def _apply_cost_and_circuit(
+    project: dict[str, Any],
+    job: dict[str, Any],
+    *,
+    status: str,
+    asset: dict[str, Any] | None = None,
+) -> None:
+    """把一次尝试记进本地成本台账并推进熔断计数（provider 未知时如实标 unknown）。"""
+    provider_id = str(job.get("providerId") or "")
+    model = str(job.get("providerModel") or "")
+    hint = job.get("pricingHint") if isinstance(job.get("pricingHint"), dict) else {}
+    hint_params = hint.get("videoParams") if isinstance(hint.get("videoParams"), dict) else {}
+    job["failureLabel"] = _failure_label(job.get("errorCode") or "") if status != "succeeded" else ""
+    seconds = _billed_seconds(job, asset)
+    body = (job.get("request") or {}).get("body") or {}
+    cost = studio_budget.record_attempt(
+        provider_id=provider_id or "unknown",
+        model=model,
+        seconds=seconds,
+        status=status,
+        prompt=str(job.get("prompt") or ""),
+        refs=(job.get("references") or {}).get("sentIds") or [],
+        params={key: value for key, value in body.items() if key not in {"image", "prompt"}},
+        base_url=str(hint.get("baseUrl") or ""),
+        video_params=hint_params or None,
+    )
+    if not provider_id:
+        cost["basis"] = "unknown"
+        cost["usd"] = 0.0
+        cost["note"] = "提交前就失败（没拿到 provider），本次不记成本：" + str(cost.get("note") or "")
+    cost["secondsBasis"] = (
+        "asset-probe" if asset and asset.get("durationSec")
+        else "request" if (job.get("request") or {}).get("body", {}).get("duration") is not None
+        else "fallback-advisory"
+    )
+    job["cost"] = cost
+    if provider_id:
+        studio_budget.circuit_observe(project, provider_id, ok=(status == "succeeded"))
+
+
+def _reference_plan(
+    project: dict[str, Any],
+    shot: dict[str, Any] | None,
+    provider: VideoProvider,
+    *,
+    store: StudioStore,
+    project_id: str,
+) -> dict[str, Any]:
+    """参考图进请求的完整决策：能力 → 收集 → 换算 → 留痕（**不含 base64**）。
+
+    `reject` 非空表示「镜头声明必须有参考图进请求，但通道做不到」，调用方据此失败并
+    把原因原样交给界面；否则按诚实降级继续（参考图只进提示词文本锚点）。
+    """
+    capability = studio_refs.resolve_reference_capability(
+        model=provider.model,
+        profile_id=provider.profile_id,
+        video_params=provider.video_params,
+        options=studio_options(),
+    )
+    limit = int(capability.get("maxImages") or 0) or None
+    collected = studio_refs.collect_reference_assets(project, shot or {}, limit=limit)
+    assets = {
+        str(asset.get("id")): asset
+        for asset in (project.get("assets") or [])
+        if isinstance(asset, dict)
+    }
+
+    def _asset_path(ref: dict[str, Any]) -> Path:
+        return store.asset_path(project_id, assets.get(str(ref.get("assetId"))) or {})
+
+    sent: list[dict[str, Any]] = []
+    dropped: list[dict[str, Any]] = []
+    if collected["items"]:
+        if capability.get("supported"):
+            built = studio_refs.build_reference_payload(
+                collected["items"], capability, asset_path=_asset_path
+            )
+            sent, dropped = built["sent"], built["dropped"]
+        else:
+            dropped = [
+                {
+                    "assetId": item["assetId"],
+                    "role": item["role"],
+                    "reason": str(capability.get("reason") or "通道未声明多图参考"),
+                }
+                for item in collected["items"]
+            ]
+    required = bool(
+        (shot or {}).get("requireReferenceImages")
+        or (project.get("settings") or {}).get("requireReferenceImages")
+    )
+    reject = ""
+    if required and collected["items"] and not sent:
+        reject = (
+            f"镜头要求必须注入参考图，但当前通道没有可用参考："
+            f"{dropped[0]['reason'] if dropped else '参考资产都不可用'}"
+        )
+    roles: dict[str, int] = {}
+    for item in sent:
+        roles[str(item.get("role") or "reference")] = roles.get(str(item.get("role") or "reference"), 0) + 1
+    report = {
+        "declared": collected["declared"],
+        "requested": len(collected["items"]),
+        "overflow": collected["overflow"],
+        "missing": collected["missing"],
+        "sent": len(sent),
+        "sentIds": [item.get("assetId") for item in sent],
+        "roles": roles,
+        "dropped": [
+            {key: value for key, value in item.items() if key != "dataUri"}
+            for item in dropped
+        ],
+        "capability": dict(capability),
+        "required": required,
+        "note": (
+            str(capability.get("note") or "")
+            if sent
+            else str(capability.get("reason") or "本镜没有可用参考图")
+        ),
+    }
+    return {"capability": capability, "sent": sent, "report": report, "reject": reject}
+
+
+def _redact_data_uris(value: Any, *, path: str = "", hits: list[str] | None = None) -> Any:
+    """把 base64 载荷换成可读摘要（项目文件里不放几 MB 的 data URI，快照仍能核对）。"""
+    hits = hits if hits is not None else []
+    if isinstance(value, str):
+        if value.startswith("data:") and len(value) > 200:
+            digest = hashlib.sha256(value.encode("utf-8")).hexdigest()[:16]
+            hits.append(path or "body")
+            return f"<data-uri {len(value)} bytes sha256={digest}>"
+        if value.startswith("http") and len(value) > 400:
+            hits.append(path or "body")
+            return f"<url {len(value)} bytes sha256={hashlib.sha256(value.encode()).hexdigest()[:16]}>"
+        return value
+    if isinstance(value, dict):
+        return {
+            key: _redact_data_uris(item, path=f"{path}.{key}", hits=hits)
+            for key, item in value.items()
+        }
+    if isinstance(value, list):
+        return [
+            _redact_data_uris(item, path=f"{path}[{index}]", hits=hits)
+            for index, item in enumerate(value)
+        ]
+    return value
+
+
+def _request_snapshot(
+    provider: VideoProvider, body: dict[str, Any], refs: dict[str, Any] | None
+) -> dict[str, Any]:
+    """落库的请求快照：结构与真实发出的一致，载荷换成摘要并说明。"""
+    hits: list[str] = []
+    snapshot = _redact_data_uris(body, path="body", hits=hits)
+    # 参考通道字段名要从能力块里取（capability 是 dict；早先写成 str(...) 后再 .get
+    # 必然 AttributeError，整条生成链路在提交成功后崩在这里）。
+    capability = (refs or {}).get("capability")
+    capability = dict(capability) if isinstance(capability, dict) else {}
+    ref_field = str(capability.get("field") or "")
+    return {
+        "url": provider.url,
+        "model": provider.model,
+        "body": snapshot,
+        "redacted": hits,
+        "redactNote": (
+            "载荷字段按 sha256 摘要留痕（base64 不进项目文件）；"
+            "需要原始请求请看 job.references 与资产血缘"
+            if hits
+            else "本次请求体不含需要脱敏的载荷"
+        ),
+        "referenceFields": sorted(key for key in body if ref_field and key == ref_field),
+    }
+
+
 class StudioGeneration:
     """一次生成 = 提交（muse2api 异步任务）→ 轮询 → 取片 → 入库 → 回写血缘。"""
-
     POLL_INTERVAL_S = 3.0
     JOB_TIMEOUT_S = 660.0
 
@@ -1259,8 +1553,50 @@ class StudioGeneration:
             )
             return
 
-        await self._mark(project_id, job_id, status="running", startedAt=_now_iso(), progress=5)
-        body = self._request_body(provider, job, shot)
+        # 预算闸 + 熔断（工单 #38 缺口 4）：即使有人绕过 create_job/retry 直投任务，
+        # 触顶的镜头/项目也不会再花一次钱。拒绝时把口径与出路原样写进 errorMessage。
+        gate = studio_budget.evaluate_retry(
+            project, shot, job, provider_id=provider.profile_id
+        )
+        if not gate.get("allowed") and not job.get("budgetOverride"):
+            await self._fail(
+                project_id,
+                job_id,
+                "RETRY_BUDGET_EXCEEDED",
+                f"[{gate.get('level')}] {gate.get('reason')}"
+                f"（已用 {gate.get('used')} / 上限 {gate.get('limit')}）。出路："
+                + "；".join(gate.get("suggestions") or [])
+                + "。确要继续请人工提高 project.budget 或带 budgetOverride 提交。",
+            )
+            return
+
+        # 参考图进请求（工单 #38 缺口 1）：能力由 provider 侧声明，没声明就不猜字段。
+        refs = _reference_plan(project, shot, provider, store=self.store, project_id=project_id)
+        if refs["reject"]:
+            await self._fail(project_id, job_id, "REFERENCE_UNSUPPORTED", refs["reject"])
+            return
+
+        await self._mark(
+            project_id,
+            job_id,
+            status="running",
+            startedAt=_now_iso(),
+            progress=5,
+            providerId=provider.profile_id,
+            providerModel=provider.model,
+            pricingHint=_pricing_hint(provider),
+            references=refs["report"],
+            budget={
+                "level": gate.get("level"),
+                "used": gate.get("used"),
+                "limit": gate.get("limit"),
+                "checks": gate.get("checks") or [],
+                "shotMaxAttempts": (gate.get("budget") or {}).get("shotMaxAttempts"),
+                "projectMaxUsd": (gate.get("budget") or {}).get("projectMaxUsd"),
+                "override": bool(job.get("budgetOverride")),
+            },
+        )
+        body = self._request_body(provider, job, shot, refs=refs)
         headers = {"Authorization": f"Bearer {provider.api_key}"} if provider.api_key else {}
         timeout = httpx.Timeout(60.0, read=120.0, write=60.0, connect=10.0)
 
@@ -1284,7 +1620,7 @@ class StudioGeneration:
                     job_id,
                     upstreamTaskId=task_id,
                     progress=12,
-                    request={"url": provider.url, "model": provider.model, "body": body},
+                    request=_request_snapshot(provider, body, refs),
                 )
                 if not task_id:
                     await self._fail(
@@ -1314,7 +1650,12 @@ class StudioGeneration:
             )
 
     def _request_body(
-        self, provider: VideoProvider, job: dict[str, Any], shot: dict[str, Any] | None
+        self,
+        provider: VideoProvider,
+        job: dict[str, Any],
+        shot: dict[str, Any] | None,
+        *,
+        refs: dict[str, Any] | None = None,
     ) -> dict[str, Any]:
         prompt = str(job.get("prompt") or "").strip()
         shot = shot or {}
@@ -1329,6 +1670,17 @@ class StudioGeneration:
         }
         if job.get("firstFrameAsset"):
             body["image"] = job["firstFrameAsset"]
+        # 多图参考（工单 #38 缺口 1）：只有 provider 侧声明了通道才写字段。
+        if refs and refs.get("sent"):
+            injected = studio_refs.inject_into_body(
+                body, refs["sent"], refs.get("capability") or {}
+            )
+            refs["report"]["injected"] = injected
+        declared = (provider.video_params or {}).get("extraParams")
+        if isinstance(declared, dict):
+            # 档案声明的附加参数原样带上（例如 draft/high 档位），不自行发明字段。
+            for key, value in declared.items():
+                body.setdefault(str(key), value)
         return body
 
     async def _poll(
@@ -1494,7 +1846,10 @@ class StudioGeneration:
                 finishedAt=_now_iso(),
                 updatedAt=_now_iso(),
             )
+            # 成本与熔断照实记：失败也可能扣钱（provider 计费口径见 cost.billingOnFailure）。
+            _apply_cost_and_circuit(project, job, status="failed")
             job.setdefault("log", []).append({"at": _now_iso(), "message": f"{code}: {message}"})
+            job["log"] = job["log"][-40:]
             _set_shot_status(project, job.get("shotId"), "failed")
             _set_workflow(project, job.get("shotId"), "generate", "failed", message)
 
@@ -1525,6 +1880,7 @@ class StudioGeneration:
                 finishedAt=_now_iso(),
                 updatedAt=_now_iso(),
             )
+            _apply_cost_and_circuit(project, job, status="succeeded", asset=asset)
             if elapsed is not None:
                 job["elapsedSec"] = elapsed
             job.setdefault("log", []).append(
@@ -1544,27 +1900,146 @@ class StudioGeneration:
 # --------------------------------------------------------------------------- #
 # 审片量具（review-kit）
 # --------------------------------------------------------------------------- #
-# 量具在另一个本地项目里（specs 的兄弟目录）。这里只记**路径指针**，不复制
-# 它的代码或阈值：验收清单两边共用同一份 spec + 同一份量具。
-DEFAULT_REVIEW_KIT_DIR = Path(r"D:\Documents\Trae-CN\temp_20261115_03\review-kit")
+# 必须使用相对/可解析路径：写死作者本机盘符会让 clone 后的审片必失败 —— AGENTS §4
+# 「作者本机路径随代码发布」的实例（工单 #36 缺口 TOP2）。
+#
+# 2026-12-03 许可复核（工单 #38 · T4b）：`pyengine/vendor/review-kit/` 是作者本机项目的
+# 逐字副本，**目录内没有任何许可声明**（无 LICENSE / 无 SPDX 头 / README 只自述来源）。
+# 在许可确认之前，仓库不把这份副本绑成默认执行体：默认只找**配置指定的外部量具**
+# （环境变量或 provider.json），要用仓内副本必须显式开启。缺量具时审片走诚实降级
+# （`available: false` + 说明），不会把「没跑量具」说成「审片通过」。
+VENDORED_REVIEW_KIT_DIR = Path(__file__).resolve().parents[3] / "vendor" / "review-kit"
+#: 仓内副本的许可状态（界面据此显示「许可未确认」，不装作它是随仓库正常发布的依赖）。
+VENDORED_REVIEW_KIT_LICENSE = "unverified"
+#: 显式启用仓内副本的开关（环境变量 / provider.json `useVendoredReviewKit`）。
+VENDORED_REVIEW_KIT_ENV = "MARGUERITE_REVIEW_KIT_USE_VENDORED"
+#: 历史默认值（保留名字给外部引用；取值仍是仓库相对路径，不指向任何人的本机）。
+DEFAULT_REVIEW_KIT_DIR = VENDORED_REVIEW_KIT_DIR
+#: MediaPipe 权重不入库（12 MB 二进制），缺文件时量具自身降级并标 UNVERIFIED。
+REVIEW_KIT_MODEL_FILES = ("face_landmarker.task", "hand_landmarker.task")
+#: 额外搜索位置（环境变量 / provider.json 之外的本机常用处）。
+_REVIEW_KIT_EXTRA_ENV = "MARGUERITE_REVIEW_KIT_SEARCH"
 
 
-def review_kit_paths() -> tuple[Path, Path] | str:
-    """返回 (kit_dir, review_kit.py)；找不到就返回错误说明，不假装能跑。"""
+def _vendored_review_kit_enabled(options: dict[str, Any] | None = None) -> bool:
+    """仓内 vendored 副本是否被显式启用（默认关闭：许可未确认，不硬绑）。"""
+    flags = ("1", "true", "yes", "on")
+    raw = os.environ.get(VENDORED_REVIEW_KIT_ENV, "").strip().lower() or str(
+        (options or studio_options()).get("useVendoredReviewKit") or ""
+    ).strip().lower()
+    return raw in flags
+
+
+def _review_kit_candidates() -> list[Path]:
     options = studio_options()
     raw = (
         os.environ.get("MARGUERITE_REVIEW_KIT", "").strip()
         or str(options.get("reviewKitDir") or "").strip()
-        or str(DEFAULT_REVIEW_KIT_DIR)
     )
-    kit_dir = Path(raw).expanduser()
-    kit = kit_dir / "review_kit.py"
-    if not kit.is_file():
-        return (
-            f"未找到审片量具：{kit}。"
-            "用 MARGUERITE_REVIEW_KIT 环境变量或 provider.json 的 reviewKitDir 指向 review-kit 目录。"
-        )
-    return kit_dir, kit
+    out: list[Path] = []
+    if raw:
+        out.append(Path(raw).expanduser())
+    for extra in os.environ.get(_REVIEW_KIT_EXTRA_ENV, "").split(os.pathsep):
+        if extra.strip():
+            out.append(Path(extra.strip()).expanduser())
+    if _vendored_review_kit_enabled(options):
+        out.append(VENDORED_REVIEW_KIT_DIR)
+        out.append(VENDORED_REVIEW_KIT_DIR.parent.parent / "review-kit")  # 兼容旧布局
+    deduped: list[Path] = []
+    for path in out:
+        if path not in deduped:
+            deduped.append(path)
+    return deduped
+
+
+def review_kit_paths() -> tuple[Path, Path] | str:
+    """返回 (kit_dir, review_kit.py)；找不到就返回**搜过哪些路径**的说明，不假装能跑。"""
+    searched: list[str] = []
+    for kit_dir in _review_kit_candidates():
+        kit = kit_dir / "review_kit.py"
+        searched.append(str(kit))
+        if kit.is_file():
+            return kit_dir, kit
+    hint = (
+        "仓库内 pyengine/vendor/review-kit/ 已就位，但它的许可未确认，默认不启用："
+        f"确认许可后再设 {VENDORED_REVIEW_KIT_ENV}=1（或 provider.json 的 "
+        "useVendoredReviewKit=true）。"
+        if not _vendored_review_kit_enabled()
+        and (VENDORED_REVIEW_KIT_DIR / "review_kit.py").is_file()
+        else "仓内没有（或未启用）vendored 副本。"
+    )
+    return (
+        "未找到审片量具 review_kit.py。已搜索："
+        + (" | ".join(searched) if searched else "（未配置任何外部目录）")
+        + "。"
+        + hint
+        + "要接通请设 MARGUERITE_REVIEW_KIT 或 provider.json 的 reviewKitDir，"
+        "审片在没有量具时按 UNVERIFIED 降级，不会假装通过。"
+    )
+
+
+def review_model_dir(kit_dir: Path | None = None) -> tuple[Path | None, str]:
+    """量具的 MediaPipe 权重目录：`(路径, 口径说明)`；找不到返回 (None, 说明)。"""
+    options = studio_options()
+    raw = (
+        os.environ.get("MARGUERITE_REVIEW_KIT_MODELS", "").strip()
+        or str(options.get("reviewModelDir") or "").strip()
+    )
+    candidates: list[Path] = []
+    if raw:
+        candidates.append(Path(raw).expanduser())
+    if kit_dir is not None:
+        candidates.append(kit_dir / "models")
+    if _vendored_review_kit_enabled(options):
+        candidates.append(VENDORED_REVIEW_KIT_DIR / "models")
+    for candidate in candidates:
+        if candidate.is_dir() and any(
+            (candidate / name).is_file() for name in REVIEW_KIT_MODEL_FILES
+        ):
+            return candidate, f"检测到权重文件：{candidate}"
+    return (
+        None,
+        "未安装 MediaPipe 权重（face/hand_landmarker.task，不随仓库发布）："
+        "量具将按 Haar/无色相降级并在报告里标 UNVERIFIED；"
+        "需要完整读数请用 MARGUERITE_REVIEW_KIT_MODELS 指向已有目录"
+        "（或启用 vendored 副本后放进其 models/ 子目录）",
+    )
+
+
+def _review_kit_status() -> dict[str, Any]:
+    """审片量具可得性（界面据此显示「量具未安装」而不是审片时才报错）。"""
+    vendored_enabled = _vendored_review_kit_enabled()
+    kit = review_kit_paths()
+    base = {
+        "vendoredPresent": (VENDORED_REVIEW_KIT_DIR / "review_kit.py").is_file(),
+        "vendoredEnabled": vendored_enabled,
+        "vendoredLicense": VENDORED_REVIEW_KIT_LICENSE,
+        "vendoredNote": (
+            "仓内 pyengine/vendor/review-kit/ 副本无许可声明，默认不启用；"
+            f"确认许可后可用 {VENDORED_REVIEW_KIT_ENV}=1 或 provider.json 的 "
+            "useVendoredReviewKit 打开，外部量具请直接用 reviewKitDir。"
+        ),
+    }
+    if isinstance(kit, str):
+        return {
+            "available": False,
+            "reason": kit,
+            "searched": [str(p) for p in _review_kit_candidates()],
+            **base,
+        }
+    kit_dir, kit_script = kit
+    models_dir, models_note = review_model_dir(kit_dir)
+    return {
+        "available": True,
+        "dir": str(kit_dir),
+        "script": str(kit_script),
+        "vendoredInUse": vendored_enabled and Path(kit_dir) == VENDORED_REVIEW_KIT_DIR,
+        "modelDir": str(models_dir) if models_dir else None,
+        "modelNote": models_note,
+        "python": _review_python(),
+        "pythonResolved": shutil.which(_review_python()) or "",
+        **base,
+    }
 
 
 def _review_python(options: dict[str, Any] | None = None) -> str:
@@ -2074,6 +2549,145 @@ def _project_spec_for_shot(
     return projected
 
 
+def _frames_csv_stats(path: Path) -> dict[str, Any]:
+    """读量具自己落的 frames.csv（逐帧 luma/face_sharpness），换成帧统计。
+
+    读不到就返回 `status=unavailable` + 原因：特征层没有读数时**不补一个中间值**。
+    """
+    if not path.is_file():
+        return {"status": "unavailable", "reason": f"量具未产出 {path.name}"}
+    try:
+        luma: list[float] = []
+        sharpness: list[float] = []
+        with path.open(newline="", encoding="utf-8", errors="replace") as handle:
+            for row in csv.DictReader(handle):
+                try:
+                    luma.append(float(row.get("luma")))
+                except (TypeError, ValueError):
+                    continue
+                try:
+                    sharpness.append(float(row.get("face_sharpness")))
+                except (TypeError, ValueError):
+                    continue
+    except Exception as exc:  # noqa: BLE001
+        return {"status": "unavailable", "reason": f"frames.csv 解析失败：{type(exc).__name__}"}
+    stats = studio_score.frame_statistics(luma)
+    stats["sharpness"] = (
+        round(sum(sharpness) / len(sharpness), 4) if sharpness else None
+    )
+    stats["sharpnessFrames"] = len(sharpness)
+    return stats
+
+
+def _vlm_config() -> dict[str, Any] | None:
+    """VLM 通道配置（制片台 provider.json 的 `vlm`，或环境变量）。没配就返回 None。"""
+    options = studio_options()
+    raw = options.get("vlm") if isinstance(options.get("vlm"), dict) else {}
+    base_url = str(raw.get("baseUrl") or os.environ.get("MARGUERITE_VLM_BASE_URL") or "").strip()
+    model = str(raw.get("model") or os.environ.get("MARGUERITE_VLM_MODEL") or "").strip()
+    if not base_url or not model:
+        return None
+    key_env = str(raw.get("apiKeyEnv") or "MARGUERITE_VLM_KEY").strip()
+    api_key = os.environ.get(key_env, "").strip()
+    if not api_key:
+        api_key = _read_dotenv_keys(marguerite_home() / ".env").get(key_env, "").strip()
+    return {
+        "baseUrl": base_url,
+        "model": model,
+        "apiKeyEnv": key_env,
+        "apiKey": api_key,
+        "maxImages": int(raw.get("maxImages") or 3),
+        "timeoutSec": float(raw.get("timeoutSec") or 120.0),
+    }
+
+
+async def _vlm_findings(out_dir: Path, summary: dict[str, Any]) -> dict[str, Any]:
+    """VLM 语义层：有配置就按 checklist 打分，失败/没配置一律如实标注。"""
+    config = _vlm_config()
+    if config is None:
+        return studio_score.vlm_findings(None, configured=False)
+    images: list[str] = []
+    contact = out_dir / "evidence" / "contact_sheet.jpg"
+    if contact.is_file():
+        uri = studio_refs.to_data_uri(contact)
+        if uri:
+            images.append(uri)
+    if not images:
+        return studio_score.vlm_findings(
+            None, configured=True
+        ) | {"error": "没有可用的证据帧（contact_sheet.jpg 缺失）"}
+    prompt_text = (
+        "你是视频质检助手。逐条回答以下问题，只输出 JSON："
+        '{"subject":0-1,"action":0-1,"camera":0-1,"artifact":0-1,'
+        '"reason":{"subject":"...","action":"...","camera":"...","artifact":"..."}}。'
+        "分数表示「达成程度」，看不清就给 0 并在 reason 里写看不清。\n检查项："
+        + "；".join(f"{key}：{question}" for key, question in studio_score.VLM_CHECKLIST)
+        + "\n提示词要点："
+        + _truncate(str((summary.get("promptChecks") or [{}])[0].get("requirement") or ""), 400)
+    )
+    url = _join_url(config["baseUrl"], "/chat/completions")
+    headers = {"Content-Type": "application/json"}
+    if config["apiKey"]:
+        headers["Authorization"] = f"Bearer {config['apiKey']}"
+    payload = {
+        "model": config["model"],
+        "max_tokens": 300,
+        "messages": [
+            {
+                "role": "user",
+                "content": [{"type": "text", "text": prompt_text}]
+                + [
+                    {"type": "image_url", "image_url": {"url": item}}
+                    for item in images[: int(config["maxImages"])]
+                ],
+            }
+        ],
+    }
+    try:
+        async with httpx.AsyncClient(
+            timeout=float(config["timeoutSec"]), trust_env=False
+        ) as client:
+            resp = await client.post(url, json=payload, headers=headers)
+        if resp.status_code >= 400:
+            return studio_score.vlm_findings(None, configured=True) | {
+                "status": "unavailable",
+                "error": f"VLM 返回 {resp.status_code}：{_truncate(resp.text, 200)}",
+            }
+        data = _safe_json(resp)
+        content = str(
+            ((data.get("choices") or [{}])[0].get("message") or {}).get("content") or ""
+        )
+        findings = studio_score.vlm_findings(content, configured=True)
+        findings["model"] = config["model"]
+        findings["frames"] = len(images)
+        return findings
+    except Exception as exc:  # noqa: BLE001 - 语义层不可用不能拖垮整次审片
+        return studio_score.vlm_findings(None, configured=True) | {
+            "status": "unavailable",
+            "error": f"VLM 调用失败：{type(exc).__name__}",
+        }
+
+
+async def _review_score(summary: dict[str, Any], *, out_dir: Path) -> dict[str, Any]:
+    """三层评分汇总（规则 / 特征 / VLM），写进 `asset.review.score`。"""
+    rules = studio_score.rule_findings(summary)
+    stats = _frames_csv_stats(out_dir / "frames.csv")
+    features = studio_score.feature_findings(
+        stats if stats.get("status") == "available" else None,
+        sharpness=stats.get("sharpness"),
+    )
+    features["source"] = str(out_dir.name) + "/frames.csv"
+    vlm = await _vlm_findings(out_dir, summary)
+    score = studio_score.score_candidate(rules=rules, features=features, vlm=vlm)
+    score["generatedAt"] = _now_iso()
+    score["channels"] = {
+        "rules": rules.get("status"),
+        "features": features.get("status"),
+        "vlm": vlm.get("status"),
+    }
+    return score
+
+
 class StudioReview:
     """一次审片 = 后台跑量具 → 报告落项目目录 → 结论写回资产。"""
 
@@ -2197,6 +2811,7 @@ class StudioReview:
                     "excludedFilmLevel": ["P01_4K", "P03_10s", "P10_three_shots"],
                 }
 
+        models_dir, models_note = review_model_dir(kit_dir)
         await self._set(
             project_id,
             asset_id,
@@ -2212,6 +2827,13 @@ class StudioReview:
             reviewSpecSha256=review_spec_sha,
             projection=projection,
             toolVersion="review-kit",
+            kit={
+                "dir": str(kit_dir),
+                "script": str(kit_script),
+                "modelDir": str(models_dir) if models_dir else None,
+                "modelNote": models_note,
+                "python": _review_python(),
+            },
         )
 
         cmd = [
@@ -2225,6 +2847,8 @@ class StudioReview:
             "--out",
             str(out_dir),
         ]
+        if models_dir is not None:
+            cmd += ["--models", str(models_dir)]
         try:
             proc = await asyncio.to_thread(
                 subprocess.run,
@@ -2267,6 +2891,9 @@ class StudioReview:
             spec_path=str(review_spec_path),
             spec_sha256=review_spec_sha,
         )
+        # 评分通道（工单 #38 缺口 2）：规则层必得，特征层读量具自己的 frames.csv，
+        # VLM 层没配置就标 unavailable —— 不写一个看起来合理的语义分。
+        summary["score"] = await _review_score(summary, out_dir=out_dir)
         summary.update(
             status="succeeded",
             runId=run_id,
@@ -2323,6 +2950,683 @@ class StudioReview:
             await self._mutate(project_id, apply)
         except FileNotFoundError:
             return
+
+
+_WORKFLOW_STATUS_MAP = {
+    studio_contract.NODE_PENDING: "ready",
+    studio_contract.NODE_SUCCEEDED: "done",
+    studio_contract.NODE_FAILED: "failed",
+    studio_contract.NODE_DEGRADED: "done",
+    studio_contract.NODE_MANUAL: "failed",
+}
+
+
+def _find_shot(project: dict[str, Any], shot_id: str | None) -> dict[str, Any] | None:
+    for shot in project.get("shots") or []:
+        if isinstance(shot, dict) and str(shot.get("id")) == str(shot_id):
+            return shot
+    return None
+
+
+def _shot_video_assets(project: dict[str, Any], shot_id: str | None) -> list[dict[str, Any]]:
+    rows = [
+        asset
+        for asset in (project.get("assets") or [])
+        if isinstance(asset, dict)
+        and str(asset.get("kind")) == "video"
+        and str((asset.get("lineage") or {}).get("shotId")) == str(shot_id)
+    ]
+    return sorted(rows, key=lambda item: str(item.get("createdAt") or ""))
+
+
+def _ordered_shot_clips(project: dict[str, Any]) -> list[dict[str, Any]]:
+    """按镜头顺序取「已选片段」，没有选片的镜头回退到最后一条成功产物（并标注来源）。"""
+    assets = {str(a.get("id")): a for a in (project.get("assets") or []) if isinstance(a, dict)}
+    shots = sorted(
+        (s for s in project.get("shots") or [] if isinstance(s, dict)),
+        key=lambda s: (int(s.get("index") or 0), str(s.get("createdAt") or "")),
+    )
+    out: list[dict[str, Any]] = []
+    for shot in shots:
+        chosen = str(shot.get("selectedClipAssetId") or "")
+        if chosen in assets:
+            out.append(assets[chosen])
+            continue
+        rows = _shot_video_assets(project, str(shot.get("id")))
+        if rows:
+            out.append(rows[-1])
+    return out
+
+
+def _find_workflow_run(project: dict[str, Any], run_id: str) -> dict[str, Any] | None:
+    for record in project.get("workflowRuns") or []:
+        if isinstance(record, dict) and str(record.get("id")) == str(run_id):
+            return record
+    return None
+
+
+def _record_workflow_run(project: dict[str, Any], record: dict[str, Any]) -> None:
+    """运行历史 newest-first 保留有限条数（项目文件不能被台账撑爆）。"""
+    runs = [item for item in (project.get("workflowRuns") or []) if isinstance(item, dict)]
+    runs = [item for item in runs if str(item.get("id")) != str(record.get("id"))]
+    runs.insert(0, record)
+    project["workflowRuns"] = runs[: studio_workflow.RUN_HISTORY]
+
+
+def project_fingerprint(project: dict[str, Any]) -> str:
+    """项目内容的稳定哈希（只读校验节点的证据值；不是外部副作用 token）。"""
+    payload = json.dumps(
+        {
+            "shots": project.get("shots") or [],
+            "scenes": project.get("scenes") or [],
+            "continuity": project.get("continuity") or {},
+        },
+        ensure_ascii=False,
+        sort_keys=True,
+        default=str,
+    )
+    return hashlib.sha256(payload.encode("utf-8")).hexdigest()
+
+
+def declared_contract_ok(project: dict[str, Any]) -> bool:
+    """连续性契约是否声明完整（legacy 项目不拦，与 `validate_project` 同口径）。"""
+    if _continuity_status(project) != "declared":
+        return True
+    continuity = project.get("continuity") or {}
+    for key in ("characters", "props", "locations"):
+        for item in continuity.get(key) or []:
+            if isinstance(item, dict) and not (item.get("referenceAssetIds") or []):
+                return False
+    return True
+
+
+async def resume_upstream_task(
+    project_id: str, job_id: str, *, store: StudioStore | None = None
+) -> dict[str, Any]:
+    """按 `upstreamTaskId` 复查上游任务并补齐产物（断点续跑的另一半）。
+
+    返回 `{status: succeeded|running|failed|resubmit|provider-unavailable, ...}`。
+    上游说「还在跑」就回 running（**不重新提交**）；查不到任务才回 resubmit。
+    """
+    studio_store = store or StudioStore()
+    provider = resolve_video_provider()
+    if isinstance(provider, str):
+        return {"status": "provider-unavailable", "error": provider}
+    try:
+        project = studio_store.load(project_id)
+    except FileNotFoundError:
+        return {"status": "failed", "error": "项目不存在"}
+    job = _find_job(project, job_id)
+    if job is None:
+        return {"status": "failed", "error": "任务不存在"}
+    if job.get("provider") == "comfyui":
+        return {
+            "status": "failed",
+            "error": "ComfyUI 任务请使用 /api/studio/projects/{projectId}/comfyui/jobs/{jobId}/sync",
+        }
+    task_id = str(job.get("upstreamTaskId") or "")
+    if not task_id:
+        return {"status": "resubmit", "error": "任务没有上游 id，只能重新提交"}
+    status_url = _join_url(provider.base_url, f"/v1/videos/{task_id}")
+    try:
+        async with httpx.AsyncClient(timeout=httpx.Timeout(30.0), trust_env=False) as client:
+            resp = await client.get(status_url, headers=_auth_headers(provider))
+    except httpx.HTTPError as exc:
+        return {"status": "resubmit", "error": f"上游状态查询失败：{type(exc).__name__}"}
+    if resp.status_code == 404:
+        return {"status": "resubmit", "error": f"上游任务 {task_id} 已不存在"}
+    if resp.status_code >= 400:
+        return {"status": "failed", "error": f"状态查询返回 {resp.status_code}"}
+    data = _safe_json(resp)
+    status = str(data.get("status") or "").lower()
+    if status in _TERMINAL_OK:
+        url = _video_url_of(data, provider.base_url)
+        if not url:
+            return {"status": "failed", "error": "任务已完成但取不到视频地址"}
+        async with httpx.AsyncClient(
+            timeout=httpx.Timeout(60.0, read=120.0), trust_env=False
+        ) as client:
+            try:
+                blob = await StudioGeneration(studio_store)._download(client, provider, url)
+            except httpx.HTTPError as exc:
+                return {"status": "failed", "error": f"取片失败：{type(exc).__name__}"}
+        if isinstance(blob, str):
+            return {"status": "failed", "error": blob}
+        shot = _find_shot(project, job.get("shotId"))
+        asset = await StudioGeneration(studio_store)._persist_asset(
+            project_id, job, shot, provider, blob, url
+        )
+
+        def apply(current: dict[str, Any]) -> None:
+            target = _find_job(current, job_id)
+            if target is None:
+                return
+            current.setdefault("assets", []).append(asset)
+            target.update(
+                status="succeeded",
+                progress=100,
+                artifactId=asset["id"],
+                finishedAt=_now_iso(),
+                updatedAt=_now_iso(),
+            )
+            _apply_cost_and_circuit(current, target, status="succeeded", asset=asset)
+            target.setdefault("log", []).append(
+                {"at": _now_iso(), "message": f"按上游任务 {task_id} 续跑补齐产物"}
+            )
+            _set_shot_status(current, target.get("shotId"), "generated")
+            _set_workflow(current, target.get("shotId"), "generate", "done", "")
+            _set_workflow(current, target.get("shotId"), "asset", "done", "")
+            _ensure_canvas_node(current, target.get("shotId"), asset)
+
+        async with studio_store.lock(project_id):
+            current = studio_store.load(project_id)
+            apply(current)
+            current["revision"] = int(current.get("revision") or 0) + 1
+            studio_store.save(current)
+        return {"status": "succeeded", "assetId": asset["id"], "assetSha256": asset["sha256"]}
+    if status in _TERMINAL_FAIL:
+        return {"status": "failed", "error": f"上游任务失败：{_truncate(str(data), 240)}"}
+    return {"status": "running", "progress": data.get("progress")}
+
+
+class StudioWorkflow:
+    """整条工作流的执行器（工单 #38 缺口 3）：边参与调度、断点可续跑、失败有出路。
+
+    与 `StudioGeneration`/`StudioReview` 的分工：本类只决定「下一步跑哪个节点、
+    跑完写什么状态」，媒体副作用一律复用既有实现（画布是编排层，不是第五个执行引擎）。
+    """
+
+    #: 单节点等待下游任务的兜底上限（秒）；generate/review 本身就是后台任务。
+    WAIT_LIMIT_S = StudioGeneration.JOB_TIMEOUT_S + 180.0
+    POLL_S = 2.0
+
+    def __init__(
+        self,
+        store: StudioStore,
+        generation: StudioGeneration,
+        review: StudioReview,
+    ) -> None:
+        self.store = store
+        self.generation = generation
+        self.review = review
+        self.tasks: dict[str, asyncio.Task[None]] = {}
+
+    def start(
+        self,
+        project_id: str,
+        shot_ids: Sequence[str] | None = None,
+        *,
+        resume_run_id: str = "",
+        max_requeues: int = studio_workflow.DEFAULT_MAX_REQUEUES,
+    ) -> tuple[str, str]:
+        """返回 (run_id, 错误说明)。图校验不过就不跑（0 静默失败）。"""
+        try:
+            project = self.store.load(project_id)
+        except FileNotFoundError:
+            return "", "项目不存在"
+        except StudioValidationError as exc:
+            return "", exc.errors[0]
+        shots = [str(s.get("id")) for s in (project.get("shots") or []) if s.get("id")]
+        targets = [str(s) for s in (shot_ids or []) if str(s)] or shots
+        if not targets:
+            return "", "项目里还没有镜头，工作流无可执行节点"
+        unknown = [shot for shot in targets if shot not in shots]
+        if unknown:
+            return "", f"镜头不存在：{unknown}"
+        graphs = [studio_workflow.graph_from_project(project, shot) for shot in targets]
+        broken = [graph.shot_id for graph in graphs if graph.issues]
+        if broken:
+            return "", "工作流图校验未通过：" + "; ".join(
+                f"{graph.shot_id}:{issue.kind}" + (f"({issue.node})" if issue.node else "")
+                for graph in graphs
+                for issue in graph.issues
+            )
+        run_id = _new_id("wr")
+        seed: dict[str, dict[str, dict[str, Any]]] = {}
+        prior: dict[str, dict[str, Any]] = {}
+        if resume_run_id:
+            record = _find_workflow_run(project, resume_run_id)
+            if record is None:
+                return "", f"找不到要续跑的运行：{resume_run_id}"
+            for shot_id, entry in (record.get("shots") or {}).items():
+                seed[str(shot_id)] = dict(entry.get("states") or {})
+                prior[str(shot_id)] = dict(entry.get("requeues") or {})
+            run_id = resume_run_id
+        task = asyncio.create_task(
+            self._run(project_id, run_id, graphs, seed=seed, prior=prior, max_requeues=max_requeues)
+        )
+        self.tasks[run_id] = task
+        task.add_done_callback(lambda _t: self.tasks.pop(run_id, None))
+        return run_id, ""
+
+    async def _mutate(self, project_id: str, fn: Callable[[dict[str, Any]], None]) -> dict[str, Any]:
+        async with self.store.lock(project_id):
+            project = self.store.load(project_id)
+            fn(project)
+            project["revision"] = int(project.get("revision") or 0) + 1
+            return self.store.save(project)
+
+    async def _run(
+        self,
+        project_id: str,
+        run_id: str,
+        graphs: list[studio_workflow.ShotGraph],
+        *,
+        seed: dict[str, dict[str, dict[str, Any]]],
+        prior: dict[str, dict[str, Any]],
+        max_requeues: int,
+    ) -> None:
+        async with self.store.lock(project_id):
+            try:
+                project = self.store.load(project_id)
+            except FileNotFoundError:
+                return
+            _record_workflow_run(
+                project,
+                {
+                    "id": run_id,
+                    "status": "running",
+                    "startedAt": _now_iso(),
+                    "shots": {
+                        graph.shot_id: {
+                            "graph": graph.to_payload(),
+                            "states": seed.get(graph.shot_id) or {},
+                            "requeues": prior.get(graph.shot_id) or {},
+                            "trace": [],
+                        }
+                        for graph in graphs
+                    },
+                },
+            )
+            project["revision"] = int(project.get("revision") or 0) + 1
+            self.store.save(project)
+
+        dispatch = self._make_dispatch(project_id, run_id, graphs)
+        try:
+            result = await studio_workflow.execute_run(
+                run_id=run_id,
+                graphs=graphs,
+                dispatch=dispatch,
+                states=seed,
+                requeues=prior,
+                max_requeues=max_requeues,
+            )
+        except Exception as exc:  # noqa: BLE001 - 执行器崩了也要落一条诚实的运行记录
+            await self._mutate(
+                project_id,
+                lambda project: _record_workflow_run(
+                    project,
+                    {
+                        "id": run_id,
+                        "status": "failed",
+                        "startedAt": _now_iso(),
+                        "finishedAt": _now_iso(),
+                        "error": f"{type(exc).__name__}: {exc}",
+                        "shots": {},
+                    },
+                ),
+            )
+            return
+        external = {
+            shot_id: {
+                node_id: str(state.get("externalTaskId") or "")
+                for node_id, state in (entry.get("states") or {}).items()
+                if state.get("externalTaskId")
+            }
+            for shot_id, entry in (result.get("shots") or {}).items()
+        }
+        resume = {
+            shot_id: studio_contract.resume_actions(
+                entry.get("states") or {}, external.get(shot_id) or {},
+                list((entry.get("graph") or {}).get("order") or []),
+            )
+            for shot_id, entry in (result.get("shots") or {}).items()
+        }
+        result["resume"] = {shot_id: rows for shot_id, rows in resume.items() if rows}
+
+        def apply(project: dict[str, Any]) -> None:
+            record = {
+                **result,
+                "startedAt": (
+                    next(
+                        (
+                            item.get("startedAt")
+                            for item in project.get("workflowRuns") or []
+                            if item.get("id") == run_id
+                        ),
+                        _now_iso(),
+                    )
+                ),
+            }
+            _record_workflow_run(project, record)
+            for graph in graphs:
+                entry = (result.get("shots") or {}).get(graph.shot_id) or {}
+                states = entry.get("states") or {}
+                for node in graph.nodes:
+                    state = states.get(node.id) or {}
+                    status = _WORKFLOW_STATUS_MAP.get(
+                        str(state.get("status") or NODE_PENDING), "idle"
+                    )
+                    _set_workflow(project, graph.shot_id, node.kind, status, str(state.get("error") or ""))
+
+        try:
+            await self._mutate(project_id, apply)
+        except FileNotFoundError:
+            return
+
+    # -- 节点派发 -----------------------------------------------------------
+    def _make_dispatch(
+        self, project_id: str, run_id: str, graphs: list[studio_workflow.ShotGraph]
+    ) -> Callable[[NodeContract, dict[str, Any]], Awaitable[studio_workflow.DispatchResult]]:
+        async def dispatch(
+            node: NodeContract, ctx: dict[str, Any]
+        ) -> studio_workflow.DispatchResult:
+            handler = self._HANDLERS.get(str(node.kind))
+            if handler is None:
+                return studio_workflow.DispatchResult.failure(
+                    "EXECUTOR_UNAVAILABLE", f"阶段 {node.kind} 没有登记执行器"
+                )
+            return await handler(self, project_id, run_id, node, ctx)
+
+        return dispatch
+
+    async def _node_validate(
+        self, project_id: str, run_id: str, node: NodeContract, ctx: dict[str, Any]
+    ) -> studio_workflow.DispatchResult:
+        """script/shot/prompt/continuity/sound：只读校验，证据 = 项目内容哈希。"""
+        project = self.store.load(project_id)
+        shot = _find_shot(project, node.shot_id)
+        if shot is None:
+            return studio_workflow.DispatchResult.failure("SHOT_MISSING", "镜头不存在")
+        try:
+            validate_project(project)
+        except StudioValidationError as exc:
+            return studio_workflow.DispatchResult.failure("PROJECT_INVALID", "；".join(exc.errors[:6]))
+        kind = node.kind
+        if kind == "script":
+            if not str(shot.get("action") or "").strip() and not str(shot.get("title") or "").strip():
+                return studio_workflow.DispatchResult.failure(
+                    "SCRIPT_EMPTY", "镜头没有正文/标题，剧本阶段无内容可用"
+                )
+        elif kind == "prompt":
+            versions = shot.get("promptVersions") or []
+            active = str(shot.get("activePromptVersionId") or "")
+            if not versions:
+                return studio_workflow.DispatchResult.failure(
+                    "PROMPT_MISSING", "还没有提示词版本（先在提示词面板保存一版）"
+                )
+            if active:
+                hit = next((v for v in versions if v.get("id") == active), None)
+                if hit is None:
+                    return studio_workflow.DispatchResult.failure(
+                        "PROMPT_VERSION_MISSING", f"激活版本 {active} 不在版本列表里"
+                    )
+                if not str(hit.get("text") or "").strip():
+                    return studio_workflow.DispatchResult.failure(
+                        "PROMPT_EMPTY", f"激活版本 {active} 正文为空"
+                    )
+        elif kind == "sound":
+            audio = shot.get("audioPlan")
+            if not isinstance(audio, dict):
+                return studio_workflow.DispatchResult.failure(
+                    "AUDIO_PLAN_MISSING", "四轨声音计划未声明（没有的轨要写 none）"
+                )
+            missing = sorted(AUDIO_PLAN_KEYS - set(audio))
+            if missing:
+                return studio_workflow.DispatchResult.failure(
+                    "AUDIO_PLAN_INCOMPLETE", f"缺少声音轨 {missing}"
+                )
+        elif kind == "continuity":
+            if not declared_contract_ok(project):
+                return studio_workflow.DispatchResult.failure(
+                    "CONTINUITY_INCOMPLETE", "连续性契约未声明完整（人物/道具/地点参考资产）"
+                )
+        return studio_workflow.DispatchResult.success(
+            evidence_token=project_fingerprint(project),
+            artifact_sha256=project_fingerprint(project),
+            stage=kind,
+        )
+
+    async def _node_generate(
+        self, project_id: str, run_id: str, node: NodeContract, ctx: dict[str, Any]
+    ) -> studio_workflow.DispatchResult:
+        project = self.store.load(project_id)
+        shot = _find_shot(project, node.shot_id)
+        if shot is None:
+            return studio_workflow.DispatchResult.failure("SHOT_MISSING", "镜头不存在")
+        versions = shot.get("promptVersions") or []
+        active = str(shot.get("activePromptVersionId") or "")
+        version = next((v for v in versions if v.get("id") == active), versions[-1] if versions else None)
+        if version is None:
+            return studio_workflow.DispatchResult.failure("PROMPT_MISSING", "没有提示词版本，无法生成")
+        if ctx.get("action") == "retry":
+            gate = studio_budget.evaluate_retry(
+                project,
+                shot,
+                {"shotId": shot.get("id"), "attempts": int(ctx.get("attempt") or 1)},
+                provider_id="",
+            )
+            if not gate.get("allowed"):
+                return studio_workflow.DispatchResult.failure(
+                    "RETRY_BUDGET_EXCEEDED",
+                    f"[{gate.get('level')}] {gate.get('reason')}",
+                    suggestions=list(gate.get("suggestions") or []),
+                )
+        job_id = str(shot.get("currentJobId") or "")
+        resume_task = ""
+        if ctx.get("action") == "submit" and int(ctx.get("attempt") or 1) == 1:
+            # 断点续跑：本镜已有带 upstreamTaskId 的未终态任务时先复查，不重新抽卡。
+            existing = _find_job(project, job_id) if job_id else None
+            if existing and str(existing.get("status")) in {"interrupted", "running", "queued"}:
+                resume_task = str(existing.get("upstreamTaskId") or "")
+                if resume_task:
+                    resumed = await resume_upstream_task(project_id, job_id, store=self.store)
+                    if resumed.get("status") == "succeeded":
+                        return studio_workflow.DispatchResult.success(
+                            evidence_token=resume_task,
+                            artifact_sha256=str(resumed.get("assetSha256") or "") or None,
+                            external_task_id=resume_task,
+                            resumed=True,
+                        )
+                    if resumed.get("status") == "running":
+                        return await self._await_job(
+                            project_id, job_id, evidence=resume_task
+                        )
+        async with self.store.lock(project_id):
+            fresh = self.store.load(project_id)
+            target = _find_shot(fresh, node.shot_id)
+            if target is None:
+                return studio_workflow.DispatchResult.failure(
+                    "SHOT_MISSING", "镜头在加锁后已不存在"
+                )
+            job = {
+                "id": _new_id("jb"),
+                "shotId": target.get("id"),
+                "promptVersionId": version.get("id"),
+                "prompt": version.get("text") or "",
+                "firstFrameAssetId": (
+                    None if target.get("firstFrameMode") == "none" else target.get("firstFrameAssetId")
+                ),
+                "chainRootId": "",
+                "status": "queued",
+                "progress": 0,
+                "attempts": int(ctx.get("attempt") or 1),
+                "createdAt": _now_iso(),
+                "updatedAt": _now_iso(),
+                "elapsedSec": None,
+                "errorCode": "",
+                "errorMessage": "",
+                "workflowRunId": run_id,
+                "log": [{"at": _now_iso(), "message": f"工作流 {run_id} 第 {ctx.get('attempt') or 1} 次提交"}],
+            }
+            job["chainRootId"] = job["id"]
+            if ctx.get("runId"):
+                job["budgetOverride"] = bool(ctx.get("budgetOverride"))
+            fresh.setdefault("jobs", []).append(job)
+            target["currentJobId"] = job["id"]
+            target["status"] = "generating"
+            _set_workflow(fresh, str(target.get("id")), "generate", "running", "")
+            fresh["revision"] = int(fresh.get("revision") or 0) + 1
+            self.store.save(fresh)
+        self.generation.start(project_id, job["id"])
+        return await self._await_job(project_id, job["id"], evidence=None)
+
+    async def _await_job(
+        self, project_id: str, job_id: str, *, evidence: str | None
+    ) -> studio_workflow.DispatchResult:
+        """等一个生成任务到终态（轮询项目文件，不猜进度）。"""
+        deadline = time.monotonic() + self.WAIT_LIMIT_S
+        while time.monotonic() < deadline:
+            await asyncio.sleep(self.POLL_S)
+            try:
+                project = self.store.load(project_id)
+            except FileNotFoundError:
+                return studio_workflow.DispatchResult.failure("PROJECT_MISSING", "项目文件已不存在")
+            job = _find_job(project, job_id)
+            if job is None:
+                return studio_workflow.DispatchResult.failure("JOB_MISSING", f"任务 {job_id} 不在项目里")
+            status = str(job.get("status") or "")
+            if status in {"succeeded", "completed", "success"}:
+                asset = next(
+                    (a for a in project.get("assets") or [] if a.get("id") == job.get("artifactId")),
+                    None,
+                )
+                return studio_workflow.DispatchResult.success(
+                    evidence_token=str(job.get("upstreamTaskId") or job_id),
+                    artifact_sha256=str((asset or {}).get("sha256") or "") or None,
+                    external_task_id=str(job.get("upstreamTaskId") or "") or None,
+                    jobId=job_id,
+                )
+            if status in {"failed", "cancelled", "canceled", "interrupted"}:
+                return studio_workflow.DispatchResult.failure(
+                    str(job.get("errorCode") or "JOB_FAILED"),
+                    str(job.get("errorMessage") or "任务未成功"),
+                    jobId=job_id,
+                    attempts=int(job.get("attempts") or 1),
+                )
+        return studio_workflow.DispatchResult.failure(
+            "WORKFLOW_WAIT_TIMEOUT", f"等待任务 {job_id} 超过 {int(self.WAIT_LIMIT_S)}s"
+        )
+
+    async def _node_asset(
+        self, project_id: str, run_id: str, node: NodeContract, ctx: dict[str, Any]
+    ) -> studio_workflow.DispatchResult:
+        project = self.store.load(project_id)
+        assets = _shot_video_assets(project, node.shot_id)
+        if not assets:
+            return studio_workflow.DispatchResult.failure(
+                "ASSET_MISSING", "本镜还没有可用视频产物（生成阶段未产出）"
+            )
+        latest = assets[-1]
+        return studio_workflow.DispatchResult.success(
+            evidence_token=str(latest.get("id")),
+            artifact_sha256=str(latest.get("sha256") or "") or None,
+            assets=len(assets),
+        )
+
+    async def _node_review(
+        self, project_id: str, run_id: str, node: NodeContract, ctx: dict[str, Any]
+    ) -> studio_workflow.DispatchResult:
+        degraded = str(ctx.get("classType") or "") == "review.rules"
+        project = self.store.load(project_id)
+        shot = _find_shot(project, node.shot_id) or {}
+        assets = _shot_video_assets(project, node.shot_id)
+        if not assets:
+            return studio_workflow.DispatchResult.failure("ASSET_MISSING", "没有可审片的视频资产")
+        chosen = next(
+            (a for a in assets if a.get("id") == shot.get("selectedClipAssetId")), assets[-1]
+        )
+        if degraded:
+            score = studio_score.score_candidate(
+                rules=studio_score.rule_findings(chosen.get("review")),
+                features=studio_score.feature_findings(None),
+                vlm=studio_score.vlm_findings(None, configured=False),
+            )
+            score["via"] = "review.rules"
+            score["note"] = (
+                "量具通道失败后按规则层降级评分：只统计既有 review 读数，"
+                "没有读数就是没有读数，不补语义分"
+            )
+
+            def apply(project_data: dict[str, Any]) -> None:
+                target = next(
+                    (a for a in project_data.get("assets") or [] if a.get("id") == chosen.get("id")),
+                    None,
+                )
+                if target is not None:
+                    target.setdefault("review", {})["score"] = score
+
+            await self._mutate(project_id, apply)
+            return studio_workflow.DispatchResult.success(
+                evidence_token=f"review.rules:{chosen.get('id')}",
+                artifact_sha256=str(chosen.get("sha256") or "") or None,
+                degraded=True,
+            )
+        run_id_review = self.review.start(project_id, str(chosen.get("id")))
+        deadline = time.monotonic() + StudioReview.TIMEOUT_S + 60.0
+        while time.monotonic() < deadline:
+            await asyncio.sleep(self.POLL_S)
+            fresh = self.store.load(project_id)
+            asset = next((a for a in fresh.get("assets") or [] if a.get("id") == chosen.get("id")), None)
+            review = (asset or {}).get("review") or {}
+            if review.get("status") == "succeeded" and review.get("runId") == run_id_review:
+                return studio_workflow.DispatchResult.success(
+                    evidence_token=str(run_id_review),
+                    artifact_sha256=str(review.get("specSha256") or asset.get("sha256") or "") or None,
+                    verdict=str(((review.get("verdict") or {}).get("code")) or ""),
+                    scoreRank=(review.get("score") or {}).get("rank"),
+                )
+            if review.get("status") == "failed" and review.get("runId") == run_id_review:
+                return studio_workflow.DispatchResult.failure(
+                    "REVIEW_FAILED", str(review.get("error") or "审片失败")
+                )
+        return studio_workflow.DispatchResult.failure(
+            "REVIEW_TIMEOUT", f"审片超过 {int(StudioReview.TIMEOUT_S)}s 未回写结论"
+        )
+
+    async def _node_canvas(
+        self, project_id: str, run_id: str, node: NodeContract, ctx: dict[str, Any]
+    ) -> studio_workflow.DispatchResult:
+        """合成阶段：按已选片段拼接（复用 `_ffmpeg_concat`，不重实现导出）。"""
+        project = self.store.load(project_id)
+        selected = [
+            asset
+            for asset in _ordered_shot_clips(project)
+            if asset.get("id")
+        ]
+        if not selected:
+            return studio_workflow.DispatchResult.failure(
+                "CANVAS_EMPTY", "没有已选片段，拼接不出成片（先在资产库里选片）"
+            )
+        target = self.store.projects / project_id / "canvas" / f"{run_id}.mp4"
+        sources: list[Path] = []
+        for asset in selected:
+            try:
+                sources.append(self.store.asset_path(project_id, asset))
+            except StudioValidationError:
+                continue
+        error = await asyncio.to_thread(_ffmpeg_concat, sources, target)
+        if error:
+            return studio_workflow.DispatchResult.failure("CONCAT_FAILED", error)
+        digest = hashlib.sha256(target.read_bytes()).hexdigest()
+        return studio_workflow.DispatchResult.success(
+            evidence_token=f"ffmpeg:{target.name}",
+            artifact_sha256=digest,
+            clips=len(sources),
+            relPath=str(target.relative_to(self.store.projects)),
+        )
+
+    _HANDLERS: dict[str, Any] = {
+        "script": _node_validate,
+        "shot": _node_validate,
+        "prompt": _node_validate,
+        "continuity": _node_validate,
+        "sound": _node_validate,
+        "generate": _node_generate,
+        "asset": _node_asset,
+        "review": _node_review,
+        "canvas": _node_canvas,
+    }
 
 
 # --------------------------------------------------------------------------- #
@@ -2414,14 +3718,28 @@ def recover_interrupted_jobs(store: StudioStore) -> int:
             continue
         changed = False
         for job in project.get("jobs") or []:
+            # ComfyUI has its own prompt_id/queue/history recovery semantics.
+            # Never mark it through the muse2api-specific resume path here.
+            if job.get("provider") == "comfyui":
+                continue
             if job.get("status") not in {"queued", "running"}:
                 continue
             now = _now_iso()
+            # 续跑凭据（工单 #38）：有 upstreamTaskId 的中断任务可以先复查上游，
+            # 不必重新提交一次同样的生成。文案保持原样，界面无需改判定。
+            resumable = bool(str(job.get("upstreamTaskId") or ""))
             job.update(
                 status="interrupted",
                 updatedAt=now,
                 errorCode="JOB_INTERRUPTED",
                 errorMessage="进程重启：任务已中断，可重试",
+                resumable=resumable,
+                resumeHint=(
+                    f"有上游任务 {job.get('upstreamTaskId')}：可用 "
+                    f"POST /api/studio/jobs/{job.get('id')}/resume?projectId={project_id} 复查续跑"
+                    if resumable
+                    else "没有上游任务 id，只能重新提交"
+                ),
             )
             job.setdefault("log", []).append(
                 {"at": now, "message": "进程重启：任务已中断，可重试"}
@@ -2430,6 +3748,17 @@ def recover_interrupted_jobs(store: StudioStore) -> int:
             _set_workflow(project, job.get("shotId"), "generate", "failed", "JOB_INTERRUPTED")
             recovered += 1
             changed = True
+        # 工作流运行同样不假装在跑：进程重启后标 interrupted，续跑由 resumeRunId 决定。
+        for record in project.get("workflowRuns") or []:
+            if isinstance(record, dict) and record.get("status") == "running":
+                record["status"] = "interrupted"
+                record["finishedAt"] = _now_iso()
+                record["stop"] = {
+                    "decision": "stop",
+                    "reason": "process-restarted",
+                    "detail": "进程重启：运行中断，可带 resumeRunId 续跑（已成功节点不重跑）",
+                }
+                changed = True
         if changed:
             project["revision"] = int(project.get("revision") or 0) + 1
             store.save(project)
@@ -2487,13 +3816,26 @@ def register_studio_routes(
 ) -> None:
     studio_store = store or StudioStore()
     recover_interrupted_jobs(studio_store)
+    studio_render.recover_interrupted_renders(studio_store)
     runner = generation or StudioGeneration(studio_store)
     reviewer = StudioReview(studio_store)
+    workflows = StudioWorkflow(studio_store, runner, reviewer)
+    renderer = studio_render.SequenceRenderService(studio_store)
 
     def guarded(request: Request) -> JSONResponse | None:
         if not request_origin_allowed(request, config):
             return forbidden_origin_response()
         return None
+
+    comfyui_routes.register_comfyui_routes(
+        app,
+        config=config,
+        studio_store=studio_store,
+        guarded=guarded,
+        ensure_canvas=_ensure_canvas_node,
+        set_shot_status=_set_shot_status,
+        set_workflow=_set_workflow,
+    )
 
     # -- capabilities ------------------------------------------------------
     async def capabilities(request: Request):  # type: ignore[no-untyped-def]
@@ -2501,6 +3843,32 @@ def register_studio_routes(
         if blocked is not None:
             return blocked
         provider = resolve_video_provider()
+        reference_capability = (
+            studio_refs.resolve_reference_capability(
+                model="", profile_id="", video_params={}, options=studio_options()
+            )
+            if isinstance(provider, str)
+            else studio_refs.resolve_reference_capability(
+                model=provider.model,
+                profile_id=provider.profile_id,
+                video_params=provider.video_params,
+                options=studio_options(),
+            )
+        )
+        capability_block = {
+            "available": bool(reference_capability.get("supported")),
+            "field": reference_capability.get("field"),
+            "multi": bool(reference_capability.get("multi")),
+            "maxImages": reference_capability.get("maxImages"),
+            "payload": reference_capability.get("payload"),
+            "source": reference_capability.get("source"),
+            "reason": reference_capability.get("reason", ""),
+            "note": reference_capability.get("note", ""),
+            "hint": (
+                "在模型档案 capabilities.video_params 里声明 referenceShape "
+                "或 referenceField 即可接通；不声明就只走文本锚点"
+            ),
+        }
         if isinstance(provider, str):
             return _json(
                 {
@@ -2511,7 +3879,23 @@ def register_studio_routes(
                         "limits": VIDEO_LIMITS,
                         "quota": None,
                         "quotaError": "没有可用档案，未查询配额",
+                        "references": capability_block,
                     },
+                    "workflow": {
+                        "kinds": list(studio_contract.WORKFLOW_KINDS),
+                        "classTypes": sorted(studio_contract.STUDIO_CLASS_TYPES),
+                        "failurePolicies": {
+                            kind: {
+                                "maxRetries": policy[0],
+                                "fallbackClassType": policy[1],
+                                "manualTakeover": policy[2],
+                            }
+                            for kind, policy in studio_contract.WORKFLOW_FAILURE_POLICIES.items()
+                        },
+                    },
+                    "budget": studio_budget.budget_of(None),
+                    "reviewKit": _review_kit_status(),
+                    "comfyui": comfyui_routes.capability_descriptor(),
                 }
             )
         quota: dict[str, Any] | None = None
@@ -2568,6 +3952,39 @@ def register_studio_routes(
                     "limits": VIDEO_LIMITS,
                     "quota": quota,
                     "quotaError": quota_error,
+                    "references": capability_block,
+                    "pricing": studio_budget.video_price(
+                        provider.model,
+                        base_url=provider.base_url,
+                        video_params=provider.video_params,
+                    ),
+                },
+                "workflow": {
+                    "kinds": list(studio_contract.WORKFLOW_KINDS),
+                    "classTypes": sorted(studio_contract.STUDIO_CLASS_TYPES),
+                    "failurePolicies": {
+                        kind: {
+                            "maxRetries": policy[0],
+                            "fallbackClassType": policy[1],
+                            "manualTakeover": policy[2],
+                        }
+                        for kind, policy in studio_contract.WORKFLOW_FAILURE_POLICIES.items()
+                    },
+                    "actionEvidence": list(studio_contract.ACTION_EVIDENCE_CLASS_TYPES),
+                },
+                "budget": studio_budget.budget_of(None),
+                "reviewKit": _review_kit_status(),
+                "comfyui": comfyui_routes.capability_descriptor(),
+                "scoring": {
+                    "layers": dict(studio_score.LAYER_WEIGHTS),
+                    "vlmConfigured": _vlm_config() is not None,
+                    "vlmNote": (
+                        "VLM 层只用于候选排序（与人工一致率有限），放行必须人工终审"
+                    ),
+                    "failureModes": [
+                        {"id": item["id"], "label": item["label"]}
+                        for item in studio_score.FAILURE_MODES
+                    ],
                 },
             }
         )
@@ -2606,23 +4023,44 @@ def register_studio_routes(
             return _error("请求体必须是 JSON")
         if body.get("id") != project_id:
             return _error("路径 projectId 与请求体 id 不一致")
-        validate_project(body)
         base_revision = body.get("baseRevision")
+        if (
+            isinstance(base_revision, bool)
+            or not isinstance(base_revision, int)
+            or base_revision < 0
+        ):
+            return _error("baseRevision 必须是非负整数；并发保存必须携带当前基线", 400)
         async with studio_store.lock(project_id):
             try:
-                current = studio_store.load(project_id)
+                current = studio_store.load(project_id, normalize_edl=False)
             except FileNotFoundError:
                 return _error("项目不存在", 404)
-            if base_revision is not None and int(base_revision) != int(current.get("revision") or 0):
+            except StudioValidationError as exc:
+                return _error(exc.errors[0], 400, errors=exc.errors)
+            if base_revision != int(current.get("revision") or 0):
                 return _json(
                     {
                         "ok": False,
                         "error": "REVISION_CONFLICT",
+                        "message": "项目已被其他修改更新，请比较后显式合并；本次内容未保存",
                         "currentRevision": current.get("revision"),
                     },
                     409,
                 )
+
+            def media_exists(asset: dict[str, Any]) -> bool:
+                try:
+                    return studio_store.asset_path(project_id, asset).is_file()
+                except StudioValidationError:
+                    return False
+
+            try:
+                validate_project(body, media_exists=media_exists)
+            except StudioValidationError as exc:
+                return _error("项目 EDL/字段校验未通过，本次内容未保存", 400, errors=exc.errors)
             body["revision"] = int(current.get("revision") or 0) + 1
+            body["schemaVersion"] = SCHEMA_VERSION
+            body.pop("baseRevision", None)
             saved = studio_store.save(body)
         return _json({"ok": True, "project": saved})
 
@@ -2731,6 +4169,20 @@ def register_studio_routes(
             )
             if version is None:
                 return _error("提示词版本不存在（先保存一版提示词再生成）", 400)
+            # 预算闸（工单 #38）：项目成本触顶 / provider 熔断时不再新提任务。
+            gate = studio_budget.evaluate_retry(
+                project, shot, {"shotId": shot_id, "attempts": 1}
+            )
+            if not gate.get("allowed") and not body.get("budgetOverride"):
+                return _json(
+                    {
+                        "ok": False,
+                        "error": "RETRY_BUDGET_EXCEEDED",
+                        "message": gate.get("reason"),
+                        "budget": gate,
+                    },
+                    409,
+                )
             first_frame_id = (
                 None if shot.get("firstFrameMode") == "none" else shot.get("firstFrameAssetId")
             )
@@ -2740,6 +4192,7 @@ def register_studio_routes(
                 "promptVersionId": version_id,
                 "prompt": version.get("text") or "",
                 "firstFrameAssetId": first_frame_id,
+                "chainRootId": "",
                 "status": "queued",
                 "progress": 0,
                 "attempts": 1,
@@ -2748,8 +4201,17 @@ def register_studio_routes(
                 "elapsedSec": None,
                 "errorCode": "",
                 "errorMessage": "",
+                "budgetOverride": bool(body.get("budgetOverride")),
+                "budgetGate": {
+                    "allowed": bool(gate.get("allowed")),
+                    "level": gate.get("level"),
+                    "reason": gate.get("reason"),
+                    "used": gate.get("used"),
+                    "limit": gate.get("limit"),
+                },
                 "log": [{"at": _now_iso(), "message": "已排队，等待 provider"}],
             }
+            job["chainRootId"] = job["id"]
             project.setdefault("jobs", []).append(job)
             shot["currentJobId"] = job["id"]
             shot["status"] = "generating"
@@ -2792,6 +4254,11 @@ def register_studio_routes(
         project_id = str(request.query_params.get("projectId") or "")
         if not project_id:
             return _error("缺少 projectId")
+        try:
+            body = await request.json()
+        except Exception:  # noqa: BLE001 - 旧客户端不带请求体，重试仍可继续
+            body = {}
+        force = bool(body.get("force")) if isinstance(body, dict) else False
         async with studio_store.lock(project_id):
             try:
                 project = studio_store.load(project_id)
@@ -2800,6 +4267,15 @@ def register_studio_routes(
             old = _find_job(project, job_id)
             if old is None:
                 return _error("任务不存在", 404)
+            if old.get("provider") == "comfyui":
+                return _error(
+                    "COMFY_USE_SYNC",
+                    409,
+                    message=(
+                        "ComfyUI 任务不能走通用 provider 重试；"
+                        "请使用 ComfyUI sync 或新建任务"
+                    ),
+                )
             try:
                 validate_project(project)
             except StudioValidationError as exc:
@@ -2808,6 +4284,23 @@ def register_studio_routes(
                 (s for s in project.get("shots") or [] if s.get("id") == old.get("shotId")),
                 None,
             )
+            # 重试预算（工单 #38 缺口 4）：三级闸 + 停止条件 + provider 熔断。
+            gate = studio_budget.evaluate_retry(
+                project,
+                shot,
+                old,
+                provider_id=str(old.get("providerId") or ""),
+            )
+            if not gate.get("allowed") and not force:
+                return _json(
+                    {
+                        "ok": False,
+                        "error": "RETRY_BUDGET_EXCEEDED",
+                        "message": gate.get("reason"),
+                        "budget": gate,
+                    },
+                    409,
+                )
             first_frame_id = None
             if shot is not None and shot.get("firstFrameMode") != "none":
                 first_frame_id = shot.get("firstFrameAssetId")
@@ -2815,6 +4308,7 @@ def register_studio_routes(
                 **{k: old.get(k) for k in ("shotId", "promptVersionId", "prompt")},
                 "id": _new_id("jb"),
                 "parentJobId": job_id,
+                "chainRootId": old.get("chainRootId") or job_id,
                 "firstFrameAssetId": first_frame_id,
                 "status": "queued",
                 "progress": 0,
@@ -2824,8 +4318,21 @@ def register_studio_routes(
                 "elapsedSec": None,
                 "errorCode": "",
                 "errorMessage": "",
+                "budgetOverride": bool(force and not gate.get("allowed")),
+                "budgetGate": {
+                    "allowed": bool(gate.get("allowed")),
+                    "level": gate.get("level"),
+                    "reason": gate.get("reason"),
+                    "used": gate.get("used"),
+                    "limit": gate.get("limit"),
+                    "checks": gate.get("checks") or [],
+                },
                 "log": [{"at": _now_iso(), "message": f"重试自 {job_id}"}],
             }
+            if force and not gate.get("allowed"):
+                job["log"].append(
+                    {"at": _now_iso(), "message": f"人工强制重试：{gate.get('reason')}"}
+                )
             project.setdefault("jobs", []).append(job)
             _set_shot_status(project, job.get("shotId"), "generating")
             _set_workflow(project, job.get("shotId"), "generate", "running", "")
@@ -3038,7 +4545,9 @@ def register_studio_routes(
             rel = f"{project_id}/assets/{derived_id}.mp4"
             target_path = studio_store.projects / rel
             target_path.parent.mkdir(parents=True, exist_ok=True)
-            error = _ffmpeg_crop(source, target_path, target_sec, from_sec)
+            error = await asyncio.to_thread(
+                _ffmpeg_crop, source, target_path, target_sec, from_sec
+            )
             if error:
                 return _error(error, 500)
             probe = _probe_media(target_path)
@@ -3164,7 +4673,7 @@ def register_studio_routes(
             rel = f"{project_id}/assets/{frame_id}.jpg"
             target_path = studio_store.projects / rel
             target_path.parent.mkdir(parents=True, exist_ok=True)
-            error = _ffmpeg_frame(source, target_path, at_sec)
+            error = await asyncio.to_thread(_ffmpeg_frame, source, target_path, at_sec)
             if error:
                 return _error(error, 500)
             probe = _probe_media(target_path)
@@ -3258,7 +4767,9 @@ def register_studio_routes(
             assembly_id = _new_id("as")
             rel = f"{project_id}/assets/{assembly_id}.mp4"
             target = studio_store.projects / rel
-            error = _ffmpeg_concat([item[2] for item in resolved], target)
+            error = await asyncio.to_thread(
+                _ffmpeg_concat, [item[2] for item in resolved], target
+            )
             if error:
                 return _error(error, 500)
             probe = _probe_media(target)
@@ -3281,6 +4792,7 @@ def register_studio_routes(
                 "height": probe.get("height"),
                 "durationSec": probe.get("durationSec"),
                 "probe": probe,
+                "status": "ready" if probe.get("probed") else "unverified",
                 "createdAt": _now_iso(),
                 "origin": "assembly",
                 "tags": ["assembly", *[f"S{shot.get('index')}" for shot, _, _ in resolved]],
@@ -3305,6 +4817,93 @@ def register_studio_routes(
             },
             201,
         )
+
+    # -- canonical sequence render ----------------------------------------
+    def render_error_response(exc: studio_render.RenderError) -> JSONResponse:
+        return _error(
+            exc.message,
+            exc.status,
+            code=exc.code,
+            **({"errors": exc.errors} if exc.errors else {}),
+            **(
+                {"currentRevision": exc.current_revision}
+                if exc.current_revision is not None
+                else {}
+            ),
+        )
+
+    def render_payload(
+        project_id: str, project: dict[str, Any], job: dict[str, Any]
+    ) -> dict[str, Any]:
+        asset = next(
+            (a for a in project.get("assets") or [] if a.get("id") == job.get("assetId")),
+            None,
+        )
+        playback_url = None
+        if asset is not None and asset.get("status") == "ready":
+            playback_url = f"/api/studio/media/{project_id}/{asset.get('id')}"
+        return {
+            "ok": True,
+            "renderJob": job,
+            "job": job,
+            "asset": asset,
+            "playbackUrl": playback_url,
+            "edlHash": job.get("edlHash"),
+            "durationSec": job.get("durationSec"),
+            "shotIds": job.get("shotIds") or [],
+            "sourceAssetIds": job.get("sourceAssetIds") or [],
+        }
+
+    async def project_render(request: Request):  # type: ignore[no-untyped-def]
+        """提交 canonical EDL；202 为新任务，200 为幂等命中。"""
+        blocked = guarded(request)
+        if blocked is not None:
+            return blocked
+        project_id = request.path_params["project_id"]
+        try:
+            body = await request.json()
+        except Exception:  # noqa: BLE001
+            return _error("请求体必须是 JSON", 400)
+        if not isinstance(body, dict):
+            return _error("请求体必须是 JSON 对象", 400)
+        try:
+            job, created = await renderer.start(project_id, body)
+            project = studio_store.load(project_id)
+            fresh = studio_render.find_render_job(project, str(job["id"])) or job
+            return _json(render_payload(project_id, project, fresh), 202 if created else 200)
+        except studio_render.RenderError as exc:
+            return render_error_response(exc)
+
+    async def project_render_detail(request: Request):  # type: ignore[no-untyped-def]
+        blocked = guarded(request)
+        if blocked is not None:
+            return blocked
+        project_id = request.path_params["project_id"]
+        render_id = request.path_params["render_id"]
+        try:
+            project = studio_store.load(project_id)
+        except FileNotFoundError:
+            return _error("项目不存在", 404)
+        except (ValueError, StudioValidationError):
+            return _error("projectId 非法", 400, code="PROJECT_ID_INVALID")
+        job = studio_render.find_render_job(project, render_id)
+        if job is None:
+            return _error("渲染任务不存在", 404, code="RENDER_JOB_MISSING")
+        return _json(render_payload(project_id, project, job))
+
+    async def project_render_retry(request: Request):  # type: ignore[no-untyped-def]
+        blocked = guarded(request)
+        if blocked is not None:
+            return blocked
+        project_id = request.path_params["project_id"]
+        render_id = request.path_params["render_id"]
+        try:
+            job = await renderer.retry(project_id, render_id)
+            project = studio_store.load(project_id)
+            fresh = studio_render.find_render_job(project, render_id) or job
+            return _json(render_payload(project_id, project, fresh), 202)
+        except studio_render.RenderError as exc:
+            return render_error_response(exc)
 
     # -- selected clip -----------------------------------------------------
     async def shot_selected_clip(request: Request):  # type: ignore[no-untyped-def]
@@ -3347,6 +4946,172 @@ def register_studio_routes(
             studio_store.save(project)
         return _json({"ok": True, "shotId": shot_id, "selectedClipAssetId": asset_id})
 
+    # -- 工作流执行 / 断点续跑 / 指标 / 预算（工单 #38）---------------------
+    async def workflow_plan(request: Request):  # type: ignore[no-untyped-def]
+        blocked = guarded(request)
+        if blocked is not None:
+            return blocked
+        project_id = request.path_params["project_id"]
+        try:
+            project = studio_store.load(project_id)
+        except FileNotFoundError:
+            return _error("项目不存在", 404)
+        except StudioValidationError as exc:
+            return _error(exc.errors[0], 400)
+        shots = [s for s in str(request.query_params.get("shots") or "").split(",") if s]
+        plan = studio_workflow.plan_project(
+            project, shots or None, known_class_types=sorted(studio_contract.STUDIO_CLASS_TYPES)
+        )
+        return _json({"ok": True, "projectId": project_id, "plan": plan})
+
+    async def workflow_run(request: Request):  # type: ignore[no-untyped-def]
+        blocked = guarded(request)
+        if blocked is not None:
+            return blocked
+        project_id = request.path_params["project_id"]
+        try:
+            body = await request.json()
+        except Exception:  # noqa: BLE001
+            body = {}
+        shots = [str(s) for s in (body.get("shots") or []) if str(s)]
+        resume_run_id = str(body.get("resumeRunId") or "")
+        max_requeues = int(body.get("maxRequeues") or studio_workflow.DEFAULT_MAX_REQUEUES)
+        run_id, message = workflows.start(
+            project_id, shots or None, resume_run_id=resume_run_id, max_requeues=max_requeues
+        )
+        if not run_id:
+            return _json({"ok": False, "error": "WORKFLOW_REJECTED", "message": message}, 400)
+        return _json(
+            {
+                "ok": True,
+                "runId": run_id,
+                "resumed": bool(resume_run_id),
+                "status": "running",
+                "note": "边参与调度；失败按契约重试→降级→人工接管，预算触顶即停",
+            },
+            202,
+        )
+
+    async def workflow_status(request: Request):  # type: ignore[no-untyped-def]
+        blocked = guarded(request)
+        if blocked is not None:
+            return blocked
+        project_id = request.path_params["project_id"]
+        try:
+            project = studio_store.load(project_id)
+        except FileNotFoundError:
+            return _error("项目不存在", 404)
+        runs = project.get("workflowRuns") or []
+        wanted = str(request.query_params.get("runId") or "")
+        if wanted:
+            record = _find_workflow_run(project, wanted)
+            if record is None:
+                return _error("运行不存在", 404)
+            return _json({"ok": True, "run": record, "live": wanted in workflows.tasks})
+        return _json(
+            {
+                "ok": True,
+                "runs": [
+                    {
+                        "id": item.get("id"),
+                        "status": item.get("status"),
+                        "startedAt": item.get("startedAt"),
+                        "finishedAt": item.get("finishedAt"),
+                        "stop": item.get("stop"),
+                        "evidenceGaps": item.get("evidenceGaps") or [],
+                        "shots": sorted((item.get("shots") or {}).keys()),
+                    }
+                    for item in runs
+                ],
+                "live": sorted(workflows.tasks),
+            }
+        )
+
+    async def job_resume(request: Request):  # type: ignore[no-untyped-def]
+        blocked = guarded(request)
+        if blocked is not None:
+            return blocked
+        job_id = request.path_params["job_id"]
+        project_id = str(request.query_params.get("projectId") or "")
+        if not project_id:
+            return _error("缺少 projectId")
+        outcome = await resume_upstream_task(project_id, job_id, store=studio_store)
+        status = {
+            "succeeded": 200,
+            "running": 200,
+            "resubmit": 409,
+            "failed": 409,
+            "provider-unavailable": 503,
+        }.get(str(outcome.get("status")), 409)
+        return _json({"ok": outcome.get("status") == "succeeded", "resume": outcome}, status)
+
+    async def project_metrics(request: Request):  # type: ignore[no-untyped-def]
+        blocked = guarded(request)
+        if blocked is not None:
+            return blocked
+        project_id = request.path_params["project_id"]
+        try:
+            project = studio_store.load(project_id)
+        except FileNotFoundError:
+            return _error("项目不存在", 404)
+        except StudioValidationError as exc:
+            return _error(exc.errors[0], 400)
+        metrics = studio_metrics.project_metrics(project)
+        return _json(
+            {
+                "ok": True,
+                "projectId": project_id,
+                "metrics": metrics,
+                "notes": studio_metrics.metric_notes(metrics),
+                "cost": studio_budget.cost_report(project),
+            }
+        )
+
+    async def project_budget(request: Request):  # type: ignore[no-untyped-def]
+        blocked = guarded(request)
+        if blocked is not None:
+            return blocked
+        project_id = request.path_params["project_id"]
+        try:
+            project = studio_store.load(project_id)
+        except FileNotFoundError:
+            return _error("项目不存在", 404)
+        provider = resolve_video_provider()
+        provider_id = "" if isinstance(provider, str) else provider.profile_id
+        # 带 shotId 时回镜头级生效口径（T3 画布写 shot.budget.*，界面要能看到后端真用了哪份）。
+        shot_id = str(request.query_params.get("shotId") or "")
+        shot = (
+            next(
+                (
+                    item
+                    for item in (project.get("shots") or [])
+                    if isinstance(item, dict) and str(item.get("id")) == shot_id
+                ),
+                None,
+            )
+            if shot_id
+            else None
+        )
+        gate = (
+            studio_budget.evaluate_retry(project, shot, {"shotId": shot_id, "attempts": 1})
+            if shot is not None
+            else None
+        )
+        return _json(
+            {
+                "ok": True,
+                "budget": studio_budget.budget_of(project, shot),
+                "shotId": shot_id or None,
+                "gate": gate,
+                "ledger": studio_budget.project_ledger(project),
+                "cost": studio_budget.cost_report(project),
+                "circuit": (
+                    studio_budget.circuit_state(project, provider_id) if provider_id else None
+                ),
+                "providerError": provider if isinstance(provider, str) else "",
+            }
+        )
+
     app.router.routes.extend(
         [
             Route("/api/studio/capabilities", capabilities, methods=["GET"]),
@@ -3368,9 +5133,38 @@ def register_studio_routes(
                 project_assemble,
                 methods=["POST"],
             ),
+            Route(
+                "/api/studio/projects/{project_id}/render",
+                project_render,
+                methods=["POST"],
+            ),
+            Route(
+                "/api/studio/projects/{project_id}/renders/{render_id}",
+                project_render_detail,
+                methods=["GET"],
+            ),
+            Route(
+                "/api/studio/projects/{project_id}/renders/{render_id}/retry",
+                project_render_retry,
+                methods=["POST"],
+            ),
             Route("/api/studio/projects/{project_id}/jobs", create_job, methods=["POST"]),
             Route("/api/studio/jobs/{job_id}", job_detail, methods=["GET"]),
             Route("/api/studio/jobs/{job_id}/retry", retry_job, methods=["POST"]),
+            Route("/api/studio/jobs/{job_id}/resume", job_resume, methods=["POST"]),
+            Route(
+                "/api/studio/projects/{project_id}/workflow/plan",
+                workflow_plan,
+                methods=["GET"],
+            ),
+            Route(
+                "/api/studio/projects/{project_id}/workflow/run",
+                workflow_run,
+                methods=["POST"],
+            ),
+            Route("/api/studio/projects/{project_id}/workflow", workflow_status, methods=["GET"]),
+            Route("/api/studio/projects/{project_id}/metrics", project_metrics, methods=["GET"]),
+            Route("/api/studio/projects/{project_id}/budget", project_budget, methods=["GET"]),
             Route("/api/studio/projects/{project_id}/assets", assets, methods=["GET", "POST"]),
             Route(
                 "/api/studio/projects/{project_id}/assets/{asset_id}/review",

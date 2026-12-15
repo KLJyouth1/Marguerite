@@ -134,7 +134,6 @@ fn is_exclusive(name: &str) -> bool {
     )
 }
 
-
 // MAGIC-NUMBERS: 以下常量替代原先散落在调用点的裸数字。
 /// 并行度的下界：至少 1 个，再按硬上限钳制。
 const MIN_PARALLEL: usize = 1;

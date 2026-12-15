@@ -1,0 +1,56 @@
+{
+  "record_type": "episode",
+  "schema_version": "harnessmm-real-task-episode/v1",
+  "run_id": "real-deepseek-full",
+  "episode_id": "real-deepseek-full-READONLY-AUDIT-007",
+  "task_id": "READONLY-AUDIT-007",
+  "demo": false,
+  "status": "failed",
+  "started_at": "2026-12-04T04:51:27.163206Z",
+  "terminal_at": "2026-12-04T04:51:27.163522Z",
+  "duration_ms": 0.311,
+  "judgment": {
+    "status": "failed",
+    "method": "read_only_summary_and_empty_git_diff",
+    "reason": "TASK_EXECUTION_ERROR FileNotFoundError: [WinError 2] 系统找不到指定的文件。: 'D:\\\\Downloads\\\\Marguerite\\\\docs\\\\design\\\\harness-evolution-architecture.md'"
+  },
+  "tool_calls": [
+    {
+      "key": "read",
+      "tool": "read_file",
+      "expected": {
+        "path": "docs/design/harness-evolution-architecture.md"
+      },
+      "actual": {
+        "path": "docs/design/harness-evolution-architecture.md"
+      },
+      "match": "correct",
+      "execution_status": "failed",
+      "duration_ms": 0.057,
+      "output_excerpt": "FileNotFoundError: [WinError 2] 系统找不到指定的文件。: 'D:\\\\Downloads\\\\Marguerite\\\\docs\\\\design\\\\harness-evolution-architecture.md'",
+      "exit_code": null
+    }
+  ],
+  "missing_required_calls": [
+    "diff"
+  ],
+  "unjudged_calls": 0,
+  "model": {
+    "call_count": 0,
+    "usage_complete": null,
+    "ttft_ms": []
+  },
+  "token": {
+    "prompt": null,
+    "completion": null,
+    "total": null,
+    "usage_complete": null
+  },
+  "output_excerpt": "TASK_EXECUTION_ERROR FileNotFoundError: [WinError 2] 系统找不到指定的文件。: 'D:\\\\Downloads\\\\Marguerite\\\\docs\\\\design\\\\harness-evolution-architecture.md'",
+  "artifacts": [],
+  "bad_case": {
+    "is_bad_case": true,
+    "category": "tool_wrong",
+    "reason": "read 实际执行终态=failed；FileNotFoundError: [WinError 2] 系统找不到指定的文件。: 'D:\\\\Downloads\\\\Marguerite\\\\docs\\\\design\\\\harness-evolution-architecture.md'"
+  }
+}

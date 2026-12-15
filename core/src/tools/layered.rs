@@ -201,9 +201,13 @@ pub fn artifact_trio(source_image: &Path) -> ArtifactTrio {
 impl ArtifactTrio {
     /// 三件是否齐且非空（AC-02 的交付自检；半成品不交付）。
     pub fn all_present_nonempty(&self) -> bool {
-        [self.psd.as_path(), self.composite.as_path(), self.manifest.as_path()]
-            .iter()
-            .all(|path| matches!(std::fs::metadata(path), Ok(meta) if meta.len() > 0))
+        [
+            self.psd.as_path(),
+            self.composite.as_path(),
+            self.manifest.as_path(),
+        ]
+        .iter()
+        .all(|path| matches!(std::fs::metadata(path), Ok(meta) if meta.len() > 0))
     }
 }
 
@@ -280,10 +284,7 @@ pub enum BackgroundGateError {
 }
 
 /// 改字重跑的硬门禁：仅换 text 层时背景层 sha256 必须逐字节相等。
-pub fn assert_background_unchanged(
-    before: &str,
-    after: &str,
-) -> Result<(), BackgroundGateError> {
+pub fn assert_background_unchanged(before: &str, after: &str) -> Result<(), BackgroundGateError> {
     if before == after {
         Ok(())
     } else {
@@ -304,7 +305,12 @@ mod tests {
             texts: vec![TextLayerSpec {
                 id: "title".to_owned(),
                 content: "第 1 集".to_owned(),
-                box_px: BoxPx { x0: 100, y0: 200, x1: 500, y1: 300 },
+                box_px: BoxPx {
+                    x0: 100,
+                    y0: 200,
+                    x1: 500,
+                    y1: 300,
+                },
                 font_file: None,
                 font_size_px: None,
                 color: "auto".to_owned(),
@@ -314,9 +320,19 @@ mod tests {
             }],
             subjects: vec![SubjectSpec {
                 id: "hero".to_owned(),
-                box_px: BoxPx { x0: 0, y0: 0, x1: 200, y1: 400 },
+                box_px: BoxPx {
+                    x0: 0,
+                    y0: 0,
+                    x1: 200,
+                    y1: 400,
+                },
             }],
-            occluders: vec![BoxPx { x0: 10, y0: 10, x1: 50, y1: 50 }],
+            occluders: vec![BoxPx {
+                x0: 10,
+                y0: 10,
+                x1: 50,
+                y1: 50,
+            }],
             inpaint_radius_px: 3,
         }
     }
@@ -331,13 +347,21 @@ mod tests {
     #[test]
     fn bad_box_and_duplicate_id_are_rejected() {
         let mut spec = sample_spec();
-        spec.texts[0].box_px = BoxPx { x0: 500, y0: 200, x1: 500, y1: 300 };
+        spec.texts[0].box_px = BoxPx {
+            x0: 500,
+            y0: 200,
+            x1: 500,
+            y1: 300,
+        };
         assert!(matches!(spec.validate(), Err(SpecError::BadBox(_))));
 
         let mut spec = sample_spec();
         let dup = spec.texts[0].clone();
         spec.texts.push(dup);
-        assert!(matches!(spec.validate(), Err(SpecError::DuplicateTextId(_))));
+        assert!(matches!(
+            spec.validate(),
+            Err(SpecError::DuplicateTextId(_))
+        ));
     }
 
     #[test]
@@ -378,14 +402,18 @@ mod tests {
         assert!(line.contains("residual=0.0000"));
         assert!(line.contains("bg_sha=ab12cd34"));
 
-        let dirty = QualityMetrics { residual_score: 0.01, ..metrics };
+        let dirty = QualityMetrics {
+            residual_score: 0.01,
+            ..metrics
+        };
         assert!(!dirty.passes_gate());
     }
 
     #[test]
     fn ledger_version_line() {
         let sha = sha256_hex(b"poster");
-        let entry = LayeredLedgerEntry::new(&sha, "bg", "psd", "comp", "mani", vec!["title".to_owned()]);
+        let entry =
+            LayeredLedgerEntry::new(&sha, "bg", "psd", "comp", "mani", vec!["title".to_owned()]);
         assert_eq!(entry.version, format!("{}-layered", &sha[..8]));
         assert_eq!(entry.edited_layer_ids, vec!["title".to_owned()]);
     }

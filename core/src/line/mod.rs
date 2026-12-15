@@ -286,7 +286,11 @@ impl Default for LineSpec {
 }
 
 impl LineSpec {
-    pub fn with_stages(spec_id: impl Into<String>, goal: impl Into<String>, stages: Vec<LineStage>) -> Self {
+    pub fn with_stages(
+        spec_id: impl Into<String>,
+        goal: impl Into<String>,
+        stages: Vec<LineStage>,
+    ) -> Self {
         Self {
             spec_id: spec_id.into(),
             goal: goal.into(),
@@ -316,19 +320,33 @@ impl LineSpec {
             let unit = DEFAULT_WORK_K;
             let ids: Vec<String> = match stage.pattern {
                 LinePattern::Solo => vec![format!("{}.lead", stage.id)],
-                other => (0..stage.width.max(1)).map(|i| format!("{}.{}", stage.id, i)).chain(
-                    if other.needs_synthesis() || stage.synthesize {
+                other => (0..stage.width.max(1))
+                    .map(|i| format!("{}.{}", stage.id, i))
+                    .chain(if other.needs_synthesis() || stage.synthesize {
                         vec![format!("{}.lead", stage.id)]
                     } else {
                         Vec::new()
-                    },
-                ).collect(),
+                    })
+                    .collect(),
             };
-            let per = unit / ids.len().max(1).saturating_sub(if stage.synthesize || stage.pattern.needs_synthesis() { 1 } else { 0 }).max(1) as f64;
+            let per = unit
+                / ids
+                    .len()
+                    .max(1)
+                    .saturating_sub(if stage.synthesize || stage.pattern.needs_synthesis() {
+                        1
+                    } else {
+                        0
+                    })
+                    .max(1) as f64;
             match stage.pattern {
                 LinePattern::Solo | LinePattern::Relay => {
                     for (i, id) in ids.iter().enumerate() {
-                        let dep = if i == 0 { prev.clone() } else { Some(ids[i - 1].clone()) };
+                        let dep = if i == 0 {
+                            prev.clone()
+                        } else {
+                            Some(ids[i - 1].clone())
+                        };
                         tasks.push(worked(id.clone(), per, dep));
                     }
                 }
@@ -348,7 +366,12 @@ impl LineSpec {
                     }
                     if has_lead {
                         let members: Vec<String> = ids[..body_len].to_vec();
-                        tasks.push(led(ids.last().cloned().unwrap_or_default(), per, members, prev.clone()));
+                        tasks.push(led(
+                            ids.last().cloned().unwrap_or_default(),
+                            per,
+                            members,
+                            prev.clone(),
+                        ));
                     }
                 }
             }
@@ -366,7 +389,12 @@ fn worked(id: String, work_k: f64, depends_on: Option<String>) -> tactics::Tacti
     }
 }
 
-fn led(id: String, work_k: f64, members: Vec<String>, stage_dep: Option<String>) -> tactics::TacticalTask {
+fn led(
+    id: String,
+    work_k: f64,
+    members: Vec<String>,
+    stage_dep: Option<String>,
+) -> tactics::TacticalTask {
     let mut deps = members;
     if let Some(d) = stage_dep {
         deps.push(d);
@@ -398,7 +426,8 @@ impl ValidationResult {
 pub fn validate(spec: &LineSpec, max_concurrent: usize) -> ValidationResult {
     let mut r = ValidationResult::default();
     if spec.goal.trim().is_empty() {
-        r.errors.push("goal 不可为空：产线没有目标就退化成文字流".to_string());
+        r.errors
+            .push("goal 不可为空：产线没有目标就退化成文字流".to_string());
     }
     if spec.stages.is_empty() {
         r.errors.push("至少需要一个阶段".to_string());
@@ -418,7 +447,10 @@ pub fn validate(spec: &LineSpec, max_concurrent: usize) -> ValidationResult {
 
         if stage.pattern == LinePattern::Solo {
             if stage.width != 1 {
-                r.warnings.push(format!("{}：solo 阶段宽度恒为 1，已忽略 {}", stage.id, stage.width));
+                r.warnings.push(format!(
+                    "{}：solo 阶段宽度恒为 1，已忽略 {}",
+                    stage.id, stage.width
+                ));
             }
             continue;
         }
@@ -426,9 +458,14 @@ pub fn validate(spec: &LineSpec, max_concurrent: usize) -> ValidationResult {
             r.errors.push(format!("{}：宽度必须 ≥ 1", stage.id));
         }
         if stage.width > MAX_WIDTH {
-            r.errors.push(format!("{}：宽度 {} 超过上限 {MAX_WIDTH}", stage.id, stage.width));
+            r.errors.push(format!(
+                "{}：宽度 {} 超过上限 {MAX_WIDTH}",
+                stage.id, stage.width
+            ));
         }
-        if matches!(stage.pattern, LinePattern::Panel | LinePattern::Relay) && stage.roster.is_empty() {
+        if matches!(stage.pattern, LinePattern::Panel | LinePattern::Relay)
+            && stage.roster.is_empty()
+        {
             r.errors.push(format!(
                 "{}：{} 需要非空名册，否则会静默降级成单个通用执行者",
                 stage.id,
@@ -472,7 +509,11 @@ pub fn compile_legacy(
             stage.synthesize = false;
         }
         LinePattern::Panel => {
-            stage.roster = if teams.is_empty() { agents.to_vec() } else { teams.to_vec() };
+            stage.roster = if teams.is_empty() {
+                agents.to_vec()
+            } else {
+                teams.to_vec()
+            };
             stage.width = stage.roster.len().max(1);
         }
         LinePattern::Swarm => {
@@ -661,14 +702,17 @@ impl Default for TotalEstimate {
 /// 在该拓扑的目录条目里挑一条最合适的实例：先要收口（带闸门）的那条，
 /// 再按成功率；「有/无闸门各留一条」正是 `catalog()` 刻意的对照设计。
 fn best_for_topology(catalog: &[tactics::Tactic], topology: Topology) -> Option<tactics::Tactic> {
-    catalog.iter().filter(|t| t.topology == topology).max_by(|a, b| {
-        let gate_a = a.gate.is_some();
-        let gate_b = b.gate.is_some();
-        gate_a.cmp(&gate_b).then_with(|| {
-            a.width.max(1).cmp(&b.width.max(1))
+    catalog
+        .iter()
+        .filter(|t| t.topology == topology)
+        .max_by(|a, b| {
+            let gate_a = a.gate.is_some();
+            let gate_b = b.gate.is_some();
+            gate_a
+                .cmp(&gate_b)
+                .then_with(|| a.width.max(1).cmp(&b.width.max(1)))
         })
-    })
-    .copied()
+        .copied()
 }
 
 pub fn preflight(spec: &LineSpec, max_concurrent: usize) -> Preflight {
@@ -823,11 +867,7 @@ mod tests {
     fn assert_shape(spec: &LineSpec) {
         let pf = preflight(spec, 5);
         assert!(pf.ok, "{} 应可预演：{:?}", describe(spec), pf.error);
-        assert!(
-            !pf.stages.is_empty(),
-            "{} 预演不能是空集",
-            describe(spec)
-        );
+        assert!(!pf.stages.is_empty(), "{} 预演不能是空集", describe(spec));
         assert!(pf.total.p90_ms > 0.0, "必须有耗时估计");
         assert!(
             (0.0..=1.0).contains(&pf.total.success_rate),
@@ -847,13 +887,30 @@ mod tests {
             (LegacyForm::Swarm, vec![LinePattern::Swarm]),
         ];
         for (form, want) in cases {
-            let spec = compile_legacy("ls-1", "目标", form, &["coder".into()], &["deck_craft".into()], 4);
+            let spec = compile_legacy(
+                "ls-1",
+                "目标",
+                form,
+                &["coder".into()],
+                &["deck_craft".into()],
+                4,
+            );
             let got: Vec<LinePattern> = spec.stages.iter().map(|s| s.pattern).collect();
             assert_eq!(got, want, "{:?} 编译结果与兼容表不符", form);
         }
         // 子智能体不做综合，是引擎今天的事实，不是漏写。
-        let sub = compile_legacy("ls-1", "目标", LegacyForm::SubAgent, &["coder".into()], &[], 0);
-        assert!(!sub.stages[0].synthesize, "subagent 挡位必须如实 synthesize=false");
+        let sub = compile_legacy(
+            "ls-1",
+            "目标",
+            LegacyForm::SubAgent,
+            &["coder".into()],
+            &[],
+            0,
+        );
+        assert!(
+            !sub.stages[0].synthesize,
+            "subagent 挡位必须如实 synthesize=false"
+        );
         // 蜂群规模一路传到底，否则又是一次 DEF-10。
         let swarm = compile_legacy("ls-1", "目标", LegacyForm::Swarm, &[], &[], 8);
         assert_eq!(swarm.stages[0].width, 8, "并行规模必须是 8");
@@ -872,7 +929,8 @@ mod tests {
     /// 每条错误都必须点名，否则用户无从修起（沿用 `tactics_rpc` 的报错纪律）。
     #[test]
     fn every_constraint_table_row_names_its_reason() {
-        let empty_goal = LineSpec::with_stages("ls", "", vec![stage("s1", LinePattern::Solo, 1, "")]);
+        let empty_goal =
+            LineSpec::with_stages("ls", "", vec![stage("s1", LinePattern::Solo, 1, "")]);
         assert!(validate(&empty_goal, 5).errors[0].contains("goal"));
 
         let too_many = spec_of(&[
@@ -882,7 +940,13 @@ mod tests {
             LinePattern::Solo,
         ]);
         let v = validate(&too_many, 5);
-        assert!(v.errors.iter().any(|e| e.contains("阶段数") && e.contains("4")), "{:?}", v.errors);
+        assert!(
+            v.errors
+                .iter()
+                .any(|e| e.contains("阶段数") && e.contains("4")),
+            "{:?}",
+            v.errors
+        );
 
         let zero_width = spec_of(&[LinePattern::Swarm]);
         let mut z = zero_width;
@@ -894,7 +958,10 @@ mod tests {
             s.stages[0].width = MAX_WIDTH + 1;
             s
         };
-        assert!(validate(&over_width, 5).errors.iter().any(|e| e.contains("上限")));
+        assert!(validate(&over_width, 5)
+            .errors
+            .iter()
+            .any(|e| e.contains("上限")));
 
         let empty_roster = {
             let mut s = spec_of(&[LinePattern::Panel]);
@@ -911,7 +978,10 @@ mod tests {
             s.stages.push(stage("s1", LinePattern::Solo, 1, ""));
             s
         };
-        assert!(validate(&duplicated_id, 5).errors.iter().any(|e| e.contains("重复")));
+        assert!(validate(&duplicated_id, 5)
+            .errors
+            .iter()
+            .any(|e| e.contains("重复")));
     }
 
     /// 排队不是错误，但必须说出来：这正是 DEF-10「选 3 跑 1」的解药。
@@ -925,7 +995,11 @@ mod tests {
         let v = validate(&s, 5);
         assert!(v.is_valid(), "排队不该拦下发送：{:?}", v.errors);
         assert_eq!(v.warnings.len(), 1, "必须恰好一条警告");
-        assert!(v.warnings[0].contains("排队") && v.warnings[0].contains('5'), "{}", v.warnings[0]);
+        assert!(
+            v.warnings[0].contains("排队") && v.warnings[0].contains('5'),
+            "{}",
+            v.warnings[0]
+        );
     }
 
     #[test]
@@ -935,7 +1009,10 @@ mod tests {
         let pf = preflight(&s, 5);
         assert!(!pf.ok);
         assert!(pf.error.unwrap_or_default().contains("名册"));
-        assert!(pf.rationale.no_viable_tactic, "不可行必须明说，不能矮子里拔将军");
+        assert!(
+            pf.rationale.no_viable_tactic,
+            "不可行必须明说，不能矮子里拔将军"
+        );
     }
 
     #[test]
@@ -961,16 +1038,26 @@ mod tests {
             "只有两段成功率完全相等时相乘才等于平均"
         );
         assert!(two.total.p90_ms > one.total.p90_ms, "耗时必须相加");
-        assert!(two.total.p90_tokens > one.total.p90_tokens, "token 必须相加");
+        assert!(
+            two.total.p90_tokens > one.total.p90_tokens,
+            "token 必须相加"
+        );
     }
 
     #[test]
     fn recipes_cover_genuine_compositions_and_all_validate() {
         let list = recipes();
         assert!(list.len() >= 8);
-        let named = list.iter().find(|r| r.id == "hive_review").expect("旗舰配方必须在目录里");
+        let named = list
+            .iter()
+            .find(|r| r.id == "hive_review")
+            .expect("旗舰配方必须在目录里");
         assert_eq!(
-            named.stages.iter().map(|s| s.pattern.as_key()).collect::<Vec<_>>(),
+            named
+                .stages
+                .iter()
+                .map(|s| s.pattern.as_key())
+                .collect::<Vec<_>>(),
             vec!["swarm", "panel", "solo"],
         );
         for r in &list {

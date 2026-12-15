@@ -265,8 +265,8 @@ pub fn replay_artifacts(
     for artifact in &packet.artifacts {
         let path = crate::tools::fs_path::safe_resolve(workspace, &artifact.path)
             .map_err(|err| format!("非法工件路径 {}: {err}", artifact.path))?;
-        let bytes = std::fs::read(&path)
-            .map_err(|err| format!("工件不可读 {}: {err}", artifact.path))?;
+        let bytes =
+            std::fs::read(&path).map_err(|err| format!("工件不可读 {}: {err}", artifact.path))?;
         let digest = hex_sha256(&bytes);
         let matched = artifact
             .expected_sha256
@@ -320,7 +320,11 @@ pub fn settle_with_review(
 fn hex_sha256(bytes: &[u8]) -> String {
     let mut hasher = Sha256::new();
     hasher.update(bytes);
-    hasher.finalize().iter().map(|b| format!("{b:02x}")).collect()
+    hasher
+        .finalize()
+        .iter()
+        .map(|b| format!("{b:02x}"))
+        .collect()
 }
 
 #[cfg(test)]
@@ -330,14 +334,13 @@ mod tests {
     use crate::governance::task_contract::TaskStatus;
 
     fn self_passed(path: &str, digest: &str) -> EvidenceRecord {
-        let mut record = EvidenceRecord::hash(
-            TURN_ARTIFACT_CRITERION,
-            "sha256",
-            digest,
-            Some(digest),
-        );
+        let mut record =
+            EvidenceRecord::hash(TURN_ARTIFACT_CRITERION, "sha256", digest, Some(digest));
         record.reference = format!("{path}:sha256");
-        record.origin = Some(EvidenceOrigin::executor_self_check("worker-1", "stat+sha256"));
+        record.origin = Some(EvidenceOrigin::executor_self_check(
+            "worker-1",
+            "stat+sha256",
+        ));
         record.verification = Some(VerificationStatus::Passed);
         record
     }
@@ -360,11 +363,7 @@ mod tests {
         let record = self_passed("unused.txt", "abcdef0123456789");
         // 伪造一个「已核验 1 条」的 assessment：即使计数被伪造，硬门也必须拒绝。
         let contract = crate::governance::task_contract::TaskContract::declare("t", "g")
-            .with_criterion(
-                TURN_ARTIFACT_CRITERION,
-                "产物",
-                vec![EvidenceKind::Hash],
-            );
+            .with_criterion(TURN_ARTIFACT_CRITERION, "产物", vec![EvidenceKind::Hash]);
         let mut assessment = contract.assess(crate::governance::task_contract::CompletionInput {
             evidence: std::slice::from_ref(&record),
             blockers: &[],
@@ -372,12 +371,13 @@ mod tests {
         });
         assessment.status = TaskStatus::DoneVerified;
         assessment.verified_evidence_total = 1;
-        let err = crate::governance::settlement::VerifiedTerminal::from_evidence(
-            &assessment,
-            &[record],
-        )
-        .expect_err("执行器自证必须被硬门拒绝");
-        assert_eq!(err.reason, TerminalContradictionReason::NoIndependentVerifier);
+        let err =
+            crate::governance::settlement::VerifiedTerminal::from_evidence(&assessment, &[record])
+                .expect_err("执行器自证必须被硬门拒绝");
+        assert_eq!(
+            err.reason,
+            TerminalContradictionReason::NoIndependentVerifier
+        );
     }
 
     #[test]
@@ -397,9 +397,16 @@ mod tests {
             evidence: review_evidence,
             elapsed_ms: 0,
         };
-        let settlement =
-            settle_with_review("t", &[self_record], &outcome, 1, 0, 0, CostMetrics::default())
-                .expect("应可结算");
+        let settlement = settle_with_review(
+            "t",
+            &[self_record],
+            &outcome,
+            1,
+            0,
+            0,
+            CostMetrics::default(),
+        )
+        .expect("应可结算");
         assert_eq!(settlement.status, TaskStatus::DoneVerified);
         let _ = std::fs::remove_dir_all(&dir);
     }
@@ -420,9 +427,16 @@ mod tests {
         .await;
         assert!(matches!(outcome, ReviewOutcome::Unverifiable { .. }));
         assert_eq!(outcome.reason(), Some("timeout"));
-        let settlement =
-            settle_with_review("t", &[self_record], &outcome, 1, 0, 0, CostMetrics::default())
-                .expect("超时应可结算");
+        let settlement = settle_with_review(
+            "t",
+            &[self_record],
+            &outcome,
+            1,
+            0,
+            0,
+            CostMetrics::default(),
+        )
+        .expect("超时应可结算");
         assert_eq!(
             settlement.status,
             TaskStatus::DoneUnverified,
@@ -444,9 +458,16 @@ mod tests {
             reason: "missing_artifact".to_string(),
             elapsed_ms: 0,
         };
-        let settlement =
-            settle_with_review("t", &[self_record], &outcome, 1, 0, 0, CostMetrics::default())
-                .expect("应可结算");
+        let settlement = settle_with_review(
+            "t",
+            &[self_record],
+            &outcome,
+            1,
+            0,
+            0,
+            CostMetrics::default(),
+        )
+        .expect("应可结算");
         assert_eq!(settlement.status, TaskStatus::DoneUnverified);
         let _ = std::fs::remove_dir_all(&dir);
     }

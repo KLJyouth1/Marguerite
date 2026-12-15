@@ -19,6 +19,8 @@ import {
   type ChatFontScale,
 } from '@/composables/useChatFontScale'
 import { useRouterVisualEffectsPreference } from '@/composables/useRouterVisualEffectsPreference'
+import { useSurfaceEffectsPreference } from '@/composables/useSurfaceEffectsPreference'
+import { useMotionPreference } from '@/composables/useMotionPreference'
 import { useComposerFloatingPreference } from '@/composables/useComposerFloatingPreference'
 import { ambience, ambienceState } from '@/composables/useAmbience'
 import GlassLab from '@/components/settings/GlassLab.vue'
@@ -109,6 +111,14 @@ const {
   enabled: routerVisualEffectsEnabled,
   setEnabled: setRouterVisualEffectsEnabled,
 } = useRouterVisualEffectsPreference()
+const {
+  reduced: surfaceEffectsReduced,
+  setReduced: setSurfaceEffectsReduced,
+} = useSurfaceEffectsPreference()
+const {
+  reduced: motionReduced,
+  setReduced: setMotionReduced,
+} = useMotionPreference()
 const {
   enabled: composerFxEnabled,
   setEnabled: setComposerFxEnabled,
@@ -497,6 +507,38 @@ onBeforeUnmount(stopCustomStepRepeat)
           name="appearance_visual_effects"
           data-testid="settings-visual-effects-toggle"
           @change="setRouterVisualEffectsEnabled"
+        />
+      </div>
+    </div>
+
+    <div class="control-row control-row--stack" data-testid="settings-surface-effects-row">
+      <div class="control-row__label-block">
+        <span class="control-row__label">{{ t('settings.appearance.surfaceEffectsLabel') }}</span>
+        <span class="control-row__desc">{{ t('settings.appearance.surfaceEffectsDesc') }}</span>
+      </div>
+      <div class="control-row__control">
+        <ControlSwitch
+          :checked="surfaceEffectsReduced"
+          :aria-label="t('settings.appearance.surfaceEffectsLabel')"
+          name="appearance_surface_effects"
+          data-testid="settings-surface-effects-toggle"
+          @change="setSurfaceEffectsReduced"
+        />
+      </div>
+    </div>
+
+    <div class="control-row control-row--stack" data-testid="settings-motion-row">
+      <div class="control-row__label-block">
+        <span class="control-row__label">{{ t('settings.appearance.motionLabel') }}</span>
+        <span class="control-row__desc">{{ t('settings.appearance.motionDesc') }}</span>
+      </div>
+      <div class="control-row__control">
+        <ControlSwitch
+          :checked="motionReduced"
+          :aria-label="t('settings.appearance.motionLabel')"
+          name="appearance_motion_mode"
+          data-testid="settings-motion-toggle"
+          @change="setMotionReduced"
         />
       </div>
     </div>

@@ -1,0 +1,7 @@
+HOST=ecs-k5blhe
+FILES=233
+MCP_SIZE=15885
+NAV_SIZE=19174
+BCA_MP4=44
+DL_LIST=MargueritePhone-release.apk Marguerite_0.2.25_x64-setup.exe Marguerite_0.2.25_x64_en-US.msi SHA256SUMS.txt latest marguerite-curated-works-vol1.zip
+EXIT=0

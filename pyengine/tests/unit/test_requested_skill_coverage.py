@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+import os
 import subprocess
 import sys
 from pathlib import Path
@@ -51,11 +52,17 @@ def _assert_original_bundled_skill(skill: object, required_instruction: str) -> 
 
 
 def _run_sqlite_memory(*args: object) -> subprocess.CompletedProcess[str]:
+    # 子进程在 Windows 上默认按 locale（cp936）写 stdout，而父进程按 UTF-8 读，
+    # 中文参数回显会触发 UnicodeDecodeError（'utf-8' codec can't decode byte 0xb4）。
+    # 显式钉住子进程编码，不改被测 CLI 的行为。
+    env = dict(os.environ)
+    env["PYTHONIOENCODING"] = "utf-8"
     return subprocess.run(
         [sys.executable, str(SQLITE_MEMORY_SCRIPT), *(str(arg) for arg in args)],
         capture_output=True,
         text=True,
         encoding="utf-8",
+        env=env,
         check=False,
     )
 

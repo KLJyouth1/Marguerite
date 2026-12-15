@@ -229,7 +229,10 @@ fn normalize_project(path: &str) -> String {
     }
 }
 
-fn belongs_to_project(ctx: &crate::context::session::SessionContext, project: Option<&str>) -> bool {
+fn belongs_to_project(
+    ctx: &crate::context::session::SessionContext,
+    project: Option<&str>,
+) -> bool {
     match project.map(str::trim).filter(|p| !p.is_empty()) {
         Some(project) => {
             let expected = normalize_project(project);
@@ -482,14 +485,14 @@ mod tests {
 
         let a_states = recent_compact_states(3, Some(project_a));
         assert_eq!(a_states.len(), 1, "只能读到项目 A 的交接状态");
-        assert_eq!(
-            a_states[0].active_plan.as_ref().unwrap().title,
-            "goal-a"
-        );
+        assert_eq!(a_states[0].active_plan.as_ref().unwrap().title, "goal-a");
         let unbound_states = recent_compact_states(3, None);
         assert!(
             unbound_states.iter().any(|state| {
-                state.active_plan.as_ref().is_some_and(|plan| plan.title == "goal-unbound")
+                state
+                    .active_plan
+                    .as_ref()
+                    .is_some_and(|plan| plan.title == "goal-unbound")
             }),
             "未绑定项目的交接状态只能来自未绑定会话"
         );
@@ -583,10 +586,15 @@ mod tests {
     fn hanging_command() -> (&'static str, Vec<String>) {
         (
             "powershell",
-            ["-NoProfile", "-NonInteractive", "-Command", "Start-Sleep -Seconds 30"]
-                .iter()
-                .map(|s| s.to_string())
-                .collect(),
+            [
+                "-NoProfile",
+                "-NonInteractive",
+                "-Command",
+                "Start-Sleep -Seconds 30",
+            ]
+            .iter()
+            .map(|s| s.to_string())
+            .collect(),
         )
     }
 

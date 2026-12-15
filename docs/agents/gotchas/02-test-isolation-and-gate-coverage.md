@@ -240,3 +240,23 @@
   优先级更高：Python（`opensquilla.paths`）、沙箱标记查找与预检的定位现在都按这个语义，半隔离告警两个变量都认。
   设值时不要指向 `state/` 本身，否则侧车会在它下面再套一层 `state/`。
 
+- **🧪 `run.cjs --self-test` 的 `spawnSync` 没有超时——一个子夹具挂死 = 整场自证无限静默阻塞**（2026-12-15 实测）。
+  现场：superbrain 第 7 个变异 `pending-card` 的子进程与其 `chrome-headless-shell` 双双停在 CPU 0.3s、
+  日志 23 分钟零增长；机器同时被另一条 lane 的 `cargo` 全量编译压满。`spawnSync` 默认无 `timeout`，
+  父进程只会一直等，**既不红也不出结论**——这正是「门禁静默失败」形态：看日志尾部会误以为还在正常推进。
+  ✅ 已修：`extensions/tests/run.cjs` 的 `runChild` 加 `CHILD_TIMEOUT_MS = 15min` + `killSignal: SIGKILL`，
+  超时经 `res.error.code === 'ETIMEDOUT'` 识别，stderr 写明「子进程超时被杀，记为仪器错误而非断言结果」，
+  正常模式落退出码 2（仪器错误）、自证模式落 `[FAIL]`——挂死从「无声」变「可见判红」。
+  ⚠️ 判据：自证日志超过几分钟不增长时，先看子夹具进程与 headless-shell 的 CPU 增量，
+  双零即挂死。**当晚复现规律**：cargo 全量编译压满机器期间，连续一批变异里 4 个中挂 2 个
+  （`pending-card`、`error-levels`，均在浏览器已起、CDP 停摆处僵死，内存/磁盘均健康）；
+  处置按代价升序——单挂杀子进程续跑，再挂即整体终止、等机器空闲后用带护栏的 `run.cjs` 全量重跑。
+  🔁 补记（2026-12-16 凌晨，同坑再现并完成定性）：新一轮 `run.cjs --self-test` 里 superbrain
+  正例与 `due-source` 又各被 15 分钟护栏杀一次，两次都与我并发跑的 `verify --server`（pytest 全量）
+  同时段；杀掉负载后 `receipt-disk` 2.5 分钟正常跑完，上轮的挂死惯犯 `pending-card` 在无负载
+  重跑时也 2.5 分钟通过（红恰等于 expectRed 7 条，无一漏红/误红）。定性落定：**负载诱发的 CDP 停摆**
+  （浏览器已起、CDP 消息循环不推进），不是夹具逻辑缺陷——护栏的作用正是把这类环境性挂死从无声变可见判红。
+  ⚠️ 处置纪律：跑 `run.cjs --self-test` 期间**不要并发 cargo / pytest 这类重负载**；被护栏杀的子夹具
+  一律先等机器安静单独重跑定性，重跑仍挂才当夹具问题查（截至本次补记，被杀的 `due-source` 与
+  superbrain 正例的安静重跑结论以当次 report 为准，未跑绿前不得声称「已全覆盖」）。
+

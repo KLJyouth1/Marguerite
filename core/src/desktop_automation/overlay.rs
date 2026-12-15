@@ -29,7 +29,11 @@ pub fn parse_hex(hex: &str) -> (u8, u8, u8) {
     let h = hex.trim().trim_start_matches('#');
     if h.len() == 6 {
         if let Ok(v) = u32::from_str_radix(h, 16) {
-            return (((v >> 16) & 255) as u8, ((v >> 8) & 255) as u8, (v & 255) as u8);
+            return (
+                ((v >> 16) & 255) as u8,
+                ((v >> 8) & 255) as u8,
+                (v & 255) as u8,
+            );
         }
     }
     (200, 200, 200)
@@ -78,10 +82,10 @@ mod imp {
     use windows::core::PCWSTR;
     use windows::Win32::Foundation::{COLORREF, HWND, LPARAM, LRESULT, POINT, RECT, WPARAM};
     use windows::Win32::Graphics::Gdi::{
-        BeginPaint, CreatePen, CreateRoundRectRgn, CreateSolidBrush, DeleteObject, DrawTextW, Ellipse,
-        EndPaint, FillRect, GetStockObject, InvalidateRect, RoundRect, SelectObject, SetBkMode,
-        SetTextColor, SetWindowRgn, DEFAULT_GUI_FONT, DT_LEFT, DT_SINGLELINE, DT_VCENTER, DT_WORDBREAK,
-        HBRUSH, HGDIOBJ, NULL_BRUSH, PAINTSTRUCT, PS_SOLID, TRANSPARENT,
+        BeginPaint, CreatePen, CreateRoundRectRgn, CreateSolidBrush, DeleteObject, DrawTextW,
+        Ellipse, EndPaint, FillRect, GetStockObject, InvalidateRect, RoundRect, SelectObject,
+        SetBkMode, SetTextColor, SetWindowRgn, DEFAULT_GUI_FONT, DT_LEFT, DT_SINGLELINE,
+        DT_VCENTER, DT_WORDBREAK, HBRUSH, HGDIOBJ, NULL_BRUSH, PAINTSTRUCT, PS_SOLID, TRANSPARENT,
     };
     use windows::Win32::UI::Input::KeyboardAndMouse::{
         GetAsyncKeyState, RegisterHotKey, UnregisterHotKey, MOD_CONTROL, MOD_SHIFT, VK_ESCAPE,
@@ -91,13 +95,13 @@ mod imp {
         Shell_NotifyIconW, NIF_ICON, NIF_MESSAGE, NIF_TIP, NIM_ADD, NIM_DELETE, NOTIFYICONDATAW,
     };
     use windows::Win32::UI::WindowsAndMessaging::{
-        CreateWindowExW, DefWindowProcW, DestroyWindow, DispatchMessageW, GetClientRect, GetCursorPos,
-        GetSystemMetrics, GetWindowLongPtrW, GetWindowRect, IsWindowVisible, LoadIconW, PeekMessageW,
-        RegisterClassW, SetWindowLongPtrW, SetWindowPos, ShowWindow, TranslateMessage,
-        GWLP_USERDATA, HWND_TOPMOST, IDI_APPLICATION, MSG, PM_REMOVE, SM_CXSCREEN, SM_CYSCREEN,
-        SWP_NOACTIVATE, SWP_NOSIZE, SWP_SHOWWINDOW, SW_HIDE, SW_SHOWNOACTIVATE, WM_APP, WM_HOTKEY,
-        WM_NCDESTROY, WM_PAINT, WNDCLASSW, WS_EX_NOACTIVATE, WS_EX_TOOLWINDOW, WS_EX_TOPMOST,
-        WS_EX_TRANSPARENT, WS_POPUP,
+        CreateWindowExW, DefWindowProcW, DestroyWindow, DispatchMessageW, GetClientRect,
+        GetCursorPos, GetSystemMetrics, GetWindowLongPtrW, GetWindowRect, IsWindowVisible,
+        LoadIconW, PeekMessageW, RegisterClassW, SetWindowLongPtrW, SetWindowPos, ShowWindow,
+        TranslateMessage, GWLP_USERDATA, HWND_TOPMOST, IDI_APPLICATION, MSG, PM_REMOVE,
+        SM_CXSCREEN, SM_CYSCREEN, SWP_NOACTIVATE, SWP_NOSIZE, SWP_SHOWWINDOW, SW_HIDE,
+        SW_SHOWNOACTIVATE, WM_APP, WM_HOTKEY, WM_NCDESTROY, WM_PAINT, WNDCLASSW, WS_EX_NOACTIVATE,
+        WS_EX_TOOLWINDOW, WS_EX_TOPMOST, WS_EX_TRANSPARENT, WS_POPUP,
     };
 
     const WIN_W: i32 = 168;
@@ -228,16 +232,36 @@ mod imp {
             let font = GetStockObject(DEFAULT_GUI_FONT);
             let old_font = SelectObject(hdc, font);
             if st.expanded {
-                let mut head = RECT { left: 19, top: 6, right: rc.right - 8, bottom: 26 };
+                let mut head = RECT {
+                    left: 19,
+                    top: 6,
+                    right: rc.right - 8,
+                    bottom: 26,
+                };
                 let mut title = st.text.clone();
                 DrawTextW(hdc, &mut title, &mut head, DT_LEFT | DT_SINGLELINE);
-                let mut body = RECT { left: 14, top: 30, right: rc.right - 10, bottom: rc.bottom - 8 };
+                let mut body = RECT {
+                    left: 14,
+                    top: 30,
+                    right: rc.right - 10,
+                    bottom: rc.bottom - 8,
+                };
                 let mut detail = st.detail.clone();
                 DrawTextW(hdc, &mut detail, &mut body, DT_LEFT | DT_WORDBREAK);
             } else {
-                let mut tr = RECT { left: 19, top: 0, right: rc.right - 6, bottom: rc.bottom };
+                let mut tr = RECT {
+                    left: 19,
+                    top: 0,
+                    right: rc.right - 6,
+                    bottom: rc.bottom,
+                };
                 let mut text = st.text.clone();
-                DrawTextW(hdc, &mut text, &mut tr, DT_LEFT | DT_VCENTER | DT_SINGLELINE);
+                DrawTextW(
+                    hdc,
+                    &mut text,
+                    &mut tr,
+                    DT_LEFT | DT_VCENTER | DT_SINGLELINE,
+                );
             }
             SelectObject(hdc, old_font);
         }
@@ -341,11 +365,16 @@ mod imp {
         if !InvalidateRect(Some(edge), None, true).as_bool() {
             tracing::debug!("overlay InvalidateRect failed");
         }
-        let was_visible = ShowWindow(edge, if visible { SW_SHOWNOACTIVATE } else { SW_HIDE }).as_bool();
+        let was_visible =
+            ShowWindow(edge, if visible { SW_SHOWNOACTIVATE } else { SW_HIDE }).as_bool();
         tracing::debug!(was_visible, "overlay ShowWindow");
     }
 
-    pub fn run(shared: SharedBubbles, seconds: f32, stop: Option<Arc<AtomicBool>>) -> Result<(), String> {
+    pub fn run(
+        shared: SharedBubbles,
+        seconds: f32,
+        stop: Option<Arc<AtomicBool>>,
+    ) -> Result<(), String> {
         let class = ensure_class();
         unsafe {
             let mut windows: HashMap<u8, HWND> = HashMap::new();
@@ -384,7 +413,8 @@ mod imp {
             }
             let mut flash: Option<(Instant, (u8, u8, u8))> = None;
             let mut exit_after: Option<Instant> = None;
-            let hotkey_ok = RegisterHotKey(None, HOTKEY_ID, MOD_CONTROL | MOD_SHIFT, 'X' as u32).is_ok();
+            let hotkey_ok =
+                RegisterHotKey(None, HOTKEY_ID, MOD_CONTROL | MOD_SHIFT, 'X' as u32).is_ok();
             if hotkey_ok {
                 eprintln!("[overlay] 全局热键已注册：Ctrl+Shift+X = 全停");
             } else {
@@ -420,7 +450,8 @@ mod imp {
                     if msg.message == WM_HOTKEY && msg.wParam.0 as i32 == HOTKEY_ID {
                         eprintln!("[overlay] 热键 Ctrl+Shift+X → 全停");
                         flash = Some((Instant::now(), (255, 255, 255)));
-                        exit_after = Some(Instant::now() + Duration::from_millis(EXIT_AFTER_STOP_FLASH_MS));
+                        exit_after =
+                            Some(Instant::now() + Duration::from_millis(EXIT_AFTER_STOP_FLASH_MS));
                     }
                     let translated = TranslateMessage(&msg).as_bool();
                     tracing::debug!(translated, "overlay TranslateMessage");
@@ -458,7 +489,10 @@ mod imp {
                         continue;
                     }
                     let text = format!("{} · {}", b.id, b.label);
-                    let moved = last_pos.get(&b.id).map(|&p| p != (b.x, b.y)).unwrap_or(true);
+                    let moved = last_pos
+                        .get(&b.id)
+                        .map(|&p| p != (b.x, b.y))
+                        .unwrap_or(true);
                     if moved {
                         last_pos.insert(b.id, (b.x, b.y));
                         last_moved.insert(b.id, Instant::now());
@@ -470,7 +504,10 @@ mod imp {
                     // 悬停 400ms 后展开成详情卡片；离开立即收回
                     let expand = if hit == Some(b.id) {
                         hover_since.entry(b.id).or_insert_with(Instant::now);
-                        hover_since.get(&b.id).map(|t| t.elapsed() > Duration::from_millis(HOVER_EXPAND_DELAY_MS)).unwrap_or(false)
+                        hover_since
+                            .get(&b.id)
+                            .map(|t| t.elapsed() > Duration::from_millis(HOVER_EXPAND_DELAY_MS))
+                            .unwrap_or(false)
                     } else {
                         hover_since.remove(&b.id);
                         false
@@ -560,7 +597,8 @@ mod imp {
                                         tracing::debug!(error = %err, "overlay SetWindowPos failed");
                                     }
                                     let rgn = CreateRoundRectRgn(0, 0, WIN_W + 1, h + 1, 14, 14);
-                                    if !rgn.is_invalid() && SetWindowRgn(hwnd, Some(rgn), true) == 0 {
+                                    if !rgn.is_invalid() && SetWindowRgn(hwnd, Some(rgn), true) == 0
+                                    {
                                         tracing::debug!("overlay SetWindowRgn failed");
                                     }
                                 }
@@ -641,9 +679,15 @@ mod imp {
                         if t0.elapsed() >= LONG_PRESS {
                             eprintln!("[overlay] 长按 → 全部停止");
                             flash = Some((Instant::now(), (255, 255, 255)));
-                            exit_after = Some(Instant::now() + Duration::from_millis(EXIT_AFTER_STOP_FLASH_MS));
+                            exit_after = Some(
+                                Instant::now() + Duration::from_millis(EXIT_AFTER_STOP_FLASH_MS),
+                            );
                         } else {
-                            let rgb = snapshot.iter().find(|b| b.id == id).map(|b| b.rgb).unwrap_or(FALLBACK_FLASH_RGB);
+                            let rgb = snapshot
+                                .iter()
+                                .find(|b| b.id == id)
+                                .map(|b| b.rgb)
+                                .unwrap_or(FALLBACK_FLASH_RGB);
                             if let Some(hwnd) = windows.remove(&id) {
                                 if let Err(err) = DestroyWindow(hwnd) {
                                     tracing::debug!(error = %err, "overlay DestroyWindow failed");
@@ -653,7 +697,10 @@ mod imp {
                             eprintln!("[overlay] 点击 → 停止 worker={id}");
                             flash = Some((Instant::now(), rgb));
                             if stopped.len() >= snapshot.len().max(1) {
-                                exit_after = Some(Instant::now() + Duration::from_millis(EXIT_AFTER_STOP_FLASH_MS));
+                                exit_after = Some(
+                                    Instant::now()
+                                        + Duration::from_millis(EXIT_AFTER_STOP_FLASH_MS),
+                                );
                             }
                         }
                     }

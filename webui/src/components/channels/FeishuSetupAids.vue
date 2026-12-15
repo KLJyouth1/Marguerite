@@ -98,12 +98,12 @@ async function copyAid(aid: ChannelSetupAid) {
   color: var(--text-muted);
   display: flex;
   font-size: var(--fs-sm);
-  gap: 10px;
+  gap: var(--sp-3);
   justify-content: space-between;
 }
 .fsa__btn { flex: none; }
 .fsa__btn--err { color: var(--danger); border-color: var(--danger); }
-.fsa__link { color: var(--accent); text-decoration: none; display: inline-flex; align-items: center; gap: 4px; }
+.fsa__link { color: var(--accent); text-decoration: none; display: inline-flex; align-items: center; gap: var(--sp-1); }
 .fsa__link:hover { text-decoration: underline; }
 .fsa__link-icon { opacity: 0.75; }
 .fsa__muted { color: var(--text-dim); font-size: var(--fs-sm); }

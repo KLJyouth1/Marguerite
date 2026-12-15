@@ -122,9 +122,7 @@ pub fn check(
         return None;
     }
 
-    let (capability, replacement) = if DESKTOP_SCRIPT_LIBS
-        .iter()
-        .any(|lib| text.contains(lib))
+    let (capability, replacement) = if DESKTOP_SCRIPT_LIBS.iter().any(|lib| text.contains(lib))
         && (available_has(available, "desktop_action")
             || available_has(available, "desktop_launch"))
     {
@@ -136,9 +134,7 @@ pub fn check(
                 "desktop_launch"
             },
         )
-    } else if BROWSER_SCRIPT_LIBS
-        .iter()
-        .any(|lib| text.contains(lib))
+    } else if BROWSER_SCRIPT_LIBS.iter().any(|lib| text.contains(lib))
         && available_has(available, "browser")
     {
         ("browser.a11y", "browser")
@@ -181,7 +177,10 @@ mod tests {
         let mut corrected = HashSet::new();
         let out = check(
             "shell_exec",
-            &args(&[("command", "python -c \"import pyautogui; pyautogui.click(10,10)\"")]),
+            &args(&[(
+                "command",
+                "python -c \"import pyautogui; pyautogui.click(10,10)\"",
+            )]),
             &available(&["shell_exec", "desktop_launch", "desktop_action"]),
             &mut corrected,
         )
@@ -294,18 +293,24 @@ mod tests {
         let mut corrected2 = HashSet::new();
         assert!(check(
             "shell_exec",
-            &args(&[("command", "python -c \"open('a.txt', 'w', encoding='utf-8').write('x')\"")]),
+            &args(&[(
+                "command",
+                "python -c \"open('a.txt', 'w', encoding='utf-8').write('x')\""
+            )]),
             &available(&["write_file"]),
             &mut corrected2,
         )
         .is_some());
         let mut only_read = HashSet::new();
-        assert!(check(
-            "shell_exec",
-            &args(&[("command", "python -c \"print(open('a.txt').read())\"")]),
-            &available(&["read_file"]),
-            &mut only_read,
-        )
-        .is_none(), "只读脚本不属于文件写绕路");
+        assert!(
+            check(
+                "shell_exec",
+                &args(&[("command", "python -c \"print(open('a.txt').read())\"")]),
+                &available(&["read_file"]),
+                &mut only_read,
+            )
+            .is_none(),
+            "只读脚本不属于文件写绕路"
+        );
     }
 }

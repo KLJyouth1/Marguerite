@@ -1,0 +1,27 @@
+schema_version: 1
+module_path: platform_web_runtime/static_web_assets
+title: Marguerite 官网与控制台静态资源
+scope:
+    - platform/web/
+    - platform/content/
+source_files: []
+depends_on: []
+related_to: []
+kk_module_id: 9dd39e02-7fcf-4828-9a9d-9ce2ff309cf5
+kk_ordinal: 2
+kk_cards:
+    architecture_design:
+        id: 08e3da25-0cc9-4461-885d-0b8d211fa41c
+        title: Marguerite 官网与控制台静态资源
+    coding_conventions:
+        id: 371ff578-7f56-4799-be25-7e3a04b1dc1f
+        title: Marguerite 官网与控制台静态资源
+    overview:
+        id: d2ee1e34-3082-4d25-ad0a-bb589a58471b
+        title: Marguerite 官网与控制台静态资源
+    tech_stack:
+        id: 51cddca4-6e49-43f4-81ca-37c1df2410dc
+        title: Marguerite 官网与控制台静态资源
+    unique_setup_and_commands:
+        id: 74b54bd8-36cc-4e4b-8c02-666651ad5a49
+        title: Marguerite 官网与控制台静态资源

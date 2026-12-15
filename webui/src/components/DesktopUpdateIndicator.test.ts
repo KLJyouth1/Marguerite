@@ -114,7 +114,7 @@ describe('DesktopUpdateIndicator', () => {
     app.unmount()
   })
 
-  it('reveals a verified Windows installer without offering native relaunch', async () => {
+  it('reveals a manually downloaded installer without claiming verification or offering native relaunch', async () => {
     const api = desktopUpdateApi({
       status: 'downloaded',
       canNativeInstall: false,
@@ -127,7 +127,10 @@ describe('DesktopUpdateIndicator', () => {
 
     ;(el.querySelector('[data-testid="desktop-update-indicator"]') as HTMLButtonElement).click()
     await settle()
-    expect(document.body.textContent).toContain('Verified installer ready')
+    expect(document.body.textContent).toContain('Installer downloaded')
+    expect(document.body.textContent).not.toContain('Verified installer ready')
+    expect(document.body.textContent).not.toContain('canonical GitHub checksum')
+    expect(document.body.textContent).not.toContain('shown in its folder')
     expect(document.querySelector('[data-testid="desktop-update-relaunch"]')).toBeNull()
     ;(document.querySelector('[data-testid="desktop-update-show-installer"]') as HTMLButtonElement).click()
     await settle()
@@ -173,7 +176,8 @@ describe('DesktopUpdateIndicator', () => {
 
     ;(el.querySelector('[data-testid="desktop-update-indicator"]') as HTMLButtonElement).click()
     await settle()
-    expect(document.body.textContent).toContain('failed integrity verification and was deleted')
+    expect(document.body.textContent).toContain('failed integrity verification and was not installed')
+    expect(document.body.textContent).not.toContain('was deleted')
     expect(document.body.textContent).not.toContain('deadbeef')
     app.unmount()
   })

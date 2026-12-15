@@ -10,7 +10,9 @@
 from __future__ import annotations
 
 import base64
+from contextlib import closing
 import json
+import sqlite3
 import secrets
 import time
 
@@ -53,8 +55,8 @@ def _order(client, product: dict, tier: dict, buyer: str, key: str) -> dict:
     return response.json()
 
 
-def _signup_site_user(client, email: str) -> None:
-    """注册站点账号；TestClient 会自动保存会话 Cookie。"""
+def _signup_site_user(client, email: str) -> dict:
+    """注册站点账号；TestClient 会自动保存会话 Cookie 与 CSRF 头。"""
     agreements = [
         {"code": item["code"], "version": item["version"]}
         for item in client.get("/api/eco/agreements?context=register").json()["items"]
@@ -64,6 +66,19 @@ def _signup_site_user(client, email: str) -> None:
         "device_name": "pytest", "agreements": agreements,
     })
     assert response.status_code == 201, response.text
+    payload = response.json()
+    client.headers["X-CSRF-Token"] = payload["csrf_token"]
+    return payload
+
+
+def _mark_email_verified(client, email: str) -> None:
+    database = client.app.state.settings.database_url.removeprefix("sqlite:///")
+    with sqlite3.connect(database) as connection:
+        connection.execute(
+            "UPDATE mt_users SET email_verified_at_ms=COALESCE(email_verified_at_ms,1) WHERE email=?",
+            (email,),
+        )
+        connection.commit()
 
 
 # ---------------------------------------------------------------------------
@@ -135,7 +150,9 @@ def _callback(platform_key, order_id: str, amount_minor: int, *, event_id: str,
 # B3 归属校验
 # ---------------------------------------------------------------------------
 def test_create_order_rejects_email_that_differs_from_session(client):
-    _signup_site_user(client, "session-buyer@example.invalid")
+    email = "session-buyer@example.invalid"
+    _signup_site_user(client, email)
+    _mark_email_verified(client, email)
     product, tier = _published_product(client)
 
     mismatched = client.post("/api/market/orders", json={
@@ -162,6 +179,96 @@ def test_create_order_rejects_email_that_differs_from_session(client):
         ).fetchone()
     assert row[0]
     assert identity[0] == "session-buyer@example.invalid"
+    assert matched.json()["buyer_token_scope"] == "account"
+
+
+def test_unverified_session_order_gets_order_scoped_token(client):
+    email = "unverified-session@example.invalid"
+    _signup_site_user(client, email)
+    product, tier = _published_product(client)
+    response = client.post("/api/market/orders", json={
+        "product_id": product["id"], "tier_id": tier["id"], "buyer_email": email,
+    })
+    assert response.status_code == 201, response.text
+    assert response.json()["buyer_token_scope"] == "order"
+
+
+def test_anonymous_order_token_cannot_access_other_orders_same_email(client):
+    product, tier = _published_product(client)
+    first = _order(client, product, tier, BUYER_ONE, "same-email-1")
+    second = _order(client, product, tier, BUYER_ONE, "same-email-2")
+    first_headers = {"Authorization": f"Bearer {first['buyer_token']}"}
+
+    # 即使 buyer_email 完全相同，匿名订单令牌也不能支付另一张订单。
+    cross_pay = client.post(
+        f"/api/market/orders/{second['id']}/pay", json={"provider": "sandbox"},
+        headers=first_headers,
+    )
+    assert cross_pay.status_code == 403, cross_pay.text
+    assert cross_pay.json()["code"] == "NOT_ORDER_OWNER"
+
+    for order in (first, second):
+        paid = client.post(
+            f"/api/market/orders/{order['id']}/pay", json={"provider": "sandbox"},
+            headers={"Authorization": f"Bearer {order['buyer_token']}"},
+        )
+        assert paid.status_code == 200, paid.text
+
+    purchases = client.get("/api/market/purchases", headers=first_headers)
+    assert purchases.status_code == 200, purchases.text
+    assert [item["order"]["id"] for item in purchases.json()["items"]] == [first["id"]]
+
+    detail = client.get(f"/api/market/purchases/{second['id']}", headers=first_headers)
+    assert detail.status_code == 404
+    assert detail.json()["code"] == "PURCHASE_NOT_FOUND"
+
+
+def test_verified_cookie_session_can_manage_orders_without_buyer_token(client):
+    email = "cookie-buyer@example.invalid"
+    session = _signup_site_user(client, email)
+    _mark_email_verified(client, email)
+    product, tier = _published_product(client)
+    order = client.post("/api/market/orders", json={
+        "product_id": product["id"], "tier_id": tier["id"], "buyer_email": email,
+        "idempotency_key": "cookie-order-1",
+    }).json()
+    assert order["buyer_token_scope"] == "account"
+
+    # 模拟历史令牌已失效：只保留 Cookie，不带 Authorization。
+    client.headers.pop("Authorization", None)
+    listing = client.get("/api/market/purchases")
+    assert listing.status_code == 200, listing.text
+    assert [item["order"]["id"] for item in listing.json()["items"]] == []
+    detail = client.get(f"/api/market/purchases/{order['id']}")
+    assert detail.status_code == 200, detail.text
+    status = client.get(f"/api/market/purchases/status?product_id={product['id']}")
+    assert status.status_code == 200, status.text
+
+    paid = client.post(
+        f"/api/market/orders/{order['id']}/pay", json={"provider": "sandbox"},
+        headers={"X-CSRF-Token": session["csrf_token"]},
+    )
+    assert paid.status_code == 200, paid.text
+    requested = client.post(
+        f"/api/market/purchases/{order['id']}/refund-request",
+        json={"reason": "Cookie 会话退款测试"},
+        headers={"X-CSRF-Token": session["csrf_token"]},
+    )
+    assert requested.status_code == 202, requested.text
+
+    # Cookie 写操作缺 CSRF 必须仍被拒绝。
+    client.headers.pop("X-CSRF-Token", None)
+    second = client.post("/api/market/orders", json={
+        "product_id": product["id"], "tier_id": tier["id"], "buyer_email": email,
+        "idempotency_key": "cookie-order-csrf",
+    })
+    assert second.status_code == 201, second.text
+    missing_csrf = client.post(
+        f"/api/market/purchases/{second.json()['id']}/refund-request",
+        json={"reason": "缺少 CSRF 的退款请求"},
+    )
+    assert missing_csrf.status_code == 403
+    assert missing_csrf.json()["code"] == "CSRF_REQUIRED"
 
 
 def test_pay_requires_identity_and_order_owner(client):
@@ -246,6 +353,40 @@ def test_activate_blocks_declared_outdated_client_but_allows_unknown_version(cli
         headers=headers,
     )
     assert unknown.status_code == 200, unknown.text
+
+
+def test_legacy_unscoped_buyer_tokens_are_revoked_once_on_migration(client):
+    database = client.app.state.settings.database_url.removeprefix("sqlite:///")
+    with __import__("sqlite3").connect(database) as connection:
+        # 模拟旧库：先移除新列，再放回一个历史邮箱级令牌。
+        connection.execute("ALTER TABLE market_buyer_tokens DROP COLUMN order_id")
+        connection.execute(
+            "INSERT INTO market_buyer_tokens(id,buyer_email,token_hash,created_at) "
+            "VALUES('mkt_btok_legacy',?,?,'2026-12-01T00:00:00+08:00')",
+            (BUYER_ONE, "legacy-token-hash"),
+        )
+        connection.commit()
+
+    from app.marketplace.db import migrate_marketplace
+    from app.db import connect
+
+    with closing(connect(client.app.state.settings.database_url)) as connection:
+        migrate_marketplace(connection)
+        first_revoked = connection.execute(
+            "SELECT revoked_at FROM market_buyer_tokens WHERE id='mkt_btok_legacy'"
+        ).fetchone()[0]
+        assert first_revoked
+        connection.execute(
+            "INSERT INTO market_buyer_tokens(id,buyer_email,token_hash,created_at,order_id) "
+            "VALUES('mkt_btok_new_account',?,'new-account-hash','2026-12-06T00:00:00+08:00','')",
+            (BUYER_ONE,),
+        )
+        connection.commit()
+        migrate_marketplace(connection)
+        new_revoked = connection.execute(
+            "SELECT revoked_at FROM market_buyer_tokens WHERE id='mkt_btok_new_account'"
+        ).fetchone()[0]
+        assert new_revoked is None
 
 
 # ---------------------------------------------------------------------------

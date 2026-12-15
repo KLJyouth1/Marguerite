@@ -352,10 +352,7 @@ pub fn check_bot_scope() -> DoctorItem {
         .iter()
         .filter(|s| s["state"] == "already_present")
         .count();
-    let missing_db = stores
-        .iter()
-        .filter(|s| s["state"] == "missing_db")
-        .count();
+    let missing_db = stores.iter().filter(|s| s["state"] == "missing_db").count();
     let errors = stores.iter().filter(|s| s["state"] == "error").count();
     let detail = format!(
         "bot 归属列：已就绪 {ready}/{}，待迁移 {pending}，未建库 {missing_db}，读取错误 {errors}",
@@ -429,11 +426,8 @@ fn check_tool_ledger_at_with_rotation(
             ),
         ),
         Err(e) => {
-            let archive = crate::tools::reliability::probe_archive(
-                path,
-                archive_max_bytes,
-                archive_keep,
-            );
+            let archive =
+                crate::tools::reliability::probe_archive(path, archive_max_bytes, archive_keep);
             degraded_item(
                 "tool_ledger",
                 "工具副作用账本",

@@ -1,0 +1,25 @@
+schema_version: 1
+module_path: backend_server/app_multitenant/api_admin
+title: 多租户管理 API（注册/登录/计费/配额/资源与后台管理）
+scope:
+    - server/app/multitenant/api.py
+    - server/app/multitenant/resources.py
+    - server/app/multitenant/admin.py
+source_files: []
+depends_on: []
+related_to: []
+kk_module_id: bf07a1b4-5291-472a-9ea6-d0722f7fe6c7
+kk_ordinal: 4
+kk_cards:
+    architecture_design:
+        id: b7779296-27bb-45b1-9eb2-f8298b1a8677
+        title: 多租户管理 API（注册/登录/计费/配额/资源与后台管理）
+    coding_conventions:
+        id: b89295da-4dc6-409e-b70a-c3022bda9cde
+        title: 多租户管理 API（注册/登录/计费/配额/资源与后台管理）
+    overview:
+        id: ed3e8f37-7487-4eae-a9b7-57131126a128
+        title: 多租户管理 API（注册/登录/计费/配额/资源与后台管理）
+    tech_stack:
+        id: 67f04d6c-5162-4010-b264-576f10e60e8b
+        title: 多租户管理 API（注册/登录/计费/配额/资源与后台管理）

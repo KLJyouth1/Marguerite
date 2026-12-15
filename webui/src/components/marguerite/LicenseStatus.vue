@@ -139,7 +139,7 @@ const seatsText = computed(() => {
 }
 .license-status h2 {
   margin: 0 0 0.6rem;
-  font-size: 1.1rem;
+  font-size: var(--fs-lg);
 }
 .license-status__state {
   margin: 0;
@@ -158,7 +158,7 @@ const seatsText = computed(() => {
 }
 .license-status__list dt {
   color: var(--ink-soft);
-  font-size: 0.9rem;
+  font-size: var(--fs-sm);
   white-space: nowrap;
 }
 .license-status__list dd {
@@ -173,7 +173,7 @@ const seatsText = computed(() => {
 .license-status__hint {
   margin: 0.75rem 0 0;
   color: var(--ink-soft);
-  font-size: 0.85rem;
+  font-size: var(--fs-sm);
   line-height: 1.7;
 }
 </style>

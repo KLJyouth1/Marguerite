@@ -11,6 +11,7 @@ pub mod search;
 
 use std::collections::HashMap;
 use std::path::Path;
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, OnceLock};
 
 use crate::codeintel::index::{IndexReport, ProjectIndex, Symbol};
@@ -30,8 +31,45 @@ static INDEXES: OnceLock<Mutex<HashMap<String, Arc<ProjectIndex>>>> = OnceLock::
 static REPO_MAPS: OnceLock<Mutex<HashMap<String, (u64, RepoMap)>>> = OnceLock::new();
 const REPO_MAP_CACHE_MAX: usize = 64;
 
+/// 进程内 workspace 索引缓存的容量上限。
+///
+/// 每份 `ProjectIndex` 都持有一条独立 SQLite 连接与全部符号/分块内存，workspace
+/// 数量在长跑进程里没有天然上界（用户/工具可以任意 `cd` 到新仓库再检索）。
+pub const INDEX_CACHE_MAX: usize = 8;
+
+/// 访问顺序（队尾 = 最近使用）；与 `INDEXES` 一起构成 LRU。
+static INDEX_LRU: OnceLock<Mutex<Vec<String>>> = OnceLock::new();
+/// 累计被淘汰的 workspace 索引数（可观测：证明淘汰真的发生过）。
+static INDEX_EVICTED: AtomicU64 = AtomicU64::new(0);
+
 fn indexes() -> &'static Mutex<HashMap<String, Arc<ProjectIndex>>> {
     INDEXES.get_or_init(|| Mutex::new(HashMap::new()))
+}
+
+fn index_lru() -> &'static Mutex<Vec<String>> {
+    INDEX_LRU.get_or_init(|| Mutex::new(Vec::new()))
+}
+
+/// 可观测：当前驻留内存的 workspace 索引数。
+pub fn index_cache_len() -> usize {
+    indexes().lock().unwrap_or_else(|e| e.into_inner()).len()
+}
+
+/// 可观测：累计被淘汰的 workspace 索引数。
+pub fn index_cache_evicted() -> u64 {
+    INDEX_EVICTED.load(Ordering::Relaxed)
+}
+
+/// 可观测：某个 workspace 的索引是否仍驻留内存。
+pub fn index_cache_contains(workspace: &Path) -> bool {
+    let canonical = workspace
+        .canonicalize()
+        .unwrap_or_else(|_| workspace.to_path_buf());
+    let key = canonical.to_string_lossy().to_string();
+    indexes()
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .contains_key(&key)
 }
 
 fn repo_maps() -> &'static Mutex<HashMap<String, (u64, RepoMap)>> {
@@ -45,13 +83,41 @@ pub fn acquire(workspace: &Path) -> anyhow::Result<Arc<ProjectIndex>> {
         .unwrap_or_else(|_| workspace.to_path_buf());
     let key = canonical.to_string_lossy().to_string();
     let mut guard = indexes().lock().unwrap_or_else(|e| e.into_inner());
+    // 锁序固定为 INDEXES → INDEX_LRU（`index_cache_*` 只取 INDEXES，不会反向加锁）。
+    let mut lru = index_lru().lock().unwrap_or_else(|e| e.into_inner());
     if let Some(idx) = guard.get(&key) {
+        touch_lru(&mut lru, &key);
         return Ok(idx.clone());
     }
     let db_dir = Config::config_dir().join("codeintel");
     let idx = Arc::new(ProjectIndex::open(&canonical, &db_dir)?);
-    guard.insert(key, idx.clone());
+    guard.insert(key.clone(), idx.clone());
+    touch_lru(&mut lru, &key);
+    // 超限淘汰最久未用的 workspace 索引。刚插入的 key 在队尾，不会被选中；
+    // `Arc` 已被调用方取走时淘汰只释放本缓存持有的那一份，不会打断在途使用。
+    while guard.len() > INDEX_CACHE_MAX {
+        let Some(victim) = lru.first().cloned() else {
+            break;
+        };
+        lru.remove(0);
+        if guard.remove(&victim).is_some() {
+            INDEX_EVICTED.fetch_add(1, Ordering::Relaxed);
+            tracing::debug!(
+                workspace = %victim,
+                resident = guard.len(),
+                cap = INDEX_CACHE_MAX,
+                "codeintel 索引缓存超限，已淘汰最久未用的 workspace 索引"
+            );
+        }
+    }
     Ok(idx)
+}
+
+fn touch_lru(lru: &mut Vec<String>, key: &str) {
+    if let Some(pos) = lru.iter().position(|k| k == key) {
+        lru.remove(pos);
+    }
+    lru.push(key.to_string());
 }
 
 /// 前置检查所需的清单快照：条目总数 + 最近一次检索证据。
@@ -244,6 +310,55 @@ impl CodeIntel {
 #[cfg(test)]
 mod tests {
     use super::CodeIntel;
+
+    /// 回归：workspace 索引缓存必须有容量上限，超限淘汰最久未用的 workspace。
+    ///
+    /// 旧实现 `INDEXES` 是裸 `HashMap`，`acquire` 只 insert 从不淘汰：每访问一个新
+    /// workspace 就常驻一份 `ProjectIndex`（含独立 SQLite 连接与全部符号/分块内存），
+    /// 长跑进程里按 workspace 数量线性增长，没有任何上界。
+    #[test]
+    fn index_cache_is_bounded_and_evicts_least_recently_used() {
+        let cfg = std::env::temp_dir().join(format!("mq-codeintel-cap-cfg-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&cfg);
+        std::fs::create_dir_all(&cfg).expect("create isolated config dir");
+        crate::persistence::config::Config::set_config_dir_override(cfg.clone());
+
+        let total = super::INDEX_CACHE_MAX + 3;
+        let mut roots = Vec::new();
+        for i in 0..total {
+            let root = std::env::temp_dir()
+                .join(format!("mq-codeintel-cap-ws-{}-{i}", std::process::id()));
+            let _ = std::fs::remove_dir_all(&root);
+            std::fs::create_dir_all(&root).expect("create temp workspace");
+            super::acquire(&root).expect("acquire index");
+            roots.push(root);
+        }
+
+        assert!(
+            super::index_cache_len() <= super::INDEX_CACHE_MAX,
+            "workspace 索引缓存必须受上限约束，实际驻留 {} 个（上限 {}）",
+            super::index_cache_len(),
+            super::INDEX_CACHE_MAX
+        );
+        assert!(
+            super::index_cache_evicted() > 0,
+            "超限必须真实淘汰并计数，而不是静默继续增长"
+        );
+        // 最久未用的必须已被淘汰；最近用的必须仍在。
+        assert!(
+            !super::index_cache_contains(&roots[0]),
+            "最久未用的 workspace 索引必须被淘汰"
+        );
+        assert!(
+            super::index_cache_contains(&roots[total - 1]),
+            "最近使用的 workspace 索引必须保留"
+        );
+
+        for root in &roots {
+            let _ = std::fs::remove_dir_all(root);
+        }
+        let _ = std::fs::remove_dir_all(&cfg);
+    }
 
     /// 空索引不能被缓存成 `hit`：否则 provenance 的「空索引不伪造缓存命中」
     /// 承诺会在第二次调用时失效。

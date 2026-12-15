@@ -67,8 +67,8 @@ defineExpose({
 </script>
 
 <style>
-.full-auth { display: flex; flex-direction: column; gap: 6px; }
-.full-auth__label { display: flex; gap: 6px; align-items: center; cursor: pointer; font-size: 13px; }
+.full-auth { display: flex; flex-direction: column; gap: var(--sp-2); }
+.full-auth__label { display: flex; gap: var(--sp-2); align-items: center; cursor: pointer; font-size: 13px; }
 .full-auth__description { color: var(--slate-400); font-size: 11px; margin: 0; line-height: 1.6; }
 .full-auth__warning { color: var(--amber); font-size: 12px; margin: 0; line-height: 1.6; }
 .full-auth__audit { color: var(--slate-400); font-size: 11px; margin: 0; }

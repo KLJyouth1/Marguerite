@@ -161,7 +161,7 @@ inset: 0;
 display: flex;
 align-items: center;
 justify-content: center;
-padding: 16px;
+padding: var(--sp-4);
 background: var(--shade-45);
 z-index: 100;
 }
@@ -169,7 +169,7 @@ z-index: 100;
 width: min(480px, 100%);
 display: flex;
 flex-direction: column;
-gap: 14px;
+gap: var(--sp-4);
 padding: 20px;
 background: var(--mode-surface);
 color: var(--mode-ink);
@@ -180,10 +180,10 @@ box-shadow: 0 12px 40px var(--shade-25);
 }
 .fara-prompt__title {
 margin: 0;
-font-size: 17px;
+font-size: var(--fs-md);
 }
 .fara-prompt__subtitle {
-margin: 6px 0 0;
+margin: var(--sp-2) 0 0;
 font-size: 13px;
 color: var(--mode-muted);
 line-height: 1.5;
@@ -194,19 +194,19 @@ margin: 0;
 padding: 0;
 display: flex;
 flex-direction: column;
-gap: 8px;
+gap: var(--sp-2);
 }
 .fara-prompt__point {
 font-size: 13px;
 line-height: 1.6;
-padding: 10px 12px;
+padding: var(--sp-3) var(--sp-3);
 border: 1px solid var(--mode-border);
 border-radius: var(--radius-md);
 background: var(--mode-bg);
 }
 .fara-prompt__env,
 .fara-prompt__missing {
-margin: 10px 0 0;
+margin: var(--sp-3) 0 0;
 font-size: 12px;
 color: var(--mode-muted);
 line-height: 1.5;
@@ -214,7 +214,7 @@ line-height: 1.5;
 .fara-prompt__actions {
 display: flex;
 flex-wrap: wrap;
-gap: 8px;
+gap: var(--sp-2);
 }
 .fara-prompt__btn {
 cursor: pointer;

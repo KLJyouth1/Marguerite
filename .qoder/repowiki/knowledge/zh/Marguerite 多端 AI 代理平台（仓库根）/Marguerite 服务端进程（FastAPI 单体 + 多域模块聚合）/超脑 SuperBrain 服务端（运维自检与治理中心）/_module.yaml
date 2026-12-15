@@ -1,0 +1,26 @@
+schema_version: 1
+module_path: backend_server/app_superbrain
+title: 超脑 SuperBrain 服务端（运维自检与治理中心）
+scope:
+    - server/app/superbrain/
+source_files: []
+depends_on: []
+related_to: []
+kk_module_id: e8f43612-704a-4e56-b99d-7bac8a1e8e48
+kk_ordinal: 14
+kk_cards:
+    architecture_design:
+        id: db7edbc5-67c1-4dbb-94d5-cde4ff84b8f2
+        title: 超脑 SuperBrain 服务端（运维自检与治理中心）
+    coding_conventions:
+        id: d0784fd8-a9e6-4ca0-a98c-da242da84655
+        title: 超脑 SuperBrain 服务端（运维自检与治理中心）
+    overview:
+        id: ea255ede-2b99-490b-be4b-27c05ca94cd7
+        title: 超脑 SuperBrain 服务端（运维自检与治理中心）
+    tech_stack:
+        id: 397dbdea-0a1a-4c66-93c6-4b568fb45a97
+        title: 超脑 SuperBrain 服务端（运维自检与治理中心）
+    unique_setup_and_commands:
+        id: c3de6ac5-dc4b-42b2-bbf0-4d8ac1be2642
+        title: 超脑 SuperBrain 服务端（运维自检与治理中心）

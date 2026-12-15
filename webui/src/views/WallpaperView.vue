@@ -264,16 +264,16 @@ onUnmounted(() => {
 
 <style scoped>
 .wall-stage { padding: 24px 28px; max-width: 1100px; margin: 0 auto; }
-.wall-note { margin: 12px 0; padding: 10px 14px; background: color-mix(in srgb, var(--accent) 10%, var(--card)); border: 1px solid color-mix(in srgb, var(--accent) 25%, transparent); border-radius: var(--radius-sm); color: var(--accent); font-size: var(--fs-xs); }
-.wall-card { margin-top: 16px; padding: 14px; background: var(--card); border: 1px solid var(--hairline); border-radius: var(--radius-md); }
-.wall-card__title { font-size: var(--fs-xs); font-weight: 600; margin-bottom: 8px; }
-.wall-card__hint { font-size: var(--fs-2xs); color: var(--text-dim); margin: 6px 0 0; }
-.wall-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 10px; }
+.wall-note { margin: var(--sp-3) 0; padding: var(--sp-3) var(--sp-4); background: color-mix(in srgb, var(--accent) 10%, var(--card)); border: 1px solid color-mix(in srgb, var(--accent) 25%, transparent); border-radius: var(--radius-sm); color: var(--accent); font-size: var(--fs-xs); }
+.wall-card { margin-top: var(--sp-4); padding: var(--sp-4); background: var(--card); border: 1px solid var(--hairline); border-radius: var(--radius-md); }
+.wall-card__title { font-size: var(--fs-xs); font-weight: 600; margin-bottom: var(--sp-2); }
+.wall-card__hint { font-size: var(--fs-2xs); color: var(--text-dim); margin: var(--sp-2) 0 0; }
+.wall-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: var(--sp-3); }
 .wall-tile { position: relative; height: 96px; border-radius: var(--radius-md); border: 1px solid var(--hairline); cursor: pointer; overflow: hidden; transition: transform var(--dur-fast), border-color var(--dur-fast); }
 .wall-tile:hover { transform: translateY(-2px); border-color: var(--accent); }
 .wall-tile__label { position: absolute; left: 8px; bottom: 8px; font-size: var(--fs-2xs); color: var(--text); background: color-mix(in srgb, var(--bg) 60%, transparent); padding: 2px 8px; border-radius: 999px; }
 .wall-tile__badge { position: absolute; top: 6px; right: 6px; font-size: var(--fs-2xs); padding: 2px 7px; border-radius: 999px; background: color-mix(in srgb, var(--accent) 20%, var(--bg)); color: var(--accent); }
-.wall-row { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; margin-top: 8px; }
+.wall-row { display: flex; gap: var(--sp-3); flex-wrap: wrap; align-items: center; margin-top: var(--sp-2); }
 .wall-veil__range { flex: 1 1 220px; min-width: 160px; accent-color: var(--accent); }
 .wall-veil__value { font-family: var(--font-mono); font-size: var(--fs-xs); color: var(--text); min-width: 40px; }
 .wall-veil__guard { font-size: var(--fs-2xs); color: var(--warn); }
@@ -281,5 +281,5 @@ onUnmounted(() => {
 .wall-file__input { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
 .wall-immersive { position: fixed; inset: 0; z-index: var(--layer-modal-top); background: var(--bg); display: flex; align-items: center; justify-content: center; cursor: zoom-out; }
 .wall-immersive__media { max-width: 100%; max-height: 100%; object-fit: contain; }
-.wall-immersive__exit { position: absolute; bottom: 18px; left: 50%; transform: translateX(-50%); font-size: var(--fs-xs); color: var(--text-dim); background: color-mix(in srgb, var(--bg) 70%, transparent); padding: 4px 12px; border-radius: 999px; }
+.wall-immersive__exit { position: absolute; bottom: 18px; left: 50%; transform: translateX(-50%); font-size: var(--fs-xs); color: var(--text-dim); background: color-mix(in srgb, var(--bg) 70%, transparent); padding: var(--sp-1) var(--sp-3); border-radius: 999px; }
 </style>

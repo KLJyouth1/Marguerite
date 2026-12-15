@@ -1,172 +1,18 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="zh-CN">
 <head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>设置 — Marguerite</title>
-<meta name="description" content="改我的偏好（外观、语言、减动效、Mallow 开关）。偏好与危险操作分离，危险操作在底部单独的危险区。">
-<link rel="canonical" href="settings.html">
-<meta property="og:type" content="website">
-<meta property="og:site_name" content="Marguerite">
-<meta property="og:locale" content="zh_CN">
-<meta property="og:title" content="设置 — Marguerite">
-<meta property="og:description" content="改我的偏好（外观、语言、减动效、Mallow 开关）。偏好与危险操作分离，危险操作在底部单独的危险区。">
-<meta name="twitter:card" content="summary">
-<meta name="twitter:title" content="设置 — Marguerite">
-<meta name="twitter:description" content="改我的偏好（外观、语言、减动效、Mallow 开关）。偏好与危险操作分离，危险操作在底部单独的危险区。">
-<link rel="icon" href="../assets/brand/favicon.ico" sizes="any">
-<link rel="icon" type="image/svg+xml" href="../assets/brand/favicon.svg">
-<link rel="apple-touch-icon" href="../assets/brand/apple-touch-icon-180.png">
-<link rel="manifest" href="../site.webmanifest">
-<meta name="theme-color" content="#0B0E14">
-<link rel="stylesheet" href="../styles.css">
-<script>document.documentElement.classList.add('js');</script>
-<link rel="stylesheet" href="../assets/nav/nav.css">
-<link rel="stylesheet" href="../assets/atlas/atlas.css">
-<link rel="stylesheet" href="account-center.css">
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex,nofollow">
+  <title>正在前往账户中心 — Marguerite</title>
+  <script>window.location.replace('/account/#profile');</script>
 </head>
 <body>
-<a class="skip" href="#main">跳到正文</a>
-<header class="nav">
-  <div class="nav__inner">
-    <a class="brand" href="../index.html" aria-label="Marguerite 首页"><img class="brand__lockup" src="../assets/brand/svg/marguerite-logo-horizontal-dark.svg" alt="Marguerite" width="240" height="56" loading="eager" decoding="async"></a>
-    <nav class="nav__links" aria-label="主导航"><a href="../index.html">首页</a><a href="../ecosystem.html" title="生态市场：技能 / 游戏 / 作品">生态市场</a>
-      <a href="../pro.html">产品</a><a href="../license.html">服务档位</a><a href="../market.html">商品市场</a><a href="../assets.html">资产库</a><a href="../docs.html">文档</a><a href="../download.html">下载</a></nav>
-    <div class="nav__auth" id="siteAuth" data-auth="guest" aria-label="账户"></div>
-    <button class="nav__toggle" id="navToggle" aria-label="打开菜单" aria-expanded="false" aria-controls="navMenu"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true" focusable="false"><path d="M4 6h16M4 12h16M4 18h16"/></svg></button>
-  </div>
-  <nav class="nav__mobile" id="navMenu" aria-label="移动端导航" hidden><a href="../index.html">首页</a><a href="../ecosystem.html" title="生态市场：技能 / 游戏 / 作品">生态市场</a>
-      <a href="../pro.html">产品</a><a href="../license.html">服务档位</a><a href="../market.html">商品市场</a><a href="../assets.html">资产库</a><a href="../docs.html">文档</a><a href="../download.html">下载</a><div class="nav__auth-mobile" id="siteAuthMobile" aria-label="账户"></div></nav>
-</header>
-<main id="main">
-  <section class="band ac-band" aria-labelledby="pageTitle">
-    <div class="wrap">
-<nav aria-label="个人中心分区"><ul class="ac-tabs">
-<li><a href="index.html">总览</a></li>
-<li><a href="profile.html">资料</a></li>
-<li><a href="subscription.html">订阅</a></li>
-<li><a href="credits.html">积分明细</a></li>
-<li><a href="../usage.html" class="is-external">用量</a></li>
-<li><a href="achievements.html">成就</a></li>
-<li><a href="works.html">我的作品 / Skill</a></li>
-<li><a href="settings.html" class="is-current" aria-current="page">设置</a></li>
-<li><a href="security.html">安全</a></li>
-<li><a href="notifications.html">通知</a></li>
-</ul></nav><p class="ac-note" data-login-host-note hidden></p>
-<header class="sec-head">
-<h1 class="sec-title" id="pageTitle">设置</h1>
-<p class="sec-take">改我的偏好（外观、语言、减动效、Mallow 开关）。偏好与危险操作分离，危险操作在底部单独的危险区。</p>
-</header>
-<p class="ac-note">外观 / 语言 / 减动效是纯前端偏好（localStorage 实现，不依赖后端）；Mallow 开关、数据导出、删除账户未接通。</p>
-<div class="ac-card" style="margin-bottom:2.2rem" data-ac-prefs>
-  <h2>偏好 <span class="ac-tag ac-tag--local">本机真实</span></h2>
-  <div class="ac-field">
-    <label for="prefTheme">外观（云海主题）</label>
-    <select id="prefTheme" data-pref="theme">
-      <option value="system">跟随系统</option>
-      <option value="light">浅色</option>
-      <option value="dark">深色</option>
-    </select>
-    <p class="ac-hint">只改本页显示，保存在本机，不上传。</p>
-  </div>
-  <div class="ac-field">
-    <label for="prefLanguage">语言</label>
-    <select id="prefLanguage" data-pref="language">
-      <option value="zh-Hans">简体中文</option>
-      <option value="en">English</option>
-    </select>
-    <p class="ac-hint">语言偏好保存在本机；页面文案翻译随 i18n 落地后生效，本页目前只有中文文案。</p>
-  </div>
-  <div class="ac-field">
-    <label><input type="checkbox" data-pref="reduced-motion"> 减动效（尊重系统设置，本机开关再叠加一层）</label>
-  </div>
-  <div class="ac-field">
-    <label>Mallow 开关 <span class="ac-tag">未接通</span></label>
-    <p class="ac-hint">Mallow 开关目前待补，本页只预留位置，不做假开关。开关接口接通前不显示可点的开关。</p>
-  </div>
-  <p class="ac-state" data-prefs-status role="status" aria-live="polite"></p>
-</div>
-<div class="ac-card" style="margin-bottom:2.2rem">
-  <h2>我的处罚记录 <span class="ac-tag">P5 已接通</span></h2>
-  <p>你在设置里看到自己的全部处罚记录：条目、级别、原因、有效期、是否过期 / 已撤销（管控闭环设计稿 §1.5 第 4 条）。只读，不写状态；申诉入口与复核结论见处置通知，申诉由未参与首次处置的人复核，14 天内出结果，成功则记录清零。</p>
-  <p>信任分：<strong data-gov-trust>接口未返回该字段</strong>（0–100，用于搜索排序；计分维度公示，精确算法不公示）。</p>
-  <div class="ac-table-wrap"><table class="ac-table">
-  <thead><tr><th scope="col">时间</th><th scope="col">级别</th><th scope="col">原因</th><th scope="col">有效期</th><th scope="col">状态</th></tr></thead>
-  <tbody data-gov-records-body><tr><td colspan="5">未接通：接口未部署，无法读取数据。本格不是空态——接口返回空数组时才显示“暂无记录”。需要的接口：<code>GET /api/v1/account/governance/records</code></td></tr></tbody>
-  </table></div>
-  <p class="ac-state" data-gov-records-status role="status" aria-live="polite"></p>
-</div>
-<div class="ac-grid">
-  <div class="ac-card">
-    <h2>数据导出 <span class="ac-tag">未接通</span></h2>
-    <p>内容与格式待定。</p>
-    <div class="ac-actions">
-      <button type="button" disabled data-requires-api="account-export">导出我的数据</button>
-      <span class="ac-tag">未接通</span>
-    </div>
-  </div>
-  <div class="ac-card">
-    <h2>撤销全部授权</h2>
-    <p>只放链接到安全页，不重复做。</p>
-    <p><a href="security.html">去安全页 →</a></p>
-  </div>
-</div>
-<div class="ac-danger">
-  <h2>危险区</h2>
-  <p>删除账户：后果说明 + 二次确认。接口未接通前，删除按钮禁用，不做假删除。</p>
-  <div class="ac-actions">
-    <button type="button" disabled data-requires-api="account-delete">删除账户</button>
-    <span class="ac-tag">未接通</span>
-  </div>
-</div>
-
-      <noscript><p class="ac-note">这个页面需要启用 JavaScript。启用后按接口返回展示；接口不可用时只显示失败原因。雏菊成长读本机 localStorage，也需要启用 JavaScript。</p></noscript>
-    </div>
-  </section>
-</main>
-<footer class="foot">
-  <div class="wrap foot__grid">
-    <div class="foot__brand">
-      <img class="foot__lockup" src="../assets/brand/svg/marguerite-logo-horizontal-dark.svg" alt="Marguerite" width="240" height="56" loading="lazy" decoding="async">
-      <p class="foot__tag">本地优先的桌面 AI Agent 工作台。片头、安装、使用，共用同一套取景。</p>
-    </div>
-    <nav class="foot__col" aria-label="站内">
-      <h2 class="foot__h">站内</h2>
-      <ul>
-        <li><a href="../ecosystem.html">生态市场</a></li>
-        <li><a href="../games.html">游戏专区</a></li>
-        <li><a href="../works.html">作品专区</a></li>
-        <li><a href="../works.html#wall">作品墙</a></li>
-        <li><a href="../control.html">控制台 / API / 权益</a></li>
-        <li><a href="../login.html">登录 / 注册</a></li>
-        <li><a href="index.html">个人中心</a></li>
-        <li><a href="../docs.html">技术文档</a></li>
-        <li><a href="../field-notes.html">案例与开发史</a></li>
-        <li><a href="../changelog.html">更新日志</a></li>
-        <li><a href="../license.html">服务档位</a></li>
-        <li><a href="../download.html">下载与校验</a></li>
-      </ul>
-    </nav>
-    <div class="foot__col">
-      <h2 class="foot__h">运行信息</h2>
-      <ul class="foot__plain">
-        <li>版本 <code data-ver>0.2.25</code></li>
-        <li>网关 <code>127.0.0.1:18790</code></li>
-        <li>CLI 路由 22 条，四入口共用</li>
-        <li>RPC 方法 541 条，内置工具 76 个</li>
-        <li>架构守卫 16 道 · 界面语言 8 种</li>
-      </ul>
-    </div>
-  </div>
-  <p class="foot__end">站内数字与口径见各节注记；没有分项的地方明确写「未分项统计」，不用 0 冒充。</p>
-  <p class="foot__status" data-backend-status data-backend-scope="status" hidden></p>
-  <!-- 页脚小屋剪影：品牌片“山顶加冕”段黑石小屋的原创描摹；装饰性，雏菊动画不受影响 -->
-  <img class="foot__cabin" src="../assets/brand/svg/cabin-silhouette.svg" alt="" aria-hidden="true" loading="lazy" decoding="async">
-</footer>
-<script src="account-center.js" defer></script>
-<script src="../login-host-guard.js" defer></script>
-<script src="../site-auth.js" defer></script>
-<script src="../assets/brand-bloom.js" defer></script>
-<script src="../assets/nav/nav.js" defer></script>
+  <main>
+    <h1>正在前往账户中心</h1>
+    <p>个人资料与设置已整合到账户中心。</p>
+    <p><a href="../index.html">返回首页</a></p>
+    <noscript><p>请启用 JavaScript 后继续，或使用上面的首页链接。</p></noscript>
+  </main>
 </body>
 </html>

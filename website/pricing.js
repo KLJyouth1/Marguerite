@@ -125,24 +125,27 @@
   }
 
   var STYLE = [
-    '.tier-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:1rem;}',
-    '.tier-card,.market-card{padding:1.35rem;border:1px solid var(--border);border-radius:var(--r);background:var(--surface);color:var(--text);}',
+    '.tier-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:.85rem;align-items:stretch;}',
+    '.tier-card,.market-card{padding:1.2rem;border:1px solid var(--border);border-radius:16px;background:var(--surface);color:var(--text);}',
     '.license-mit{padding:1.2rem 1.3rem;border:1px solid var(--accent);border-radius:var(--r);background:var(--accent-soft);margin-bottom:2rem;}',
     '.license-honest{color:var(--text-2);margin-bottom:2rem;}',
-    '.tier-card{position:relative;display:flex;flex-direction:column;gap:1rem;}',
-    '.tier-card h3,.market-card h3{font-size:1.15rem;margin-bottom:.55rem;}',
+    '.tier-card{position:relative;display:flex;flex-direction:column;gap:.7rem;min-width:0;}',
+    '.tier-card h3,.market-card h3{font-size:1.02rem;line-height:1.35;margin-bottom:0;}',
     '.tier-card p,.market-card p{color:var(--text-2);}',
     '.tier-card__badge{position:absolute;right:1rem;top:1rem;max-width:65%;padding:.25rem .55rem;border:1px solid var(--accent);border-radius:999px;color:var(--accent);font-size:.76rem;background:var(--bg);}',
-    '.tier-card__price{font:700 1.9rem/1.1 var(--font-mono);color:var(--accent);}',
-    '.tier-card__list{display:grid;gap:.3rem;color:var(--text-2);font-size:.9rem;}',
+    '.tier-card__price{font:700 clamp(1.35rem,1.7vw,1.75rem)/1.1 var(--font-mono);color:var(--accent);letter-spacing:-.04em;}',
+    '.tier-card__list{display:grid;gap:.3rem;color:var(--text-2);font-size:.82rem;line-height:1.55;}',
     '.tier-card__list li::before{content:"—";color:var(--accent);margin-right:.4rem;}',
     '.tier-card__label{margin-bottom:.35rem;color:var(--text);font-weight:700;}',
-    '.tier-card__note,.tier-card__mit,.market-card__meta{font-size:.78rem;color:var(--text-3);}',
-    '.tier-card__mit{margin-top:auto;padding-top:1rem;border-top:1px solid var(--border);}',
-    '.tier-card__spec{display:grid;grid-template-columns:5.5rem 1fr;gap:.25rem .6rem;margin:0;font-size:.84rem;}',
+    '.tier-card__note{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;font-size:.76rem;line-height:1.55;color:var(--text-3);}',
+    '.tier-card__mit{display:none;}',
+    '.tier-card__spec{display:grid;grid-template-columns:4.6rem minmax(0,1fr);gap:.3rem .5rem;margin:0;font-size:.76rem;line-height:1.5;}',
     '.tier-card__spec dt{color:var(--text-3);}',
     '.tier-card__spec dd{margin:0;color:var(--text-2);overflow-wrap:anywhere;}',
-    '.tier-card__spec-src{font-size:.72rem;color:var(--text-3);}',
+    '.tier-card__spec-src{font-size:.7rem;color:var(--text-3);}',
+    '.tier-card details{margin-top:auto;padding-top:.65rem;border-top:1px solid var(--border);}',
+    '.tier-card details summary{cursor:pointer;color:var(--text-2);font-size:.78rem;}',
+    '.tier-card details[open] summary{margin-bottom:.65rem;color:var(--text);}',
     '.market-empty{padding:1.2rem;border:1px dashed var(--border-2);border-radius:var(--r);margin-bottom:1.5rem;color:var(--text-2);}',
     '.notice__src{display:inline-block;margin-left:.55rem;padding:.05rem .45rem;border:1px dashed var(--border-2);border-radius:999px;color:var(--text-3);font-size:.72rem;cursor:help;}',
     '.market-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:1rem;}',
@@ -151,6 +154,7 @@
     '.market-card dt{color:var(--text-3);}.market-card dd{margin:0;color:var(--text-2);overflow-wrap:anywhere;}',
     '.market-card__disabled{display:inline-block;color:var(--text-3);cursor:default;}',
     '[data-campaign-id]{min-height:0;}',
+    '@media (max-width:1180px){.tier-grid{grid-template-columns:repeat(3,minmax(0,1fr));}}',
     '@media (max-width:768px){.tier-grid,.market-grid{grid-template-columns:1fr;}.tier-card__badge{position:static;align-self:flex-start;max-width:100%;order:-1;}}'
   ].join('\n');
 
@@ -258,8 +262,11 @@
       list.appendChild(el(documentRef, 'dt', '', row[0]));
       list.appendChild(el(documentRef, 'dd', '', row[1]));
     });
-    card.appendChild(list);
-    card.appendChild(el(documentRef, 'p', 'tier-card__spec-src', sourceNote));
+    var details = el(documentRef, 'details', 'tier-card__details');
+    details.appendChild(el(documentRef, 'summary', '', '完整参数'));
+    details.appendChild(list);
+    details.appendChild(el(documentRef, 'p', 'tier-card__spec-src', sourceNote));
+    card.appendChild(details);
   }
 
   function renderLicenseTiers(options) {
@@ -414,22 +421,21 @@
     var statusOnly = scope === 'status';
     if (probe.state === 'live') {
       if (statusOnly) {
-        return '后台已连接：版本 ' + (probe.version || '未返回') + ' · 服务时间 ' + (probe.time || '未返回') +
-          '。本页数字按各节注记的口径展示，只有这条状态来自 /api。';
+        return '数据更新于 ' + (probe.time || '未知时间') + '；具体口径见各节说明。';
       }
-      return '后台已连接：版本 ' + (probe.version || '未返回') + ' · 服务时间 ' + (probe.time || '未返回') + ' · 本页数据来自 /api';
+      return '数据更新于 ' + (probe.time || '未知时间') + '；本页价格与资产来自实时目录。';
     }
     if (probe.state === 'not_found') {
-      return '/api/health 返回 404：同源部署下不应出现这一状态，请检查服务端是否把官网与 /api 挂在同一个域名下。';
+      return '服务信息暂不可用（站点与接口未同源部署）。';
     }
     if (probe.state === 'timeout') {
-      return '后台未响应：/api/health 超过 ' + BACKEND_TIMEOUT_MS + ' 毫秒没有返回。页面不会用旧数据或示例值顶替。';
+      return '服务响应超时。页面不会用旧数据或示例值顶替。';
     }
     if (probe.state === 'error') {
-      return '后台异常：/api/health 返回 HTTP ' + ((probe.detail && probe.detail.status) || '未知') + '。页面不会用旧数据或示例值顶替。';
+      return '服务暂时异常。页面不会用旧数据或示例值顶替。';
     }
     if (probe.state === 'file') {
-      return '本地文件预览：不存在同源 /api。请通过服务端访问本站，才能读取档位、活动与资产。';
+      return '当前是本地预览：请从正式站点打开，以读取实时档位、活动与资产。';
     }
     return '后台不可达：/api/health 请求失败（离线或跨域）。页面不会用旧数据或示例值顶替。';
   }
@@ -465,7 +471,7 @@
     var tiers = options.tiers || [];
     if (!tiers.length) {
       rootNode.appendChild(el(documentRef, 'p', 'license-honest',
-        '后台已连接，但 /api/license-tiers 返回空数组：当前没有档位记录。本页不补默认档位，也不显示任何价格。'));
+        '暂无可购买档位。档位上架后按实时目录展示，未上架期间不显示任何价格。'));
       return;
     }
     var grid = el(documentRef, 'div', 'tier-grid');
@@ -476,17 +482,16 @@
       card.appendChild(el(documentRef, 'p', '', scopeLabel(tier.scope) + ' · ' + memberRange(tier)));
       card.appendChild(el(documentRef, 'div', 'tier-card__price',
         tier.price == null ? '价格待定' : money(tier.price)));
-      if (tier.note) card.appendChild(el(documentRef, 'p', 'tier-card__note', tier.note));
-      if (tier.features && tier.features.length) appendList(documentRef, card, '后台记录的能力', tier.features);
-      if (tier.feature_keys && tier.feature_keys.length) appendList(documentRef, card, '私有市场权限', tier.feature_keys);
+      if (tier.features && tier.features.length) appendList(documentRef, card, '核心能力', tier.features.slice(0, 4));
+      if (tier.feature_keys && tier.feature_keys.length) appendList(documentRef, card, '私有市场权限', tier.feature_keys.slice(0, 3));
       appendTierSpecs(documentRef, card, tier,
-        '以上 9 项来自 /api/license-tiers 与 /api/plans；接口没有返回的字段写「未说明」，不补默认值。');
+        '参数以实时目录为准；未提供的字段显示「未说明」。');
       card.appendChild(el(documentRef, 'p', 'tier-card__mit', MIT_LINE));
       grid.appendChild(card);
     });
     rootNode.appendChild(grid);
     rootNode.appendChild(el(documentRef, 'p', 'license-honest',
-      '以上档位来自后台数据库（/api/license-tiers），顺序即接口返回顺序。价格为空显示「价格待定」，不代表零价。'));
+      '价格与权益来自实时目录；「价格待定」不代表免费。'));
   }
 
   function formatBytes(value) {
@@ -534,14 +539,14 @@
     backendRequest('/api/assets?page_size=50').then(function (body) {
       var assets = Array.isArray(body) ? body : [];
       if (assets.length) {
-        empty.textContent = '后台已连接：/api/assets 返回 ' + assets.length + ' 个已审核资产，下载地址直接指向后台。';
+        empty.textContent = '已审核资产 ' + assets.length + ' 件；下载入口由账户中心签发。';
         real.hidden = false;
         renderAssetCards(documentRef, real, assets);
         return;
       }
-      empty.textContent = '后台已连接，但 /api/assets 返回空数组：当前已审核资产 0 个。本页不补占位条目。';
+      empty.textContent = '已审核资产暂未上架。';
     }, function (error) {
-      empty.textContent = '资产接口失败：/api/assets ' + requestFailureText(error) + '。本页保持空态，不显示任何虚构条目。';
+      empty.textContent = '资产信息暂时无法读取。本页保持空态，不显示虚构条目。';
     });
   }
 

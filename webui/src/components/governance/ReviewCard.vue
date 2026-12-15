@@ -142,7 +142,7 @@ function resolve(resolution: 'rework' | 'override') {
 .critic-card__verdict {
   display: inline-flex;
   align-items: center;
-  gap: 4px;
+  gap: var(--sp-1);
   padding: 1px 8px;
   border: 1px solid var(--border);
   border-radius: var(--radius-sm);

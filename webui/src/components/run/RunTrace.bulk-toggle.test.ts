@@ -7,7 +7,7 @@ import type {
   ChatStreamTimelineItem,
   ChatToolCallRenderItem,
 } from '@/types/chat'
-import ToolCallTimeline from '@/components/chat/ToolCallTimeline.vue'
+import ToolCallTimeline from '@/components/chat/turn/spine/ToolCallTimeline.vue'
 import { useToolDetailPreference } from '@/composables/useToolDetailPreference'
 import RunTrace from './RunTrace.vue'
 

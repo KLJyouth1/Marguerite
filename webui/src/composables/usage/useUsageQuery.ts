@@ -206,12 +206,45 @@ function aggregateSessions(sessions: SessionRow[]): UsageTotals {
     totals.cost += costUsd(row)
     totals.billedCost += costUsd(row, 'billed')
     totals.estimatedCost += costUsd(row, 'estimated')
-    totals.estimatedEventCount += finiteNumber(
+    const missing = finiteNumber(rawValue(row, 'missing_cost_entries', 'missingCostEntries'))
+    const estimated = finiteNumber(
       rawValue(row, 'estimated_event_count', 'estimatedEventCount'),
     )
-    totals.missingCostEntries += finiteNumber(rawValue(row, 'missing_cost_entries', 'missingCostEntries'))
+    totals.estimatedEventCount += estimated
+    totals.missingCostEntries += missing
+    const rowCalls = finiteNumber(rawValue(row, 'calls', 'eventCount'))
+    // 旧行可能没有 calls，但有逐组件计数。此时 missing+estimated 是可核实
+    // 的下界；两者都缺失时保持 0（未知），不按会话行数编造调用次数。
+    totals.eventCount += rowCalls > 0 ? rowCalls : missing + estimated
+
+    const sourceCounts = rawValue(row, 'cost_source_counts', 'costSourceCounts')
+    if (sourceCounts && typeof sourceCounts === 'object' && !Array.isArray(sourceCounts)) {
+      for (const [source, count] of Object.entries(sourceCounts as Record<string, unknown>)) {
+        totals.costSourceCounts[source] = (totals.costSourceCounts[source] || 0)
+          + finiteNumber(count)
+      }
+    } else {
+      const source = String(rawValue(row, 'cost_source', 'costSource') || 'none')
+      const sourceCount = source === 'unavailable'
+        ? missing
+        : source === 'Marguerite_estimate' || source === 'opensquilla_estimate'
+          ? estimated
+          : rowCalls
+      if (source !== 'none' && sourceCount > 0) {
+        totals.costSourceCounts[source] = (totals.costSourceCounts[source] || 0) + sourceCount
+      }
+    }
   }
   totals.totalTokens = totals.input + totals.output
+  if (totals.missingCostEntries > 0) {
+    const hasPricedComponent = totals.cost > 0
+      || totals.estimatedEventCount > 0
+      || Object.keys(totals.costSourceCounts).some(source => source !== 'unavailable')
+    totals.costSource = hasPricedComponent ? 'mixed' : 'unavailable'
+  } else {
+    const sources = Object.keys(totals.costSourceCounts)
+    totals.costSource = sources.length === 1 ? sources[0] : sources.length > 1 ? 'mixed' : 'none'
+  }
   return totals
 }
 
@@ -446,6 +479,8 @@ export function normalizeUsageStatusResponse(
     totals.cacheRead = finiteNumber(response.totalCacheReadTokens, totals.cacheRead)
     totals.cacheWrite = finiteNumber(response.totalCacheWriteTokens, totals.cacheWrite)
   }
+  const reasonCodes = ['legacy_usage_status']
+  if (totals.missingCostEntries > 0) reasonCodes.push('usage_unavailable')
   return {
     source: 'usage_status',
     mode: 'session_approximation',
@@ -467,7 +502,7 @@ export function normalizeUsageStatusResponse(
       pricing: 'legacy',
       exactFromMs: null,
       backfill: 'unavailable',
-      reasonCodes: ['legacy_usage_status'],
+      reasonCodes,
       anomalyCount: 0,
       legacyIncludedInTotals: range === 'all',
       legacyTotals: null,

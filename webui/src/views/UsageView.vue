@@ -258,7 +258,7 @@ async function refresh() {
 .usage-chart__legend-item {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
+  gap: var(--sp-2);
 }
 .usage-chart__swatch {
   display: inline-block;
@@ -284,7 +284,7 @@ async function refresh() {
 .usage-bars {
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: var(--sp-2);
 }
 .usage-bars__empty {
   display: flex;
@@ -303,8 +303,8 @@ async function refresh() {
   display: grid;
   grid-template-columns: minmax(0, 180px) 1fr auto;
   align-items: center;
-  gap: 10px;
-  padding: 5px 0;
+  gap: var(--sp-3);
+  padding: var(--sp-1) 0;
   background: transparent;
   border: 0;
   cursor: pointer;
@@ -446,7 +446,7 @@ async function refresh() {
   display: grid;
   grid-template-columns: 1fr 1fr;
   grid-template-rows: repeat(3, minmax(20px, auto)) auto;
-  gap: 4px 12px;
+  gap: var(--sp-1) var(--sp-3);
   flex: 1;
   margin: 0;
   font-size: var(--fs-xs);
@@ -507,7 +507,7 @@ async function refresh() {
 }
 .usage-table th {
   text-align: left;
-  padding: 10px 12px;
+  padding: var(--sp-3) var(--sp-3);
   font-size: inherit;
   font-weight: 600;
   letter-spacing: 0;
@@ -517,7 +517,7 @@ async function refresh() {
   white-space: nowrap;
 }
 .usage-table td {
-  padding: 10px 12px;
+  padding: var(--sp-3) var(--sp-3);
   border-bottom: 1px solid color-mix(in srgb, var(--border) 50%, transparent);
   vertical-align: middle;
 }
@@ -572,7 +572,7 @@ async function refresh() {
 .usage-model-toggle {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
+  gap: var(--sp-2);
   background: transparent;
   border: 0;
   padding: 0;
@@ -598,8 +598,8 @@ async function refresh() {
 .usage-expand-row {
   background: var(--bg-elevated);
 }
-.usage-expand-cell {
-  padding: 0 !important;
+td.usage-expand-cell[colspan] {
+  padding: 0;
 }
 .usage-expand {
   padding: var(--sp-3) var(--sp-4);
@@ -638,21 +638,21 @@ async function refresh() {
 .usage-expand__notice {
   font-size: var(--fs-xs);
   color: var(--warn);
-  padding: 4px 8px;
+  padding: var(--sp-1) var(--sp-2);
   background: color-mix(in srgb, var(--warn) 8%, transparent);
   border-radius: var(--radius-sm);
 }
 .usage-expand__list {
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: var(--sp-2);
 }
 .usage-expand__row {
   display: grid;
   grid-template-columns: minmax(0, 1fr) 120px 80px 80px 100px;
   align-items: center;
   gap: var(--sp-2);
-  padding: 6px 8px;
+  padding: var(--sp-2) var(--sp-2);
   background: var(--bg-surface);
   border: 1px solid var(--border);
   border-radius: var(--radius-sm);
@@ -671,7 +671,7 @@ async function refresh() {
 .usage-expand__share {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: var(--sp-2);
 }
 .usage-expand__share-track {
   flex: 1;
@@ -824,7 +824,7 @@ async function refresh() {
     align-items: baseline;
     justify-content: space-between;
     gap: var(--sp-3);
-    padding: 5px 0;
+    padding: var(--sp-1) 0;
     border-bottom: 1px solid color-mix(in srgb, var(--border) 45%, transparent);
     text-align: right;
   }

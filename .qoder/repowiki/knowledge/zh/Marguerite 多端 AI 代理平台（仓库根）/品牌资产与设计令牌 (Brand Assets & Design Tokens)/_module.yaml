@@ -1,0 +1,29 @@
+schema_version: 1
+module_path: brand_assets
+title: 品牌资产与设计令牌 (Brand Assets & Design Tokens)
+scope:
+    - brand/
+    - design/
+source_files: []
+depends_on: []
+related_to:
+    - path: gui_tauri
+      reason: Tauri 壳层打包并注入品牌 SVG、Logo 与设计令牌，作为跨平台 GUI 的品牌来源
+kk_module_id: 62fc99bd-e3e7-4689-a9ef-3c05d1c36374
+kk_ordinal: 5
+kk_cards:
+    architecture_design:
+        id: 5bc0d3c5-ef0b-46cc-8fef-c47c6de075ec
+        title: 品牌资产与设计令牌 (Brand Assets & Design Tokens)
+    coding_conventions:
+        id: 79d31e4e-9a87-4e49-9ab3-4d9f1e607f7e
+        title: 品牌资产与设计令牌 (Brand Assets & Design Tokens)
+    overview:
+        id: a73330c7-8e5d-470b-8da0-17498b5a2f30
+        title: 品牌资产与设计令牌 (Brand Assets & Design Tokens)
+    tech_stack:
+        id: 4bb8675b-18a4-4382-b915-0c65aecc5d38
+        title: 品牌资产与设计令牌 (Brand Assets & Design Tokens)
+    unique_setup_and_commands:
+        id: e2a786bb-2e13-4a97-a5b0-8b1c8211edf9
+        title: 品牌资产与设计令牌 (Brand Assets & Design Tokens)

@@ -107,7 +107,11 @@ const sheetLabel = computed(() => t('chat.line.castTitle'))
 
 const stageTitle = computed(() => {
   if (!props.stage) return ''
-  const label = props.catalog.patterns.find((p) => p.id === props.stage?.pattern)?.label ?? props.stage.pattern
+  const pattern = props.stage.pattern
+  // 语言包优先（EN 不露后端中文标签）；机器键不上屏，兜底词查 chat.line.pattern.*。
+  const key = `chat.line.pattern.${pattern}`
+  const text = t(key)
+  const label = text !== key ? text : (props.catalog.patterns.find((p) => p.id === pattern)?.label ?? pattern)
   return `${props.stage.id} · ${label}`
 })
 
@@ -175,7 +179,7 @@ function clearCast(): void {
 .cast__list {
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: var(--sp-2);
   margin: 0;
   padding: 0;
   list-style: none;
@@ -226,7 +230,7 @@ function clearCast(): void {
 
 .cast__notice {
   margin: 0;
-  padding: 8px 10px;
+  padding: var(--sp-2) var(--sp-3);
   border: 1px dashed var(--hairline);
   border-radius: var(--radius-sm);
   font-size: var(--fs-2xs);
@@ -236,7 +240,7 @@ function clearCast(): void {
 .cast__foot {
   display: flex;
   justify-content: flex-end;
-  gap: 8px;
+  gap: var(--sp-2);
   margin-top: auto;
 }
 
@@ -247,7 +251,7 @@ function clearCast(): void {
   color: var(--text);
   cursor: pointer;
   font-size: var(--fs-xs);
-  padding: 5px 12px;
+  padding: var(--sp-1) var(--sp-3);
 }
 
 .cast__btn:disabled {

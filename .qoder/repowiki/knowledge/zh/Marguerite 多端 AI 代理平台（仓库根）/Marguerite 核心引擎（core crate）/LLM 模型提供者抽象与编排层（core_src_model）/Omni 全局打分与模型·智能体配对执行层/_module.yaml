@@ -1,0 +1,27 @@
+schema_version: 1
+module_path: core_engine/model_provider_layer/omni_pairing_execution
+title: Omni 全局打分与模型·智能体配对执行层
+scope:
+    - core/src/model/omni.rs
+    - core/src/model/omni_execution.rs
+    - core/src/model/pairing.rs
+source_files: []
+depends_on: []
+related_to:
+    - path: core_engine/model_provider_layer/prompt_contract_tokenizer
+      reason: Omni 评分执行依赖提示词契约与分词器产出确定性 token 预算用于选模型
+kk_module_id: 2cb50ec9-a9f8-4c49-ad2f-67af3e6a5bc4
+kk_ordinal: 1
+kk_cards:
+    architecture_design:
+        id: fa0b1628-abcd-4eee-89fa-6358957884c8
+        title: Omni 全局打分与模型·智能体配对执行层
+    coding_conventions:
+        id: 168d06f4-ce3a-441d-839b-1448309d3578
+        title: Omni 全局打分与模型·智能体配对执行层
+    overview:
+        id: c649c013-81ce-4631-9dd9-4d3ae75c58fe
+        title: Omni 全局打分与模型·智能体配对执行层
+    tech_stack:
+        id: 7668dbce-0d88-4e93-8397-497ed49d6a17
+        title: Omni 全局打分与模型·智能体配对执行层

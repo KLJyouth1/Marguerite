@@ -10,7 +10,9 @@ export interface SettingsSearchEntry {
 const SECTION_KEYWORDS: Record<string, string[]> = {
   connection: ['gateway', 'endpoint', 'host', 'port', 'token', '连接', '网关'],
   runtime: ['desktop', 'logs', 'restart', 'update', '运行时', '日志', '重启'],
+  windows: ['window', 'multi-screen', 'monitor', 'layout', 'second screen', '窗口', '多屏', '分屏', '屏幕'],
   doctor: ['health', 'diagnostics', 'status', '体检', '诊断'],
+  devices: ['pairing', 'pair code', 'phone', 'mobile', 'device', '配对', '配对码', '手机', '设备'],
   provider: ['api key', 'model service', 'base url', 'provider', '密钥', '模型', '服务商'],
   modelStrategy: ['routing', 'router', 'ensemble', 'fallback', '路由', '模型策略'],
   capabilities: ['tools', 'skills', 'vision', '能力', '工具', '技能'],

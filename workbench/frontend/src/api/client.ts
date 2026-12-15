@@ -33,6 +33,7 @@ import type {
   TokenizeResult,
   TtcResult,
 } from '../types/contract';
+import { fetchWithAuth } from './auth';
 
 /**
  * Base URL for the Marguerite backend.
@@ -67,7 +68,7 @@ function buildQuery(params: Record<string, string | number | undefined>): string
 async function request<T>(url: string, init?: RequestInit): Promise<T> {
   let response: Response;
   try {
-    response = await fetch(url, {
+    response = await fetchWithAuth(url, {
       method: init?.method ?? 'GET',
       headers: {
         'Content-Type': 'application/json',

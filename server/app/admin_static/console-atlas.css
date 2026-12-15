@@ -3,7 +3,7 @@
    owning layout, tables, forms or focus behaviour. */
 
 :root {
-  --atlas-accent: color-mix(in srgb, var(--sage, #9aac8d) 78%, white);
+  --atlas-accent: color-mix(in srgb, var(--accent, #60a5fa) 72%, white);
   --atlas-line: color-mix(in srgb, currentColor 13%, transparent);
   --atlas-line-soft: color-mix(in srgb, currentColor 7%, transparent);
 }
@@ -41,8 +41,8 @@ body {
   position: relative;
 }
 
-.brand-mark::after,
-.topbar .mark::after {
+.brand-mark:not(.brand-mark--official)::after,
+.topbar .mark:not(img)::after {
   content: "";
   position: absolute;
   inset: -5px;
@@ -71,15 +71,7 @@ body {
 }
 
 .view-head::after {
-  content: "FIELD / OBSERVATORY";
-  position: absolute;
-  top: 2px;
-  right: 0;
-  color: var(--ink-3, currentColor);
-  font: 500 10px/1.4 var(--mono, monospace);
-  letter-spacing: .26em;
-  opacity: .48;
-  pointer-events: none;
+  content: none;
 }
 
 .panel,

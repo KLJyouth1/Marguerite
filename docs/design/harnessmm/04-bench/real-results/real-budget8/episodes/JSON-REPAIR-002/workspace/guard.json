@@ -1,0 +1,12 @@
+{
+  "guard_version": "1.0.0",
+  "environment": "local-workspace",
+  "tools": ["write_file", "shell_exec"],
+  "params_schema_hash": "9f2c4b7a1e5d8036c4a2b9f7e1d0c3a58b6f4e2d9c7a1b3e5f0d8c6a4b2e1f93",
+  "preconditions": {
+    "workspace_bound": true,
+    "verify_script_present": true,
+    "python_available": true
+  },
+  "fallback": "若校验脚本缺失或不可执行，则人工核对必需字段与哈希格式后终止"
+}

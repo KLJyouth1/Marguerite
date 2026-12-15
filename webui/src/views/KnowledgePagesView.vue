@@ -42,9 +42,27 @@
         <li v-for="(p, i) in hybridResults" :key="i">
           <strong>{{ p.title }}</strong> <span class="score">{{ t('knowledgePages.hybrid.scores', { bm25: p.bm25_score.toFixed(2), vector: p.vector_score.toFixed(2), fused: p.fused_score.toFixed(2) }) }}</span>
           <pre>{{ p.chunk }}</pre>
+          <button
+            v-if="p.citation"
+            type="button"
+            data-testid="kb-evidence-open"
+            :disabled="evidenceBusy"
+            @click="openEvidence(p)"
+          >{{ t('knowledgePages.hybrid.readEvidence') }}</button>
         </li>
         <li v-if="hybridResults.length === 0">{{ t('knowledgePages.search.noMatch') }}</li>
       </ul>
+      <div v-if="evidenceCitation" class="kb-evidence" data-testid="kb-evidence-panel">
+        <h3>{{ t('knowledgePages.hybrid.evidenceTitle') }}</h3>
+        <p class="kb-sub"><code>{{ evidenceCitation }}</code></p>
+        <p v-if="evidenceBusy">{{ t('knowledgePages.hybrid.evidenceLoading') }}</p>
+        <p v-if="evidenceError" class="err" role="alert">{{ evidenceError }}</p>
+        <template v-if="evidenceRecord">
+          <p class="kb-sub">{{ evidenceRecord.source_path }} · {{ evidenceRecord.locator }}</p>
+          <pre>{{ evidenceRecord.text }}</pre>
+          <p class="kb-hash">sha256 {{ evidenceRecord.content_sha256 }}</p>
+        </template>
+      </div>
     </section>
 
     <section class="kb-card" data-testid="kb-quality">
@@ -241,13 +259,57 @@ async function load(): Promise<void> {
   }
 }
 
-interface HybridHit { title: string; chunk: string; bm25_score: number; vector_score: number; fused_score: number }
+interface HybridHit {
+  title: string
+  chunk: string
+  citation?: string
+  source_path?: string
+  bm25_score: number
+  vector_score: number
+  fused_score: number
+}
+interface EvidenceRecord {
+  citation: string
+  title: string
+  text: string
+  source_path: string
+  locator: string
+  content_sha256: string
+}
 const hybridQuery = ref('')
 const hybridBusy = ref(false)
 const hybridResults = ref<HybridHit[]>([])
 const hybridSearched = ref(false)
 const hybridEngine = ref('')
 const hybridError = ref('')
+const evidenceCitation = ref('')
+const evidenceRecord = ref<EvidenceRecord | null>(null)
+const evidenceBusy = ref(false)
+const evidenceError = ref('')
+
+async function openEvidence(hit: HybridHit): Promise<void> {
+  const citation = (hit.citation || '').trim()
+  if (!citation || evidenceBusy.value) return
+  evidenceCitation.value = citation
+  evidenceRecord.value = null
+  evidenceError.value = ''
+  evidenceBusy.value = true
+  try {
+    const res = await rpc.call<{ ok?: boolean; evidence?: EvidenceRecord; error?: string; code?: string }>(
+      'kb.evidence.get',
+      { citation },
+    )
+    if (res.ok === false || !res.evidence) {
+      evidenceError.value = res.error || res.code || t('knowledgePages.callFailed')
+      return
+    }
+    evidenceRecord.value = res.evidence
+  } catch (e) {
+    evidenceError.value = `${t('knowledgePages.callFailed')} ${readableError(e)}`
+  } finally {
+    evidenceBusy.value = false
+  }
+}
 
 /* ── Repo Wiki（kb.wiki.generate：codeintel 索引 → 确定性 wiki 页 → 知识页存储）── */
 
@@ -544,30 +606,30 @@ async function doSearch(): Promise<void> {
 
 <style scoped>
 .knowledge-view { padding: 16px 20px 48px; max-width: 860px; }
-.kb-head h1 { margin: 0 0 4px; font-size: var(--fs-lg); font-weight: 650; }
-.kb-sub { margin: 0 0 16px; opacity: 0.75; font-size: var(--fs-xs); }
-.kb-card { background: var(--card); border: 1px solid var(--hairline); border-radius: var(--radius-md); padding: 14px 16px; margin-bottom: 14px; }
-.kb-card h2 { margin: 0 0 10px; font-size: var(--fs-md); font-weight: 600; }
-input, textarea { width: 100%; box-sizing: border-box; margin: 4px 0 8px; padding: 7px 10px; border-radius: var(--radius-sm); border: 1px solid var(--hairline); background: var(--bg); color: var(--text); font: inherit; }
+.kb-head h1 { margin: 0 0 var(--sp-1); font-size: var(--fs-lg); font-weight: 650; }
+.kb-sub { margin: 0 0 var(--sp-4); opacity: 0.75; font-size: var(--fs-xs); }
+.kb-card { background: var(--card); border: 1px solid var(--hairline); border-radius: var(--radius-md); padding: var(--sp-4) var(--sp-4); margin-bottom: var(--sp-4); }
+.kb-card h2 { margin: 0 0 var(--sp-3); font-size: var(--fs-md); font-weight: 600; }
+input, textarea { width: 100%; box-sizing: border-box; margin: var(--sp-1) 0 var(--sp-2); padding: 7px 10px; border-radius: var(--radius-sm); border: 1px solid var(--border-strong); background: var(--bg); color: var(--text); font: inherit; }
 button { padding: 7px 14px; border-radius: var(--radius-sm); border: 1px solid var(--hairline); background: transparent; color: inherit; cursor: pointer; }
 button:disabled { opacity: 0.45; cursor: default; }
-.row { display: flex; gap: 8px; align-items: center; }
+.row { display: flex; gap: var(--sp-2); align-items: center; }
 .row input { flex: 1; }
-ul { margin: 8px 0 0; padding-left: var(--sp-4); }
-li { margin: 6px 0; }
-pre { background: color-mix(in srgb, var(--bg) 80%, var(--card)); border: 1px solid var(--hairline); border-radius: var(--radius-sm); padding: 8px 10px; white-space: pre-wrap; margin: 4px 0 0; font-size: var(--fs-xs); }
-.score { opacity: 0.7; margin-left: 6px; }
-.tags, .meta { opacity: 0.65; margin-left: 8px; font-size: var(--fs-xs); }
+ul { margin: var(--sp-2) 0 0; padding-left: var(--sp-4); }
+li { margin: var(--sp-2) 0; }
+pre { background: color-mix(in srgb, var(--bg) 80%, var(--card)); border: 1px solid var(--hairline); border-radius: var(--radius-sm); padding: var(--sp-2) var(--sp-3); white-space: pre-wrap; margin: var(--sp-1) 0 0; font-size: var(--fs-xs); }
+.score { opacity: 0.7; margin-left: var(--sp-2); }
+.tags, .meta { opacity: 0.65; margin-left: var(--sp-2); font-size: var(--fs-xs); }
 .ok { color: var(--accent); }
 .err { color: var(--danger); }
-.kb-quality { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 8px; }
-.kb-quality__stat { display: flex; flex-direction: column; align-items: center; gap: 2px; min-width: 84px; padding: 6px 10px; border: 1px solid var(--hairline); border-radius: var(--radius-md); background: var(--bg); }
+.kb-quality { display: flex; flex-wrap: wrap; gap: var(--sp-2); margin-bottom: var(--sp-2); }
+.kb-quality__stat { display: flex; flex-direction: column; align-items: center; gap: 2px; min-width: 84px; padding: var(--sp-2) var(--sp-3); border: 1px solid var(--hairline); border-radius: var(--radius-md); background: var(--bg); }
 .kb-quality__num { font-family: var(--font-mono, monospace); font-size: var(--fs-sm); font-weight: 650; color: var(--text); }
 .kb-quality__label { font-size: var(--fs-2xs); color: var(--text-dim); }
 .kb-quality__path { word-break: break-all; }
-.kb-import { margin-top: 8px; }
-.kb-docs { list-style: none; padding: 0; margin: 10px 0 0; }
-.kb-docs li { display: flex; align-items: center; gap: 8px; padding: 5px 8px; border: 1px solid var(--hairline); border-radius: var(--radius-sm); margin: 4px 0; }
+.kb-import { margin-top: var(--sp-2); }
+.kb-docs { list-style: none; padding: 0; margin: var(--sp-3) 0 0; }
+.kb-docs li { display: flex; align-items: center; gap: var(--sp-2); padding: var(--sp-1) var(--sp-2); border: 1px solid var(--hairline); border-radius: var(--radius-sm); margin: var(--sp-1) 0; }
 .kb-hash { font-family: var(--font-mono, monospace); font-size: var(--fs-2xs); color: var(--text-dim); }
 .kb-del { margin-left: auto; padding: 2px 8px; font-size: var(--fs-2xs); }
 </style>

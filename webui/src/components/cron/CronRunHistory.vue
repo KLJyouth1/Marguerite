@@ -158,8 +158,8 @@ function stringField(source: Record<string, unknown>, key: string): string {
   color: var(--text-muted);
   cursor: pointer;
   display: inline-flex;
-  gap: 4px;
-  padding: 4px 8px;
+  gap: var(--sp-1);
+  padding: var(--sp-1) var(--sp-2);
   transition: background var(--transition), border-color var(--transition), color var(--transition);
 }
 

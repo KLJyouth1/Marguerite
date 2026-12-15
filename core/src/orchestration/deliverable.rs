@@ -181,11 +181,7 @@ fn explicit_artifact_paths(text: &str) -> Vec<String> {
 
 /// 文件扩展名 → 交付物种类（显式路径用；未知扩展名归 `Other`）。
 fn kind_for_path(path: &str) -> DeliverableKind {
-    let ext = path
-        .rsplit('.')
-        .next()
-        .unwrap_or("")
-        .to_ascii_lowercase();
+    let ext = path.rsplit('.').next().unwrap_or("").to_ascii_lowercase();
     match ext.as_str() {
         "html" | "htm" => DeliverableKind::HtmlPage,
         "pptx" | "ppt" => DeliverableKind::Presentation,
@@ -277,8 +273,22 @@ fn kind_intent(kind: DeliverableKind) -> IntentType {
 /// 即视为该关键词成立。纯规则、离线可测、零 LLM。
 fn affirmed_occurrence(lower: &str, kw: &str) -> bool {
     const NEG: &[&str] = &[
-        "不要", "不用", "别", "禁止", "勿", "不得", "不许", "无需", "不需要", "避免", "拒绝",
-        "no ", "not ", "without ", "avoid ", "don't",
+        "不要",
+        "不用",
+        "别",
+        "禁止",
+        "勿",
+        "不得",
+        "不许",
+        "无需",
+        "不需要",
+        "避免",
+        "拒绝",
+        "no ",
+        "not ",
+        "without ",
+        "avoid ",
+        "don't",
     ];
     const BOUND: &[char] = &['。', '！', '？', '；', '，', '\n', '.', '!', '?', ';', ','];
     let mut start = 0;
@@ -327,7 +337,11 @@ pub fn detect(text: &str) -> Option<DeliverableContract> {
         let mut prev: Option<String> = None;
         if searched {
             let topic = crate::tools::builtin::distill_query(trimmed);
-            let topic = if topic.trim().is_empty() { trimmed.to_string() } else { topic };
+            let topic = if topic.trim().is_empty() {
+                trimmed.to_string()
+            } else {
+                topic
+            };
             deliverables.push(DeliverableSpec {
                 id: "d1".to_string(),
                 kind: DeliverableKind::Research,
@@ -629,14 +643,11 @@ mod tests {
 
     #[test]
     fn explicit_paths_with_search_prepend_research() {
-        let c = detect("搜索资料并写成 notes/a.md 和 notes/b.html")
-            .expect("检索 + 两个显式文件应复合");
+        let c =
+            detect("搜索资料并写成 notes/a.md 和 notes/b.html").expect("检索 + 两个显式文件应复合");
         assert_eq!(c.deliverables.len(), 3);
         assert_eq!(c.deliverables[0].kind, DeliverableKind::Research);
-        assert_eq!(
-            c.deliverables[1].target_path.as_deref(),
-            Some("notes/a.md")
-        );
+        assert_eq!(c.deliverables[1].target_path.as_deref(), Some("notes/a.md"));
         assert_eq!(
             c.deliverables[2].target_path.as_deref(),
             Some("notes/b.html")

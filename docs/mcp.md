@@ -34,6 +34,71 @@ mcp:
       url: "http://127.0.0.1:3000/mcp"
 ```
 
+### 官方托管 MCP（HTTP JSON-RPC）
+
+官方端点为 `POST https://marguerite.gxggm.com/api/mcp/v1`，协议版本 `2025-03-26`。
+健康检查为 `GET /api/mcp/v1/healthz`；数据面使用 `Authorization: Bearer mgmcp_...`，
+不接受用站点登录 Cookie 替代 API Key。
+
+接入流程：
+
+1. 登录官网并完成邮箱验证，在 `/mcp-apply.html` 提交真实用途；低风险申请自动批准，
+   命中人工复核规则的申请由管理员在后台处理。
+2. 首次批准时网页显示一次 Key，同时可通过加密的一次性领取链接取回；邮件只发送领取入口。
+   领取成功后 token 立即失效，重复领取不会再次返回 Key。
+3. 在账户中心 `/account/` 的 MCP 分区查看前缀、状态、scope 与 RPM，或吊销 Key。
+   已批准申请可重新签发；普通用户只能继承既有权限，不能自行扩大 scope。
+
+权限边界：
+
+| Scope | 工具 |
+|---|---|
+| `market.read` | `market.daily_bars`、`market.indicators`、`market.ping` |
+| `account.read` | `account.whoami` |
+| `backtest.run` | `backtest.sma` |
+| `paper.trade` | `paper.account.create`、`paper.account.snapshot`、`paper.order.place`、`paper.order.fill`、`paper.order.cancel` |
+
+新 Key 默认只有 `market.read` 与 `account.read`，RPM 默认 60。`backtest.run` 和
+`paper.trade` 必须由管理员显式授予；管理员策略更新会在下一次请求生效，并记录前后值审计。
+Key 明文只在签发/轮换响应或一次性领取响应中出现，数据库仅保存前缀和 SHA-256 哈希。
+
+股票工具只提供公开日线研究、SMA 回测与模拟盘，不连接券商、不真实下单，也不承诺收益。
+腾讯公开行情可能延迟，再分发与商用许可需由运营方另行核实；回测包含手续费/滑点假设，
+历史结果不代表未来表现。模拟盘按 Key 绑定的用户与组织隔离，写订单必须提供幂等键。
+
+应用申请、领取与 Key 管理使用同一站点会话和 CSRF 校验；管理员审核、拒绝和策略调整
+另需平台管理员 MFA/RBAC。HTTP 错误使用 `{ok:false,code,error}`；JSON-RPC 工具执行错误
+放在 `result.isError` 与结构化内容中，scope 不足等预处理错误使用对应 HTTP 状态和
+JSON-RPC `error.data.code`。
+
+#### 桌面端 / CLI 接入（Bearer 配置）
+
+桌面端与 CLI 通过 `core/src/mcp/mod.rs` 的 `client_from_config()` 统一构造客户端：
+HTTP 服务器在此解析 Bearer，stdio 服务器不读取 HTTP 凭证；编排器与 `marguerite mcp tools`
+都走这一条路径，不再各自 `McpClient::new(url)`。两种配置方式：
+
+```yaml
+mcp:
+  servers:
+    - name: "marguerite-official"
+      url: "https://marguerite.gxggm.com/api/mcp/v1"
+      # 方式一：进程环境变量（推荐，Key 不落配置文件）
+      bearer_token_env: "MARGUERITE_MCP_TOKEN"
+    - name: "marguerite-official-ref"
+      url: "https://marguerite.gxggm.com/api/mcp/v1"
+      # 方式二：加密凭证台账引用 <scope>/<id>
+      bearer_token_ref: "mcp/official"
+```
+
+解析优先级：`bearer_token_env` > `bearer_token_ref` > 无认证。两条都不配时保持旧的
+无认证行为（不发 `Authorization`）；**一旦声明了引用而密钥缺失、为空或类型不符，
+构造直接报错并跳过该服务器，不会退化成匿名请求**。Key 只驻留内存：
+`BearerToken` 的 `Debug` 输出不含明文，配置、列表与日志里只出现
+`bearerTokenConfigured` 之类的布尔事实。凭证台账写入走既有的 BYOK 主密钥加密。
+
+协议版本由服务端协商：网关 `initialize` 发送 `2024-11-05`，官方端点在
+`SUPPORTED_PROTOCOL_VERSIONS` 内按请求版本应答，超出范围时回落到 `2025-03-26`。
+
 ## 工具注册表（`core/src/mcp/registry.rs`）
 
 统一封装工具执行入口，`ToolExecutor` trait：

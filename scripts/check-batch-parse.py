@@ -42,6 +42,22 @@ UNESCAPED_REDIRECT = re.compile(r"(?<!\^)([<>])(&?)")
 # the resulting "'...' is not recognized" is the validator's own artifact. Measured
 # 2026-11-13 on scripts/build-target.cmd:21.
 VAR_COMMAND = re.compile(r"^(\s*@?)(%[^%\s]+%)")
+# A command position can also open with a quoted path or a quoted variable
+# expansion: `"%JAVA_EXE%" %DEFAULT_JVM_OPTS% …`. Same reasoning as VAR_COMMAND —
+# the dry run cannot know the value, so leaving it live makes cmd try to run the
+# empty string and manufactures `'""' is not recognized`. Measured 2026-12-14 on
+# mobile/android/gradlew.bat (the official Gradle wrapper: pure ASCII, CRLF, no
+# BOM, and clean under check-cmd-line-endings.py) — the file is parse-healthy and
+# the error was this validator's own artifact.
+# Narrowed on purpose: only a quote that opens a path/variable token is neutered
+# (`"%…`, `"C:\…`, `".\…`, `"\\…`). A quote opening mojibake or plain text stays
+# live, so a real mid-character phantom command still reaches stderr.
+_QUOTE_PATH = r'"(?=%|[A-Za-z]:[\\/]|\.{1,2}[\\/]|[\\/])'
+QUOTED_LINE_COMMAND = re.compile(r"^(\s*@?)(" + _QUOTE_PATH + r")")
+QUOTED_SEPARATOR_COMMAND = re.compile(r"([&|]\s*@?)(" + _QUOTE_PATH + r")")
+QUOTED_GROUP_COMMAND = re.compile(r"^(\s*\(\s*@?)(" + _QUOTE_PATH + r")")
+QUOTED_IF_BLOCK_COMMAND = re.compile(r"^(\s*if\b.*?\(\s*@?)(" + _QUOTE_PATH + r")")
+QUOTED_ELSE_BLOCK_COMMAND = re.compile(r"^(\s*else\b.*?\(\s*@?)(" + _QUOTE_PATH + r")")
 
 
 def neuter(text: str) -> str:
@@ -77,12 +93,20 @@ def neuter(text: str) -> str:
                 line = LINE_COMMAND.sub(r"\1echo", line, count=1)
             elif command_name == "else" and "(" not in line:
                 line = LINE_COMMAND.sub(r"\1echo", line, count=1)
+            elif QUOTED_LINE_COMMAND.match(line):
+                # Quoted path/variable in command position (see QUOTED_LINE_COMMAND).
+                line = QUOTED_LINE_COMMAND.sub(r"\1echo ", line, count=1)
             else:
                 line = IF_BLOCK_COMMAND.sub(r"\1echo", line)
                 line = ELSE_BLOCK_COMMAND.sub(r"\1echo", line)
             # Neutralize commands after &, &&, ||, | and a line-opening group.
             line = GROUP_COMMAND.sub(r"\1echo", line)
             line = SEPARATOR_COMMAND.sub(r"\1echo", line)
+            # Same positions, but the command opens with a quoted path/variable.
+            line = QUOTED_GROUP_COMMAND.sub(r"\1echo ", line)
+            line = QUOTED_SEPARATOR_COMMAND.sub(r"\1echo ", line)
+            line = QUOTED_IF_BLOCK_COMMAND.sub(r"\1echo ", line)
+            line = QUOTED_ELSE_BLOCK_COMMAND.sub(r"\1echo ", line)
         # Redirection is never needed for parser validation. Escape both forms so
         # even an echo cannot create, truncate or read a file as a side effect.
         # The whole `>file`/`2>&1` token goes at once: escaping `>` while leaving
@@ -159,7 +183,7 @@ def self_test() -> int:
         return 2
     with tempfile.TemporaryDirectory(prefix="bat-parse-selftest-") as tmp:
         root = Path(tmp)
-        victims = [root / f"victim-{index}.txt" for index in range(1, 4)]
+        victims = [root / f"victim-{index}.txt" for index in range(1, 5)]
         for victim in victims:
             victim.write_text("keep", encoding="ascii")
         effect = root / "redirected-effect.txt"
@@ -171,7 +195,13 @@ def self_test() -> int:
             'echo pipe 2^>nul | find /v "" >nul\n'
             'for %x in (1) do (\n'
             f'  del "{victims[2]}"\n'
-            ')\n',
+            ')\n'
+            # Quoted variable / quoted path in command position: both must be
+            # neutered. Left live, cmd tries to run the empty string and this
+            # self-test goes red on the validator's own artifact (measured
+            # 2026-12-14 on the Gradle wrapper).
+            f'"%NOT_DEFINED_VAR%\\tool.exe" del "{victims[3]}"\n'
+            f'"Z:\\nope\\tool.exe" del "{victims[3]}"\n',
             encoding="ascii",
         )
         rc = check(script, root / "details.log")

@@ -444,7 +444,7 @@ useDialogA11y(dialogRef, computed(() => props.open), close, {
   right: 9px;
   transform: none;
 }
-.keepalive-dialog__input-wrap { align-items: center; background: var(--bg-elevated); border: 1px solid var(--border); border-radius: var(--radius-sm); display: flex; overflow: hidden; }
+.keepalive-dialog__input-wrap { align-items: center; background: var(--bg-elevated); border: 1px solid var(--border-strong); border-radius: var(--radius-sm); display: flex; overflow: hidden; }
 .keepalive-dialog__input-wrap input { background: transparent; border: 0; border-radius: 0; color: var(--text); min-width: 0; padding: 8px 10px; width: 100%; }
 .keepalive-dialog__input-wrap input:focus { box-shadow: none; }
 .keepalive-dialog__input-wrap:focus-within { border-color: var(--accent); box-shadow: var(--focus-ring); }

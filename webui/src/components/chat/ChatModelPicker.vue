@@ -1220,7 +1220,7 @@ onBeforeUnmount(() => {
 .model-picker--compact .model-picker__trigger {
   min-height: 1.625rem;
   padding: 0.0625rem 0.5rem;
-  gap: 5px;
+  gap: var(--sp-1);
   max-width: 12rem;
   background: var(--bg-elevated, var(--bg-surface));
   font-family: var(--font-mono);
@@ -1541,7 +1541,7 @@ onBeforeUnmount(() => {
   display: inline-flex;
   flex: 0 0 auto;
   align-items: center;
-  gap: 6px;
+  gap: var(--sp-2);
 }
 
 .model-picker__caps-modality {
@@ -1569,7 +1569,7 @@ onBeforeUnmount(() => {
 
 .model-picker__caps-pill {
   min-width: 30px;
-  padding: 0 6px;
+  padding: 0 var(--sp-2);
   border: 1px solid var(--border);
   border-radius: var(--radius-pill);
   color: var(--text-dim);
@@ -1638,10 +1638,10 @@ onBeforeUnmount(() => {
   position: fixed;
   z-index: 80;
   display: grid;
-  gap: 10px;
+  gap: var(--sp-3);
   max-height: min(60vh, 420px);
   overflow-y: auto;
-  padding: 10px 12px;
+  padding: var(--sp-3) var(--sp-3);
   border: 1px solid var(--border-strong);
   border-radius: var(--radius-md);
   background: var(--bg-elevated, var(--bg-surface));
@@ -1678,8 +1678,8 @@ onBeforeUnmount(() => {
 
 .model-picker__card-block {
   display: grid;
-  gap: 4px;
-  padding-top: 8px;
+  gap: var(--sp-1);
+  padding-top: var(--sp-2);
   border-top: 1px solid var(--border);
 }
 
@@ -1695,7 +1695,7 @@ onBeforeUnmount(() => {
 .model-picker__card-row {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: var(--sp-2);
 }
 
 .model-picker__card-value {
@@ -1724,7 +1724,7 @@ onBeforeUnmount(() => {
 .model-picker__efforts {
   display: flex;
   flex-wrap: wrap;
-  gap: 4px;
+  gap: var(--sp-1);
 }
 
 .model-picker__effort-chip {
@@ -1759,7 +1759,7 @@ onBeforeUnmount(() => {
   display: flex;
   align-items: center;
   flex-wrap: wrap;
-  gap: 4px;
+  gap: var(--sp-1);
 }
 
 .model-picker__modality-axis {
@@ -1839,7 +1839,7 @@ onBeforeUnmount(() => {
 .model-picker__input {
   min-height: 30px;
   padding: 0 var(--sp-2);
-  border: 1px solid var(--border);
+  border: 1px solid var(--border-strong);
   border-radius: var(--radius-sm);
   background: var(--bg-surface-2);
   color: var(--text);

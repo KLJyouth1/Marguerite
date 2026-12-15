@@ -1,0 +1,26 @@
+schema_version: 1
+module_path: backend_server/app_ecosystem
+title: 生态市场（Ecosystem）订单、结算与内容货架后端
+scope:
+    - server/app/ecosystem/
+source_files: []
+depends_on: []
+related_to: []
+kk_module_id: 60319b8f-4818-42e5-b6d5-28e6542052e1
+kk_ordinal: 2
+kk_cards:
+    architecture_design:
+        id: f9052984-a411-4ac2-bb42-3ceb5b9f7125
+        title: 生态市场（Ecosystem）订单、结算与内容货架后端
+    coding_conventions:
+        id: 11d53632-4296-4b6d-9094-ea7653a7d5e8
+        title: 生态市场（Ecosystem）订单、结算与内容货架后端
+    overview:
+        id: 5e166b92-0a68-44f0-9eeb-98c884e302e0
+        title: 生态市场（Ecosystem）订单、结算与内容货架后端
+    tech_stack:
+        id: b6848c43-bf5c-40d4-a23f-e834a41e5120
+        title: 生态市场（Ecosystem）订单、结算与内容货架后端
+    unique_setup_and_commands:
+        id: 2b5c2659-8aab-4248-a6c9-68ec038e6680
+        title: 生态市场（Ecosystem）订单、结算与内容货架后端

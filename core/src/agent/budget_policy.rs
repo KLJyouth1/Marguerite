@@ -160,17 +160,46 @@ fn score_task(text: &str, planned_members: usize, tool_count: usize) -> u32 {
     score += (text.chars().count() / 400).min(3) as u32;
     // 多步 / 深链路信号。
     const DEEP_SIGNALS: &[&str] = &[
-        "重构", "架构", "迁移", "端到端", "审计", "研究", "调研", "实现", "部署", "验证",
-        "多文件", "并行", "团队", "蜂群", "生成", "建模", "视频", "游戏", "报告", "测试",
-        "修复", "优化", "refactor", "migrate", "end-to-end", "audit", "research",
-        "implement", "deploy", "verify", "multi-file", "parallel", "generate",
+        "重构",
+        "架构",
+        "迁移",
+        "端到端",
+        "审计",
+        "研究",
+        "调研",
+        "实现",
+        "部署",
+        "验证",
+        "多文件",
+        "并行",
+        "团队",
+        "蜂群",
+        "生成",
+        "建模",
+        "视频",
+        "游戏",
+        "报告",
+        "测试",
+        "修复",
+        "优化",
+        "refactor",
+        "migrate",
+        "end-to-end",
+        "audit",
+        "research",
+        "implement",
+        "deploy",
+        "verify",
+        "multi-file",
+        "parallel",
+        "generate",
     ];
     // 编码/文件类信号：这类任务即便描述很短也需要多轮工具回路（读→改→跑→验），
     // 至少按 Standard 起步，不能让「帮我改一下这个文件」被当成一句话问答。
     const CODE_SIGNALS: &[&str] = &[
-        "代码", "文件", "目录", "命令", "运行", "编译", "构建", "安装", "脚本", "接口",
-        "函数", "bug", "报错", "日志", "code", "file", "run", "build", "install",
-        "script", "function", "error", "log",
+        "代码", "文件", "目录", "命令", "运行", "编译", "构建", "安装", "脚本", "接口", "函数",
+        "bug", "报错", "日志", "code", "file", "run", "build", "install", "script", "function",
+        "error", "log",
     ];
     let deep_hits = DEEP_SIGNALS
         .iter()
@@ -231,9 +260,27 @@ fn base_policy(scale: TaskScale) -> BudgetPolicy {
         // 常超过 120s，过紧会把正常的长尾步骤误判成 timeout 而整轮失败；仍受
         // MAX_STEP_SECS(30min) 硬护栏约束，不会无界。
         TaskScale::Simple => (UNLIMITED_TOOL_ROUNDS, 300u64, 900u64, 120u64, 2u32),
-        TaskScale::Standard => (STANDARD_ROUNDS, STANDARD_STEP_SECS, 1_800, STANDARD_READ_SECS, STANDARD_RETRIES),
-        TaskScale::Complex => (COMPLEX_ROUNDS, COMPLEX_STEP_SECS, 3_600, COMPLEX_READ_SECS, COMPLEX_RETRIES),
-        TaskScale::Deep => (DEEP_ROUNDS, DEEP_STEP_SECS, 7_200, DEEP_READ_SECS, DEEP_RETRIES),
+        TaskScale::Standard => (
+            STANDARD_ROUNDS,
+            STANDARD_STEP_SECS,
+            1_800,
+            STANDARD_READ_SECS,
+            STANDARD_RETRIES,
+        ),
+        TaskScale::Complex => (
+            COMPLEX_ROUNDS,
+            COMPLEX_STEP_SECS,
+            3_600,
+            COMPLEX_READ_SECS,
+            COMPLEX_RETRIES,
+        ),
+        TaskScale::Deep => (
+            DEEP_ROUNDS,
+            DEEP_STEP_SECS,
+            7_200,
+            DEEP_READ_SECS,
+            DEEP_RETRIES,
+        ),
     };
     // 环境因子只放大 step/run（本地执行类）；llm_read 是网络读超时，与机器速度无关，不放大。
     let factor = environment_timeout_factor();
@@ -286,7 +333,10 @@ fn clamp_policy(mut policy: BudgetPolicy) -> BudgetPolicy {
     } else {
         policy.tool_rounds.clamp(1, MAX_TOOL_ROUNDS_CEILING)
     };
-    let step = policy.step_timeout.as_secs().clamp(MIN_TEAM_RUN_SECS, MAX_STEP_SECS);
+    let step = policy
+        .step_timeout
+        .as_secs()
+        .clamp(MIN_TEAM_RUN_SECS, MAX_STEP_SECS);
     let run = policy.run_timeout.as_secs().clamp(step, MAX_RUN_SECS);
     policy.step_timeout = Duration::from_secs(step);
     policy.run_timeout = Duration::from_secs(run);
@@ -355,7 +405,6 @@ pub fn default_max_retries() -> u32 {
         .unwrap_or_else(|| resolve("[[budget:standard]]", ONE_MEMBER, NO_MEMBERS).max_retries)
         .clamp(MIN_RETRIES, MAX_RETRIES)
 }
-
 
 // MAGIC-NUMBERS: 以下常量替代原先散落在调用点的裸数字。
 /// 团队/蜂群整轮超时的下界（秒）：保证看门狗不会把正常轮次判死。
@@ -427,7 +476,6 @@ mod tests {
         assert!((1.0..=2.0).contains(&f), "factor out of range: {f}");
     }
 
-
     #[test]
     fn default_max_concurrency_is_8_capped_at_64() {
         // 回归守卫：并发默认 8（旧值 5 → 8 路团队拆成 5+3 两波），硬上限仍 64。
@@ -435,7 +483,10 @@ mod tests {
         assert_eq!(MAX_SUBAGENT_MAX_CONCURRENT, 64);
         // 运行期实际值受 env 影响，只断言落在 [1, 64]；默认路径由上面的常量断言守住。
         let runtime = subagent_max_concurrent();
-        assert!((1..=MAX_SUBAGENT_MAX_CONCURRENT).contains(&runtime), "{runtime}");
+        assert!(
+            (1..=MAX_SUBAGENT_MAX_CONCURRENT).contains(&runtime),
+            "{runtime}"
+        );
     }
 
     #[test]
@@ -498,7 +549,10 @@ mod tests {
     #[test]
     fn rounds_config_accepts_unlimited_and_beyond_legacy_cap() {
         assert_eq!(parse_tool_rounds("unlimited"), Some(UNLIMITED_TOOL_ROUNDS));
-        assert_eq!(parse_tool_rounds(" UNLIMITED "), Some(UNLIMITED_TOOL_ROUNDS));
+        assert_eq!(
+            parse_tool_rounds(" UNLIMITED "),
+            Some(UNLIMITED_TOOL_ROUNDS)
+        );
         assert_eq!(parse_tool_rounds("0"), Some(UNLIMITED_TOOL_ROUNDS));
         assert_eq!(parse_tool_rounds("-1"), Some(UNLIMITED_TOOL_ROUNDS));
         // 历史坑：128 曾被 clamp 回 64（env 是无效旋钮）。现在必须真的生效。

@@ -194,13 +194,13 @@ function onSelfLearningChange(on: boolean) { void ml.setSelfLearning(on) }
   font-size: var(--fs-2xs);
   font-weight: 600;
   letter-spacing: 0.1em;
-  padding: 8px 14px 6px;
+  padding: var(--sp-2) var(--sp-4) var(--sp-2);
   text-transform: uppercase;
 }
 
 .ml-pair__row {
-  padding-left: 14px;
-  padding-right: 14px;
+  padding-left: var(--sp-4);
+  padding-right: var(--sp-4);
 }
 
 .ml-pair__row--last {
@@ -225,7 +225,7 @@ function onSelfLearningChange(on: boolean) { void ml.setSelfLearning(on) }
   font-size: var(--fs-xs);
   gap: var(--sp-2);
   line-height: 1.55;
-  padding: 0 14px 12px 14px;
+  padding: 0 var(--sp-4) var(--sp-3) var(--sp-4);
 }
 
 .ml-dep__elbow {
@@ -234,7 +234,7 @@ function onSelfLearningChange(on: boolean) { void ml.setSelfLearning(on) }
   border-left: 1.5px solid color-mix(in srgb, var(--warn) 55%, var(--border));
   flex: none;
   height: 16px;
-  margin-left: 6px;
+  margin-left: var(--sp-2);
   width: 14px;
 }
 
@@ -251,7 +251,7 @@ function onSelfLearningChange(on: boolean) { void ml.setSelfLearning(on) }
   border: 1px solid var(--border);
   border-radius: var(--radius-md);
   font-size: var(--fs-xs);
-  margin: 0 14px 14px;
+  margin: 0 var(--sp-4) var(--sp-4);
   overflow: hidden;
 }
 
@@ -261,7 +261,7 @@ function onSelfLearningChange(on: boolean) { void ml.setSelfLearning(on) }
   display: grid;
   gap: var(--sp-2);
   grid-template-columns: minmax(72px, auto) 1fr auto;
-  padding: 8px 14px;
+  padding: var(--sp-2) var(--sp-4);
 }
 
 .ml-status__row:last-child {
@@ -300,7 +300,7 @@ function onSelfLearningChange(on: boolean) { void ml.setSelfLearning(on) }
   border-radius: var(--radius-xs);
   display: inline-block;
   height: 4px;
-  margin: 0 8px;
+  margin: 0 var(--sp-2);
   position: relative;
   vertical-align: 2px;
   width: 90px;

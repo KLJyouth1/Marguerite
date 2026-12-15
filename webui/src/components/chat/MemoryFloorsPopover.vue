@@ -300,9 +300,9 @@ async function persist(
   position: relative;
   display: inline-flex;
   align-items: center;
-  gap: 4px;
+  gap: var(--sp-1);
   min-height: 34px;
-  padding: 0 8px;
+  padding: 0 var(--sp-2);
   border: 1px solid var(--border);
   border-radius: var(--radius-full);
   background: transparent;

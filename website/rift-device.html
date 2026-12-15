@@ -1,0 +1,149 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>裂隙行动 · 官网设备授权</title>
+<style>
+  :root { color-scheme: dark; --bg:#070b10; --panel:#0f151def; --line:#243040; --ink:#e7edf4; --muted:#93a2b4; --accent:#F56600; --cyan:#35d7f7; --green:#33e08b; --red:#ff6b6b; }
+  * { box-sizing: border-box; }
+  body { margin:0; min-height:100vh; background: radial-gradient(1200px 700px at 70% -10%, #123044 0%, #070b10 62%); color:var(--ink); font-family: "Noto Sans SC", "Microsoft YaHei", system-ui, sans-serif; }
+  header { display:flex; align-items:center; justify-content:space-between; max-width:980px; margin:0 auto; padding:22px 24px; }
+  .brand { display:flex; align-items:center; gap:12px; letter-spacing:.12em; font-weight:700; }
+  .brand b { color:var(--accent); }
+  .brand span { color:var(--muted); font-weight:500; font-size:13px; }
+  nav a { color:var(--muted); text-decoration:none; font-size:13px; margin-left:18px; }
+  nav a:hover { color:var(--ink); }
+  main { max-width:980px; margin:0 auto; padding:16px 24px 64px; display:grid; grid-template-columns: 1.1fr .9fr; gap:24px; }
+  .card { background:var(--panel); border:1px solid var(--line); border-radius:14px; padding:28px; backdrop-filter: blur(8px); }
+  .kicker { color:var(--accent); font-size:12px; letter-spacing:.16em; font-weight:700; }
+  h1 { font-size:30px; margin:10px 0 8px; }
+  p { color:var(--muted); line-height:1.7; font-size:14px; margin:0 0 12px; }
+  label { display:block; font-size:12px; color:var(--muted); margin:16px 0 6px; }
+  input { width:100%; padding:12px 14px; border-radius:8px; border:1px solid var(--line); background:#080d13; color:var(--ink); font-size:15px; }
+  input:focus { outline:2px solid #2f7fa0; border-color:transparent; }
+  button { margin-top:18px; width:100%; padding:12px 16px; border:0; border-radius:8px; background:var(--accent); color:#160802; font-weight:800; font-size:15px; cursor:pointer; }
+  button:disabled { opacity:.55; cursor:not-allowed; }
+  button.ghost { background:#18222e; color:var(--ink); margin-top:10px; }
+  .status { margin-top:16px; padding:12px 14px; border-radius:8px; border:1px solid var(--line); background:#080d13; font-size:13px; line-height:1.6; color:var(--muted); white-space:pre-wrap; }
+  .status.ok { border-color:#1f6a4a; color:var(--green); }
+  .status.err { border-color:#6a2626; color:var(--red); }
+  .code { font-family: "Rajdhani", "Consolas", monospace; font-size:42px; letter-spacing:.08em; color:#fff; background:#070b10; border:1px dashed #31435a; border-radius:10px; padding:12px 16px; text-align:center; margin:6px 0 4px; }
+  ol { padding-left:18px; color:var(--muted); line-height:1.9; font-size:13px; }
+  .badge { display:inline-block; margin-top:12px; font-size:12px; color:var(--cyan); border:1px solid #1d5a6d; border-radius:99px; padding:4px 10px; }
+  @media (max-width: 860px) { main { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body>
+<header>
+  <div class="brand"><b>RIFT STRIKE</b><span>裂隙行动 · 官网账户授权</span></div>
+  <nav>
+    <a href="games.html">官方游戏</a>
+    <a href="download.html">桌面端下载</a>
+    <a href="account.html">个人中心</a>
+  </nav>
+</header>
+<main>
+  <section class="card" aria-labelledby="title">
+    <div class="kicker">OFFICIAL DESKTOP AUTHORIZATION</div>
+    <h1 id="title">授权裂隙行动桌面端</h1>
+    <p>仅使用 Marguerite 官网账户登录并确认设备码。账户、积分与行动规则始终由官网统一管控；本页不会签发或保存游戏侧密码。</p>
+    <label for="code">设备码（显示在桌面端主界面）</label>
+    <input id="code" autocomplete="off" spellcheck="false" maxlength="16" placeholder="例如 ABCD-1234">
+    <label for="email">官网账户邮箱</label>
+    <input id="email" type="email" autocomplete="username" placeholder="输入官网账户邮箱">
+    <label for="password">官网账户密码</label>
+    <input id="password" type="password" autocomplete="current-password" placeholder="输入官网密码">
+    <button id="approve" type="button">登录官网并授权此设备</button>
+    <button id="deny" class="ghost" type="button">拒绝此设备</button>
+    <div id="status" class="status" role="status" aria-live="polite">等待填写设备码与官网账户凭据。</div>
+  </section>
+  <aside class="card">
+    <div class="kicker">HOW IT WORKS</div>
+    <h2 style="font-size:18px;margin:10px 0 8px">只授权，不另造账户</h2>
+    <ol>
+      <li>桌面端通过 <code>/api/v1/auth/device/code</code> 申请设备码。</li>
+      <li>你在本页登录官网账户，确认授权设备码。</li>
+      <li>桌面端轮询 <code>/api/v1/auth/device/token</code> 获取 Bearer 会话。</li>
+      <li>之后钱包、积分入场、对局结算、规则与审计都经官网接口完成。</li>
+    </ol>
+    <div class="code" id="codePreview">————-————</div>
+    <div class="badge">设备码 15 分钟内有效 · 一次性兑换</div>
+    <p style="margin-top:16px">授权失败、设备码过期或账户无组织归属时，本页会如实显示错误，不会伪造成成功。</p>
+  </aside>
+</main>
+<script>
+(function () {
+  'use strict';
+  var $ = function (id) { return document.getElementById(id); };
+  var params = new URLSearchParams(location.search);
+  var initialCode = (params.get('code') || params.get('user_code') || '').toUpperCase();
+  if (initialCode) { $('code').value = initialCode; $('codePreview').textContent = initialCode; }
+  $('code').addEventListener('input', function () {
+    $('codePreview').textContent = $('code').value.trim().toUpperCase() || '————-————';
+  });
+  function setStatus(text, kind) {
+    var el = $('status');
+    el.textContent = text;
+    el.className = 'status' + (kind ? ' ' + kind : '');
+  }
+  function postJson(url, body, token) {
+    var headers = { 'Content-Type': 'application/json', 'Accept': 'application/json' };
+    if (token) headers['Authorization'] = 'Bearer ' + token;
+    return fetch(url, { method: 'POST', headers: headers, body: JSON.stringify(body), credentials: 'omit' })
+      .then(function (res) {
+        return res.text().then(function (text) {
+          var data = {};
+          try { data = text ? JSON.parse(text) : {}; } catch (e) { data = { detail: text }; }
+          return { ok: res.ok, status: res.status, data: data };
+        });
+      });
+  }
+  function errText(res) {
+    var d = res.data || {};
+    var code = d.code || d.error || d.detail || ('HTTP ' + res.status);
+    return typeof code === 'string' ? code : JSON.stringify(code);
+  }
+  function handleDeviceAction(action) {
+    var code = $('code').value.trim().toUpperCase();
+    if (!code) { setStatus('请先填写桌面端显示的设备码。', 'err'); return; }
+    var email = $('email').value.trim();
+    var password = $('password').value;
+    if (!email || !password) { setStatus('请输入你的 Marguerite 官网账户邮箱与密码。', 'err'); return; }
+    var buttons = [$('approve'), $('deny')];
+    buttons.forEach(function (b) { b.disabled = true; });
+    setStatus('正在登录官网账户并提交设备授权…');
+    postJson('/api/v1/auth/mobile/login', { email: email, password: password, device_name: 'RiftStrikeWeb', client: 'mobile' })
+      .then(function (login) {
+        if (!login.ok) throw new Error('官网登录失败：' + errText(login));
+        var token = login.data.access_token;
+        if (!token) throw new Error('官网未返回访问令牌，无法确认设备');
+        var memberships = login.data.memberships || [];
+        var orgId = '';
+        if (memberships.length && memberships[0]) orgId = memberships[0].org_id || memberships[0].id || '';
+        if (!orgId) throw new Error('账户没有可归属的组织，无法完成设备授权');
+        return postJson('/api/v1/auth/device/verify', { user_code: code, action: action, org_id: orgId }, token)
+          .then(function (verify) {
+            if (!verify.ok) throw new Error('设备授权失败：' + errText(verify));
+            $('password').value = '';
+            if (action === 'approve') {
+              setStatus('授权成功。设备码 ' + code + ' 已确认，回到裂隙行动桌面端即可自动登录；积分与账户由官网统一记账。', 'ok');
+            } else {
+              setStatus('已拒绝设备码 ' + code + '，桌面端不会获得登录令牌。', 'ok');
+            }
+          });
+      })
+      .catch(function (err) {
+        setStatus(String(err && err.message ? err.message : err), 'err');
+        buttons.forEach(function (b) { b.disabled = false; });
+      })
+      .then(function () {
+        if ($('status').className.indexOf('ok') === -1) buttons.forEach(function (b) { b.disabled = false; });
+      });
+  }
+  $('approve').addEventListener('click', function () { handleDeviceAction('approve'); });
+  $('deny').addEventListener('click', function () { handleDeviceAction('deny'); });
+})();
+</script>
+</body>
+</html>

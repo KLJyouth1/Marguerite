@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { isMotionReduced } from '@/composables/useMotionPreference'
 /**
  * Audio-driven "constellation" visualiser (design §4): a pointer-transparent,
  * fixed 2D-canvas layer sitting BELOW the app chrome.
@@ -46,7 +47,7 @@ let accentRgb: [number, number, number] | null = null
 let bloomRgb: [number, number, number] | null = null
 
 function reducedMotion(): boolean {
-  return window.matchMedia('(prefers-reduced-motion: reduce)').matches
+  return isMotionReduced()
 }
 
 // Parse a CSS colour token into integer channels (hex shorthand, longhand,

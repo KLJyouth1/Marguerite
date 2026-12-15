@@ -26,7 +26,9 @@ impl Drop for ConfigSaveFailureGuard {
 }
 
 #[cfg(test)]
-pub(crate) fn fail_config_save_after_successes_for_test(successes: usize) -> ConfigSaveFailureGuard {
+pub(crate) fn fail_config_save_after_successes_for_test(
+    successes: usize,
+) -> ConfigSaveFailureGuard {
     CONFIG_SAVE_FAIL_AFTER.with(|remaining| remaining.set(Some(successes)));
     ConfigSaveFailureGuard
 }
@@ -182,6 +184,17 @@ pub struct McpServerConfig {
     /// 因此可以安全地在 `mcp.servers.list` 里回显（界面据此提示「已挂载 secret」）。
     #[serde(default)]
     pub secret_env: Vec<String>,
+    /// HTTP Bearer Token 的环境变量**名**（不是 Token 值）。
+    ///
+    /// 缺省 `None`：保持旧行为，不发送 Authorization。显式配置时从进程环境读取；
+    /// 桌面/WebUI 写入的 Token 另存于加密凭证台账 `mcp/<server-name>`。
+    /// 本字段可安全序列化与回显，禁止在此保存 Token 明文。
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub bearer_token_env: Option<String>,
+    /// 加密凭证台账引用，当前由 RPC 自动写为 `mcp/<server-name>`。
+    /// 只保存引用，不保存 Token；显式引用存在但记录缺失时连接 fail-closed。
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub bearer_token_ref: Option<String>,
 }
 
 /// MCP 配置
@@ -426,6 +439,23 @@ pub struct GatewayConfig {
     /// 令牌桶补充速率（token/秒）。默认 40。
     #[serde(default)]
     pub rate_limit_refill_per_second: Option<f64>,
+    /// 局域网监听显式 opt-in（OPC 遥控链路）。
+    ///
+    /// **默认 `false` = 只绑回环**，与改动前 `("127.0.0.1", port)` 逐字节一致。
+    /// 置 `true` 只是**必要条件之一**：[`crate::node::decide_bind`] 还要求
+    /// 「至少一台未撤销的已配对设备」且「地址在 RFC1918 之内」，三条同时成立才真绑。
+    /// 因此把本字段单独改成 `true` 不会让网关暴露到局域网——这是刻意的：
+    /// 开关被误改（配置被同步盘覆盖、UI 手滑）不该等于把引擎开到局域网。
+    #[serde(default)]
+    pub lan_opt_in: bool,
+    /// 局域网监听地址（RFC1918 字面量，如 `"192.168.1.10"`）。
+    ///
+    /// `None` 或回环字面量 = 回环。`0.0.0.0` 与公网地址一律被
+    /// [`crate::node::decide_bind`] 判 [`crate::node::BindError::NotPrivateLan`]，
+    /// **回落回环并告警**，而不是拒绝启动——拒绝启动会让一个配置笔误变成
+    /// 「应用打不开」，而回落回环只是「遥控没开」，两者代价不对称。
+    #[serde(default)]
+    pub bind_host: Option<String>,
 }
 
 impl GatewayConfig {
@@ -1570,6 +1600,8 @@ mod tests {
             enabled: true,
             dsn: Some("postgres://127.0.0.1/db".to_string()),
             secret_env: vec!["PG_PASSWORD".to_string()],
+            bearer_token_env: None,
+            bearer_token_ref: None,
         };
         let yaml = serde_yaml::to_string(&server).unwrap();
         let back: McpServerConfig = serde_yaml::from_str(&yaml).unwrap();

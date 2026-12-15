@@ -1,0 +1,26 @@
+schema_version: 1
+module_path: backend_server/scripts_deploy_and_migrate
+title: 服务部署、迁移与运维脚本集
+scope:
+    - server/scripts/
+source_files: []
+depends_on: []
+related_to: []
+kk_module_id: a55325a7-e5f8-489c-ad0e-d68728212e65
+kk_ordinal: 17
+kk_cards:
+    architecture_design:
+        id: 73c0a58e-6231-416b-9d17-b1fa1969292b
+        title: 服务部署、迁移与运维脚本集
+    coding_conventions:
+        id: 8cbb74bb-75d6-40fa-94be-d2b4811a1a63
+        title: 服务部署、迁移与运维脚本集
+    overview:
+        id: 693c36fa-6b0f-4622-bdee-7b634b4e7e01
+        title: 服务部署、迁移与运维脚本集
+    tech_stack:
+        id: cfcb159d-6db5-4e17-bfbe-e783b815be1d
+        title: 服务部署、迁移与运维脚本集
+    unique_setup_and_commands:
+        id: 4e927b72-7c10-4eb8-85ae-aa78b7621186
+        title: 服务部署、迁移与运维脚本集

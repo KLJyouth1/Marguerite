@@ -25,8 +25,10 @@
 <script>document.documentElement.classList.add('js');</script>
   <link rel="stylesheet" href="assets/nav/nav.css">
 <link rel="stylesheet" href="assets/atlas/atlas.css">
+<link rel="stylesheet" href="site-ds.css">
+<link rel="stylesheet" href="assets/css/site-v2.css">
 </head>
-<body>
+<body class="site v2">
 <a class="skip" href="#main">跳到正文</a>
 <header class="nav">
   <div class="notice" data-notice data-campaign-mount><p class="notice__text">安装包内含离线 WebView2 与 Python 运行时，断网也能装。</p><button class="notice__close" type="button" data-notice-close aria-label="关闭公告"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true" focusable="false"><path d="M6 6 18 18M18 6 6 18"/></svg></button></div>
@@ -41,65 +43,184 @@
       <a href="pro.html">产品</a><a href="license.html">服务档位</a><a href="market.html">商品市场</a><a href="assets.html">资产库</a><a href="docs.html">文档</a><a href="download.html">下载</a><div class="nav__auth-mobile" id="siteAuthMobile" aria-label="账户"></div></nav>
 </header>
 <main id="main">
-  <section class="band band--cta" id="download" aria-labelledby="dlTitle">
-    <div class="wrap">
-      <div class="cta">
-        <h1 class="cta__title" id="dlTitle">先看一遍片头，再开始用</h1>
-        <p class="sec-take cta__take">只有 Windows x64 经过真机验证，其余平台如实标注。</p>
-        <p class="cta__dek">Windows x64，约 421 MB，内含离线 WebView2 与 Python 3.12，断网也能装。正式版只有一个构建，不再分公测与内测。</p>
-      </div>
+  <div class="wrap">
+    <header class="v2-head" id="download">
+      <p class="v2-head__kicker">下载与校验</p>
+      <h1 class="v2-head__title" id="dlTitle">先看一遍片头，再开始用</h1>
+      <p class="v2-head__take">只有 Windows x64 经过真机验证，其余平台如实标注。安装包内含离线 WebView2 与 Python 3.12，断网也能装；正式版只有一个构建，不再分公测与内测。</p>
+      <ul class="v2-facts">
+        <li><b>x64</b><span>已真机验证的平台</span></li>
+        <li><b>4</b><span>下载入口：NSIS / MSI / APK / 浏览器扩展</span></li>
+        <li><b>SHA-256</b><span>每个文件都附哈希清单</span></li>
+        <li><b>未签名</b><span>无 Authenticode 证书，见下方校验</span></li>
+      </ul>
+    </header>
 
-      <div class="dl">
-        <article class="dl__card dl__card--primary">
-          <p class="dl__k">推荐路径</p>
-          <h3 class="dl__t">专用下载器</h3>
-          <p class="dl__d">先完整播一遍片头，再打开安装界面。单文件 exe，内建 SHA256 校验。</p>
-          <p class="dl__m">MargueriteDownloader.exe · GitHub Releases</p>
-          <a class="btn btn--solid"
-             href="https://github.com/KLJyouth1/Marguerite-Releases/releases/latest/download/MargueriteDownloader.exe"
-             rel="noopener" aria-label="下载 Marguerite 专用下载器">
-            下载
-            <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m7 10 5 5 5-5"/><path d="M12 15V3"/></svg>
-          </a>
-        </article>
+    <div class="v2-shell">
+      <nav class="v2-index" aria-label="本页目录">
+        <p class="v2-index__title">本页目录</p>
+        <ul class="v2-index__list">
+          <li><a href="#dl-paths"><span class="v2-index__no">01</span>获取方式</a></li>
+          <li><a href="#dl-verify"><span class="v2-index__no">02</span>校验与签名</a></li>
+          <li><a href="#dl-notes"><span class="v2-index__no">03</span>版本与配套</a></li>
+        </ul>
+      </nav>
 
-        <article class="dl__card">
-          <p class="dl__k">正式版</p>
-          <h3 class="dl__t">发布仓库</h3>
-          <p class="dl__d">正式版安装包、SHA256 校验文件与更新记录都放在这里，按版本可查。</p>
-          <p class="dl__m">github.com/KLJyouth1/Marguerite-Releases</p>
-          <a class="btn btn--ghost"
-             href="https://github.com/KLJyouth1/Marguerite-Releases/releases/latest"
-             target="_blank" rel="noopener noreferrer">
-            打开 Releases
-            <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M14 3h7v7"/><path d="M21 3 10 14"/><path d="M19 14v5a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2h5"/></svg>
-          </a>
-        </article>
+      <div>
+        <section class="v2-section" id="dl-paths" aria-labelledby="dlPathsTitle">
+          <div class="v2-section__head">
+            <p class="v2-section__no">01 — 获取方式</p>
+            <h2 class="v2-section__title" id="dlPathsTitle">四条路径，只有一条是推荐</h2>
+            <p class="v2-section__take">体积随每次构建变化，精确大小以实际下载的文件与 SHA256SUMS.txt 为准。</p>
+          </div>
 
-        <article class="dl__card">
-          <p class="dl__k">开发者</p>
-          <h3 class="dl__t">从源码构建</h3>
-          <p class="dl__d">内核与桌面壳在同一个仓库，共用一套引擎，构建需要 Rust 工具链。源码仓库目前是私有的，公开时间未定。</p>
-          <pre class="code"><code>cargo build --release -p marguerite-core</code></pre>
-          <span class="btn btn--soon" aria-disabled="true">
-            源码暂未公开
-            <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>
-          </span>
-        </article>
+          <div class="v2-grid">
+            <article class="v2-card v2-card--feature">
+              <p class="v2-card__tag"><span>推荐路径</span><span class="v2-badge v2-badge--ok">已验证</span></p>
+              <h3 class="v2-card__title">Windows 安装程序（NSIS）</h3>
+              <p class="v2-card__body">单文件 exe 安装程序，内含离线 WebView2 与 Python 3.12，断网也能装。</p>
+              <p class="v2-card__meta">Marguerite-Setup-x64.exe · 约 602 MB</p>
+              <div class="v2-card__actions">
+                <a class="btn btn--solid"
+                   href="https://marguerite.gxggm.com/downloads/latest/Marguerite-Setup-x64.exe"
+                   rel="noopener" aria-label="下载 Marguerite Windows 安装程序（NSIS）">
+                  下载
+                  <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m7 10 5 5 5-5"/><path d="M12 15V3"/></svg>
+                </a>
+              </div>
+            </article>
+
+            <article class="v2-card">
+              <p class="v2-card__tag"><span>备选路径</span><span class="v2-badge">组策略部署</span></p>
+              <h3 class="v2-card__title">MSI 安装包</h3>
+              <p class="v2-card__body">同一版本、同一构建的 MSI 形式，面向组策略批量部署；体积比安装程序更大。</p>
+              <p class="v2-card__meta">Marguerite-x64.msi · 约 696 MB</p>
+              <div class="v2-card__actions">
+                <a class="btn btn--ghost"
+                   href="https://marguerite.gxggm.com/downloads/latest/Marguerite-x64.msi"
+                   rel="noopener" aria-label="下载 Marguerite MSI 安装包">
+                  下载 MSI
+                  <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m7 10 5 5 5-5"/><path d="M12 15V3"/></svg>
+                </a>
+              </div>
+            </article>
+
+            <article class="v2-card">
+              <p class="v2-card__tag"><span>手机端</span><span class="v2-badge v2-badge--warn">未全量验收</span></p>
+              <h3 class="v2-card__title">Android 手机端</h3>
+              <p class="v2-card__body">MargueritePhone 2.0.0（versionCode 11）。包含离线存单、视频调研与微信交接卡片；<b>未做真机全量验收</b>，装前请确认设备兼容。</p>
+              <p class="v2-card__meta">MargueritePhone.apk · 约 64 MB</p>
+              <div class="v2-card__actions">
+                <a class="btn btn--ghost"
+                   href="https://marguerite.gxggm.com/downloads/latest/MargueritePhone.apk"
+                   rel="noopener" aria-label="下载 Marguerite Android 手机端 APK">
+                  下载 APK
+                  <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m7 10 5 5 5-5"/><path d="M12 15V3"/></svg>
+                </a>
+              </div>
+            </article>
+
+            <article class="v2-card">
+              <p class="v2-card__tag"><span>浏览器扩展</span><span class="v2-badge v2-badge--ok">普通用户</span></p>
+              <h3 class="v2-card__title">Marguerite 助手（Chrome / Edge 侧栏）</h3>
+              <p class="v2-card__body">登录官网账号后，在浏览器侧栏直接对话与查历史；只调用自己的 <code>/api/superbrain/user/</code> 会话接口，不读取任何管理数据。解压后在 <code>chrome://extensions</code> 打开开发者模式，选择“加载已解压的扩展程序”。</p>
+              <p class="v2-card__meta">marguerite-assistant-extension-0.1.2-chrome.zip · 656,973 B<br />SHA-256 <code>bb30472d9a1dd82e647d20bb668a91ff24d5e8a29dd8d0d524f2bf947c9c67ed</code></p>
+              <div class="v2-card__actions">
+                <a class="btn btn--ghost"
+                   href="https://marguerite.gxggm.com/downloads/marguerite-assistant-extension-0.1.2-chrome.zip"
+                   rel="noopener" aria-label="下载 Marguerite 助手浏览器扩展">
+                  下载扩展
+                  <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m7 10 5 5 5-5"/><path d="M12 15V3"/></svg>
+                </a>
+              </div>
+            </article>
+
+            <article class="v2-card">
+              <p class="v2-card__tag"><span>官方游戏 · 独立桌面端</span><span class="v2-badge v2-badge--ok">Win64 Shipping</span></p>
+              <h3 class="v2-card__title">裂隙行动 RIFT STRIKE（Blender + UE 5.8 重制）</h3>
+              <p class="v2-card__body">独立 UE5 桌面客户端，解压后运行 <code>RiftStrike.exe</code>。RIFT-9 反重力悬浮验枪（行动中按 <code>I</code>：分姿态第一人称手部松开枪身、悬浮分解检视内部机械结构、引导重组并握回；军械库支持 <code>F</code> 导气—枪机—复进簧循环仿真与弹簧阻尼悬浮，并已精简特效/灯光以保证流畅）、Chaos 物理弹壳/碎片、带重力与阻力的物理弹道、5 瞄具 × 5 枪口 × 5 握把 × 3 弹匣 × 4 复进簧 × 3 缓冲器 × 4 弹药（18000 组合；复进簧/缓冲器可换且改变循环 ODE 与后坐，弹药改变初速/阻力/穿甲/爆头/跳弹/音色）、3-DOF 弹道（重力+相对空气阻力+侧风+跳弹+穿甲）、机械瞄具/红点/全息/2×/4× 独立 ADS 光轴视角、握把对应的支撑手姿态、两张地图（沙漠城镇 / 轨道空间站：冷暖调色、掩体灯光、靶位与风况不同）、16 张 PBR 细节贴图、32 条原创音效、绑骨干员 RIFT WARDEN（第三人称页面：48 骨骼，Idle_Ready / Aim_Rifle / Reload 实时骨骼动画，RIFT-9 挂接 hand_R；客户端 Ed25519 验签官网规则/清单）。仅桌面端：账户/积分/规则仍归 Marguerite 官网；首次开始官方行动前请在 <a href="rift-device.html">官网设备授权页</a> 确认游戏内显示的设备码。</p>
+              <p class="v2-card__meta">RiftStrikeUE5_1.0.0_x64-win64.zip · 326,916,964 B<br />SHA-256 <code>c50a5c7b0112007005ecad25249c957e03d56da52ea1f801c739ba195135ac42</code></p>
+              <div class="v2-card__actions">
+                <a class="btn btn--solid"
+                   href="downloads/RiftStrikeUE5_1.0.0_x64-win64.zip"
+                   aria-label="下载裂隙行动 RIFT STRIKE Win64 桌面包">
+                  下载桌面包
+                  <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m7 10 5 5 5-5"/><path d="M12 15V3"/></svg>
+                </a>
+              </div>
+            </article>
+
+            <article class="v2-card">
+              <p class="v2-card__tag"><span>开发者</span><span class="v2-badge v2-badge--no">暂未公开</span></p>
+              <h3 class="v2-card__title">从源码构建</h3>
+              <p class="v2-card__body">内核与桌面壳在同一个仓库，共用一套引擎，构建需要 Rust 工具链。源码仓库目前是私有的，公开时间未定。</p>
+              <pre class="code"><code>cargo build --release -p marguerite-core</code></pre>
+              <div class="v2-card__actions">
+                <span class="btn btn--soon" aria-disabled="true">
+                  源码暂未公开
+                  <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>
+                </span>
+              </div>
+            </article>
+          </div>
+        </section>
+
+        <section class="v2-section" id="dl-verify" aria-labelledby="dlVerifyTitle">
+          <div class="v2-section__head">
+            <p class="v2-section__no">02 — 校验与签名</p>
+            <h2 class="v2-section__title" id="dlVerifyTitle">未签名，所以哈希是唯一凭据</h2>
+            <p class="v2-section__take">哈希一致只说明文件与发布记录相符，不等于代码签名。</p>
+          </div>
+
+          <div class="v2-callout v2-callout--warn">
+            <p class="v2-callout__title">安装包未做代码签名</p>
+            <p class="v2-callout__body">当前 Windows 构建（下载文件名为 <code>Marguerite-Setup-x64.exe</code>）没有 Authenticode 证书，首次运行时 SmartScreen 可能提示“Windows 已保护你的电脑”或“未知发布者”。确认文件来自本站下载目录且哈希一致后，才选择“更多信息 → 仍要运行”。系统无法代你验证发布者，这是未签名构建的已知限制。</p>
+          </div>
+
+          <div class="v2-grid v2-grid--2" style="margin-top: var(--sp-5);">
+            <article class="v2-card">
+              <p class="v2-card__tag"><span>步骤 1</span><span>取哈希清单</span></p>
+              <h3 class="v2-card__title">下载 SHA256SUMS.txt</h3>
+              <p class="v2-card__body">同一目录提供 <a href="https://marguerite.gxggm.com/downloads/latest/SHA256SUMS.txt" rel="noopener">SHA256SUMS.txt</a>，其中按下载文件名（<code>Marguerite-Setup-x64.exe</code> / <code>Marguerite-x64.msi</code> / <code>MargueritePhone.apk</code>）逐行列出哈希。</p>
+            </article>
+            <article class="v2-card">
+              <p class="v2-card__tag"><span>步骤 2</span><span>本机核对</span></p>
+              <h3 class="v2-card__title">算一次本机哈希</h3>
+              <pre class="code"><code>Get-FileHash .\Marguerite-Setup-x64.exe -Algorithm SHA256</code></pre>
+              <p class="v2-card__body">把输出的哈希与 <code>SHA256SUMS.txt</code> 中同名文件那一行比对；不一致就不要运行。升级请回到本页重新下载安装包。</p>
+            </article>
+            <article class="v2-card">
+              <p class="v2-card__tag"><span>浏览器扩展</span><span class="v2-badge v2-badge--ok">两版均登记</span></p>
+              <h3 class="v2-card__title">扩展包校验值</h3>
+              <p class="v2-card__body">两版扩展的解压包都由仓库当前源码确定性打包，下面的文件名、字节数与 SHA-256 与仓库内的登记同源核对。</p>
+              <p class="v2-card__meta">marguerite-assistant-extension-0.1.2-chrome.zip · 656,973 B<br />SHA-256 <code>bb30472d9a1dd82e647d20bb668a91ff24d5e8a29dd8d0d524f2bf947c9c67ed</code></p>
+              <p class="v2-card__meta">marguerite-superbrain-extension-0.4.2-chrome.zip · 960,140 B<br />SHA-256 <code>48113d61e367c8f74d74054d38c4e73cc34abbe922b0002c4565e093d886c5d3</code></p>
+              <p class="v2-card__body">第二行是管理员版：只在管理后台「超脑值班 → 扩展 token」卡片提供下载，本页不提供入口。</p>
+            </article>
+          </div>
+        </section>
+
+        <section class="v2-section" id="dl-notes" aria-labelledby="dlNotesTitle">
+          <div class="v2-section__head">
+            <p class="v2-section__no">03 — 版本与配套</p>
+            <h2 class="v2-section__title" id="dlNotesTitle">当前发布与配套模型</h2>
+          </div>
+          <div class="v2-grid v2-grid--2">
+            <article class="v2-card">
+              <p class="v2-card__tag"><span>发布</span><span class="v2-badge">0.2.25</span></p>
+              <p class="v2-card__body">官网与下载目录已部署在 <code>https://marguerite.gxggm.com/</code>；当前提供的是 0.2.25 构建（2026-11-19），未做代码签名。</p>
+            </article>
+            <article class="v2-card">
+              <p class="v2-card__tag"><span>配套</span><span class="v2-badge v2-badge--ok">离线</span></p>
+              <p class="v2-card__body"><a href="omnipilot.html#local-model">OmniPilot 1.5B 判断模型 · q4 940.4 MiB · 离线零 token 账单 →</a></p>
+            </article>
+          </div>
+        </section>
       </div>
-      <div class="dl__verify">
-        <p><strong>安装包未做代码签名。</strong>当前 Windows 构建（如 <code>Marguerite_0.2.25_x64-setup-unsigned.exe</code>）没有 Authenticode 证书，首次运行时 SmartScreen 可能提示“Windows 已保护你的电脑”或“未知发布者”。确认文件来自本项目的 Releases 且哈希一致后，才选择“更多信息 → 仍要运行”。系统无法代你验证发布者，这是未签名构建的已知限制。</p>
-        <p>每个版本在发布页同时提供 <code>SHA256SUMS.txt</code> 与 <code>latest.json</code>。下载后在本机核对安装包哈希：</p>
-        <pre class="code"><code>Get-FileHash .\Marguerite_0.2.25_x64-setup-unsigned.exe -Algorithm SHA256</code></pre>
-        <p>把输出的哈希与同版本 <code>SHA256SUMS.txt</code> 中同名文件那一行比对；不一致就不要运行。哈希一致只说明文件与发布记录相符，不等于代码签名。应用内更新读取 <code>latest.json</code> 的版本、下载地址与更新签名，它和人工核对安装包哈希是两件事。</p>
-      </div>
-      <p class="dl__note">当前开发联调使用本地站点与本地构建；服务器和域名确定后，再生成并发布正式部署包与正式安装包。</p>
-      <p class="dl__note">配套本地模型：<a href="omnipilot.html#local-model">OmniPilot 1.5B 判断模型 · q4 940.4 MiB · 离线零 token 账单 →</a></p>
     </div>
-  </section>
-
+  </div>
 </main>
-<footer class="foot"><div class="wrap foot__grid"><div class="foot__brand"><img class="foot__lockup" src="assets/brand/svg/marguerite-logo-horizontal-dark.svg" alt="Marguerite" width="240" height="56" loading="lazy" decoding="async"><p class="foot__tag">本地优先的桌面 AI Agent 工作台。</p></div><nav class="foot__col"><h2 class="foot__h">全站入口</h2><ul><li><a href="index.html">首页</a></li><li><a href="docs.html">技术文档</a></li><li><a href="omnipilot.html">OmniPilot</a></li><li><a href="field-notes.html">案例与开发史</a></li><li><a href="changelog.html">更新日志</a></li><li><a href="download.html">下载</a></li><li><a href="license.html">服务档位</a></li><li><a href="market.html">商品市场</a></li><li><a href="control.html">控制台 / API / 权益</a></li><li><a href="assets.html">资产库</a></li></ul></nav></div><p class="foot__status" data-backend-status data-backend-scope="status" hidden></p><!-- 页脚小屋剪影：品牌片“山顶加冕”段黑石小屋的原创描摹；装饰性，雏菊动画不受影响 -->
+<footer class="foot"><div class="wrap foot__grid"><div class="foot__brand"><img class="foot__lockup" src="assets/brand/svg/marguerite-logo-horizontal-dark.svg" alt="Marguerite" width="240" height="56" loading="lazy" decoding="async"><p class="foot__tag">本地优先的桌面 AI Agent 工作台。</p></div><nav class="foot__col"><h2 class="foot__h">全站入口</h2><ul><li><a href="index.html">首页</a></li><li><a href="docs.html">技术文档</a></li><li><a href="omnipilot.html">OmniPilot</a></li><li><a href="field-notes.html">案例与开发史</a></li><li><a href="changelog.html">更新日志</a></li><li><a href="download.html">下载</a></li><li><a href="license.html">服务档位</a></li><li><a href="market.html">商品市场</a></li><li><a href="control.html">控制台 / API / 权益</a></li><li><a href="assets.html">资产库</a></li></ul></nav></div><!-- 页脚小屋剪影：品牌片“山顶加冕”段黑石小屋的原创描摹；装饰性，雏菊动画不受影响 -->
 <img class="foot__cabin" src="assets/brand/svg/cabin-silhouette.svg" alt="" aria-hidden="true" loading="lazy" decoding="async">
 </footer>
 <script src="pricing.js" defer></script>

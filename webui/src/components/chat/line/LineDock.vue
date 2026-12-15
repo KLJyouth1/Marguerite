@@ -140,8 +140,9 @@ import { useI18n } from 'vue-i18n'
 import Icon from '@/components/Icon.vue'
 import LineComposer from '@/components/chat/line/LineComposer.vue'
 import { lineCodeText } from '@/composables/line/lineCode'
+import { summarizeShape } from '@/composables/line/lineSpec'
 import type { LineWorkflow } from '@/composables/line/useLineWorkflow'
-import type { LegacyOrchestrationForm, LineSpec } from '@/composables/line/types'
+import type { LegacyOrchestrationForm, LinePattern, LineSpec } from '@/composables/line/types'
 
 const OPEN_STORAGE_KEY = 'marguerite.line.dock.open.v1'
 
@@ -184,7 +185,17 @@ const open = ref<boolean>(readStoredOpen() ?? props.line.armed.value)
 watch(open, (value) => writeStoredOpen(value))
 
 const armed = computed(() => props.line.armed.value)
-const shapeText = computed(() => props.line.shapeText.value)
+// 形状摘要就地用 spec + catalog 拼：形状名优先语言包（EN 不露后端中文标签），
+// 目录缺席时机器键（solo/swarm…）不上屏，走 chat.line.pattern.* 兜底词。
+// 工作流层（useLineWorkflow）保持不认识 i18n，翻译只发生在显示边界。
+const shapeText = computed(() =>
+  summarizeShape(props.line.spec.value, (pattern: LinePattern) => {
+    const key = `chat.line.pattern.${pattern}`
+    const text = t(key)
+    if (text !== key) return text
+    return props.line.catalog.value.patterns.find((p) => p.id === pattern)?.label ?? pattern
+  }),
+)
 const gate = computed(() => props.line.gateDecision.value)
 const blockedCount = computed(() => props.line.blockingErrors.value.length)
 
@@ -255,8 +266,8 @@ function useLegacyGear(): void {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 6px;
-  padding: 4px 8px;
+  gap: var(--sp-2);
+  padding: var(--sp-1) var(--sp-2);
   border: 1px solid var(--hairline);
   border-radius: var(--radius-sm);
   background: var(--card);
@@ -270,7 +281,7 @@ function useLegacyGear(): void {
 .ld__lead {
   display: inline-flex;
   align-items: center;
-  gap: 5px;
+  gap: var(--sp-1);
   flex: 0 0 auto;
 }
 
@@ -284,7 +295,7 @@ function useLegacyGear(): void {
   display: inline-flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 6px;
+  gap: var(--sp-2);
   min-width: 0;
 }
 
@@ -298,7 +309,7 @@ function useLegacyGear(): void {
 .ld__gate {
   display: inline-flex;
   align-items: center;
-  gap: 4px;
+  gap: var(--sp-1);
   padding: 1px 7px;
   border: 1px solid var(--hairline);
   border-radius: 999px;
@@ -333,7 +344,7 @@ function useLegacyGear(): void {
 .ld__refuse {
   display: inline-flex;
   align-items: center;
-  gap: 4px;
+  gap: var(--sp-1);
   margin: 0;
   font-size: var(--fs-2xs);
   color: var(--danger);
@@ -342,7 +353,7 @@ function useLegacyGear(): void {
 .ld__gear {
   display: inline-flex;
   align-items: center;
-  gap: 5px;
+  gap: var(--sp-1);
   border: 1px solid var(--hairline);
   border-radius: 999px;
   background: transparent;
@@ -362,7 +373,7 @@ function useLegacyGear(): void {
   display: inline-flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 6px;
+  gap: var(--sp-2);
   min-width: 0;
   margin-left: auto;
   border: 0;

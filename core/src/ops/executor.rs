@@ -30,7 +30,10 @@ impl<T: SshTransport> SshOpsExecutor<T> {
     /// call sites that only need per-host ops keep working; `list_hosts`
     /// returns an empty list until a registry is injected).
     pub fn new(transport: T) -> Self {
-        Self { transport, hosts: Vec::new() }
+        Self {
+            transport,
+            hosts: Vec::new(),
+        }
     }
 
     /// Build an executor backed by a configured host registry.
@@ -42,9 +45,10 @@ impl<T: SshTransport> SshOpsExecutor<T> {
     }
 
     fn execute_each(&self, request: &ReadOnlyRequest) -> Result<OpsResponse, OpsError> {
-        let host = request.host.as_ref().ok_or_else(|| {
-            OpsError::invalid("host is required for this operation")
-        })?;
+        let host = request
+            .host
+            .as_ref()
+            .ok_or_else(|| OpsError::invalid("host is required for this operation"))?;
         let shell = command_for(request)?;
         match self.transport.exec(&shell.cmd) {
             Ok(output) => parse_response(&shell.op, &output, host, request),
@@ -97,9 +101,19 @@ mod tests {
     #[test]
     fn executor_forbids_write_ops() {
         let ex = SshOpsExecutor::new(RecordingTransport::new().with_echo());
-        for op in ["delete_file", "write_file", "execute", "restart", "shutdown"] {
+        for op in [
+            "delete_file",
+            "write_file",
+            "execute",
+            "restart",
+            "shutdown",
+        ] {
             let req = ReadOnlyRequest::new(op).with_host(host("h", "node-1", "c"));
-            assert_eq!(ex.execute(&req).unwrap_err().code(), "OPS_FORBIDDEN_WRITE", "forbid {op}");
+            assert_eq!(
+                ex.execute(&req).unwrap_err().code(),
+                "OPS_FORBIDDEN_WRITE",
+                "forbid {op}"
+            );
         }
     }
 
@@ -135,8 +149,14 @@ mod tests {
     fn executor_tail_logs_rejects_unsafe_path() {
         let ex = SshOpsExecutor::new(RecordingTransport::new().with_echo());
         for bad in ["../../etc/passwd", "/etc/passwd"] {
-            let req = ReadOnlyRequest::new("tail_logs").with_host(host("h", "node-1", "c")).with_path(bad);
-            assert_eq!(ex.execute(&req).unwrap_err().code(), "OPS_UNSAFE_PATH", "reject {bad}");
+            let req = ReadOnlyRequest::new("tail_logs")
+                .with_host(host("h", "node-1", "c"))
+                .with_path(bad);
+            assert_eq!(
+                ex.execute(&req).unwrap_err().code(),
+                "OPS_UNSAFE_PATH",
+                "reject {bad}"
+            );
         }
     }
 

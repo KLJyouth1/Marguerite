@@ -261,7 +261,9 @@ pub fn fork_session(
             .bind_projects(&child_key, &projects)
             .map_err(store_err)?;
     }
-    let (effort, context_window) = store.get_reasoning_settings(parent_key).map_err(store_err)?;
+    let (effort, context_window) = store
+        .get_reasoning_settings(parent_key)
+        .map_err(store_err)?;
     store
         .set_reasoning_settings(&child_key, effort.as_deref(), context_window)
         .map_err(store_err)?;
@@ -507,11 +509,12 @@ pub fn resume_session(
                 std::fs::read_to_string(&path).map_err(|err: io::Error| SessionError::Store {
                     detail: format!("读取 checkpoint 失败：{err}"),
                 })?;
-            let ctx: SessionContext = serde_json::from_str(&raw).map_err(
-                |err: serde_json::Error| SessionError::Store {
-                    detail: format!("解析 checkpoint 失败：{err}"),
-                },
-            )?;
+            let ctx: SessionContext =
+                serde_json::from_str(&raw).map_err(|err: serde_json::Error| {
+                    SessionError::Store {
+                        detail: format!("解析 checkpoint 失败：{err}"),
+                    }
+                })?;
             // 旧文件名不单射：内容里的 session 才是权威，不符即视为该 checkpoint 不可用。
             if ctx.session != session_key {
                 return Err(SessionError::CheckpointInvalid {
@@ -965,10 +968,14 @@ mod tests {
             "父会话只应增加自己的那条，不得被分支影响"
         );
         assert!(
-            !store.restore_session(&parent).unwrap().iter().any(|message| matches!(
-                message,
-                Message::User { content, .. } if content == "子会话新增"
-            )),
+            !store
+                .restore_session(&parent)
+                .unwrap()
+                .iter()
+                .any(|message| matches!(
+                    message,
+                    Message::User { content, .. } if content == "子会话新增"
+                )),
             "子会话的消息不得回流父会话"
         );
 
@@ -997,9 +1004,14 @@ mod tests {
         }
 
         let zero = fork_session(&mut store, &parent, Some(0), None).unwrap_err();
-        assert_eq!(zero.code(), "FORK_POINT_INVALID", "0 条前缀不是可继续的分支");
+        assert_eq!(
+            zero.code(),
+            "FORK_POINT_INVALID",
+            "0 条前缀不是可继续的分支"
+        );
 
-        let missing = fork_session(&mut store, "agent:main:webchat:missing", None, None).unwrap_err();
+        let missing =
+            fork_session(&mut store, "agent:main:webchat:missing", None, None).unwrap_err();
         assert_eq!(missing.code(), "SESSION_NOT_FOUND");
 
         let empty_parent = parent_key("empty");
@@ -1045,7 +1057,15 @@ mod tests {
 
         // 父台账必须原封未动
         let parent_reread = read_session_context(&parent).expect("父台账必须还在");
-        assert_eq!(parent_reread.compact_state.as_ref().unwrap().branch.as_deref(), Some("dev"));
+        assert_eq!(
+            parent_reread
+                .compact_state
+                .as_ref()
+                .unwrap()
+                .branch
+                .as_deref(),
+            Some("dev")
+        );
         assert_eq!(parent_reread.entries.len(), 3);
 
         drop(store);
@@ -1062,16 +1082,25 @@ mod tests {
         write_ledger(&sample_ledger(&parent, &messages)).unwrap();
 
         let forked = fork_session(&mut store, &parent, Some(1), None).unwrap();
-        assert!(!forked.compact_state_copied, "前缀分支不得复制末尾的 CompactState");
         assert!(
-            forked.notes.iter().any(|note| note.contains("compact_state")),
+            !forked.compact_state_copied,
+            "前缀分支不得复制末尾的 CompactState"
+        );
+        assert!(
+            forked
+                .notes
+                .iter()
+                .any(|note| note.contains("compact_state")),
             "未复制必须写明原因：{:?}",
             forked.notes
         );
 
         let resumed = resume_session(&store, &forked.key, None).unwrap();
         assert!(resumed.compact_state.is_none());
-        assert!(resumed.notes.iter().any(|note| note.contains("compact_state")));
+        assert!(resumed
+            .notes
+            .iter()
+            .any(|note| note.contains("compact_state")));
         assert_eq!(resumed.frame_count, 1);
 
         drop(store);
@@ -1089,7 +1118,9 @@ mod tests {
         let forked = fork_session(&mut store, &parent, None, None).unwrap();
 
         // 造一份真实的压缩前快照（与 ContextLedger::save_snapshot 同路径同结构）
-        let snap_dir = context_dir().join("snapshots").join(ledger_stem(&forked.key));
+        let snap_dir = context_dir()
+            .join("snapshots")
+            .join(ledger_stem(&forked.key));
         std::fs::create_dir_all(&snap_dir).unwrap();
         let snapshot = sample_ledger(&forked.key, &messages);
         let snapshot = SessionContext {
@@ -1191,7 +1222,11 @@ mod tests {
     fn fork_through_turn_on_last_turn_copies_everything() {
         let (mut store, dir) = temp_store("through-last");
         let parent = parent_key("through-last");
-        seed(&store, &parent, &[user("Q1"), assistant("A1"), user("Q2"), assistant("A2")]);
+        seed(
+            &store,
+            &parent,
+            &[user("Q1"), assistant("A1"), user("Q2"), assistant("A2")],
+        );
 
         let forked = fork_through_turn(&mut store, &parent, "turn-1", None).unwrap();
         assert_eq!(forked.fork_mode, "through_turn");
@@ -1211,7 +1246,11 @@ mod tests {
 
         for turn in ["turn-1", "turn-99", "turn-abc", "", "1761000000000"] {
             let err = fork_through_turn(&mut store, &parent, turn, None).unwrap_err();
-            assert_eq!(err.code(), "TURN_NOT_FOUND", "turn='{turn}' 必须报 TURN_NOT_FOUND");
+            assert_eq!(
+                err.code(),
+                "TURN_NOT_FOUND",
+                "turn='{turn}' 必须报 TURN_NOT_FOUND"
+            );
             match err {
                 SessionError::TurnNotFound {
                     available_turns, ..
@@ -1252,9 +1291,17 @@ mod tests {
         let view = replay_session(&store, &key).unwrap();
         assert!(view.read_only, "回放必须只读");
         assert_eq!(view.frame_count, 4);
-        let roles: Vec<&str> = view.frames.iter().map(|frame| frame.role.as_str()).collect();
+        let roles: Vec<&str> = view
+            .frames
+            .iter()
+            .map(|frame| frame.role.as_str())
+            .collect();
         assert_eq!(roles, vec!["user", "assistant", "tool", "user"]);
-        let texts: Vec<&str> = view.frames.iter().map(|frame| frame.text.as_str()).collect();
+        let texts: Vec<&str> = view
+            .frames
+            .iter()
+            .map(|frame| frame.text.as_str())
+            .collect();
         assert_eq!(texts, vec!["第一步", "回复一", "文件内容", "第二步"]);
         assert_eq!(view.frames[2].tool.as_deref(), Some("read_file"));
         assert_eq!(view.frames[0].index, 0);

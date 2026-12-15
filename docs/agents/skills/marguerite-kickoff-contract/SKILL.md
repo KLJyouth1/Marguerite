@@ -32,7 +32,7 @@ description: "Marguerite 仓库开工契约：30 条可判定规则（完成声�
 | R1 | 无新鲜验证证据不得声称完成 | 「应该/大概/似乎」；用「之前跑过」「linter 过了」代替本次运行 |
 | R2 | 完成凭据 = `--clean --all` 全绿 + 机器戳记 | 只跑 `--fast`/`--core`；缺 `--clean`；退出码经 `\| tail` 取得 |
 | R3 | `[SKIP]` 永不算通过 | 把「未验证」写成「通过」；`\|\| true` 吞掉跳过 |
-| R4 | 判据集合 = 全量调度项 | 脚本没接进 `verify.sh`；`--all` 条目数与 `check-gate-facts.py` 台账（`scripts/gate-facts.json`）不一致（2026-11-17 实测 61 项） |
+| R4 | 判据集合 = 全量调度项 | 脚本没接进 `verify.sh`；`--all` 条目数与 `check-gate-facts.py` 台账（`scripts/gate-facts.json`）不一致（2026-12-14 实测 73 项） |
 | R5 | 半修禁令 | 同类缺陷只改一处；`build.rs` 多拷贝函数只加固一个 |
 | R6 | 静默失败必须可见 | `let _ =` / `unwrap_or(true)` / `if let Ok(_)` / 空 catch；无先红后绿测试 |
 | R7 | 门禁只许收紧 | 改基线/放宽扫描器/`#[allow]`/`#[ignore]`/把期望值改成当前实现 |

@@ -103,6 +103,65 @@ describe('studio viewport persistence', () => {
     expect(api.saveProject.mock.calls[1][1]).toBe(1)
   })
 
+  it('automatic viewport framing does not defer the clip-selection refresh or schedule a PUT', async () => {
+    const initial = normalizeProject(createProject('clip-auto-framing'))
+    initial.id = 'st_clip_auto_frame'
+    initial.revision = 1
+    initial.shots[0].selectedClipAssetId = 'as_1'
+    const serverAfterClip = JSON.parse(JSON.stringify(initial)) as StudioProject
+    serverAfterClip.revision = 2
+    serverAfterClip.shots[0].selectedClipAssetId = 'as_2'
+    api.getProject
+      .mockResolvedValueOnce({ ok: true, project: initial })
+      .mockResolvedValue({ ok: true, project: serverAfterClip })
+    api.selectClip.mockResolvedValue({ ok: true, shotId: initial.shots[0].id, selectedClipAssetId: 'as_2' })
+
+    const store = useStudioStore()
+    await store.openProject(initial.id)
+    store.setViewport({ x: 120, y: 80, zoom: 0.8 }, { markDirty: false })
+    await store.selectClip(initial.shots[0].id, 'as_2')
+
+    expect(api.getProject).toHaveBeenCalledTimes(2)
+    expect(store.project!.shots[0].selectedClipAssetId).toBe('as_2')
+    await vi.advanceTimersByTimeAsync(1000)
+    expect(api.saveProject).not.toHaveBeenCalled()
+  })
+
+  it('keeps a clip-selection refresh from being overwritten by an older in-flight save response', async () => {
+    let resolveSave!: (value: { ok: boolean; project: StudioProject }) => void
+    let savedPayload!: StudioProject
+    api.saveProject.mockImplementationOnce((project: StudioProject) => {
+      savedPayload = JSON.parse(JSON.stringify(project))
+      return new Promise(resolve => { resolveSave = resolve })
+    })
+    const initial = normalizeProject(createProject('clip-refresh-race'))
+    initial.id = 'st_clip_race'
+    initial.revision = 1
+    initial.shots[0].selectedClipAssetId = 'as_1'
+    const serverAfterClip = JSON.parse(JSON.stringify(initial)) as StudioProject
+    serverAfterClip.revision = 3
+    serverAfterClip.shots[0].selectedClipAssetId = 'as_2'
+    // 真实后端里 GET 发生在自动保存 PUT 落盘之后，因此刷新快照包含已保存的视口。
+    serverAfterClip.canvas.viewport = { x: 0, y: 0, zoom: 1.25 }
+    api.getProject
+      .mockResolvedValueOnce({ ok: true, project: initial })
+      .mockResolvedValue({ ok: true, project: serverAfterClip })
+    api.selectClip.mockResolvedValue({ ok: true, shotId: initial.shots[0].id, selectedClipAssetId: 'as_2' })
+
+    const store = useStudioStore()
+    await store.openProject(initial.id)
+    store.setViewport({ zoom: 1.25 })
+    await vi.advanceTimersByTimeAsync(600)
+    expect(api.saveProject).toHaveBeenCalledTimes(1)
+
+    await store.selectClip(initial.shots[0].id, 'as_2')
+    resolveSave({ ok: true, project: { ...savedPayload, revision: 2 } })
+    await vi.advanceTimersByTimeAsync(0)
+
+    expect(store.project!.shots[0].selectedClipAssetId).toBe('as_2')
+    expect(store.project!.canvas.viewport.zoom).toBe(1.25)
+  })
+
   it('ignores a save response from a project that is no longer selected', async () => {
     let resolveFirst!: (value: { ok: boolean; project: StudioProject }) => void
     let firstPayload!: StudioProject
@@ -435,7 +494,7 @@ describe('studio viewport persistence', () => {
       expect(store.notice).toBe('')
       await vi.advanceTimersByTimeAsync(3000)
       expect(api.getProject).toHaveBeenCalledTimes(callsBefore)
-      expect(result).toBe(operation === 'retry' ? undefined : false)
+      expect(result).toBe(false)
       store.stopPolling()
     },
   )

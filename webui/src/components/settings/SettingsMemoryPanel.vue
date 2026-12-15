@@ -1574,7 +1574,7 @@ onUnmounted(() => {
 
 .memory-import__textarea {
   background: var(--bg);
-  border: 1px solid var(--border);
+  border: 1px solid var(--border-strong);
   border-radius: var(--radius-md);
   color: var(--text);
   font: inherit;
@@ -2037,8 +2037,8 @@ onUnmounted(() => {
   overflow-wrap: anywhere;
 }
 
-.memory-import__index-note {
-  color: var(--warn) !important;
+.memory-import .memory-import__index-note {
+  color: var(--warn);
 }
 
 .memory-import__result {

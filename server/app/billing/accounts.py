@@ -93,8 +93,12 @@ def post(connection, *, entry_group: str, idempotency_key: str, legs: list[tuple
     if existing:
         expected = {(account_id, direction, amount) for account_id, direction, amount in legs}
         actual = {(row["account_id"], row["direction"], row["amount_minor"]) for row in existing}
-        if expected != actual or any(row["entry_group"] != entry_group for row in existing):
-            raise ApiError(409, "LEDGER_IDEMPOTENCY_CONFLICT", "同一幂等键对应了不同分录")
+        if (
+            expected != actual
+            or any(row["entry_group"] != entry_group for row in existing)
+            or any(row["source_type"] != source_type or row["source_id"] != source_id for row in existing)
+        ):
+            raise ApiError(409, "LEDGER_IDEMPOTENCY_CONFLICT", "同一幂等键对应了不同分录或来源")
         return {
             "entry_group": entry_group, "duplicate": True,
             "entries": [dict(row) for row in existing],

@@ -502,10 +502,21 @@ mod tests {
     /// 抽取式画像永远不自作主张声明档位；覆盖位只能由显式声明带来。
     #[test]
     fn auto_profile_never_declares_effort_override() {
-        let h = vec![msg(Role::User, "写个 rust 后端函数并部署"), msg(Role::Assistant, "好的，我写代码。")];
+        let h = vec![
+            msg(Role::User, "写个 rust 后端函数并部署"),
+            msg(Role::Assistant, "好的，我写代码。"),
+        ];
         let p = auto_profile(&h);
-        assert!(p.overrides.is_empty(), "自动抽取不得声明档位: {:?}", p.overrides);
-        assert_eq!(p.resolve_effort(None), None, "无覆盖 + 无会话档位 → 交给自适应");
+        assert!(
+            p.overrides.is_empty(),
+            "自动抽取不得声明档位: {:?}",
+            p.overrides
+        );
+        assert_eq!(
+            p.resolve_effort(None),
+            None,
+            "无覆盖 + 无会话档位 → 交给自适应"
+        );
         assert_eq!(
             p.resolve_effort(Some(ThinkingEffort::Deep)),
             Some(ThinkingEffort::Deep),
@@ -524,7 +535,10 @@ mod tests {
         );
         // 显式 Off 是「声明」：同样压过会话档位（不是「没声明」）
         p.overrides = RoleOverrides::with_effort(ThinkingEffort::Off);
-        assert_eq!(p.resolve_effort(Some(ThinkingEffort::Max)), Some(ThinkingEffort::Off));
+        assert_eq!(
+            p.resolve_effort(Some(ThinkingEffort::Max)),
+            Some(ThinkingEffort::Off)
+        );
     }
 
     /// 兼容铁证：旧 JSON（没有 overrides 键）必须能读回来，读回来 = 无覆盖。
@@ -532,7 +546,11 @@ mod tests {
     fn persona_deserializes_legacy_json_without_overrides() {
         let legacy = r#"{"role":"研究员","tone":"直接","expertise":["Rust"]}"#;
         let p: Persona = serde_json::from_str(legacy).expect("旧画像 JSON 必须仍能解析");
-        assert!(p.overrides.is_empty(), "缺键必须解析为无覆盖: {:?}", p.overrides);
+        assert!(
+            p.overrides.is_empty(),
+            "缺键必须解析为无覆盖: {:?}",
+            p.overrides
+        );
         assert_eq!(p.role, "研究员");
     }
 

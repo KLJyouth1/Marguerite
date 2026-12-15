@@ -1,0 +1,199 @@
+/* 超脑 0.3.0 增量样式：值班摘要、告警操作按钮、晨报卡片。
+   只复用 sidepanel-muse.css 的变量与节奏，不新造配色。 */
+.metrics {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+  margin: 10px 0 4px;
+}
+.metric {
+  border: 1px solid var(--line, #2b2b33);
+  border-radius: 12px;
+  background: var(--card, rgba(255, 255, 255, 0.03));
+  padding: 10px 8px;
+  text-align: center;
+}
+.metric b {
+  display: block;
+  font-size: 18px;
+  line-height: 1.1;
+  color: var(--ink, #ececf1);
+}
+.metric span {
+  display: block;
+  margin-top: 4px;
+  font-size: 11px;
+  color: var(--muted, #8d8d99);
+}
+.item .acts {
+  display: flex;
+  gap: 6px;
+  margin-top: 7px;
+}
+.mini {
+  appearance: none;
+  border: 1px solid var(--line, #34343c);
+  background: transparent;
+  color: var(--ink, #ececf1);
+  border-radius: 8px;
+  padding: 3px 9px;
+  font-size: 11.5px;
+  cursor: pointer;
+}
+.mini:hover { border-color: var(--gold, #c9a86a); color: var(--gold, #c9a86a); }
+.mini.danger:hover { border-color: #f87171; color: #f87171; }
+.digest {
+  margin: 10px 0 6px;
+  border: 1px solid var(--line, #2b2b33);
+  border-radius: 12px;
+  padding: 12px;
+  background: var(--card, rgba(255, 255, 255, 0.03));
+  font-size: 12.5px;
+  line-height: 1.7;
+  color: var(--ink, #ececf1);
+}
+.digest ul { margin: 6px 0 0; padding-left: 18px; }
+.digest li { margin: 3px 0; color: var(--muted, #b9b9c3); }
+.quick-links {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  margin-top: 8px;
+}
+.quick-links .btn { width: 100%; }
+
+/* 告警下钻：详情卡与可点列表项 */
+/* .list / .detail 自带 display，会盖掉 UA 的 [hidden]；这里补一条兜底。 */
+[hidden] { display: none !important; }
+.item.is-clickable { cursor: pointer; }
+.item.is-clickable:hover { border-color: var(--line, #3a3a44); }
+.detail {
+  margin: 4px 12px 10px;
+  border: 1px solid var(--line, #2b2b33);
+  border-radius: 12px;
+  background: var(--card, rgba(255, 255, 255, 0.03));
+  padding: 12px;
+  font-size: 12.5px;
+  line-height: 1.65;
+  color: var(--ink, #ececf1);
+}
+.detail__head { display: flex; align-items: center; gap: 8px; }
+.detail__head b { font-size: 13px; }
+.detail__head .sev { width: 7px; height: 7px; border-radius: 50%; background: var(--muted, #8d8d99); flex: 0 0 7px; }
+.detail__head .sev.critical { background: #f87171; }
+.detail__head .sev.warning { background: #fbbf24; }
+.detail__head .sev.info { background: #6ea8fe; }
+.detail__meta { margin-top: 6px; font-size: 11.5px; color: var(--muted, #8d8d99); }
+.detail__sec { margin-top: 10px; }
+.detail__sec > b { display: block; font-size: 11px; letter-spacing: .06em; color: var(--muted, #8d8d99); }
+.detail__sec p { margin: 2px 0 0; word-break: break-word; }
+.detail__sec ul { margin: 4px 0 0; padding-left: 18px; }
+.detail__sec li { margin: 3px 0; color: var(--muted, #b9b9c3); word-break: break-word; }
+.detail__note {
+  margin-top: 10px;
+  border: 1px solid var(--line, #2b2b33);
+  border-radius: 8px;
+  padding: 8px 10px;
+  font-size: 11.5px;
+  color: var(--muted, #8d8d99);
+}
+.detail .row-actions { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 12px; }
+.detail__diag { margin-top: 10px; font-size: 12px; color: var(--muted, #b9b9c3); }
+.detail__diag b { display: block; color: var(--ink, #ececf1); margin-bottom: 2px; }
+.detail__diag ul { margin: 4px 0 0; padding-left: 18px; }
+
+/* 待升级与系统体检 */
+.kv {
+  display: flex; justify-content: space-between; align-items: baseline; gap: 10px;
+  padding: 5px 0; border-bottom: 1px solid var(--line, #2b2b33);
+  font-size: 12px;
+}
+.kv:last-child { border-bottom: 0; }
+.kv span { color: var(--muted, #8d8d99); flex: 0 0 auto; }
+.kv b { font-weight: 500; text-align: right; word-break: break-word; }
+.sys-note { margin: 6px 12px 2px; font-size: 11.5px; color: var(--muted, #8d8d99); }
+.sys-cards { display: flex; flex-direction: column; gap: 8px; padding: 6px 12px 4px; }
+.sys-version { margin: 4px 12px 12px; font-size: 11px; color: var(--muted, #8d8d99); word-break: break-all; }
+.agent { padding: 6px 0; border-bottom: 1px solid var(--line, #2b2b33); }
+.agent:last-child { border-bottom: 0; }
+.agent__head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.agent__head b { font-size: 12.5px; }
+.agent__duty { margin-top: 2px; font-size: 11.5px; color: var(--muted, #8d8d99); }
+.tag {
+  flex: 0 0 auto; border: 1px solid var(--line, #34343c); border-radius: 999px;
+  padding: 1px 7px; font-size: 10.5px; color: var(--muted, #8d8d99);
+}
+.diff { margin: 6px 0 0; padding-left: 18px; font-size: 11.5px; color: var(--muted, #b9b9c3); }
+.diff li { word-break: break-all; }
+
+/* 停止生成：与发送键同尺寸，生成中才出现 */
+.stop {
+  width: 28px; height: 28px; flex: 0 0 28px; border-radius: 50%;
+  border: 1px solid var(--line, #34343c); background: #26262c; color: var(--bad, #f87171);
+  cursor: pointer; display: grid; place-items: center; font-size: 11px; line-height: 1;
+}
+.stop:hover { border-color: var(--bad, #f87171); }
+
+/* 错误分级卡：每级一个标题、一句说明、一个下一步入口 */
+.err-card {
+  margin: 8px 12px 2px;
+  border: 1px solid var(--line, #2b2b33);
+  border-left: 3px solid var(--bad, #f87171);
+  border-radius: 10px;
+  background: var(--card, rgba(255, 255, 255, 0.03));
+  padding: 9px 11px;
+  font-size: 12px;
+  line-height: 1.6;
+  color: var(--ink, #ececf1);
+}
+.err-card__title { font-weight: 600; }
+.err-card__text { margin-top: 2px; color: var(--muted, #b9b9c3); }
+.err-card .row-actions { margin-top: 7px; display: flex; gap: 6px; flex-wrap: wrap; }
+
+/* 动作回执：动作 / 对象 / 时间 / 操作人 / 结果 五项齐全 */
+.receipt .sev.ok { background: var(--ok, #4ade80); }
+.receipt .sev.bad { background: var(--bad, #f87171); }
+.receipt .sev.noop { background: var(--warn, #fbbf24); }
+.receipt .d { word-break: break-all; }
+
+/* 对话动作卡：只读动作直接执行；写动作停在待批 */
+.act-card {
+  align-self: flex-start;
+  max-width: 92%;
+  border: 1px solid var(--line, #2b2b33);
+  border-radius: 12px;
+  background: var(--card, rgba(255, 255, 255, 0.03));
+  padding: 9px 11px;
+  font-size: 12px;
+  line-height: 1.6;
+}
+.act-card.is-pending { border-left: 3px solid var(--warn, #fbbf24); }
+.act-card.is-read { border-left: 3px solid #6ea8fe; }
+.act-card__head { display: flex; align-items: center; gap: 7px; font-weight: 600; }
+.act-card__note { margin-top: 3px; color: var(--muted, #8d8d99); font-size: 11.5px; }
+.act-card__impact { margin-top: 3px; font-size: 11.5px; color: var(--ink, #ececf1); }
+.act-card .row-actions { margin-top: 7px; display: flex; gap: 6px; flex-wrap: wrap; }
+.act-card__result { margin-top: 6px; font-size: 11.5px; color: var(--muted, #b9b9c3); }
+.act-card__result ul { margin: 4px 0 0; padding-left: 18px; }
+.act-card__result li { word-break: break-all; }
+
+/* 实测回填：与模型回复分开，谁执行的一眼可辨 */
+.msg.result {
+  align-self: flex-start;
+  background: var(--bg-soft, #1b1b1f);
+  border: 1px dashed var(--line, #34343c);
+  font-size: 12px;
+}
+.msg.result .tag { margin-right: 6px; }
+
+/* 来源入口 */
+.src { align-self: flex-start; display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.src .tag { margin-right: 2px; }
+
+.quiet-range { align-items: center; gap: 10px; font-size: 12px; color: var(--muted, #8d8d99); }
+.quiet-range input[type="time"] {
+  background: #17171a; color: var(--ink, #ececf1);
+  border: 1px solid var(--line, #34343c); border-radius: 8px;
+  padding: 3px 6px; font-size: 12px;
+}
+

@@ -204,9 +204,9 @@ async fn cancelled_turn_uses_the_same_resource_finalization_as_panic() {
     assert_eq!(energy["finished"], true, "abort 后能量台账必须收口");
 
     let events = drain_events(&mut rx);
-    assert!(events.iter().any(|env| {
-        env.r#type == EventType::Done && env.payload["reason"] == "aborted"
-    }));
+    assert!(events
+        .iter()
+        .any(|env| { env.r#type == EventType::Done && env.payload["reason"] == "aborted" }));
     assert!(events.iter().any(|env| {
         env.r#type == EventType::SessionsChanged
             && env.payload["run_status"] == "idle"

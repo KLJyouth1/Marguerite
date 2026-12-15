@@ -36,6 +36,10 @@ pub const SUPPORTED_METHODS: &[&str] = &[
     // BUG-6 补登记：system.status 与 status 同义实现
     "system.status",
     "doctor.status",
+    // 台账 LS-01（审计 R16/R1 量具）：事件总线丢帧/终态丢失计数 + 响应回流
+    // 溢出计数的只读健康读数。后续长稳调参（LS-03~LS-05）都从这里取证据，
+    // 读源是 `EventBus::observability_snapshot` 与 `server::resp_overflow_snapshot`。
+    "events.health",
     "onboarding.router.configure",
     "onboarding.ensemble.configure",
     "onboarding.provider.probe",
@@ -71,6 +75,11 @@ pub const SUPPORTED_METHODS: &[&str] = &[
     "governance.events",
     // 交付回执：把一回合的改动 / 产物 / 验证 / 用量合成一条可核验的回执
     "task.receipt",
+    // P0-5 项目现状总览：读正式文件与候选更新 / 确认应用 / 建骨架。
+    // 正式文件只由 bigPicture.apply 写；候选由回合结束在进程内直接写，不走 RPC。
+    "bigPicture.get",
+    "bigPicture.apply",
+    "bigPicture.ensure",
     // ── 线 A · 代码审查报告（`core/src/review/**`）────────────────────────
     // 数据源唯一取 `sessions.fileChanges`（同一份台账），不另读 git。
     // `review.diff` 出结构化问题（file/line/severity/rule/message/suggestion/fix_patch），
@@ -100,6 +109,16 @@ pub const SUPPORTED_METHODS: &[&str] = &[
     "taskBall.focusConversation",
     "taskBall.createTask",
     "taskBall.openResult",
+    // ── 桌面窗口编排（`gateway/window_host.rs`）──────────────────────────
+    // 多屏 / 多窗口的枚举、打开、摆放与关闭。宿主是桌面壳（`WindowHost`），
+    // 未注入时一律如实回 UNAVAILABLE + reason:"HOST_UNAVAILABLE"，不假装成功。
+    // 成功路径带写后回读：建窗后窗口必须在宿主窗口表里、挪窗后必须落在目标屏、
+    // 关窗后必须不在表里，回读不过关回 INTERNAL。
+    "window.monitors",
+    "window.list",
+    "window.open",
+    "window.place",
+    "window.close",
     // 用户规则：个人/项目规则的读写（纯本地 Markdown，注入 System 前缀）
     "rules.list",
     "rules.get",
@@ -107,6 +126,21 @@ pub const SUPPORTED_METHODS: &[&str] = &[
     "rules.delete",
     // `@` 上下文引用：按查询返回文件/目录/规则/历史会话候选
     "context.references",
+    // SessionRefPackage v1：外部会话包导入、独立 raw/redacted 读取、修订授权与物化。
+    // validate/scan/render 是无副作用或只读校验；写操作要求 expected revision/hash。
+    "session_refs.import",
+    "session_refs.get",
+    "session_refs.list",
+    "session_refs.update",
+    "session_refs.redact",
+    "session_refs.authorize",
+    "session_refs.materialize",
+    "session_refs.parse",
+    "session_refs.importContent",
+    "session_refs.formats",
+    "session_refs.validate",
+    "session_refs.scan",
+    "session_refs.render",
     "sessions.get",
     "sandbox.status",
     "sessions.list",
@@ -199,6 +233,9 @@ pub const SUPPORTED_METHODS: &[&str] = &[
     "memory.delete",
     "memory.entries",
     "memory.stats",
+    // 记忆生命周期维护（CST-02）：与后台 6 小时巡检共用同一条 `run_once`；
+    // 库不存在时如实回 `skipped`，不报错也不凭空建库。
+    "memory.lifecycle.maintain",
     "memory.layers.status",
     "memory.layers.switches.get",
     "memory.layers.switches.set",
@@ -242,6 +279,11 @@ pub const SUPPORTED_METHODS: &[&str] = &[
     "harness.working_ledger",
     // 机制档位解析（认知控制面 P0）：fast/full/loop 与该档实际开启的机制（只读）
     "harness.profile",
+    // 子代理/后台任务活性监督（状态卡 / 卡住判定 / 恢复动作 / 周期自检，Rust 原生）
+    "run.liveness.list",
+    "run.liveness.get",
+    "run.control",
+    "run.selfcheck",
     // 战术推演：协作战术的确定性蒙特卡洛 / 裁决 / 台账反事实回放（Rust 原生）
     "tactics.catalog",
     "tactics.simulate",
@@ -297,6 +339,7 @@ pub const SUPPORTED_METHODS: &[&str] = &[
     "goal.begin_round",
     // 渠道
     "channels.status",
+    "channels.get",
     "channels.pairings",
     // 沙箱策略（Rust-first，侧车不可用时确定性可用）
     "sandbox.policy.get",
@@ -388,12 +431,20 @@ pub const SUPPORTED_METHODS: &[&str] = &[
     // 知识库（KB 2.0：BM25 检索 / 状态 / 灌入）
     "kb.status",
     "kb.search",
+    "kb.search.hybrid",
+    "kb.evidence.get",
     "kb.ingest",
     "kb.list",
     "kb.delete",
     "kb.ingest_file",
+    // 漂移重建（设计册 ⑩）：消费标记 → 重建 → 重对账 → 报告；status 读标记/断点/报告
+    "kb.rebuild",
+    "kb.rebuild.status",
     // Repo Wiki（Qoder 对标）：codeintel 索引 → 确定性 wiki 页 → 知识页存储
     "kb.wiki.generate",
+    "kb.cards.list",
+    "kb.cards.lint",
+    "kb.cards.compile",
     // 代码智能（CodeIntel：项目索引 + 符号/文本混合检索）
     "codeintel.status",
     "codeintel.index",
@@ -535,6 +586,10 @@ pub const SUPPORTED_METHODS: &[&str] = &[
     "session.thinking.get",
     "session.thinking.set",
     "session.thinking.clear",
+    // 会话级动态人格覆盖：get/set/clear 均由 Rust 持久化并直接可达。
+    "session.persona.get",
+    "session.persona.set",
+    "session.persona.clear",
     // 人工「接受（未验证）」：不声明则前端 supportsMethod 判不支持，动作按钮会静默消失。
     // `session.acceptance.get` 不在此列：读路径由 `task.receipt` 内嵌的 acceptance 字段提供，
     // 独立读方法已于 2026-11-10 摘除（见 docs/plans/2026-11-02-wiring-debt-ledger.md 第 8 条）。
@@ -582,8 +637,9 @@ pub const SUPPORTED_METHODS: &[&str] = &[
     "mode.swarm.set",
     // 前缀缓存与语义缓存统计（对话计量条命中率依赖）
     "cache.status",
-    // 知识库混合检索（BM25 + 向量 + RRF 融合）
-    "kb.search.hybrid",
+    // 对账台账（§⑤.3 未命中三桶归因 + 能力行）与冻结前缀计划检查器
+    "cache.stats",
+    "context.inspect",
     // 画像自动抽取（对话流水线自动更新用户画像）
     "agent.profile.auto",
     // SSH 远程执行（主机台账 + 部署工具链）
@@ -644,6 +700,12 @@ pub const SUPPORTED_METHODS: &[&str] = &[
     // 编队：确定性编译（同步）与真实 execute_team 执行（异步）。
     "formation.compile",
     "formation.run",
+    // 多 Agent 群聊（星型 + 中心 manager）与智能建群两级匹配。
+    // 全部为 Rust 原生确定性调度，不代理侧车，也不代打模型。
+    "group.create",
+    "group.list",
+    "group.turn",
+    "group.close",
     // 对话编排统一入口（P2·E）：chat composer 提交编排 JSON，按 form 分发
     "orchestrate.run",
     // 编排终态对账：每会话最后一条进度帧（前端重连 / 长静默后拉取纠正卡片状态）
@@ -718,6 +780,9 @@ pub const SUPPORTED_METHODS: &[&str] = &[
     "channels.restart",
     "logs.status",
     "logs.tail",
+    // WEB-03：侧车已实现（rpc_meta_runs.py `meta.drafts.list`）且前端以
+    // `supportsMethod('meta.drafts.list')` 门控；此前漏声明 → 入口永远不可见。
+    "meta.drafts.list",
     "meta.drafts.discard",
     "meta.runs.confirm_preflight",
     "migration.sources.list",
@@ -790,6 +855,25 @@ pub const SUPPORTED_METHODS: &[&str] = &[
     "devices.list",
     "devices.status",
     "devices.call",
+    // 手机配对台账桌面侧（node.*）：出码 / 查看 / 撤销。手机端自身走 REST 面
+    // `/api/phone/*`（Rust 直接服务，不经侧车）；这三个方法是**桌面端**产生配对码、
+    // 管理已配对设备的入口（见 `gateway/phone.rs`）。
+    "node.pairing.issue",
+    "node.devices.list",
+    "node.device.revoke",
+    // 升/降已配对设备的作用域。**只能由桌面主令牌发起**：`node::scope_map` 把整个
+    // `node.*` 族对设备令牌关死，因此一台 Observe 设备在类型上无法自升成 Command。
+    "node.device.upgrade",
+    // 任务简报（#19）：口语诉求 → 蒸馏简报 → 编辑/确认 → 喂既有自主计划链。
+    // 全家列入 async-only（distill 打模型、confirmRun 派计划链，其余为单实现同族）；
+    // 事件面复用 `session.event.*` 通配（见 SUPPORTED_EVENTS），新线名 brief_updated。
+    "brief.distill",
+    "brief.get",
+    "brief.update",
+    "brief.confirmRun",
+    "briefProfile.list",
+    "briefProfile.save",
+    "briefProfile.remove",
 ];
 
 /// 支持的事件名清单（HelloOk `features.events`，一期为系统/会话事件）
@@ -977,6 +1061,26 @@ pub fn challenge_frame() -> Value {
 
 /// HelloOk res 帧：携带 protocol/policy/auth/features，客户端据此判定连接成功
 pub fn hello_frame(id: &str, methods: &[&str], events: &[&str]) -> Value {
+    // 本地回环 owner：UI 的 `isLocalOwner` 依赖 principal.isOwner
+    hello_frame_with_principal(
+        id,
+        methods,
+        events,
+        json!({ "isOwner": true, "kind": "local" }),
+    )
+}
+
+/// HelloOk（可指定 principal）。
+///
+/// 设备令牌连接**不得**复用本地 owner 的 principal：那会让手机端误以为自己是
+/// owner（`isOwner: true`），既做不出角色分级展示，也让「我是谁」在客户端失真。
+/// 服务端仍逐方法按 NodeScope 判定，principal 只负责如实描述连接身份。
+pub fn hello_frame_with_principal(
+    id: &str,
+    methods: &[&str],
+    events: &[&str],
+    principal: Value,
+) -> Value {
     json!({
         "type": "res",
         "id": id,
@@ -987,8 +1091,7 @@ pub fn hello_frame(id: &str, methods: &[&str], events: &[&str]) -> Value {
             "max_frame_bytes": 16 * 1024 * 1024,
         },
         "auth": {
-            // 本地回环 owner：UI 的 `isLocalOwner` 依赖 principal.isOwner
-            "principal": { "isOwner": true, "kind": "local" },
+            "principal": principal,
         },
         "features": {
             "methods": methods,
@@ -1308,6 +1411,17 @@ mod tests {
         assert!(
             missing.is_empty(),
             "以下 dispatch 臂未在 SUPPORTED_METHODS 声明（前端会判为不支持、功能入口被隐藏）：{missing:?}"
+        );
+    }
+
+    /// 回归：`channels.get` 由 Python 侧车 `rpc_channels.py` 实现、前端渠道编辑器
+    /// 直接调用；它没有 Rust dispatch 臂，所以上面的「dispatch 臂 ⊆ 目录」守卫
+    /// 覆盖不到。漏声明会让握手 `features.methods` 判为不支持并隐藏编辑入口。
+    #[test]
+    fn sidecar_channel_editor_method_is_advertised() {
+        assert!(
+            SUPPORTED_METHODS.contains(&"channels.get"),
+            "channels.get 必须在 SUPPORTED_METHODS 声明（Python 侧车实现）"
         );
     }
 

@@ -87,7 +87,8 @@ fn team_compositions_save_all(items: &[TeamComposition]) -> Result<(), String> {
         std::fs::create_dir_all(parent)
             .map_err(|e| format!("创建团队组合目录失败 {}：{}", parent.display(), e))?;
     }
-    let raw = serde_json::to_string_pretty(items).map_err(|e| format!("序列化团队组合失败：{e}"))?;
+    let raw =
+        serde_json::to_string_pretty(items).map_err(|e| format!("序列化团队组合失败：{e}"))?;
     crate::persistence::write_json_atomic(&path, &raw)
         .map_err(|e| format!("保存团队组合失败 {}：{}", path.display(), e))
 }
@@ -287,7 +288,10 @@ pub fn builtin_rosters() -> Vec<(&'static str, Vec<String>)> {
     // 契约团队与静态名册同源进入目录：`line.catalog` / `line run` 的可解析性校验
     // 因此能认识 `delivery_squad`，不会把它判成「团队 id 不存在」。
     for c in crate::agent::team_contract::contracts() {
-        out.push((c.id.as_str(), c.seats.iter().map(|s| s.role.clone()).collect()));
+        out.push((
+            c.id.as_str(),
+            c.seats.iter().map(|s| s.role.clone()).collect(),
+        ));
     }
     out
 }
@@ -796,12 +800,7 @@ fn failure_kind(agg: Option<&TeamMemberAggregate>) -> &'static str {
 ///
 /// 未绑定项目时回落默认工作区（见 [`crate::gateway::chat::project_doc_roots`]）；
 /// 失败仅记日志，绝不影响编排结果。
-fn write_team_progress(
-    session: &str,
-    members: usize,
-    ok: bool,
-    failure_kind: Option<&str>,
-) {
+fn write_team_progress(session: &str, members: usize, ok: bool, failure_kind: Option<&str>) {
     // 单测不得写真实用户目录（与 chat 路径同一约定）。
     if cfg!(test) {
         return;
@@ -882,6 +881,36 @@ pub async fn team_run_with(params: &Value, bus: Option<Arc<EventBus>>) -> Value 
     // 用量/产物归属：RPC/tokio 任务不继承 `usage::SESSION`（task-local）。
     // lead 自身的模型调用与工具产物同样要归到本会话（成员由子代理 spawn 自行带）。
     let usage_session = session.clone();
+    // run 树锚点：RPC 任务不继承调用方的 `RUN_ID`。没有现成 run 时给本轮团队
+    // 建一条真实台账行（可查询、可收尾），成员行的 parent_run_id 因此不再落空
+    // （桌面端复盘 2026-12-11：parent_run_id 全空、成员用量无法归集到父轮）。
+    let inherited_run = crate::usage::current_run();
+    let team_run_id = inherited_run.clone().unwrap_or_else(|| {
+        format!(
+            "team-{}-{}",
+            uuid::Uuid::new_v4().simple(),
+            chrono::Utc::now().timestamp_millis()
+        )
+    });
+    let owned_team_run = inherited_run.is_none();
+    if owned_team_run {
+        if let Some(ledger) = crate::harness::ledger::global() {
+            if let Err(error) = ledger.register_run(&crate::harness::ledger::RunRegistration {
+                run_id: &team_run_id,
+                session_id: &session,
+                target: goal,
+                run_kind: "chat_turn",
+                parent_run_id: None,
+                lease_owner: Some("turn"),
+                state: "running",
+                model: "",
+                policy: "",
+                contract_hash: None,
+            }) {
+                tracing::debug!(%error, "团队 run 登记写入台账失败（best-effort）");
+            }
+        }
+    }
     // 思考档位同理：入口解析一次并记录来源（用户持久值 / 本轮显式值 / 默认回落）。
     let (effort, effort_source) = entry_effort(&session);
     tracing::info!(
@@ -894,7 +923,7 @@ pub async fn team_run_with(params: &Value, bus: Option<Arc<EventBus>>) -> Value 
         Some(effort),
         crate::usage::SESSION.scope(
             usage_session,
-            async {
+            crate::usage::RUN_ID.scope(team_run_id.clone(), async {
                 tokio::time::timeout(run_timeout, async {
                     if roster.is_empty() {
                         orch.dispatch_team_sized(goal, members).await
@@ -904,7 +933,7 @@ pub async fn team_run_with(params: &Value, bus: Option<Arc<EventBus>>) -> Value 
                     }
                 })
                 .await
-            },
+            }),
         ),
     )
     .await;
@@ -917,7 +946,9 @@ pub async fn team_run_with(params: &Value, bus: Option<Arc<EventBus>>) -> Value 
         .await
         {
             Ok(_) => tracing::warn!(session = %session, cancelled, "团队超时：成员已取消并收口"),
-            Err(_) => tracing::warn!(session = %session, cancelled, "团队超时：成员取消等待超过 5 秒，按超时终态返回"),
+            Err(_) => {
+                tracing::warn!(session = %session, cancelled, "团队超时：成员取消等待超过 5 秒，按超时终态返回")
+            }
         }
     }
     // 收尾写回项目进度（同步团队路径）：按成员聚合结果 + 失败归因。
@@ -929,6 +960,30 @@ pub async fn team_run_with(params: &Value, bus: Option<Arc<EventBus>>) -> Value 
         Some(agg) => (agg.ok, agg.total),
         None => (false, 0),
     };
+    // 收尾本入口自建的 run 行：用量取 `usage_events` 里以该 run 归因的真实调用
+    // （lead 综合与工具调用都在 RUN_ID 作用域内），查不到时如实 0/""。
+    if owned_team_run {
+        if let Some(ledger) = crate::harness::ledger::global() {
+            let (pt, ot, model) = crate::usage::run_totals(&team_run_id)
+                .map(|t| (t.prompt_tokens, t.completion_tokens, t.model))
+                .unwrap_or((0, 0, String::new()));
+            let code = if team_ok {
+                None
+            } else {
+                Some("TEAM_RUN_FAILED")
+            };
+            if let Err(error) = ledger.record_run_finish(
+                &team_run_id,
+                if team_ok { "ok" } else { "failed" },
+                pt,
+                ot,
+                &model,
+                code,
+            ) {
+                tracing::debug!(%error, "团队 run 收尾写台账失败（best-effort）");
+            }
+        }
+    }
     let team_failure_kind = failure_kind(aggregate.as_ref());
     write_team_progress(
         &session,
@@ -944,7 +999,10 @@ pub async fn team_run_with(params: &Value, bus: Option<Arc<EventBus>>) -> Value 
                 if out.completion_verdict.warnings.is_empty() {
                     "完成门禁未通过".to_string()
                 } else {
-                    format!("完成门禁未通过：{}", out.completion_verdict.warnings.join("；"))
+                    format!(
+                        "完成门禁未通过：{}",
+                        out.completion_verdict.warnings.join("；")
+                    )
                 }
             });
             // 有成员时以成员聚合为准（全部失败 / 部分失败 / 全成功）；
@@ -1144,6 +1202,36 @@ pub async fn team_run_background_with(params: &Value, bus: Option<Arc<EventBus>>
     let handle = tokio::spawn(async move {
         // 配置已在登记台账前加载；损坏配置不会先回一个“已启动”再在后台失败。
         let mut orch = crate::orchestration::Orchestrator::new(cfg);
+        // run 树锚点（同同步路径）：spawn 后拿不到调用方 RUN_ID；无现成 run 时
+        // 本任务自建一行并收尾，成员行的 parent_run_id 才能指向真实父轮。
+        // 登记是同步 SQLite 写，放在本任务内做，不占用 RPC dispatch worker。
+        let inherited_run = crate::usage::current_run();
+        let owned_team_run = inherited_run.is_none();
+        let team_run_id = inherited_run.clone().unwrap_or_else(|| {
+            format!(
+                "team-bg-{}-{}",
+                uuid::Uuid::new_v4().simple(),
+                chrono::Utc::now().timestamp_millis()
+            )
+        });
+        if owned_team_run {
+            if let Some(ledger) = crate::harness::ledger::global() {
+                if let Err(error) = ledger.register_run(&crate::harness::ledger::RunRegistration {
+                    run_id: &team_run_id,
+                    session_id: &session_for_task,
+                    target: &goal2,
+                    run_kind: "chat_turn",
+                    parent_run_id: None,
+                    lease_owner: Some("daemon"),
+                    state: "running",
+                    model: "",
+                    policy: "",
+                    contract_hash: None,
+                }) {
+                    tracing::debug!(%error, "后台团队 run 登记写入台账失败（best-effort）");
+                }
+            }
+        }
         // 关键：把总线与会话键交给编排器；无前端总线也用本地总线注册取消信号。
         let orchestration_bus = bus_for_task
             .clone()
@@ -1154,7 +1242,7 @@ pub async fn team_run_background_with(params: &Value, bus: Option<Arc<EventBus>>
             Some(effort_for_task),
             crate::usage::SESSION.scope(
                 usage_session,
-                async {
+                crate::usage::RUN_ID.scope(team_run_id.clone(), async {
                     tokio::time::timeout(run_timeout, async {
                         if roster_for_task.is_empty() {
                             orch.dispatch_team_sized(&goal2, members).await
@@ -1169,7 +1257,7 @@ pub async fn team_run_background_with(params: &Value, bus: Option<Arc<EventBus>>
                         }
                     })
                     .await
-                },
+                }),
             ),
         )
         .await;
@@ -1181,8 +1269,12 @@ pub async fn team_run_background_with(params: &Value, bus: Option<Arc<EventBus>>
             )
             .await
             {
-                Ok(_) => tracing::warn!(session = %session_for_task, cancelled, "后台蜂群超时：成员已取消并收口"),
-                Err(_) => tracing::warn!(session = %session_for_task, cancelled, "后台蜂群超时：成员取消等待超过 5 秒，按超时终态返回"),
+                Ok(_) => {
+                    tracing::warn!(session = %session_for_task, cancelled, "后台蜂群超时：成员已取消并收口")
+                }
+                Err(_) => {
+                    tracing::warn!(session = %session_for_task, cancelled, "后台蜂群超时：成员取消等待超过 5 秒，按超时终态返回")
+                }
             }
         }
 
@@ -1195,6 +1287,29 @@ pub async fn team_run_background_with(params: &Value, bus: Option<Arc<EventBus>>
             Some(agg) => (agg.ok, agg.total),
             None => (false, 0),
         };
+        // 收尾本入口自建的 run 行（真实用量来自 usage_events；查不到就 0/""）。
+        if owned_team_run {
+            if let Some(ledger) = crate::harness::ledger::global() {
+                let (pt, ot, model) = crate::usage::run_totals(&team_run_id)
+                    .map(|t| (t.prompt_tokens, t.completion_tokens, t.model))
+                    .unwrap_or((0, 0, String::new()));
+                let code = if team_ok {
+                    None
+                } else {
+                    Some("TEAM_RUN_FAILED")
+                };
+                if let Err(error) = ledger.record_run_finish(
+                    &team_run_id,
+                    if team_ok { "ok" } else { "failed" },
+                    pt,
+                    ot,
+                    &model,
+                    code,
+                ) {
+                    tracing::debug!(%error, "后台团队 run 收尾写台账失败（best-effort）");
+                }
+            }
+        }
         let team_failure_kind = failure_kind(aggregate.as_ref());
         write_team_progress(
             &session_for_task,
@@ -1525,7 +1640,10 @@ mod terminal_tests {
                 let _ = socket.flush().await;
             }
         });
-        (MOCK_BASE_URL_TEMPLATE.replace("{addr}", &addr.to_string()), task)
+        (
+            MOCK_BASE_URL_TEMPLATE.replace("{addr}", &addr.to_string()),
+            task,
+        )
     }
 
     struct ActiveConnection(Arc<AtomicUsize>);
@@ -1575,7 +1693,12 @@ mod terminal_tests {
                 connections_server.lock().unwrap().push(connection);
             }
         });
-        (MOCK_BASE_URL_TEMPLATE.replace("{addr}", &addr.to_string()), active, connections, server)
+        (
+            MOCK_BASE_URL_TEMPLATE.replace("{addr}", &addr.to_string()),
+            active,
+            connections,
+            server,
+        )
     }
 
     fn configure_provider(dir: &std::path::Path, base_url: &str) {
@@ -1739,7 +1862,8 @@ mod roster_tests {
         let _serial = crate::tests::test_serialization::lock_blocking();
         let dir = crate::tests::test_serialization::unique_temp_path("team-composition-save");
         std::fs::create_dir_all(&dir).unwrap();
-        let data_dir = crate::tests::test_serialization::EnvVarGuard::set("MARGUERITE_DATA_DIR", &dir);
+        let data_dir =
+            crate::tests::test_serialization::EnvVarGuard::set("MARGUERITE_DATA_DIR", &dir);
         // 旧文件必须能正常读取；让原子写的临时路径成为目录，才能精确打到保存失败，
         // 而不是在 load 阶段就提前返回 LOAD_FAILED。
         std::fs::write(dir.join("team_compositions.json"), "[]").unwrap();
@@ -1783,7 +1907,9 @@ mod roster_tests {
             assert!(brief.contains("【失败与升级】"), "{role} 缺升级路径");
         }
         // 目录里也要认识它（否则 line catalog / 可解析性校验会判「团队不存在」）。
-        assert!(builtin_rosters().iter().any(|(id, _)| *id == "delivery_squad"));
+        assert!(builtin_rosters()
+            .iter()
+            .any(|(id, _)| *id == "delivery_squad"));
         assert!(builtin_role_labels().iter().any(|r| r == "交付上线"));
     }
 

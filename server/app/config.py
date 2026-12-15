@@ -21,7 +21,14 @@ def _absolute(value: str) -> Path:
 
 class Settings:
     def __init__(self) -> None:
-        self.database_url = os.environ.get("DATABASE_URL", f"sqlite:///{(ROOT / 'data' / 'site.db').as_posix()}")
+        raw_database_url = os.environ.get("DATABASE_URL", "").strip()
+        self.database_url = raw_database_url or f"sqlite:///{(ROOT / 'data' / 'site.db').as_posix()}"
+        # 生产禁止 SQLite 静默回退：DATABASE_URL 写错/缺失时否则会悄悄起一份空库，
+        # 表现为「数据全没了」而不是启动失败。开发与测试（未设 MARGUERITE_ENV）仍用 sqlite。
+        if production_mode() and not self.database_url.startswith("mysql"):
+            raise RuntimeError(
+                "生产环境 DATABASE_URL 必须指向 MySQL；已移除 SQLite 静默回退，缺失或非 mysql 一律拒绝启动"
+            )
         self.upload_dir = _absolute(os.environ.get("UPLOAD_DIR", "uploads"))
         self.market_upload_dir = _absolute(os.environ.get("MARKET_UPLOAD_DIR", "uploads/market"))
         self.page_whitelist_file = _absolute(os.environ.get("PAGE_WHITELIST_FILE", "config/pages.json"))
@@ -82,14 +89,44 @@ def buyer_registration_mode() -> str:
     return "invite" if value == "invite" else "open"
 
 
+def email_verification_required() -> bool:
+    """未验证邮箱是否禁止账户写操作、交易与设备/模型授权。
+
+    生产默认开启（``MARGUERITE_EMAIL_VERIFICATION_REQUIRED`` 未设置或非
+    ``false/0/no/off`` 时），避免注册后未验证就能下单、配对设备或调用模型。
+    开发与测试默认关闭，以保留离线夹具的既有语义；测试要验证该策略时显式设为
+    ``true``。该开关只限制业务写操作，不限制查会话、补发验证、退出与吊销自己的
+    会话，否则用户无法完成验证或安全退出。
+    """
+    raw = os.environ.get("MARGUERITE_EMAIL_VERIFICATION_REQUIRED")
+    if raw is None or not raw.strip():
+        return production_mode()
+    return raw.strip().lower() not in {"false", "0", "no", "off"}
+
+
 def mail_settings() -> dict:
-    """邮件配置的唯一读取口：auth_service、健康检查、启动自检共用。"""
+    """邮件配置的唯一读取口：auth_service、健康检查、启动自检共用。
+
+    ``SMTP_SECURITY=ssl|starttls|none`` 优先；未显式设置时按端口推断：
+    465 使用隐式 TLS（SMTP_SSL），587/25 使用 STARTTLS（SMTP_TLS=true 时）。
+    腾讯企业邮实测 465 只接受隐式 SSL，旧实现对它调 STARTTLS 会直接失败。
+    """
+    mode = os.environ.get("MT_MAIL_MODE", "sandbox").strip().lower()
+    port_text = os.environ.get("SMTP_PORT", "587").strip()
+    security = os.environ.get("SMTP_SECURITY", "").strip().lower()
+    if security not in {"ssl", "starttls", "none"}:
+        try:
+            security = "ssl" if int(port_text) == 465 else "starttls"
+        except ValueError:
+            security = "starttls"
     return {
-        "mode": os.environ.get("MT_MAIL_MODE", "sandbox").strip().lower(),
+        "mode": mode,
         "smtp": {
             "host": os.environ.get("SMTP_HOST", "").strip(),
-            "port": os.environ.get("SMTP_PORT", "587").strip(),
+            "port": port_text,
             "tls": os.environ.get("SMTP_TLS", "true").lower() == "true",
+            "security": security,
+            "starttls": security == "starttls" and os.environ.get("SMTP_TLS", "true").lower() == "true",
             "username": os.environ.get("SMTP_USERNAME", "").strip(),
             "password": os.environ.get("SMTP_PASSWORD", ""),
             "from_address": os.environ.get("SMTP_FROM", "").strip(),

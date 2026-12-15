@@ -42,7 +42,32 @@ TEXT_KEY_LEN_OVERRIDES = {
     "idempotency_key": 191,
     "provider_order_id": 191,
     "email": 320,
+    "buyer_email": 320,
+    "recipient": 320,
 }
+#: 被普通二级索引引用、建表时必须转 VARCHAR 的 TEXT 列白名单。
+#: 背景：MySQL 不允许 TEXT 列无键长进索引（报 1170，2026-12-07 实测
+#: idx_mt_email_tokens_user(purpose) 触发）；翻译层原先把「会进键的列」
+#: 限定在主键/唯一键/外键，普通二级索引列漏网。本清单是 2026-12-07
+#: 对全部迁移 SQL 与代码内嵌 DDL 静态审计得到的闭集（新增索引列时
+#: 需同步补充，测试里有全量索引长度断言兜底）。
+INDEXED_TEXT_COLUMNS = frozenset({
+    "accepted_at", "account_id", "action", "actor", "admin_user_id",
+    "agreement_code", "application_id", "asset_id", "at", "author_id",
+    "bonus_id", "buyer_email", "buyer_user_id", "code", "coupon_code",
+    "created_at", "creator_id", "currency", "delivery_status", "device_hash",
+    "device_id", "email", "end", "entry_group", "expires_at", "feature_key",
+    "grant_id", "id", "idempotency_key", "ip_hash", "issued_at", "item_id",
+    "key_id", "kind", "license", "license_id", "license_user_id", "listing_id",
+    "min_kernel", "mt_user_id", "object_id", "object_type", "order_id",
+    "org_id", "owner_org_id", "product_id", "provider",
+    "provider_order_id", "published_at", "purpose", "received_at",
+    "recipient", "reporter_id", "request_id", "resource_id", "revoked_at", "scope",
+    "source_task_id", "start", "state", "status", "subject",
+    "subject_id", "subject_type", "target_id", "target_type", "task_id",
+    "tier_id", "traffic_class", "type", "unit", "updated_at",
+    "user_id", "version", "watermark_code",
+})
 #: MySQL 8.0 复合键上限（字节，utf8mb4 每字符 4 字节）。翻译后的每张表、
 #: 每个唯一键/主键都必须小于它，测试里逐项断言。
 MYSQL_MAX_KEY_BYTES = 3072
@@ -526,6 +551,8 @@ def _translate_mysql(text: str) -> list[str]:
         # 这里只去掉语法糖，重复列由 DDL 幂等容忍（1060）兜底。
         translated = re.sub(r"\s+ADD\s+COLUMN\s+IF\s+NOT\s+EXISTS",
                             " ADD COLUMN", text, flags=re.IGNORECASE)
+        # TEXT 列默认值加括号（MySQL 1101：BLOB/TEXT 不允许普通默认值）。
+        translated = _wrap_text_default(translated)
         return [translated.rstrip(";")]
     if re.match(r"(DROP\s+TABLE|DROP\s+INDEX|DROP\s+TRIGGER)\b", text, re.IGNORECASE):
         return [text.rstrip(";")]
@@ -536,6 +563,9 @@ def _translate_mysql(text: str) -> list[str]:
     # 大小写），比较天然不区分大小写，去掉即可。注意：这依赖 DDL 翻译
     # 给 email 类列用 CI 排序规则（默认即是），测试里有断言。
     translated = re.sub(r"\s+COLLATE\s+NOCASE\b", "", translated, flags=re.IGNORECASE)
+    # SQLite 的 MAX/MIN 是双态函数（多参数=标量取最值）；MySQL 只有聚合
+    # 形态，多参数标量写法要翻成 GREATEST/LEAST（否则报 1064）。
+    translated = _translate_scalar_min_max(translated)
     if re.match(r"INSERT\s+OR\s+IGNORE\b", translated, re.IGNORECASE):
         translated = re.sub(r"^INSERT\s+OR\s+IGNORE\b", "INSERT IGNORE",
                             translated, count=1, flags=re.IGNORECASE)
@@ -549,6 +579,82 @@ def _translate_mysql(text: str) -> list[str]:
     if re.search(r"\bON\s+CONFLICT\b", translated, re.IGNORECASE):
         return [_translate_upsert(translated)]
     return [translated.rstrip(";")]
+
+
+def _translate_scalar_min_max(sql: str) -> str:
+    """多参数标量 ``MAX(a,b,...)`` / ``MIN(a,b,...)`` → ``GREATEST`` / ``LEAST``。
+
+    SQLite 的 MAX/MIN 是双态函数：单参数是聚合，多参数是标量取最值；
+    MySQL 的 MAX/MIN 只有聚合格式（多参数报 1064，2026-12-07 实测
+    013_balance_floor_zero.sql 的 ``MAX(balance,0)`` 触发），标量形态
+    的等价物是 ``GREATEST``/``LEAST``。只改写多参数调用（单参数聚合
+    原样保留），字符串字面量里的内容不动。
+    """
+    func = re.compile(r"(MAX|MIN)\s*\(", re.IGNORECASE)
+    out: list[str] = []
+    i = 0
+    in_string = False
+    while i < len(sql):
+        ch = sql[i]
+        if in_string:
+            out.append(ch)
+            if ch == "'":
+                if i + 1 < len(sql) and sql[i + 1] == "'":
+                    out.append("'")
+                    i += 2
+                    continue
+                in_string = False
+            i += 1
+            continue
+        if ch == "'":
+            in_string = True
+            out.append(ch)
+            i += 1
+            continue
+        prev_ok = i == 0 or not (sql[i - 1].isalnum() or sql[i - 1] == "_")
+        match = func.match(sql, i) if prev_ok else None
+        if not match:
+            out.append(ch)
+            i += 1
+            continue
+        # 找匹配右括号（含嵌套括号与字符串字面量）。
+        j = match.end()
+        depth = 1
+        inner_in_string = False
+        k = j
+        while k < len(sql) and depth > 0:
+            c2 = sql[k]
+            if inner_in_string:
+                if c2 == "'":
+                    if k + 1 < len(sql) and sql[k + 1] == "'":
+                        k += 2
+                        continue
+                    inner_in_string = False
+                k += 1
+                continue
+            if c2 == "'":
+                inner_in_string = True
+            elif c2 == "(":
+                depth += 1
+            elif c2 == ")":
+                depth -= 1
+            k += 1
+        if depth != 0:
+            # 括号不配对：原样输出函数名部分，交由 MySQL 大声报错。
+            out.append(sql[i:match.end()])
+            i = match.end()
+            continue
+        args = _split_top_level_commas(sql[j:k - 1])
+        if len(args) > 1:
+            out.append(
+                "GREATEST(" if match.group(1).upper() == "MAX" else "LEAST("
+            )
+            out.append(sql[j:k - 1])
+            out.append(")")
+        else:
+            out.append(sql[i:k])
+        i = k
+    return "".join(out)
 
 
 def _translate_upsert(sql: str) -> str:
@@ -585,7 +691,16 @@ def _translate_upsert(sql: str) -> str:
     if action.upper() == "NOTHING":
         if target:
             first_col = target.split(",")[0].strip()
-            return f"{head} AS new ON DUPLICATE KEY UPDATE {first_col}={first_col}"
+            # 自赋值右侧必须限定目标表名：MySQL 8.0.19+ 在带 AS new 别名时，
+            # ON DUPLICATE KEY UPDATE 里的裸列名会在主表与别名 new 之间
+            # 歧义（报 1052，2026-12-07 实测 mt_legacy_rights_map.legacy_key
+            # 触发）；``<表>.<列>`` 明确表示取已存在行的值，与 DO NOTHING
+            # 语义一致（冲突行不被修改）。
+            table_match = re.match(r"INSERT\s+INTO\s+([A-Za-z_][\w]*)", head,
+                                   re.IGNORECASE)
+            table = table_match.group(1) if table_match else None
+            qualified = f"{table}.{first_col}" if table else first_col
+            return f"{head} AS new ON DUPLICATE KEY UPDATE {first_col}={qualified}"
         return re.sub(r"^INSERT\s+INTO\b", "INSERT IGNORE INTO", head,
                       count=1, flags=re.IGNORECASE)
     assignments = match.group("assignments").strip()
@@ -734,6 +849,59 @@ def _varchar_len(column: str) -> int:
     return TEXT_KEY_LEN_OVERRIDES.get(column, TEXT_KEY_LEN)
 
 
+def _extract_column_checks(rest: str) -> tuple[str, list[str]]:
+    """把列定义尾部的 CHECK(...) 摘出来（列级 → 表级提升）。
+
+    MySQL 8.0.16+ 规定**列级** CHECK 只能引用本列，引用其它列报
+    3813（2026-12-07 实测 mt_plans.token_hard_limit >= token_soft_limit
+    触发）；SQLite 无此限制。提升为表级 CHECK 后两端语义一致
+    （MySQL 表级 CHECK 允许跨列引用，SQLite 本就两者都支持）。
+    """
+    checks: list[str] = []
+    out: list[str] = []
+    i = 0
+    while i < len(rest):
+        if rest.startswith("CHECK", i) and (i == 0 or rest[i - 1] in " \t\n"):
+            j = i + len("CHECK")
+            while j < len(rest) and rest[j] in " \t":
+                j += 1
+            if j < len(rest) and rest[j] == "(":
+                depth = 0
+                k = j
+                while k < len(rest):
+                    if rest[k] == "(":
+                        depth += 1
+                    elif rest[k] == ")":
+                        depth -= 1
+                        if depth == 0:
+                            break
+                    k += 1
+                checks.append(rest[j : k + 1])
+                i = k + 1
+                continue
+        out.append(rest[i])
+        i += 1
+    cleaned = re.sub(r"\s+", " ", "".join(out)).strip()
+    return cleaned, checks
+
+
+def _wrap_text_default(sql: str) -> str:
+    """TEXT 列默认值加括号（列级/建表/加列统一处理）。
+
+    MySQL 8.0 不允许 BLOB/TEXT/JSON 列声明普通默认值（报 1101，
+    2026-12-07 实测 mt_quota_ledger.metering_state 触发）；官方等价
+    写法是表达式默认值 ``DEFAULT ('...')``（8.0.13+ 支持）。SQLite
+    不接受括号表达式默认值，因此只在 MySQL 方言路径调用。
+    """
+    return re.sub(
+        r"\b(TEXT(?:\s+NOT\s+NULL)?\s+DEFAULT\s+)"
+        r"('(?:[^']|'')*'|-?\d+(?:\.\d+)?)",
+        lambda m: f"{m.group(1)}({m.group(2)})",
+        sql,
+        flags=re.IGNORECASE,
+    )
+
+
 def _translate_create_table(sql: str) -> str:
     """CREATE TABLE 的 SQLite → MySQL 翻译。
 
@@ -747,6 +915,8 @@ def _translate_create_table(sql: str) -> str:
     - ``INTEGER PRIMARY KEY AUTOINCREMENT``（含不带 AUTOINCREMENT 的
       ``INTEGER PRIMARY KEY``）→ ``BIGINT NOT NULL AUTO_INCREMENT PRIMARY KEY``
       （BIGINT 防审计类表自增溢出；值是服务端生成的序号，类型放宽安全）。
+    - ``INDEXED_TEXT_COLUMNS`` 白名单内的 TEXT 列转 ``VARCHAR(n)``
+      （普通二级索引引用的 TEXT 列；MySQL 无键长 TEXT 进索引报 1170）。
     - ``COLLATE NOCASE`` 去掉（列默认用表级 utf8mb4_unicode_ci）。
     - 其它列（TEXT / INTEGER / BIGINT / REAL / BLOB）原样保留；
       表级约束（PRIMARY KEY(a,b) / UNIQUE / CHECK / FOREIGN KEY）原样保留。
@@ -774,7 +944,8 @@ def _translate_create_table(sql: str) -> str:
     for item in raw_items:
         stripped = item.strip()
         upper = stripped.upper()
-        if upper.startswith(("PRIMARY KEY", "UNIQUE")):
+        # 同上：startswith 缺词边界会误吞以 UNIQUE 开头的列名，改用正则。
+        if re.match(r"(?:PRIMARY\s+KEY|UNIQUE)\b", upper):
             cols_match = re.search(r"\(([^)]*)\)", stripped)
             if cols_match:
                 key_cols.update(c.strip() for c in cols_match.group(1).split(","))
@@ -782,8 +953,32 @@ def _translate_create_table(sql: str) -> str:
         col_match = re.match(r"([A-Za-z_][\w]*)\s+", stripped)
         if col_match and re.search(r"\bREFERENCES\b", stripped, re.IGNORECASE):
             fk_cols.add(col_match.group(1))
-    items = [_translate_column_def(item, key_cols, fk_cols) for item in raw_items]
-    joined = ",\n    ".join(items)
+    items = [
+        _wrap_text_default(_translate_column_def(item, key_cols, fk_cols))
+        for item in raw_items
+    ]
+    # 列级 CHECK 提升为表级（MySQL 8.0 列级 CHECK 引用其它列报 3813；
+    # 表级 CHECK 无此限制，SQLite 两种形态语义一致）。
+    promoted: list[str] = []
+    final_items: list[str] = []
+    for item in items:
+        first = item.lstrip().upper()
+        # 同上：带词边界的正则，避免 checkin_date 类列名被误判。
+        if re.match(r"(?:PRIMARY\s+KEY|UNIQUE|CHECK|FOREIGN\s+KEY|CONSTRAINT)\b", first):
+            final_items.append(item)
+            continue
+        m2 = re.match(r"(?P<name>[A-Za-z_][\w]*)\s+(?P<rest>.*)$", item, re.DOTALL)
+        if not m2:
+            final_items.append(item)
+            continue
+        cleaned_rest, col_checks = _extract_column_checks(m2.group("rest"))
+        if not col_checks:
+            final_items.append(item)
+            continue
+        final_items.append(f"{m2.group('name')} {cleaned_rest}")
+        promoted.extend(f"CHECK {c}" for c in col_checks)
+    final_items.extend(promoted)
+    joined = ",\n    ".join(final_items)
     return (
         f"CREATE TABLE IF NOT EXISTS {name} (\n    {joined}\n)"
         " ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci"
@@ -793,7 +988,11 @@ def _translate_create_table(sql: str) -> str:
 def _translate_column_def(item: str, key_cols: set[str] | None = None, fk_cols: set[str] | None = None) -> str:
     stripped = item.strip()
     upper = stripped.upper()
-    if (upper.startswith(("PRIMARY KEY", "UNIQUE", "CHECK", "FOREIGN KEY", "CONSTRAINT"))):
+    # 判定表级约束必须用带词边界的正则：startswith("CHECK") 会把
+    # checkin_date 这类以 check 开头的列名误判为 CHECK 约束，直接跳过
+    # 类型转换（2026-12-07 实测 mt_checkins.checkin_date 因此未被转成
+    # VARCHAR，建表报 1170）。
+    if re.match(r"(?:PRIMARY\s+KEY|UNIQUE|CHECK|FOREIGN\s+KEY|CONSTRAINT)\b", upper):
         return re.sub(r"\s+COLLATE\s+NOCASE\b", "", stripped, flags=re.IGNORECASE)
     match = re.match(r"(?P<name>[A-Za-z_][\w]*)\s+(?P<rest>.*)$", stripped, re.DOTALL)
     if not match:
@@ -809,11 +1008,17 @@ def _translate_column_def(item: str, key_cols: set[str] | None = None, fk_cols: 
     fk_cols = fk_cols or set()
     if type_token == "TEXT" and (
         col in key_cols or col in fk_cols
+        or col in INDEXED_TEXT_COLUMNS
         or re.search(r"\b(PRIMARY\s+KEY|UNIQUE)\b", tail, re.IGNORECASE)
     ):
         # VARCHAR 长度按列名取（见 _varchar_len），与被引主键侧用同一函数，
         # 因此外键两端长度天然一致；复合键总长由测试逐表断言 ≤ 3072 字节。
         return f"{col} VARCHAR({_varchar_len(col)}) {tail}".strip()
+    if type_token == "INTEGER" and col.endswith("_ms"):
+        # 毫秒时间戳是 13 位整数（约 1.8e12），超出 MySQL INT 上限
+        # （约 2.1e9）报 1264（2026-12-07 实测 buyer_identity.created_at_ms
+        # 触发）；SQLite 的 INTEGER 是 8 字节无此问题，仅 MySQL 侧放宽。
+        return f"{col} BIGINT {tail}".strip()
     if type_token == "INTEGER" and re.search(r"\bPRIMARY\s+KEY\b", tail, re.IGNORECASE):
         tail = re.sub(r"\bAUTOINCREMENT\b", "", tail, flags=re.IGNORECASE).strip()
         tail = re.sub(r"\s+", " ", tail)
@@ -948,6 +1153,7 @@ def table_columns_query(dialect: str, table: str) -> str:
         return (
             "SELECT column_name AS name FROM information_schema.columns"
             f" WHERE table_name = '{table}'"
+            " AND table_schema = ANY(current_schemas(false))"
         )
     return f"PRAGMA table_info({table})"
 
@@ -962,7 +1168,7 @@ def table_names_query(dialect: str) -> str:
     if dialect == "postgres":
         return (
             "SELECT table_name AS name FROM information_schema.tables"
-            " WHERE table_schema = 'public'"
+            " WHERE table_schema = ANY(current_schemas(false))"
         )
     return "SELECT name FROM sqlite_master WHERE type='table'"
 

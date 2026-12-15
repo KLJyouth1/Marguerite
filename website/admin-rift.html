@@ -1,0 +1,1590 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<meta name="color-scheme" content="dark">
+<meta name="theme-color" content="#0B0E14">
+<link rel="icon" href="/assets/brand/favicon.ico" sizes="any">
+<link rel="icon" type="image/svg+xml" href="/assets/brand/favicon.svg">
+<title>裂隙行动 · 官网管控台 — Marguerite</title>
+<style>
+  :root {
+    color-scheme: dark;
+    --bg: #0B0E14;
+    --bg-2: #070A0F;
+    --surface: #151B26;
+    --surface-2: #1B2230;
+    --field: #080D13;
+    --line: rgba(233, 240, 255, .10);
+    --line-2: rgba(233, 240, 255, .20);
+    --ink: #F2F5FB;
+    --ink-2: #A6B2C4;
+    --ink-3: #7F8CA1;
+    --accent: #60A5FA;
+    --accent-soft: rgba(96, 165, 250, .12);
+    --on-accent: #061326;
+    --rift: #F56600;
+    --ok: #33e08b;
+    --warn: #f5b942;
+    --danger: #ff6b6b;
+    --r: 12px;
+    --r-lg: 18px;
+    --mono: "Rajdhani", "Cascadia Mono", "Consolas", "SFMono-Regular", ui-monospace, monospace;
+    --sans: "Noto Sans SC", "Microsoft YaHei", system-ui, -apple-system, "Segoe UI", sans-serif;
+  }
+  * { box-sizing: border-box; }
+  [hidden] { display: none !important; }
+  html, body { margin: 0; padding: 0; }
+  body {
+    min-height: 100vh;
+    background: radial-gradient(1200px 700px at 72% -12%, #123044 0%, var(--bg) 58%, var(--bg-2) 100%);
+    color: var(--ink);
+    font-family: var(--sans);
+    font-size: 15px;
+    line-height: 1.6;
+    -webkit-font-smoothing: antialiased;
+  }
+  a { color: var(--accent); text-decoration: none; }
+  a:hover { text-decoration: underline; }
+  .skip {
+    position: absolute; left: -9999px; top: 8px; z-index: 100;
+    background: var(--accent); color: var(--on-accent); padding: 8px 14px; border-radius: 8px; font-weight: 700;
+  }
+  .skip:focus { left: 12px; }
+  :where(a, button, input, select, textarea, summary):focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 3px;
+    border-radius: 6px;
+  }
+  .sr-only {
+    position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0;
+    overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0;
+  }
+  .mono { font-family: var(--mono); }
+  .muted { color: var(--ink-2); }
+  .small { font-size: 12px; }
+  .hint { color: var(--ink-3); font-size: 12px; line-height: 1.7; margin: 12px 0 0; }
+  .text-ok { color: var(--ok); }
+  .text-danger { color: var(--danger); }
+
+  /* top bar */
+  .topbar {
+    position: sticky; top: 0; z-index: 20;
+    background: rgba(11, 14, 20, .82);
+    border-bottom: 1px solid var(--line);
+    backdrop-filter: blur(12px);
+  }
+  .topbar__inner {
+    max-width: 1180px; margin: 0 auto; padding: 14px 24px;
+    display: flex; align-items: center; justify-content: space-between; gap: 14px 22px; flex-wrap: wrap;
+  }
+  .brand { display: flex; align-items: center; gap: 12px; color: var(--ink); text-decoration: none; min-width: 0; }
+  .brand:hover { text-decoration: none; }
+  .brand__mark {
+    flex: none; display: inline-grid; place-items: center;
+    width: 42px; height: 42px; border-radius: 11px;
+    background: linear-gradient(145deg, #F56600, #160802);
+    color: #160802; font-family: var(--mono); font-weight: 800; font-size: 12px; letter-spacing: .08em;
+    box-shadow: 0 8px 22px -12px rgba(245, 102, 0, .9);
+  }
+  .brand__text { display: flex; flex-direction: column; line-height: 1.25; min-width: 0; }
+  .brand__text b { font-size: 15px; letter-spacing: .14em; color: #fff; }
+  .brand__text span { font-size: 12px; color: var(--ink-2); }
+  .topnav { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 16px; font-size: 13px; }
+  .topnav a { color: var(--ink-2); padding: 4px 2px; }
+  .topnav a:hover { color: var(--ink); text-decoration: none; }
+
+  .wrap { max-width: 1180px; margin: 0 auto; padding: 28px 24px 64px; }
+  .view { display: block; }
+
+  /* cards & basics */
+  .card {
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: var(--r-lg);
+    padding: 22px;
+    min-width: 0;
+  }
+  .eyebrow {
+    margin: 0 0 8px; color: var(--rift); font-size: 11px; font-weight: 700;
+    letter-spacing: .16em; text-transform: uppercase;
+  }
+  h1 { margin: 0 0 10px; font-size: 30px; line-height: 1.25; }
+  h2 { margin: 0 0 6px; font-size: 22px; line-height: 1.3; }
+  h3 { margin: 0 0 8px; font-size: 16px; line-height: 1.4; }
+  p { margin: 0 0 10px; }
+  .section__take { color: var(--ink-2); font-size: 13px; margin: 0; max-width: 76ch; }
+
+  .btn {
+    display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+    padding: 10px 16px; border-radius: 10px; border: 1px solid transparent;
+    font-family: inherit; font-size: 14px; font-weight: 700; line-height: 1.4;
+    cursor: pointer; transition: background-color .18s ease, border-color .18s ease, color .18s ease, opacity .18s ease;
+    min-height: 42px;
+  }
+  .btn:disabled { opacity: .48; cursor: not-allowed; }
+  .btn--primary { background: var(--accent); color: var(--on-accent); }
+  .btn--primary:hover:not(:disabled) { background: #82b8fb; }
+  .btn--ghost { background: rgba(255, 255, 255, .03); border-color: var(--line-2); color: var(--ink); }
+  .btn--ghost:hover:not(:disabled) { border-color: var(--accent); color: var(--accent); }
+  .btn--danger { background: var(--danger); color: #1a0505; }
+  .btn--danger:hover:not(:disabled) { background: #ff8d8d; }
+  .btn--sm { padding: 7px 12px; min-height: 36px; font-size: 13px; }
+
+  .badge {
+    display: inline-flex; align-items: center; gap: 5px;
+    padding: 2px 9px; border-radius: 999px; border: 1px solid var(--line-2);
+    font-size: 11px; font-weight: 700; line-height: 1.6; white-space: nowrap;
+    color: var(--ink-2); background: rgba(255, 255, 255, .03);
+  }
+  .badge--ok { color: var(--ok); border-color: rgba(51, 224, 139, .35); background: rgba(51, 224, 139, .08); }
+  .badge--warn { color: var(--warn); border-color: rgba(245, 185, 66, .35); background: rgba(245, 185, 66, .08); }
+  .badge--danger { color: var(--danger); border-color: rgba(255, 107, 107, .4); background: rgba(255, 107, 107, .1); }
+  .badge--blue { color: var(--accent); border-color: rgba(96, 165, 250, .4); background: var(--accent-soft); }
+  .badge--action { font-family: var(--mono); letter-spacing: .02em; }
+
+  /* boot */
+  .boot-card { display: flex; align-items: center; gap: 14px; }
+  .boot-card p { margin: 0; color: var(--ink-2); }
+  .spinner {
+    width: 20px; height: 20px; flex: none; border-radius: 50%;
+    border: 2px solid var(--line-2); border-top-color: var(--accent);
+    animation: spin .8s linear infinite;
+  }
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  /* login / key */
+  .auth-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, .95fr); gap: 22px; align-items: start; }
+  .auth-intro { padding: 28px; }
+  .auth-intro h1 { font-size: 32px; }
+  .auth-intro ul { margin: 14px 0 0; padding: 0; list-style: none; display: grid; gap: 10px; }
+  .auth-intro li { color: var(--ink-2); font-size: 13px; padding-left: 16px; position: relative; }
+  .auth-intro li::before {
+    content: ""; position: absolute; left: 0; top: .62em;
+    width: 6px; height: 6px; border-radius: 50%; background: var(--rift);
+  }
+  .auth-intro .intro-links { margin-top: 18px; display: flex; flex-wrap: wrap; gap: 8px 16px; font-size: 13px; }
+  .auth-form { display: block; }
+  .auth-form h2 { font-size: 22px; }
+  .field { display: block; margin-top: 16px; }
+  .field > span { display: block; margin-bottom: 6px; font-size: 12px; color: var(--ink-2); font-weight: 600; }
+  input[type="text"], input[type="password"], input[type="email"], textarea, select {
+    width: 100%; padding: 11px 13px; border-radius: 9px;
+    border: 1px solid var(--line-2); background: var(--field); color: var(--ink);
+    font-family: inherit; font-size: 14px; line-height: 1.5;
+  }
+  textarea { resize: vertical; font-family: var(--mono); font-size: 13px; min-height: 96px; }
+  input::placeholder, textarea::placeholder { color: #556275; }
+  input:focus, textarea:focus, select:focus { outline: 2px solid var(--accent); outline-offset: 1px; border-color: transparent; }
+  .auth-form .btn { width: 100%; margin-top: 16px; }
+  .auth-form .btn + .btn { margin-top: 10px; }
+  .pending {
+    margin: 12px 0 0; padding: 10px 12px; border-radius: 9px;
+    border: 1px solid rgba(96, 165, 250, .3); background: var(--accent-soft);
+    color: #cfe3ff; font-size: 13px;
+  }
+  .form-msg { margin: 12px 0 0; font-size: 13px; line-height: 1.6; }
+  .form-msg.err { color: var(--danger); }
+  .form-msg.info { color: var(--ink-2); }
+  .form-msg.ok { color: var(--ok); }
+  .notice {
+    margin-top: 16px; padding: 11px 13px; border-radius: 10px;
+    border: 1px solid var(--line-2); background: var(--surface-2);
+    font-size: 13px; color: var(--ink-2);
+  }
+  .notice.err { border-color: rgba(255, 107, 107, .45); color: var(--danger); }
+  .notice.ok { border-color: rgba(51, 224, 139, .4); color: var(--ok); }
+  .notice.warn { border-color: rgba(245, 185, 66, .4); color: var(--warn); }
+
+  /* app shell */
+  .session-bar {
+    display: flex; align-items: center; justify-content: space-between; gap: 14px 18px; flex-wrap: wrap;
+    padding: 16px 18px;
+  }
+  .session-id { display: flex; align-items: flex-start; gap: 12px; min-width: 0; }
+  .status-dot {
+    flex: none; width: 10px; height: 10px; margin-top: 7px; border-radius: 50%;
+    background: var(--ok); box-shadow: 0 0 0 4px rgba(51, 224, 139, .14);
+  }
+  .session-label { margin: 0; color: var(--ink-3); font-size: 11px; letter-spacing: .12em; text-transform: uppercase; }
+  .session-user { margin: 2px 0 0; font-size: 16px; font-weight: 700; display: flex; align-items: center; flex-wrap: wrap; gap: 8px; word-break: break-all; }
+  .session-perm { margin: 4px 0 0; font-size: 12px; }
+  .session-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+
+  .banner {
+    margin-top: 16px; padding: 11px 14px; border-radius: 10px; border: 1px solid var(--line-2);
+    font-size: 13px; line-height: 1.6; word-break: break-word;
+  }
+  .banner--ok { border-color: rgba(51, 224, 139, .45); color: var(--ok); background: rgba(51, 224, 139, .07); }
+  .banner--err { border-color: rgba(255, 107, 107, .5); color: #ffb3b3; background: rgba(255, 107, 107, .08); }
+  .banner--info { border-color: rgba(96, 165, 250, .4); color: #cfe3ff; background: var(--accent-soft); }
+  .banner--warn { border-color: rgba(245, 185, 66, .45); color: var(--warn); background: rgba(245, 185, 66, .08); }
+
+  .section { margin-top: 30px; min-width: 0; }
+  .section__head {
+    display: flex; align-items: flex-end; justify-content: space-between; gap: 12px 18px; flex-wrap: wrap;
+    margin-bottom: 14px;
+  }
+  .section__head h2 { margin-bottom: 4px; }
+  .section-state { margin: 0; font-size: 12px; color: var(--ink-3); }
+  .section-state.ok { color: var(--ink-3); }
+  .section-state.err { color: var(--danger); }
+  .section-tools { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 10px; }
+  .inline-field { display: inline-flex; align-items: center; gap: 7px; font-size: 12px; color: var(--ink-2); }
+  .inline-field select { width: auto; padding: 6px 26px 6px 9px; min-height: 36px; font-size: 13px; }
+
+  /* stats */
+  .stats-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
+  .stat { padding: 16px; border-radius: 14px; }
+  .stat__k { margin: 0 0 4px; color: var(--ink-3); font-size: 11px; letter-spacing: .1em; text-transform: uppercase; }
+  .stat__v { margin: 0; font-size: 26px; font-weight: 800; line-height: 1.25; font-variant-numeric: tabular-nums; word-break: break-word; }
+  .stat__v.stat__v--compact { font-family: var(--mono); font-size: 15px; line-height: 1.5; padding-top: 6px; }
+  .stat__note { margin: 6px 0 0; color: var(--ink-3); font-size: 11px; line-height: 1.5; word-break: break-word; }
+
+  /* rules */
+  .rules-layout { display: grid; grid-template-columns: minmax(0, 1.06fr) minmax(0, .94fr); gap: 16px; align-items: start; }
+  .rules-form { padding: 20px; }
+  .fields { border: 0; margin: 0; padding: 0; min-width: 0; }
+  .fields:disabled { opacity: .78; }
+  .rule-row { padding: 14px 0; border-bottom: 1px solid var(--line); }
+  .rule-row:first-child { padding-top: 0; }
+  .rule-row:last-of-type { border-bottom: 0; }
+  .rule-label { display: block; margin: 0 0 8px; font-size: 12px; font-weight: 700; color: var(--ink-2); letter-spacing: .04em; }
+  .switch-label { display: flex; align-items: flex-start; gap: 13px; cursor: pointer; }
+  .switch-label > span:last-child { display: flex; flex-direction: column; gap: 2px; }
+  .switch-label b { font-size: 14px; }
+  .switch-label small { color: var(--ink-3); font-size: 12px; line-height: 1.5; }
+  .switch-input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+  .switch-ui {
+    position: relative; flex: none; width: 46px; height: 26px; margin-top: 2px;
+    border-radius: 999px; background: #2a3446; border: 1px solid var(--line-2);
+    transition: background-color .18s ease, border-color .18s ease;
+  }
+  .switch-ui::after {
+    content: ""; position: absolute; top: 3px; left: 3px; width: 18px; height: 18px;
+    border-radius: 50%; background: var(--ink); transition: transform .18s ease;
+  }
+  .switch-input:checked + .switch-ui { background: var(--rift); border-color: var(--rift); }
+  .switch-input:checked + .switch-ui::after { transform: translateX(20px); }
+  .switch-input:focus-visible + .switch-ui { outline: 2px solid var(--accent); outline-offset: 3px; }
+  .switch-input:disabled + .switch-ui { opacity: .6; }
+  .check-group { display: flex; flex-wrap: wrap; gap: 8px; }
+  .check {
+    display: inline-flex; align-items: center; gap: 8px; cursor: pointer;
+    padding: 8px 12px; border-radius: 10px; border: 1px solid var(--line-2);
+    background: rgba(255, 255, 255, .02); font-size: 13px; color: var(--ink);
+  }
+  .check:hover { border-color: var(--accent); }
+  .check input { width: 16px; height: 16px; accent-color: var(--accent); margin: 0; flex: none; }
+  .check input:disabled { cursor: not-allowed; }
+  .char-count { margin: 5px 0 0; text-align: right; color: var(--ink-3); font-size: 11px; font-variant-numeric: tabular-nums; }
+  .char-count.over { color: var(--danger); }
+  .read-only-info .mono { font-size: 12px; word-break: break-word; }
+  .rule-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
+  .rule-actions .btn { flex: 1 1 160px; }
+  .confirm {
+    margin-top: 16px; padding: 16px; border-radius: 14px;
+    border: 1px solid rgba(245, 102, 0, .45); background: rgba(245, 102, 0, .07);
+  }
+  .confirm h3 { margin: 0 0 10px; font-size: 15px; color: #ffd2b0; }
+  .confirm-summary { display: grid; gap: 6px; font-size: 13px; }
+  .confirm-summary p { margin: 0; color: var(--ink-2); word-break: break-word; }
+  .confirm-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
+  .confirm-actions .btn { flex: 1 1 150px; }
+  .warn {
+    margin: 12px 0 0; padding: 10px 12px; border-radius: 9px;
+    border: 1px solid rgba(245, 185, 66, .45); background: rgba(245, 185, 66, .08);
+    color: var(--warn); font-size: 12px; line-height: 1.6;
+  }
+  .rules-side { display: grid; gap: 16px; min-width: 0; }
+  .rules-side .card { padding: 18px; }
+  .json-box {
+    margin: 10px 0 0; padding: 13px 14px; border-radius: 10px;
+    border: 1px solid var(--line); background: var(--field);
+    color: #cfdfff; font-family: var(--mono); font-size: 12px; line-height: 1.6;
+    max-height: 360px; overflow: auto; white-space: pre-wrap; word-break: break-word;
+    tab-size: 2;
+  }
+  .json-box--sm { max-height: 220px; }
+  .manifest-details { margin-top: 10px; }
+  .manifest-details summary { cursor: pointer; color: var(--accent); font-size: 13px; padding: 4px 0; }
+  .manifest-details[open] summary { margin-bottom: 4px; }
+
+  /* lists */
+  .list-state {
+    padding: 14px 16px; border-radius: 12px; border: 1px dashed var(--line-2);
+    color: var(--ink-2); font-size: 13px; background: rgba(255, 255, 255, .02);
+  }
+  .list-state.ok { border-style: solid; color: var(--ok); }
+  .list-state.err { border-style: solid; border-color: rgba(255, 107, 107, .45); color: var(--danger); }
+  .list-state.empty { border-style: dashed; color: var(--ink-2); }
+  .list-state .btn { margin-left: 10px; }
+  .record-list { display: grid; gap: 10px; }
+  .record {
+    background: var(--surface); border: 1px solid var(--line); border-radius: 12px;
+    padding: 13px 15px; min-width: 0;
+  }
+  .record__head { display: flex; align-items: center; justify-content: space-between; gap: 8px 12px; flex-wrap: wrap; }
+  .record__time { color: var(--ink-3); font-size: 12px; font-family: var(--mono); font-variant-numeric: tabular-nums; }
+  .record__meta {
+    display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+    gap: 5px 16px; margin-top: 9px;
+  }
+  .meta-item { min-width: 0; display: flex; flex-direction: column; gap: 1px; }
+  .meta-k { color: var(--ink-3); font-size: 10px; letter-spacing: .08em; text-transform: uppercase; }
+  .meta-v { color: var(--ink-2); font-size: 12px; font-family: var(--mono); word-break: break-all; }
+  .record__details { margin-top: 9px; }
+  .record__details summary { cursor: pointer; color: var(--accent); font-size: 12px; }
+  .record__details .json-box { max-height: 220px; }
+
+  .footer {
+    max-width: 1180px; margin: 24px auto 0; padding: 18px 24px 34px;
+    border-top: 1px solid var(--line); color: var(--ink-3); font-size: 12px; line-height: 1.8;
+  }
+  .footer p { margin: 0 0 4px; }
+  .footer a { color: var(--ink-2); }
+  .footer a:hover { color: var(--accent); }
+
+  @media (max-width: 980px) {
+    .rules-layout { grid-template-columns: minmax(0, 1fr); }
+    .stats-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  }
+  @media (max-width: 820px) {
+    .auth-grid { grid-template-columns: minmax(0, 1fr); }
+    .auth-intro { padding: 22px; }
+    .auth-intro h1 { font-size: 26px; }
+  }
+  @media (max-width: 640px) {
+    body { font-size: 14px; }
+    .topbar__inner { padding: 12px 14px; }
+    .wrap { padding: 18px 14px 52px; }
+    .card { padding: 16px; border-radius: 14px; }
+    .session-bar { padding: 14px; }
+    .session-actions { width: 100%; }
+    .session-actions .btn { flex: 1 1 130px; }
+    .section__head { align-items: flex-start; }
+    .section-tools { width: 100%; }
+    .section-tools .btn { flex: 1 1 120px; }
+    h1 { font-size: 24px; }
+    h2 { font-size: 19px; }
+    .stat__v { font-size: 22px; }
+    .stats-grid { gap: 10px; }
+    .rule-actions .btn, .confirm-actions .btn { flex: 1 1 100%; }
+    .record__meta { grid-template-columns: minmax(0, 1fr); }
+    .footer { padding: 16px 14px 28px; }
+  }
+  @media (max-width: 400px) {
+    .stats-grid { grid-template-columns: minmax(0, 1fr); }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after { animation-duration: .01ms !important; transition-duration: .01ms !important; scroll-behavior: auto !important; }
+  }
+</style>
+</head>
+<body>
+<a class="skip" href="#main">跳到正文</a>
+
+<header class="topbar">
+  <div class="topbar__inner">
+    <a class="brand" href="index.html" aria-label="Marguerite 官网首页">
+      <span class="brand__mark" aria-hidden="true">RIFT</span>
+      <span class="brand__text"><b>RIFT STRIKE</b><span>裂隙行动 · 官网管控台</span></span>
+    </a>
+    <nav class="topnav" aria-label="相关页面">
+      <a href="download.html">桌面端下载</a>
+      <a href="rift-device.html">设备授权</a>
+      <a href="games.html">官方游戏</a>
+      <a href="index.html">官网首页</a>
+    </nav>
+  </div>
+</header>
+
+<main id="main" class="wrap">
+  <!-- 启动检查 -->
+  <section id="boot-view" class="view" aria-live="polite">
+    <div class="card boot-card">
+      <span class="spinner" aria-hidden="true"></span>
+      <p>正在检查管理员会话…</p>
+    </div>
+  </section>
+
+  <!-- 步骤 01：管理员账号 + 口令 -->
+  <section id="login-view" class="view" hidden>
+    <div class="auth-grid">
+      <div class="card auth-intro">
+        <p class="eyebrow">OFFICIAL RIFT CONTROL</p>
+        <h1>裂隙行动<br>官网管控台</h1>
+        <p class="muted">统一查看官网管控总览、已签名规则与官方清单、客户端审计和遥测记录，并按版本校验（CAS）更新 Kill-switch、开放地图、难度层级与公告。</p>
+        <ul>
+          <li>账号、积分与入场规则全部来自 Marguerite 官网既有接口，不另造第二套账户。</li>
+          <li>后台接口由既有管理员两因子会话鉴权：<b>owner / operator / reviewer</b> 可读，仅 <b>owner / operator</b> 可写规则。</li>
+          <li>规则保存使用 <code>expected_version</code> 乐观锁，成功后写入一条 <code>rules_updated</code> 审计记录。</li>
+          <li>所有请求同源发送，凭证只保存在 HttpOnly 管理员会话 Cookie 中。</li>
+        </ul>
+        <p class="intro-links">
+          <a href="download.html">桌面端下载</a>
+          <a href="rift-device.html">设备授权页</a>
+          <a href="account.html">个人中心</a>
+        </p>
+      </div>
+
+      <div class="card">
+        <form id="password-form" class="auth-form" autocomplete="on" novalidate>
+          <p class="eyebrow">STEP 01 / ADMIN PASSWORD</p>
+          <h2>管理员登录</h2>
+          <p class="muted">输入 Marguerite 管理员账号（或绑定邮箱）与口令，下一步再验证 168 位管理员密钥。普通官网账户没有管控台权限。</p>
+          <label class="field" for="login-username">
+            <span>管理员账号 / 邮箱</span>
+            <input id="login-username" name="username" type="text" autocomplete="username" maxlength="100" required placeholder="输入管理员账号或邮箱">
+          </label>
+          <label class="field" for="login-password">
+            <span>管理员口令</span>
+            <input id="login-password" name="password" type="password" autocomplete="current-password" maxlength="300" required placeholder="输入口令">
+          </label>
+          <button id="password-submit" class="btn btn--primary" type="submit">下一步：验证 168 位密钥</button>
+          <p id="password-error" class="form-msg err" role="alert" hidden></p>
+          <p class="hint">口令通过后只获得 10 分钟待验证会话；还必须在步骤 02 提交 168 位管理员密钥，后台才会放行。</p>
+        </form>
+        <div id="login-notice" class="notice" role="status" aria-live="polite" hidden></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 步骤 02：168 位管理员密钥 -->
+  <section id="key-view" class="view" hidden>
+    <div class="auth-grid">
+      <div class="card auth-intro">
+        <p class="eyebrow">STEP 02 / HARDWARE-LIKE KEY</p>
+        <h1>验证管理员密钥</h1>
+        <p class="muted">官网安全模型要求两因子：口令只负责第一道门，还必须提交超管签发的 168 位管理员密钥，后台会话才会生效。</p>
+        <ul>
+          <li>密钥文件格式：<code>MARGUERITE-ADMIN-KEY-V1</code>，内含恰好 168 位字符。</li>
+          <li>密钥只在本次提交中使用，不写入浏览器本地存储。</li>
+          <li>连续失败会被锁定 15 分钟；密钥错误不会透露任何位数信息。</li>
+          <li>完整验证后得到 8 小时管理员会话，过期后需重新登录。</li>
+        </ul>
+        <p class="intro-links">
+          <a href="download.html">桌面端下载</a>
+          <a href="rift-device.html">设备授权页</a>
+        </p>
+      </div>
+
+      <div class="card">
+        <form id="key-form" class="auth-form" autocomplete="off" novalidate>
+          <p class="eyebrow">STEP 02 / ADMIN KEY</p>
+          <h2>输入 168 位管理员密钥</h2>
+          <p id="pending-identity" class="pending" role="status">正在读取待验证会话…</p>
+          <label class="field" for="key-file">
+            <span>选择密钥文件（可选）</span>
+            <input id="key-file" type="file" accept=".key,.txt,text/plain">
+          </label>
+          <label class="field" for="key-text">
+            <span>密钥内容（可粘贴完整文件或仅 key 行）</span>
+            <textarea id="key-text" rows="4" spellcheck="false" autocomplete="off" maxlength="4096" placeholder="key: 168 位字符"></textarea>
+          </label>
+          <button id="key-submit" class="btn btn--primary" type="submit">完成二次验证并进入管控台</button>
+          <button id="key-back" class="btn btn--ghost" type="button">返回上一步重新登录</button>
+          <p id="key-error" class="form-msg err" role="alert" hidden></p>
+          <p class="hint">密钥文件由超管生成；服务端只保存 PBKDF2 哈希，无法从数据库还原密钥。</p>
+        </form>
+      </div>
+    </div>
+  </section>
+
+  <!-- 已连接管理员会话的管控台 -->
+  <section id="app-view" class="view" hidden>
+    <div class="session-bar card" role="region" aria-label="当前管理员会话">
+      <div class="session-id">
+        <span class="status-dot" aria-hidden="true"></span>
+        <div>
+          <p class="session-label">已连接官网管理员会话</p>
+          <p class="session-user"><span id="session-username">—</span> <span id="session-role" class="badge">—</span></p>
+          <p id="session-perm" class="session-perm muted"></p>
+        </div>
+      </div>
+      <div class="session-actions">
+        <button id="refresh-btn" class="btn btn--ghost" type="button">刷新全部数据</button>
+        <button id="logout-btn" class="btn btn--ghost" type="button">退出登录</button>
+      </div>
+    </div>
+    <div id="app-banner" class="banner" role="status" aria-live="polite" hidden></div>
+
+    <section class="section" aria-labelledby="overview-title">
+      <div class="section__head">
+        <div>
+          <p class="eyebrow">OVERVIEW</p>
+          <h2 id="overview-title">管控总览</h2>
+        </div>
+        <p id="overview-state" class="section-state" role="status">正在加载管控数据…</p>
+      </div>
+      <div id="overview-content" class="stats-grid" hidden>
+        <article class="stat card">
+          <p class="stat__k">运行状态</p>
+          <p class="stat__v" id="stat-kill">—</p>
+          <p class="stat__note" id="stat-kill-note">Kill-switch 控制客户端入场</p>
+        </article>
+        <article class="stat card">
+          <p class="stat__k">规则版本</p>
+          <p class="stat__v" id="stat-rules-version">—</p>
+          <p class="stat__note">rules_version · 每次保存 +1</p>
+        </article>
+        <article class="stat card">
+          <p class="stat__k">清单版本</p>
+          <p class="stat__v" id="stat-manifest-version">—</p>
+          <p class="stat__note">manifest_version</p>
+        </article>
+        <article class="stat card">
+          <p class="stat__k">客户端版本</p>
+          <p class="stat__v" id="stat-client-version">—</p>
+          <p class="stat__note" id="stat-client-note">官方清单</p>
+        </article>
+        <article class="stat card">
+          <p class="stat__k">用户总数</p>
+          <p class="stat__v" id="stat-users">—</p>
+          <p class="stat__note">官网账户 mt_users</p>
+        </article>
+        <article class="stat card">
+          <p class="stat__k">审计事件</p>
+          <p class="stat__v" id="stat-audit">—</p>
+          <p class="stat__note">rift_audit 累计行数</p>
+        </article>
+        <article class="stat card">
+          <p class="stat__k">遥测事件</p>
+          <p class="stat__v" id="stat-telemetry">—</p>
+          <p class="stat__note">rift_telemetry 累计行数</p>
+        </article>
+        <article class="stat card">
+          <p class="stat__k">签名密钥 ID</p>
+          <p class="stat__v stat__v--compact" id="stat-key-id">—</p>
+          <p class="stat__note" id="stat-key-note">alg ed25519</p>
+        </article>
+      </div>
+    </section>
+
+    <section class="section" aria-labelledby="rules-title">
+      <div class="section__head">
+        <div>
+          <p class="eyebrow">OFFICIAL RULES</p>
+          <h2 id="rules-title">规则与 Kill-switch</h2>
+          <p class="section__take">保存接口：<code>PUT /api/v1/rift/admin/rules</code>。使用 <code>expected_version</code> 乐观锁；该接口不要求 Idempotency-Key，提交期间按钮锁定，重复版本会被服务端以 409 拒绝并写入审计。</p>
+        </div>
+        <button id="rules-reload-btn" class="btn btn--ghost btn--sm" type="button">重新载入规则</button>
+      </div>
+      <div class="rules-layout">
+        <form id="rules-form" class="card rules-form" novalidate>
+          <fieldset id="rules-fields" class="fields">
+            <legend class="sr-only">编辑官方规则</legend>
+            <div class="rule-row">
+              <label class="switch-label" for="rule-kill-switch">
+                <input id="rule-kill-switch" class="switch-input" type="checkbox" role="switch">
+                <span class="switch-ui" aria-hidden="true"></span>
+                <span>
+                  <b>Kill-switch 暂停全部入场</b>
+                  <small>开启后所有客户端入场立即返回 423 RIFT_CONTROL_KILL_SWITCH，直到再次关闭。</small>
+                </span>
+              </label>
+            </div>
+            <div class="rule-row">
+              <p class="rule-label">开放地图 <span class="muted">（至少选择一张；只允许 desert / spacebase）</span></p>
+              <div class="check-group" id="maps-group">
+                <label class="check"><input type="checkbox" name="allowed_maps" value="desert"><span>desert · 沙漠城镇</span></label>
+                <label class="check"><input type="checkbox" name="allowed_maps" value="spacebase"><span>spacebase · 航天基地</span></label>
+              </div>
+            </div>
+            <div class="rule-row">
+              <p class="rule-label">开放难度层级 <span class="muted">（至少选择一个；只允许 scout / raid / abyss）</span></p>
+              <div class="check-group" id="tiers-group">
+                <label class="check"><input type="checkbox" name="allowed_tiers" value="scout"><span>scout · 侦察</span></label>
+                <label class="check"><input type="checkbox" name="allowed_tiers" value="raid"><span>raid · 突袭</span></label>
+                <label class="check"><input type="checkbox" name="allowed_tiers" value="abyss"><span>abyss · 深渊</span></label>
+              </div>
+            </div>
+            <div class="rule-row">
+              <label class="rule-label" for="rule-notice">官网公告 notice <span class="muted">（最多 200 字符）</span></label>
+              <input id="rule-notice" type="text" maxlength="200" autocomplete="off" placeholder="官网管控已连接">
+              <p id="notice-count-wrap" class="char-count"><span id="notice-count">0</span>/200</p>
+            </div>
+            <div class="rule-row read-only-info">
+              <p class="rule-label">反作弊阈值 anti_cheat <span class="muted">（当前接口只读，通过 JSON 查看）</span></p>
+              <p id="rule-anti-cheat" class="mono muted">—</p>
+            </div>
+            <p id="rules-validation" class="form-msg" role="status" aria-live="polite"></p>
+            <div class="rule-actions">
+              <button id="rules-reset-btn" class="btn btn--ghost" type="button">还原未保存修改</button>
+              <button id="rules-save-btn" class="btn btn--primary" type="button" disabled>保存规则…</button>
+            </div>
+            <p id="rules-role-hint" class="hint" hidden></p>
+          </fieldset>
+
+          <section id="rules-confirm" class="confirm" hidden aria-labelledby="confirm-title">
+            <h3 id="confirm-title">确认提交规则更新</h3>
+            <div id="confirm-summary" class="confirm-summary"></div>
+            <p class="rule-label" style="margin-top:12px">将发送的请求体</p>
+            <pre id="confirm-payload" class="json-box json-box--sm"></pre>
+            <p id="confirm-warning" class="warn" hidden></p>
+            <div class="confirm-actions">
+              <button id="confirm-cancel" class="btn btn--ghost" type="button">取消</button>
+              <button id="confirm-submit" class="btn btn--danger" type="button">确认提交并写入审计</button>
+            </div>
+          </section>
+        </form>
+
+        <div class="rules-side">
+          <article class="card">
+            <p class="eyebrow">PENDING PAYLOAD</p>
+            <h3>待提交变更 JSON</h3>
+            <p class="muted small">只发送发生变化的字段与 <code>expected_version</code>；未变化的字段不会提交。</p>
+            <pre id="rules-preview" class="json-box json-box--sm">（无变更）</pre>
+          </article>
+          <article class="card">
+            <p class="eyebrow">SIGNED ENVELOPE</p>
+            <h3>当前规则签名信封</h3>
+            <p id="rules-sig-meta" class="muted small">尚未加载</p>
+            <pre id="rules-json" class="json-box">（加载中…）</pre>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <section class="section" aria-labelledby="manifest-title">
+      <div class="section__head">
+        <div>
+          <p class="eyebrow">OFFICIAL MANIFEST</p>
+          <h2 id="manifest-title">官方清单（已签名）</h2>
+        </div>
+      </div>
+      <article class="card">
+        <p id="manifest-summary" class="muted small" style="margin:0">尚未加载</p>
+        <details class="manifest-details">
+          <summary>查看清单签名信封 JSON</summary>
+          <pre id="manifest-json" class="json-box">（加载中…）</pre>
+        </details>
+      </article>
+    </section>
+
+    <section class="section" aria-labelledby="audit-title">
+      <div class="section__head">
+        <div>
+          <p class="eyebrow">AUDIT</p>
+          <h2 id="audit-title">审计事件</h2>
+          <p class="section__take">最近的后台上报与规则变更；当前显示 <b id="audit-shown">0</b> 条（limit=<span id="audit-limit-label">50</span>，接口上限 200）。</p>
+        </div>
+        <div class="section-tools">
+          <label class="inline-field" for="audit-limit">
+            <span>显示条数</span>
+            <select id="audit-limit">
+              <option value="20">20</option>
+              <option value="50" selected>50</option>
+              <option value="100">100</option>
+              <option value="200">200</option>
+            </select>
+          </label>
+          <button id="audit-refresh" class="btn btn--ghost btn--sm" type="button">刷新审计</button>
+        </div>
+      </div>
+      <div id="audit-state" class="list-state" role="status">正在加载审计事件…</div>
+      <div id="audit-list" class="record-list" aria-live="polite"></div>
+    </section>
+
+    <section class="section" aria-labelledby="telemetry-title">
+      <div class="section__head">
+        <div>
+          <p class="eyebrow">TELEMETRY</p>
+          <h2 id="telemetry-title">遥测事件</h2>
+          <p class="section__take">客户端上报的遥测事件（负载已由服务端移除敏感键）；当前显示 <b id="telemetry-shown">0</b> 条（limit=<span id="telemetry-limit-label">50</span>，接口上限 200）。</p>
+        </div>
+        <div class="section-tools">
+          <label class="inline-field" for="telemetry-limit">
+            <span>显示条数</span>
+            <select id="telemetry-limit">
+              <option value="20">20</option>
+              <option value="50" selected>50</option>
+              <option value="100">100</option>
+              <option value="200">200</option>
+            </select>
+          </label>
+          <button id="telemetry-refresh" class="btn btn--ghost btn--sm" type="button">刷新遥测</button>
+        </div>
+      </div>
+      <div id="telemetry-state" class="list-state" role="status">正在加载遥测事件…</div>
+      <div id="telemetry-list" class="record-list" aria-live="polite"></div>
+    </section>
+  </section>
+</main>
+
+<footer class="footer">
+  <p>裂隙行动（RIFT STRIKE）· 官网管控台 — 账号、积分与行动规则统一由 Marguerite 官网管控。</p>
+  <p>
+    <a href="download.html">桌面端下载</a> ·
+    <a href="rift-device.html">设备授权</a> ·
+    <a href="account.html">个人中心</a> ·
+    <a href="games.html">官方游戏</a> ·
+    <a href="index.html">官网首页</a>
+  </p>
+</footer>
+
+<script>
+(function () {
+  'use strict';
+
+  var $ = function (id) { return document.getElementById(id); };
+  var ROLE_LABELS = { owner: '所有者 owner', operator: '运营 operator', reviewer: '审阅 reviewer' };
+  var ROLE_PERMS = {
+    owner: '可查看并保存规则；写操作会更新 rules_version 并写入审计。',
+    operator: '可查看并保存规则；写操作会更新 rules_version 并写入审计。',
+    reviewer: '只读角色：可查看总览、规则、审计与遥测，不能保存规则。'
+  };
+  var WRITE_ROLES = { owner: true, operator: true };
+  var ALLOWED_MAPS = ['desert', 'spacebase'];
+  var ALLOWED_TIERS = ['scout', 'raid', 'abyss'];
+
+  var state = {
+    admin: null,
+    csrf: '',
+    pending: null,
+    overview: null,
+    baseline: null,
+    auditLimit: 50,
+    telemetryLimit: 50,
+    saving: false,
+    pendingPayload: null
+  };
+
+  function el(tag, className, text) {
+    var node = document.createElement(tag);
+    if (className) node.className = className;
+    if (text !== undefined && text !== null) node.textContent = String(text);
+    return node;
+  }
+
+  function pretty(value) {
+    try { return JSON.stringify(value, null, 2); } catch (err) { return String(value); }
+  }
+
+  function fmtNumber(value) {
+    var number = Number(value);
+    if (!isFinite(number)) return '—';
+    try { return number.toLocaleString('zh-CN'); } catch (err) { return String(number); }
+  }
+
+  function roleLabel(role) {
+    return ROLE_LABELS[role] || role || '未知角色';
+  }
+
+  function canWrite() {
+    return !!(state.admin && WRITE_ROLES[state.admin.role]);
+  }
+
+  function showView(name) {
+    ['boot', 'login', 'key', 'app'].forEach(function (item) {
+      var node = $(item + '-view');
+      if (node) node.hidden = item !== name;
+    });
+  }
+
+  function setButtonBusy(button, busy, text) {
+    if (!button) return;
+    if (!button.dataset.label) button.dataset.label = button.textContent;
+    button.disabled = !!busy;
+    button.textContent = busy ? (text || '处理中…') : button.dataset.label;
+  }
+
+  function setFieldMessage(node, message, className) {
+    if (!node) return;
+    if (!message) { node.hidden = true; node.textContent = ''; return; }
+    node.hidden = false;
+    node.textContent = message;
+    if (className) node.className = className;
+  }
+
+  function clearBanner() {
+    var banner = $('app-banner');
+    banner.hidden = true;
+    banner.textContent = '';
+    banner.className = 'banner';
+  }
+
+  function showBanner(kind, message) {
+    var banner = $('app-banner');
+    banner.hidden = false;
+    banner.textContent = message;
+    banner.className = 'banner banner--' + (kind || 'info');
+  }
+
+  function showLoginNotice(message, kind) {
+    var notice = $('login-notice');
+    if (!message) { notice.hidden = true; notice.textContent = ''; return; }
+    notice.hidden = false;
+    notice.textContent = message;
+    notice.className = 'notice' + (kind ? ' ' + kind : '');
+  }
+
+  function api(path, options) {
+    options = options || {};
+    var init = {
+      method: options.method || 'GET',
+      credentials: 'same-origin',
+      cache: 'no-store',
+      headers: Object.assign({ 'Accept': 'application/json' }, options.headers || {})
+    };
+    if (options.json !== undefined) {
+      init.headers['Content-Type'] = 'application/json';
+      init.body = JSON.stringify(options.json);
+    }
+    return fetch(path, init).then(function (response) {
+      return response.text().then(function (text) {
+        var data = {};
+        try { data = text ? JSON.parse(text) : {}; } catch (err) { data = { error: text ? text.slice(0, 300) : '' }; }
+        if (!response.ok) {
+          var error = new Error(data.error || data.detail || data.message || ('HTTP ' + response.status));
+          error.status = response.status;
+          error.code = data.code || '';
+          error.data = data;
+          throw error;
+        }
+        return data;
+      });
+    }, function () {
+      var error = new Error('网络错误：无法连接官网接口');
+      error.status = 0;
+      error.code = 'NETWORK';
+      throw error;
+    });
+  }
+
+  function describeError(error, fallback) {
+    if (!error) return fallback || '请求失败';
+    if (error.code === 'UNAUTHORIZED' || error.status === 401) return '管理员会话已过期或未登录，请重新登录。';
+    if (error.code === 'CSRF_REQUIRED') return '写操作缺少或失效的 X-Admin-CSRF 凭证。';
+    if (error.code === 'RBAC_FORBIDDEN') return '当前管理员角色没有该操作权限（需要 owner/operator，或只读角色访问了写接口）。';
+    if (error.code === 'RIFT_RULES_VERSION_CONFLICT') return '规则版本冲突：服务器规则已被其他管理员更新。';
+    if (error.code === 'ADMIN_LOGIN_RATE_LIMITED') return '口令失败次数过多，已锁定 15 分钟。';
+    if (error.code === 'ADMIN_KEY_RATE_LIMITED') return '密钥验证失败次数过多，已锁定 15 分钟。';
+    if (error.code === 'ADMIN_KEY_NOT_PROVISIONED') return '该管理员账号尚未配置 168 位密钥，请联系超管初始化后再试。';
+    if (error.code === 'FRONT_ACCOUNT_REQUIRED') return '当前部署要求先登录官网前台账户，再返回本页验证管理员口令。';
+    if (error.code === 'MFA_REQUIRED') return '需要先完成 168 位管理员密钥验证。';
+    if (error.code === 'NETWORK') return '无法连接官网接口，请确认页面由 Marguerite 官网同源服务打开。';
+    var base = error.message || fallback || '请求失败';
+    return error.code ? base + '（' + error.code + '）' : base;
+  }
+
+  /* ---------- 登录与会话 ---------- */
+
+  function showLoginStep(clearNotice) {
+    showView('login');
+    setFieldMessage($('password-error'), '', 'form-msg err');
+    if (clearNotice !== false) showLoginNotice('', '');
+    var username = $('login-username');
+    if (username && !username.value && state.pending && state.pending.username) username.value = state.pending.username;
+  }
+
+  function showKeyStep() {
+    var pending = state.pending || { username: '', role: '', csrf: '' };
+    $('pending-identity').textContent = '待验证：' + (pending.username || '管理员') + ' · ' + roleLabel(pending.role) + ' · 请在 10 分钟内完成密钥验证';
+    setFieldMessage($('key-error'), '', 'form-msg err');
+    showView('key');
+  }
+
+  function sessionExpired(message) {
+    state.admin = null;
+    state.csrf = '';
+    state.pending = null;
+    state.overview = null;
+    state.baseline = null;
+    state.saving = false;
+    closeConfirm();
+    showLoginStep(false);
+    showLoginNotice(message || '管理员会话已过期，请重新登录。', 'err');
+  }
+
+  function bootSession() {
+    api('/api/admin/login/status').then(function (status) {
+      if (!status || !status.authenticated) { showLoginStep(); return; }
+      if (status.mfa_verified === true) {
+        state.admin = { username: status.username || '管理员', role: status.admin_role || '' };
+        state.csrf = status.csrf_token || '';
+        enterApp();
+        return;
+      }
+      state.pending = {
+        username: status.username || '',
+        role: status.admin_role || '',
+        csrf: status.csrf_token || ''
+      };
+      showKeyStep();
+    }).catch(function (error) {
+      if (error.status === 401) { showLoginStep(); return; }
+      showLoginStep(false);
+      showLoginNotice('无法读取管理员会话：' + describeError(error, '网络错误'), 'err');
+    });
+  }
+
+  function enterApp() {
+    updateSessionBar();
+    showView('app');
+    clearBanner();
+    refreshAll();
+  }
+
+  function updateSessionBar() {
+    var admin = state.admin || {};
+    var role = admin.role || '';
+    $('session-username').textContent = admin.username || '—';
+    var badge = $('session-role');
+    badge.textContent = roleLabel(role);
+    badge.className = 'badge ' + (role === 'owner' ? 'badge--blue' : role === 'operator' ? 'badge--ok' : role === 'reviewer' ? 'badge--warn' : '');
+    $('session-perm').textContent = ROLE_PERMS[role] || '权限由服务端 require_roles 判定。';
+    var editable = canWrite();
+    var fields = $('rules-fields');
+    if (fields) fields.disabled = !editable;
+    var hint = $('rules-role-hint');
+    if (hint) {
+      hint.hidden = editable;
+      hint.textContent = editable ? '' : '当前角色为 reviewer（只读）：规则表单已锁定，保存按钮不可用；仍可查看签名规则 JSON 与审计/遥测记录。';
+    }
+  }
+
+  function logout() {
+    var button = $('logout-btn');
+    setButtonBusy(button, true, '退出中…');
+    api('/api/admin/logout', {
+      method: 'POST',
+      headers: { 'X-Admin-CSRF': state.csrf },
+      json: {}
+    }).then(function () {
+      setButtonBusy(button, false);
+      clearLocalSession();
+      showLoginStep(true);
+      showLoginNotice('已退出管理员会话。', 'ok');
+    }).catch(function (error) {
+      setButtonBusy(button, false);
+      if (error.status === 401) {
+        clearLocalSession();
+        showLoginStep(true);
+        showLoginNotice('管理员会话已失效，已返回登录页。', 'warn');
+        return;
+      }
+      showBanner('err', '退出登录失败：' + describeError(error, '未知错误'));
+    });
+  }
+
+  function clearLocalSession() {
+    state.admin = null;
+    state.csrf = '';
+    state.pending = null;
+    state.overview = null;
+    state.baseline = null;
+    state.saving = false;
+    closeConfirm();
+    $('login-password').value = '';
+    $('key-text').value = '';
+    $('key-file').value = '';
+    $('login-notice').hidden = true;
+  }
+
+  /* ---------- 总览 / 规则 / 清单 ---------- */
+
+  function renderStateError(node, message, retry) {
+    node.hidden = false;
+    node.className = (node.id === 'overview-state' ? 'section-state err' : 'list-state err');
+    node.textContent = '';
+    node.appendChild(el('span', '', message + ' '));
+    if (retry) {
+      var button = el('button', 'btn btn--ghost btn--sm', '重试');
+      button.type = 'button';
+      button.addEventListener('click', retry);
+      node.appendChild(button);
+    }
+  }
+
+  function handleLoadError(error, node, retry, label) {
+    if (error.status === 401) {
+      sessionExpired('管理员会话已过期，请重新登录。');
+      return;
+    }
+    if (error.status === 403) {
+      renderStateError(node, label + '失败：当前角色无权读取该数据（403 RBAC_FORBIDDEN）。', retry);
+      return;
+    }
+    renderStateError(node, label + '失败：' + describeError(error, '未知错误'), retry);
+  }
+
+  function loadOverview() {
+    var stateNode = $('overview-state');
+    stateNode.hidden = false;
+    stateNode.className = 'section-state';
+    stateNode.textContent = '正在加载管控数据…';
+    return api('/api/v1/rift/admin/overview').then(function (data) {
+      if (!data || !data.rules || !data.manifest || !data.counts) {
+        throw new Error('后台返回的总览数据不完整');
+      }
+      state.overview = data;
+      renderOverview(data);
+      $('overview-content').hidden = false;
+      stateNode.className = 'section-state ok';
+      stateNode.textContent = '数据来自 /api/v1/rift/admin/overview · 签名密钥 ' + (data.key_id || '—');
+    }).catch(function (error) {
+      handleLoadError(error, stateNode, loadOverview, '加载管控总览');
+    });
+  }
+
+  function renderOverview(data) {
+    var rulesEnvelope = data.rules || {};
+    var rules = rulesEnvelope.payload || {};
+    var manifestEnvelope = data.manifest || {};
+    var manifest = manifestEnvelope.payload || {};
+    var counts = data.counts || {};
+    var paused = rules.kill_switch === true;
+
+    var killNode = $('stat-kill');
+    killNode.textContent = paused ? '已暂停' : '运行中';
+    killNode.className = 'stat__v ' + (paused ? 'text-danger' : 'text-ok');
+    $('stat-kill-note').textContent = paused ? 'Kill-switch 已开启：入场返回 423' : 'Kill-switch 关闭：按白名单放行';
+    $('stat-rules-version').textContent = 'v' + (data.rules_version !== undefined ? data.rules_version : '—');
+    $('stat-manifest-version').textContent = 'v' + (data.manifest_version !== undefined ? data.manifest_version : '—');
+    $('stat-client-version').textContent = manifest.client_version || '—';
+    $('stat-client-note').textContent = [manifest.platform, manifest.channel].filter(Boolean).join(' · ') || '官方清单';
+    $('stat-users').textContent = fmtNumber(counts.users);
+    $('stat-audit').textContent = fmtNumber(counts.audit);
+    $('stat-telemetry').textContent = fmtNumber(counts.telemetry);
+    $('stat-key-id').textContent = data.key_id || '—';
+    $('stat-key-note').textContent = 'alg ' + (rulesEnvelope.alg || '—') + ' · 签名信封见规则区';
+
+    $('rules-json').textContent = pretty(rulesEnvelope);
+    $('rules-sig-meta').textContent = 'alg ' + (rulesEnvelope.alg || '—') + ' · key_id ' + (rulesEnvelope.key_id || '—') + ' · 规则版本 v' + (data.rules_version !== undefined ? data.rules_version : '—') + ' · 签名由官网服务端实时生成';
+    $('manifest-json').textContent = pretty(manifestEnvelope);
+    $('manifest-summary').textContent =
+      (manifest.title || '裂隙行动') + ' · ' + (manifest.game || 'RiftStrike') +
+      ' · ' + (manifest.platform || '—') + ' · 客户端 v' + (manifest.client_version || '—') +
+      ' · ' + (manifest.channel || '—') + ' · 生成于 ' + (manifest.generated_at || '—') +
+      ' · 清单内 rules_version=' + (manifest.rules_version !== undefined ? manifest.rules_version : '—') +
+      ' · 下载路径 ' + (manifest.download_path || '—');
+
+    populateRulesForm(rules);
+  }
+
+  function snapshotRules(payload) {
+    payload = payload || {};
+    return {
+      kill_switch: payload.kill_switch === true,
+      allowed_maps: Array.isArray(payload.allowed_maps) ? payload.allowed_maps.slice() : [],
+      allowed_tiers: Array.isArray(payload.allowed_tiers) ? payload.allowed_tiers.slice() : [],
+      notice: typeof payload.notice === 'string' ? payload.notice : ''
+    };
+  }
+
+  function readRulesForm() {
+    var maps = [];
+    var tiers = [];
+    Array.prototype.forEach.call(document.querySelectorAll('input[name="allowed_maps"]:checked'), function (input) { maps.push(input.value); });
+    Array.prototype.forEach.call(document.querySelectorAll('input[name="allowed_tiers"]:checked'), function (input) { tiers.push(input.value); });
+    return {
+      kill_switch: $('rule-kill-switch').checked,
+      allowed_maps: maps,
+      allowed_tiers: tiers,
+      notice: $('rule-notice').value
+    };
+  }
+
+  function sameList(a, b) {
+    var sa = (a || []).slice().sort();
+    var sb = (b || []).slice().sort();
+    if (sa.length !== sb.length) return false;
+    for (var i = 0; i < sa.length; i += 1) {
+      if (sa[i] !== sb[i]) return false;
+    }
+    return true;
+  }
+
+  function validateDraft(draft) {
+    var errors = [];
+    if (!draft.allowed_maps.length) errors.push('至少保留一张开放地图（desert / spacebase）');
+    draft.allowed_maps.forEach(function (code) {
+      if (ALLOWED_MAPS.indexOf(code) === -1) errors.push('未知地图：' + code);
+    });
+    if (!draft.allowed_tiers.length) errors.push('至少保留一个开放难度层级（scout / raid / abyss）');
+    draft.allowed_tiers.forEach(function (code) {
+      if (ALLOWED_TIERS.indexOf(code) === -1) errors.push('未知层级：' + code);
+    });
+    if (draft.notice.length > 200) errors.push('官网公告 notice 不能超过 200 个字符');
+    return errors;
+  }
+
+  function buildChanges(draft, baseline) {
+    var changes = {};
+    if (!baseline) return changes;
+    if (draft.kill_switch !== baseline.kill_switch) changes.kill_switch = draft.kill_switch;
+    if (!sameList(draft.allowed_maps, baseline.allowed_maps)) changes.allowed_maps = draft.allowed_maps;
+    if (!sameList(draft.allowed_tiers, baseline.allowed_tiers)) changes.allowed_tiers = draft.allowed_tiers;
+    if (draft.notice !== baseline.notice) changes.notice = draft.notice;
+    return changes;
+  }
+
+  function populateRulesForm(payload) {
+    state.baseline = snapshotRules(payload);
+    $('rule-kill-switch').checked = state.baseline.kill_switch;
+    Array.prototype.forEach.call(document.querySelectorAll('input[name="allowed_maps"]'), function (input) {
+      input.checked = state.baseline.allowed_maps.indexOf(input.value) !== -1;
+    });
+    Array.prototype.forEach.call(document.querySelectorAll('input[name="allowed_tiers"]'), function (input) {
+      input.checked = state.baseline.allowed_tiers.indexOf(input.value) !== -1;
+    });
+    $('rule-notice').value = state.baseline.notice;
+    $('rule-anti-cheat').textContent = payload && payload.anti_cheat !== undefined ? JSON.stringify(payload.anti_cheat) : '—';
+    closeConfirm();
+    updateDraftUI();
+  }
+
+  function updateDraftUI() {
+    var wrap = $('notice-count-wrap');
+    var noticeValue = $('rule-notice').value;
+    $('notice-count').textContent = String(noticeValue.length);
+    wrap.className = 'char-count' + (noticeValue.length > 200 ? ' over' : '');
+    var draft = readRulesForm();
+    var errors = validateDraft(draft);
+    var changes = buildChanges(draft, state.baseline);
+    var changeKeys = Object.keys(changes);
+    var hasChanges = changeKeys.length > 0;
+    var preview = $('rules-preview');
+    if (!state.overview) {
+      preview.textContent = '（尚未加载规则）';
+    } else if (hasChanges) {
+      var payload = Object.assign({ expected_version: state.overview.rules_version }, changes);
+      preview.textContent = pretty(payload);
+    } else {
+      preview.textContent = '（无变更）';
+    }
+    var validation = $('rules-validation');
+    if (errors.length) {
+      validation.textContent = errors.join('；');
+      validation.className = 'form-msg err';
+    } else if (hasChanges) {
+      validation.textContent = '已修改 ' + changeKeys.length + ' 项，点击“保存规则…”后将要求二次确认。';
+      validation.className = 'form-msg info';
+    } else {
+      validation.textContent = '当前与服务器规则一致，没有未保存的变更。';
+      validation.className = 'form-msg muted';
+    }
+    var editable = canWrite();
+    $('rules-save-btn').disabled = !editable || !state.overview || !hasChanges || errors.length > 0 || state.saving;
+    $('rules-reset-btn').disabled = state.saving || !state.baseline || (!hasChanges && !errors.length);
+    $('rules-save-btn').textContent = state.saving ? '保存中…' : '保存规则…';
+  }
+
+  function onRuleEdit() {
+    if (state.saving) return;
+    if (!$('rules-confirm').hidden) closeConfirm();
+    updateDraftUI();
+  }
+
+  function resetRulesForm() {
+    if (state.saving || !state.overview) return;
+    populateRulesForm(state.overview.rules ? state.overview.rules.payload : {});
+  }
+
+  function closeConfirm() {
+    var panel = $('rules-confirm');
+    if (panel) panel.hidden = true;
+    state.pendingPayload = null;
+  }
+
+  function openConfirm() {
+    if (!canWrite()) {
+      showBanner('err', '当前角色没有规则写入权限（需要 owner / operator）。');
+      return;
+    }
+    if (!state.overview || !state.baseline) {
+      showBanner('err', '规则尚未加载完成，请先刷新数据。');
+      return;
+    }
+    var draft = readRulesForm();
+    var errors = validateDraft(draft);
+    if (errors.length) {
+      $('rules-validation').textContent = errors.join('；');
+      $('rules-validation').className = 'form-msg err';
+      return;
+    }
+    var changes = buildChanges(draft, state.baseline);
+    var changeKeys = Object.keys(changes);
+    if (!changeKeys.length) {
+      updateDraftUI();
+      return;
+    }
+    var payload = Object.assign({ expected_version: state.overview.rules_version }, changes);
+    state.pendingPayload = payload;
+    renderConfirm(payload, changes);
+    $('rules-confirm').hidden = false;
+    if ($('rules-confirm').scrollIntoView) $('rules-confirm').scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+    $('confirm-submit').focus();
+  }
+
+  function renderConfirm(payload, changes) {
+    var summary = $('confirm-summary');
+    summary.textContent = '';
+    var baseline = state.baseline;
+    var currentVersion = state.overview.rules_version;
+    summary.appendChild(el('p', '', '规则版本：v' + currentVersion + ' → v' + (currentVersion + 1) + '（服务端乐观锁 expected_version=' + currentVersion + '）'));
+    if (Object.prototype.hasOwnProperty.call(changes, 'kill_switch')) {
+      summary.appendChild(el('p', '', 'Kill-switch：' + (baseline.kill_switch ? '开启' : '关闭') + ' → ' + (changes.kill_switch ? '开启（暂停全部入场）' : '关闭（恢复按白名单入场）')));
+    }
+    if (Object.prototype.hasOwnProperty.call(changes, 'allowed_maps')) {
+      summary.appendChild(el('p', '', '开放地图：' + (baseline.allowed_maps.join(', ') || '（空）') + ' → ' + (changes.allowed_maps.join(', ') || '（空）')));
+    }
+    if (Object.prototype.hasOwnProperty.call(changes, 'allowed_tiers')) {
+      summary.appendChild(el('p', '', '开放层级：' + (baseline.allowed_tiers.join(', ') || '（空）') + ' → ' + (changes.allowed_tiers.join(', ') || '（空）')));
+    }
+    if (Object.prototype.hasOwnProperty.call(changes, 'notice')) {
+      summary.appendChild(el('p', '', '官网公告：' + JSON.stringify(baseline.notice) + ' → ' + JSON.stringify(changes.notice)));
+    }
+    $('confirm-payload').textContent = pretty(payload);
+    var warning = $('confirm-warning');
+    if (changes.kill_switch === true) {
+      warning.hidden = false;
+      warning.textContent = '注意：开启 Kill-switch 后，所有客户端入场会立即返回 423 RIFT_CONTROL_KILL_SWITCH，并写入一条 rules_updated 审计记录。请确认这是预期操作。';
+    } else {
+      warning.hidden = true;
+      warning.textContent = '';
+    }
+  }
+
+  function submitRules() {
+    if (state.saving || !state.pendingPayload) return;
+    if (!canWrite()) { closeConfirm(); showBanner('err', '当前角色没有规则写入权限（需要 owner / operator）。'); return; }
+    var payload = state.pendingPayload;
+    state.saving = true;
+    updateDraftUI();
+    var submitButton = $('confirm-submit');
+    var cancelButton = $('confirm-cancel');
+    var originalText = submitButton.dataset.label || submitButton.textContent;
+    submitButton.dataset.label = originalText;
+    submitButton.disabled = true;
+    submitButton.textContent = '保存中…';
+    cancelButton.disabled = true;
+    api('/api/v1/rift/admin/rules', {
+      method: 'PUT',
+      headers: { 'X-Admin-CSRF': state.csrf },
+      json: payload
+    }).then(function (result) {
+      var newVersion = result && result.payload ? result.payload.rules_version : null;
+      state.saving = false;
+      closeConfirm();
+      return refreshAll({ keepBanner: true }).then(function () {
+        updateDraftUI();
+        showBanner('ok', '规则已更新并由服务端重新签名' + (newVersion !== null && newVersion !== undefined ? '（当前版本 v' + newVersion + '）' : '') + '。已刷新总览、规则信封与审计记录。');
+      });
+    }).catch(function (error) {
+      state.saving = false;
+      if (error.status === 401) {
+        sessionExpired('管理员会话已过期，请重新登录。');
+        return;
+      }
+      closeConfirm();
+      if (error.code === 'CSRF_REQUIRED') {
+        return api('/api/admin/login/status').then(function (status) {
+          if (status && status.authenticated && status.mfa_verified) state.csrf = status.csrf_token || state.csrf;
+          showBanner('err', '写操作被 CSRF 校验拒绝；已刷新管理员会话凭证，请重新点击“保存规则…”并确认提交。');
+        }).catch(function () {
+          showBanner('err', '写操作被 CSRF 校验拒绝，且无法刷新管理员会话凭证；请刷新页面后重试。');
+        });
+      }
+      if (error.code === 'RIFT_RULES_VERSION_CONFLICT') {
+        return refreshAll({ keepBanner: true }).then(function () {
+          showBanner('err', '规则版本冲突：页面基于旧版本提交（服务端已更新）。已重新载入最新规则，请重新编辑后再保存。');
+        });
+      }
+      if (error.code === 'RBAC_FORBIDDEN') {
+        showBanner('err', '当前角色没有规则写入权限（需要 owner / operator）。');
+        return;
+      }
+      showBanner('err', '保存规则失败：' + describeError(error, '未知错误'));
+    }).then(function () {
+      state.saving = false;
+      submitButton.disabled = false;
+      submitButton.textContent = submitButton.dataset.label || originalText;
+      cancelButton.disabled = false;
+      updateDraftUI();
+    });
+  }
+
+  /* ---------- 审计 / 遥测列表 ---------- */
+
+  function appendMeta(grid, key, value) {
+    var item = el('div', 'meta-item');
+    item.appendChild(el('span', 'meta-k', key));
+    item.appendChild(el('span', 'meta-v', value === undefined || value === null || value === '' ? '—' : value));
+    grid.appendChild(item);
+  }
+
+  function renderRecordList(listNode, stateNode, items, kind) {
+    listNode.textContent = '';
+    if (!items.length) {
+      stateNode.hidden = false;
+      stateNode.className = 'list-state empty';
+      stateNode.textContent = kind === 'audit'
+        ? '暂无审计事件。客户端或后台操作上报后会出现在这里。'
+        : '暂无遥测事件。客户端上报遥测后会出现在这里。';
+      return;
+    }
+    stateNode.hidden = true;
+    items.forEach(function (item) {
+      var card = el('article', 'record');
+      var head = el('div', 'record__head');
+      var label = kind === 'audit' ? (item.action || '（未知动作）') : (item.event || '（未知事件）');
+      head.appendChild(el('span', 'badge badge--action ' + (kind === 'audit' ? 'badge--blue' : 'badge--ok'), label));
+      head.appendChild(el('span', 'record__time', item.created_at || '—'));
+      card.appendChild(head);
+
+      var meta = el('div', 'record__meta');
+      appendMeta(meta, '用户', item.user_id);
+      if (item.org_id) appendMeta(meta, '组织', item.org_id);
+      if (item.run_id) appendMeta(meta, '对局', item.run_id);
+      appendMeta(meta, '幂等键', item.idem_key);
+      appendMeta(meta, '记录 ID', item.audit_id || item.telemetry_id || item.id);
+      card.appendChild(meta);
+
+      if (kind === 'audit') {
+        var detail = item.detail;
+        if (detail && typeof detail === 'object' && Object.keys(detail).length) {
+          var detailsNode = document.createElement('details');
+          detailsNode.className = 'record__details';
+          detailsNode.appendChild(el('summary', '', '详情 JSON'));
+          detailsNode.appendChild(el('pre', 'json-box json-box--sm', pretty(detail)));
+          card.appendChild(detailsNode);
+        }
+      } else {
+        var payload = item.payload;
+        if (payload && typeof payload === 'object' && Object.keys(payload).length) {
+          var telemetryDetails = document.createElement('details');
+          telemetryDetails.className = 'record__details';
+          var bytes = 0;
+          try { bytes = JSON.stringify(payload).length; } catch (err) { bytes = 0; }
+          telemetryDetails.appendChild(el('summary', '', '负载 JSON（约 ' + bytes + ' 字节）'));
+          telemetryDetails.appendChild(el('pre', 'json-box json-box--sm', pretty(payload)));
+          card.appendChild(telemetryDetails);
+        } else {
+          var emptyPayload = el('details', 'record__details');
+          emptyPayload.appendChild(el('summary', '', '负载 JSON（空）'));
+          emptyPayload.appendChild(el('pre', 'json-box json-box--sm', '{}'));
+          card.appendChild(emptyPayload);
+        }
+      }
+      listNode.appendChild(card);
+    });
+  }
+
+  function loadAudit() {
+    var stateNode = $('audit-state');
+    var listNode = $('audit-list');
+    listNode.textContent = '';
+    stateNode.hidden = false;
+    stateNode.className = 'list-state';
+    stateNode.textContent = '正在加载审计事件…';
+    $('audit-limit-label').textContent = String(state.auditLimit);
+    return api('/api/v1/rift/admin/audit?limit=' + encodeURIComponent(String(state.auditLimit))).then(function (data) {
+      var items = Array.isArray(data.items) ? data.items : [];
+      $('audit-shown').textContent = String(items.length);
+      renderRecordList(listNode, stateNode, items, 'audit');
+    }).catch(function (error) {
+      $('audit-shown').textContent = '0';
+      handleLoadError(error, stateNode, loadAudit, '加载审计事件');
+    });
+  }
+
+  function loadTelemetry() {
+    var stateNode = $('telemetry-state');
+    var listNode = $('telemetry-list');
+    listNode.textContent = '';
+    stateNode.hidden = false;
+    stateNode.className = 'list-state';
+    stateNode.textContent = '正在加载遥测事件…';
+    $('telemetry-limit-label').textContent = String(state.telemetryLimit);
+    return api('/api/v1/rift/admin/telemetry?limit=' + encodeURIComponent(String(state.telemetryLimit))).then(function (data) {
+      var items = Array.isArray(data.items) ? data.items : [];
+      $('telemetry-shown').textContent = String(items.length);
+      renderRecordList(listNode, stateNode, items, 'telemetry');
+    }).catch(function (error) {
+      $('telemetry-shown').textContent = '0';
+      handleLoadError(error, stateNode, loadTelemetry, '加载遥测事件');
+    });
+  }
+
+  function refreshAll(options) {
+    options = options || {};
+    var button = $('refresh-btn');
+    var original = button.dataset.label || button.textContent;
+    button.dataset.label = original;
+    button.disabled = true;
+    button.textContent = '刷新中…';
+    if (!options.keepBanner) clearBanner();
+    return Promise.all([loadOverview(), loadAudit(), loadTelemetry()]).then(function () {
+      button.disabled = false;
+      button.textContent = original;
+    }, function () {
+      button.disabled = false;
+      button.textContent = original;
+    });
+  }
+
+  /* ---------- 事件绑定 ---------- */
+
+  $('password-form').addEventListener('submit', function (event) {
+    event.preventDefault();
+    setFieldMessage($('password-error'), '', 'form-msg err');
+    var username = $('login-username').value.trim();
+    var password = $('login-password').value;
+    if (!username || !password) {
+      setFieldMessage($('password-error'), '请填写管理员账号与口令。', 'form-msg err');
+      return;
+    }
+    var button = $('password-submit');
+    setButtonBusy(button, true, '验证口令中…');
+    api('/api/admin/login', {
+      method: 'POST',
+      json: { username: username, password: password }
+    }).then(function (data) {
+      state.pending = {
+        username: data.username || username,
+        role: data.admin_role || '',
+        csrf: data.csrf_token || ''
+      };
+      $('login-password').value = '';
+      $('key-text').value = '';
+      $('key-file').value = '';
+      setFieldMessage($('key-error'), '', 'form-msg err');
+      showKeyStep();
+      $('key-text').focus();
+    }).catch(function (error) {
+      var message = describeError(error, '管理员登录失败');
+      if (error.status === 401) message = '管理员账号或口令不正确。';
+      setFieldMessage($('password-error'), message, 'form-msg err');
+    }).then(function () {
+      setButtonBusy(button, false);
+    });
+  });
+
+  $('key-file').addEventListener('change', function () {
+    var file = $('key-file').files && $('key-file').files[0];
+    if (!file) return;
+    if (file.size > 4096) {
+      setFieldMessage($('key-error'), '密钥文件过大；正常文件不到 1 KB。', 'form-msg err');
+      $('key-file').value = '';
+      return;
+    }
+    var reader = new FileReader();
+    reader.onload = function () {
+      $('key-text').value = String(reader.result || '');
+      setFieldMessage($('key-error'), '', 'form-msg err');
+    };
+    reader.onerror = function () {
+      setFieldMessage($('key-error'), '读取密钥文件失败，请直接粘贴密钥内容。', 'form-msg err');
+    };
+    reader.readAsText(file, 'utf-8');
+  });
+
+  $('key-form').addEventListener('submit', function (event) {
+    event.preventDefault();
+    setFieldMessage($('key-error'), '', 'form-msg err');
+    var key = $('key-text').value.trim();
+    if (!key) {
+      setFieldMessage($('key-error'), '请粘贴或选择 168 位管理员密钥。', 'form-msg err');
+      return;
+    }
+    if (!state.pending || !state.pending.csrf) {
+      setFieldMessage($('key-error'), '待验证会话已失效，请返回上一步重新登录。', 'form-msg err');
+      return;
+    }
+    var button = $('key-submit');
+    setButtonBusy(button, true, '验证密钥中…');
+    api('/api/admin/login/key', {
+      method: 'POST',
+      headers: { 'X-Admin-CSRF': state.pending.csrf },
+      json: { key: key }
+    }).then(function (data) {
+      state.csrf = data.csrf_token || state.pending.csrf;
+      state.admin = {
+        username: data.username || state.pending.username || '管理员',
+        role: data.admin_role || state.pending.role || ''
+      };
+      state.pending = null;
+      $('key-text').value = '';
+      $('key-file').value = '';
+      $('login-password').value = '';
+      enterApp();
+    }).catch(function (error) {
+      var message = describeError(error, '管理员密钥验证失败');
+      if (error.status === 401 && error.code !== 'MFA_REQUIRED') message = '密钥不正确，或待验证会话已过期，请重新登录。';
+      if (error.code === 'MFA_SESSION_REQUIRED') message = '二次验证只接受后台登录创建的待验证会话，请返回上一步重新登录。';
+      setFieldMessage($('key-error'), message, 'form-msg err');
+    }).then(function () {
+      setButtonBusy(button, false);
+    });
+  });
+
+  $('key-back').addEventListener('click', function () {
+    var pending = state.pending;
+    if (pending && pending.csrf) {
+      api('/api/admin/logout', {
+        method: 'POST',
+        headers: { 'X-Admin-CSRF': pending.csrf },
+        json: {}
+      }).catch(function () { /* 待验证会话清理失败不阻断返回登录页 */ });
+    }
+    state.pending = null;
+    $('key-text').value = '';
+    $('key-file').value = '';
+    setFieldMessage($('key-error'), '', 'form-msg err');
+    showLoginStep(true);
+  });
+
+  $('logout-btn').addEventListener('click', logout);
+  $('refresh-btn').addEventListener('click', function () { refreshAll(); });
+
+  $('rules-form').addEventListener('input', onRuleEdit);
+  $('rules-form').addEventListener('change', onRuleEdit);
+  $('rules-form').addEventListener('submit', function (event) {
+    event.preventDefault();
+    if (!state.saving) openConfirm();
+  });
+  $('rule-notice').addEventListener('input', function () {
+    $('notice-count').textContent = String($('rule-notice').value.length);
+    $('notice-count-wrap').className = 'char-count' + ($('rule-notice').value.length > 200 ? ' over' : '');
+  });
+  $('rules-reset-btn').addEventListener('click', resetRulesForm);
+  $('rules-save-btn').addEventListener('click', openConfirm);
+  $('confirm-cancel').addEventListener('click', function () { if (!state.saving) closeConfirm(); });
+  $('confirm-submit').addEventListener('click', submitRules);
+  $('rules-reload-btn').addEventListener('click', function () {
+    var button = $('rules-reload-btn');
+    setButtonBusy(button, true, '载入中…');
+    clearBanner();
+    loadOverview().then(function () { setButtonBusy(button, false); });
+  });
+
+  $('audit-limit').addEventListener('change', function () {
+    var value = parseInt($('audit-limit').value, 10);
+    state.auditLimit = isFinite(value) && value > 0 ? Math.min(200, value) : 50;
+    loadAudit();
+  });
+  $('telemetry-limit').addEventListener('change', function () {
+    var value = parseInt($('telemetry-limit').value, 10);
+    state.telemetryLimit = isFinite(value) && value > 0 ? Math.min(200, value) : 50;
+    loadTelemetry();
+  });
+  $('audit-refresh').addEventListener('click', function () {
+    var button = $('audit-refresh');
+    setButtonBusy(button, true, '刷新中…');
+    loadAudit().then(function () { setButtonBusy(button, false); });
+  });
+  $('telemetry-refresh').addEventListener('click', function () {
+    var button = $('telemetry-refresh');
+    setButtonBusy(button, true, '刷新中…');
+    loadTelemetry().then(function () { setButtonBusy(button, false); });
+  });
+
+  bootSession();
+}());
+</script>
+</body>
+</html>

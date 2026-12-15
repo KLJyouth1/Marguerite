@@ -78,6 +78,24 @@ def _assert_deletable(connection, table: str, org_id: str, item_id: str) -> None
         raise ApiError(409, "MASTER_REFERENCED", "已被单据引用，禁删只停用")
 
 
+def _deny_missing_master(connection, *, org_id: str, user_id: str, kind: str,
+                         item_id: str, role: str) -> None:
+    """写路径目标在本租户不存在（含跨租户猜 ID）→ 拒绝留痕后 404。
+
+    F1 异常处理「越权请求 → 拒绝 + 审计记录」/ AC-02「审计留痕」：与 RBAC 403
+    同口径写 erp.denied.<action>（after 带生效角色）；对外仍是 404 不泄露存在性。
+    读路径不留痕（get_master 的 404 静默）。
+    """
+    action = "product.write" if kind == "product" else f"{kind}.write"
+    write_audit(
+        connection, org_id=org_id, actor_type="user", actor_id=user_id,
+        action=f"erp.denied.{action}", object_type="master", object_id=item_id,
+        before=None, after={"erp_role": role, "action": action},
+        result="denied", at_ms=now_ms(),
+    )
+    raise ApiError(404, "MASTER_NOT_FOUND", "主数据不存在")
+
+
 def create_master(
     connection,
     *,
@@ -153,14 +171,15 @@ def update_master(
 ) -> dict:
     """改名/规格/税率等；编码不可改（它是单据引用的稳定键）。"""
     table = "erp_products" if kind == "product" else _party_table(kind)
-    require_erp_role(connection, org_id=org_id, user_id=user_id,
-                     action="product.write" if kind == "product" else f"{kind}.write",
-                     object_type="master", object_id=item_id)
+    role = require_erp_role(connection, org_id=org_id, user_id=user_id,
+                            action="product.write" if kind == "product" else f"{kind}.write",
+                            object_type="master", object_id=item_id)
     row = connection.execute(
         f"SELECT * FROM {table} WHERE org_id=? AND id=?", (org_id, item_id)
     ).fetchone()
     if row is None:
-        raise ApiError(404, "MASTER_NOT_FOUND", "主数据不存在")
+        _deny_missing_master(connection, org_id=org_id, user_id=user_id,
+                             kind=kind, item_id=item_id, role=role)
     before = {"name": row["name"], "status": row["status"]}
     at = at_ms if at_ms is not None else now_ms()
     if kind == "product":
@@ -193,14 +212,15 @@ def update_master(
 def disable_master(connection, *, org_id: str, user_id: str, kind: str, item_id: str,
                    at_ms: int | None = None) -> dict:
     table = "erp_products" if kind == "product" else _party_table(kind)
-    require_erp_role(connection, org_id=org_id, user_id=user_id,
-                     action="product.write" if kind == "product" else f"{kind}.write",
-                     object_type="master", object_id=item_id)
+    role = require_erp_role(connection, org_id=org_id, user_id=user_id,
+                            action="product.write" if kind == "product" else f"{kind}.write",
+                            object_type="master", object_id=item_id)
     row = connection.execute(
         f"SELECT id,status FROM {table} WHERE org_id=? AND id=?", (org_id, item_id)
     ).fetchone()
     if row is None:
-        raise ApiError(404, "MASTER_NOT_FOUND", "主数据不存在")
+        _deny_missing_master(connection, org_id=org_id, user_id=user_id,
+                             kind=kind, item_id=item_id, role=role)
     at = at_ms if at_ms is not None else now_ms()
     connection.execute(
         f"UPDATE {table} SET status='disabled',updated_at_ms=? WHERE org_id=? AND id=?",
@@ -218,14 +238,15 @@ def delete_master(connection, *, org_id: str, user_id: str, kind: str, item_id: 
                   at_ms: int | None = None) -> dict:
     """删除仅限从未被引用的主数据；被引用一律 409（禁删只停用）。"""
     table = "erp_products" if kind == "product" else _party_table(kind)
-    require_erp_role(connection, org_id=org_id, user_id=user_id,
-                     action="product.write" if kind == "product" else f"{kind}.write",
-                     object_type="master", object_id=item_id)
+    role = require_erp_role(connection, org_id=org_id, user_id=user_id,
+                            action="product.write" if kind == "product" else f"{kind}.write",
+                            object_type="master", object_id=item_id)
     row = connection.execute(
         f"SELECT id,code FROM {table} WHERE org_id=? AND id=?", (org_id, item_id)
     ).fetchone()
     if row is None:
-        raise ApiError(404, "MASTER_NOT_FOUND", "主数据不存在")
+        _deny_missing_master(connection, org_id=org_id, user_id=user_id,
+                             kind=kind, item_id=item_id, role=role)
     _assert_deletable(connection, table, org_id, item_id)
     at = at_ms if at_ms is not None else now_ms()
     connection.execute(f"DELETE FROM {table} WHERE org_id=? AND id=?", (org_id, item_id))

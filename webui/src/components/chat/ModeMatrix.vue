@@ -106,7 +106,7 @@ async function pick(key: string) {
 .mode-matrix {
   display: grid;
   grid-template-columns: 34px repeat(3, 1fr);
-  gap: 4px;
+  gap: var(--sp-1);
   width: 100%;
 }
 .mode-matrix__colhead,
@@ -125,7 +125,7 @@ async function pick(key: string) {
   display: flex;
   flex-direction: column;
   gap: 1px;
-  padding: 5px 6px;
+  padding: var(--sp-1) var(--sp-2);
   min-height: 38px;
   border-radius: var(--radius-sm);
   border: 1px solid var(--border);

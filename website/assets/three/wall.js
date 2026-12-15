@@ -519,9 +519,9 @@ if (host && canvas && panel && panelBody) {
       })
       .then((data) => {
         state.items = (Array.isArray(data.items) ? data.items : []).filter((item) => item.kind === 'work');
-        setStatus(state.items.length ? '后台目录 · ' + state.items.length + ' 件作品' : '后台目录已连接 · 当前 0 件作品');
+        setStatus(state.items.length ? '共 ' + state.items.length + ' 件作品' : '当前 0 件作品');
         if (!state.items.length) {
-          showEmpty('后台已连接，但当前没有已上架的 work。发布并通过审核后，作品会进入这条展廊；目录没有条目时不会用前端假卡片填充。');
+          showEmpty('展廊正在筹备中：暂时还没有上架作品。发布并通过审核后，作品会进入这里。');
           return;
         }
         hideEmpty();

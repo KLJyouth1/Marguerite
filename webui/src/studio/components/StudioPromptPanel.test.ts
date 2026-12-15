@@ -38,7 +38,7 @@ describe('StudioPromptPanel interrupted jobs', () => {
     project.jobs = [job]
     store.project = project
     store.selectedShotId = shot.id
-    const retry = vi.spyOn(store, 'retry').mockResolvedValue(undefined)
+    const retry = vi.spyOn(store, 'retry').mockResolvedValue(false)
 
     const app = createApp(StudioPromptPanel)
     app.use(pinia)

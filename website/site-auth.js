@@ -92,6 +92,34 @@
     });
   }
 
+  /* P1-7：先占“待确认”态，不先画访客态。原来 renderGuest() 在脚本执行时
+     立刻画出“登录 / 注册”，登录用户每次新开标签页都要先看一眼错误状态，
+     等 /api/v1/auth/session 回来才换成个人中心；后端慢（3s 超时）时错态
+     停留更久。现在两处挂件先隐藏，等会话探测有结论（登录/访客/不可达）
+     再一次性亮出正确状态；接口不可达仍按原规则落回访客态，只是晚 3s 内
+     才出现，不再先错后对。 */
+  function authHosts() {
+    return ['siteAuth', 'siteAuthMobile'].map(function (id) {
+      return document.getElementById(id);
+    }).filter(function (host) { return !!host; });
+  }
+
+  function setPending() {
+    authHosts().forEach(function (host) {
+      host.setAttribute('data-auth', 'pending');
+      host.setAttribute('aria-busy', 'true');
+      host.style.visibility = 'hidden';
+    });
+  }
+
+  function settle() {
+    authHosts().forEach(function (host) {
+      host.style.visibility = '';
+      host.removeAttribute('aria-busy');
+    });
+  }
+
+  setPending();
   renderGuest();
 
   /* 登录态由服务端公开会话接口给出：未登录返回 200 +
@@ -104,8 +132,9 @@
 
   // file:// 预览（无服务器）不探测 API：Chromium 会把失败的 fetch 记成
   // console error，站点自检按「零控制台错误」判定，静态打开也不该报错。
-  if (location.protocol === 'file:') return;
-  if (typeof window.fetch !== 'function') return;
+  // P1-7：不探测就直接亮出访客态，不停在待确认态。
+  if (location.protocol === 'file:') { settle(); return; }
+  if (typeof window.fetch !== 'function') { settle(); return; }
 
   var controller = typeof AbortController === 'function' ? new AbortController() : null;
   var timer = window.setTimeout(function () { if (controller) controller.abort(); }, SESSION_PROBE_TIMEOUT_MS);
@@ -121,7 +150,9 @@
     return response.json();
   }).then(function (payload) {
     if (payload && payload.authenticated === true && payload.user) renderMember(payload.user);
+    settle();
   }).catch(function () {
     /* 接口不可达：保持访客态。 */
+    settle();
   });
 })();

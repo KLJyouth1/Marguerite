@@ -530,7 +530,7 @@ async function deleteJob(job: CronJob) {
   display: flex;
   flex-wrap: wrap;
   gap: var(--sp-2);
-  padding: 10px 12px;
+  padding: var(--sp-3) var(--sp-3);
 }
 
 .cron-bulkbar__count {
@@ -576,7 +576,7 @@ async function deleteJob(job: CronJob) {
   color: var(--text-muted);
   display: flex;
   font-size: var(--fs-xs);
-  gap: 6px;
+  gap: var(--sp-2);
   min-width: 0;
 }
 
@@ -665,7 +665,7 @@ async function deleteJob(job: CronJob) {
 .automation-template-modal__head p {
   color: var(--text-muted);
   font-size: var(--fs-xs);
-  margin: 5px 0 0;
+  margin: var(--sp-1) 0 0;
 }
 
 .automation-template-grid--modal {
@@ -678,7 +678,7 @@ async function deleteJob(job: CronJob) {
   border-radius: var(--radius-md);
   display: flex;
   gap: var(--sp-2);
-  padding: 0 12px;
+  padding: 0 var(--sp-3);
 }
 
 .cron-search-icon {
@@ -692,7 +692,7 @@ async function deleteJob(job: CronJob) {
   font-size: var(--fs-sm);
   min-width: 180px;
   outline: none;
-  padding: 8px 0;
+  padding: var(--sp-2) 0;
 }
 
 /* The wrapper is the single visual field; neutralize the global input border
@@ -724,7 +724,7 @@ async function deleteJob(job: CronJob) {
   box-shadow: none;
   height: 36px;
   line-height: 20px;
-  padding: 8px 0;
+  padding: var(--sp-2) 0;
 }
 .cron-search-input:not([type="radio"]):not([type="checkbox"]):focus {
   border: 0;
@@ -776,7 +776,7 @@ async function deleteJob(job: CronJob) {
   border-radius: var(--radius-lg);
   gap: 0;
   overflow: hidden;
-  padding: 4px 0;
+  padding: var(--sp-1) 0;
 }
 
 .cron-summary .control-stat {
@@ -788,7 +788,7 @@ async function deleteJob(job: CronJob) {
   justify-content: center;
   min-height: 104px;
   overflow: visible;
-  padding: var(--sp-4) 24px;
+  padding: var(--sp-4) var(--sp-5);
 }
 
 .cron-summary .control-stat + .control-stat::before {
@@ -849,7 +849,7 @@ async function deleteJob(job: CronJob) {
 }
 
 .cron-summary .control-stat__hint {
-  margin-top: 5px;
+  margin-top: var(--sp-1);
 }
 
 /* Run overview uses one typography system; only weight and scale establish
@@ -878,7 +878,7 @@ async function deleteJob(job: CronJob) {
   font-size: var(--fs-xs);
   font-weight: 500;
   line-height: 20px;
-  margin-bottom: 6px;
+  margin-bottom: var(--sp-2);
 }
 .automation-overview-modal__panel .cron-summary .control-stat__label::before {
   flex: 0 0 6px;
@@ -962,7 +962,7 @@ async function deleteJob(job: CronJob) {
   font: inherit;
   font-size: var(--fs-sm);
   font-weight: 600;
-  gap: 6px;
+  gap: var(--sp-2);
   padding: 9px 15px;
   transition: background var(--transition), border-color var(--transition), box-shadow var(--transition), transform var(--transition);
 }
@@ -985,7 +985,7 @@ async function deleteJob(job: CronJob) {
 .automation-section-head p {
   color: var(--text-muted);
   font-size: var(--fs-xs);
-  margin: 4px 0 0;
+  margin: var(--sp-1) 0 0;
 }
 
 .automation-overview {
@@ -999,7 +999,7 @@ async function deleteJob(job: CronJob) {
   display: flex;
   flex-direction: column;
   gap: var(--sp-4);
-  padding: 8px 0 4px;
+  padding: var(--sp-2) 0 var(--sp-1);
 }
 
 .automation-templates__head {
@@ -1029,7 +1029,7 @@ async function deleteJob(job: CronJob) {
   color: var(--text-muted);
   font-size: var(--fs-xs);
   line-height: 1.55;
-  margin: 5px 0 0;
+  margin: var(--sp-1) 0 0;
 }
 
 .automation-templates__custom {
@@ -1042,8 +1042,8 @@ async function deleteJob(job: CronJob) {
   flex: 0 0 auto;
   font: inherit;
   font-size: var(--fs-xs);
-  gap: 6px;
-  padding: 6px 0;
+  gap: var(--sp-2);
+  padding: var(--sp-2) 0;
 }
 
 .automation-templates__custom:hover {
@@ -1052,7 +1052,7 @@ async function deleteJob(job: CronJob) {
 
 .automation-template-grid {
   display: grid;
-  gap: 10px;
+  gap: var(--sp-3);
   grid-template-columns: repeat(3, minmax(0, 1fr));
 }
 
@@ -1117,7 +1117,7 @@ async function deleteJob(job: CronJob) {
   font-size: var(--fs-2xs);
   font-weight: 700;
   letter-spacing: 0.04em;
-  margin-bottom: 5px;
+  margin-bottom: var(--sp-1);
 }
 
 .automation-template__body strong {
@@ -1132,7 +1132,7 @@ async function deleteJob(job: CronJob) {
   display: -webkit-box;
   font-size: var(--fs-2xs);
   line-height: 1.55;
-  margin-top: 5px;
+  margin-top: var(--sp-1);
   overflow: hidden;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;
@@ -1144,9 +1144,9 @@ async function deleteJob(job: CronJob) {
   display: inline-flex;
   font-family: var(--font-mono);
   font-size: var(--fs-2xs);
-  gap: 5px;
+  gap: var(--sp-1);
   margin-top: auto;
-  padding-top: 10px;
+  padding-top: var(--sp-3);
 }
 
 .automation-template__add {
@@ -1198,7 +1198,7 @@ async function deleteJob(job: CronJob) {
   color: var(--text-muted);
   display: inline-flex;
   font-size: var(--fs-2xs);
-  gap: 6px;
+  gap: var(--sp-2);
 }
 
 .cron-horizon__dot {
@@ -1242,7 +1242,7 @@ async function deleteJob(job: CronJob) {
   display: none;
   font-size: var(--fs-2xs);
   left: 50%;
-  padding: 6px 10px;
+  padding: var(--sp-2) var(--sp-3);
   position: absolute;
   top: -8px;
   transform: translate(-50%, -100%);
@@ -1315,7 +1315,7 @@ async function deleteJob(job: CronJob) {
   color: var(--text-muted);
   display: inline-flex;
   font-size: var(--fs-xs);
-  gap: 6px;
+  gap: var(--sp-2);
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -1356,7 +1356,7 @@ async function deleteJob(job: CronJob) {
   font-family: var(--font-mono);
   font-size: var(--fs-sm);
   font-variant-numeric: tabular-nums;
-  margin-left: 6px;
+  margin-left: var(--sp-2);
   padding: 2px 8px;
 }
 
@@ -1525,7 +1525,7 @@ async function deleteJob(job: CronJob) {
   cursor: pointer;
   display: inline-flex;
   gap: var(--sp-1);
-  padding: 4px 8px;
+  padding: var(--sp-1) var(--sp-2);
   font-size: var(--fs-xs);
 }
 
@@ -1570,7 +1570,7 @@ async function deleteJob(job: CronJob) {
 .cron-table th,
 .cron-table td {
   border-bottom: 1px solid var(--border);
-  padding: 10px 12px;
+  padding: var(--sp-3) var(--sp-3);
   text-align: left;
   vertical-align: middle;
 }
@@ -1635,7 +1635,7 @@ async function deleteJob(job: CronJob) {
 
 .cron-table--tasks th,
 .cron-table--tasks td {
-  padding: 14px 16px;
+  padding: var(--sp-4) var(--sp-4);
 }
 
 .cron-table--tasks th {
@@ -1665,7 +1665,7 @@ async function deleteJob(job: CronJob) {
 .cron-table__task-content {
   align-items: center;
   display: flex;
-  gap: 10px;
+  gap: var(--sp-3);
 }
 
 .cron-table--tasks .cron-link {
@@ -1740,8 +1740,8 @@ async function deleteJob(job: CronJob) {
   white-space: nowrap;
 }
 
-.cron-table__actions-head {
-  text-align: right !important;
+th.cron-table__actions-head {
+  text-align: right;
 }
 
 .cron-table--tasks .cron-iconbtn--sm {
@@ -1783,7 +1783,7 @@ async function deleteJob(job: CronJob) {
   border: 0;
   border-radius: var(--radius-lg);
   display: grid;
-  gap: 14px;
+  gap: var(--sp-4);
   grid-template-columns: auto minmax(0, 1fr);
   min-height: 0;
   padding: 20px var(--sp-5);
@@ -1890,7 +1890,7 @@ async function deleteJob(job: CronJob) {
 .cron-empty__cta {
   align-items: center;
   display: inline-flex;
-  gap: 6px;
+  gap: var(--sp-2);
 }
 
 .cron-empty__hints {
@@ -2024,14 +2024,14 @@ async function deleteJob(job: CronJob) {
 
 .cron-friendly-time-row {
   display: grid;
-  gap: 10px;
+  gap: var(--sp-3);
   grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
 }
 
 .cron-friendly-time-field {
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: var(--sp-2);
 }
 
 .cron-friendly-time-input {
@@ -2055,7 +2055,7 @@ async function deleteJob(job: CronJob) {
 .cron-field {
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: var(--sp-2);
   margin-bottom: var(--sp-3);
 }
 
@@ -2067,11 +2067,11 @@ async function deleteJob(job: CronJob) {
 
 .cron-field__input {
   background: var(--bg);
-  border: 1px solid var(--border);
+  border: 1px solid var(--border-strong);
   border-radius: var(--radius-md);
   color: var(--text);
   font-size: var(--fs-sm);
-  padding: 8px 12px;
+  padding: var(--sp-2) var(--sp-3);
   width: 100%;
 }
 
@@ -2152,7 +2152,7 @@ async function deleteJob(job: CronJob) {
   align-items: center;
   display: flex;
   flex-wrap: wrap;
-  gap: 6px;
+  gap: var(--sp-2);
   margin-top: var(--sp-2);
 }
 
@@ -2206,7 +2206,7 @@ async function deleteJob(job: CronJob) {
   align-items: center;
   cursor: pointer;
   display: inline-flex;
-  gap: 10px;
+  gap: var(--sp-3);
   margin-bottom: var(--sp-3);
 }
 
@@ -2498,7 +2498,7 @@ async function deleteJob(job: CronJob) {
 .cron-bulkbar__select {
   align-items: center;
   display: inline-flex;
-  gap: 6px;
+  gap: var(--sp-2);
   justify-content: center;
 }
 .cron-bulkbar .btn > .icon {
@@ -2518,7 +2518,7 @@ async function deleteJob(job: CronJob) {
   height: 32px;
   justify-content: center;
   min-height: 32px;
-  padding: 5px 12px;
+  padding: var(--sp-1) var(--sp-3);
 }
 
 </style>

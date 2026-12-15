@@ -327,7 +327,9 @@ mod tests {
 
     fn declared_methods() -> std::collections::HashSet<String> {
         let src = include_str!("../gateway/protocol.rs");
-        let start = src.find("SUPPORTED_METHODS").expect("SUPPORTED_METHODS 缺失");
+        let start = src
+            .find("SUPPORTED_METHODS")
+            .expect("SUPPORTED_METHODS 缺失");
         let open = src[start..].find('[').expect("数组起点缺失") + start;
         let close = src[open..].find("];").expect("数组终点缺失") + open;
         src[open..close]
@@ -360,7 +362,10 @@ mod tests {
         let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
             .join("../webui/src/router/sharedRoutes.ts");
         let src = std::fs::read_to_string(&path).unwrap_or_else(|error| {
-            panic!("共享路由 {} 读取失败：{error}；缺前置是 UNVERIFIED，不得记 PASS", path.display())
+            panic!(
+                "共享路由 {} 读取失败：{error}；缺前置是 UNVERIFIED，不得记 PASS",
+                path.display()
+            )
         });
         let mut checked = 0usize;
         let mut missing = Vec::new();
@@ -374,7 +379,10 @@ mod tests {
             }
         }
         assert!(checked > 0, "适配表一条 UI 路由都没有，这条守卫在核什么？");
-        assert!(missing.is_empty(), "适配映射指向不存在的页面路由: {missing:?}");
+        assert!(
+            missing.is_empty(),
+            "适配映射指向不存在的页面路由: {missing:?}"
+        );
     }
 
     #[test]
@@ -382,7 +390,9 @@ mod tests {
         for a in ADAPTATIONS {
             assert!(matches!(
                 a.status,
-                AdaptationStatus::Native | AdaptationStatus::Partial | AdaptationStatus::Declarative
+                AdaptationStatus::Native
+                    | AdaptationStatus::Partial
+                    | AdaptationStatus::Declarative
             ));
             assert!(!a.note.trim().is_empty(), "{} 缺少边界说明", a.plugin);
         }
@@ -393,10 +403,12 @@ mod tests {
     #[test]
     fn covers_all_bundled_dsh_manifests() {
         // 目录在仓库根 `plugins/manifests`；测试运行在 core/ 下。
-        let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
-            .join("../plugins/manifests");
+        let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../plugins/manifests");
         let rd = std::fs::read_dir(&dir).unwrap_or_else(|error| {
-            panic!("插件清单目录 {} 读取失败：{error}；缺前置是 UNVERIFIED，不得记 PASS", dir.display())
+            panic!(
+                "插件清单目录 {} 读取失败：{error}；缺前置是 UNVERIFIED，不得记 PASS",
+                dir.display()
+            )
         });
         let mut checked = 0usize;
         for entry in rd.flatten() {
@@ -417,7 +429,11 @@ mod tests {
                 "插件 `{plugin}` 未登记适配映射（插件页会显示为「仅声明」）"
             );
         }
-        assert!(checked > 0, "{}/ 下没有任何 .plugin.json，这条守卫在核什么？", dir.display());
+        assert!(
+            checked > 0,
+            "{}/ 下没有任何 .plugin.json，这条守卫在核什么？",
+            dir.display()
+        );
     }
 
     #[test]

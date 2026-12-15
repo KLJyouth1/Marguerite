@@ -69,7 +69,7 @@ button, input, select, textarea { font-family: inherit; }
   background:
     radial-gradient(900px 520px at 82% -8%, rgba(96, 165, 250, 0.14), transparent 62%),
     radial-gradient(720px 420px at 8% 12%, rgba(139, 108, 255, 0.11), transparent 60%),
-    radial-gradient(900px 700px at 52% 108%, rgba(255, 138, 101, 0.07), transparent 62%);
+    radial-gradient(900px 700px at 52% 108%, rgba(245, 102, 0, 0.07), transparent 62%);
 }
 
 .eco-body::after {
@@ -495,7 +495,7 @@ button, input, select, textarea { font-family: inherit; }
 }
 .eco-cover--teal { background: radial-gradient(120% 130% at 10% 10%, #0f766e 0%, #0b1f24 55%, #080b0f 100%); }
 .eco-cover--rose { background: radial-gradient(120% 130% at 85% 12%, #9f1239 0%, #2a1020 55%, #0b080c 100%); }
-.eco-cover--amber { background: radial-gradient(120% 130% at 20% 90%, #b45309 0%, #2a1c0b 55%, #0b0906 100%); }
+.eco-cover--amber { background: radial-gradient(120% 130% at 20% 90%, var(--eco-gold) 0%, #2a1c0b 55%, #0b0906 100%); }
 .eco-cover--violet { background: radial-gradient(120% 130% at 70% 20%, #5b21b6 0%, #1c1230 58%, #0a0810 100%); }
 .eco-cover--jade { background: radial-gradient(120% 130% at 30% 30%, #166534 0%, #0c2418 55%, #070d09 100%); }
 .eco-cover--ocean { background: radial-gradient(120% 130% at 80% 80%, #075985 0%, #0b1d2a 55%, #060b0f 100%); }
@@ -543,7 +543,7 @@ button, input, select, textarea { font-family: inherit; }
 }
 .eco-badge--free { border-color: rgba(96, 165, 250, 0.5); color: #7ff0e2; }
 .eco-badge--iap { border-color: rgba(232, 197, 71, 0.5); color: #f3dd8a; }
-.eco-badge--paid { border-color: rgba(255, 138, 101, 0.5); color: #ffb59c; }
+.eco-badge--paid { border-color: rgba(245, 102, 0, 0.5); color: #ffb59c; }
 .eco-badge--demo { border-color: rgba(139, 108, 255, 0.5); color: #c3b4ff; }
 
 .eco-card__body {
@@ -728,7 +728,7 @@ button, input, select, textarea { font-family: inherit; }
   color: var(--eco-teal);
   margin-bottom: 16px;
 }
-.eco-step h4 { margin: 0 0 8px; font-size: 15px; }
+.eco-step h3, .eco-step h4 { margin: 0 0 8px; font-size: 15px; }
 .eco-step p { margin: 0; color: var(--eco-ink-2); font-size: 12px; line-height: 1.7; }
 
 /* ---------------- 游戏专区 ---------------- */
@@ -745,7 +745,7 @@ button, input, select, textarea { font-family: inherit; }
   border-radius: 24px;
   overflow: hidden;
   background:
-    radial-gradient(120% 120% at 70% 10%, rgba(255, 138, 101, 0.22), transparent 50%),
+    radial-gradient(120% 120% at 70% 10%, rgba(245, 102, 0, 0.22), transparent 50%),
     radial-gradient(100% 100% at 10% 90%, rgba(96, 165, 250, 0.2), transparent 55%),
     #0a0d12;
 }
@@ -958,7 +958,7 @@ button, input, select, textarea { font-family: inherit; }
   border-radius: 16px;
   background: rgba(255, 255, 255, 0.025);
 }
-.eco-consent-node h4 { margin: 0 0 6px; font-size: 14px; }
+.eco-consent-node h3, .eco-consent-node h4 { margin: 0 0 6px; font-size: 14px; }
 .eco-consent-node p { margin: 0; color: var(--eco-ink-3); font-size: 11.5px; line-height: 1.7; }
 .eco-consent-node b { display: block; color: var(--eco-teal); font-family: var(--eco-mono); font-size: 10px; margin-bottom: 10px; letter-spacing: 0.08em; }
 
@@ -995,7 +995,7 @@ button, input, select, textarea { font-family: inherit; }
   grid-template-columns: 1.4fr repeat(3, 0.6fr);
   gap: 30px;
 }
-.eco-foot h4 { margin: 0 0 12px; color: var(--eco-ink-2); font-size: 11px; letter-spacing: 0.12em; text-transform: uppercase; font-family: var(--eco-mono); }
+.eco-foot h2, .eco-foot h4 { margin: 0 0 12px; color: var(--eco-ink-2); font-size: 11px; letter-spacing: 0.12em; text-transform: uppercase; font-family: var(--eco-mono); }
 .eco-foot a { display: block; color: var(--eco-ink-3); text-decoration: none; margin-bottom: 8px; }
 .eco-foot a:hover { color: var(--eco-ink); }
 .eco-foot__brand { color: var(--eco-ink); letter-spacing: 0.18em; font-weight: 700; font-size: 12px; }

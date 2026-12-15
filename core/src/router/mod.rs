@@ -110,7 +110,10 @@ impl RouteDecision {
     /// 同时把 `thinking_mode` 对齐到覆盖档位（Deep/Max→T1，Off→T0，Normal→T0），
     /// 保持既有消费方（决策日志 / router_decision 事件 / 前端）语义不回退；
     /// 精确档位经 `effort_override` 供模型层使用。
-    pub fn with_effort_override(mut self, effort: Option<crate::model::thinking::ThinkingEffort>) -> Self {
+    pub fn with_effort_override(
+        mut self,
+        effort: Option<crate::model::thinking::ThinkingEffort>,
+    ) -> Self {
         if let Some(e) = effort {
             self.effort_override = Some(e);
             self.thinking_mode = match e {

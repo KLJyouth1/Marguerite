@@ -168,6 +168,43 @@
       </g>
     </svg>
 
+    <!-- v3 状态视频层：两个 video 叠放在一个与 SVG 同尺寸的盒子里，状态变化时换的是
+         「不可见那一个」的 src，再用透明度交叉淡化——不直接换可见 video 的 src（会闪黑），
+         也不用 display:none（会重排）。盒子留在文档流里，SVG 隐藏后布局尺寸不变。
+         无 controls：娃娃是动态头像，不提供任何播放 / 暂停 / 切段控件。 -->
+    <div
+      v-if="activeVideoSrc"
+      class="doll-video-stack"
+      :style="{ width: `${size}px`, height: `${size}px` }"
+    >
+      <video
+        ref="videoA"
+        class="doll-video"
+        :class="{ 'is-active': activeSlot === 'a' }"
+        :src="srcA ?? undefined"
+        muted
+        loop
+        playsinline
+        preload="auto"
+        :autoplay="!reducedMotion"
+        aria-hidden="true"
+        @error="onVideoError"
+      />
+      <video
+        ref="videoB"
+        class="doll-video"
+        :class="{ 'is-active': activeSlot === 'b' }"
+        :src="srcB ?? undefined"
+        muted
+        loop
+        playsinline
+        preload="auto"
+        :autoplay="!reducedMotion"
+        aria-hidden="true"
+        @error="onVideoError"
+      />
+    </div>
+
     <!-- status dot: the doll itself is the status indicator (ref #2).
          Breathes at 2.4s while working / thinking / listening / attentive;
          steady otherwise. Small dolls (<44px) render a static dot. -->
@@ -291,6 +328,11 @@ export interface DollCompanionProps {
   size?: number
   /** Optional extra dressing. Undefined = the mode's default dressing only. */
   outfit?: MallowOutfit
+  /** 由调用方声明的主形象：传 true 时以 v3 状态视频渲染（按状态循环播放、自动交叉淡化、
+   *  零播放控件、放不出来时如实回落 SVG）；不传时仍是纯 SVG，无任何资源请求。 */
+  video?: boolean
+  /** 性别版本；不传则读本地设置 marguerite.mallow.gender（默认 w）。 */
+  gender?: 'w' | 'm'
 }
 </script>
 
@@ -320,9 +362,12 @@ export interface DollCompanionProps {
  * working / done / error must come from real agent events; this component
  * never invents a state on its own. Blink is a micro-expression, not a state.
  */
-import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
+import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
 import type { CSSProperties } from 'vue'
 import { getModeTokens, sharedMotion } from './tokens'
+import { MALLOW_VIDEO_CROSSFADE_MS, mallowVideoUrl, readMallowGender } from './mallowVideo'
+import type { MallowGender } from './mallowVideo'
+import { useMotionPreference } from '@/composables/useMotionPreference'
 
 const DOLL_STATE_LIST: DollState[] = [
   'idle', 'listening', 'thinking', 'working', 'done', 'error', 'celebrating',
@@ -368,12 +413,126 @@ const props = withDefaults(defineProps<DollCompanionProps>(), {
   mode: 'home',
   size: 120,
   outfit: undefined,
+  video: false,
+  gender: undefined,
 })
 
 /** Unknown runtime values fall back to idle — never render a broken face. */
 const safeState = computed<DollState>(() =>
   isDollState(props.state) ? props.state : 'idle',
 )
+
+/* ── prefers-reduced-motion（声明在视频层之前）───────────────────────
+   视频层的 autoplay 与 play() 都要先读它，所以这段必须排在视频层前面；
+   初值在 setup 阶段同步读一次，避免首帧就带着 autoplay 播放起来。 */
+const osReducedMotion = ref(
+  typeof window !== 'undefined' && typeof window.matchMedia === 'function'
+    ? window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    : false,
+)
+// 两条触发源效果同一套：OS 的 prefers-reduced-motion，或应用内「设置 → 外观 → 减少动效」
+// （useMotionPreference 写 html[data-motion='reduced']；JS 驱动的视频/眨眼/花瓣不能只靠 CSS kill-switch）。
+const appMotion = useMotionPreference()
+const reducedMotion = computed(() => osReducedMotion.value || appMotion.reduced.value)
+let mediaQuery: MediaQueryList | null = null
+let onChange: ((e: MediaQueryListEvent) => void) | null = null
+
+onMounted(() => {
+  if (typeof window === 'undefined' || !window.matchMedia) return
+  mediaQuery = window.matchMedia('(prefers-reduced-motion: reduce)')
+  osReducedMotion.value = mediaQuery.matches
+  onChange = (e: MediaQueryListEvent) => {
+    osReducedMotion.value = e.matches
+    scheduleBlink()
+  }
+  mediaQuery.addEventListener('change', onChange)
+})
+
+/* ── v3 状态视频层 ───────────────────────────────────────────────────
+   状态仍然只来自父组件传入的真实事件；这里只把状态映射成片名。
+   映射不到、未开 video、或片子真的放不出来（加载失败 / 自动播放被拒）时
+   activeVideoSrc 为 null，模板不渲染 video，SVG 兜底原样保留。 */
+const genderRef = ref<MallowGender>(props.gender ?? readMallowGender())
+const mappedSrc = computed<string | null>(() =>
+  props.video ? mallowVideoUrl(safeState.value, genderRef.value) : null,
+)
+/** 片子放不出来：本次挂载内粘住，回落 SVG（素材是随包发布的本地文件，重试没有意义）。 */
+const videoFailed = ref(false)
+const activeVideoSrc = computed<string | null>(() =>
+  videoFailed.value ? null : mappedSrc.value,
+)
+const srcA = ref<string | null>(null)
+const srcB = ref<string | null>(null)
+const activeSlot = ref<'a' | 'b'>('a')
+const videoA = ref<HTMLVideoElement | null>(null)
+const videoB = ref<HTMLVideoElement | null>(null)
+
+/** 让当前槽位按「减少动效」偏好播放；被拒绝就如实回落 SVG，绝不谎称视频在播。 */
+function syncVideoPlayback(): void {
+  if (!activeVideoSrc.value) return
+  const el = activeSlot.value === 'a' ? videoA.value : videoB.value
+  if (!el) return
+  if (reducedMotion.value) {
+    // 减少动效：只留首帧，不自动循环播放。
+    el.pause()
+    return
+  }
+  const played = el.play()
+  if (played && typeof played.catch === 'function') {
+    played.catch((error: unknown) => {
+      console.warn('[mallow] 状态视频无法自动播放，回落到 SVG 兜底：', error)
+      videoFailed.value = true
+    })
+  }
+}
+
+function onVideoError(event: Event): void {
+  const el = event.target as HTMLVideoElement | null
+  console.warn('[mallow] 状态视频加载失败，回落到 SVG 兜底：', el?.currentSrc || el?.src || '(未知片源)')
+  videoFailed.value = true
+}
+
+async function applyVideoSrc(next: string | null): Promise<void> {
+  if (!next) {
+    srcA.value = null
+    srcB.value = null
+    return
+  }
+  if (!srcA.value && !srcB.value) {
+    srcA.value = next
+    activeSlot.value = 'a'
+    return
+  }
+  const nextSlot: 'a' | 'b' = activeSlot.value === 'a' ? 'b' : 'a'
+  if (nextSlot === 'a') srcA.value = next
+  else srcB.value = next
+  activeSlot.value = nextSlot
+  // 等 Vue 把新 src 落到 DOM 上再 load()：此刻读到的是旧 src，直接 load 会放错片。
+  await nextTick()
+  if (activeSlot.value !== nextSlot) return
+  const el = nextSlot === 'a' ? videoA.value : videoB.value
+  if (el) el.load()
+  syncVideoPlayback()
+}
+
+watch(activeVideoSrc, (next) => {
+  void applyVideoSrc(next)
+}, { immediate: true })
+watch(reducedMotion, () => {
+  syncVideoPlayback()
+  scheduleBlink()
+})
+
+function onGenderEvent(event: Event): void {
+  const detail = (event as CustomEvent).detail
+  if (detail === 'w' || detail === 'm') genderRef.value = detail
+}
+onMounted(() => {
+  window.addEventListener('marguerite:mallow-gender', onGenderEvent)
+  // 首帧由 autoplay 属性接管；这里再显式 play 一次，才拿得到「被拒绝」这个信号。
+  syncVideoPlayback()
+})
+onUnmounted(() => window.removeEventListener('marguerite:mallow-gender', onGenderEvent))
 
 const micro = computed<DollMicroExpression>(() => DOLL_MICRO_EXPRESSIONS[safeState.value])
 const mouthPath = computed(() => DOLL_MOUTH_PATHS[micro.value.mouth])
@@ -407,6 +566,8 @@ const cssVars = computed<CSSProperties>(() => ({
   '--doll-blush-opacity': String(micro.value.blush),
   '--doll-head-tilt': `${micro.value.headTilt}deg`,
   '--doll-breathe-amp': String(micro.value.breatheAmp),
+  // 交叉淡化时长的唯一真源：mallowVideo.ts 的 MALLOW_VIDEO_CROSSFADE_MS。
+  '--doll-video-crossfade': `${MALLOW_VIDEO_CROSSFADE_MS}ms`,
 } as CSSProperties))
 
 const dollClasses = computed(() => [
@@ -415,6 +576,7 @@ const dollClasses = computed(() => [
   { 'doll--reduced-motion': reducedMotion.value },
   { 'doll--static': isSmall.value },
   { 'doll--blinking': blinking.value },
+  { 'doll--video': !!activeVideoSrc.value },
 ])
 
 /** Small dolls (<44px) render a still frame only — no motion, no
@@ -461,12 +623,6 @@ const ariaLabel = computed(() => {
   }
   return `Marguerite companion, ${tokens.value.label} mode. ${stateText[safeState.value]}.`
 })
-
-/* prefers-reduced-motion: respected in JS (attribute + class, testable)
-   and in CSS (the media query below kills the animations). */
-const reducedMotion = ref(false)
-let mediaQuery: MediaQueryList | null = null
-let onChange: ((e: MediaQueryListEvent) => void) | null = null
 
 /* Randomised blink (micro-expression, not a state): every 2.5–6s, lasting
    120–180ms. Never a mechanical loop; skipped when small, reduced-motion,
@@ -517,15 +673,6 @@ watch(safeState, (next, prev) => {
 })
 
 onMounted(() => {
-  if (typeof window !== 'undefined' && window.matchMedia) {
-    mediaQuery = window.matchMedia('(prefers-reduced-motion: reduce)')
-    reducedMotion.value = mediaQuery.matches
-    onChange = (e: MediaQueryListEvent) => {
-      reducedMotion.value = e.matches
-      scheduleBlink()
-    }
-    mediaQuery.addEventListener('change', onChange)
-  }
   maybeBurst(safeState.value)
   scheduleBlink()
 })
@@ -542,7 +689,7 @@ onUnmounted(() => {
   display: inline-flex;
   flex-direction: column;
   align-items: center;
-  gap: 4px;
+  gap: var(--sp-1);
   --doll-bob: 2.4s;
   --doll-breathe: 2.4s;
   --doll-easing: cubic-bezier(0.34, 1.56, 0.64, 1);
@@ -560,6 +707,43 @@ onUnmounted(() => {
   overflow: visible;
   /* Entrance: fade in + gentle rise, once on mount. */
   animation: doll-enter var(--dur-enter) var(--doll-easing) both;
+}
+
+/* ── v3 状态视频层 ────────────────────────────────────────────────
+   两个 video 叠放在 .doll-video-stack 同一格；只有 is-active 那个不透明，
+   换状态时靠透明度交叉淡化（时长来自 --doll-video-crossfade，唯一真源在
+   mallowVideo.ts 的 MALLOW_VIDEO_CROSSFADE_MS），不换可见 video 的 src（会闪黑），
+   也不用 display:none（会重排）。视频接管后 SVG 隐藏（同一位置只留一个形象）。 */
+.doll--video .doll-svg {
+  display: none;
+}
+
+.doll-video-stack {
+  position: relative;
+  display: block;
+  flex: none;
+  /* v3 状态片是纯黑底方形：切圆角让它读作头像，而不是一段裸视频帧。 */
+  border-radius: var(--radius-md);
+  overflow: hidden;
+}
+
+.doll-video {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  opacity: 0;
+  transition: opacity var(--doll-video-crossfade) var(--ease-out);
+  pointer-events: none;
+}
+
+.doll-video.is-active {
+  opacity: 1;
+}
+
+.doll--reduced-motion .doll-video {
+  transition: none;
 }
 
 .doll-shadow {
@@ -713,20 +897,6 @@ onUnmounted(() => {
   animation: doll-accessory-sway var(--doll-breathe) ease-in-out infinite;
 }
 
-/* Second layer: accessories sway a beat behind the body. */
-.doll-body-group .accessory {
-  transform-origin: 100px 60px;
-  transform-box: view-box;
-  animation: doll-accessory-sway var(--doll-breathe) ease-in-out infinite;
-}
-
-/* Second layer: accessories sway a beat behind the body. */
-.doll-body-group .accessory {
-  transform-origin: 100px 60px;
-  transform-box: view-box;
-  animation: doll-accessory-sway var(--doll-breathe) ease-in-out infinite;
-}
-
 .accessory-video path,
 .accessory-video rect {
   fill: var(--doll-accent);
@@ -784,58 +954,6 @@ onUnmounted(() => {
   opacity: 0.9;
 }
 
-/* Outfits: small, restrained, accent-coloured. */
-.outfit-daisy-crown circle {
-  fill: var(--pet-white);
-}
-
-.outfit-daisy-crown circle:last-child {
-  fill: var(--doll-accent);
-}
-
-.outfit-star-pin {
-  fill: var(--doll-accent);
-}
-
-.outfit-golden-ribbon path {
-  fill: var(--pet-gold);
-}
-
-.outfit-golden-ribbon circle {
-  fill: var(--pet-gold-deep);
-}
-
-.outfit-cloud-cape ellipse {
-  fill: var(--doll-accent-soft);
-  opacity: 0.9;
-}
-
-/* Outfits: small, restrained, accent-coloured. */
-.outfit-daisy-crown circle {
-  fill: var(--pet-white);
-}
-
-.outfit-daisy-crown circle:last-child {
-  fill: var(--doll-accent);
-}
-
-.outfit-star-pin {
-  fill: var(--doll-accent);
-}
-
-.outfit-golden-ribbon path {
-  fill: var(--pet-gold);
-}
-
-.outfit-golden-ribbon circle {
-  fill: var(--pet-gold-deep);
-}
-
-.outfit-cloud-cape ellipse {
-  fill: var(--doll-accent-soft);
-  opacity: 0.9;
-}
-
 .doll-help,
 .doll-caption {
   font-size: 12px;
@@ -857,7 +975,7 @@ onUnmounted(() => {
 
 /* listening — ears up + soft pulse */
 .doll--listening .doll-body-group {
-  animation: doll-pulse 1.8s ease-in-out infinite;
+  animation: doll-pulse var(--dur-pulse) ease-in-out infinite;
 }
 
 .doll--listening .ear-left {
@@ -870,7 +988,7 @@ onUnmounted(() => {
 
 /* thinking — tilted head (via --doll-head-tilt) + drifting dots */
 .doll--thinking .dot {
-  animation: doll-drift 1.6s ease-in-out infinite;
+  animation: doll-drift var(--dur-ambient-1600) ease-in-out infinite;
 }
 
 .doll--thinking .dot-2 {
@@ -883,7 +1001,7 @@ onUnmounted(() => {
 
 /* working — focused + small progress ring */
 .doll--working .progress-ring {
-  animation: doll-spin 1.6s linear infinite;
+  animation: doll-spin var(--dur-ambient-1600) linear infinite;
 }
 
 .doll--working .doll-body-group {
@@ -892,7 +1010,7 @@ onUnmounted(() => {
 
 /* done — happy bounce + closed-eye smile + one petal burst */
 .doll--done .doll-body-group {
-  animation: doll-bounce 0.9s var(--doll-easing) infinite;
+  animation: doll-bounce var(--dur-ambient-900) var(--doll-easing) infinite;
 }
 
 /* error — soft droop, gentle colours, offers help. No alarming colours. */
@@ -908,11 +1026,11 @@ onUnmounted(() => {
 
 /* celebrating — tiny hop + twinkling sparkles + one petal burst */
 .doll--celebrating .doll-body-group {
-  animation: doll-hop 0.7s var(--doll-easing) infinite;
+  animation: doll-hop var(--dur-ambient-700) var(--doll-easing) infinite;
 }
 
 .doll--celebrating .spark {
-  animation: doll-twinkle 0.9s ease-in-out infinite;
+  animation: doll-twinkle var(--dur-ambient-900) ease-in-out infinite;
 }
 
 .doll--celebrating .spark-2 {
@@ -921,11 +1039,11 @@ onUnmounted(() => {
 
 /* looking — eyes glance side to side, slow curious bob */
 .doll--looking .doll-body-group {
-  animation: doll-bob 3.2s ease-in-out infinite;
+  animation: doll-bob var(--dur-ambient-3200) ease-in-out infinite;
 }
 
 .doll--looking .eyes-open {
-  animation: doll-glance 3.2s ease-in-out infinite;
+  animation: doll-glance var(--dur-ambient-3200) ease-in-out infinite;
 }
 
 /* puzzled — tilted head (via --doll-head-tilt) + one ear cocked */
@@ -934,16 +1052,16 @@ onUnmounted(() => {
 }
 
 .doll--puzzled .doll-body-group {
-  animation: doll-bob 2.8s ease-in-out infinite;
+  animation: doll-bob var(--dur-ambient-2800) ease-in-out infinite;
 }
 
 /* dozing — slow sink, heavy lids, drifting Zzz */
 .doll--dozing .doll-body-group {
-  animation: doll-dozing 4.8s ease-in-out infinite;
+  animation: doll-dozing var(--dur-ambient-4800) ease-in-out infinite;
 }
 
 .doll--dozing .zzz {
-  animation: doll-zzz 2.4s ease-out infinite;
+  animation: doll-zzz var(--dur-ambient-2400) ease-out infinite;
 }
 
 .doll--dozing .zzz-2 {
@@ -956,16 +1074,16 @@ onUnmounted(() => {
 
 /* petted — squash & stretch happy squint, blush at full */
 .doll--petted .doll-body-group {
-  animation: doll-petted 1.2s ease-in-out infinite;
+  animation: doll-petted var(--dur-slow) ease-in-out infinite;
 }
 
 /* proud — squash & stretch bounce, sparkles */
 .doll--proud .doll-body-group {
-  animation: doll-proud 0.8s var(--doll-easing) infinite;
+  animation: doll-proud var(--dur-ambient-800) var(--doll-easing) infinite;
 }
 
 .doll--proud .spark {
-  animation: doll-twinkle 0.9s ease-in-out infinite;
+  animation: doll-twinkle var(--dur-ambient-900) ease-in-out infinite;
 }
 
 .doll--proud .spark-2 {
@@ -984,12 +1102,12 @@ onUnmounted(() => {
 
 /* greeting — wave sway (rotate ±4deg) + open smile */
 .doll--greeting .doll-body-group {
-  animation: doll-wave 0.9s ease-in-out infinite;
+  animation: doll-wave var(--dur-ambient-900) ease-in-out infinite;
 }
 
 /* attentive — ears up, eyes wide, leaning in, slow pulse */
 .doll--attentive .doll-body-group {
-  animation: doll-pulse 2.2s ease-in-out infinite;
+  animation: doll-pulse var(--dur-ambient-2200) ease-in-out infinite;
 }
 
 .doll--attentive .ear-left {
@@ -1097,11 +1215,11 @@ onUnmounted(() => {
 }
 
 /* Small dolls (<44px): still frame only (ref #10 / §6.3). */
-.doll--static *,
-.doll--static *::before,
-.doll--static *::after {
-  animation: none !important;
-  transition: none !important;
+.doll--static.doll--static *,
+.doll--static.doll--static *::before,
+.doll--static.doll--static *::after {
+  animation: none;
+  transition: none;
 }
 
 .doll--static .doll-status-dot {
@@ -1110,11 +1228,11 @@ onUnmounted(() => {
 
 /* prefers-reduced-motion: no bobbing, blinking, hopping or spinning. */
 @media (prefers-reduced-motion: reduce) {
-  .doll *,
-  .doll *::before,
-  .doll *::after {
-    animation: none !important;
-    transition: none !important;
+  .doll.doll *,
+  .doll.doll *::before,
+  .doll.doll *::after {
+    animation: none;
+    transition: none;
   }
   .doll--error .doll-body-group,
   .doll--shy .doll-body-group {
@@ -1125,11 +1243,11 @@ onUnmounted(() => {
   }
 }
 
-.doll--reduced-motion *,
-.doll--reduced-motion *::before,
-.doll--reduced-motion *::after {
-  animation: none !important;
-  transition: none !important;
+.doll--reduced-motion.doll--reduced-motion *,
+.doll--reduced-motion.doll--reduced-motion *::before,
+.doll--reduced-motion.doll--reduced-motion *::after {
+  animation: none;
+  transition: none;
 }
 
 .doll--reduced-motion .doll-head-group {

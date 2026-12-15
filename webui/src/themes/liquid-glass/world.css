@@ -24,15 +24,15 @@
 /* 关键：底座的 .main / .content / .chat / .chat-body 自带不透明底色，会把背景层整块盖住
    （真机实测：背景层"画了但看不见"，玻璃只剩一片死黑）。这里必须把中间层让开，
    让背景质感透过玻璃被看见 —— 这是磨砂玻璃能成立的前提，不是可选装饰。
-   `!important` 是实测必需：`.chat` / `.chat-body` 的底色在 base 层以多种组合声明，
-   仅靠 (0,2,0) 特异度无法稳定压过（同一元素在多处被 `background` 简写重置回来）。 */
-[data-theme="liquid-glass"] .main,
-[data-theme="liquid-glass"] .main--chat,
-[data-theme="liquid-glass"] .chat,
-[data-theme="liquid-glass"] .chat--new-landing,
-[data-theme="liquid-glass"] .chat-thread,
-[data-theme="liquid-glass"] .chat-body {
-  background: transparent !important;
+   选择器带 `#app` 以压过 base 层同一元素上的上下文 background 简写；不使用
+   important，主题切换时仍可由更具体的组件/状态规则接管。 */
+[data-theme="liquid-glass"] #app .main,
+[data-theme="liquid-glass"] #app .main--chat,
+[data-theme="liquid-glass"] #app .chat,
+[data-theme="liquid-glass"] #app .chat--new-landing,
+[data-theme="liquid-glass"] #app .chat-thread,
+[data-theme="liquid-glass"] #app .chat-body {
+  background: transparent;
 }
 
 /* 对话页的空状态粒子是"细碎纹理"，与极简质感冲突：本主题只保留大块柔和背景。
@@ -270,7 +270,7 @@
 /* ── 5. 控件：玻璃胶囊 / 输入框 ─────────────────────────────────────── */
 [data-theme="liquid-glass"] .btn,
 [data-theme="liquid-glass"] .control-segmented,
-[data-theme="liquid-glass"] input,
+[data-theme="liquid-glass"] input:not([type="radio"]):not([type="checkbox"]),
 [data-theme="liquid-glass"] select,
 [data-theme="liquid-glass"] textarea {
   border-radius: var(--radius-control);
@@ -338,16 +338,21 @@
   transform: translateX(120%);
 }
 
-/* 输入框：玻璃底 + 亮边，聚焦时边色变主色（不做整块高亮） */
-[data-theme="liquid-glass"] input,
+/* 输入框：玻璃底 + 半透明亮边，聚焦时边色变主色（不做整块高亮）。
+   2026-12-14：描边原为 color-mix(--text calc(--glass-edge * 0.6), transparent)
+   ≈25.2%，压在自身 6.6% --text 的玻璃底上实测 2.14:1 —— 边界不可见（WCAG 1.4.11
+   要求控件边界 ≥3:1）。改为朝 --text 兑 36%：实测 3.05:1，仍是半透明玻璃边。
+   定值而非 --glass-edge 的倍数：参数面板调低 --glass-edge 时这条边界不能跟着掉回
+   阈值以下。 */
+[data-theme="liquid-glass"] input:not([type="radio"]):not([type="checkbox"]),
 [data-theme="liquid-glass"] select,
 [data-theme="liquid-glass"] textarea {
   background: color-mix(in srgb, var(--text) calc(var(--glass-tint) * 0.55), transparent);
-  border: 1px solid color-mix(in srgb, var(--text) calc(var(--glass-edge) * 0.6), transparent);
+  border: 1px solid color-mix(in srgb, var(--text) 36%, transparent);
   transition: border-color var(--dur-fast) var(--ease-standard),
     box-shadow var(--dur-fast) var(--ease-standard);
 }
-[data-theme="liquid-glass"] input:focus-visible,
+[data-theme="liquid-glass"] input:not([type="radio"]):not([type="checkbox"]):focus-visible,
 [data-theme="liquid-glass"] select:focus-visible,
 [data-theme="liquid-glass"] textarea:focus-visible {
   outline: none;

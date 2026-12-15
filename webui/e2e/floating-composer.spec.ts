@@ -171,8 +171,9 @@ async function scrollGap(page: Page) {
  *
  *   1. dock 是 `position: relative` 的普通流内元素，且与 thread 底边**零缝隙**
  *      （`dock.top − thread.bottom = 0`）：既不覆盖正文，也不留空档；
- *   2. 向上滚动收起为单行（1440×900 实测 124px，thread 高度 557 → 655），
- *      向下滚动恢复；thread 的增量必须精确等于输入区让出的高度；
+ *   2. 向上滚动收起为单行（三段式卡片改版后收起态隐藏卡内 meta 行、只留文本域
+ *      胶囊：1440×900 实测 56px，thread 高度 557 → 723），向下滚动恢复；
+ *      thread 的增量必须精确等于输入区让出的高度；
  *   3. 三档视口（1440×900 / 1280×800 / 1024×768）内容列恒为 704px，
  *      1440 下左起点 449.3px，收起/恢复都不得牵动。
  */
@@ -307,13 +308,15 @@ for (const viewport of VIEWPORTS) {
       expect(collapsed.columnLeft, '收起后内容列左起点不变')
         .toBeCloseTo(expanded.columnLeft, 1)
       if (viewport.width === 1440) {
-        // 同一布局基线下，收起态由不变量推导：557 + (222 - 124) = 655；
+        // 同一布局基线下，收起态由不变量推导：557 + (222 - 56) = 723；
         // 下方「thread 增量必须精确等于输入区让出的高度」会反向校验本推导。
-        expect(collapsed.composerHeight, '1440 收起态单行高度').toBeCloseTo(124, 0)
-        expect(collapsed.threadHeight, '1440 收起态 thread 高度').toBeCloseTo(655, 0)
+        expect(collapsed.composerHeight, '1440 收起态单行高度').toBeCloseTo(56, 0)
+        expect(collapsed.threadHeight, '1440 收起态 thread 高度').toBeCloseTo(723, 0)
       } else {
-        // 收起态 = 单行编辑区（跨三档视口恒为 124px）；旧基线 <100 随类 iOS 改版失效。
-        expect(collapsed.composerHeight, '收起后必须是单行高度').toBeCloseTo(124, 0)
+        // 收起态 = 单行编辑区胶囊（跨三档视口恒为 56px）：三段式卡片改版把
+        // 卡内 meta 行（上下文压力 + 缓存）在收起态 display:none，只留文本域一行；
+        // 旧基线 124px 含 meta 行，随该改版失效（见 ChatComposer.vue 折叠态注释）。
+        expect(collapsed.composerHeight, '收起后必须是单行高度').toBeCloseTo(56, 0)
       }
       expect(collapsed.composerHeight, '收起必须变矮').toBeLessThan(expanded.composerHeight)
       expect(

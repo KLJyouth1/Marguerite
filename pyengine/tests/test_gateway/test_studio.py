@@ -866,3 +866,81 @@ def test_first_frame_data_uri_reads_project_asset(tmp_path: Path, monkeypatch):
     )
     assert store.load(pid)["jobs"][0]["status"] == "running"
 
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    ("route", "payload", "patched"),
+    [
+        (
+            "disposition",
+            {"action": "crop", "fromSec": 0.0, "targetSec": 1.0},
+            "_ffmpeg_crop",
+        ),
+        ("frame", {"shotId": "sh_1", "atSec": 0.0}, "_ffmpeg_frame"),
+        (
+            "assemble",
+            {"items": [{"shotId": "sh_1", "assetId": "as_src"}]},
+            "_ffmpeg_concat",
+        ),
+    ],
+)
+async def test_ffmpeg_runs_off_the_event_loop(
+    tmp_path: Path, monkeypatch, route: str, payload: dict, patched: str
+):
+    """ffmpeg 是同步 subprocess：必须放到线程里跑，否则它跑多久事件循环就卡多久。"""
+    import asyncio
+    import threading
+
+    store = StudioStore(tmp_path)
+    project = _project_with_shot(store)
+    pid = project["id"]
+    assets_dir = store.assets_dir(pid)
+    assets_dir.mkdir(parents=True, exist_ok=True)
+    source = assets_dir / "as_src.mp4"
+    source.write_bytes(b"fake-video")
+    _project_with_asset(
+        store,
+        {
+            "id": "as_src",
+            "kind": "video",
+            "name": source.name,
+            "relPath": f"{pid}/assets/{source.name}",
+            "durationSec": 10.0,
+            "lineage": {"shotId": "sh_1"},
+        },
+        project,
+    )
+
+    loop_alive = threading.Event()
+    observed: dict[str, bool] = {}
+
+    async def _signal_loop_alive() -> None:
+        await asyncio.sleep(0.05)
+        loop_alive.set()
+
+    def blocking_ffmpeg(*args):
+        # 只有事件循环还在转，这个等待才可能被别人 set；同步直调时它必然超时。
+        observed["loop_alive_during_ffmpeg"] = loop_alive.wait(5)
+        args[1].write_bytes(b"derived")
+        return None
+
+    monkeypatch.setattr(studio_mod, patched, blocking_ffmpeg)
+    monkeypatch.setattr(studio_mod, "_probe_media", lambda _path: {})
+    app = Starlette()
+    studio_mod.register_studio_routes(app, store=store)
+    endpoint = (
+        f"/api/studio/projects/{pid}/assemble"
+        if route == "assemble"
+        else f"/api/studio/projects/{pid}/assets/as_src/{route}"
+    )
+
+    async with httpx.AsyncClient(
+        transport=httpx.ASGITransport(app=app), base_url="http://t"
+    ) as client:
+        alive_task = asyncio.create_task(_signal_loop_alive())
+        response = await client.post(endpoint, json=payload)
+        await asyncio.wait_for(alive_task, 5)
+
+    assert response.status_code in (200, 201), response.text
+    assert observed["loop_alive_during_ffmpeg"] is True
+

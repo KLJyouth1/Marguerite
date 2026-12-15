@@ -18,9 +18,15 @@ use std::time::{SystemTime, UNIX_EPOCH};
 
 use serde::{Deserialize, Serialize};
 
-pub mod semantic;
+/// 缓存能力表（§⑤.2）：资格门槛/TTL/倍率查表，禁模型名硬编码门控。
+pub mod capability;
 pub mod hitcache;
+#[cfg(test)]
+mod liveness_tests;
+/// 命中率对账（§⑤.3）：残差 0 恒等式 + miss 三分类 + 净节省 + 健康档。
+pub mod reconcile;
 pub mod selfcheck;
+pub mod semantic;
 
 /// 进程级多层语义缓存接驳位（Task #5）。
 ///
@@ -84,7 +90,9 @@ pub fn semantic_layer() -> Option<&'static Arc<semantic::MultiTierCache>> {
 /// 生产路径用它实现跨轮共享，观测端点用它聚合进程级真实指标，单测可直接验证它。
 pub(crate) fn process_prefix_cache() -> Arc<PrefixCache> {
     static CACHE: OnceLock<Arc<PrefixCache>> = OnceLock::new();
-    CACHE.get_or_init(|| Arc::new(PrefixCache::new(2048))).clone()
+    CACHE
+        .get_or_init(|| Arc::new(PrefixCache::new(2048)))
+        .clone()
 }
 
 /// 进程级**默认精确前缀缓存**：网关路径已安装语义层时，直接复用其 Tier 0（即
@@ -553,7 +561,7 @@ struct ScopedPrefixState {
     drift: u64,
 }
 
-#[derive(Debug)]
+#[derive(Debug, Default)]
 struct PrefixCacheTrackerInner {
     /// 上报次数（LLM 调用次数）
     calls: u64,
@@ -570,30 +578,43 @@ struct PrefixCacheTrackerInner {
     hit_requests: u64,
     /// scope → 稳定前缀状态（W5.3：各 scope 独立指纹与漂移计数）。
     stable_prefix_by_scope: BTreeMap<String, ScopedPrefixState>,
+    /// §⑤.3 对账台账：逐笔把未命中分进「新增 / 压缩重付 / TTL·改写重付」三桶。
+    ledger: reconcile::ReconcileLedger,
+    /// 待认领的压缩重付预告（压缩折叠改了应缓存前缀 → 下一轮必然重付）。
+    pending_compaction_repay: u64,
+    /// 待认领的改写/TTL 重付预告（scope 漂移但不是压缩层）。
+    pending_rewrite_repay: u64,
+    /// 最近一次登记的**累计**冻结前缀长度（静态段 + 工具声明）。0 = 尚未登记。
+    ///
+    /// 这是 §⑤.2「冻结前缀 ≥ 门槛」读数的来源，也是没有 provider creation 时
+    /// 推断重付量的唯一依据；`PrefixCache::note_prefix` 在真实请求路径上登记它。
+    frozen_prefix_tokens: u64,
+    /// 最近一次上报取到的能力行（净节省倍率与健康档的来源）。
+    capability: Option<capability::CacheCapability>,
+    /// 上一轮的缓存读读数（判「命中骤降 = 塌缩候选」；没有事件佐证时不能算 bug）。
+    last_cache_read: u64,
+    /// 上一轮上报时间（ms），用于 TTL 档选择与节奏说明。
+    last_report_ms: u64,
 }
 
 impl PrefixCacheTracker {
     /// 构造独立实例（单测用）；生产路径用 [`prefix_cache_tracker`] 获取进程级单例。
     pub fn new() -> Self {
         Self {
-            inner: Mutex::new(PrefixCacheTrackerInner {
-                calls: 0,
-                total_input_tokens: 0,
-                cache_read_total: 0,
-                cache_creation_total: 0,
-                eligible_requests: 0,
-                hit_requests: 0,
-                stable_prefix_by_scope: BTreeMap::new(),
-            }),
+            inner: Mutex::new(PrefixCacheTrackerInner::default()),
         }
     }
 
-    /// 上报一次 LLM 调用的前缀缓存用量。
+    /// 上报一次 LLM 调用的前缀缓存用量（兼容签名）。
     ///
     /// - `total_input_tokens`：**归一后**的总输入（Anthropic 需把 input/read/creation 相加，
     ///   见 [`total_input_tokens`]）；分母错了后面所有百分比都是错的。
     /// - `cache_read` / `cache_creation`：服务端命中 / 写入 token。
     /// - `min_cache_tokens`：provider 的最小可缓存前缀长度；达到才计入 `eligible_requests`。
+    ///
+    /// 新代码请改用 [`Self::report_for_model`]：门槛由能力表按模型给出（§⑤.2「资格门槛随模型」），
+    /// 并且会把这一笔同时记进 §⑤.3 的对账台账。本包装保留旧语义（同一个 `min_cache_tokens`
+    /// 判定不变），台账按「creation>0 即报了写入」处理。
     pub fn report(
         &self,
         total_input_tokens: u64,
@@ -601,17 +622,162 @@ impl PrefixCacheTracker {
         cache_creation: u64,
         min_cache_tokens: u64,
     ) {
+        self.record(
+            total_input_tokens,
+            cache_read,
+            cache_creation,
+            min_cache_tokens,
+            None,
+        );
+    }
+
+    /// 按模型上报（能力表驱动）：门槛取表值，并把该行留给净节省与健康档读数。
+    pub fn report_for_model(
+        &self,
+        total_input_tokens: u64,
+        cache_read: u64,
+        cache_creation: u64,
+        model_id: &str,
+        anthropic: bool,
+    ) {
+        let row = capability::capability_for(model_id, anthropic, None);
+        let min_cache_tokens = row.min_cache_tokens;
+        self.record(
+            total_input_tokens,
+            cache_read,
+            cache_creation,
+            min_cache_tokens,
+            Some(row),
+        );
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    fn record(
+        &self,
+        total_input_tokens: u64,
+        cache_read: u64,
+        cache_creation: u64,
+        min_cache_tokens: u64,
+        row: Option<capability::CacheCapability>,
+    ) {
+        let now = now_ms();
         let mut g = self.inner.lock().unwrap_or_else(|e| e.into_inner());
         g.calls += 1;
         g.total_input_tokens += total_input_tokens;
         g.cache_read_total += cache_read;
         g.cache_creation_total += cache_creation;
+        if let Some(row) = row {
+            g.capability = Some(row);
+        }
         if total_input_tokens >= min_cache_tokens {
             g.eligible_requests += 1;
             if cache_read > 0 {
                 g.hit_requests += 1;
             }
         }
+
+        // ── §⑤.3 对账台账 ──
+        // 「上一轮是否命中过」必须看上一轮的读数，不能用累计量：
+        // 累计量在本轮刚加过，冷启动的第一笔也会被读成「命中过」，
+        // 于是冷写入会被错归因成 TTL 重付（把「本来没有缓存」说成「缓存掉了」）。
+        let had_previous_hit = g.last_cache_read > 0;
+        let evidence = reconcile::PrefixEvidence {
+            compaction_repay: std::mem::take(&mut g.pending_compaction_repay),
+            rewrite_repay: std::mem::take(&mut g.pending_rewrite_repay),
+            frozen_prefix_tokens: g.frozen_prefix_tokens,
+            had_previous_hit,
+        };
+        let gap_ms = now.saturating_sub(g.last_report_ms);
+        g.last_report_ms = now;
+        let usage = reconcile::CallUsage {
+            total_input_tokens,
+            cached_tokens: cache_read,
+            creation_tokens: cache_creation,
+            // 兼容通道拿不到「字段是否报出」，只能以「报出了非零写入」为据（已在模块头声明）。
+            creation_reported: cache_creation > 0,
+        };
+        let had_repay_event = evidence.compaction_repay + evidence.rewrite_repay > 0;
+        g.ledger.record(usage, evidence);
+        // 命中骤降但没有前缀改写事件 → 塌缩候选（重启/换实例是预期行为，不是 bug）。
+        if cache_read == 0 && g.last_cache_read > 0 && !had_repay_event {
+            g.ledger.collapse = Some(format!(
+                "命中从 {} token 归零，且本轮未登记任何前缀改写事件：若网关/进程刚重启，\
+                 这是服务端 KV 缓存塌缩（预期行为）；否则是路由换实例或 TTL 过期（间隔 {gap_ms}ms）",
+                g.last_cache_read
+            ));
+        } else if cache_read > 0 {
+            g.ledger.collapse = None;
+        }
+        g.last_cache_read = cache_read;
+    }
+
+    /// 登记「本轮已知的累计冻结前缀长度」（§⑤.2 门槛判定的读数来源）。
+    pub fn note_frozen_prefix(&self, tokens: u64) {
+        let mut g = self.inner.lock().unwrap_or_else(|e| e.into_inner());
+        g.frozen_prefix_tokens = tokens;
+    }
+
+    /// 最近一次登记的累计冻结前缀长度（0 = 装配层还没登记过，观测面须标 unavailable）。
+    #[must_use]
+    pub fn frozen_prefix_tokens(&self) -> u64 {
+        self.inner
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .frozen_prefix_tokens
+    }
+
+    /// 最近一次按模型取到的能力行（`None` = 还没有按模型上报过用量）。
+    #[must_use]
+    pub fn capability_row(&self) -> Option<capability::CacheCapability> {
+        self.inner
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .capability
+            .clone()
+    }
+
+    /// 前缀重付预告：压缩折叠 / 客户端改写会让已缓存前缀失效，下一轮必然重付。
+    ///
+    /// 这是 §⑤.3「miss 三分类」里**唯一能把重付算成重付**的入口 —— 没有它，
+    /// provider 不报 creation 的通道（DeepSeek）就只能把重付摊进「合法新增」，
+    /// 面板就会把「我们自己打掉了缓存」读成「用户说了新内容」。
+    ///
+    /// 返回值只是已登记量的回显（便于断言），登记本身是纯副作用 —— 故不加
+    /// `#[must_use]`：登记类调用点（如压缩后预告重付）没有可处理的失败分支。
+    pub fn note_prefix_repay(&self, cause: RepayCause, tokens: u64) -> u64 {
+        if tokens == 0 {
+            return 0;
+        }
+        let mut g = self.inner.lock().unwrap_or_else(|e| e.into_inner());
+        match cause {
+            RepayCause::Compaction => {
+                g.pending_compaction_repay = g.pending_compaction_repay.saturating_add(tokens)
+            }
+            RepayCause::Rewrite => {
+                g.pending_rewrite_repay = g.pending_rewrite_repay.saturating_add(tokens);
+            }
+        }
+        tokens
+    }
+
+    /// §⑤.3 对账快照（含残差、三分类、净节省、健康档、异常行）。
+    #[must_use]
+    pub fn reconcile(&self) -> reconcile::ReconcileSnapshot {
+        let g = self.inner.lock().unwrap_or_else(|e| e.into_inner());
+        let bands = reconcile::bands_from_env();
+        let (read, write) = match g.capability.as_ref() {
+            Some(row) => (
+                row.read_multiplier,
+                row.ttl_options
+                    .first()
+                    .and_then(|t| t.write_multiplier)
+                    .filter(|w| *w != 1.0),
+            ),
+            None => (None, None),
+        };
+        let net =
+            reconcile::NetSaving::compute(g.cache_read_total, g.cache_creation_total, read, write);
+        g.ledger.snapshot(bands, net)
     }
 
     /// 登记 / 校验「稳定前缀」：旧单 scope API，等价于 `scope = "default"`。
@@ -634,8 +800,11 @@ impl PrefixCacheTracker {
     pub fn observe_stable_prefix_scoped(&self, scope: &str, prefix: &str) -> bool {
         let fp = hash_text(prefix);
         let mut g = self.inner.lock().unwrap_or_else(|e| e.into_inner());
-        let state = g.stable_prefix_by_scope.entry(scope.to_string()).or_default();
-        match state.fingerprint {
+        let state = g
+            .stable_prefix_by_scope
+            .entry(scope.to_string())
+            .or_default();
+        let stable = match state.fingerprint {
             Some(prev) if prev == fp => true,
             Some(_) => {
                 state.drift += 1;
@@ -646,7 +815,31 @@ impl PrefixCacheTracker {
                 state.fingerprint = Some(fp);
                 true
             }
+        };
+        if !stable {
+            // §⑤.3 归因接线：漂移 = 这一层把已缓存前缀改了 → 下一轮要重付。
+            // 金额取「已登记的冻结前缀长度」，没登记时退回「上一轮真实被复用的 token 数」——
+            // 两者都是读数，不是猜测；都为 0 时本笔不预告，台账会把它记成 unattributed。
+            let amount = if g.frozen_prefix_tokens > 0 {
+                g.frozen_prefix_tokens
+            } else {
+                g.last_cache_read
+            };
+            let cause = if scope.starts_with("compress.") {
+                RepayCause::Compaction
+            } else {
+                RepayCause::Rewrite
+            };
+            match cause {
+                RepayCause::Compaction => {
+                    g.pending_compaction_repay = g.pending_compaction_repay.saturating_add(amount);
+                }
+                RepayCause::Rewrite => {
+                    g.pending_rewrite_repay = g.pending_rewrite_repay.saturating_add(amount);
+                }
+            }
         }
+        stable
     }
 
     /// 按 scope 归因的漂移明细（W5.3）。
@@ -665,6 +858,7 @@ impl PrefixCacheTracker {
 
     /// 快照当前可观测指标。
     pub fn stats(&self) -> PrefixCacheTrackerStats {
+        let reconcile = self.reconcile();
         let g = self.inner.lock().unwrap_or_else(|e| e.into_inner());
         let stable_prefix_drift_by_scope: BTreeMap<String, u64> = g
             .stable_prefix_by_scope
@@ -681,6 +875,12 @@ impl PrefixCacheTracker {
             // 总量 = 各 scope 之和（旧字段语义不变：>0 即「有层破坏了前缀」）。
             stable_prefix_drift: stable_prefix_drift_by_scope.values().sum(),
             stable_prefix_drift_by_scope,
+            frozen_prefix_tokens: g.frozen_prefix_tokens,
+            capability: g.capability.clone(),
+            pending_repay_tokens: g
+                .pending_compaction_repay
+                .saturating_add(g.pending_rewrite_repay),
+            reconcile,
         }
     }
 
@@ -718,6 +918,15 @@ impl Default for PrefixCacheTracker {
     }
 }
 
+/// 前缀重付的成因（§⑤.3 miss 三分类的后两类）。
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum RepayCause {
+    /// 压缩折叠改了应缓存前缀（历史摘要替换原文、图片裁剪等）。
+    Compaction,
+    /// 客户端改写或非压缩层的前缀漂移（序列化口径变了、层开关动了、TTL 到点）。
+    Rewrite,
+}
+
 /// 旧的单 scope API 使用的默认 scope 名（兼容包装，不参与分域归因）。
 pub const DEFAULT_PREFIX_SCOPE: &str = "default";
 
@@ -734,7 +943,7 @@ pub const AGENT_STABLE_HALF_SCOPE: &str = "agent.stable_half";
 pub const COMPRESS_TOOL_RESULTS_SCOPE: &str = "compress.tool_results";
 
 /// 进程级前缀缓存追踪器快照。
-#[derive(Clone, Debug, Default)]
+#[derive(Clone, Debug)]
 pub struct PrefixCacheTrackerStats {
     pub calls: u64,
     /// provider 归一后的总输入 token（**coverage 的分母**）。
@@ -747,6 +956,14 @@ pub struct PrefixCacheTrackerStats {
     pub stable_prefix_drift: u64,
     /// W5.3：按 scope 归因的漂移明细（含计数为 0 的 scope）。
     pub stable_prefix_drift_by_scope: BTreeMap<String, u64>,
+    /// §⑤.2：最近一次登记的**累计**冻结前缀长度（静态段 + 工具声明）。0 = 未登记。
+    pub frozen_prefix_tokens: u64,
+    /// §⑤.2：最近一次取到的能力表行（`None` = 还没有按模型上报过）。
+    pub capability: Option<capability::CacheCapability>,
+    /// §⑤.3：已登记但尚未被下一轮认领的重付预告 token。
+    pub pending_repay_tokens: u64,
+    /// §⑤.3：残差 0 对账快照（三分类 / 净节省 / 健康档 / 异常行）。
+    pub reconcile: reconcile::ReconcileSnapshot,
 }
 
 impl PrefixCacheTrackerStats {
@@ -810,39 +1027,89 @@ pub fn total_input_tokens(
 pub const MIN_CACHE_TOKENS_OPENAI_COMPAT: u64 = 1024;
 pub const MIN_CACHE_TOKENS_ANTHROPIC: u64 = 1024;
 
+/// 按协议族取门槛（旧签名，保留给既有调用点与回归测试）。
+///
+/// 现在它是一个**查表包装**：默认行仍是 1024（行为零变化），但运营声明行
+/// （config.yaml 的 `cache.capability[]` / `MARGUERITE_CACHE_CAPABILITY_JSON`）
+/// 可以通过 [`capability::min_cache_tokens_for`] 覆盖具体模型的门槛。
+/// 需要按模型判资格的新调用点请直接用 [`capability::min_cache_tokens_for`]
+/// （§⑤.2「资格门槛随模型」），别在这里加模型名分支。
 pub fn min_cache_tokens(anthropic: bool) -> u64 {
-    if anthropic {
-        MIN_CACHE_TOKENS_ANTHROPIC
-    } else {
-        MIN_CACHE_TOKENS_OPENAI_COMPAT
-    }
+    capability::min_cache_tokens_for("", anthropic)
 }
 
 static PREFIX_CACHE_TRACKER: OnceLock<PrefixCacheTracker> = OnceLock::new();
 
 /// 获取进程级前缀缓存追踪器（惰性初始化，全局唯一）。
 pub fn prefix_cache_tracker() -> &'static PrefixCacheTracker {
-    PREFIX_CACHE_TRACKER.get_or_init(|| PrefixCacheTracker {
-        inner: Mutex::new(PrefixCacheTrackerInner {
-            calls: 0,
-            total_input_tokens: 0,
-            cache_read_total: 0,
-            cache_creation_total: 0,
-            eligible_requests: 0,
-            hit_requests: 0,
-            stable_prefix_by_scope: BTreeMap::new(),
-        }),
-    })
+    PREFIX_CACHE_TRACKER.get_or_init(PrefixCacheTracker::new)
 }
 
 /// 便捷上报：LLM 调用点归一 usage 后调用，累积进程级前缀缓存命中率。
+///
+/// 兼容签名：`min_cache_tokens` 由调用方给定（历史行为）。新调用点请用
+/// [`report_prefix_cache_usage_for_model`]，门槛由能力表按模型给出（§⑤.2）。
 pub fn report_prefix_cache_usage(
     total_input_tokens: u64,
     cache_read: u64,
     cache_creation: u64,
     min_cache_tokens: u64,
 ) {
-    prefix_cache_tracker().report(total_input_tokens, cache_read, cache_creation, min_cache_tokens);
+    prefix_cache_tracker().report(
+        total_input_tokens,
+        cache_read,
+        cache_creation,
+        min_cache_tokens,
+    );
+}
+
+/// 按模型上报一次服务端前缀缓存用量（§⑤.2「资格门槛随模型」+ §⑤.3 对账）。
+///
+/// 与 [`report_prefix_cache_usage`] 的区别只有两点，且都是设计册要求的：
+/// - 合格分母的门槛来自能力表（不再写死 1024）；
+/// - 同一笔同时进对账台账（残差 0 恒等式 + miss 三分类）。
+pub fn report_prefix_cache_usage_for_model(
+    total_input_tokens: u64,
+    cache_read: u64,
+    cache_creation: u64,
+    model_id: &str,
+    anthropic: bool,
+) {
+    prefix_cache_tracker().report_for_model(
+        total_input_tokens,
+        cache_read,
+        cache_creation,
+        model_id,
+        anthropic,
+    );
+}
+
+/// 登记「本轮累计冻结前缀长度」（静态段 + 工具声明）。
+///
+/// §⑤.2 的门槛比值与 §⑤.3 的重付归因都读这一个数；由 `context::prefix_plan::observe`
+/// 在真实请求路径上调用，装配层没有登记时保持 0（对账会退化成「无法归因」，如实报）。
+pub fn note_frozen_prefix_tokens(tokens: u64) {
+    prefix_cache_tracker().note_frozen_prefix(tokens);
+}
+
+/// §⑤.3 对账视图（`cache.status` 的新增子对象数据源；RPC 面属 #27d，本轨只提供函数）。
+///
+/// 只增字段不改语义：既有 `server_cache_*` 读数继续由 `PrefixCacheTrackerStats`
+/// 的三个百分比提供，这里补的是 `reconcile` / `health` / `anomalies` / `net_saving` /
+/// `capability` 五块。
+#[must_use]
+pub fn cache_reconcile_json() -> serde_json::Value {
+    let tracker = prefix_cache_tracker();
+    let stats = tracker.stats();
+    serde_json::json!({
+        "reconcile": stats.reconcile.to_json(),
+        "capability": stats.capability.as_ref().map(|row| {
+            capability::capability_json(row, (stats.frozen_prefix_tokens > 0)
+                .then(|| capability::gate(stats.frozen_prefix_tokens, row)))
+        }),
+        "frozen_prefix_tokens": stats.frozen_prefix_tokens,
+        "pending_repay_tokens": stats.pending_repay_tokens,
+    })
 }
 
 #[cfg(test)]
@@ -1172,7 +1439,10 @@ mod tests {
         assert_eq!(s.calls, 3);
         assert_eq!(s.cache_read_total, 2400);
         assert_eq!(s.eligible_requests, 0, "1000 < 1024：不应计入合格请求");
-        assert!((t.hit_rate() - 1.0).abs() < 1e-9, "稳态应 100% 命中（诊断口径）");
+        assert!(
+            (t.hit_rate() - 1.0).abs() < 1e-9,
+            "稳态应 100% 命中（诊断口径）"
+        );
     }
 
     #[test]
@@ -1218,7 +1488,12 @@ mod tests {
 
         // 冷启动：input=100，creation=900 → 总 1000，coverage 0（不是 900%）。
         let cold = PrefixCacheTracker::new();
-        cold.report(total_input_tokens(100, 0, 900, true), 0, 900, min_cache_tokens(true));
+        cold.report(
+            total_input_tokens(100, 0, 900, true),
+            0,
+            900,
+            min_cache_tokens(true),
+        );
         let s = cold.stats();
         assert!((s.cache_coverage_pct() - 0.0).abs() < 1e-9, "{s:?}");
         assert_eq!(s.eligible_requests, 0, "1000 < 1024");
@@ -1258,7 +1533,9 @@ mod tests {
         );
         assert_eq!(t.stats().stable_prefix_drift, 1);
         assert_eq!(
-            t.stats().stable_prefix_drift_by_scope.get(DEFAULT_PREFIX_SCOPE),
+            t.stats()
+                .stable_prefix_drift_by_scope
+                .get(DEFAULT_PREFIX_SCOPE),
             Some(&1)
         );
     }
@@ -1318,7 +1595,10 @@ mod tests {
         let by_scope = t.drift_by_scope();
         assert_eq!(by_scope.get("agent.stable_half"), Some(&0));
         assert_eq!(t.stable_prefix_drift(), 0);
-        assert_eq!(t.stats().stable_prefix_drift_by_scope["agent.stable_half"], 0);
+        assert_eq!(
+            t.stats().stable_prefix_drift_by_scope["agent.stable_half"],
+            0
+        );
     }
 
     #[test]
@@ -1328,10 +1608,7 @@ mod tests {
         assert!(t.observe_stable_prefix_scoped("compress.tool_results", "compress-v1"));
 
         // 压缩器抖动（工具结果重序列化）不得影响 agent 稳定半区的判定。
-        assert!(!t.observe_stable_prefix_scoped(
-            "compress.tool_results",
-            "compress-v2"
-        ));
+        assert!(!t.observe_stable_prefix_scoped("compress.tool_results", "compress-v2"));
         assert!(
             t.observe_stable_prefix_scoped("agent.stable_half", "agent-v1"),
             "compress 漂移后 agent 稳态仍应返回 true"

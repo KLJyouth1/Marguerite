@@ -13,7 +13,6 @@ pub enum Role {
     Guest,
 }
 
-
 impl Role {
     /// Parse configuration/actor declarations using least privilege on unknown values.
     pub fn parse(value: &str) -> Self {

@@ -41,7 +41,6 @@
       "PokerView.vue",
       "ReviewReportView.vue",
       "RulesView.vue",
-      "SandboxView.vue",
       "SessionsView.vue",
       "SkillsChannelsHubView.vue",
       "SkillsView.vue",
@@ -61,7 +60,9 @@
       "DesignView.vue": "设计稿画布（/design，navOrder 37.5）：人机同屏 + CRDT 并发，与 /studio 同为 Work 目的地；先于本轮存在，属于未登记的真实页面，补登而非新增",
       "StudioView.vue": "制片台（/studio）：剧本→分镜→场务→提示词→生成→资产→选片的一体工作区；本轮为其补了 selectedClipAssetId 后端字段与选片只读投影",
       "RiftStrikeView.vue": "裂隙行动（/riftstrike，Extras 组，navOrder 25）：内置 3D 搜打撤游戏，网关同源托管 /control/play/riftstrike/ 经 iframe 内嵌，保留指针锁定/全屏/localStorage；入口在 /games 卡片与设置→资源库→实验室，不占主 rail（2026-11-25 登记）",
-      "MallowPetView.vue": "桌宠 Mallow 娃娃（/pet 路由复用名 PetView 的实现组件，纯 SVG/CSS）：鲸鱼娘 3D/粒子栈整体移除后的替代实现，路由 /pet 既有入口不断链（2026-12-01 登记）"
+      "MallowPetView.vue": "桌宠 Mallow 娃娃（/pet 路由复用名 PetView 的实现组件，纯 SVG/CSS）：鲸鱼娘 3D/粒子栈整体移除后的替代实现，路由 /pet 既有入口不断链（2026-12-01 登记）",
+      "VmConsoleView.vue": "本地虚拟机控制台（phase3 桌面端差异化，有意新增）：2026-12-02 叙事收口把电脑操控从「7×24 云电脑」改为「桌面端自带本地 VM」，按 docs/design/2026-12-03-local-vm-architecture.md §6 作为新增深链视图落地；数据源为既有 sandbox.setup.status / sandbox.provider.capabilities 真实探测 RPC，vm.* 未实现前页面如实显示「等待网关」并禁用操作；入口在设置→工作区→执行工具目的地卡，不占主 rail（2026-12-03 登记）",
+      "DeckView.vue": "指挥台（/deck，Observe 组，navOrder 81，不占主 rail）：网关 health / events.health / taskBall.status / run.liveness.list / harness.status / usage.status / window.* 七个既有读数面的聚合页，逐源独立降级、不新增任何 RPC 契约；桌面端「多屏化 + 聚合化」的落点，可经 window.open 单独开成一块屏；入口在设置→洞察→证据分区与折叠分组（2026-12-14 登记）"
     }
   },
   "routes": {
@@ -132,7 +133,9 @@
       "/studio": "制片台（StudioView，navOrder 37，Work 组）：选片闭环的前端入口，本轮改动直接相关",
       "/riftstrike": "裂隙行动游戏页（RiftStrikeView，Extras 组，navOrder 25）：路由记录基线已随 61→62 在 primaryRail.test.ts 登记（changedAt 2026-11-25）；入口在 /games 卡片与设置分区，不占主 rail",
       "/mallow-pet": "桌宠 Tauri 透明窗口路由（desktopRoutes.ts，MallowPetView，不挂侧栏/顶栏、不进导航）：桌宠悬浮窗加载页，desktopRoutes.test.ts 回归锚点钉住其注册行为（2026-12-01 登记）",
-      "/modes/:mode?": "Marguerite 模式页（ModesView，Work 组，navOrder 37.6，紧贴 /studio 与 /design）：:mode 可选参数直达视频/编程/办公某一模式，非法值由 ModesView 回落（2026-12-01 登记）"
+      "/modes/:mode?": "Marguerite 模式页（ModesView，Work 组，navOrder 37.6，紧贴 /studio 与 /design）：:mode 可选参数直达视频/编程/办公某一模式，非法值由 ModesView 回落（2026-12-01 登记）",
+      "/vm-console": "本地虚拟机控制台路由（VmConsoleView，Operate 组，navOrder 87.5，位于 /computer-use 之后 /browser-cockpit 之前）：phase3 桌面端差异化的有意新增，承载「桌面端自带本地 VM」叙事的执行环境深链；不占主 rail（primaryRail 守卫），入口由设置→工作区→执行工具目的地卡承载；网关未提供 vm.* RPC 时页面如实显示「等待网关」（2026-12-03 登记）",
+      "/deck": "指挥台路由（DeckView，Observe 组，navOrder 81）：七个既有读数面的聚合页 + 多屏窗口编排入口；不占主 rail（primaryRail 守卫仍钉 3 条），入口在设置→洞察→证据分区与折叠分组，路由记录基线随 64→65 在 primaryRail.test.ts 与 routeReachability.test.ts 同步登记（2026-12-14 登记）"
     }
   }
 }

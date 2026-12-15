@@ -227,11 +227,11 @@ const teamMemberCount = computed(() => members.value.filter((member) => !isLeadR
 }
 
 .team-board__gov { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2); margin-top: var(--sp-3); }
-.team-board__gov-input { flex: 1 1 220px; min-height: 36px; padding: 0 var(--sp-2); border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--bg-elevated); color: var(--text); }
+.team-board__gov-input { flex: 1 1 220px; min-height: 36px; padding: 0 var(--sp-2); border: 1px solid var(--border-strong); border-radius: var(--radius-sm); background: var(--bg-elevated); color: var(--text); }
 .team-board__gov-note { color: var(--text-muted); font-size: var(--fs-xs); }
 .team-board__note {
-  margin-top: 14px;
-  padding: 8px 10px;
+  margin-top: var(--sp-4);
+  padding: var(--sp-2) var(--sp-3);
   border: 1px solid var(--hairline);
   border-radius: var(--radius-sm);
   font-size: var(--fs-xs);
@@ -241,15 +241,15 @@ const teamMemberCount = computed(() => members.value.filter((member) => !isLeadR
 .team-board__grid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
-  gap: 12px;
-  margin-top: 16px;
+  gap: var(--sp-3);
+  margin-top: var(--sp-4);
 }
 
 /* 视图切换（网格 ↔ 看板） */
 .team-board__view-toggle {
   display: inline-flex;
-  gap: 6px;
-  margin-right: 8px;
+  gap: var(--sp-2);
+  margin-right: var(--sp-2);
 }
 
 .team-board__view-btn--on {
@@ -262,10 +262,10 @@ const teamMemberCount = computed(() => members.value.filter((member) => !isLeadR
 .team-board__kanban {
   display: flex;
   align-items: flex-start;
-  gap: 12px;
-  margin-top: 16px;
+  gap: var(--sp-3);
+  margin-top: var(--sp-4);
   overflow-x: auto;
-  padding-bottom: 6px;
+  padding-bottom: var(--sp-2);
 }
 
 .team-board__col {
@@ -273,8 +273,8 @@ const teamMemberCount = computed(() => members.value.filter((member) => !isLeadR
   min-width: 220px;
   display: flex;
   flex-direction: column;
-  gap: 10px;
-  padding: 10px;
+  gap: var(--sp-3);
+  padding: var(--sp-3);
   background: color-mix(in srgb, var(--card) 55%, transparent);
   border: 1px solid var(--hairline);
   border-radius: var(--radius-card);
@@ -284,7 +284,7 @@ const teamMemberCount = computed(() => members.value.filter((member) => !isLeadR
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 8px;
+  gap: var(--sp-2);
 }
 
 .team-board__col-title {
@@ -311,11 +311,11 @@ const teamMemberCount = computed(() => members.value.filter((member) => !isLeadR
 .team-board__col-body {
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: var(--sp-3);
 }
 
 .team-board__col-empty {
-  padding: var(--sp-4) 10px;
+  padding: var(--sp-4) var(--sp-3);
   border: 1px dashed var(--hairline);
   border-radius: var(--radius-sm);
   color: var(--text-dim);
@@ -324,7 +324,7 @@ const teamMemberCount = computed(() => members.value.filter((member) => !isLeadR
 }
 
 .team-board__empty {
-  margin-top: 24px;
+  margin-top: var(--sp-5);
   padding: 28px;
   border: 1px dashed var(--hairline);
   border-radius: var(--radius-card);
@@ -334,7 +334,7 @@ const teamMemberCount = computed(() => members.value.filter((member) => !isLeadR
 }
 
 .team-board__empty-note {
-  margin-top: 8px;
+  margin-top: var(--sp-2);
   font-size: var(--fs-xs);
   color: var(--text-dim);
   overflow-wrap: anywhere;

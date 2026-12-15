@@ -1,4 +1,4 @@
-import { serializeNativeBilling } from './nativeBilling'
+import { hasUnknownUsageCost, serializeNativeBilling } from './nativeBilling'
 import type { SessionRow, UsageSnapshot } from '@/types/usage'
 
 const DEFAULT_CNY_RATE = 7.25
@@ -58,6 +58,10 @@ export function buildUsageCsv(
     snapshot?.timezone || '',
   ]
   const totals = snapshot?.totals
+  const totalsUnknown = hasUnknownUsageCost(
+    totals as unknown as Record<string, unknown> | undefined,
+    totals?.cost,
+  )
   const summary = [
     'summary',
     ...common,
@@ -66,8 +70,8 @@ export function buildUsageCsv(
     totals?.output ?? '',
     totals?.cacheRead ?? '',
     totals?.cacheWrite ?? '',
-    totals?.cost != null ? totals.cost.toFixed(9) : '',
-    totals?.cost != null ? (totals.cost * cnyRate).toFixed(9) : '',
+    totals?.cost != null && !totalsUnknown ? totals.cost.toFixed(9) : '',
+    totals?.cost != null && !totalsUnknown ? (totals.cost * cnyRate).toFixed(9) : '',
     totals?.billedCost != null ? totals.billedCost.toFixed(9) : '',
     totals?.estimatedCost != null ? totals.estimatedCost.toFixed(9) : '',
     totals?.estimatedEventCount ?? '',
@@ -86,6 +90,7 @@ export function buildUsageCsv(
   const rows = visibleRows.map(row => {
     const cost = rowValue(row, 'cost_usd', 'costUsd')
     const costUsd = cost != null ? Number(cost) : null
+    const costUnknown = hasUnknownUsageCost(row, costUsd)
     return [
       'session',
       ...common,
@@ -94,8 +99,8 @@ export function buildUsageCsv(
       rowValue(row, 'output_tokens', 'outputTokens') ?? '',
       rowValue(row, 'cache_read_tokens', 'cacheReadTokens') ?? '',
       rowValue(row, 'cache_write_tokens', 'cacheWriteTokens') ?? '',
-      costUsd != null ? costUsd.toFixed(6) : '',
-      costUsd != null ? (costUsd * cnyRate).toFixed(6) : '',
+      costUsd != null && !costUnknown ? costUsd.toFixed(6) : '',
+      costUsd != null && !costUnknown ? (costUsd * cnyRate).toFixed(6) : '',
       rowValue(row, 'billed_cost_usd', 'billedCostUsd') != null
         ? Number(rowValue(row, 'billed_cost_usd', 'billedCostUsd')).toFixed(6)
         : '',

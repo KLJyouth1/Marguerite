@@ -166,7 +166,7 @@ const gateTone = computed(() =>
 function stageLabel(index: number): string {
   const stage = props.spec.stages[index]
   if (!stage) return String(index + 1)
-  return props.catalog.patterns.find((p) => p.id === stage.pattern)?.label ?? stage.pattern
+  return patternLabelOf(stage.pattern)
 }
 
 /* ── 执行映射（line.plan）─────────────────────────────────────────────── */
@@ -189,6 +189,10 @@ function textOf(value: unknown): string {
 function patternLabelOf(pattern: unknown): string {
   const id = textOf(pattern)
   if (!id) return ''
+  // 语言包优先（EN 不露后端中文标签）；机器键不上屏，兜底词查 chat.line.pattern.*。
+  const key = `chat.line.pattern.${id}`
+  const text = t(key)
+  if (text !== key) return text
   return props.catalog.patterns.find((p) => p.id === id)?.label ?? id
 }
 
@@ -219,7 +223,7 @@ const planRows = computed<PlanRow[]>(() => {
   display: flex;
   flex-direction: column;
   gap: var(--sp-2);
-  padding: 10px 12px;
+  padding: var(--sp-3) var(--sp-3);
   border: 1px solid var(--hairline);
   border-radius: var(--radius-sm);
   background: var(--card);
@@ -235,7 +239,7 @@ const planRows = computed<PlanRow[]>(() => {
 .pf__head {
   display: flex;
   align-items: baseline;
-  gap: 8px;
+  gap: var(--sp-2);
   flex-wrap: wrap;
 }
 
@@ -264,18 +268,18 @@ const planRows = computed<PlanRow[]>(() => {
 .pf__table th,
 .pf__table td {
   text-align: left;
-  padding: 4px 6px;
+  padding: var(--sp-1) var(--sp-2);
   border-bottom: 1px solid var(--hairline);
 }
 
-.pf__num {
-  text-align: right !important;
+.pf__table .pf__num {
+  text-align: right;
   font-variant-numeric: tabular-nums;
 }
 
 .pf__ord {
   color: var(--text-dim);
-  margin-right: 4px;
+  margin-right: var(--sp-1);
 }
 
 .pf__total td {
@@ -288,15 +292,15 @@ const planRows = computed<PlanRow[]>(() => {
   font-size: var(--fs-2xs);
   border: 1px solid var(--hairline);
   border-radius: 999px;
-  padding: 0 5px;
-  margin-left: 5px;
+  padding: 0 var(--sp-1);
+  margin-left: var(--sp-1);
 }
 
 .pf__formula,
 .pf__vs {
   display: flex;
   align-items: flex-start;
-  gap: 6px;
+  gap: var(--sp-2);
   margin: 0;
   color: var(--text-dim);
   font-size: var(--fs-2xs);
@@ -304,13 +308,13 @@ const planRows = computed<PlanRow[]>(() => {
 
 .pf__vs {
   border-left: 2px solid color-mix(in srgb, var(--accent) 45%, var(--hairline));
-  padding-left: 8px;
+  padding-left: var(--sp-2);
   color: var(--text);
 }
 
 .pf__errors {
   margin: 0;
-  padding-left: 16px;
+  padding-left: var(--sp-4);
   color: var(--danger);
 }
 
@@ -318,7 +322,7 @@ const planRows = computed<PlanRow[]>(() => {
 .pf__kill {
   display: flex;
   flex-direction: column;
-  gap: 4px;
+  gap: var(--sp-1);
 }
 
 /* 执行映射刻意比主表低一层：虚线框 + 更小的字号，读它是"确认这行会调什么"，
@@ -326,8 +330,8 @@ const planRows = computed<PlanRow[]>(() => {
 .pf__plan {
   display: flex;
   flex-direction: column;
-  gap: 4px;
-  padding: 6px 8px;
+  gap: var(--sp-1);
+  padding: var(--sp-2) var(--sp-2);
   border: 1px dashed var(--hairline);
   border-radius: var(--radius-sm);
 }
@@ -349,7 +353,7 @@ const planRows = computed<PlanRow[]>(() => {
   list-style: none;
   display: flex;
   flex-direction: column;
-  gap: 5px;
+  gap: var(--sp-1);
 }
 
 .pf__planRow {
@@ -362,7 +366,7 @@ const planRows = computed<PlanRow[]>(() => {
   display: flex;
   flex-wrap: wrap;
   align-items: baseline;
-  gap: 6px;
+  gap: var(--sp-2);
   font-size: var(--fs-2xs);
 }
 
@@ -387,7 +391,7 @@ const planRows = computed<PlanRow[]>(() => {
 }
 
 .pf__planNote {
-  padding-left: 8px;
+  padding-left: var(--sp-2);
   border-left: 2px solid var(--hairline);
   font-size: var(--fs-2xs);
   color: var(--text-dim);
@@ -400,12 +404,12 @@ const planRows = computed<PlanRow[]>(() => {
   list-style: none;
   display: flex;
   flex-direction: column;
-  gap: 4px;
+  gap: var(--sp-1);
 }
 
 .pf__unknowns li {
   display: flex;
-  gap: 6px;
+  gap: var(--sp-2);
   color: var(--text-dim);
 }
 
@@ -415,7 +419,7 @@ const planRows = computed<PlanRow[]>(() => {
 
 .pf__kill li {
   display: flex;
-  gap: 6px;
+  gap: var(--sp-2);
   align-items: baseline;
 }
 
@@ -435,8 +439,8 @@ const planRows = computed<PlanRow[]>(() => {
 .pf__gate {
   display: flex;
   align-items: center;
-  gap: 6px;
-  padding: 6px 10px;
+  gap: var(--sp-2);
+  padding: var(--sp-2) var(--sp-3);
   border-radius: var(--radius-sm);
   border: 1px solid var(--hairline);
 }

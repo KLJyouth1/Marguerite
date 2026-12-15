@@ -21,6 +21,7 @@ function stub(name: string, testid: string) {
 }
 
 vi.mock('@/components/settings/CrossProjectMemoryPanel.vue', stub('CrossProjectMemoryPanelStub', 'stub-cross-project-memory'))
+vi.mock('@/components/settings/BigPicturePanel.vue', stub('BigPicturePanelStub', 'stub-big-picture'))
 vi.mock('@/components/settings/KnowledgeBasePanel.vue', stub('KnowledgeBasePanelStub', 'stub-knowledge-base'))
 vi.mock('@/components/settings/MemoryLayersPanel.vue', stub('MemoryLayersPanelStub', 'stub-memory-layers'))
 vi.mock('@/components/settings/ProfileCard.vue', stub('ProfileCardStub', 'stub-profile-card'))
@@ -32,6 +33,7 @@ import { sharedRoutes } from '@/router/sharedRoutes'
 
 const PANEL_STUBS = [
   'stub-cross-project-memory',
+  'stub-big-picture',
   'stub-knowledge-base',
   'stub-memory-layers',
   'stub-profile-card',
@@ -78,7 +80,7 @@ describe('MemoryView page shell', () => {
     expect(subtitle?.textContent?.trim()).not.toBe('memoryPage.subtitle')
   })
 
-  it('mounts all six memory panels as one vertical stack', async () => {
+  it('mounts all seven memory panels as one vertical stack', async () => {
     const el = await mountView()
     const stack = el.querySelector('.memory-stack')
 

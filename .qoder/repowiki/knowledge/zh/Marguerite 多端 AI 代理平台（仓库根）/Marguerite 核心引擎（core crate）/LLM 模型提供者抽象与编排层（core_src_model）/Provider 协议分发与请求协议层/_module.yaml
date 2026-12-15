@@ -1,0 +1,25 @@
+schema_version: 1
+module_path: core_engine/model_provider_layer/provider_wire_protocol
+title: Provider 协议分发与请求协议层
+scope:
+    - core/src/model/provider_protocol.rs
+    - core/src/model/wire.rs
+    - core/src/model/registry.rs
+source_files: []
+depends_on: []
+related_to: []
+kk_module_id: e08771e5-fc0a-40be-b63d-73efd956b02f
+kk_ordinal: 2
+kk_cards:
+    architecture_design:
+        id: b5813069-ee8f-4bbd-affa-022a7cbb39df
+        title: Provider 协议分发与请求协议层
+    coding_conventions:
+        id: af18dcb7-01e0-4d00-88f5-ae1dcd7321cb
+        title: Provider 协议分发与请求协议层
+    overview:
+        id: 22722322-0889-420a-a195-d8e7c13b4714
+        title: Provider 协议分发与请求协议层
+    tech_stack:
+        id: 0a18f2b7-7887-42da-9e39-90cb1d3b1a73
+        title: Provider 协议分发与请求协议层

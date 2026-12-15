@@ -1,0 +1,29 @@
+schema_version: 1
+module_path: core_engine/vision_and_media
+title: 视觉媒体与任务简报（Vision、Brief、Projection、E-track 子域）
+scope:
+    - core/src/vision/
+    - core/src/brief/
+    - core/src/e/
+    - core/src/projection/
+source_files: []
+depends_on: []
+related_to: []
+kk_module_id: ea5e0bb2-4241-41a1-8c40-5d1c62dbd099
+kk_ordinal: 13
+kk_cards:
+    architecture_design:
+        id: addf3d75-8546-45b5-b8e8-884b6e996b38
+        title: 视觉媒体与任务简报（Vision、Brief、Projection、E-track 子域）
+    coding_conventions:
+        id: 142c4830-1776-44ff-9fa4-739301bd54ea
+        title: 视觉媒体与任务简报（Vision、Brief、Projection、E-track 子域）
+    overview:
+        id: e3176387-e0dd-486a-8bac-e33baa108718
+        title: 视觉媒体与任务简报（Vision、Brief、Projection、E-track 子域）
+    tech_stack:
+        id: 84296849-9803-4424-af8f-8540af8ac50a
+        title: 视觉媒体与任务简报（Vision、Brief、Projection、E-track 子域）
+    unique_setup_and_commands:
+        id: 27c47dba-92b1-4a68-ba55-ced5a8753e2b
+        title: 视觉媒体与任务简报（Vision、Brief、Projection、E-track 子域）

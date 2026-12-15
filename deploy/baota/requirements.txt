@@ -1,20 +1,46 @@
-fastapi==0.115.0
-starlette==0.38.6
-pydantic==2.12.5
-pydantic-core==2.41.5
-annotated-types==0.7.0
-typing-extensions==4.15.0
-typing-inspection==0.4.2
-anyio==4.12.1
-idna==3.20
+# 宝塔离线部署依赖清单（全量 == 精确钉版，与 wheels/ 逐条对应）
+#
+# 唯一真源是本目录的 wheels/：install.sh 用
+#   pip install --no-index --find-links wheels -r requirements.txt
+# 完全离线安装，任何一条 pin 在 wheels/ 里找不到同名同版本 wheel 都会让整条
+# 安装链失败。server/tests/test_deploy_contract.py 有一条对账用例守着
+# 「本文件每条 pin ↔ wheels/ 实际文件名」，改版本必须同时补 wheel。
+#
+# 与 server/requirements.txt 的关系：那里是开发/测试环境（含 pytest、sqlglot、
+# tzdata 等仅测试或仅 Windows 需要的包）；本文件是 Linux x86_64 + CP311 的
+# 运行时闭包。fastapi 与 starlette 必须成对升级（见 server/requirements.txt
+# 顶部说明：starlette 1.x 已移除 Router 的 on_startup/on_shutdown 参数）。
+
+fastapi==0.159.1
+starlette==1.9.0
+pydantic==2.14.1
+pydantic-core==2.50.1
+annotated-types==0.8.0
+annotated-doc==0.0.7
+typing-extensions==4.16.0
+typing-inspection==0.4.5
+anyio==4.16.0
 sniffio==1.3.1
-uvicorn==0.30.0
-click==8.5.0
+idna==3.20
+uvicorn==0.54.0
+click==8.5.1
 h11==0.16.0
 httpx==0.28.1
 httpcore==1.0.9
 certifi==2026.10.23
 python-multipart==0.0.32
 cryptography==50.0.2
-cffi==2.0.0
-pycparser==2.23
+cffi==2.1.1
+pycparser==3.12
+
+# 微信 Native 支付二维码（app/multitenant/api.py 懒加载；未装时 /payments/qr 503）
+segno==1.6.6
+
+# MySQL 生产目标（app/multitenant/db.py 懒加载；DATABASE_URL 为 mysql:// 时必需）
+PyMySQL==1.2.4
+
+# 运维部署端点（app/deploy_api.py 函数内懒加载；缺它只影响真正发起 SSH）
+paramiko==5.1.0
+bcrypt==5.1.0
+invoke==3.0.3
+pynacl==1.6.2

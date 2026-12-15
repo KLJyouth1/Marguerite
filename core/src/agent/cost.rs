@@ -53,8 +53,10 @@ impl Pricing {
 
     /// 登记一条单价。`provider` / `model` 大小写不敏感。
     pub fn insert(&mut self, provider: &str, model: &str, price: Price) {
-        self.table
-            .insert((provider.to_ascii_lowercase(), model.to_ascii_lowercase()), price);
+        self.table.insert(
+            (provider.to_ascii_lowercase(), model.to_ascii_lowercase()),
+            price,
+        );
     }
 
     /// 表是否为空。
@@ -221,7 +223,10 @@ mod tests {
     #[test]
     fn lookup_is_case_insensitive() {
         let p = pricing();
-        assert_eq!(p.lookup("deepseek", "DeepSeek-Chat"), Some(Price::new(0.27, 1.10)));
+        assert_eq!(
+            p.lookup("deepseek", "DeepSeek-Chat"),
+            Some(Price::new(0.27, 1.10))
+        );
     }
 
     #[test]
@@ -278,7 +283,10 @@ mod tests {
             "deepseek/deepseek-chat=0.27/1.10 , badentry, x/y, a/b=nan/1, c/d=-1/2",
         );
         assert_eq!(p.len(), 1, "只有第一条合法");
-        assert_eq!(p.lookup("deepseek", "deepseek-chat"), Some(Price::new(0.27, 1.10)));
+        assert_eq!(
+            p.lookup("deepseek", "deepseek-chat"),
+            Some(Price::new(0.27, 1.10))
+        );
         // 负价与 NaN 都不得进表
         assert!(p.lookup("a", "b").is_none());
         assert!(p.lookup("c", "d").is_none());

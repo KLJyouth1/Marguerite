@@ -16,7 +16,10 @@ DECEMBER_START = int(datetime(2026, 12, 1, tzinfo=timezone(timedelta(hours=8))).
 
 
 def grant(db, email="quota@example.invalid", now_ms=DECEMBER_START - 10_000):
-    identity = register(db, email)
+    # 注册（含试用授额）与下单/回调必须落在同一条模拟时间线上：都取 now_ms。
+    # 若注册用真实当前时间，试用会落到宿主当月账期，与模拟的 11 月订单不再叠加，
+    # 下面的 3_300_000 断言就会随日历漂移（2026-12-03 实测红）。
+    identity = register(db, email, at_ms=now_ms)
     order = PaymentService(db, sandbox_secret=SECRET).create_order(
         user_id=identity["user"]["id"], org_id=identity["org"]["id"],
         plan_code="cloud_starter", provider="sandbox", idempotency_key=email,

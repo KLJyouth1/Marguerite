@@ -1,0 +1,32 @@
+[FAIL] 官网硬事实对账 31 处漂移：
+   - website/index.html: 仍有已废弃的“万亿”用量口径（应为约 400 亿 token（估算））
+   - website/index.html: 仍有已废弃的“2000 个版本”口径（无来源，已删除）
+   - website/index.html: 用量区缺少“300–600 亿”真实值区间
+   - website/index.html: 用量区缺少口径更新日期“2026-12-02”
+   - rust_lines: website/field-notes.html 宣称 530,846 · 实测 556,989
+   - rust_files: website/field-notes.html 宣称 802 · 实测 832
+   - fe_lines: website/field-notes.html 宣称 502,489 · 实测 520,527
+   - fe_files: website/field-notes.html 宣称 1,775 · 实测 1,820
+   - py_lines: website/field-notes.html 宣称 501,684 · 实测 507,305
+   - py_files: website/field-notes.html 宣称 1,097 · 实测 1,104
+   - skills_md: website/field-notes.html 宣称 1,664 · 实测 1,673
+   - core_dirs: website/docs.html 宣称 73 · 实测 74
+   - rpc_methods: website/docs.html 宣称 599 · 实测 606
+   - guards: website/index.html 里找不到这条数字（结构变了，检查器需要跟着改）
+   - locales: website/index.html 里找不到这条数字（结构变了，检查器需要跟着改）
+   - gate_checks: website/docs.html 宣称 61 · 实测 68
+   - webui_tests: website/docs.html 宣称 7,080 · 实测 7,354
+   - website/docs.html core-modules: 官网宣称 73 · 实测 74
+   - website/docs.html rpc: 官网宣称 599 · 实测 606
+   - website/docs.html webui-tests: 官网宣称 7,080 · 实测 7,354
+   - website/docs.html gate: 官网宣称 61 · 实测 68
+   - website/docs.html: 终端块宣称 7,080 passed / 0 failed · README 质量闸门表是 7,354 passed / 0 failed
+   - website/index.html rpc_methods: 宣称 579 · 实测 606
+   - website/index.html: 找不到 CLI 路由数（结构变了，检查器要跟着改）
+   - website/field-notes.html gate_checks: 宣称 61 · 实测 68
+   - website/field-notes.html 当前门禁: 宣称 61 · 实测 68
+   - website/docs.html 全量门禁机制: 宣称 63 · 实测 68
+   - website/docs.html 当前门禁: 宣称 61 · 实测 68
+   - website/docs.html 当前门禁: 宣称 61 · 实测 68
+   - website/docs.html 全量门禁卡片正文: 宣称 61 · 实测 68
+   - website/docs.html webui 证据日期 2026-12-02 · README 质量闸门表 2026-12-07（数字与日期必须同一次复测）

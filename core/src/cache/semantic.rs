@@ -10,7 +10,7 @@
 //! `LocalNgramEmbedder`（字符/词 n-gram + 特征哈希的稠密向量，确定性、可单测）；
 //! 生产可注入真实 embedding 模型（DeepSeek/OpenAI embeddings），接口一致。
 
-use std::collections::HashMap;
+use std::collections::{HashMap, VecDeque};
 use std::path::Path;
 use std::sync::{Arc, Mutex};
 
@@ -307,8 +307,8 @@ fn strip_volatile_keys(s: &str) -> String {
     ];
     let mut s = s.to_string();
     for k in keys {
-        if let Some(idx) = find_case_insensitive(&s, k)
-            .filter(|idx| is_volatile_key_boundary(&s, *idx))
+        if let Some(idx) =
+            find_case_insensitive(&s, k).filter(|idx| is_volatile_key_boundary(&s, *idx))
         {
             let after = idx + k.len();
             let mut j = after;
@@ -347,8 +347,18 @@ fn is_volatile_key_boundary(text: &str, index: usize) -> bool {
     matches!(
         text.as_bytes().get(index - 1),
         Some(
-            b' ' | b'\t' | b'\r' | b'\n' | b'{' | b'[' | b'(' | b',' | b';' | b'?' | b'&'
-                | b'"' | b'\''
+            b' ' | b'\t'
+                | b'\r'
+                | b'\n'
+                | b'{'
+                | b'['
+                | b'('
+                | b','
+                | b';'
+                | b'?'
+                | b'&'
+                | b'"'
+                | b'\''
         )
     )
 }
@@ -362,12 +372,20 @@ pub struct SemanticEntry {
     pub completion_tokens: u32,
 }
 
+/// 条目硬上限：超出按 **FIFO 淘汰最旧**。
+///
+/// 2026-12-06：audit2 指出原实现裸 `Vec::push` 无上限——长跑实测 10 万条目线性占用 ~18 MB
+/// （探针 `soak_semantic_index_pushes_without_bound`）。上限取千级与既有设计口径一致
+/// （线性扫描的规模目标就是「千级够用」，后期换 ANN 再谈更大容量）。
+pub const MAX_SEMANTIC_ENTRIES: usize = 1_024;
+
 /// 语义索引：线性扫描 + 余弦相似度，取超过阈值的最高相似条目。
 ///
 /// 规模受限（线性扫描），但 GUI_Agent 语义缓存条目量级（千级）足够；后期可换 ANN 索引。
+/// 条目数硬上限见 [`MAX_SEMANTIC_ENTRIES`]：超出淘汰最旧，保证进程生命周期内内存有界。
 #[derive(Debug, Default)]
 pub struct SemanticIndex {
-    entries: Mutex<Vec<SemanticEntry>>,
+    entries: Mutex<VecDeque<SemanticEntry>>,
 }
 
 impl SemanticIndex {
@@ -383,15 +401,17 @@ impl SemanticIndex {
         content: String,
         completion_tokens: u32,
     ) {
-        self.entries
-            .lock()
-            .unwrap_or_else(|e| e.into_inner())
-            .push(SemanticEntry {
-                prompt: prompt.to_string(),
-                embedding,
-                content,
-                completion_tokens,
-            });
+        let mut g = self.entries.lock().unwrap_or_else(|e| e.into_inner());
+        g.push_back(SemanticEntry {
+            prompt: prompt.to_string(),
+            embedding,
+            content,
+            completion_tokens,
+        });
+        // 硬上限：超一条淘汰一条（VecDeque::pop_front 为 O(1)，不引入整表搬移）。
+        while g.len() > MAX_SEMANTIC_ENTRIES {
+            g.pop_front();
+        }
     }
 
     /// 返回相似度 ≥ `threshold` 的最高相似条目（内容 + 相似度 + completion token）。
@@ -431,7 +451,9 @@ impl SemanticIndex {
         self.entries
             .lock()
             .unwrap_or_else(|e| e.into_inner())
-            .clone()
+            .iter()
+            .cloned()
+            .collect()
     }
 }
 
@@ -994,7 +1016,11 @@ mod tests {
     #[test]
     fn normalization_preserves_non_ascii_text_and_real_key_names() {
         let chinese = "请修复这个函数：返回 2 + 2";
-        assert_eq!(normalize_prompt(chinese), chinese, "UTF-8 原文不得逐字节损坏");
+        assert_eq!(
+            normalize_prompt(chinese),
+            chinese,
+            "UTF-8 原文不得逐字节损坏"
+        );
 
         let runtime_100 = normalize_prompt("runtime=100");
         let runtime_200 = normalize_prompt("runtime=200");
@@ -1029,6 +1055,29 @@ mod tests {
         assert!(
             idx.search(&paraphrase, 0.999).is_none(),
             "过高阈值应拒绝近似命中"
+        );
+    }
+
+    #[test]
+    fn semantic_index_caps_entries_and_evicts_oldest() {
+        let idx = SemanticIndex::new();
+        let e = LocalNgramEmbedder::default();
+        let total = MAX_SEMANTIC_ENTRIES + 32;
+        for i in 0..total {
+            let prompt = format!("cap-probe-{i}");
+            idx.insert(&prompt, e.embed(&prompt), prompt.clone(), 1);
+        }
+        assert_eq!(idx.len(), MAX_SEMANTIC_ENTRIES, "条目数必须封顶");
+        let kept = idx.entries();
+        assert_eq!(
+            kept.first().map(|x| x.prompt.clone()),
+            Some("cap-probe-32".to_string()),
+            "最旧的 32 条应被 FIFO 淘汰"
+        );
+        assert_eq!(
+            kept.last().map(|x| x.prompt.clone()),
+            Some(format!("cap-probe-{}", total - 1)),
+            "最新一条必须在"
         );
     }
 
@@ -1108,7 +1157,9 @@ mod tests {
             MultiTierCache::with_embedder(64, Box::new(LocalNgramEmbedder::default()), 0.92);
         cache.put("tool-key", "resp", 10, 2);
         // 命中一次
-        assert!(cache.get_with_policy("tool-key", TierPolicy::ExactOnly).is_some());
+        assert!(cache
+            .get_with_policy("tool-key", TierPolicy::ExactOnly)
+            .is_some());
         // 未命中一次
         assert!(cache
             .get_with_policy("missing-key", TierPolicy::ExactOnly)
@@ -1384,7 +1435,11 @@ mod tests {
     fn provider_embedder_delegates_to_injected_backend() {
         let emb = ProviderEmbedder::from_backend(Arc::new(AlphaOnlyBackend));
         assert_eq!(emb.dim(), 2, "维度必须来自注入后端");
-        assert_eq!(emb.backend_name(), "fake-alpha-2d", "后端名必须来自注入后端");
+        assert_eq!(
+            emb.backend_name(),
+            "fake-alpha-2d",
+            "后端名必须来自注入后端"
+        );
         assert_eq!(emb.embed("alpha channel").0, vec![1.0, 0.0]);
         assert_eq!(emb.embed("beta gamma").0, vec![0.0, 1.0]);
     }
@@ -1428,7 +1483,10 @@ mod tests {
     #[test]
     fn provider_embedder_default_follows_process_backend() {
         let e = ProviderEmbedder::new();
-        assert_eq!(e.dim(), crate::memory::embedding::EmbeddingProvider::global().dim());
+        assert_eq!(
+            e.dim(),
+            crate::memory::embedding::EmbeddingProvider::global().dim()
+        );
         // 默认装配下就是本地特征哈希，后端名如实上报（绝不谎称「真实模型」）
         assert_eq!(e.backend_name(), "local-hash");
     }
@@ -1439,7 +1497,15 @@ mod tests {
         for raw in ["on", "ON", " on ", "1", "true", "True"] {
             assert!(tier2_opted_in(Some(raw)), "`{raw}` 应视为显式选入");
         }
-        for raw in [None, Some(""), Some("off"), Some("OFF"), Some("auto"), Some("0"), Some("yes")] {
+        for raw in [
+            None,
+            Some(""),
+            Some("off"),
+            Some("OFF"),
+            Some("auto"),
+            Some("0"),
+            Some("yes"),
+        ] {
             assert!(
                 !tier2_opted_in(raw),
                 "{raw:?} 不应开启 Tier 2（近似命中默认必须关闭，避免假阳性）"

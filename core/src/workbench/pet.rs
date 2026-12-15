@@ -321,7 +321,10 @@ mod tests {
         let before = now_ms() as i64;
         interact("pet").unwrap();
         let at = interacted_at_ms().expect("互动后必须有时间戳");
-        assert!(at >= before && at <= now_ms() as i64, "时间戳应落在本次调用窗口内");
+        assert!(
+            at >= before && at <= now_ms() as i64,
+            "时间戳应落在本次调用窗口内"
+        );
 
         // 反证：status() 会推进 last_ms，但它**不得**被当成互动时间。
         let mut store = load_store();
@@ -347,7 +350,10 @@ mod tests {
         )
         .unwrap();
         let store = load_store();
-        assert_eq!(store.interacted_at_ms, None, "缺字段必须回落 None（serde default）");
+        assert_eq!(
+            store.interacted_at_ms, None,
+            "缺字段必须回落 None（serde default）"
+        );
         assert_eq!(store.energy, 55, "其余字段照常读回，别把老台账读丢");
         assert_eq!(interacted_at_ms(), None);
         std::fs::remove_dir_all(&dir).ok();

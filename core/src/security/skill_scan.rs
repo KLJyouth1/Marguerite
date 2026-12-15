@@ -283,9 +283,8 @@ mod tests {
     #[test]
     fn log_skill_block_writes_structured_audit_line() {
         let _serial = crate::tests::test_serialization::lock_blocking();
-        let _audit_env = crate::tests::test_serialization::EnvVarGuard::remove(
-            "MARGUERITE_SECURITY_AUDIT_DIR",
-        );
+        let _audit_env =
+            crate::tests::test_serialization::EnvVarGuard::remove("MARGUERITE_SECURITY_AUDIT_DIR");
         let dir =
             std::env::temp_dir().join(format!("marguerite_audit_test_{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);

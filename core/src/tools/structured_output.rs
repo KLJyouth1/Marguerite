@@ -150,7 +150,10 @@ fn walk(value: &Value, schema: &Value, path: &str, out: &mut Vec<RepairHint>) {
                 path,
                 &expected,
                 json_type_name(value),
-                format!("把 {path} 改成 {expected} 类型；当前是 {}", json_type_name(value)),
+                format!(
+                    "把 {path} 改成 {expected} 类型；当前是 {}",
+                    json_type_name(value)
+                ),
             ));
             // 类型都不对，继续深入 properties/items 只会产生噪声
             return;
@@ -405,7 +408,10 @@ mod tests {
     #[test]
     fn integer_is_accepted_where_number_is_expected_but_not_reverse() {
         let num = schema(json!({ "type": "object", "properties": { "n": { "type": "number" } } }));
-        assert!(validate(&json!({ "n": 3 }), &num).is_empty(), "integer 应满足 number");
+        assert!(
+            validate(&json!({ "n": 3 }), &num).is_empty(),
+            "integer 应满足 number"
+        );
 
         let int = schema(json!({ "type": "object", "properties": { "n": { "type": "integer" } } }));
         assert_eq!(
@@ -440,7 +446,11 @@ mod tests {
             }
         }));
         let hints = validate(&json!({ "cfg": "not-an-object" }), &s);
-        assert_eq!(hints.len(), 1, "只应报类型错，不应再报 $.cfg.deep 缺失: {hints:?}");
+        assert_eq!(
+            hints.len(),
+            1,
+            "只应报类型错，不应再报 $.cfg.deep 缺失: {hints:?}"
+        );
         assert_eq!(hints[0].path, "$.cfg");
     }
 

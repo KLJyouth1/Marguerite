@@ -205,9 +205,17 @@ mod tests {
         ));
         Recorder::set_root_override(Some(root.clone()));
 
-        let before = json!({ "node_digest": "aaa", "value": "old", "enabled": true, "focused": true });
-        let after = json!({ "node_digest": "bbb", "value": "new", "enabled": true, "focused": true });
-        let path = Recorder::record_step("sess-1", &action(), Some(&before), Some(&after), "uia_set_value");
+        let before =
+            json!({ "node_digest": "aaa", "value": "old", "enabled": true, "focused": true });
+        let after =
+            json!({ "node_digest": "bbb", "value": "new", "enabled": true, "focused": true });
+        let path = Recorder::record_step(
+            "sess-1",
+            &action(),
+            Some(&before),
+            Some(&after),
+            "uia_set_value",
+        );
         assert!(path.exists(), "审计文件必须真的落盘: {path:?}");
 
         let text = std::fs::read_to_string(&path).expect("读取审计文件");
@@ -217,10 +225,7 @@ mod tests {
         assert_eq!(v["after"], after, "审计必须含真实 after");
         assert_eq!(v["context"], "uia_set_value");
         // 目录必须在覆盖根下，绝不能落到真实 home。
-        assert!(
-            path.starts_with(&root),
-            "审计文件落到覆盖根之外: {path:?}"
-        );
+        assert!(path.starts_with(&root), "审计文件落到覆盖根之外: {path:?}");
 
         // 清理 + 复原，避免影响同线程后续用例。
         let _ = std::fs::remove_dir_all(&root);
@@ -267,7 +272,13 @@ mod tests {
                 "uia_set_value",
                 p,
             ),
-            None => Recorder::record_step(session, &action(), Some(&before), Some(&after), "uia_set_value"),
+            None => Recorder::record_step(
+                session,
+                &action(),
+                Some(&before),
+                Some(&after),
+                "uia_set_value",
+            ),
         };
         let text = std::fs::read_to_string(&path).expect("审计文件必须存在且可读");
         let v: Value = serde_json::from_str(&text).expect("审计文件必须是合法 JSON");
@@ -280,11 +291,21 @@ mod tests {
     fn record_step_without_pixel_marks_not_attempted_and_is_never_null() {
         let (root, v) = record_and_read("not-attempted", "sess-pix-1", None);
         for key in ["before_snapshot", "after_snapshot"] {
-            assert!(!v[key].is_null(), "{key} 绝不能静默写 null 冒充「已采集」: {v}");
+            assert!(
+                !v[key].is_null(),
+                "{key} 绝不能静默写 null 冒充「已采集」: {v}"
+            );
             assert_eq!(v[key]["captured"], false, "{key}");
             assert_eq!(v[key]["code"], "not_attempted", "{key}");
-            assert!(v[key]["reason"].as_str().unwrap().contains("像素轨"), "{key}");
-            assert_eq!(v[key]["slot"], key.split('_').next().unwrap(), "{key} 槽位要自证");
+            assert!(
+                v[key]["reason"].as_str().unwrap().contains("像素轨"),
+                "{key}"
+            );
+            assert_eq!(
+                v[key]["slot"],
+                key.split('_').next().unwrap(),
+                "{key} 槽位要自证"
+            );
         }
         assert_eq!(v["pixel_evidence"]["status"], "not_attempted");
         assert_eq!(v["pixel_evidence"]["attempted"], false);
@@ -340,7 +361,10 @@ mod tests {
             "审计疑似内嵌了屏幕字节（{} 字节）",
             raw.len()
         );
-        assert!(v.get("pixels").is_none() && v.get("rgba").is_none(), "不得内嵌屏幕字节");
+        assert!(
+            v.get("pixels").is_none() && v.get("rgba").is_none(),
+            "不得内嵌屏幕字节"
+        );
         let _ = std::fs::remove_dir_all(&root);
         Recorder::set_root_override(None);
     }
@@ -375,8 +399,7 @@ mod tests {
         assert_eq!(v2["pixel_evidence"]["status"], "unchanged");
         assert_eq!(v2["before_snapshot"]["captured"], true);
         assert_ne!(
-            v["pixel_evidence"]["status"],
-            v2["pixel_evidence"]["status"],
+            v["pixel_evidence"]["status"], v2["pixel_evidence"]["status"],
             "「采不到」与「采到但没变」必须是两个可区分的事实"
         );
         for root in [root, root2] {

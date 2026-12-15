@@ -472,8 +472,11 @@ mod tests {
 
     #[test]
     fn receipt_with_observation_keeps_ok_true_even_when_unverified() {
-        let receipt = ActionReceipt::ok("h", "click", json!({}), None)
-            .with_observation(None, None, ObservationEffect::NoObservableChange);
+        let receipt = ActionReceipt::ok("h", "click", json!({}), None).with_observation(
+            None,
+            None,
+            ObservationEffect::NoObservableChange,
+        );
         assert!(receipt.ok, "无可观测变化不改变 ok");
         assert!(!receipt.verified);
         assert_eq!(receipt.effect.as_deref(), Some("no_observable_change"));
@@ -502,9 +505,13 @@ mod tests {
     /// `UiAction` 的 serde 形状是网关契约：`params` 可省略，`kind` 必填。
     #[test]
     fn ui_action_serde_shape_is_stable() {
-        let a: UiAction = serde_json::from_value(json!({ "kind": "snapshot" })).expect("params 可省略");
+        let a: UiAction =
+            serde_json::from_value(json!({ "kind": "snapshot" })).expect("params 可省略");
         assert_eq!(a.kind, "snapshot");
-        assert!(a.params.is_null(), "缺省 params 必须是 null（驱动按未提供处理）");
+        assert!(
+            a.params.is_null(),
+            "缺省 params 必须是 null（驱动按未提供处理）"
+        );
 
         let built = UiAction::new("focus", json!({ "ref_id": "1.2" }));
         assert_eq!(built.kind, "focus");
@@ -579,7 +586,12 @@ mod tests {
                     .lock()
                     .unwrap()
                     .push((action.kind.clone(), action.params.clone()));
-                Ok(ActionReceipt::ok(&h.id, &action.kind, json!({ "echo": true }), None))
+                Ok(ActionReceipt::ok(
+                    &h.id,
+                    &action.kind,
+                    json!({ "echo": true }),
+                    None,
+                ))
             }
             fn quit(&self, _h: &AppHandle) -> Result<(), DesktopError> {
                 Ok(())

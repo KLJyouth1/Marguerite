@@ -141,7 +141,11 @@ const READINESS_INTERVAL: Duration = Duration::from_millis(300);
 fn page_is_complete(raw: &str) -> bool {
     serde_json::from_str::<Value>(raw)
         .ok()
-        .and_then(|v| v.get("ready").and_then(|r| r.as_str()).map(|s| s == "complete"))
+        .and_then(|v| {
+            v.get("ready")
+                .and_then(|r| r.as_str())
+                .map(|s| s == "complete")
+        })
         .unwrap_or(false)
 }
 
@@ -295,9 +299,7 @@ pub(crate) async fn browser_search(
         }
     }
     if res.is_empty() {
-        return Err(anyhow!(
-            "搜索引擎未返回可解析结果，调用方应回退到直连抓取"
-        ));
+        return Err(anyhow!("搜索引擎未返回可解析结果，调用方应回退到直连抓取"));
     }
     res.truncate(max);
     Ok(res)
@@ -476,7 +478,10 @@ mod tests {
     #[test]
     fn collect_page_js_falls_back_to_text_content() {
         let js = collect_page_js();
-        assert!(js.contains("innerText"), "优先用 innerText（屏幕阅读顺序更好）");
+        assert!(
+            js.contains("innerText"),
+            "优先用 innerText（屏幕阅读顺序更好）"
+        );
         assert!(
             js.contains("textContent"),
             "必须用 textContent 兜底：headless 下 innerText 可能为空"
@@ -484,15 +489,28 @@ mod tests {
         // 兜底必须是 `innerText || textContent` 的前后关系，而不是各自独立取
         let inner_first = js.find("innerText").unwrap();
         let tc = js.find("textContent").unwrap();
-        assert!(inner_first < tc, "兜底顺序应为 innerText 优先、textContent 兜底");
-        assert!(js.contains("readyState"), "抽取脚本需回传就绪状态供提前收工");
+        assert!(
+            inner_first < tc,
+            "兜底顺序应为 innerText 优先、textContent 兜底"
+        );
+        assert!(
+            js.contains("readyState"),
+            "抽取脚本需回传就绪状态供提前收工"
+        );
     }
 
     #[test]
     fn page_is_complete_reads_ready_state() {
-        assert!(page_is_complete(r#"{"title":"t","text":"x","ready":"complete"}"#));
-        assert!(!page_is_complete(r#"{"title":"t","text":"x","ready":"loading"}"#));
-        assert!(!page_is_complete(r#"{"title":"t","text":"x"}"#), "缺字段不应崩");
+        assert!(page_is_complete(
+            r#"{"title":"t","text":"x","ready":"complete"}"#
+        ));
+        assert!(!page_is_complete(
+            r#"{"title":"t","text":"x","ready":"loading"}"#
+        ));
+        assert!(
+            !page_is_complete(r#"{"title":"t","text":"x"}"#),
+            "缺字段不应崩"
+        );
         assert!(!page_is_complete("not json"));
     }
 

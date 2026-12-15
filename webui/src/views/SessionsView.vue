@@ -272,6 +272,12 @@ import SessionInspectDrawer from '@/components/sessions/SessionInspectDrawer.vue
 import SessionLineageGraph from '@/components/sessions/SessionLineageGraph.vue'
 import { buildSessionLineage } from '@/utils/sessionLineage'
 import {
+  sessionExportBoundary,
+  sessionImportWasPartial,
+  unrestoredFieldList,
+  type SessionPortabilityMetadata,
+} from '@/utils/sessionPortability'
+import {
   arrangeSessionLedger,
   arrangeSessionLedgerByProject,
   archiveSessions,
@@ -327,6 +333,8 @@ const FILTER_KINDS: Partial<Record<Exclude<FilterId, 'all' | 'running'>, string>
 
 const REFRESH_DEBOUNCE_MS = 150
 const FALLBACK_POLL_MS = 30000
+// 导入边界/敏感内容警告比普通 toast 信息更长，给用户留出阅读时间；不是自动重试计时。
+const IMPORT_WARNING_TOAST_MS = 12000
 const SESSIONS_VIEW_SYNC_SOURCE = 'sessions-view'
 
 const { t } = useI18n()
@@ -520,13 +528,20 @@ function onSummaryOpenSsh() {
 watch(() => route.query.filter, applyFilterFromRoute)
 
 // ── 会话可移植性（导出 / 分享 / 导入）──────────────────────────────
-// 导出走 Rust `sessions.export`（行级无损）；分享生成 Markdown 并复制；
-// 导入先落盘再 `loadAll()` 回读，避免前端伪造"已导入"。
+// 导出走 Rust `sessions.export`（可移植子集，不是完整备份）；分享生成 Markdown；
+// 导入先落盘再 `loadAll()` 回读，避免前端伪造"已导入"。未恢复字段必须可见。
 const importInput = ref<HTMLInputElement | null>(null)
 const ioBusy = ref(false)
+const importBoundary = ref('')
 const { pushToast } = useToasts()
 
-interface SessionExportResult {
+function notifyExportBoundary(r: SessionExportResult, n: number) {
+  pushToast(t('sessions.io.exportDone', { n }), { tone: 'ok' })
+  const warning = sessionExportBoundary(r).sensitiveWarning
+  if (warning) pushToast(warning, { tone: 'warn', duration: IMPORT_WARNING_TOAST_MS })
+}
+
+interface SessionExportResult extends SessionPortabilityMetadata {
   ok: boolean
   sessions?: unknown[]
   markdown?: string
@@ -562,7 +577,7 @@ async function exportAll() {
       return
     }
     downloadText(`marguerite-sessions-${fileStamp()}.json`, JSON.stringify(r, null, 2), 'application/json')
-    pushToast(t('sessions.io.exportDone', { n: r.sessions?.length ?? 0 }), { tone: 'ok' })
+    notifyExportBoundary(r, r.sessions?.length ?? 0)
   } catch (e) {
     pushToast(t('sessions.io.exportFailed', { error: ioError(e) }), { tone: 'danger' })
   } finally {
@@ -580,7 +595,7 @@ async function exportSession(item: { key: string }) {
     }
     const safe = item.key.replace(/[^\w.-]+/g, '_')
     downloadText(`marguerite-session-${safe}.json`, JSON.stringify(r, null, 2), 'application/json')
-    pushToast(t('sessions.io.exportDone', { n: r.sessions?.length ?? 0 }), { tone: 'ok' })
+    notifyExportBoundary(r, r.sessions?.length ?? 0)
   } catch (e) {
     pushToast(t('sessions.io.exportFailed', { error: ioError(e) }), { tone: 'danger' })
   } finally {
@@ -627,19 +642,33 @@ async function onImportFile(event: Event) {
       ok: boolean
       total?: number
       skipped?: unknown[]
+      imported?: unknown[]
+      omittedMessages?: number
       partial?: boolean
       error?: string
       code?: string
-    }>('sessions.import', { payload })
+    } & SessionPortabilityMetadata>('sessions.import', { payload })
     if (!r.ok) {
       pushToast(t('sessions.io.importFailed', { error: r.error || r.code || 'unknown' }), { tone: 'danger' })
       return
     }
+    const partial = sessionImportWasPartial(r)
+    const omitted = unrestoredFieldList(r)
+    const omittedMessages = r.omittedMessages ?? 0
+    importBoundary.value = t('sessions.io.importSubsetDetail', {
+      fields: omitted.join(', '),
+      omittedMessages,
+    })
     pushToast(
       t('sessions.io.importDone', { n: r.total ?? 0, skipped: r.skipped?.length ?? 0 }),
-      // 部分成功（有跳过/截断）不能显示成完全成功
-      { tone: r.partial ? 'warn' : 'ok' },
+      // 部分成功（有跳过/截断）不能显示成完全成功；子集导入也不能声称无损恢复。
+      { tone: partial ? 'warn' : 'ok' },
     )
+    pushToast(importBoundary.value, { tone: 'warn', duration: IMPORT_WARNING_TOAST_MS })
+    const sensitiveWarning = sessionExportBoundary(r).sensitiveWarning
+    if (sensitiveWarning) {
+      pushToast(sensitiveWarning, { tone: 'warn', duration: IMPORT_WARNING_TOAST_MS })
+    }
     await loadAll()
   } catch (e) {
     pushToast(t('sessions.io.importFailed', { error: ioError(e) }), { tone: 'danger' })

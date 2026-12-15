@@ -1,0 +1,239 @@
+/* ==========================================================================
+   admin-viz.css — 后台三页图形化摘要卡（自包含，双副本逐字节一致）
+   令牌复用 site-ds.css 的 --sd-*，全部带字面回退，兼容两套 admin.css 环境。
+   诚实口径：无数据源一律灰描边 + “未接通”，只表达状态、不产生任何数字。
+   ========================================================================== */
+
+.viz-card {
+  --viz-surface: var(--sd-surface, #151B26);
+  --viz-surface-2: var(--sd-surface-2, #1B2230);
+  --viz-line: var(--sd-line, rgba(233, 240, 255, .12));
+  --viz-line-2: var(--sd-line-2, rgba(233, 240, 255, .2));
+  --viz-ink: var(--sd-ink, #F2F5FB);
+  --viz-ink-2: var(--sd-ink-2, #A6B2C4);
+  --viz-ink-3: var(--sd-ink-3, #7F8CA1);
+  --viz-accent: var(--sd-accent, #60A5FA);
+  --viz-r: var(--sd-r, 12px);
+  --viz-r-lg: var(--sd-r-lg, 20px);
+  --viz-t: var(--sd-t, 180ms);
+  --viz-ease: var(--sd-ease, cubic-bezier(.22, 1, .36, 1));
+  display: grid;
+  gap: .85rem;
+  margin: 1.2rem 0 1.6rem;
+  padding: clamp(1rem, 2vw, 1.6rem);
+  border: 1px solid var(--viz-line);
+  border-radius: var(--viz-r-lg);
+  background: linear-gradient(180deg, var(--viz-surface-2), var(--viz-surface));
+  color: var(--viz-ink);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .03);
+}
+
+.viz-card__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: .6rem 1rem;
+}
+
+.viz-card__title {
+  margin: 0;
+  font-size: 1.05rem;
+  font-weight: 700;
+  letter-spacing: -.01em;
+}
+
+.viz-card__note {
+  margin: 0;
+  font-size: .88rem;
+  line-height: 1.7;
+  color: var(--viz-ink-2);
+}
+
+.viz-card__note strong { color: var(--viz-ink); font-weight: 600; }
+
+.viz-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .4rem 1.1rem;
+  font-size: .78rem;
+  color: var(--viz-ink-3);
+}
+
+.viz-legend span { display: inline-flex; align-items: center; gap: .4rem; }
+
+/* ---------- 状态点：off 灰描边，on 强调色 ---------- */
+.viz-dot {
+  display: inline-block;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  flex: 0 0 9px;
+  vertical-align: middle;
+}
+
+.viz-dot--off {
+  background: transparent;
+  border: 1.5px solid var(--viz-ink-3, #7F8CA1);
+  opacity: .75;
+}
+
+.viz-dot--on {
+  background: var(--viz-accent, #60A5FA);
+  border: 1.5px solid var(--viz-accent, #60A5FA);
+  box-shadow: 0 0 0 3px rgba(96, 165, 250, .14);
+}
+
+/* ---------- 环形：九智能体状态 ---------- */
+.viz-ring {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: clamp(1rem, 3vw, 2rem);
+  min-height: 130px;
+}
+
+.viz-ring svg { width: 120px; height: 120px; flex: 0 0 120px; overflow: visible; }
+
+.viz-ring__track {
+  fill: none;
+  stroke: var(--viz-line-2, rgba(233, 240, 255, .2));
+  stroke-width: 6;
+}
+
+.viz-ring__progress {
+  fill: none;
+  stroke-width: 6;
+  stroke-linecap: round;
+}
+
+.viz-ring__progress--off {
+  stroke: var(--viz-ink-3, #7F8CA1);
+  opacity: .35;
+}
+
+.viz-ring__dots .viz-dot--off { stroke-width: 2; }
+
+.viz-ring__center {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 120px;
+  height: 120px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: .15rem;
+  text-align: center;
+  pointer-events: none;
+}
+
+.viz-ring__center b {
+  font: 700 1.15rem/1 sans-serif;
+  color: var(--viz-ink-3, #7F8CA1);
+  font-variant-numeric: tabular-nums;
+}
+
+.viz-ring__center small {
+  font-size: .7rem;
+  line-height: 1.35;
+  color: var(--viz-ink-3, #7F8CA1);
+}
+
+.viz-ring__meta { display: grid; gap: .45rem; align-content: center; }
+
+.viz-ring__meta b { font-size: .95rem; }
+
+.viz-ring__meta span { font-size: .82rem; color: var(--viz-ink-3); }
+
+/* ---------- 条带：结算渠道 ---------- */
+.viz-bar { display: grid; gap: .75rem; }
+
+.viz-bar__row {
+  display: grid;
+  grid-template-columns: minmax(5rem, 8rem) minmax(0, 1fr) auto;
+  align-items: center;
+  gap: .8rem;
+  font-size: .86rem;
+}
+
+.viz-bar__label { color: var(--viz-ink-2); font-weight: 600; }
+
+.viz-bar__track {
+  position: relative;
+  display: block;
+  height: 12px;
+  border: 1px solid var(--viz-line-2, rgba(233, 240, 255, .2));
+  border-radius: 999px;
+  background: repeating-linear-gradient(90deg,
+    rgba(255, 255, 255, .035) 0 8px,
+    transparent 8px 16px);
+  overflow: hidden;
+}
+
+.viz-bar__fill {
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 0;
+  border-radius: 999px;
+  --viz-t: var(--sd-t, 180ms);
+  transition: width var(--viz-t) var(--viz-ease, cubic-bezier(.22, 1, .36, 1));
+}
+
+.viz-bar__fill--off { width: 0; background: transparent; }
+
+.viz-bar__state {
+  font-size: .76rem;
+  color: var(--viz-ink-3);
+  white-space: nowrap;
+}
+
+/* ---------- 阶梯：作用域分层 ---------- */
+.viz-layers {
+  display: grid;
+  gap: .55rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  counter-reset: viz-layer;
+}
+
+.viz-layers__step {
+  display: grid;
+  grid-template-columns: 2.2rem minmax(0, 1fr) auto;
+  align-items: center;
+  gap: .7rem;
+  margin-left: calc(var(--viz-layer-step, 0) * 1rem);
+  padding: .6rem .9rem;
+  border: 1px dashed var(--viz-line-2, rgba(233, 240, 255, .2));
+  border-left: 2px solid var(--viz-ink-3, #7F8CA1);
+  border-radius: var(--viz-r, 12px);
+  background: rgba(255, 255, 255, .02);
+  font-size: .88rem;
+}
+
+.viz-layers__step:nth-child(1) { --viz-layer-step: 0; }
+.viz-layers__step:nth-child(2) { --viz-layer-step: 1; }
+.viz-layers__step:nth-child(3) { --viz-layer-step: 2; }
+.viz-layers__step:nth-child(4) { --viz-layer-step: 3; }
+
+.viz-layers__no {
+  font: 700 .78rem/1 sans-serif;
+  color: var(--viz-ink-3, #7F8CA1);
+  font-variant-numeric: tabular-nums;
+}
+
+.viz-layers__name { color: var(--viz-ink); font-weight: 600; }
+
+.viz-layers__state { font-size: .76rem; color: var(--viz-ink-3); white-space: nowrap; }
+
+@media (max-width: 560px) {
+  .viz-ring { flex-direction: column; align-items: flex-start; }
+  .viz-bar__row { grid-template-columns: 1fr auto; }
+  .viz-bar__track { grid-column: 1 / -1; grid-row: 2; }
+  .viz-layers__step { margin-left: 0; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .viz-card, .viz-bar__fill, .viz-dot { transition: none !important; animation: none !important; }
+}

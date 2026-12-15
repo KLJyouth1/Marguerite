@@ -91,17 +91,17 @@ function onReset(): void {
   background: var(--bg-elevated);
   border: 1px solid var(--border);
   border-radius: var(--radius-card);
-  padding: 16px var(--sp-4);
+  padding: var(--sp-4) var(--sp-4);
   display: flex;
   flex-direction: column;
-  gap: 14px;
+  gap: var(--sp-4);
 }
 
 .glass-lab__head {
   display: flex;
   align-items: flex-start;
   justify-content: space-between;
-  gap: 12px;
+  gap: var(--sp-3);
 }
 
 .glass-lab__title {
@@ -112,7 +112,7 @@ function onReset(): void {
 }
 
 .glass-lab__desc {
-  margin: 4px 0 0;
+  margin: var(--sp-1) 0 0;
   font-size: var(--fs-xs);
   line-height: 1.6;
   color: var(--text-muted);
@@ -127,7 +127,7 @@ function onReset(): void {
 .glass-lab__scenes {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: var(--sp-2);
   flex-wrap: wrap;
 }
 
@@ -143,7 +143,7 @@ function onReset(): void {
   background: transparent;
   color: var(--text-muted);
   font-size: var(--fs-xs);
-  padding: 4px 12px;
+  padding: var(--sp-1) var(--sp-3);
   cursor: pointer;
   transition: color var(--dur-fast) var(--ease-standard), border-color var(--dur-fast) var(--ease-standard);
 }
@@ -169,7 +169,7 @@ function onReset(): void {
   display: grid;
   grid-template-columns: minmax(84px, auto) 1fr 56px;
   align-items: center;
-  gap: 10px;
+  gap: var(--sp-3);
 }
 
 .glass-lab__label {
@@ -192,7 +192,7 @@ function onReset(): void {
 
 .glass-lab__export {
   border-top: 1px solid var(--hairline);
-  padding-top: 10px;
+  padding-top: var(--sp-3);
 }
 
 .glass-lab__export summary {
@@ -202,13 +202,13 @@ function onReset(): void {
 }
 
 .glass-lab__json {
-  margin: 10px 0 0;
+  margin: var(--sp-3) 0 0;
   max-height: 240px;
   overflow: auto;
   background: var(--bg);
   border: 1px solid var(--border);
   border-radius: var(--radius-control);
-  padding: 12px;
+  padding: var(--sp-3);
   font-size: var(--fs-2xs);
   line-height: 1.55;
   color: var(--text-muted);

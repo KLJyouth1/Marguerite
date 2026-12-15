@@ -140,28 +140,28 @@ async function onToggle(): Promise<void> {
 .mallow-settings {
   border: 1px solid var(--mode-border, var(--hairline));
   border-radius: var(--radius-lg);
-  padding: 16px;
+  padding: var(--sp-4);
   background: var(--mode-surface, transparent);
   color: var(--mode-ink, inherit);
 }
 .mallow-settings__row {
   display: flex;
-  gap: 16px;
+  gap: var(--sp-4);
   align-items: flex-start;
   justify-content: space-between;
 }
 .mallow-settings__title {
   margin: 0;
-  font-size: 15px;
+  font-size: var(--fs-md);
 }
 .mallow-settings__desc {
-  margin: 6px 0 0;
+  margin: var(--sp-2) 0 0;
   font-size: 13px;
   line-height: 1.5;
   color: var(--mode-muted, inherit);
 }
 .mallow-settings__status {
-  margin: 8px 0 0;
+  margin: var(--sp-2) 0 0;
   font-size: 13px;
 }
 .mallow-settings__switch {
@@ -180,7 +180,7 @@ async function onToggle(): Promise<void> {
   opacity: 0.5;
 }
 .mallow-settings__note {
-  margin: 10px 0 0;
+  margin: var(--sp-3) 0 0;
   font-size: 13px;
   line-height: 1.5;
   color: var(--mode-muted, inherit);

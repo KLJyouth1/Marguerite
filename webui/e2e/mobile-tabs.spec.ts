@@ -57,13 +57,18 @@ test.describe('Mobile bottom tab bar', () => {
     await more.click()
     await expect(page.locator('.sidebar.docked')).toBeVisible()
     await expect(page.locator('.sidebar-scrim')).toBeVisible()
-    await expect(page.locator('.sidebar-core .sidebar-fn-label')).toHaveText([
-      'Overview', 'Skills & Channels', 'Cron',
+    // Task 1.4：抽屉首屏是模式轨三条主路由 + New task；完整 Work 项在
+    // “全部工具”显式索引里，不再由重复的 .sidebar-core 常驻区渲染。
+    await expect(page.locator('.workspace-rail__nav').first().getByRole('button')).toHaveText([
+      'Home', 'Projects', 'Assets',
     ])
+    await page.getByTestId('workspace-all-tools').click()
+    await expect(page.locator('[data-tools-path="/skills"]')).toBeVisible()
+    await expect(page.locator('[data-tools-path="/cron"]')).toHaveCount(1)
 
-    // Skills & Channels and Cron live in this same flat drawer instead of a
-    // nested disclosure. Selecting a row closes the drawer and navigates normally.
-    await page.locator('.sidebar-core').getByText('Skills & Channels', { exact: true }).click()
+    // Skills & Channels and Cron live in the expanded tool index. Selecting a
+    // row closes the drawer and navigates normally.
+    await page.locator('[data-tools-path="/skills"]').click()
     await expect(page).toHaveURL(/\/skills$/)
     await expect(page.locator('.sidebar-scrim')).toHaveCount(0)
     await expect(more).toHaveClass(/is-active/)

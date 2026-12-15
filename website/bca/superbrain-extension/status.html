@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>现状与未接通项 — 超脑与助手 Chrome 扩展 | Marguerite</title>
+<meta name="description" content="超脑扩展现状与未接通项：未上架 Chrome 商店、助手 0.1.2 已登记官网下载页、超脑 0.4.2 管理台入口待联调、服务端路由 401 实测；演示素材与电梯演讲如实写没有。">
+<link rel="canonical" href="status.html">
+<link rel="stylesheet" href="../../assets/bca/bca.css">
+</head>
+<body class="bca" id="top">
+<a class="skip" href="#main">跳到正文</a>
+<header class="nav">
+<div class="nav__inner">
+<a class="brand" href="../../index.html" aria-label="Marguerite 首页">MARGUERITE · BCA</a>
+<nav class="nav__links" aria-label="主导航">
+<a href="../../index.html">首页</a>
+<a href="../../pro.html">产品</a>
+<a href="../../ecosystem.html">生态市场</a>
+<a href="../../docs.html">文档</a>
+<a href="../../download.html">下载</a>
+<a href="../../bca.html" class="is-current" aria-current="page">BCA</a>
+</nav>
+</div>
+</header>
+<nav class="crumbs" aria-label="面包屑">
+<ol>
+<li><a href="../../bca.html">BCA 列表</a></li>
+<li><a href="../superbrain-extension.html">超脑与助手 Chrome 扩展</a></li>
+<li><span aria-current="page">现状与未接通项</span></li>
+</ol>
+</nav>
+<main id="main">
+<section class="band">
+<div class="wrap">
+<p class="doc-group">所属项目：<a href="../superbrain-extension.html">超脑与助手 Chrome 扩展</a> · 分组：BETA · 实验产品 · ● 已出包</p>
+<h1 class="doc-title">现状与未接通项</h1>
+<p class="cover__lede">未上架 Chrome 商店；助手 0.1.2 已登记官网下载页；超脑 0.4.2 管理台下载入口待联调；服务端路由已挂载（401 鉴权态实测）。</p>
+<div class="tablewrap">
+<table>
+<caption>现状与未接通项</caption>
+<thead><tr><th scope="col">项</th><th scope="col">现状</th><th scope="col">说明</th></tr></thead>
+<tbody>
+<tr class="row-2"><th scope="row">上架与部署</th><td>未上架 Chrome 商店 · 助手已上官网下载页</td><td>助手 0.1.2 在官网 <code>download.html</code> 提供下载与 SHA-256；超脑 0.4.2 的 zip 已上传服务器 <code>/downloads/</code>；管理台「超脑值班 → 扩展 token」卡片实测**没有下载链接**（只有一键吊销），所以不存在「链接指向旧版本」这回事——分发仍由发布者直接给 zip + 哈希清单</td></tr>
+<tr class="row-2"><th scope="row">服务端对接</th><td>路由已挂载 · 需管理员鉴权</td><td>生产实测 <code>/api/superbrain/health</code> 与 <code>/api/superbrain/agents</code> 返回 401（需有效 Bearer token 或后台 session），非 404；扩展登录管理员后的端到端读写尚未在无凭据下验证</td></tr>
+<tr class="row-2"><th scope="row">文档版本</th><td>发布真源在 <code>extensions/</code></td><td>发布真源是手工维护的解压目录 <code>extensions/superbrain</code>（0.4.2）与 <code>extensions/assistant</code>（0.1.2），由 <code>extensions/README.md</code> 与 <code>node extensions/tests/verify-distribution.cjs</code> 对账；<code>extension/DISTRIBUTION.md</code> 属早期 WXT 原型（0.1.0）的文档，不再是发布口径</td></tr>
+<tr><th scope="row">助手扩展服务端引导接口</th><td>不在本包内</td><td>普通用户版侧栏助手已随 0.1.2 发布；其服务端引导接口的完整联调不在本轮验证范围</td></tr>
+<tr><th scope="row">管理台下载入口与鉴权打通</th><td>待联调</td><td>待服务端端点就绪后联调；未联调前界面只显示“未接通”</td></tr>
+<tr><th scope="row">公开下载入口</th><td>助手 0.1.2 有；超脑 0.4.2 没有公开入口</td><td>助手见官网 <code>download.html</code>；超脑 0.4.2 由管理台 / 发布者提供 zip + 哈希清单</td></tr>
+<tr><th scope="row">演示素材</th><td>没有</td><td>无演示视频与公开截图</td></tr>
+<tr><th scope="row">电梯演讲</th><td>没有</td><td>本项目不是参赛作品，没有投稿电梯演讲</td></tr>
+</tbody>
+</table>
+</div>
+<p class="disclaimer">本页只写已核实事实；缺数据写「没有」，不编造数据、奖项与按钮。</p>
+<p class="pager"><a href="distribution.html">上一条：分发与打包</a> · <a href="../superbrain-extension.html">返回项目页</a> · <a href="../../bca.html">返回 BCA 列表</a></p>
+</div>
+</section>
+</main>
+<footer class="foot">
+<div class="wrap">
+<h2>站内</h2>
+<ul>
+<li><a href="../../index.html">首页</a></li>
+<li><a href="../../pro.html">产品</a></li>
+<li><a href="../../docs.html">技术文档</a></li>
+<li><a href="../../download.html">下载与校验</a></li>
+<li><a href="../../bca.html">BCA 列表</a></li>
+</ul>
+
+<p class="disclaimer">本页为 BCA 文档级表面，版式取商业计划书 PDF 基线（brand/spec/visual-baseline.json）；事实更新于 2026-12-15，凡写“未核实”的以官方规则与服务端实际状态为准。</p>
+</div>
+</footer>
+</body>
+</html>

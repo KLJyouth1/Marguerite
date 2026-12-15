@@ -282,7 +282,6 @@ fn step_fallback(
     s
 }
 
-
 // MAGIC-NUMBERS: 以下常量替代原先散落在调用点的裸数字。
 /// 模板链的缺省重试次数与单步超时（秒）。
 const DEFAULT_MAX_RETRIES: u32 = 1;

@@ -5,6 +5,7 @@
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="robots" content="noindex,nofollow">
   <meta name="color-scheme" content="light dark">
+  <link rel="icon" href="/account/brand/favicon.svg" type="image/svg+xml">
   <title>运营总控台 · Marguerite</title>
   <script>
     (function () {
@@ -15,12 +16,14 @@
       } catch (_) { document.documentElement.dataset.theme = 'light'; }
     })();
   </script>
+  <link rel="stylesheet" href="/admin/ds.css">
   <link rel="stylesheet" href="/admin/shared-ui.css">
   <link rel="stylesheet" href="./admin.css">
   <link rel="stylesheet" href="/admin/console-nav.css">
 <link rel="stylesheet" href="/admin/console-atlas.css">
+  <link rel="stylesheet" href="./admin-ds.css">
 </head>
-<body>
+<body class="ds">
   <a class="au-skip" href="#view-content">跳到内容</a>
 
   <main id="login-view" class="auth-shell">
@@ -40,7 +43,8 @@
       </div>
 
       <div class="auth-art__top">
-        <span class="brand-mark" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
+        <img class="brand-mark brand-mark--official brand-mark--on-dark" src="/account/brand/marguerite-mark-dark.svg" alt="" width="31" height="31">
+<img class="brand-mark brand-mark--official brand-mark--on-light" src="/account/brand/marguerite-mark.svg" alt="" width="31" height="31">
         <div>
           <strong>MARGUERITE</strong>
           <small>OPERATIONS CONTROL</small>
@@ -48,15 +52,15 @@
       </div>
 
       <div class="auth-art__copy">
-        <p class="eyebrow">OPERATIONS / 2026</p>
-        <h1>把官网的每一次<br><em>改动</em>留在账上。</h1>
-        <p>活动、授权、资产、邮件与商业数据，共用一套可回读的事实。这里不做估算，也不把失败写成成功。</p>
+        <p class="eyebrow">OPERATIONS</p>
+        <h1>运营工作，<br><em>清晰有序。</em></h1>
+        <p>模型、订单、用户、权益与审计集中在一个工作台。</p>
       </div>
 
       <dl class="auth-art__meta">
-        <div><dt>数据源</dt><dd>SQLite · 实时回读</dd></div>
-        <div><dt>会话</dt><dd>30 分钟 · CSRF 校验</dd></div>
-        <div><dt>审计</dt><dd>站点与商业分表</dd></div>
+        <div><dt>数据</dt><dd>实时回读</dd></div>
+        <div><dt>会话</dt><dd>双因子验证</dd></div>
+        <div><dt>操作</dt><dd>全程审计</dd></div>
       </dl>
     </section>
 
@@ -65,7 +69,7 @@
         <header class="login-card__head">
           <p class="eyebrow">SECURE ENTRY</p>
           <h1>运营总控台</h1>
-          <p>模型接入、上架、套餐、星辰、订单、用户与成本，在同一个工作台完成。</p>
+          <p>模型、上架、套餐、订单、用户与成本。</p>
         </header>
 
         <label class="field">
@@ -94,7 +98,8 @@
   <div id="admin-view" class="admin-shell" hidden>
     <aside class="rail">
       <div class="rail__brand">
-        <span class="brand-mark" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
+        <img class="brand-mark brand-mark--official brand-mark--on-dark" src="/account/brand/marguerite-mark-dark.svg" alt="" width="31" height="31">
+<img class="brand-mark brand-mark--official brand-mark--on-light" src="/account/brand/marguerite-mark.svg" alt="" width="31" height="31">
         <div><strong>Marguerite</strong><small>运营总控台</small></div>
       </div>
 
@@ -142,7 +147,7 @@
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M14 8V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h7a2 2 0 0 0 2-2v-3"/><path d="M9 12h12M17 8l4 4-4 4"/></svg>
           </button>
           <nav class="topbar__crossnav" data-cross-nav data-current="site" aria-label="其他后台"></nav>
-          <span id="session-badge" class="session-badge"><i aria-hidden="true"></i>Session 已验证</span>
+          <span id="session-badge" class="session-badge"><i aria-hidden="true"></i>已验证</span>
         </div>
       </header>
 

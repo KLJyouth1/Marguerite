@@ -1,0 +1,31 @@
+schema_version: 1
+module_path: core_engine/security_guardrails
+title: 安全护栏与治理内核（Guard / Governance / RBAC / Audit）
+scope:
+    - core/src/guard/
+    - core/src/governance/
+    - core/src/rbac/
+    - core/src/audit_store/
+source_files: []
+depends_on: []
+related_to:
+    - path: backend_server/app_superbrain
+      reason: 超级大脑健康探针与安全护栏内核协同产出治理指标，用于运维自检告警
+kk_module_id: 628fd486-335b-4759-9896-defc1d8840f7
+kk_ordinal: 11
+kk_cards:
+    architecture_design:
+        id: fa24fccc-56a4-4ff5-a8fc-4e0d47e1ca0e
+        title: 安全护栏与治理内核（Guard / Governance / RBAC / Audit）
+    coding_conventions:
+        id: 70c60c45-1ee6-4491-a98b-d1c8d6f3e45b
+        title: 安全护栏与治理内核（Guard / Governance / RBAC / Audit）
+    overview:
+        id: ac8be7d9-5917-443c-8159-279851d124f5
+        title: 安全护栏与治理内核（Guard / Governance / RBAC / Audit）
+    tech_stack:
+        id: 00484e63-9f69-4ffa-bb7c-2b43d88ff4a7
+        title: 安全护栏与治理内核（Guard / Governance / RBAC / Audit）
+    unique_setup_and_commands:
+        id: ded14954-a2e4-485a-bdeb-2c7c969133ea
+        title: 安全护栏与治理内核（Guard / Governance / RBAC / Audit）

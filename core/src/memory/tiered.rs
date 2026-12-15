@@ -594,7 +594,6 @@ fn trim_pool(pool: &mut Vec<TieredEntry>, max_per_tier: usize, fly: &mut FlyHash
     }
 }
 
-
 // MAGIC-NUMBERS: 以下常量替代原先散落在调用点的裸数字。
 /// 分层记忆首次打开库时不重试。
 const NO_BUSY_RETRIES: usize = 0;

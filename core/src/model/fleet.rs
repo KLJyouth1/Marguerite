@@ -317,7 +317,6 @@ impl FleetRouter {
     }
 }
 
-
 // MAGIC-NUMBERS: 以下常量替代原先散落在调用点的裸数字。
 /// 各角色的默认并发度与尝试序号步长。
 const SINGLE_CONCURRENCY: usize = 1;

@@ -67,12 +67,7 @@ impl RewriteDecision {
 }
 
 /// 纯判定：不访问全局状态，便于三条例测直接单跑。
-pub fn decide(
-    from: &str,
-    to: &str,
-    lookup: CatalogLookup,
-    evidence: &str,
-) -> RewriteDecision {
+pub fn decide(from: &str, to: &str, lookup: CatalogLookup, evidence: &str) -> RewriteDecision {
     if from == to {
         return RewriteDecision::Keep {
             from: from.to_string(),
@@ -229,7 +224,12 @@ mod tests {
     /// ① 清单里有 → 改写并记录依据。
     #[test]
     fn applies_rewrite_when_target_exists_in_catalog() {
-        let decision = decide("glm-5.3-flash", "glm-5.3", CatalogLookup::Present, "GET /models");
+        let decision = decide(
+            "glm-5.3-flash",
+            "glm-5.3",
+            CatalogLookup::Present,
+            "GET /models",
+        );
         assert!(decision.applied());
         assert_eq!(decision.effective_model(), "glm-5.3");
         match decision {
@@ -272,7 +272,12 @@ mod tests {
     /// ③ 清单取不到 → 不改写（宁可按原 id 报错，也不猜）。
     #[test]
     fn rejects_rewrite_when_catalog_unavailable() {
-        let decision = decide("glm-5.3-flash", "deepseek-flash", CatalogLookup::Unavailable, "n/a");
+        let decision = decide(
+            "glm-5.3-flash",
+            "deepseek-flash",
+            CatalogLookup::Unavailable,
+            "n/a",
+        );
         assert!(!decision.applied());
         match decision {
             RewriteDecision::Keep { reason, .. } => assert_eq!(reason, "catalog_unavailable"),
@@ -282,7 +287,12 @@ mod tests {
 
     #[test]
     fn same_model_is_a_noop_without_catalog_noise() {
-        let decision = decide("glm-5.3-flash", "glm-5.3-flash", CatalogLookup::Unavailable, "n/a");
+        let decision = decide(
+            "glm-5.3-flash",
+            "glm-5.3-flash",
+            CatalogLookup::Unavailable,
+            "n/a",
+        );
         assert!(!decision.applied());
         match decision {
             RewriteDecision::Keep { reason, .. } => assert_eq!(reason, "same_model"),
@@ -293,7 +303,11 @@ mod tests {
     #[test]
     fn catalog_matches_case_insensitively_and_ignores_trailing_slash() {
         let catalog = ModelCatalog::default();
-        catalog.record("HTTPS://API.Example.com/v1/", vec!["GLM-5.3".into()], "GET /models");
+        catalog.record(
+            "HTTPS://API.Example.com/v1/",
+            vec!["GLM-5.3".into()],
+            "GET /models",
+        );
         assert_eq!(
             catalog.lookup("https://api.example.com/v1", "glm-5.3"),
             CatalogLookup::Present

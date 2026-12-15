@@ -604,17 +604,17 @@ watch(supported, (available) => {
   flex-direction: column;
   font-size: var(--fs-sm);
   font-weight: 600;
-  gap: 4px;
+  gap: var(--sp-1);
 }
 
 .update-source__field input {
   background: var(--bg);
-  border: 1px solid var(--border);
+  border: 1px solid var(--border-strong);
   border-radius: var(--radius-sm);
   color: var(--text);
   font-family: var(--font-mono, monospace);
   font-size: var(--fs-sm);
-  padding: 6px 8px;
+  padding: var(--sp-2) var(--sp-2);
 }
 
 .update-source__row {
@@ -664,7 +664,7 @@ watch(supported, (available) => {
   display: flex;
   flex-direction: column;
   font-size: var(--fs-xs);
-  gap: 4px;
+  gap: var(--sp-1);
   list-style: none;
   margin: 0;
   padding: 0;

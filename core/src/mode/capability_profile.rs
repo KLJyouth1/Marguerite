@@ -73,19 +73,35 @@ impl ToolGroup {
     /// 这样组是否「至少有一个工具仍可达」可被精确判定。
     pub fn representative_tools(&self) -> &'static [&'static str] {
         match self {
-            ToolGroup::Files => &["read_file", "write_file", "edit_file", "list_dir", "apply_patch"],
-            ToolGroup::Shell => {
-                &["shell_exec", "terminal", "code_exec", "run_tests", "process_manage"]
-            }
+            ToolGroup::Files => &[
+                "read_file",
+                "write_file",
+                "edit_file",
+                "list_dir",
+                "apply_patch",
+            ],
+            ToolGroup::Shell => &[
+                "shell_exec",
+                "terminal",
+                "code_exec",
+                "run_tests",
+                "process_manage",
+            ],
             ToolGroup::Office => &["office_automation"],
-            ToolGroup::Media => {
-                &["media", "image_generate", "video_generate", "audio_transcribe"]
-            }
+            ToolGroup::Media => &[
+                "media",
+                "image_generate",
+                "video_generate",
+                "audio_transcribe",
+            ],
             ToolGroup::Blender3D => &["blender"],
             ToolGroup::Browser => &["web_fetch", "web_search", "http_request", "browser"],
-            ToolGroup::ComputerUse => {
-                &["computer_use", "system_control", "window_manage", "clipboard"]
-            }
+            ToolGroup::ComputerUse => &[
+                "computer_use",
+                "system_control",
+                "window_manage",
+                "clipboard",
+            ],
             ToolGroup::MultiAgent => &["research", "tactics"],
         }
     }
@@ -288,7 +304,14 @@ mod tests {
         // 只读：命令执行组被 deny（含 plan.yaml 的 run_tests）；Office 驱动属桌面类被 deny。
         assert_eq!(
             enabled_names(ModeKind::Plan),
-            vec!["files", "media", "blender3d", "browser", "computer_use", "multi_agent"]
+            vec![
+                "files",
+                "media",
+                "blender3d",
+                "browser",
+                "computer_use",
+                "multi_agent"
+            ]
         );
         assert!(!ModeCapabilityProfile::for_mode(ModeKind::Plan).permits(ToolGroup::Shell));
         assert!(!ModeCapabilityProfile::for_mode(ModeKind::Plan).permits(ToolGroup::Office));
@@ -340,7 +363,12 @@ mod tests {
                     .iter()
                     .filter(|g| *g == group)
                     .count();
-                assert!(hits <= 1, "{} 重复声明组 {}", profile.mode.as_str(), group.as_str());
+                assert!(
+                    hits <= 1,
+                    "{} 重复声明组 {}",
+                    profile.mode.as_str(),
+                    group.as_str()
+                );
             }
         }
     }

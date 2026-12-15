@@ -241,7 +241,7 @@ useDocumentEvent('click', (event) => {
   font: inherit;
   font-size: var(--fs-xs);
   font-weight: 650;
-  gap: 6px;
+  gap: var(--sp-2);
   max-width: 180px;
   min-height: 24px;
   padding: 3px 10px;

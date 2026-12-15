@@ -32,7 +32,7 @@
      3.21:1、--bg 3.02:1、--bg-surface-2 2.96:1 —— 只用于「强边界」，普通描边
      仍走 --border，日常卡片不会变重。 */
   --border: #E6E6E9;
-  --border-strong: #8E8E90;
+  --border-strong: #8a8a8c; /* 2026-12-14: #8E8E90 压 --bg-surface-2 只有 2.87:1（.engine-input 这类把 --field-border 钉成 --border-strong 的控件会掉到 3:1 以下）；压深后四底面 bg 3.22 / surface 3.45 / surface-2 3.03 / elevated 3.45 全过 */
   /* Emphasis border for hover/focus rings. 2026-11-12：border-strong 变深后，
      原来更浅的 #B9BAC1 会造成「悬停比静止淡」的反向层级，压到 #77787D
      （白底 4.42:1）。依然保持中性：不把悬停染成品牌橙。 */
@@ -48,16 +48,17 @@
   --accent: #1A56DB;
   --accent-hover: #1548C5;
   --accent-deep: #143D9E;
-  /* Orange strike — Marguerite's emphasis accent on light ground.
-     Family: 50=#FFF7ED ← 100=#FFEDD5 ← 300=#FDBA74 ← 500=#F97316 ← 700=#C2410C.
-     --accent-secondary is the text-AA anchor: the 500 orange reads 2.6:1 on the
-     light field (below the 4.5:1 ink floor), so the ink token sits at 700
-     (4.8:1 on --bg / 5.2:1 on --bg-surface); --accent-secondary-fill keeps the
-     bright 500 for chips and small marks, --accent-secondary-deep darkens for
-     pressed/hover. */
-  --accent-secondary: #C2410C;
-  --accent-secondary-fill: #FB923C;
-  --accent-secondary-deep: #9A3412;
+  /* Amber emphasis — Marguerite's secondary accent on light ground. Deliberately
+     amber (hue ~40°) and not orange: brand/spec/palette.json reserves the orange
+     strike band (hue 14–32°, sat ≥ 0.7) for the strike mark alone.
+     Family: surface=#FFEDD5 ← fill=#FBBB3C ← deep=#9A6D12 ← ink=#8C5E00.
+     --accent-secondary is the text-AA anchor: fill reads 1.60:1 on the light field
+     (below the 4.5:1 ink floor), so the ink token sits at #8C5E00 (5.28:1 on --bg /
+     5.65:1 on --bg-surface); --accent-secondary-fill keeps the bright amber for
+     chips and small marks, --accent-secondary-deep darkens for pressed/hover. */
+  --accent-secondary: #8C5E00;
+  --accent-secondary-fill: #FBBB3C;
+  --accent-secondary-deep: #9A6D12;
   --accent-secondary-surface: #FFEDD5;
   --accent-foreground: #FFFFFF;
 
@@ -84,8 +85,13 @@
   --danger-fill: #E0564A;
   --info: #4353B8;
   --info-fill: #6478D9;
-  --queued: #6B51C6;
-  --queued-fill: #8B6FE0;
+  --queued: var(--text-dim);
+  --queued-fill: var(--border-strong);
+  --accent-soft: #E9F0FF;
+  --ok-surface: #E6F1EC;
+  --warn-surface: #FEF3DC;
+  --danger-surface: #FBEBE9;
+  --info-surface: #EDF2FC;
 
   /* Syntax highlighting (chat code blocks) */
   --syntax-comment: #5F6B7A;
@@ -118,6 +124,16 @@
   --sidebar-text-soft: #6C6C70;
   --sidebar-border: #EBEBEE;
 
+  /* Form boundary and shell layers. Glass text keeps at least 84% opaque
+     backing; the meta strip is 96%. Reduced/no-support modes switch --shell-bg
+     to the solid sidebar colour in foundation's shared fallback rules. */
+  --field-border: var(--border-focus);
+  --shell-glass-bg: color-mix(in srgb, var(--bg-surface) 84%, transparent);
+  --shell-meta-bg: color-mix(in srgb, var(--bg-surface) 96%, transparent);
+  --shell-solid-bg: var(--sidebar-bg);
+  --shell-bg: var(--shell-glass-bg);
+  --shell-backdrop: blur(24px) saturate(160%);
+
   /* 焦点环：foundation 的 accent 40% 混白只有 1.88:1；78% 后在
      bg/surface/surface-2/elevated 分别为 3.84/4.02/3.72/4.02。 */
   --focus-ring: 0 0 0 2px color-mix(in srgb, var(--accent) 78%, transparent),
@@ -133,14 +149,13 @@
 [data-theme="light"] {
   --font-sans: var(--font-sans-default);
   --font-display: var(--font-display-default);
-  /* Corner tiers are this theme's own rung (2026-11-12): 8/12/16/20 — one step
-     tighter than the foundation 10/14/18/24, matching Lark's restrained chrome.
+  /* S1 structural contract: 8/20/24/24, with 18px message cards.
      Re-asserted here so the share-export island also escapes an active theme's
      structural remaps. Values must equal differentiation.json → light.radius. */
   --radius-control: 8px;
-  --radius-card: 12px;
-  --radius-panel: 16px;
-  --radius-modal: 20px;
+  --radius-card: 20px;
+  --radius-panel: 24px;
+  --radius-modal: 24px;
   --radius-pill: var(--radius-full);
 }
 
@@ -165,5 +180,5 @@
   /* 主色占屏上限（%）：浅底上蓝色只做动作，不做面积。 */
   --accent-area-max: 4;
   /* 消息级内容件圆角（内容件比结构卡低一档，规则见 differentiation.json → axes.radius.message-cards）。 */
-  --radius-msg: 12px;
+  --radius-msg: 18px;
 }

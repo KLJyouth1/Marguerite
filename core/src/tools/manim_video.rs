@@ -113,7 +113,8 @@ impl ToolExecutor for ManimVideoTool {
             .unwrap_or_default();
         if scene.is_empty() {
             return Ok(ToolResult::Error {
-                message: "manim_video 需要非空的 scene（完整的 Manim 场景 Python 源码）".to_string(),
+                message: "manim_video 需要非空的 scene（完整的 Manim 场景 Python 源码）"
+                    .to_string(),
                 code: "INVALID_PARAMS".to_string(),
             });
         }
@@ -235,8 +236,7 @@ impl ToolExecutor for ManimVideoTool {
             env_python.as_deref(),
             managed_python().as_deref(),
             &path_dirs,
-        )
-        {
+        ) {
             Some(p) => p,
             None => {
                 return Ok(ToolResult::Error {
@@ -613,11 +613,7 @@ fn parse_scene_class_line(line: &str) -> Option<String> {
 
 /// 判断一个基类项是否是场景类（支持 `manim.Scene`、`VGroup, ThreeDScene` 等写法）。
 fn is_scene_base(base: &str) -> bool {
-    let head = base
-        .split(['<', '['])
-        .next()
-        .unwrap_or(base)
-        .trim();
+    let head = base.split(['<', '[']).next().unwrap_or(base).trim();
     let last = head.rsplit(['.', ':']).next().unwrap_or(head).trim();
     last == "Scene" || last.ends_with("Scene")
 }
@@ -684,8 +680,7 @@ fn collect_newest_mp4(dir: &Path, depth: usize, best: &mut Option<(SystemTime, P
         let replace = match best {
             None => true,
             Some((best_time, best_path)) => {
-                mtime > *best_time
-                    || (mtime == *best_time && path.as_path() > best_path.as_path())
+                mtime > *best_time || (mtime == *best_time && path.as_path() > best_path.as_path())
             }
         };
         if replace {
@@ -709,7 +704,11 @@ enum RunFailure {
 }
 
 /// 同步执行并捕获输出，用「轮询 try_wait」实现超时（与 `tools/media.rs` 一致）。
-fn run_captured(program: &Path, args: &[String], timeout: Duration) -> Result<Captured, RunFailure> {
+fn run_captured(
+    program: &Path,
+    args: &[String],
+    timeout: Duration,
+) -> Result<Captured, RunFailure> {
     let mut cmd = Command::new(program);
     cmd.silent();
     cmd.args(args);
@@ -823,7 +822,6 @@ fn no_manim_message(python: &Path, detail: &str) -> String {
     msg
 }
 
-
 // MAGIC-NUMBERS: 以下常量替代原先散落在调用点的裸数字。
 /// 渲染轮询间隔（毫秒）与 ffprobe 超时（秒）。
 const RENDER_POLL_MS: u64 = 100;
@@ -845,7 +843,8 @@ mod tests {
 
     #[test]
     fn detect_scene_class_covers_three_base_classes() {
-        let plain = "from manim import *\n\nclass Intro(Scene):\n    def construct(self):\n        pass\n";
+        let plain =
+            "from manim import *\n\nclass Intro(Scene):\n    def construct(self):\n        pass\n";
         assert_eq!(detect_scene_class(plain).as_deref(), Some("Intro"));
 
         let three_d = "class Rotate(ThreeDScene):\n    pass\n";
@@ -883,7 +882,10 @@ mod tests {
         assert_eq!(detect_scene_class("classify(Scene):"), None);
 
         // 基类列表跨行：识别不到（调用方应显式传 scene_class）
-        assert_eq!(detect_scene_class("class Multi(\n    Scene,\n):\n    pass\n"), None);
+        assert_eq!(
+            detect_scene_class("class Multi(\n    Scene,\n):\n    pass\n"),
+            None
+        );
     }
 
     #[test]

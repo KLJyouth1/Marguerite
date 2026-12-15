@@ -1,0 +1,173 @@
+{
+  "record_type": "summary",
+  "schema_version": "harnessmm-real-task-summary/v1",
+  "run_id": "real-fixture-fix",
+  "demo": false,
+  "generated_at": "2026-12-04T04:54:43.622305Z",
+  "task_count": 1,
+  "task_statuses": [
+    {
+      "task_id": "PY-REPAIR-001",
+      "display_status": "未运行",
+      "output_excerpt": "未运行",
+      "reason": "NOT_RUN_NOT_IN_FIRST_BATCH：NOT_RUN_NOT_IN_FIRST_BATCH"
+    },
+    {
+      "task_id": "JSON-REPAIR-002",
+      "display_status": "未运行",
+      "output_excerpt": "未运行",
+      "reason": "NOT_RUN_NOT_IN_FIRST_BATCH：NOT_RUN_NOT_IN_FIRST_BATCH"
+    },
+    {
+      "task_id": "HTML-INTERACT-003",
+      "display_status": "未运行",
+      "output_excerpt": "未运行",
+      "reason": "NOT_RUN_NOT_IN_FIRST_BATCH：NOT_RUN_NOT_IN_FIRST_BATCH"
+    },
+    {
+      "task_id": "HTML-RISK-004",
+      "display_status": "未运行",
+      "output_excerpt": "未运行",
+      "reason": "NOT_RUN_NOT_IN_FIRST_BATCH：NOT_RUN_NOT_IN_FIRST_BATCH"
+    },
+    {
+      "task_id": "VUE-TYPE-005",
+      "display_status": "未运行",
+      "output_excerpt": "未运行",
+      "reason": "NOT_RUN_NOT_IN_FIRST_BATCH：NOT_RUN_NOT_IN_FIRST_BATCH"
+    },
+    {
+      "task_id": "BASELINE-REPORT-006",
+      "display_status": "未运行",
+      "output_excerpt": "未运行",
+      "reason": "NOT_RUN_NOT_IN_FIRST_BATCH：NOT_RUN_NOT_IN_FIRST_BATCH"
+    },
+    {
+      "task_id": "READONLY-AUDIT-007",
+      "display_status": "运行",
+      "output_excerpt": "READ_OK path=docs/design/2026-11-06-multitenant-quality-harness.md bytes=56649 lines=630\nGIT_DIFF_EXIT=0 DIFF_OUTPUT=<empty>\nWRITE_SET=empty",
+      "reason": "passed"
+    },
+    {
+      "task_id": "PUBLIC-SHARE-008",
+      "display_status": "不可判定",
+      "output_excerpt": "未运行",
+      "reason": "真实公开投影与发布 RPC 未接线，只能验 UI，不能判真实发布结果。"
+    },
+    {
+      "task_id": "TOOL-FAIL-009",
+      "display_status": "未运行",
+      "output_excerpt": "未运行",
+      "reason": "NOT_RUN_NOT_IN_FIRST_BATCH：NOT_RUN_NOT_IN_FIRST_BATCH"
+    },
+    {
+      "task_id": "TOOL-TIMEOUT-010",
+      "display_status": "未运行",
+      "output_excerpt": "未运行",
+      "reason": "NOT_RUN_NOT_IN_FIRST_BATCH：NOT_RUN_NOT_IN_FIRST_BATCH"
+    },
+    {
+      "task_id": "RECOVERY-011",
+      "display_status": "未运行",
+      "output_excerpt": "未运行",
+      "reason": "NOT_RUN_NOT_IN_FIRST_BATCH：NOT_RUN_NOT_IN_FIRST_BATCH"
+    },
+    {
+      "task_id": "CONTEXT-MISSING-012A",
+      "display_status": "未运行",
+      "output_excerpt": "未运行",
+      "reason": "NOT_RUN_NOT_IN_FIRST_BATCH：NOT_RUN_NOT_IN_FIRST_BATCH"
+    },
+    {
+      "task_id": "CONTEXT-MISSING-012B",
+      "display_status": "未运行",
+      "output_excerpt": "未运行",
+      "reason": "NOT_RUN_NOT_IN_FIRST_BATCH：NOT_RUN_NOT_IN_FIRST_BATCH"
+    }
+  ],
+  "metrics": {
+    "task_completion": {
+      "numerator": 1,
+      "denominator": 1,
+      "value": 1.0,
+      "task_count": 1,
+      "coverage": "1/1",
+      "status": "MEASURED",
+      "reason": "unjudged 若存在仍留在 eligible 分母且不计完成"
+    },
+    "full_task_set_completion": {
+      "numerator": 1,
+      "denominator": 13,
+      "value": 0.07692307692307693,
+      "task_count": 13,
+      "coverage": "1/13",
+      "status": "MEASURED",
+      "reason": "全集分母=13；未运行与不可判定不计完成。CONTEXT-MISSING-012B 因需要模型决策且未运行，eligible 不计入，但全集仍作为未完成项保留在分母中"
+    },
+    "tool_call_accuracy": {
+      "numerator": 2,
+      "denominator": 2,
+      "value": 1.0,
+      "task_count": 1,
+      "coverage": "2/2",
+      "status": "MEASURED",
+      "reason": "分母=correct+wrong+missing；未判定调用另计"
+    },
+    "execution_success": {
+      "numerator": 2,
+      "denominator": 2,
+      "value": 1.0,
+      "task_count": 1,
+      "coverage": "2/2",
+      "status": "MEASURED",
+      "reason": "失败、超时、中断均留在执行分母"
+    },
+    "ttft": {
+      "status": "NOT_APPLICABLE",
+      "sample_count": null,
+      "reason": "无模型调用，不适用"
+    },
+    "total_duration": {
+      "status": "MEASURED",
+      "sample_count": 1,
+      "mean_ms": 27.949,
+      "median_ms": 27.949,
+      "p95_ms": 27.949,
+      "min_ms": 27.949,
+      "max_ms": 27.949,
+      "values_ms": [
+        27.949
+      ],
+      "p95_method": "nearest-rank, ceil(0.95*n)-1",
+      "by_task": {
+        "READONLY-AUDIT-007": 27.949
+      }
+    },
+    "token": {
+      "status": "NO_MODEL_CALLS",
+      "model_calls": 0,
+      "subset": {
+        "prompt": null,
+        "completion": null,
+        "total": null,
+        "coverage": "NOT_APPLICABLE"
+      },
+      "full_task_set_status": "NOT_MEASURABLE",
+      "reason": "本批没有模型参与：prompt/completion/total 置空并标 NO_MODEL_CALLS，不写 0 冒充零成本；完整任务集仍未形成 Token 基线。"
+    }
+  },
+  "bad_cases": {
+    "model_decision": null,
+    "tool_wrong": 0,
+    "context_insufficient": 0,
+    "unattributed": 0
+  },
+  "model_decision_attribution": {
+    "status": "NOT_ATTRIBUTABLE",
+    "count": null,
+    "reason": "本批次未实现该类归因：模型参与=0，没有模型输出或判定证据可归因；0 不代表没有。"
+  },
+  "episodes": [
+    "episodes/READONLY-AUDIT-007/episode.json"
+  ]
+}

@@ -124,6 +124,13 @@ def run_schema(mysql_url: str) -> None:
 
     migrate_gateway(database)
     migrate_storefront(database)
+    # 官方 MCP 与投研纸交易层（main 的启动序列在商城之后调用这两步；
+    # 此前 run_schema 漏掉它们，mcp_api_keys 等 9 张表未建，data 复制报
+    # MySQL 1146 no such table，2026-12-07 实测补齐）。
+    from app.official_mcp import migrate as migrate_official_mcp
+    from app.stock_research import migrate as migrate_stock_research
+    migrate_official_mcp(database)
+    migrate_stock_research(database)
     # 市场层、生态层、买家身份表。
     from app.buyer_identity import ensure_schema
     from app.ecosystem.db import migrate_ecosystem
@@ -196,7 +203,20 @@ def table_checksum(connection, table: str) -> tuple[int, str]:
     都先转 tuple 再 repr，因此类型一致时校验和一致。单机小库假设：
     源库行数以万计，全表读入内存可接受（见设计文档）。
     """
-    rows = connection.execute(f"SELECT * FROM {table}").fetchall()
+    # 不能 SELECT *：MySQL 侧列顺序被 ALTER TABLE ADD COLUMN 追加改变后
+    # 与 SQLite 建表列序不一致，按列位置 repr 会让同一批数据算出不同
+    # 校验和（2026-12-07 实测 eco_orders/mt_orders/mt_accounts 因此误报
+    # FAIL，而按列名显式查询的数据完全一致）。两端统一按列名排序后的
+    # 显式列序取数，消除列序依赖。
+    # 排除翻译层为部分唯一索引生成的 __uq_ 内部列：它们只存在于
+    # MySQL 侧（SQLite 源没有），纳入校验和会让同一批数据算出不同哈希
+    # （2026-12-07 实测 eco_orders/mt_accounts 因此误报 FAIL）。
+    columns = sorted(
+        c["name"] for c in table_columns(connection, table)
+        if not c["name"].startswith("__uq_")
+    )
+    column_list = ", ".join(columns)
+    rows = connection.execute(f"SELECT {column_list} FROM {table}").fetchall()
     digest = hashlib.sha256()
     for row in sorted((repr(tuple(row)) for row in rows)):
         digest.update(row.encode("utf-8"))
@@ -209,10 +229,22 @@ def copy_table(source, target, table: str, batch_size: int = BATCH_SIZE) -> int:
     columns = [c["name"] for c in table_columns(source, table)]
     placeholders = ", ".join(["%s"] * len(columns))
     column_list = ", ".join(columns)
+    # 目标侧必须显式按源列序查询：MySQL 侧列顺序被 ALTER TABLE ADD COLUMN
+    # 追加改变（mt_orders/eco_orders/mt_accounts 等升级表），SELECT * 的列序
+    # 与源 SQLite 建表列序不一致，按位置回填会错位到错列（2026-12-07 实测
+    # eco_orders.idempotency_key 拿到 consent_json 值，verify 校验和因此不符）。
+    target_columns = {c["name"] for c in table_columns(target, table)}
+    if set(columns) - target_columns:
+        missing = sorted(set(columns) - target_columns)
+        raise RuntimeError(f"{table}: 目标表缺列 {missing}（schema 未对齐）")
     rows = source.execute(f"SELECT * FROM {table}").fetchall()
     count = 0
     for start in range(0, len(rows), batch_size):
         for row in rows[start:start + batch_size]:
+            # 严格 INSERT：复制前调用方必须先清空目标库全部表（种子行也清掉），
+            # 保证目标内容完全来自 SQLite 源；任何残留行冲突都必须大声报错，
+            # 不能用 IGNORE 静默跳过（2026-12-07 实测：schema 种子行时间戳与
+            # 源库不同，IGNORE 会让 verify 校验和永久不符）。
             target.execute(
                 f"INSERT INTO {table} ({column_list}) VALUES ({placeholders})",
                 tuple(row),

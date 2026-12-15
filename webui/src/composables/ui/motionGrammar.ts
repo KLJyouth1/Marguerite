@@ -34,6 +34,7 @@
  * sees *that* something changed, just not *where it moved from*.
  */
 
+import { isMotionReduced } from '@/composables/useMotionPreference'
 export type MotionCue = 'arrive' | 'settle' | 'yield' | 'refuse'
 
 export interface MotionRecipe {
@@ -125,12 +126,7 @@ export function motionAttrs(
  * preference", i.e. full motion, not as "reduced".
  */
 export function prefersReducedMotion(): boolean {
-  if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return false
-  try {
-    return window.matchMedia('(prefers-reduced-motion: reduce)').matches
-  } catch {
-    return false
-  }
+  return isMotionReduced()
 }
 
 /**

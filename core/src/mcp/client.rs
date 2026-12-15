@@ -17,6 +17,60 @@ use crate::mcp::host::HostManager;
 /// tools/call 无限阻塞（HTTP 路径早已有超时，stdio 此前没有）。
 pub const STDIO_READ_TIMEOUT: Duration = Duration::from_secs(30);
 
+/// 一次重连前的退避时长（毫秒）。
+///
+/// 刚失败的端点立刻重试往往同样失败（server 还在重启 / 连接池未回收）。
+/// 可用 `MARGUERITE_MCP_RECONNECT_BACKOFF_MS` 覆盖；`0` = 不退避（测试场景）。
+const RECONNECT_BACKOFF_MS: u64 = 250;
+
+/// 重连前退避一次（**有界**：只睡一次，不做指数退避——重连本身只允许一次）。
+async fn reconnect_backoff() {
+    let ms = std::env::var("MARGUERITE_MCP_RECONNECT_BACKOFF_MS")
+        .ok()
+        .and_then(|value| value.trim().parse::<u64>().ok())
+        .unwrap_or(RECONNECT_BACKOFF_MS);
+    if ms > 0 {
+        tokio::time::sleep(Duration::from_millis(ms)).await;
+    }
+}
+
+/// MCP 控制面（健康探测 / `initialize`）的 HTTP 超时。
+///
+/// 与工具超时走**同一条**优先级链（env > 配置 > 静态默认 + 硬上限钳制），
+/// 不再在调用点写死字面量。覆盖变量：`MARGUERITE_TOOL_TIMEOUT_SECS_MCP_CONNECT`。
+fn control_plane_timeout() -> Duration {
+    let base = Duration::from_secs(10);
+    crate::agent::timeout_resolver::resolve_with_static_default(
+        base,
+        &crate::agent::timeout_resolver::TimeoutOverrides::from_env("mcp_connect"),
+    )
+    .timeout
+}
+
+/// `tools/list` 的 HTTP 超时。
+///
+/// 覆盖变量：`MARGUERITE_TOOL_TIMEOUT_SECS_MCP_LIST_TOOLS`。
+fn list_tools_timeout() -> Duration {
+    let base = Duration::from_secs(30);
+    crate::agent::timeout_resolver::resolve_with_static_default(
+        base,
+        &crate::agent::timeout_resolver::TimeoutOverrides::from_env("mcp_list_tools"),
+    )
+    .timeout
+}
+
+/// `tools/call` 的 HTTP 超时。
+///
+/// 覆盖变量：`MARGUERITE_TOOL_TIMEOUT_SECS_MCP_CALL_TOOL`。
+fn call_tool_http_timeout() -> Duration {
+    let base = Duration::from_secs(60);
+    crate::agent::timeout_resolver::resolve_with_static_default(
+        base,
+        &crate::agent::timeout_resolver::TimeoutOverrides::from_env("mcp_call_tool"),
+    )
+    .timeout
+}
+
 /// `tools/call` 的读超时。
 ///
 /// 控制面（握手 / `tools/list`）30s 合理，但 `tools/call` 可能是一次真实长任务
@@ -142,12 +196,27 @@ impl McpCallError {
 /// stdio 模式下客户端**不再持有子进程**：子进程归进程级 [`HostManager`] 所有，
 /// 这里的工具缓存用 `RwLock` 做内部可变，允许 `Arc<McpClient>` 在回合中途
 /// 按需连接并写入 `tools/list` 结果（懒激活）。
+///
+/// Bearer Token 使用单独的脱敏包装，避免进入 Debug / tracing。
+#[derive(Clone, Default)]
+struct BearerToken(String);
+
+impl std::fmt::Debug for BearerToken {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("BearerToken")
+            .field("configured", &!self.0.is_empty())
+            .finish()
+    }
+}
+
 #[derive(Debug)]
 pub struct McpClient {
     /// MCP Server URL（HTTP 模式）
     server_url: String,
     /// HTTP 客户端
     client: reqwest::Client,
+    /// 可选 Bearer Token；空值与旧配置一致，不发送 Authorization。
+    bearer_token: Option<BearerToken>,
     /// stdio 模式规格（Some = 子进程传输）
     pub(crate) stdio: Option<McpStdioSpec>,
     /// 工具列表缓存
@@ -165,26 +234,95 @@ impl Clone for McpClient {
         Self {
             server_url: self.server_url.clone(),
             client: self.client.clone(),
+            bearer_token: self.bearer_token.clone(),
             stdio: self.stdio.clone(),
             tools_cache: RwLock::new(self.cached_tools()),
             cache_ttl: self.cache_ttl,
-            last_cache_time: Mutex::new(*self.last_cache_time.lock().unwrap_or_else(|e| e.into_inner())),
+            last_cache_time: Mutex::new(
+                *self
+                    .last_cache_time
+                    .lock()
+                    .unwrap_or_else(|e| e.into_inner()),
+            ),
             connected: self.connected.clone(),
         }
     }
 }
 
 impl McpClient {
-    /// 创建 HTTP MCP 客户端
+    /// 创建不带认证的 HTTP MCP 客户端（旧配置行为）。
     pub fn new(server_url: &str) -> Self {
+        Self::new_with_bearer(server_url, None)
+    }
+
+    /// 创建可选 Bearer 认证的 HTTP MCP 客户端。
+    ///
+    /// `None` / 空白字符串均不发送 Authorization；Token 只驻留内存，不进入 Debug。
+    pub fn new_with_bearer(server_url: &str, bearer_token: Option<&str>) -> Self {
+        let bearer_token = bearer_token
+            .map(str::trim)
+            .filter(|token| !token.is_empty())
+            .map(|token| BearerToken(token.to_string()));
         Self {
             server_url: server_url.trim_end_matches('/').to_string(),
             client: reqwest::Client::new(),
+            bearer_token,
             stdio: None,
             tools_cache: RwLock::new(Vec::new()),
             cache_ttl: Duration::from_secs(300), // 5 分钟
             last_cache_time: Mutex::new(Instant::now()),
             connected: Arc::new(AtomicBool::new(false)),
+        }
+    }
+
+    /// 从服务器配置解析 HTTP Bearer Token。
+    ///
+    /// 优先级：进程环境变量 `bearer_token_env` > 加密台账 `bearer_token_ref` > 无认证。
+    /// 一旦显式配置了引用但密钥缺失/损坏，返回错误而不是匿名重试。
+    pub fn resolve_bearer_token(
+        config: &crate::persistence::config::McpServerConfig,
+        credentials: Option<&crate::credentials::CredentialsStore>,
+    ) -> Result<Option<String>> {
+        if let Some(name) = config.bearer_token_env.as_deref().map(str::trim) {
+            if name.is_empty() {
+                return Err(anyhow!("MCP bearer_token_env 不能为空"));
+            }
+            let token = std::env::var(name)
+                .map_err(|_| anyhow!("MCP Bearer 环境变量 {name} 未设置或不可读取"))?;
+            if token.trim().is_empty() {
+                return Err(anyhow!("MCP Bearer 环境变量 {name} 为空"));
+            }
+            return Ok(Some(token));
+        }
+
+        let Some(reference) = config.bearer_token_ref.as_deref().map(str::trim) else {
+            return Ok(None);
+        };
+        if reference.is_empty() {
+            return Err(anyhow!("MCP bearer_token_ref 不能为空"));
+        }
+        let key = crate::credentials::CredentialKey::parse(reference)
+            .ok_or_else(|| anyhow!("MCP bearer_token_ref 必须是 <scope>/<id> 形式"))?;
+
+        let default_store;
+        let store = match credentials {
+            Some(store) => store,
+            None => {
+                default_store = crate::credentials::CredentialsStore::open_default();
+                &default_store
+            }
+        };
+        match store.get_record(&key) {
+            Some(crate::credentials::CredentialRecord::ApiKey {
+                key: Some(token), ..
+            }) if !token.trim().is_empty() => Ok(Some(token)),
+            Some(crate::credentials::CredentialRecord::ApiKey { .. }) => {
+                Err(anyhow!("MCP 凭证 {reference} 未包含 Bearer Token"))
+            }
+            Some(crate::credentials::CredentialRecord::Grant { .. }) => {
+                Err(anyhow!("MCP 凭证 {reference} 不是 API Key 记录"))
+            }
+            None => Err(anyhow!("MCP Bearer 凭证 {reference} 不存在，请重新输入")),
         }
     }
 
@@ -215,6 +353,7 @@ impl McpClient {
         Self {
             server_url: format!("stdio:{}", command),
             client: reqwest::Client::new(),
+            bearer_token: None,
             stdio: Some(McpStdioSpec {
                 command: command.to_string(),
                 args: args.to_vec(),
@@ -230,6 +369,19 @@ impl McpClient {
 
     pub fn is_stdio(&self) -> bool {
         self.stdio.is_some()
+    }
+
+    /// 统一构造 HTTP 请求：所有 GET / JSON-RPC POST 都经过这里注入认证。
+    ///
+    /// 头值非法时 fail-closed，绝不退化成无 Authorization 请求。
+    fn http_request(&self, method: reqwest::Method) -> Result<reqwest::RequestBuilder> {
+        let mut builder = self.client.request(method, &self.server_url);
+        if let Some(token) = &self.bearer_token {
+            let value = reqwest::header::HeaderValue::from_str(&format!("Bearer {}", token.0))
+                .map_err(|_| anyhow!("MCP Bearer Token 含非法 HTTP 头字符"))?;
+            builder = builder.header(reqwest::header::AUTHORIZATION, value);
+        }
+        Ok(builder)
     }
 
     /// 连接端点标识（#72 单调性守卫的**去重依据**，与展示用 [`label`] 刻意不同）。
@@ -304,9 +456,8 @@ impl McpClient {
             return Ok(());
         }
         let resp = self
-            .client
-            .get(&self.server_url)
-            .timeout(Duration::from_secs(10))
+            .http_request(reqwest::Method::GET)?
+            .timeout(control_plane_timeout())
             .send()
             .await
             .map_err(|e| anyhow!("无法连接 MCP 服务器 {}: {e}", self.server_url))?;
@@ -350,10 +501,9 @@ impl McpClient {
             }
         });
         let resp = self
-            .client
-            .post(&self.server_url)
+            .http_request(reqwest::Method::POST)?
             .json(&request)
-            .timeout(Duration::from_secs(10))
+            .timeout(control_plane_timeout())
             .send()
             .await
             .map_err(|e| anyhow!("连接 MCP 服务器 {} 失败: {e}", self.server_url))?;
@@ -362,9 +512,7 @@ impl McpClient {
             return Err(anyhow!("MCP server returned unexpected status: {status}"));
         }
         let json: serde_json::Value = resp.json().await.map_err(|e| {
-            anyhow!(
-                "端点可达但不是 MCP 服务：initialize 未返回 JSON-RPC 响应（{e}）"
-            )
+            anyhow!("端点可达但不是 MCP 服务：initialize 未返回 JSON-RPC 响应（{e}）")
         })?;
         if let Some(error) = json.get("error") {
             return Err(anyhow!(
@@ -405,7 +553,10 @@ impl McpClient {
     /// 覆写工具缓存（`list_tools` 与测试共用）。
     pub(crate) fn replace_cached_tools(&self, tools: Vec<McpTool>) {
         *self.tools_cache.write().unwrap_or_else(|e| e.into_inner()) = tools;
-        *self.last_cache_time.lock().unwrap_or_else(|e| e.into_inner()) = Instant::now();
+        *self
+            .last_cache_time
+            .lock()
+            .unwrap_or_else(|e| e.into_inner()) = Instant::now();
     }
 
     fn cache_is_fresh(&self) -> bool {
@@ -439,10 +590,11 @@ impl McpClient {
                 Ok(tools)
             }
             Err(first) if first.is_transport() && self.is_connected() => {
-                tracing::warn!(error = ?first, "MCP list_tools 传输失败，尝试一次重连");
+                tracing::warn!(error = ?first, "MCP list_tools 传输失败，退避后尝试一次重连");
                 // 清连接状态 + 缓存（`list_tools` 为 `&self`，用内部可变状态）。
                 self.mark_disconnected();
                 self.replace_cached_tools(Vec::new());
+                reconnect_backoff().await;
                 match self.open_session().await {
                     Ok(()) => match self.fetch_tools().await {
                         Ok(tools) => {
@@ -487,10 +639,10 @@ impl McpClient {
         });
 
         let resp = self
-            .client
-            .post(&self.server_url)
+            .http_request(reqwest::Method::POST)
+            .map_err(McpCallError::Transport)?
             .json(&request)
-            .timeout(Duration::from_secs(30))
+            .timeout(list_tools_timeout())
             .send()
             .await
             .map_err(|e| McpCallError::Transport(anyhow!("Failed to list tools: {}", e)))?;
@@ -536,10 +688,11 @@ impl McpClient {
                 tracing::warn!(
                     tool = name,
                     error = ?first,
-                    "MCP 工具调用传输失败，尝试一次重连"
+                    "MCP 工具调用传输失败，退避后尝试一次重连"
                 );
                 // 清连接状态 + 一次重握手。
                 self.mark_disconnected();
+                reconnect_backoff().await;
                 match self.open_session().await {
                     Ok(()) => match self.call_tool_once(name, args).await {
                         Ok(r) => Ok(r),
@@ -598,10 +751,10 @@ impl McpClient {
         });
 
         let resp = self
-            .client
-            .post(&self.server_url)
+            .http_request(reqwest::Method::POST)
+            .map_err(McpCallError::Transport)?
             .json(&request)
-            .timeout(Duration::from_secs(60))
+            .timeout(call_tool_http_timeout())
             .send()
             .await
             .map_err(|e| {
@@ -1169,14 +1322,8 @@ mod tests {
         assert!(client.is_connected());
 
         let err = client.call_tool("echo", &HashMap::new()).await.unwrap_err();
-        assert!(
-            err.to_string().contains("MCP server error"),
-            "err: {err}"
-        );
-        assert!(
-            !client.is_connected(),
-            "放弃后必须报告未连接（状态要真话）"
-        );
+        assert!(err.to_string().contains("MCP server error"), "err: {err}");
+        assert!(!client.is_connected(), "放弃后必须报告未连接（状态要真话）");
     }
 
     /// D2：`list_tools` 同样有一次重连（并借此为 `disconnect()` 提供生产调用者）。
@@ -1184,10 +1331,10 @@ mod tests {
     async fn test_list_tools_reconnects_once_and_recovers() {
         let tools_body = r#"{"jsonrpc":"2.0","result":{"tools":[{"name":"echo","description":"Echo","input_schema":{}}]},"id":1}"#;
         let url = mock_server(vec![
-            (200, INIT_OK.to_string()),           // connect initialize
-            (500, "{}".to_string()),              // 首次 list_tools 失败
-            (200, INIT_OK.to_string()),           // 重连 initialize
-            (200, tools_body.to_string()),        // 重试 list_tools 成功
+            (200, INIT_OK.to_string()),    // connect initialize
+            (500, "{}".to_string()),       // 首次 list_tools 失败
+            (200, INIT_OK.to_string()),    // 重连 initialize
+            (200, tools_body.to_string()), // 重试 list_tools 成功
         ])
         .await;
         let client = McpClient::new(&url);
@@ -1197,5 +1344,195 @@ mod tests {
         assert_eq!(tools.len(), 1);
         assert_eq!(tools[0].name, "echo");
         assert!(client.is_connected());
+    }
+
+    /// 记录请求头、并按 Authorization 判定放行/拒绝的回环 MCP 服务器。
+    ///
+    /// `expected` 为 `Some("Bearer xxx")` 时只有带该头才回 200 `initialize`；
+    /// 为 `None` 时只接受**完全不带** Authorization 的请求（守住旧无认证行为）。
+    async fn auth_probe_server(
+        expected: Option<&'static str>,
+    ) -> (String, std::sync::Arc<std::sync::Mutex<Vec<String>>>) {
+        use tokio::io::AsyncWriteExt;
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let addr = listener.local_addr().unwrap();
+        let seen = std::sync::Arc::new(std::sync::Mutex::new(Vec::<String>::new()));
+        let sink = seen.clone();
+        tokio::spawn(async move {
+            loop {
+                let Ok((mut socket, _)) = listener.accept().await else {
+                    break;
+                };
+                let raw = crate::tests::mock_http::read_request_full(&mut socket).await;
+                let text = String::from_utf8_lossy(&raw).to_string();
+                let headers = text.split("\r\n\r\n").next().unwrap_or("").to_string();
+                let auth_line = headers
+                    .lines()
+                    .find(|line| line.to_ascii_lowercase().starts_with("authorization:"))
+                    .map(str::to_string);
+                let authorized = match expected {
+                    Some(token) => auth_line
+                        .as_deref()
+                        .map(|line| {
+                            line.to_ascii_lowercase()
+                                .contains(&token.to_ascii_lowercase())
+                        })
+                        .unwrap_or(false),
+                    None => auth_line.is_none(),
+                };
+                sink.lock().unwrap().push(headers);
+                let (status, reason, body) = if authorized {
+                    (200, "OK", INIT_OK.to_string())
+                } else {
+                    (
+                        401,
+                        "Unauthorized",
+                        r#"{"error":"unauthorized"}"#.to_string(),
+                    )
+                };
+                let header = format!(
+                    "HTTP/1.1 {status} {reason}\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n",
+                    body.len()
+                );
+                let _ = socket.write_all(header.as_bytes()).await;
+                let _ = socket.write_all(body.as_bytes()).await;
+                let _ = socket.flush().await;
+            }
+        });
+        (format!("http://{addr}"), seen)
+    }
+
+    #[tokio::test]
+    async fn bearer_token_is_sent_and_accepted() {
+        let (url, seen) = auth_probe_server(Some("Bearer mgmcp_demo_secret")).await;
+        let client = McpClient::new_with_bearer(&url, Some("mgmcp_demo_secret"));
+        client
+            .connect()
+            .await
+            .expect("带正确 Bearer 应完成 initialize");
+        assert!(client.is_connected());
+        let headers = seen.lock().unwrap().clone();
+        assert!(!headers.is_empty(), "服务端应收到请求");
+        assert!(
+            headers[0]
+                .to_ascii_lowercase()
+                .contains("authorization: bearer mgmcp_demo_secret"),
+            "首个请求必须带 Authorization: {headers:?}"
+        );
+    }
+
+    #[tokio::test]
+    async fn wrong_bearer_fails_closed_without_anonymous_retry() {
+        let (url, seen) = auth_probe_server(Some("Bearer correct-token")).await;
+        let client = McpClient::new_with_bearer(&url, Some("wrong-token"));
+        assert!(client.connect().await.is_err(), "错误 Token 必须失败");
+        assert!(!client.is_connected(), "失败后必须报告未连接");
+        let headers = seen.lock().unwrap().clone();
+        assert!(!headers.is_empty(), "服务端应至少收到一次请求");
+        assert!(
+            headers
+                .iter()
+                .all(|h| h.to_ascii_lowercase().contains("authorization:")),
+            "任何一次重试都不得退化成匿名请求: {headers:?}"
+        );
+    }
+
+    #[tokio::test]
+    async fn legacy_client_sends_no_authorization() {
+        let (url, seen) = auth_probe_server(None).await;
+        let client = McpClient::new(&url);
+        client.connect().await.expect("旧无认证行为必须保持不变");
+        let headers = seen.lock().unwrap().clone();
+        assert!(!headers.is_empty(), "服务端应收到请求");
+        assert!(
+            headers
+                .iter()
+                .all(|h| !h.to_ascii_lowercase().contains("authorization:")),
+            "未配置 Token 时不得发送 Authorization: {headers:?}"
+        );
+    }
+
+    #[test]
+    fn bearer_token_never_leaks_into_debug() {
+        let client = McpClient::new_with_bearer("http://127.0.0.1:1", Some("super-secret-token"));
+        let rendered = format!("{client:?}");
+        assert!(
+            !rendered.contains("super-secret-token"),
+            "Debug 泄露 Token: {rendered}"
+        );
+        assert!(rendered.contains("BearerToken"));
+    }
+
+    fn bearer_config(
+        url: Option<&str>,
+        env_name: Option<&str>,
+        reference: Option<&str>,
+    ) -> crate::persistence::config::McpServerConfig {
+        serde_json::from_value(serde_json::json!({
+            "name": "official",
+            "url": url,
+            "bearer_token_env": env_name,
+            "bearer_token_ref": reference,
+        }))
+        .expect("MCP 配置应可反序列化")
+    }
+
+    #[tokio::test]
+    async fn client_from_config_resolves_env_bearer() {
+        let (url, seen) = auth_probe_server(Some("Bearer env-token")).await;
+        std::env::set_var("MARGUERITE_TEST_MCP_BEARER_ENV", "env-token");
+        let config = bearer_config(Some(&url), Some("MARGUERITE_TEST_MCP_BEARER_ENV"), None);
+        let client = crate::mcp::client_from_config(&config, None).expect("env Bearer 应可解析");
+        client
+            .connect()
+            .await
+            .expect("带 env Bearer 应完成 initialize");
+        std::env::remove_var("MARGUERITE_TEST_MCP_BEARER_ENV");
+        let headers = seen.lock().unwrap().clone();
+        assert!(!headers.is_empty(), "服务端应收到请求");
+        assert!(
+            headers[0]
+                .to_ascii_lowercase()
+                .contains("authorization: bearer env-token"),
+            "配置声明的 env Token 必须真的发出: {headers:?}"
+        );
+    }
+
+    #[test]
+    fn client_from_config_fails_closed_when_env_missing() {
+        let config = bearer_config(
+            Some("http://127.0.0.1:1"),
+            Some("MARGUERITE_TEST_MCP_BEARER_ABSENT"),
+            None,
+        );
+        assert!(
+            crate::mcp::client_from_config(&config, None).is_err(),
+            "环境变量缺失必须报错，而不是退化成匿名请求"
+        );
+    }
+
+    #[test]
+    fn client_from_config_fails_closed_when_credential_ref_missing() {
+        let path = std::env::temp_dir().join(format!(
+            "marguerite_mcp_bearer_empty_{}.json",
+            std::process::id()
+        ));
+        let _ = std::fs::remove_file(&path);
+        let store = crate::credentials::CredentialsStore::try_load(&path).expect("空台账应可加载");
+        let config = bearer_config(Some("http://127.0.0.1:1"), None, Some("mcp/official"));
+        assert!(
+            crate::mcp::client_from_config(&config, Some(&store)).is_err(),
+            "凭证引用缺失必须报错，而不是退化成匿名请求"
+        );
+        let _ = std::fs::remove_file(&path);
+    }
+
+    #[test]
+    fn client_from_config_rejects_config_without_transport() {
+        let config = bearer_config(None, None, None);
+        assert!(
+            crate::mcp::client_from_config(&config, None).is_err(),
+            "既无 url 又无 command 必须报错"
+        );
     }
 }

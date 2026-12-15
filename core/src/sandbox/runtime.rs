@@ -161,7 +161,11 @@ fn probe_offline_account(username: &str) -> Option<bool> {
             .map(|p| p.join("System32").join("net.exe"))
             .filter(|p| p.is_file())
     })?;
-    let (code, _) = run_capture(&exe, &["user", username], Duration::from_secs(SANDBOX_CMD_TIMEOUT_SECS))?;
+    let (code, _) = run_capture(
+        &exe,
+        &["user", username],
+        Duration::from_secs(SANDBOX_CMD_TIMEOUT_SECS),
+    )?;
     Some(code == 0)
 }
 
@@ -560,21 +564,23 @@ fn probe_wsl_uncached() -> WslProbe {
             ..Default::default()
         };
     }
-    let Some(exe) = find_on_path(&["wsl.exe"])
-        .or_else(|| {
-            let system32 = std::env::var_os("SystemRoot")
-                .map(PathBuf::from)
-                .map(|p| p.join("System32").join("wsl.exe"));
-            system32.filter(|p| p.is_file())
-        })
-    else {
+    let Some(exe) = find_on_path(&["wsl.exe"]).or_else(|| {
+        let system32 = std::env::var_os("SystemRoot")
+            .map(PathBuf::from)
+            .map(|p| p.join("System32").join("wsl.exe"));
+        system32.filter(|p| p.is_file())
+    }) else {
         return WslProbe {
             cli_present: false,
             detail: "未找到 wsl.exe".to_string(),
             ..Default::default()
         };
     };
-    let Some((exit, _out)) = run_capture(&exe, &["--status"], Duration::from_secs(SANDBOX_CMD_TIMEOUT_SECS)) else {
+    let Some((exit, _out)) = run_capture(
+        &exe,
+        &["--status"],
+        Duration::from_secs(SANDBOX_CMD_TIMEOUT_SECS),
+    ) else {
         return WslProbe {
             cli_present: true,
             status_exit: None,
@@ -593,13 +599,12 @@ fn probe_wsl_uncached() -> WslProbe {
         ..Default::default()
     };
     if exit == 0 {
-        if let Some((_, out)) = run_capture(&exe, &["-l", "-q"], Duration::from_secs(SANDBOX_CMD_TIMEOUT_SECS)) {
-            probe.distros = Some(
-                out.lines()
-                    .map(str::trim)
-                    .filter(|l| !l.is_empty())
-                    .count(),
-            );
+        if let Some((_, out)) = run_capture(
+            &exe,
+            &["-l", "-q"],
+            Duration::from_secs(SANDBOX_CMD_TIMEOUT_SECS),
+        ) {
+            probe.distros = Some(out.lines().map(str::trim).filter(|l| !l.is_empty()).count());
         }
     }
     probe
@@ -786,7 +791,8 @@ pub fn classify(
         // 否则「半装」会被报成 ready（实测曾发生）。
         let gaps = marker.evidence_gaps();
         if !gaps.is_empty() {
-            remediation.push("在「设置 → 沙箱」点「重试安装」以补齐存储目录 / 重建离线账户".to_string());
+            remediation
+                .push("在「设置 → 沙箱」点「重试安装」以补齐存储目录 / 重建离线账户".to_string());
             return RuntimeProbe {
                 platform: platform.to_string(),
                 state: RuntimeState::Broken,
@@ -857,7 +863,10 @@ pub fn classify(
             reasons.push(err.clone());
         }
         remediation.push("在「设置 → 沙箱」点「重试安装」以重建离线账户与网络边界".to_string());
-        remediation.push("若反复失败，先删除 sandbox/setup_marker.json 再重试（旧标记会被自动判定为装坏了）".to_string());
+        remediation.push(
+            "若反复失败，先删除 sandbox/setup_marker.json 再重试（旧标记会被自动判定为装坏了）"
+                .to_string(),
+        );
         return RuntimeProbe {
             platform: platform.to_string(),
             state: RuntimeState::Broken,
@@ -879,13 +888,18 @@ pub fn classify(
 
     // 未安装：本机有能力装（Windows 原生链由侧车提供）。
     remediation.push("在「设置 → 沙箱」点「重试安装」，在弹出的 UAC 里允许一次提权".to_string());
-    remediation.push("安装会创建离线本地账户、防火墙/WFP 规则与文件 ACL；不需要联网、不需要重启".to_string());
+    remediation.push(
+        "安装会创建离线本地账户、防火墙/WFP 规则与文件 ACL；不需要联网、不需要重启".to_string(),
+    );
     let mut detail_parts = vec![
         "marker 不存在：尚未完成一次性初始化".to_string(),
         "安装内容：离线本地账户 + 防火墙/WFP 网络边界 + 工作区 ACL（pyengine windows_default）"
             .to_string(),
         format!("wsl：{}", wsl.detail),
-        format!("docker CLI：{}", if docker_cli { "已找到" } else { "未找到" }),
+        format!(
+            "docker CLI：{}",
+            if docker_cli { "已找到" } else { "未找到" }
+        ),
     ];
     let mut restart_required = false;
     if !bundled.is_empty() {
@@ -896,7 +910,8 @@ pub fn classify(
         ));
         if bundled.all_present() && wsl.feature_enabled() == Some(false) {
             detail_parts.push(
-                "包内已带 WSL rootfs，但 Windows 可选功能未启用：启用需要管理员权限并重启".to_string(),
+                "包内已带 WSL rootfs，但 Windows 可选功能未启用：启用需要管理员权限并重启"
+                    .to_string(),
             );
             restart_required = true;
         }
@@ -940,7 +955,6 @@ pub fn probe(refresh: bool) -> RuntimeProbe {
     let bundled = probe_bundled_assets(refresh);
     classify(platform_name(), marker, wsl, docker_cli, bundled)
 }
-
 
 // MAGIC-NUMBERS: 以下常量替代原先散落在调用点的裸数字。
 /// 沙箱命令的超时（秒）与轮询间隔（毫秒）。

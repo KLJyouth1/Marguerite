@@ -25,6 +25,13 @@
 
 本模块只做规则、状态机与记录（纯标准库，不发网络、不执行任何封禁 /
 隔离 / 吊销动作——主动响应默认关，执法动作须 Noah 批后另行执行）。
+
+2026-12-08 超脑 Phase 1 A4 升级（基于 2026-11-30 快照，暂存未推送）：
+SocRuleMode 新增 OBSERVE / CHALLENGE / BLOCK 三档（LOG_ONLY 仍是默认
+安全态；ENFORCE 保留做兼容，不再新增）；任何规则升档都须 Noah 审批
+（promote_rule 的 approved_by 硬门槛），升 CHALLENGE/BLOCK 仍须 7 天
+基线 + 已定阈值。真正的封禁执行在 server/app/superbrain/defense.py
+（DefenseEngine，带 TTL 自动解封），本模块只产生“建议动作”，不执行。
 """
 
 from __future__ import annotations
@@ -188,33 +195,77 @@ class DrillRecord:
 # -- 5-1 轻量 SOC --------------------------------------------------------------
 
 class SocRuleMode(str, Enum):
-    LOG_ONLY = "log_only"  # 先只记日志跑 1–2 周，出基线再定阈值
-    ENFORCE = "enforce"  # 出基线、定阈值后才可启用；主动响应默认关
+    LOG_ONLY = "log_only"  # 先只记日志跑 1–2 周，出基线再定阈值（默认安全态）
+    OBSERVE = "observe"    # 只记 + 上报观察（超脑 A4 新增；比 log_only 多结构化上报）
+    CHALLENGE = "challenge"  # 限流 / 验证码升级路径（超脑 A4 新增）
+    BLOCK = "block"        # 封禁，带 TTL（超脑 A4 新增；经 DefenseEngine 执行）
+    ENFORCE = "enforce"    # 旧档：出基线、定阈值后才可启用；与 BLOCK 同义，保留做兼容，
+    # 新规则一律用 OBSERVE / CHALLENGE / BLOCK，不再新增 ENFORCE 规则。
+
+
+# 升档方向：只允许往更严格走（降档随时可降，升档须审批，见 promote_rule）。
+_MODE_STRICTNESS = {
+    SocRuleMode.LOG_ONLY: 0,
+    SocRuleMode.OBSERVE: 1,
+    SocRuleMode.CHALLENGE: 2,
+    SocRuleMode.BLOCK: 3,
+    SocRuleMode.ENFORCE: 3,
+}
 
 
 @dataclass
 class SocRule:
-    """检测规则：新规则先只记日志、不处罚，跑 7–14 天出基线再定阈值。"""
+    """检测规则：新规则先只记日志、不处罚，跑 7–14 天出基线再定阈值。
+
+    模式三档（超脑 A4）：observe（只记）→ challenge（限流/验证码）→
+    block（封禁，带 TTL）。log_only 保留为默认安全态；任何规则升档
+    （往更严格的模式走）都须 Noah 审批，见 SocLite.promote_rule。
+    """
 
     name: str
     description: str
     mode: SocRuleMode = SocRuleMode.LOG_ONLY
-    baseline_days: int = 0  # 已跑基线天数；<7 天不得转 ENFORCE
+    baseline_days: int = 0  # 已跑基线天数；<7 天不得转 CHALLENGE / BLOCK / ENFORCE
     threshold: Optional[str] = None
+    # 升档审批记录：谁批的、什么时候（没批过的升档一律拒绝执行）。
+    approved_by: Optional[str] = None
+    approved_at: Optional[str] = None
 
     def can_enforce(self) -> bool:
-        """转 ENFORCE 的条件：跑满 7 天基线 + 已定阈值。"""
+        """转 ENFORCE / BLOCK 的条件：跑满 7 天基线 + 已定阈值。"""
         return self.baseline_days >= 7 and bool(self.threshold)
+
+    def can_promote_to(self, mode: SocRuleMode) -> bool:
+        """能否升到目标模式：降档/平移随时可；升到 CHALLENGE 以上
+        须跑满 7 天基线 + 已定阈值（审批另在 promote_rule 里校验）。"""
+        if _MODE_STRICTNESS[mode] <= _MODE_STRICTNESS[self.mode]:
+            return True
+        if mode in (SocRuleMode.CHALLENGE, SocRuleMode.BLOCK,
+                    SocRuleMode.ENFORCE):
+            return self.can_enforce()
+        return True
 
 
 @dataclass
 class SocObservation:
-    """SOC 观察记录：规则命中只记日志（LOG_ONLY）或告警（ENFORCE）。"""
+    """SOC 观察记录：规则命中只记日志（LOG_ONLY/OBSERVE）或按模式建议动作。"""
 
     rule_name: str
     signal: str
     mode_at_hit: SocRuleMode
     created_at: str = field(default_factory=lambda: datetime.now(timezone.utc).isoformat())
+    # 本次命中按模式应采取的动作（只建议、不执行；执行方是超脑防御器）。
+    action: str = "record_only"
+
+    def __post_init__(self) -> None:
+        actions = {
+            SocRuleMode.LOG_ONLY: "record_only",
+            SocRuleMode.OBSERVE: "record_only",
+            SocRuleMode.CHALLENGE: "challenge",
+            SocRuleMode.BLOCK: "block_with_ttl",
+            SocRuleMode.ENFORCE: "block_with_ttl",
+        }
+        self.action = actions.get(self.mode_at_hit, "record_only")
 
 
 class SocLite:
@@ -234,7 +285,8 @@ class SocLite:
         self.rules[rule.name] = rule
 
     def evaluate(self, rule_name: str, signal: str) -> SocObservation:
-        """规则命中：LOG_ONLY 只记日志；ENFORCE 才产生告警建议（仍须人工分流）。"""
+        """规则命中：LOG_ONLY/OBSERVE 只记日志；CHALLENGE 建议限流/验证码；
+        BLOCK/ENFORCE 建议带 TTL 封禁（仍须经超脑防御器执行并进审计）。"""
         rule = self.rules.get(rule_name)
         if rule is None:
             raise ValueError(f"未知规则：{rule_name}")
@@ -244,17 +296,41 @@ class SocLite:
         return obs
 
     def promote_rule(self, rule_name: str, *, threshold: str,
-                     baseline_days: int) -> SocRule:
-        """规则转 ENFORCE：须跑满 7 天基线 + 已定阈值，否则拒绝。"""
+                     baseline_days: int,
+                     mode: SocRuleMode = SocRuleMode.BLOCK,
+                     approved_by: Optional[str] = None) -> SocRule:
+        """规则升档：须同时满足三条，缺一即拒绝——
+        ① Noah 审批（approved_by == "noah"）；② 目标模式是升档时须跑满
+        7 天基线；③ 已定阈值。旧调用（不传 mode/approved_by）默认升 BLOCK，
+        但无审批时一律拒绝（这是本次升级新增的硬门槛，旧行为不再放行）。
+        降档（往更宽松走）不须基线，但仍须 Noah 审批。"""
         rule = self.rules.get(rule_name)
         if rule is None:
             raise ValueError(f"未知规则：{rule_name}")
-        if baseline_days < 7:
+        if approved_by != "noah":
             raise ValueError(
-                f"规则 {rule_name} 基线不足 {baseline_days} 天（须 ≥7 天），不得转 ENFORCE")
+                f"规则 {rule_name} 升档/改档须 Noah 审批（approved_by 须为 noah）")
+        if mode in (SocRuleMode.CHALLENGE, SocRuleMode.BLOCK,
+                    SocRuleMode.ENFORCE) and baseline_days < 7:
+            raise ValueError(
+                f"规则 {rule_name} 基线不足 {baseline_days} 天（须 ≥7 天），"
+                f"不得转 {mode.value}")
+        if not threshold:
+            raise ValueError(f"规则 {rule_name} 未定阈值，不得改档到 {mode.value}")
+        if _MODE_STRICTNESS[mode] > _MODE_STRICTNESS[rule.mode]:
+            # 升档：基线条件用 can_promote_to 再校验一次（防 baseline_days
+            # 参数与规则已有记录不一致时放行）。
+            rule.baseline_days = baseline_days
+            rule.threshold = threshold
+            if not rule.can_promote_to(mode):
+                raise ValueError(
+                    f"规则 {rule_name} 不满足转 {mode.value} 的条件"
+                    "（须跑满 7 天基线 + 已定阈值）")
         rule.baseline_days = baseline_days
         rule.threshold = threshold
-        rule.mode = SocRuleMode.ENFORCE
+        rule.mode = mode
+        rule.approved_by = approved_by
+        rule.approved_at = datetime.now(timezone.utc).isoformat()
         return rule
 
 

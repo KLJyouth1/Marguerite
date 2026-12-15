@@ -1,9 +1,16 @@
 <template>
   <!--
     MallowPetWindow.vue — Mallow 桌宠窗口。
-    娃娃本体是 DollCompanion.vue（已在桥上的原创 Mallow，纯 SVG/CSS），
-    本文件只做窗口外壳：显隐、拖拽、换装菜单、点击开聊天、勿扰。
+    娃娃本体是 DollCompanion.vue（已在桥上的原创 Mallow），本文件只做窗口外壳：
+    显隐、拖拽、点击开聊天、勿扰、隐藏。
     不重画娃娃，不复制任何竞品桌宠形象、文案与代码。
+
+    形象（2026-12-15，状态视频接管）：
+    - 娃娃显式传 `video`，以 v3 状态视频为主形象：按状态循环播放、状态变化时自动
+      交叉淡化、零播放控件；视频放不出来时 DollCompanion 如实回落到 SVG。
+    - 状态视频只有「状态 × 性别」两个维度，没有 mode 变体，所以菜单里**不再提供换装
+      （mode）单选项**——视频接管后它们点了不会有任何可见变化，属于「可点却无响应的
+      控件」。`mode` 偏好仍保留在 useMallowPet 里（宿主 prop 仍可驱动，SVG 回落时可见）。
 
     Mallow 升级（2026-11-30，第 4 路：桌宠与聊天页集成）：
     - 点娃娃 = 真实摸摸头：切 petted 1.5 秒后回落，同时养成 recordPat()。
@@ -53,6 +60,7 @@
         :mode="pet.mode.value"
         :outfit="currentOutfit"
         :size="120"
+        video
       />
     </div>
 
@@ -68,12 +76,6 @@
     <p v-if="restReminderVisible" class="pet-rest-reminder" data-testid="mallow-pet-rest-reminder">
       {{ MALLOW_PET_LATE_NIGHT_REMINDER }}
       <button type="button" data-testid="mallow-pet-rest-reminder-dismiss" @click="dismissRestReminder">
-        {{ t('mallowPetWindow.x72') }}
-      </button>
-    </p>
-    <p v-if="restReminderVisible" class="pet-rest-reminder" data-testid="mallow-pet-rest-reminder">
-      {{ MALLOW_PET_LATE_NIGHT_REMINDER }}
-      <button type="button" data-testid="mallow-pet-rest-reminder-dismiss" @click="dismissRestReminder">
         {{ t('mallowPetWindow.restReminderAck') }}
       </button>
     </p>
@@ -82,25 +84,9 @@
       <MallowGrowthBadge :stage="growthStage" :progress="growthProgress" />
     </div>
 
-    <div class="pet-growth" data-testid="mallow-pet-growth">
-      <MallowGrowthBadge :stage="growthStage" :progress="growthProgress" />
-    </div>
-
     <div v-if="menuOpen" class="pet-menu" data-testid="mallow-pet-menu" role="menu">
       <button type="button" data-testid="mallow-pet-menu-open-chat" role="menuitem" @click="onOpenChat">
         {{ t('mallowPetWindow.x66') }}
-      </button>
-      <div class="pet-menu-label" aria-hidden="true">{{ t('mallowPetWindow.x67') }}</div>
-      <button
-        v-for="m in modeOptions"
-        :key="m.id"
-        type="button"
-        :data-testid="`mallow-pet-menu-mode-${m.id}`"
-        role="menuitemradio"
-        :aria-checked="pet.mode.value === m.id"
-        @click="onModePick(m.id)"
-      >
-        {{ m.label }} {{ pet.mode.value === m.id ? ' ✓' : '' }}
       </button>
       <button type="button" data-testid="mallow-pet-menu-dnd" role="menuitemcheckbox" :aria-checked="pet.dnd.value" @click="onDndToggle">
         {{ pet.dnd.value ? t('mallowPetWindow.x68') : t('mallowPetWindow.x69') }}
@@ -154,8 +140,6 @@ const emit = defineEmits<{
   'open-chat': []
   /** 用户在菜单里选了隐藏：宿主应调 mallow_pet_hide 关原生窗口。 */
   hide: []
-  /** 用户在菜单里换了模式（换装）。 */
-  'mode-change': [mode: ModeId]
   /** 勿扰开关变化。 */
   'dnd-change': [dnd: boolean]
   /** 桌宠恢复显示（宿主调 restorePet 后）。 */
@@ -193,13 +177,6 @@ const restReminderVisible = computed(
 function dismissRestReminder(): void {
   restReminderDismissed.value = true
 }
-
-const modeOptions: Array<{ id: ModeId; label: string }> = [
-  { id: 'video', label: '视频模式（琥珀贝雷帽）' },
-  { id: 'coding', label: '编程模式（薄荷耳机）' },
-  { id: 'office', label: '办公模式（墨蓝领结）' },
-  { id: 'home', label: '主页（雏菊发夹）' },
-]
 
 /** 是否跑在 Tauri 原生窗口里：只看 window.__TAURI__ 是否存在，
  *  不 import @tauri-apps/api（harness 与浏览器预览里没有它）。 */
@@ -293,11 +270,6 @@ function openMenu(): void {
 function onOpenChat(): void {
   menuOpen.value = false
   emit('open-chat')
-}
-
-function onModePick(next: ModeId): void {
-  menuOpen.value = false
-  if (pet.setMode(next)) emit('mode-change', next)
 }
 
 function onDndToggle(): void {
@@ -395,7 +367,7 @@ defineExpose({
   display: flex;
   flex-direction: column;
   align-items: center;
-  padding: 8px 6px 10px;
+  padding: var(--sp-2) var(--sp-2) var(--sp-3);
   background: transparent;
   user-select: none;
   z-index: var(--layer-pet);
@@ -530,26 +502,20 @@ defineExpose({
   outline: none;
 }
 
-.pet-menu-label {
-  font-size: 11px;
-  color: var(--mw-text-mute);
-  padding: 6px 8px 2px;
-}
-
 /* 勿扰：娃娃静止（DollCompanion 内部动画全部停掉），只剩状态文字。 */
-.pet-window--dnd :deep(.doll *),
-.pet-window--dnd :deep(.doll *::before),
-.pet-window--dnd :deep(.doll *::after) {
-  animation: none !important;
-  transition: none !important;
+.pet-window--dnd.pet-window--dnd :deep(.doll *),
+.pet-window--dnd.pet-window--dnd :deep(.doll *::before),
+.pet-window--dnd.pet-window--dnd :deep(.doll *::after) {
+  animation: none;
+  transition: none;
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .pet-window *,
-  .pet-window *::before,
-  .pet-window *::after {
-    animation: none !important;
-    transition: none !important;
+  .pet-window.pet-window *,
+  .pet-window.pet-window *::before,
+  .pet-window.pet-window *::after {
+    animation: none;
+    transition: none;
   }
 }
 </style>

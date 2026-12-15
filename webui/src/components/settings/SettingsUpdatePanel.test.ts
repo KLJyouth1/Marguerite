@@ -110,7 +110,7 @@ describe('SettingsUpdatePanel', () => {
     app.unmount()
   })
 
-  it('shows the verified Windows installer again without a relaunch action', async () => {
+  it('shows a manually downloaded installer without claiming signature verification or a relaunch action', async () => {
     const api = desktopUpdateApi({
       status: 'downloaded',
       canNativeInstall: false,
@@ -121,15 +121,47 @@ describe('SettingsUpdatePanel', () => {
     })
     const { app, el } = await mountPanel(api)
 
-    expect(el.textContent).toContain('Verified')
-    expect(el.textContent).toContain('verified against the canonical GitHub checksum')
+    expect(el.textContent).toContain('Downloaded')
+    expect(el.textContent).toContain('downloaded to your computer')
+    expect(el.textContent).not.toContain('verified against the canonical GitHub checksum')
+    expect(el.textContent).not.toContain('shown in its folder')
+    expect(el.textContent).not.toContain('Installer verified')
     const show = el.querySelector('[data-testid="settings-update-download"]') as HTMLButtonElement
-    expect(show.textContent).toContain('Show installer')
+    expect(show.textContent).toContain('Download again')
     show.click()
     await settle()
 
     expect(api.downloadUpdate).toHaveBeenCalledTimes(1)
     expect(el.querySelector('[data-testid="settings-update-relaunch"]')).toBeNull()
+    app.unmount()
+  })
+
+  it('does not claim a failed integrity check deleted the installer or used a GitHub checksum', async () => {
+    const api = desktopUpdateApi({
+      status: 'error',
+      canNativeInstall: true,
+      installMode: 'native',
+      errorCode: 'integrity_failed',
+    })
+    const { app, el } = await mountPanel(api)
+
+    expect(el.textContent).toContain('failed integrity verification and was not installed')
+    expect(el.textContent).not.toContain('was deleted')
+    expect(el.textContent).not.toContain('canonical GitHub checksum')
+    app.unmount()
+  })
+
+  it('does not claim a missing GitHub checksum when updater signatures are unavailable', async () => {
+    const api = desktopUpdateApi({
+      status: 'error',
+      canNativeInstall: true,
+      installMode: 'native',
+      errorCode: 'checksum_unavailable',
+    })
+    const { app, el } = await mountPanel(api)
+
+    expect(el.textContent).toContain('checksum or updater signature')
+    expect(el.textContent).not.toContain('canonical GitHub checksum')
     app.unmount()
   })
 

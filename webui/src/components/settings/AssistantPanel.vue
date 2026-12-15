@@ -598,7 +598,7 @@ onMounted(() => {
 
 .assistant__input {
   background: var(--bg);
-  border: 1px solid var(--border);
+  border: 1px solid var(--border-strong);
   border-radius: var(--radius-md);
   color: var(--text);
   font: inherit;
@@ -663,7 +663,7 @@ onMounted(() => {
   flex-shrink: 0;
   font-size: var(--fs-xs);
   min-height: 30px;
-  padding: 4px var(--sp-2);
+  padding: var(--sp-1) var(--sp-2);
 }
 
 .assistant__row .assistant__action:focus-visible {

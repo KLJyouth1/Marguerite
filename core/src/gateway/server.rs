@@ -22,6 +22,7 @@ use axum::http::{header, HeaderMap, HeaderName, HeaderValue, StatusCode};
 use axum::response::{IntoResponse, Redirect, Response};
 use axum::routing::{any, get};
 use axum::Router;
+use futures_util::FutureExt as _;
 use futures_util::StreamExt;
 use serde_json::Value;
 use tokio::sync::mpsc;
@@ -32,8 +33,9 @@ use crate::gateway::auth;
 use crate::gateway::events::envelope_to_frame;
 use crate::gateway::methods::{dispatch, GatewayContext};
 use crate::gateway::protocol::{
-    challenge_frame, err_frame, hello_frame, ok_frame, parse_connect_params, parse_inbound,
-    pong_frame, tick_frame, RpcError, SUPPORTED_EVENTS, SUPPORTED_METHODS, TICK_INTERVAL_MS,
+    challenge_frame, err_frame, hello_frame_with_principal, ok_frame, parse_connect_params,
+    parse_inbound, pong_frame, tick_frame, RpcError, SUPPORTED_EVENTS, SUPPORTED_METHODS,
+    TICK_INTERVAL_MS,
 };
 use crate::persistence::config::Config;
 use crate::pyengine::client::PyGatewayClient;
@@ -310,6 +312,24 @@ pub fn build_router(state: Arc<GatewayState>) -> Router {
         // 侧车在线走真值，离线时如实回「无更新通道」，**不再落到通配代理回 501**
         // （真机实测：每次页面加载都在浏览器控制台留一条 501 Not Implemented）。
         .route("/api/system/update", get(api_system_update))
+        // 手机端配对 REST 面（任务 #14）：`Net.kt::DesktopLink` 直连这三条，凭据是
+        // 配对码/逐设备令牌（`crate::node` 台账），**不是**网关主令牌，也不得落进
+        // 下面的侧车通配代理——Python 侧车没有这套台账。详见 `gateway/phone.rs` 模块头。
+        .route(
+            "/api/phone/redeem",
+            axum::routing::post(crate::gateway::phone::redeem),
+        )
+        .route(
+            "/api/phone/progress",
+            axum::routing::post(crate::gateway::phone::progress),
+        )
+        .route(
+            "/api/phone/revoke",
+            axum::routing::post(crate::gateway::phone::revoke),
+        )
+        // 手机 `probe()`（Net.kt:111-116）GET /phone 只断言 200 可达：复用控制台入口
+        // （SPA 首屏）。真正的配对输入发生在 Android 端自己的界面里。
+        .route("/phone", get(control_root))
         // 其它 /api/* → 侧车 REST 代理（侧车离线才回 501 JSON，见 sidecar_proxy 模块头）。
         // 必须**明确**回 JSON，不能落进 SPA 静态回退（否则前端 JSON.parse 抛错、失败被静默吞掉）。
         // 用 any() 覆盖所有方法；上面按方法注册的具体端点（如 /api/health、/api/approvals*、
@@ -344,6 +364,32 @@ pub fn build_router(state: Arc<GatewayState>) -> Router {
 /// 启动网关：绑定 127.0.0.1:<port> 并运行至进程结束
 ///
 /// 先尝试启动 Python 侧车（失败降级纯 Rust 模式，不阻塞主线启动）。
+/// 进程退出信号（SIGINT / SIGTERM）：交给 axum 做优雅关闭。
+///
+/// 只负责「等一个信号」；真正的资源回收在 `run()` 里 serve 返回之后统一执行。
+async fn shutdown_signal() {
+    let ctrl_c = async {
+        // 某些嵌入场景没有控制台信号源，注册失败不应阻止服务运行。
+        let _ = tokio::signal::ctrl_c().await;
+    };
+    #[cfg(unix)]
+    let terminate = async {
+        match tokio::signal::unix::signal(tokio::signal::unix::SignalKind::terminate()) {
+            Ok(mut sig) => {
+                sig.recv().await;
+            }
+            Err(_) => std::future::pending::<()>().await,
+        }
+    };
+    #[cfg(not(unix))]
+    let terminate = std::future::pending::<()>();
+    tokio::select! {
+        _ = ctrl_c => {}
+        _ = terminate => {}
+    }
+    tracing::info!("收到退出信号，网关开始优雅关闭");
+}
+
 pub async fn run(state: Arc<GatewayState>, port: u16) -> anyhow::Result<()> {
     // 启动时从 config.yaml 恢复运行时模式（bloom.parallel_enabled=true → Bloom），
     // 否则前端 mode.switch 切换后重启会丢失模式。
@@ -415,6 +461,9 @@ pub async fn run(state: Arc<GatewayState>, port: u16) -> anyhow::Result<()> {
     // 触发面与 chat 完全解耦——此前只在每轮对话结束后触发，没有对话时定时任务是死的。
     tokio::spawn(crate::schedule::runner::spawn_default(state.bus.clone()));
 
+    // CST-02：记忆生命周期低频巡检（容量闸门 + 遗忘曲线），库不存在时跳过且不建库。
+    crate::memory::maintenance::spawn_periodic();
+
     // 回合级断点启动诊断：告诉用户「有几轮可续跑」，而不是静默丢弃。
     // 真正的续跑发生在同一回合重试时（`turn-<n>` 键相同），这里不自动重放。
     match crate::agent::turn_checkpoint::TurnCheckpointStore::open_default() {
@@ -459,7 +508,47 @@ pub async fn run(state: Arc<GatewayState>, port: u16) -> anyhow::Result<()> {
         }
     });
 
-    let listener = tokio::net::TcpListener::bind(("127.0.0.1", port)).await?;
+    // 监听地址的唯一合法判据是 `crate::node::decide_bind`（三重与：显式 opt-in
+    // ∧ 至少一台未撤销设备 ∧ RFC1918）。任何绕过它的 bind() 都是缺陷。
+    //
+    // 回落策略：判定失败时**回落回环并告警**，不拒绝启动。理由是代价不对称——
+    // 一个配置笔误（写了 `0.0.0.0`、或开了开关但没配对设备）若导致应用起不来，
+    // 用户会当成崩溃；回落回环只是「手机连不上」，且日志里写了真实原因。
+    // 反过来，成功路径不会因为「少一个条件」而放宽：三条缺一条就不绑。
+    let requested_host = state
+        .config
+        .gateway
+        .bind_host
+        .as_deref()
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+        .unwrap_or("127.0.0.1");
+    let opted_in = state.config.gateway.lan_opt_in;
+    let active_devices = crate::node::load_registry().active_device_count();
+    let bind_host = match crate::node::decide_bind(requested_host, opted_in, active_devices) {
+        Ok(crate::node::BindDecision::Loopback) => "127.0.0.1".to_string(),
+        Ok(crate::node::BindDecision::PrivateLan) => {
+            tracing::info!(
+                host = %requested_host,
+                active_devices,
+                "局域网监听已开启（opt-in ∧ 已配对设备 ∧ RFC1918 三条同时成立）"
+            );
+            requested_host.to_string()
+        }
+        Err(err) => {
+            tracing::warn!(
+                requested = %requested_host,
+                opted_in,
+                active_devices,
+                reason = err.as_str(),
+                explain = err.explain(),
+                "局域网监听被拒绝，回落回环 127.0.0.1"
+            );
+            "127.0.0.1".to_string()
+        }
+    };
+
+    let listener = tokio::net::TcpListener::bind((bind_host.as_str(), port)).await?;
     let addr = listener.local_addr()?;
     // 实例指针：按**实际端口**写一份「数据目录 / token 路径」定位文件。
     // 数据目录被 `MARGUERITE_DATA_DIR` 改到别处时，旧路径的 gateway-token 是另一份
@@ -477,9 +566,15 @@ pub async fn run(state: Arc<GatewayState>, port: u16) -> anyhow::Result<()> {
         %addr,
         webui = %state.webui_dir.display(),
         py_engine = py_sidecar().is_some(),
-        "Marguerite 网关已启动（仅回环 127.0.0.1，绝不暴露公网）"
+        lan = (bind_host != "127.0.0.1"),
+        "Marguerite 网关已启动（默认仅回环 127.0.0.1；lan=true 表示已按 decide_bind 三重与放行局域网）"
     );
-    let serve_result = axum::serve(listener, build_router(state)).await;
+    // 审计 CRT-08：原先直接 `serve(..).await`，SIGTERM / Ctrl+C 会让进程立刻消失，
+    // 会话落盘、插件子进程回收（下面的 stop_all）都来不及执行。挂上优雅关闭后，
+    // 先停止接收新连接、等在途请求结束，再走统一的退出清理。
+    let serve_result = axum::serve(listener, build_router(state))
+        .with_graceful_shutdown(shutdown_signal())
+        .await;
     // 退出兜底：回收插件 MCP 子进程（`PROCS` 是 OnceLock，进程退出时不会自然 drop）。
     // 最多等 2s：清理只是兜底，绝不允许拖住网关关闭。
     match tokio::time::timeout(
@@ -514,6 +609,13 @@ async fn api_health(State(state): State<Arc<GatewayState>>) -> impl IntoResponse
         // 实例数据目录：隔离运行 / Safe Mode / 多实例排查时，先看这里就能知道
         // token 与台账落在哪，不必再猜第二份路径。
         "data_dir": crate::persistence::config::Config::data_dir().to_string_lossy(),
+        // R16：事件总线丢帧可观测。`dropped` / `terminal_lost` 若只进 warn 与原子计数，
+        // UI 与 doctor 都读不到；这里把 EventBus 自己的
+        // observability_snapshot（dropped / terminal_resends / terminal_lost）
+        // 原样挂到健康响应上。没有全局总线时如实给 null，不伪造 0。
+        "bus": crate::events::global_bus()
+            .map(|bus| bus.observability_snapshot())
+            .unwrap_or(serde_json::Value::Null),
     }))
 }
 
@@ -653,12 +755,72 @@ async fn ws_handler(
 /// 「这一轮不正常」，又不会被单次 RPC 往返（约 1s）误伤。
 const SLOW_LOOP_SPIN_WARN: Duration = Duration::from_secs(5);
 
-/// `send_text` 单次写耗时告警阈值（纯观测，**不改** 10s 写超时上界与错误处理）。
+/// `send_text` 单次写耗时告警阈值（纯观测，不改写超时上界与错误处理）。
 ///
 /// 正常 loopback 写是亚毫秒级；RPC 往返的 ~1s 落在 select「等待就绪」段而非写本身。
-/// 故写耗时 > 1s 已是对端读窗口满（背压）的明确信号，远早于 5s spin / 10s 超时，
+/// 故写耗时 > 1s 已是对端读窗口满（背压）的明确信号，远早于 5s spin 与写超时上界，
 /// 用于把「spin 高」归因到「确实卡在 socket.send 的 .await」还是「只是被挂起/空等」。
 const SLOW_SEND_WARN: Duration = Duration::from_secs(1);
+
+// 写超时策略（基线 / 每 MiB 宽限 / 上界）已收拢到
+// `crate::agent::timeout_resolver::send_timeout_for`：网关不再自带超时常量，
+// 与「超时预算只有一处真源」的纪律一致（审计 R2 的自适应语义不变）。
+
+/// 响应回流通道容量（每连接）。
+///
+/// 审计 R1 / 台账 LS-02：原先用 `unbounded_channel`，慢方法的响应在对端读窗口满时
+/// 可以无界堆积。改为有界 `channel(RESP_CHANNEL_CAPACITY)`。取 256（≈ 4×
+/// `MAX_INFLIGHT_PER_CONN`）：在途上限已把同连接未回帧压到 ≤64，正常路径下通道
+/// 根本填不满；留 4 倍余量是为了「事件循环短暂被写停滞挂住 + 在途响应集中回投」
+/// 的突发不误伤健康连接。真越过 256 说明在途计数被某条路径绕过（失控堆积），
+/// 此时不再堆积内存：计入溢出计数、置位断连标志，由事件循环主动关连接。
+const RESP_CHANNEL_CAPACITY: usize = 256;
+
+/// 响应回流溢出的进程级累计计数（LS-02 溢出计数，经 `events.health` RPC 读出）。
+static RESP_OVERFLOW_TOTAL: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+
+/// `events.health`（LS-01）读取点：响应回流通道的容量与累计溢出（丢弃）计数。
+///
+/// 溢出即「收到请求 → 必定回帧」契约让位于「有界内存 + 主动断连」的位置，
+/// 长稳调参必须能看到它发生了多少次，否则计数只是写进日志的孤儿。
+pub fn resp_overflow_snapshot() -> Value {
+    serde_json::json!({
+        "capacity": RESP_CHANNEL_CAPACITY,
+        "overflowDropped": RESP_OVERFLOW_TOTAL.load(std::sync::atomic::Ordering::Relaxed),
+    })
+}
+
+/// 进程级在途 dispatch 默认上限（审计 R11）。
+///
+/// 单连接上限 `MAX_INFLIGHT_PER_CONN` 挡不住「开很多连接」：每条连接都能各自占满
+/// 64 个在途任务，慢方法 runtime 的 worker 会被全局耗尽，
+/// 表现为所有会话一起「半分钟才开始流」。可用环境变量覆盖。
+const GLOBAL_MAX_INFLIGHT_DEFAULT: usize = 512;
+
+/// 覆盖进程级在途上限的环境变量。
+const GLOBAL_MAX_INFLIGHT_ENV: &str = "MARGUERITE_GATEWAY_MAX_INFLIGHT";
+
+/// 进程级在途 dispatch 计数。
+static GLOBAL_INFLIGHT: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+
+/// 读进程级在途上限：环境变量优先（非法值回落到默认，不静默当成 0）。
+fn global_max_inflight() -> usize {
+    match std::env::var(GLOBAL_MAX_INFLIGHT_ENV) {
+        Ok(raw) => match raw.trim().parse::<usize>() {
+            Ok(v) if v > 0 => v,
+            _ => {
+                tracing::warn!(
+                    env = GLOBAL_MAX_INFLIGHT_ENV,
+                    value = %raw,
+                    default = GLOBAL_MAX_INFLIGHT_DEFAULT,
+                    "进程级在途上限环境变量非法，回落到默认值"
+                );
+                GLOBAL_MAX_INFLIGHT_DEFAULT
+            }
+        },
+        Err(_) => GLOBAL_MAX_INFLIGHT_DEFAULT,
+    }
+}
 
 /// `spawn_slow_dispatch` 投递耗时告警阈值（纯观测）。
 ///
@@ -683,10 +845,24 @@ async fn handle_ws(mut socket: WebSocket, state: Arc<GatewayState>) {
 
     // 慢方法的响应回流通道。dispatch 在独立任务里跑，响应经这里回到事件循环
     // 发送；循环本身不等待 dispatch，因此始终能服务 ping / tick / 事件推送。
-    let (resp_tx, mut resp_rx) = mpsc::unbounded_channel::<String>();
+    //
+    // 审计 R1：改有界通道。溢出时不能丢帧（「收到请求 → 必定回帧」契约见
+    // `spawn_slow_dispatch`），因此改为置位 `resp_overflowed` 让事件循环主动断连：
+    // 客户端看到连接关闭后可重连重试，而慢方法 runtime 的 worker 不会被一条
+    // 卡死的连接长期占住。
+    let (resp_tx, mut resp_rx) = mpsc::channel::<String>(RESP_CHANNEL_CAPACITY);
+    let resp_overflowed = Arc::new(std::sync::atomic::AtomicBool::new(false));
     // 单连接在途 dispatch 上限：防止异常客户端用海量请求把进程撑爆。
     // 正常 UI 并发远低于此（关键读 + 若干元数据读）。
     const MAX_INFLIGHT_PER_CONN: usize = 64;
+    // 审计 CRT-12：在途上限只挡「并发」，挡不住「无限快的小请求」。按连接加一个
+    // 宽松令牌桶（正常 UI 启动峰值几十个请求，远低于此），超限回 JSON-RPC 错误，
+    // 不主动断连（避免一次抖动把健康客户端踢下线）。
+    const WS_RATE_CAPACITY: u32 = 256;
+    const WS_RATE_REFILL_PER_SEC: f64 = 32.0;
+    let mut ws_bucket = crate::gateway::rate_limit::TokenBucket::new(
+        crate::gateway::rate_limit::BucketConfig::new(WS_RATE_CAPACITY, WS_RATE_REFILL_PER_SEC),
+    );
     let inflight = Arc::new(std::sync::atomic::AtomicUsize::new(0));
 
     // 2) 握手第二步：等待 connect req（10s 超时），校验 token
@@ -696,9 +872,9 @@ async fn handle_ws(mut socket: WebSocket, state: Arc<GatewayState>) {
         started_at: state.started_at,
         bus: Arc::new(state.bus.clone()),
     };
-    if !await_connect(&mut socket, &state).await {
+    let Some(principal) = await_connect(&mut socket, &state).await else {
         return;
-    }
+    };
     let mut event_rx: Option<mpsc::Receiver<Envelope>> = Some(state.bus.subscribe("**"));
 
     // 3) 认证后事件循环：ws 入站 / 总线事件 / tick / 空闲看门狗
@@ -707,8 +883,24 @@ async fn handle_ws(mut socket: WebSocket, state: Arc<GatewayState>) {
     // 主动断开，避免僵尸连接长期占用。阈值须高于客户端 ping 周期（55s）与
     // 重连抖动上限，避免误杀健康连接。
     let mut last_inbound = std::time::Instant::now();
-    const IDLE_TIMEOUT_SECS: u64 = 180;
+    /// 空闲看门狗阈值（秒）。取值来自 `heartbeat-config.json` —— 心跳阈值的单一常量源，
+    /// 前端 `webui/src/lib/rpc.ts` 读同一份文件，任一侧都不得再写死字面量。
+    ///
+    /// 解析一次后缓存：每条连接不必重复解析 JSON。
+    fn idle_timeout_secs() -> u64 {
+        static CACHE: std::sync::OnceLock<u64> = std::sync::OnceLock::new();
+        *CACHE.get_or_init(|| {
+            serde_json::from_str::<serde_json::Value>(include_str!("heartbeat-config.json"))
+                .ok()
+                .and_then(|v| v.get("idle_timeout_ms").and_then(|x| x.as_u64()))
+                .map(|ms| ms / 1000)
+                .unwrap_or(180)
+        })
+    }
     loop {
+        if resp_overflow_disconnect_due(&resp_overflowed) {
+            break;
+        }
         let loop_entered = std::time::Instant::now();
         // 分支级计时归属（纯观测，**不改** select 行为/biased 顺序/超时）：记录本轮
         // 实际进入的分支名与分支体起点。轮底 spin 超阈时据此把总耗时拆成：
@@ -767,6 +959,41 @@ async fn handle_ws(mut socket: WebSocket, state: Arc<GatewayState>) {
                             tracing::warn!("ws: frame missing id or method (id={}, method={})", id, method);
                             continue;
                         }
+                        if ws_bucket.try_consume(1).is_err() {
+                            let err = RpcError::new(
+                                "RATE_LIMITED",
+                                "请求速率超限（按连接令牌桶），请稍后重试",
+                            );
+                            let resp = err_frame(&id, &err).to_string();
+                            if send_text(&mut socket, &resp).await.is_err() {
+                                break;
+                            }
+                            continue;
+                        }
+                        // P0 遥控链路：设备令牌连接逐方法过 NodeScope 判定。
+                        //
+                        // 放在速率限制**之后**、dispatch **之前**，是有意的：
+                        // ① 之后 —— 令牌桶先挡洪水，避免「拿一台只读设备刷出海量拒绝事件」
+                        //    把台账写爆（`NodeEvent` 有 EVENT_CAP，但被刷满会挤掉真事件）；
+                        // ② 之前 —— 绝不能让越权方法进到 `dispatch`，因为 dispatch 里
+                        //    不少臂会直接产生副作用（起子进程、写盘、发消息），事后拦截等于没拦。
+                        //
+                        // 主令牌连接完全不受影响：`WsPrincipal::Main` 直接跳过这一段。
+                        if let WsPrincipal::Device { device_id } = &principal {
+                            if let Err(err) = authorize_device_method(device_id, &method) {
+                                tracing::warn!(
+                                    device_id = %device_id,
+                                    method = %method,
+                                    code = %err.code,
+                                    "设备令牌调用被拒（作用域不足或方法未对设备开放）"
+                                );
+                                let resp = err_frame(&id, &err).to_string();
+                                if send_text(&mut socket, &resp).await.is_err() {
+                                    break;
+                                }
+                                continue;
+                            }
+                        }
                         // 慢方法（chat.send / 计划运行 / 上下文压缩 / skills.install）
                         // 绝不 inline await：那会把本连接的整个事件循环堵住数十秒，
                         // 期间 ping、tick、事件推送全部停摆。客户端心跳看门狗
@@ -787,7 +1014,22 @@ async fn handle_ws(mut socket: WebSocket, state: Arc<GatewayState>) {
                             }
                             continue;
                         }
+                        // 审计 R11：进程级在途上限。单连接上限挡不住「开很多连接」，
+                        // 每条连接各自占满 64 个在途任务会把慢方法 runtime 的 worker 耗尽。
+                        let global_limit = global_max_inflight();
+                        if GLOBAL_INFLIGHT.load(std::sync::atomic::Ordering::Relaxed) >= global_limit {
+                            let err = RpcError::new(
+                                "OVERLOADED",
+                                format!("网关全局在途请求已达上限（{global_limit}），请稍后重试"),
+                            );
+                            let resp = err_frame(&id, &err).to_string();
+                            if send_text(&mut socket, &resp).await.is_err() {
+                                break;
+                            }
+                            continue;
+                        }
                         inflight.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+                        GLOBAL_INFLIGHT.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
                         active_branch = "inbound_spawn_dispatch";
                         let spawn_start = std::time::Instant::now();
                         spawn_slow_dispatch(
@@ -797,6 +1039,7 @@ async fn handle_ws(mut socket: WebSocket, state: Arc<GatewayState>) {
                             id,
                             resp_tx.clone(),
                             Arc::clone(&inflight),
+                            Arc::clone(&resp_overflowed),
                         );
                         let spawn_elapsed = spawn_start.elapsed();
                         if spawn_elapsed > SLOW_SPAWN_WARN {
@@ -854,11 +1097,11 @@ async fn handle_ws(mut socket: WebSocket, state: Arc<GatewayState>) {
                 }
             }
             _ = tokio::time::sleep_until(tokio::time::Instant::from_std(
-                last_inbound + Duration::from_secs(IDLE_TIMEOUT_SECS),
+                last_inbound + Duration::from_secs(idle_timeout_secs()),
             )) => {
                 // 空闲看门狗直接 break 关闭连接，不经轮底 spin 归因；其观测即下面的 info!。
                 tracing::info!(
-                    idle_secs = IDLE_TIMEOUT_SECS,
+                    idle_secs = idle_timeout_secs(),
                     "网关连接空闲超时，主动关闭"
                 );
                 break;
@@ -917,13 +1160,66 @@ static SLOW_RUNTIME: std::sync::OnceLock<tokio::runtime::Runtime> = std::sync::O
 #[cfg(not(test))]
 fn slow_runtime() -> &'static tokio::runtime::Runtime {
     SLOW_RUNTIME.get_or_init(|| {
+        // 审计 CRT-02：固定 2 个 worker 会让全部长任务（对话回合 / 计划实施 /
+        // skills.install）挤在两条线程上，两个会话同时进同步段就把第三个会话
+        // 排到「半分钟才开始流」。下限 4 覆盖多标签页 + TUI 的常态并发，
+        // 上限跟随机器核数，避免在 64 核机器上开过多线程。
+        const MIN_SLOW_WORKERS: usize = 4;
+        let workers = std::thread::available_parallelism()
+            .map(|n| n.get())
+            .unwrap_or(MIN_SLOW_WORKERS)
+            .max(MIN_SLOW_WORKERS);
         tokio::runtime::Builder::new_multi_thread()
-            .worker_threads(2)
+            .worker_threads(workers)
             .thread_name("marguerite-slow-dispatch")
             .enable_all()
             .build()
             .expect("慢方法 runtime 应可构建")
     })
+}
+
+/// 把响应帧推入连接的响应回流通道（台账 LS-02：有界 + 溢出计数）。
+///
+/// 满载时既不阻塞慢方法 runtime 的 worker，也不静默丢帧（丢帧会破
+/// 「收到请求 → 必定回帧」契约），而是递增进程级溢出计数 `RESP_OVERFLOW_TOTAL`
+/// 并置位 `resp_overflowed` —— 事件循环在轮顶经 [`resp_overflow_disconnect_due`]
+/// 看到置位即关闭连接，客户端看到连接断开后可重连重试。
+/// 返回该帧是否成功入队。
+fn push_response(
+    resp_tx: &mpsc::Sender<String>,
+    resp: String,
+    method: &str,
+    resp_overflowed: &std::sync::atomic::AtomicBool,
+) -> bool {
+    match resp_tx.try_send(resp) {
+        Ok(()) => true,
+        Err(mpsc::error::TrySendError::Full(_)) => {
+            let total = RESP_OVERFLOW_TOTAL.fetch_add(1, std::sync::atomic::Ordering::Relaxed) + 1;
+            resp_overflowed.store(true, std::sync::atomic::Ordering::Relaxed);
+            tracing::error!(
+                method,
+                capacity = RESP_CHANNEL_CAPACITY,
+                overflow_total = total,
+                "ws: 响应回流通道已满，置位断连（对端读窗口满且长期未消费）"
+            );
+            false
+        }
+        // 通道随连接存活；接收端已退出说明循环已结束，无需处理。
+        Err(mpsc::error::TrySendError::Closed(_)) => false,
+    }
+}
+
+/// 事件循环轮顶的溢出判定（台账 LS-02「主动断连」的唯一入口，便于单测钉住）。
+fn resp_overflow_disconnect_due(resp_overflowed: &std::sync::atomic::AtomicBool) -> bool {
+    if !resp_overflowed.load(std::sync::atomic::Ordering::Relaxed) {
+        return false;
+    }
+    tracing::error!(
+        overflow_total = RESP_OVERFLOW_TOTAL.load(std::sync::atomic::Ordering::Relaxed),
+        capacity = RESP_CHANNEL_CAPACITY,
+        "ws: 响应回流通道溢出，主动断开连接（客户端可重连重试）"
+    );
+    true
 }
 
 /// 把慢方法分派到独立 runtime 执行，响应经 channel 回流原连接的事件循环。
@@ -935,18 +1231,33 @@ fn spawn_slow_dispatch(
     method: String,
     params: Value,
     id: String,
-    resp_tx: mpsc::UnboundedSender<String>,
+    resp_tx: mpsc::Sender<String>,
     inflight: Arc<std::sync::atomic::AtomicUsize>,
+    resp_overflowed: Arc<std::sync::atomic::AtomicBool>,
 ) {
     let task = async move {
         // 守卫必须活在整个 dispatch 期间：任务结束（含 panic）时才递减。
         let _guard = InflightGuard(inflight);
-        let resp = match dispatch(&ctx, &method, params).await {
-            Ok(payload) => ok_frame(&id, payload).to_string(),
-            Err(e) => err_frame(&id, &e).to_string(),
+        // 审计 CRT-03：dispatch panic 时 `resp_tx.send` 不会执行，连接只能靠前端超时
+        // 重试。catch_unwind 把 panic 转成一条明确的 JSON-RPC 错误帧，并保住
+        // 「收到请求 → 必定回帧」的契约（panic 信息不进入线上，仅落日志）。
+        let outcome = std::panic::AssertUnwindSafe(dispatch(&ctx, &method, params))
+            .catch_unwind()
+            .await;
+        let resp = match outcome {
+            Ok(Ok(payload)) => ok_frame(&id, payload).to_string(),
+            Ok(Err(e)) => err_frame(&id, &e).to_string(),
+            Err(_) => {
+                tracing::error!(method = %method, "慢方法 dispatch 发生 panic，已回错误帧");
+                err_frame(
+                    &id,
+                    &RpcError::internal("请求处理发生内部错误（panic 已被捕获）"),
+                )
+                .to_string()
+            }
         };
-        // 通道随连接存活；发送失败说明循环已退出，无需处理。
-        let _ = resp_tx.send(resp);
+        // 审计 R1 / 台账 LS-02：通道有界，满载时计数 + 置位断连（见 `push_response`）。
+        push_response(&resp_tx, resp, &method, &resp_overflowed);
     };
     // **单测不切独立 runtime**：测试的配置目录隔离是 `thread_local`
     // （`persistence::OVERRIDE_CONFIG_DIR`），只在当前线程可见。若把 dispatch
@@ -968,12 +1279,15 @@ fn spawn_slow_dispatch(
 /// 其它请求的响应）一起挂起——表现为「运行任务期间前端完全收不到帧、
 /// 心跳超时后被动重连」。这里有界等待，超时即让调用方断开连接。
 async fn send_text(socket: &mut WebSocket, text: &str) -> Result<(), axum::Error> {
-    // 写耗时观测（纯观测，**不改** 10s 超时上界与错误处理）：证实/证伪背压主推断。
+    // 写耗时观测（纯观测）：证实/证伪背压主推断。
     // 覆盖所有调用方（含 ping/pong、OVERLOADED 等走 continue、不经轮底 spin 告警的路径）。
     let write_start = std::time::Instant::now();
     let bytes = text.len();
     let fut = socket.send(Message::Text(text.into()));
-    let res = match tokio::time::timeout(Duration::from_secs(10), fut).await {
+    // 审计 R2：超时按体量自适应。小帧沿用 10s（心跳/tick 失败语义不变），
+    // 大帧按每 MiB 放宽，钳到 resolver 的写超时上界。
+    let timeout = crate::agent::timeout_resolver::send_timeout_for(bytes);
+    let res = match tokio::time::timeout(timeout, fut).await {
         Ok(res) => res,
         Err(_) => Err(axum::Error::new("ws send timeout")),
     };
@@ -982,19 +1296,24 @@ async fn send_text(socket: &mut WebSocket, text: &str) -> Result<(), axum::Error
         tracing::warn!(
             write_ms = write_elapsed.as_millis(),
             bytes,
+            timeout_ms = timeout.as_millis(),
             timed_out = res.is_err(),
-            "ws: send_text 写耗时异常（背压观测：对端读窗口满→socket.send 阻塞；timed_out=true 即达 10s 写超时上界）"
+            "ws: send_text 写耗时异常（背压观测：对端读窗口满→socket.send 阻塞；timed_out=true 即达本次写超时上界）"
         );
     }
     res
 }
 
 /// 在途 dispatch 计数守卫：任务结束（含 panic）时必定递减，避免上限被缓慢泄漏占满。
+///
+/// 审计 R11：同时递减进程级计数，否则单连接计数正常而全局计数单调泄漏，
+/// 进程级上限会在运行一段时间后把整个网关锁死。
 struct InflightGuard(Arc<std::sync::atomic::AtomicUsize>);
 
 impl Drop for InflightGuard {
     fn drop(&mut self) {
         self.0.fetch_sub(1, std::sync::atomic::Ordering::Relaxed);
+        GLOBAL_INFLIGHT.fetch_sub(1, std::sync::atomic::Ordering::Relaxed);
     }
 }
 
@@ -1144,16 +1463,27 @@ fn effective_origin_allowlist(state: &GatewayState) -> Vec<String> {
     list
 }
 
-/// 握手：接收 `connect` req 并校验 token；成功则回 HelloOk
-async fn await_connect(socket: &mut WebSocket, state: &GatewayState) -> bool {
+/// 一次 `/ws` 连接的身份。决定每个 RPC 方法要不要过作用域判定。
+#[derive(Debug, Clone, PartialEq, Eq)]
+enum WsPrincipal {
+    /// 网关主令牌（桌面 / CLI / webui）：全部方法，不做作用域判定。
+    Main,
+    /// 设备令牌（手机）：每个方法先过 [`crate::node::scope_map`]。
+    Device { device_id: String },
+}
+
+/// 握手：接收 `connect` req 并校验 token；成功则回 HelloOk。
+///
+/// 返回 [`Some`] = 握手成功且身份已定；[`None`] = 拒绝（响应已发出）。
+async fn await_connect(socket: &mut WebSocket, state: &GatewayState) -> Option<WsPrincipal> {
     let deadline = tokio::time::sleep(Duration::from_secs(10));
     tokio::pin!(deadline);
     loop {
         tokio::select! {
-            _ = &mut deadline => return false,
+            _ = &mut deadline => return None,
             maybe = socket.next() => {
                 let Some(Ok(Message::Text(text))) = maybe else {
-                    return false;
+                    return None;
                 };
                 let text = text.to_string();
                 let Ok(frame) = parse_inbound(&text) else {
@@ -1171,7 +1501,7 @@ async fn await_connect(socket: &mut WebSocket, state: &GatewayState) -> bool {
                         if let Err(e) = send_text(socket, &frame).await {
                             tracing::debug!(err = %e, "协议参数错误响应发送失败");
                         }
-                        return false;
+                        return None;
                     }
                 };
                 // F-T4-01（P0）修复：token **已配置**（`state.token` 非空）时强制校验——
@@ -1185,24 +1515,42 @@ async fn await_connect(socket: &mut WebSocket, state: &GatewayState) -> bool {
                 // token **未配置**（空串：仅测试构造或 token 落盘失败的降级
                 // 路径）时保持开箱即用放行——否则老部署升级后会立刻失联。
                 // 该路径只应出现在非常态场景，故只告警一次，不逐连接刷日志。
-                let token_ok = match params.token.as_deref() {
-                    Some(t) => auth::verify(t, &state.token),
+                //
+                // P0（OPC 遥控链路）在此之上加一条**并列**凭据通道：设备令牌。
+                // 主令牌优先（桌面/CLI/webui 语义完全不变）；主令牌不命中时再查
+                // `crate::node` 台账。台账里只存 SHA-256，所以这里只能做哈希比对。
+                // 已撤销的设备必须回 UNAUTHORIZED（手机端 `Net.kt` 会据此清本地令牌
+                // 并提示重新配对——这正是「设备被踢」唯一正确的客户端行为）。
+                let principal = match params.token.as_deref() {
+                    Some(t) if auth::verify(t, &state.token) => WsPrincipal::Main,
+                    Some(t) => match device_principal_for(t) {
+                        Some(p) => p,
+                        None => {
+                            let err = RpcError::unauthorized();
+                            let frame = err_frame(&id, &err).to_string();
+                            if let Err(e) = send_text(socket, &frame).await {
+                                tracing::debug!(err = %e, "未授权响应发送失败");
+                            }
+                            tracing::warn!("网关连接被拒绝：token 既不是主令牌也不是有效设备令牌");
+                            audit_ws_rejection("ws.connect", "loopback", "unauthorized");
+                            return None;
+                        }
+                    },
                     None if state.token.trim().is_empty() => {
                         warn_no_token_open_box_once();
-                        true
+                        WsPrincipal::Main
                     }
-                    None => false,
+                    None => {
+                        let err = RpcError::unauthorized();
+                        let frame = err_frame(&id, &err).to_string();
+                        if let Err(e) = send_text(socket, &frame).await {
+                            tracing::debug!(err = %e, "未授权响应发送失败");
+                        }
+                        tracing::warn!("网关连接被拒绝：未提供 token");
+                        audit_ws_rejection("ws.connect", "loopback", "unauthorized");
+                        return None;
+                    }
                 };
-                if !token_ok {
-                    let err = RpcError::unauthorized();
-                    let frame = err_frame(&id, &err).to_string();
-                    if let Err(e) = send_text(socket, &frame).await {
-                        tracing::debug!(err = %e, "未授权响应发送失败");
-                    }
-                    tracing::warn!("网关连接被拒绝：token 校验失败");
-                    audit_ws_rejection("ws.connect", "loopback", "unauthorized");
-                    return false;
-                }
                 // 只有在客户端声明的范围包含本服务端版本时才能发 HelloOk。
                 // 此前 min/max 被解析后完全未使用，任何不兼容客户端都会收到 ok:true。
                 let server_protocol = crate::gateway::protocol::PROTOCOL_VERSION;
@@ -1218,17 +1566,119 @@ async fn await_connect(socket: &mut WebSocket, state: &GatewayState) -> bool {
                     if let Err(e) = send_text(socket, &frame).await {
                         tracing::debug!(err = %e, "协议版本拒绝响应发送失败");
                     }
-                    return false;
+                    return None;
                 }
-                // 握手成功：回 HelloOk
-                let hello = hello_frame(&id, SUPPORTED_METHODS, SUPPORTED_EVENTS).to_string();
+                // 握手成功：回 HelloOk。principal 必须如实描述连接身份：
+                // 设备令牌不得拿到本地 owner 的 `isOwner: true`（手机端要靠它做角色分级）。
+                let principal_json = match &principal {
+                    WsPrincipal::Main => {
+                        serde_json::json!({ "isOwner": true, "kind": "local" })
+                    }
+                    WsPrincipal::Device { device_id } => {
+                        let reg = crate::node::load_registry();
+                        let dev = reg.devices().iter().find(|d| &d.id == device_id);
+                        serde_json::json!({
+                            "isOwner": false,
+                            "kind": "device",
+                            "deviceId": device_id,
+                            "label": dev.map(|d| d.label.clone()).unwrap_or_default(),
+                            "scopes": dev
+                                .map(|d| d.scopes.iter().map(|s| s.as_str().to_string()).collect::<Vec<_>>())
+                                .unwrap_or_default(),
+                        })
+                    }
+                };
+                let hello = hello_frame_with_principal(
+                    &id, SUPPORTED_METHODS, SUPPORTED_EVENTS, principal_json,
+                )
+                .to_string();
                 if send_text(socket, &hello).await.is_err() {
-                    return false;
+                    return None;
                 }
-                return true;
+                if let WsPrincipal::Device { device_id } = &principal {
+                    tracing::info!(device_id = %device_id, "设备令牌握手成功：该连接按 NodeScope 逐方法判定");
+                }
+                return Some(principal);
             }
         }
     }
+}
+
+/// 设备令牌 → 连接身份。**已撤销的设备回 [`None`]**（必须落到 UNAUTHORIZED）。
+///
+/// 只读台账，不写 `last_seen_ms`、不写事件：握手只是「证明我是谁」，真正的
+/// 作用域判定在每个方法上做（那里才需要刷新活跃时间与留审计）。把刷新放在握手
+/// 会让「拿着一台已撤销设备的旧令牌反复握手」刷出一堆无意义事件。
+fn device_principal_for(token: &str) -> Option<WsPrincipal> {
+    let reg = crate::node::load_registry();
+    let dev = reg.device_by_token(token)?;
+    if dev.revoked {
+        return None;
+    }
+    Some(WsPrincipal::Device {
+        device_id: dev.id.clone(),
+    })
+}
+
+/// 设备连接调 `method` 的准入判定。
+///
+/// 返回 `Ok(())` = 放行；`Err(RpcError)` = 拒绝（响应已构造好，调用方只管发）。
+///
+/// **拒绝码是 `SCOPE_MISSING` 而不是 `UNAUTHORIZED`**（§4.4 硬约束第 8 条）：
+/// 401 在手机端 `Net.kt` 的分支语义里是「令牌失效，请重新配对」并会清掉本地令牌，
+/// 而作用域缺失时重新配对毫无用处 —— 该做的是回桌面把这台设备升档。
+fn authorize_device_method(device_id: &str, method: &str) -> Result<(), RpcError> {
+    use crate::node::scope_map::{device_method_policy, scope_satisfies, DeviceMethodPolicy};
+
+    let policy = device_method_policy(method);
+    // 先取设备当前作用域。设备在握手之后被撤销/降档时，这里会如实拒（fail-closed），
+    // 不依赖握手那一刻的快照 —— 撤销必须**立刻**生效，而不是等下次重连。
+    let reg = crate::node::load_registry();
+    let Some(dev) = reg.devices().iter().find(|d| d.id == device_id) else {
+        return Err(RpcError::unauthorized());
+    };
+    if dev.revoked {
+        return Err(RpcError::unauthorized());
+    }
+
+    let need = match policy {
+        DeviceMethodPolicy::Denied => {
+            // 未登记 / 治理面：与「作用域不足」区分开，前者可操作（回桌面用主令牌），
+            // 后者也可操作（回桌面升档），但文案不同，混在一起会让排查变难。
+            return Err(RpcError::new(
+                "DEVICE_METHOD_NOT_ALLOWED",
+                format!("设备令牌不能调用 `{method}`（未对设备开放；请在桌面端用主令牌发起）"),
+            ));
+        }
+        DeviceMethodPolicy::Need(s) => s,
+    };
+
+    if !scope_satisfies(&dev.scopes, need) {
+        let held: Vec<&str> = dev.scopes.iter().map(|s| s.as_str()).collect();
+        return Err(RpcError::new(
+            "SCOPE_MISSING",
+            format!(
+                "`{method}` 需要 `{}` 作用域，本设备当前只有 [{}]；请在桌面端「连接设备」里把它升档",
+                need.as_str(),
+                held.join(",")
+            ),
+        ));
+    }
+
+    // 放行：刷新 last_seen + 写 AccessGranted 事件。落盘失败只告警——
+    // 「活跃时间没刷新」不影响本次判定的正确性，与 phone::progress 的取舍一致。
+    let now_ms = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|d| d.as_millis() as i64)
+        .unwrap_or(0);
+    let device_id_owned = device_id.to_string();
+    let mut reg = reg;
+    if reg.authorize_device_by_id(&device_id_owned, need, now_ms) {
+        if let Err(err) = crate::node::save_registry(&reg) {
+            tracing::warn!(err = %err, device_id = %device_id_owned, "设备活跃时间刷新未落盘（不影响本次放行）");
+        }
+    }
+    Ok(())
 }
 
 // ---------------------------------------------------------------------------
@@ -1385,9 +1835,7 @@ static WS_REJECTION_AUDIT: std::sync::Mutex<Option<(std::time::Instant, u64)>> =
 #[cfg(not(test))]
 fn audit_ws_rejection(method: &str, target: &str, reason: &str) {
     let (should_write, suppressed) = {
-        let mut slot = WS_REJECTION_AUDIT
-            .lock()
-            .unwrap_or_else(|e| e.into_inner());
+        let mut slot = WS_REJECTION_AUDIT.lock().unwrap_or_else(|e| e.into_inner());
         let now = std::time::Instant::now();
         match *slot {
             Some((at, count)) if now.duration_since(at) < WS_REJECTION_AUDIT_WINDOW => {
@@ -1419,11 +1867,7 @@ fn audit_ws_rejection(method: &str, target: &str, reason: &str) {
     match crate::audit_store::AuditStore::open_default() {
         Ok(store) => {
             if let Err(e) = store.append(crate::audit_store::AuditRecord::new(
-                ts,
-                "gateway",
-                method,
-                target,
-                &reason,
+                ts, "gateway", method, target, &reason,
             )) {
                 tracing::warn!(err = %e, "安全审计落盘失败（拒绝仍生效）");
             }
@@ -2022,8 +2466,7 @@ fn parse_byte_range(raw: &str, len: usize) -> Option<(usize, usize)> {
     Some((start, end))
 }
 
-async fn fallback(State(state): State<Arc<GatewayState>>) -> Response {
-    let _ = &state;
+async fn fallback(State(_state): State<Arc<GatewayState>>) -> Response {
     Redirect::permanent("/control/").into_response()
 }
 
@@ -2053,6 +2496,52 @@ mod tests {
                 "{status} 是真实失败，不得伪装成无更新通道"
             );
         }
+    }
+
+    /// 台账 LS-02：响应回流通道满时，溢出计数必须递增、断连标志必须置位，
+    /// 且事件循环轮顶判定返回 true（→ `handle_ws` break，连接关闭）。
+    ///
+    /// 为什么不做 e2e 触发：在途上限 `MAX_INFLIGHT_PER_CONN`（64）低于通道容量
+    /// （256），正常路径根本填不满通道 —— 溢出是「在途计数被某条路径绕过」时的
+    /// 兜底，只能由单测直接灌满通道来钉住这条链路。
+    #[test]
+    fn resp_channel_overflow_counts_drop_and_signals_disconnect() {
+        let (tx, _rx) = mpsc::channel::<String>(2);
+        let overflowed = std::sync::atomic::AtomicBool::new(false);
+        let before = RESP_OVERFLOW_TOTAL.load(std::sync::atomic::Ordering::Relaxed);
+
+        assert!(push_response(
+            &tx,
+            "f1".into(),
+            "events.health",
+            &overflowed
+        ));
+        assert!(push_response(
+            &tx,
+            "f2".into(),
+            "events.health",
+            &overflowed
+        ));
+        assert!(
+            !resp_overflow_disconnect_due(&overflowed),
+            "未溢出时不得置位断连标志"
+        );
+        // 通道已满：第三帧必须计入溢出并置位断连标志
+        assert!(!push_response(&tx, "f3".into(), "chat.send", &overflowed));
+        assert_eq!(
+            RESP_OVERFLOW_TOTAL.load(std::sync::atomic::Ordering::Relaxed),
+            before + 1,
+            "通道满时 dropped 计数必须递增"
+        );
+        assert!(
+            resp_overflow_disconnect_due(&overflowed),
+            "溢出后事件循环轮顶判定必须为 true → 连接关闭"
+        );
+
+        // LS-01 `events.health` 的读取点必须与同一计数、同一容量对账
+        let snap = resp_overflow_snapshot();
+        assert_eq!(snap["capacity"], RESP_CHANNEL_CAPACITY as u64);
+        assert_eq!(snap["overflowDropped"], before + 1);
     }
 
     /// `/api/system/update` 独立注册、不经 api_proxy：必须自带 token 校验，
@@ -2089,8 +2578,7 @@ mod tests {
         assert!(unauth.contains("\"code\":\"UNAUTHORIZED\""), "{unauth}");
 
         // 错误 token → 同样 401
-        let wrong =
-            http_request_auth(addr, "GET", "/api/system/update", None, "wrong-token").await;
+        let wrong = http_request_auth(addr, "GET", "/api/system/update", None, "wrong-token").await;
         assert!(
             wrong.starts_with("HTTP/1.1 401"),
             "错误 token 应 401: {wrong}"

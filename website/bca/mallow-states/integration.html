@@ -1,0 +1,131 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>接入规范与待办 — Mallow 状态视频集 | Marguerite</title>
+<meta name="description" content="Mallow 状态视频集接入规范与待办：设置键 marguerite.mallow.gender、切换方案、仍待办的三套形象与四端开关 UI，以及 48 个单个下载入口。">
+<link rel="canonical" href="integration.html">
+<link rel="stylesheet" href="../../assets/bca/bca.css">
+</head>
+<body class="bca" id="top">
+<a class="skip" href="#main">跳到正文</a>
+<header class="nav">
+<div class="nav__inner">
+<a class="brand" href="../../index.html" aria-label="Marguerite 首页">MARGUERITE · BCA</a>
+<nav class="nav__links" aria-label="主导航">
+<a href="../../index.html">首页</a>
+<a href="../../pro.html">产品</a>
+<a href="../../ecosystem.html">生态市场</a>
+<a href="../../docs.html">文档</a>
+<a href="../../download.html">下载</a>
+<a href="../../bca.html" class="is-current" aria-current="page">BCA</a>
+</nav>
+</div>
+</header>
+<nav class="crumbs" aria-label="面包屑">
+<ol>
+<li><a href="../../bca.html">BCA 列表</a></li>
+<li><a href="../mallow-states.html">Mallow 状态视频集</a></li>
+<li><span aria-current="page">接入规范与待办</span></li>
+</ol>
+</nav>
+<main id="main">
+<section class="band">
+<div class="wrap">
+<p class="doc-group">所属项目：<a href="../mallow-states.html">Mallow 状态视频集</a> · 分组：BETA · 实验产品 · ● 已完成</p>
+<h1 class="doc-title">接入规范与待办</h1>
+<p class="cover__lede">设置键与切换方案、仍待办的事项，以及 48 个单个下载入口。</p>
+<p>设置键 <code>marguerite.mallow.gender</code>，默认 <code>w</code>。切换方案为双 <code>&lt;video&gt;</code> 叠放 + 循环边界切换 + 500 毫秒交叉淡化；所有状态的循环起止为同一中性姿势（身体居中、头部不倾斜、嘴角微笑、眼睛睁开），任意两状态在循环边界处为同一帧，不会出现姿势跳变。</p>
+<div class="tablewrap">
+<table>
+<caption>待办与缺失项（如实标注）</caption>
+<thead><tr><th scope="col">项</th><th scope="col">状态</th></tr></thead>
+<tbody>
+<tr><th scope="row">薄荷耳机版状态视频</th><td>没有（待办）</td></tr>
+<tr><th scope="row">墨蓝领结版状态视频</th><td>没有（待办）</td></tr>
+<tr><th scope="row">围巾版状态视频</th><td>没有（待办）</td></tr>
+<tr><th scope="row">四端性别切换开关 UI</th><td>没有（待办）</td></tr>
+<tr><th scope="row">打包下载（48 段整包）</th><td>没有（暂不提供，单个下载见下）</td></tr>
+</tbody>
+</table>
+</div><details>
+<summary>单个状态视频下载（48 个，部署后按实际路径生效）</summary>
+<div class="tablewrap">
+<table>
+<caption>48 个单个下载入口</caption>
+<thead><tr><th scope="col">文件</th><th scope="col">入口</th></tr></thead>
+<tbody>
+<tr><th scope="row"><code>idle-w.mp4</code></th><td><a href="../../assets/mallow/states-v3/idle-w.mp4" download>idle-w.mp4</a></td></tr>
+<tr><th scope="row"><code>idle-m.mp4</code></th><td><a href="../../assets/mallow/states-v3/idle-m.mp4" download>idle-m.mp4</a></td></tr>
+<tr><th scope="row"><code>listening-w.mp4</code></th><td><a href="../../assets/mallow/states-v3/listening-w.mp4" download>listening-w.mp4</a></td></tr>
+<tr><th scope="row"><code>listening-m.mp4</code></th><td><a href="../../assets/mallow/states-v3/listening-m.mp4" download>listening-m.mp4</a></td></tr>
+<tr><th scope="row"><code>thinking-w.mp4</code></th><td><a href="../../assets/mallow/states-v3/thinking-w.mp4" download>thinking-w.mp4</a></td></tr>
+<tr><th scope="row"><code>thinking-m.mp4</code></th><td><a href="../../assets/mallow/states-v3/thinking-m.mp4" download>thinking-m.mp4</a></td></tr>
+<tr><th scope="row"><code>working-w.mp4</code></th><td><a href="../../assets/mallow/states-v3/working-w.mp4" download>working-w.mp4</a></td></tr>
+<tr><th scope="row"><code>working-m.mp4</code></th><td><a href="../../assets/mallow/states-v3/working-m.mp4" download>working-m.mp4</a></td></tr>
+<tr><th scope="row"><code>done-w.mp4</code></th><td><a href="../../assets/mallow/states-v3/done-w.mp4" download>done-w.mp4</a></td></tr>
+<tr><th scope="row"><code>done-m.mp4</code></th><td><a href="../../assets/mallow/states-v3/done-m.mp4" download>done-m.mp4</a></td></tr>
+<tr><th scope="row"><code>error-w.mp4</code></th><td><a href="../../assets/mallow/states-v3/error-w.mp4" download>error-w.mp4</a></td></tr>
+<tr><th scope="row"><code>error-m.mp4</code></th><td><a href="../../assets/mallow/states-v3/error-m.mp4" download>error-m.mp4</a></td></tr>
+<tr><th scope="row"><code>celebrate-w.mp4</code></th><td><a href="../../assets/mallow/states-v3/celebrate-w.mp4" download>celebrate-w.mp4</a></td></tr>
+<tr><th scope="row"><code>celebrate-m.mp4</code></th><td><a href="../../assets/mallow/states-v3/celebrate-m.mp4" download>celebrate-m.mp4</a></td></tr>
+<tr><th scope="row"><code>look-around-w.mp4</code></th><td><a href="../../assets/mallow/states-v3/look-around-w.mp4" download>look-around-w.mp4</a></td></tr>
+<tr><th scope="row"><code>look-around-m.mp4</code></th><td><a href="../../assets/mallow/states-v3/look-around-m.mp4" download>look-around-m.mp4</a></td></tr>
+<tr><th scope="row"><code>head-tilt-confused-w.mp4</code></th><td><a href="../../assets/mallow/states-v3/head-tilt-confused-w.mp4" download>head-tilt-confused-w.mp4</a></td></tr>
+<tr><th scope="row"><code>head-tilt-confused-m.mp4</code></th><td><a href="../../assets/mallow/states-v3/head-tilt-confused-m.mp4" download>head-tilt-confused-m.mp4</a></td></tr>
+<tr><th scope="row"><code>dozing-w.mp4</code></th><td><a href="../../assets/mallow/states-v3/dozing-w.mp4" download>dozing-w.mp4</a></td></tr>
+<tr><th scope="row"><code>dozing-m.mp4</code></th><td><a href="../../assets/mallow/states-v3/dozing-m.mp4" download>dozing-m.mp4</a></td></tr>
+<tr><th scope="row"><code>petted-squint-smile-w.mp4</code></th><td><a href="../../assets/mallow/states-v3/petted-squint-smile-w.mp4" download>petted-squint-smile-w.mp4</a></td></tr>
+<tr><th scope="row"><code>petted-squint-smile-m.mp4</code></th><td><a href="../../assets/mallow/states-v3/petted-squint-smile-m.mp4" download>petted-squint-smile-m.mp4</a></td></tr>
+<tr><th scope="row"><code>proud-bounce-w.mp4</code></th><td><a href="../../assets/mallow/states-v3/proud-bounce-w.mp4" download>proud-bounce-w.mp4</a></td></tr>
+<tr><th scope="row"><code>proud-bounce-m.mp4</code></th><td><a href="../../assets/mallow/states-v3/proud-bounce-m.mp4" download>proud-bounce-m.mp4</a></td></tr>
+<tr><th scope="row"><code>shy-w.mp4</code></th><td><a href="../../assets/mallow/states-v3/shy-w.mp4" download>shy-w.mp4</a></td></tr>
+<tr><th scope="row"><code>shy-m.mp4</code></th><td><a href="../../assets/mallow/states-v3/shy-m.mp4" download>shy-m.mp4</a></td></tr>
+<tr><th scope="row"><code>greeting-w.mp4</code></th><td><a href="../../assets/mallow/states-v3/greeting-w.mp4" download>greeting-w.mp4</a></td></tr>
+<tr><th scope="row"><code>greeting-m.mp4</code></th><td><a href="../../assets/mallow/states-v3/greeting-m.mp4" download>greeting-m.mp4</a></td></tr>
+<tr><th scope="row"><code>focused-listening-w.mp4</code></th><td><a href="../../assets/mallow/states-v3/focused-listening-w.mp4" download>focused-listening-w.mp4</a></td></tr>
+<tr><th scope="row"><code>focused-listening-m.mp4</code></th><td><a href="../../assets/mallow/states-v3/focused-listening-m.mp4" download>focused-listening-m.mp4</a></td></tr>
+<tr><th scope="row"><code>warm-up-w.mp4</code></th><td><a href="../../assets/mallow/states-v3/warm-up-w.mp4" download>warm-up-w.mp4</a></td></tr>
+<tr><th scope="row"><code>warm-up-m.mp4</code></th><td><a href="../../assets/mallow/states-v3/warm-up-m.mp4" download>warm-up-m.mp4</a></td></tr>
+<tr><th scope="row"><code>leisure-w.mp4</code></th><td><a href="../../assets/mallow/states-v3/leisure-w.mp4" download>leisure-w.mp4</a></td></tr>
+<tr><th scope="row"><code>leisure-m.mp4</code></th><td><a href="../../assets/mallow/states-v3/leisure-m.mp4" download>leisure-m.mp4</a></td></tr>
+<tr><th scope="row"><code>look-up-info-w.mp4</code></th><td><a href="../../assets/mallow/states-v3/look-up-info-w.mp4" download>look-up-info-w.mp4</a></td></tr>
+<tr><th scope="row"><code>look-up-info-m.mp4</code></th><td><a href="../../assets/mallow/states-v3/look-up-info-m.mp4" download>look-up-info-m.mp4</a></td></tr>
+<tr><th scope="row"><code>research-w.mp4</code></th><td><a href="../../assets/mallow/states-v3/research-w.mp4" download>research-w.mp4</a></td></tr>
+<tr><th scope="row"><code>research-m.mp4</code></th><td><a href="../../assets/mallow/states-v3/research-m.mp4" download>research-m.mp4</a></td></tr>
+<tr><th scope="row"><code>waiting-w.mp4</code></th><td><a href="../../assets/mallow/states-v3/waiting-w.mp4" download>waiting-w.mp4</a></td></tr>
+<tr><th scope="row"><code>waiting-m.mp4</code></th><td><a href="../../assets/mallow/states-v3/waiting-m.mp4" download>waiting-m.mp4</a></td></tr>
+<tr><th scope="row"><code>farewell-w.mp4</code></th><td><a href="../../assets/mallow/states-v3/farewell-w.mp4" download>farewell-w.mp4</a></td></tr>
+<tr><th scope="row"><code>farewell-m.mp4</code></th><td><a href="../../assets/mallow/states-v3/farewell-m.mp4" download>farewell-m.mp4</a></td></tr>
+<tr><th scope="row"><code>reading-w.mp4</code></th><td><a href="../../assets/mallow/states-v3/reading-w.mp4" download>reading-w.mp4</a></td></tr>
+<tr><th scope="row"><code>reading-m.mp4</code></th><td><a href="../../assets/mallow/states-v3/reading-m.mp4" download>reading-m.mp4</a></td></tr>
+<tr><th scope="row"><code>surprised-w.mp4</code></th><td><a href="../../assets/mallow/states-v3/surprised-w.mp4" download>surprised-w.mp4</a></td></tr>
+<tr><th scope="row"><code>surprised-m.mp4</code></th><td><a href="../../assets/mallow/states-v3/surprised-m.mp4" download>surprised-m.mp4</a></td></tr>
+<tr><th scope="row"><code>sad-w.mp4</code></th><td><a href="../../assets/mallow/states-v3/sad-w.mp4" download>sad-w.mp4</a></td></tr>
+<tr><th scope="row"><code>sad-m.mp4</code></th><td><a href="../../assets/mallow/states-v3/sad-m.mp4" download>sad-m.mp4</a></td></tr>
+</tbody>
+</table>
+</div></details>
+<p class="muted">48 段共约 249 MB，暂不提供打包下载。</p>
+<p class="disclaimer">本页只写已核实事实；缺数据写「没有」，不编造数据、奖项与按钮。</p>
+<p class="pager"><a href="states.html">上一条：状态清单</a> · <a href="../mallow-states.html">返回项目页</a> · <a href="../../bca.html">返回 BCA 列表</a></p>
+</div>
+</section>
+</main>
+<footer class="foot">
+<div class="wrap">
+<h2>站内</h2>
+<ul>
+<li><a href="../../index.html">首页</a></li>
+<li><a href="../../pro.html">产品</a></li>
+<li><a href="../../docs.html">技术文档</a></li>
+<li><a href="../../download.html">下载与校验</a></li>
+<li><a href="../../bca.html">BCA 列表</a></li>
+</ul>
+
+<p class="disclaimer">本页为 BCA 文档级表面，版式取商业计划书 PDF 基线（brand/spec/visual-baseline.json）；事实更新于 2026-12-15，凡写“未核实”的以官方规则与服务端实际状态为准。</p>
+</div>
+</footer>
+</body>
+</html>

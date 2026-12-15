@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>技术栈 — Mallow Hotline | Marguerite</title>
+<meta name="description" content="Mallow Hotline 技术栈：Conversation Relay + FastAPI + 可插拔 LLM 的分工、确定性工具、鉴权与赛道切换，以及 15 个 Built with 标签。">
+<link rel="canonical" href="tech.html">
+<link rel="stylesheet" href="../../assets/bca/bca.css">
+</head>
+<body class="bca" id="top">
+<a class="skip" href="#main">跳到正文</a>
+<header class="nav">
+<div class="nav__inner">
+<a class="brand" href="../../index.html" aria-label="Marguerite 首页">MARGUERITE · BCA</a>
+<nav class="nav__links" aria-label="主导航">
+<a href="../../index.html">首页</a>
+<a href="../../pro.html">产品</a>
+<a href="../../ecosystem.html">生态市场</a>
+<a href="../../docs.html">文档</a>
+<a href="../../download.html">下载</a>
+<a href="../../bca.html" class="is-current" aria-current="page">BCA</a>
+</nav>
+</div>
+</header>
+<nav class="crumbs" aria-label="面包屑">
+<ol>
+<li><a href="../../bca.html">BCA 列表</a></li>
+<li><a href="../mallow-hotline.html">Mallow Hotline</a></li>
+<li><span aria-current="page">技术栈</span></li>
+</ol>
+</nav>
+<main id="main">
+<section class="band">
+<div class="wrap">
+<p class="doc-group">所属项目：<a href="../mallow-hotline.html">Mallow Hotline</a> · 分组：BETA · 实验产品 · ★ 主推</p>
+<h1 class="doc-title">技术栈</h1>
+<p class="cover__lede">来电接入、对话服务、可插拔模型、确定性工具与鉴权；标签只列项目实际用到的工具。</p>
+<p>来电经 Twilio 号码与 TwiML 接入 <strong>Conversation Relay</strong>（Twilio 处理 ASR / TTS / 打断 / 轮次），服务端只收发文本；<strong>FastAPI</strong> + WebSocket 跑对话，LLM 可插拔（默认 DeepSeek，Qwen / OpenAI 可换）；<code>remember_fact</code>、<code>daisy_fortune</code>、<code>end_call</code> 三个确定性工具管记忆、雏菊签与挂断，解谜流程由服务端确定性推进；打断到达即取消在途 LLM 生成；全部 webhook 与握手用 <code>X-Twilio-Signature</code> 校验；同一套代码改一个环境变量（<code>TRACK=track1</code>）可切为 Marguerite Voice Desk 免提待办热线。</p>
+<div class="tablewrap">
+<table>
+<caption>技术实现（按环节）</caption>
+<thead><tr><th scope="col">环节</th><th scope="col">实现</th></tr></thead>
+<tbody>
+<tr class="row-2"><th scope="row">接入</th><td>Twilio 号码 + TwiML → Conversation Relay（ASR / TTS / 打断 / 轮次由 Twilio 处理，服务端只收发文本）</td></tr>
+<tr><th scope="row">对话服务</th><td>FastAPI + WebSocket</td></tr>
+<tr><th scope="row">模型</th><td>可插拔 LLM，默认 DeepSeek，Qwen / OpenAI 可换</td></tr>
+<tr><th scope="row">确定性工具</th><td><code>remember_fact</code> · <code>daisy_fortune</code> · <code>end_call</code></td></tr>
+<tr><th scope="row">解谜流程</th><td>由服务端确定性推进</td></tr>
+<tr><th scope="row">打断</th><td>到达即取消在途 LLM 生成</td></tr>
+<tr><th scope="row">鉴权</th><td>全部 webhook 与握手用 <code>X-Twilio-Signature</code> 校验</td></tr>
+<tr class="row-2"><th scope="row">赛道切换</th><td>改环境变量 <code>TRACK=track1</code> 即切为 Marguerite Voice Desk 免提待办热线</td></tr>
+</tbody>
+</table>
+</div><div class="tablewrap">
+<table>
+<caption>Built with 标签（15 个，Devpost 上限 25 个）</caption>
+<thead><tr><th scope="col">序号</th><th scope="col">标签</th></tr></thead>
+<tbody>
+<tr><th scope="row">1</th><td><code>twilio</code></td></tr>
+<tr><th scope="row">2</th><td><code>conversation-relay</code></td></tr>
+<tr><th scope="row">3</th><td><code>python</code></td></tr>
+<tr><th scope="row">4</th><td><code>fastapi</code></td></tr>
+<tr><th scope="row">5</th><td><code>websocket</code></td></tr>
+<tr><th scope="row">6</th><td><code>deepseek</code></td></tr>
+<tr><th scope="row">7</th><td><code>twiml</code></td></tr>
+<tr><th scope="row">8</th><td><code>docker</code></td></tr>
+<tr><th scope="row">9</th><td><code>uvicorn</code></td></tr>
+<tr><th scope="row">10</th><td><code>pytest</code></td></tr>
+<tr><th scope="row">11</th><td><code>httpx</code></td></tr>
+<tr><th scope="row">12</th><td><code>openai</code></td></tr>
+<tr><th scope="row">13</th><td><code>llm</code></td></tr>
+<tr><th scope="row">14</th><td><code>github</code></td></tr>
+<tr><th scope="row">15</th><td><code>youtube</code></td></tr>
+</tbody>
+</table>
+</div><p class="muted">15 个标签只列项目实际用到的工具；各标签在正文中的角色见上方「技术实现」表，未在正文展开的标签不代表未使用。</p>
+<p class="disclaimer">本页只写已核实事实；缺数据写「没有」，不编造数据、奖项与按钮。</p>
+<p class="pager"><a href="pitch.html">上一条：电梯演讲</a> · <a href="../mallow-hotline.html">返回项目页</a> · <a href="demo.html">下一条：演示素材</a> · <a href="../../bca.html">返回 BCA 列表</a></p>
+</div>
+</section>
+</main>
+<footer class="foot">
+<div class="wrap">
+<h2>站内</h2>
+<ul>
+<li><a href="../../index.html">首页</a></li>
+<li><a href="../../pro.html">产品</a></li>
+<li><a href="../../docs.html">技术文档</a></li>
+<li><a href="../../download.html">下载与校验</a></li>
+<li><a href="../../bca.html">BCA 列表</a></li>
+</ul>
+
+<p class="disclaimer">本页为 BCA 文档级表面，版式取商业计划书 PDF 基线（brand/spec/visual-baseline.json）；事实更新于 2026-12-15，凡写“未核实”的以官方规则与服务端实际状态为准。</p>
+</div>
+</footer>
+</body>
+</html>

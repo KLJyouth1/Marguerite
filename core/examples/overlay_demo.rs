@@ -61,7 +61,10 @@ fn main() {
         }
     });
 
-    println!("[overlay_demo] 开始：{} 个气泡，{seconds}s（库级调用，不经 CLI）", OWNERS.len());
+    println!(
+        "[overlay_demo] 开始：{} 个气泡，{seconds}s（库级调用，不经 CLI）",
+        OWNERS.len()
+    );
     let drawn = overlay::run(shared, seconds, None);
     let _ = producer.join();
 

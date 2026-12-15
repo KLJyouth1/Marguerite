@@ -1,0 +1,27 @@
+schema_version: 1
+module_path: core_engine/gateway_rpc/gateway_server_routing
+title: 统一网关 HTTP/WS 服务器与路由核心
+scope:
+    - core/src/gateway/mod.rs
+    - core/src/gateway/router.rs
+    - core/src/gateway/server.rs
+source_files: []
+depends_on: []
+related_to:
+    - path: core_engine/cli_and_tui
+      reason: CLI/TUI 命令行通过 `marguerite` CLI 命令调用 Gateway 回环服务实现 DSH 斜杠命令与会话交互
+kk_module_id: 1409d8ae-9d7d-476c-922e-16fde4d36630
+kk_ordinal: 1
+kk_cards:
+    architecture_design:
+        id: 413c3128-0049-4f4f-85e3-5d3b231ada5a
+        title: 统一网关 HTTP/WS 服务器与路由核心
+    coding_conventions:
+        id: 54c915c4-8dd1-49ae-8ead-3cc0b0c2dff4
+        title: 统一网关 HTTP/WS 服务器与路由核心
+    overview:
+        id: c45d4f37-94a6-40fa-bdff-349689c72778
+        title: 统一网关 HTTP/WS 服务器与路由核心
+    tech_stack:
+        id: d0a2ed77-cbec-4e47-888b-46643b367a5a
+        title: 统一网关 HTTP/WS 服务器与路由核心

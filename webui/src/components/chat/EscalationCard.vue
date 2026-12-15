@@ -92,7 +92,7 @@ const targetRow = computed(() => {
   border-left: 3px solid var(--danger);
   border-radius: var(--radius-md);
   background: var(--bg-surface);
-  padding: 14px 16px;
+  padding: var(--sp-4) var(--sp-4);
   max-width: 560px;
   box-shadow: var(--shadow-lg);
 }
@@ -106,7 +106,7 @@ const targetRow = computed(() => {
 .escalation-card__head {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: var(--sp-3);
 }
 .escalation-card__icon {
   display: inline-flex;
@@ -147,11 +147,11 @@ const targetRow = computed(() => {
   background: color-mix(in srgb, var(--info) 18%, var(--bg-surface));
 }
 .escalation-card__context {
-  margin: 10px 0 0;
+  margin: var(--sp-3) 0 0;
 }
 .escalation-card__context-row {
   display: flex;
-  gap: 8px;
+  gap: var(--sp-2);
   font-size: var(--fs-xs);
 }
 .escalation-card__context-row dt {
@@ -163,20 +163,20 @@ const targetRow = computed(() => {
   border-radius: var(--radius-xs);
 }
 .escalation-card__reason {
-  margin: 8px 0 0;
+  margin: var(--sp-2) 0 0;
   font-size: var(--fs-xs);
   line-height: 1.5;
   color: var(--text);
 }
 .escalation-card__suggest {
-  margin: 8px 0 0;
+  margin: var(--sp-2) 0 0;
   font-size: var(--fs-xs);
   color: var(--text-dim);
 }
 .escalation-card__actions {
   display: flex;
   justify-content: flex-end;
-  gap: 10px;
-  margin-top: 14px;
+  gap: var(--sp-3);
+  margin-top: var(--sp-4);
 }
 </style>

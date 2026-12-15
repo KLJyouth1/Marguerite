@@ -2,7 +2,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createApp, defineComponent, h, nextTick, type App } from 'vue'
 
-import ToolCallTimeline from '@/components/chat/ToolCallTimeline.vue'
+import ToolCallTimeline from '@/components/chat/turn/spine/ToolCallTimeline.vue'
 import i18n from '@/i18n'
 import type {
   ChatStreamTimelineItem,

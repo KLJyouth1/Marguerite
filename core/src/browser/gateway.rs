@@ -328,7 +328,6 @@ pub async fn close(params: &Value) -> Result<Value, RpcError> {
     }
 }
 
-
 // MAGIC-NUMBERS: 以下常量替代原先散落在调用点的裸数字。
 /// 浏览器网关空闲回收的轮询间隔（秒）。
 const IDLE_POLL_SECS: u64 = 60;

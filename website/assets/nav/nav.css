@@ -79,7 +79,7 @@
 
 .mg-nav__no {
   font-family: var(--mg-mono);
-  font-size: 8.5px;
+  font-size: 11px;
   font-weight: 500;
   letter-spacing: .08em;
   color: var(--mg-ink-3);
@@ -134,17 +134,16 @@
 
 .mg-mega__inner {
   position: relative;
-  width: min(1320px, 100%);
-  max-height: calc(100vh - 150px);
+  width: min(1120px, 100%);
+  max-height: calc(100vh - 130px);
   margin: 0 auto;
   overflow: auto;
   background:
     radial-gradient(120% 100% at 8% 0%, rgba(96, 165, 250, .07), transparent 46%),
-    radial-gradient(100% 90% at 96% 12%, rgba(232, 197, 71, .055), transparent 50%),
     linear-gradient(145deg, rgba(12, 16, 20, .985), rgba(7, 10, 13, .99));
   border: 1px solid var(--mg-line);
   border-top-color: rgba(244, 241, 232, .19);
-  border-radius: 0 0 27px 27px;
+  border-radius: 0 0 22px 22px;
   box-shadow: 0 42px 110px -30px rgba(0, 0, 0, .95), 0 1px 0 rgba(255, 255, 255, .04) inset;
   isolation: isolate;
 }
@@ -206,7 +205,7 @@
   align-items: center;
   justify-content: space-between;
   gap: 20px;
-  padding: 17px 28px 15px;
+  padding: 14px 26px 13px;
   border-bottom: 1px solid var(--mg-line-soft);
 }
 
@@ -228,7 +227,7 @@
 .mg-mega__kicker {
   display: block;
   font-family: var(--mg-mono);
-  font-size: 8.5px;
+  font-size: 11px;
   letter-spacing: .22em;
   color: var(--mg-teal);
   line-height: 1.3;
@@ -250,7 +249,7 @@
   align-items: center;
   gap: 14px;
   font-family: var(--mg-mono);
-  font-size: 9px;
+  font-size: 11px;
   letter-spacing: .06em;
   color: var(--mg-ink-3);
   white-space: nowrap;
@@ -266,7 +265,7 @@
   border: 1px solid var(--mg-line);
   border-radius: 4px;
   font-family: var(--mg-mono);
-  font-size: 8px;
+  font-size: 11px;
   letter-spacing: .08em;
   color: var(--mg-ink-2);
   background: rgba(244, 241, 232, .025);
@@ -281,7 +280,7 @@
 .mg-group {
   position: relative;
   min-width: 0;
-  padding: 25px 24px 24px;
+  padding: 18px 22px 18px;
   border-left: 1px solid var(--mg-line-soft);
   transition: background-color .24s ease, opacity .24s ease;
 }
@@ -328,45 +327,35 @@
 
 .mg-group__top {
   display: flex;
-  align-items: baseline;
+  align-items: center;
   justify-content: space-between;
   gap: 12px;
 }
 
 .mg-group__no {
-  font-family: var(--mg-serif);
-  font-size: 42px;
-  font-weight: 500;
-  line-height: .9;
-  letter-spacing: -.06em;
-  color: var(--mg-a);
-  opacity: .68;
+  display: none;
 }
 
 .mg-group__en {
   font-family: var(--mg-mono);
-  font-size: 8px;
+  font-size: 11px;
   letter-spacing: .18em;
   color: var(--mg-ink-3);
   white-space: nowrap;
 }
 
 .mg-group__title {
-  margin: 7px 0 0;
-  font-family: var(--mg-serif);
-  font-size: 29px;
-  font-weight: 500;
-  line-height: 1.15;
-  letter-spacing: .05em;
+  margin: 4px 0 10px;
+  font-family: var(--mg-sans);
+  font-size: 17px;
+  font-weight: 650;
+  line-height: 1.25;
+  letter-spacing: .02em;
   color: var(--mg-ink);
 }
 
 .mg-group__desc {
-  min-height: 42px;
-  margin: 8px 0 15px;
-  font-size: 11px;
-  line-height: 1.8;
-  color: var(--mg-ink-3);
+  display: none;
 }
 
 .mg-group__links {
@@ -384,7 +373,7 @@
   grid-template-columns: minmax(0, 1fr) 13px;
   gap: 7px;
   align-items: center;
-  padding: 10px 0 11px;
+  padding: 11px 0;
   border-top: 1px solid var(--mg-line-soft);
   color: var(--mg-ink-2);
   text-decoration: none;
@@ -412,22 +401,15 @@
 
 .mg-group__title-text {
   display: block;
-  font-size: 12.5px;
-  font-weight: 650;
+  font-size: 13.5px;
+  font-weight: 550;
   line-height: 1.45;
   letter-spacing: .015em;
   transition: color .18s ease;
 }
 
 .mg-group__note {
-  display: block;
-  margin-top: 2px;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  font-size: 10px;
-  line-height: 1.55;
-  color: var(--mg-ink-3);
+  display: none;
 }
 
 .mg-group__arrow {
@@ -455,7 +437,7 @@
   padding: 11px 28px 13px;
   border-top: 1px solid var(--mg-line-soft);
   font-family: var(--mg-mono);
-  font-size: 8.5px;
+  font-size: 11px;
   letter-spacing: .08em;
   color: var(--mg-ink-3);
 }
@@ -586,7 +568,7 @@
 
 .mg-mobile__no {
   font-family: var(--mg-mono);
-  font-size: 8.5px;
+  font-size: 11px;
   letter-spacing: .08em;
   color: var(--mg-a);
 }
@@ -601,7 +583,7 @@
 .mg-mobile__en {
   margin-left: auto;
   font-family: var(--mg-mono);
-  font-size: 8px;
+  font-size: 11px;
   letter-spacing: .14em;
   color: var(--mg-ink-3);
 }
@@ -650,14 +632,14 @@
 .mg-mobile__link-note {
   display: block;
   margin-top: 1px;
-  font-size: 10px;
+  font-size: 11.5px;
   line-height: 1.5;
   color: var(--mg-ink-3);
 }
 
 .mg-mobile__link-arrow {
   font-family: var(--mg-mono);
-  font-size: 10px;
+  font-size: 11.5px;
   color: var(--mg-ink-3);
 }
 
@@ -668,7 +650,7 @@
   padding: 15px 2px 3px;
   border-top: 1px solid var(--mg-line-soft);
   font-family: var(--mg-mono);
-  font-size: 9px;
+  font-size: 11px;
   letter-spacing: .06em;
 }
 

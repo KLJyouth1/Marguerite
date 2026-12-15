@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import functools
 import hashlib
 import hmac
 import logging
@@ -7,12 +8,17 @@ import re
 import secrets
 import smtplib
 import sqlite3
+import threading
+from collections import OrderedDict
+from collections.abc import Callable
+from dataclasses import dataclass
 from email.message import EmailMessage
 from urllib.parse import quote
 
 from starlette import status
 
 from app import buyer_identity
+from app.config import production_mode
 from app.email_templates import render_link_email
 from app.errors import ApiError
 
@@ -29,6 +35,8 @@ SCRYPT_N = 32_768
 SCRYPT_R = 8
 SCRYPT_P = 1
 _SMTP_TIMEOUT_SECONDS = 10
+# email_messages.type 与模板 kind 共用同一套取值；_delivery 的 purpose 在此映射。
+_EMAIL_MESSAGE_KIND = {"verify": "registration_verification", "recovery": "password_reset"}
 _LOGIN_FAILURE_COUNT_INITIAL = 0
 _LOGIN_FAILURE_COUNT_STEP = 1
 _LOGIN_LOCKOUT_MS = 15 * 60 * 1000
@@ -36,6 +44,45 @@ _LOGIN_LOCKOUT_AFTER_FAILURES = 5
 _REGISTER_WINDOW_MS = 60 * 60 * 1000
 _REGISTER_LIMIT = 5
 _VERIFICATION_COOLDOWN_MS = 60 * 1000
+_RECOVERY_COOLDOWN_MS = 60 * 1000
+_RECOVERY_WINDOW_MS = 60 * 1000
+_RECOVERY_EMAIL_LIMIT = 3
+_RECOVERY_IP_LIMIT = 10
+_RECOVERY_MAX_FAILURES = 20
+_RECOVERY_THROTTLE_MAX_ENTRIES = 4096
+
+
+def _open_smtp(smtp_settings: dict):
+    """按显式安全模式或端口选择隐式 SSL / STARTTLS / 明文 SMTP。
+
+    返回未进入上下文的客户端；调用方使用 ``with`` 保证 QUIT/关闭。
+    """
+    port = int(smtp_settings["port"])
+    # 隐式 SSL 端口以标准库 SMTP_SSL_PORT 为唯一口径，避免散落的魔法数字。
+    smtp_ssl_port = int(smtplib.SMTP_SSL_PORT)
+    security = smtp_settings.get("security") or (
+        "ssl" if port == smtp_ssl_port else "starttls"
+    )
+    if security == "ssl":
+        return smtplib.SMTP_SSL(smtp_settings["host"], port, timeout=_SMTP_TIMEOUT_SECONDS)
+    return smtplib.SMTP(smtp_settings["host"], port, timeout=_SMTP_TIMEOUT_SECONDS)
+
+
+def _flush_email_log_on_error(method):
+    """方法装饰器：_delivery 的 SMTP 失败会回滚主事务，失败日志必须在回滚后补写。
+
+    _delivery 把待写记录挂在 ApiError.extra["email_log"] 上；本装饰器在方法
+    的事务退出（已回滚）后用独立连接写入 email_messages。其它异常（无
+    email_log）直接原样抛出；补写失败只记 warning，绝不掩盖原异常。
+    """
+    @functools.wraps(method)
+    def wrapper(self, *args, **kwargs):
+        try:
+            return method(self, *args, **kwargs)
+        except ApiError as exc:
+            self._flush_email_failure_log(exc)
+            raise
+    return wrapper
 
 
 def normalize_email(value: str) -> str:
@@ -70,6 +117,97 @@ def verify_password(password: str, encoded: str) -> bool:
 
 def token_hash(token: str) -> str:
     return hashlib.sha256(token.encode("utf-8")).hexdigest()
+
+
+@dataclass
+class _ThrottleEntry:
+    last_ms: int
+    window_start_ms: int
+    attempts: int = 0
+    failures: int = 0
+
+
+class _RecoveryThrottle:
+    """找回密码发送节流：每邮箱冷却 + 每 IP 窗口上限 + 失败计数。
+
+    - 邮箱与来源 IP 都由请求方提供，因此 key 一律哈希（不存原文、长度有界），
+      条目数有硬上限并按 LRU 淘汰 —— 随机 key 无法把内存撑爆。
+    - 判定在查库之前执行，且对「已注册 / 未注册」一视同仁：限流本身不能变成
+      新的枚举侧信道。
+    """
+
+    def __init__(
+        self,
+        *,
+        cooldown_ms: int = _RECOVERY_COOLDOWN_MS,
+        window_ms: int = _RECOVERY_WINDOW_MS,
+        email_limit: int = _RECOVERY_EMAIL_LIMIT,
+        ip_limit: int = _RECOVERY_IP_LIMIT,
+        max_failures: int = _RECOVERY_MAX_FAILURES,
+        max_entries: int = _RECOVERY_THROTTLE_MAX_ENTRIES,
+        clock: Callable[[], int] = now_ms,
+    ) -> None:
+        self._cooldown_ms = int(cooldown_ms)
+        self._window_ms = int(window_ms)
+        self._limits = {"email": int(email_limit), "ip": int(ip_limit)}
+        self._max_failures = int(max_failures)
+        self._max_entries = max(1, int(max_entries))
+        self._clock = clock
+        self._entries: OrderedDict[str, _ThrottleEntry] = OrderedDict()
+        self._lock = threading.Lock()
+
+    def entry_count(self) -> int:
+        """当前跟踪的 key 数（可观测：测试与运维据此确认上限生效）。"""
+        with self._lock:
+            return len(self._entries)
+
+    @staticmethod
+    def _key(scope: str, value: str) -> str:
+        return f"{scope}:{hashlib.sha256(value.encode('utf-8')).hexdigest()}"
+
+    def _roll_window(self, entry: _ThrottleEntry, now: int) -> None:
+        if now - entry.window_start_ms >= self._window_ms:
+            entry.window_start_ms = now
+            entry.attempts = 0
+            entry.failures = 0
+
+    def check(self, *, email: str, client_ip: str) -> int:
+        """返回需要等待的秒数；0 表示放行且已记账。"""
+        now = self._clock()
+        scopes = (("email", email), ("ip", client_ip or "<unknown>"))
+        with self._lock:
+            retry_ms = 0
+            for scope, value in scopes:
+                entry = self._entries.get(self._key(scope, value))
+                if entry is None:
+                    continue
+                self._roll_window(entry, now)
+                if scope == "email" and now - entry.last_ms < self._cooldown_ms:
+                    retry_ms = max(retry_ms, self._cooldown_ms - (now - entry.last_ms))
+                if entry.attempts >= self._limits[scope] or entry.failures >= self._max_failures:
+                    retry_ms = max(retry_ms, self._window_ms - (now - entry.window_start_ms))
+            for scope, value in scopes:
+                key = self._key(scope, value)
+                entry = self._entries.get(key)
+                if entry is None:
+                    entry = _ThrottleEntry(last_ms=now, window_start_ms=now)
+                    self._entries[key] = entry
+                self._roll_window(entry, now)
+                if retry_ms > 0:
+                    entry.failures += 1
+                else:
+                    entry.last_ms = now
+                    entry.attempts += 1
+                self._entries.move_to_end(key)
+            while len(self._entries) > self._max_entries:
+                self._entries.popitem(last=False)
+        if retry_ms <= 0:
+            return 0
+        return max(1, -(-retry_ms // 1000))
+
+
+# 进程级单例：AuthService 每个请求新建，状态必须跨请求存活。
+_RECOVERY_THROTTLE = _RecoveryThrottle()
 
 
 def _buyer_identity_target(connection):
@@ -188,9 +326,32 @@ class AuthService:
 
     def _memberships(self, connection, user_id: str) -> list[dict]:
         rows = connection.execute(
-            "SELECT org_id,role FROM mt_memberships WHERE user_id=? ORDER BY org_id", (user_id,)
+            """SELECT m.org_id,m.role,o.name AS org_name,o.kind AS org_kind
+            FROM mt_memberships m JOIN mt_orgs o ON o.id=m.org_id
+            WHERE m.user_id=? ORDER BY m.org_id""", (user_id,)
         ).fetchall()
-        return [{"org_id": row["org_id"], "role": row["role"]} for row in rows]
+        return [{
+            "org_id": row["org_id"], "role": row["role"],
+            "org_name": row["org_name"],
+            "org_kind": row["org_kind"] if "org_kind" in row.keys() else "organization",
+        } for row in rows]
+
+    def _assert_active_organization(self, connection, user_id: str) -> None:
+        """移动会话的组织闸门：仅当用户已有组织且全部停用时拒绝。
+
+        多组织用户只要还有一个 active 组织即可登录；具体组织的数据访问仍由
+        ``require_membership`` 逐组织校验。没有组织的历史账号不在此阻断，
+        但后续 license 绑定会要求明确选择可用组织。
+        """
+        rows = connection.execute(
+            """SELECT o.status FROM mt_memberships m JOIN mt_orgs o ON o.id=m.org_id
+            WHERE m.user_id=?""", (user_id,),
+        ).fetchall()
+        if rows and not any(row["status"] == "active" for row in rows):
+            raise ApiError(
+                status.HTTP_403_FORBIDDEN, "ORG_SUSPENDED",
+                "所属组织均已停用，暂时无法建立移动端会话",
+            )
 
     def _new_session(self, connection, user_id: str, device_name: str, client_ip: str, at_ms: int) -> dict:
         access = secrets.token_urlsafe(32)
@@ -235,6 +396,56 @@ class AuthService:
         if problem is not None:
             raise ApiError(status.HTTP_503_SERVICE_UNAVAILABLE, problem[0], problem[1])
 
+    def _record_admin_email(self, connection, *, kind: str, email: str, result: str,
+                            reason: str = "", base_url_snapshot: str = "", at_ms: int) -> None:
+        """在调用方事务内写一行 email_messages（管理台「发送记录」读这张表）。
+
+        只记 smtp 模式的真实发送尝试（sent/failed，与 record_email 的取值一致）；
+        沙箱模式不写——它不是真实发送，delivery 已在 mt_email_deliveries 与响应里标明。
+        管理台日志绝不能反过来拖垮注册/补发主流程：写失败只记 warning，不抛错。
+        """
+        try:
+            connection.execute(
+                """INSERT INTO email_messages
+                (at, type, recipient, template, result, failure_reason, retry_count,
+                 provider_message_id, base_url_snapshot)
+                VALUES (?, ?, ?, ?, ?, ?, 0, NULL, ?)""",
+                (iso_ms(at_ms), kind, email, kind, result, reason, base_url_snapshot),
+            )
+        except Exception as exc:  # noqa: BLE001 - 日志写入失败不得中断注册/补发主流程
+            logging.warning("email_messages 写入失败（kind=%s）：%s", kind, exc)
+
+    def _record_admin_email_detached(self, *, kind: str, email: str, result: str,
+                                     reason: str = "", base_url_snapshot: str = "", at_ms: int) -> None:
+        """用独立连接写 email_messages：主事务回滚后调用，行内容会随回滚消失。
+
+        仿照 extended.py::record_email 自带连接的做法；写失败只记 warning，不抛错。
+        只在事务已退出（回滚完成）后调用——SQLite 中 BEGIN IMMEDIATE 持有写锁，
+        事务未退出时独立连接写会直接报 database is locked。
+        """
+        try:
+            with self.db.connection() as connection:
+                self._record_admin_email(
+                    connection, kind=kind, email=email, result=result, reason=reason,
+                    base_url_snapshot=base_url_snapshot, at_ms=at_ms,
+                )
+        except Exception as exc:  # noqa: BLE001 - 同上
+            logging.warning("email_messages 独立写入失败（kind=%s）：%s", kind, exc)
+
+    def _flush_email_failure_log(self, exc: ApiError) -> None:
+        """回滚后补写 SMTP 失败行：_delivery 把待写记录挂在 ApiError.extra["email_log"] 上。
+
+        由 _flush_email_log_on_error 在方法事务退出后调用；无待写记录时是空操作。
+        """
+        pending = (exc.extra or {}).get("email_log") if isinstance(exc, ApiError) else None
+        if not pending:
+            return
+        self._record_admin_email_detached(
+            kind=pending["kind"], email=pending["email"], result="failed",
+            reason=pending.get("reason", ""), base_url_snapshot=pending.get("base_url_snapshot", ""),
+            at_ms=pending["at_ms"],
+        )
+
     def _delivery(self, connection, *, user_id: str, email: str, purpose: str, base_url: str, at_ms: int) -> dict:
         self._assert_mail_ready()
         raw = secrets.token_urlsafe(32)
@@ -247,10 +458,11 @@ class AuthService:
         )
         route = "verify-email" if purpose == "verify" else "password/reset"
         url = f"{base_url}/api/v1/auth/{route}?token={quote(raw)}"
+        kind = _EMAIL_MESSAGE_KIND.get(purpose, purpose)
         result = "sandbox"
         if self.mail_mode == "smtp":
             rendered = render_link_email(
-                purpose=purpose,
+                purpose="reset" if purpose == "recovery" else purpose,
                 recipient=email,
                 url=url,
                 expires_minutes=max(1, ttl // MS_PER_MINUTE),
@@ -263,40 +475,92 @@ class AuthService:
             message.set_content(rendered["body"])
             message.add_alternative(rendered["html"], subtype="html")
             try:
-                with smtplib.SMTP(self.smtp["host"], int(self.smtp["port"]), timeout=_SMTP_TIMEOUT_SECONDS) as smtp:
-                    if self.smtp.get("tls", True):
+                with _open_smtp(self.smtp) as smtp:
+                    if self.smtp.get("starttls"):
                         smtp.starttls()
                     if self.smtp.get("username"):
                         smtp.login(self.smtp["username"], self.smtp.get("password", ""))
                     smtp.send_message(message)
                 result = "accepted"
+                # 投递留痕：管理台「发送记录」读 email_messages；成功行随主事务一起提交，
+                # 若后续步骤回滚本行也一并消失，不留幽灵“已发送”。
+                self._record_admin_email(
+                    connection, kind=kind, email=email, result="sent",
+                    base_url_snapshot=base_url, at_ms=at_ms,
+                )
             except (OSError, smtplib.SMTPException) as exc:
-                raise ApiError(status.HTTP_502_BAD_GATEWAY, "SMTP_SEND_FAILED", "SMTP 发送失败，账号/令牌事务已回滚") from exc
+                # 主事务即将回滚：行内写会一并消失。把待写记录挂在异常上，
+                # 由外层方法装饰器在事务回滚后用独立连接补写（见 _flush_email_log_on_error）。
+                raise ApiError(
+                    status.HTTP_502_BAD_GATEWAY, "SMTP_SEND_FAILED",
+                    "SMTP 发送失败，账号/令牌事务已回滚",
+                    extra={"email_log": {
+                        "kind": kind, "email": email, "reason": type(exc).__name__,
+                        "base_url_snapshot": base_url, "at_ms": at_ms,
+                    }},
+                ) from exc
         connection.execute(
             """INSERT INTO mt_email_deliveries
             (id,user_id,email,purpose,mode,result,base_url_snapshot,created_at_ms)
             VALUES(?,?,?,?,?,?,?,?)""",
             (new_id(), user_id, email, purpose, self.mail_mode, result, base_url, at_ms),
         )
+        return self._delivery_response(url=url, base_url=base_url, result=result)
+
+    def _delivery_response(self, *, url: str, base_url: str, result: str) -> dict:
+        """投递响应的唯一形状：真实投递与未注册邮箱的同形响应都走这里。
+
+        两边共用同一个构造器是刻意的：任何一侧单独漂移（多一个字段、少一句文案）
+        都会重新把「邮箱是否注册」暴露成可区分的响应。
+        """
         delivery = {"mode": self.mail_mode, "result": result, "base_url_snapshot": base_url}
         if self.mail_mode == "sandbox":
-            delivery["debug_url"] = url
-            delivery["warning"] = "沙箱邮件模式：未真实发送，仅返回调试链接；生产请把 MT_MAIL_MODE 设为 smtp"
+            # 生产环境绝不把验证/找回链接放进 API 响应：任何能注册该邮箱的人
+            # 都能直接完成验证，甚至用找回令牌重置密码。调试链接只在非生产返回。
+            if not production_mode():
+                delivery["debug_url"] = url
+                delivery["warning"] = "沙箱邮件模式：未真实发送，仅返回调试链接；生产请把 MT_MAIL_MODE 设为 smtp"
+            else:
+                delivery["warning"] = (
+                    "沙箱邮件模式未真实投递；生产环境不返回验证链接。"
+                    "请配置 SMTP，或由管理员核验身份后在后台标记邮箱已验证"
+                )
         return delivery
 
-    def register(self, *, email: str, password: str, org_name: str, device_name: str, client_ip: str,
+    def _decoy_delivery(self, *, base_url: str) -> dict:
+        """未注册邮箱的同形响应：不写令牌、不发信，返回的链接必然不可用。"""
+        raw = secrets.token_urlsafe(32)
+        url = f"{base_url}/api/v1/auth/password/reset?token={quote(raw)}"
+        result = "accepted" if self.mail_mode == "smtp" else "sandbox"
+        return self._delivery_response(url=url, base_url=base_url, result=result)
+
+    @_flush_email_log_on_error
+    def register(self, *, email: str, password: str, org_name: str = "", kind: str = "personal",
+                 device_name: str, client_ip: str,
                  base_url: str, referral_code: str = "", display_name: str = "",
                  agreements: list[dict] | None = None,
-                 request_evidence: dict | None = None) -> dict:
+                 request_evidence: dict | None = None,
+                 at_ms: int | None = None) -> dict:
+        # at_ms：与 PaymentService.create_order / QuotaService.consume 同款时钟注入缝。
+        # 默认取真实当前时间；跨周期测试要把注册（含试用授额）与下单放进同一条
+        # 模拟时间线，否则试用落在真实当月、订单落在模拟账期，首月叠加断言会随
+        # 宿主日历漂移（量具坏）。HTTP 路由不传该参数，行为不变。
         email = normalize_email(email)
-        if not org_name.strip():
+        if kind not in ("personal", "organization"):
+            raise ApiError(status.HTTP_422_UNPROCESSABLE_CONTENT, "ORG_KIND_INVALID", "账户类型无效")
+        org_name = org_name.strip()
+        if kind == "organization" and not org_name:
             raise ApiError(status.HTTP_422_UNPROCESSABLE_CONTENT, "ORG_NAME_REQUIRED", "组织名称不能为空")
         display = normalize_display_name(display_name) or normalize_display_name(email.split("@")[0])
+        if not org_name:
+            # 个人空间不要求用户再起一个名字；展示名 + “的个人空间”比把邮箱
+            # 或“个人”硬编码成组织名更易读，也不暴露完整邮箱。
+            org_name = f"{display}的个人空间"[:200]
         self._assert_mail_ready()
         from app.ecosystem.service import accept_agreements_for_user
 
         encoded = hash_password(password)
-        at = now_ms()
+        at = now_ms() if at_ms is None else int(at_ms)
         user_id, org_id = new_id(), new_id()
         rate_key = token_hash(f"{self.privacy_salt}:register:{client_ip}")
         # 建表必须先于 BEGIN：executescript 的隐式提交会截断注册事务。
@@ -337,8 +601,8 @@ class AuthService:
                     evidence=request_evidence,
                 )
             connection.execute(
-                "INSERT INTO mt_orgs(id,name,status,created_at_ms,updated_at_ms) VALUES(?,?,'active',?,?)",
-                (org_id, org_name.strip()[:200], at, at),
+                "INSERT INTO mt_orgs(id,name,kind,status,created_at_ms,updated_at_ms) VALUES(?,?,?,'active',?,?)",
+                (org_id, org_name[:200], kind, at, at),
             )
             connection.execute(
                 "INSERT INTO mt_memberships(org_id,user_id,role,created_at_ms) VALUES(?,?,'owner',?)",
@@ -399,7 +663,10 @@ class AuthService:
             "was_locked": int(row["locked_until_ms"]) > at,
         }
 
-    def login(self, email: str, password: str, device_name: str, client_ip: str) -> dict:
+    def login(
+        self, email: str, password: str, device_name: str, client_ip: str,
+        *, require_active_org: bool = False,
+    ) -> dict:
         email = normalize_email(email)
         at = now_ms()
         key = self._rate_key(email, client_ip)
@@ -428,6 +695,8 @@ class AuthService:
                     )
                 failure = ApiError(status.HTTP_401_UNAUTHORIZED, "UNAUTHORIZED", "邮箱或口令错误")
             else:
+                if require_active_org:
+                    self._assert_active_organization(connection, row["id"])
                 connection.execute("DELETE FROM mt_login_rate_limits WHERE key_hash=?", (key,))
                 session = self._new_session(connection, row["id"], device_name, client_ip, at)
                 write_audit(
@@ -475,14 +744,25 @@ class AuthService:
                 "memberships": self._memberships(connection, row["user_id"]),
             }
 
-    def refresh(self, refresh_token: str, client_ip: str) -> dict:
+    def refresh(
+        self, refresh_token: str, client_ip: str, *, require_active_org: bool = False,
+        require_active_user: bool = False,
+    ) -> dict:
         at = now_ms()
         with self.db.transaction() as connection:
             row = connection.execute(
-                "SELECT * FROM mt_sessions WHERE refresh_hash=? AND revoked_at_ms IS NULL", (token_hash(refresh_token),)
+                """SELECT s.*,u.status AS user_status FROM mt_sessions s
+                JOIN mt_users u ON u.id=s.user_id
+                WHERE s.refresh_hash=? AND s.revoked_at_ms IS NULL""",
+                (token_hash(refresh_token),),
             ).fetchone()
-            if row is None or row["refresh_expires_at_ms"] <= at:
-                raise ApiError(status.HTTP_401_UNAUTHORIZED, "UNAUTHORIZED", "刷新令牌无效或已过期")
+            if (
+                row is None or row["refresh_expires_at_ms"] <= at
+                or (require_active_user and row["user_status"] != "active")
+            ):
+                raise ApiError(status.HTTP_401_UNAUTHORIZED, "UNAUTHORIZED", "刷新令牌无效、已过期或账户不可用")
+            if require_active_org:
+                self._assert_active_organization(connection, row["user_id"])
             access = secrets.token_urlsafe(32)
             new_refresh = secrets.token_urlsafe(32)
             csrf = secrets.token_urlsafe(24)
@@ -547,19 +827,30 @@ class AuthService:
             )
             return public_user(updated)
 
-    def forgot_password(self, email: str, base_url: str) -> dict:
+    @_flush_email_log_on_error
+    def forgot_password(self, email: str, base_url: str, client_ip: str = "") -> dict:
         email = normalize_email(email)
         # 先做邮件能力预检：SMTP 未配置时对所有邮箱返回同一条 503，避免探测邮箱是否注册。
         self._assert_mail_ready()
+        # 节流在查库之前判定，且对已注册/未注册一视同仁（否则 429 本身就是枚举侧信道）。
+        retry = _RECOVERY_THROTTLE.check(email=email, client_ip=client_ip)
+        if retry > 0:
+            raise ApiError(
+                status.HTTP_429_TOO_MANY_REQUESTS, "RECOVERY_RATE_LIMITED",
+                f"找回邮件发送过于频繁，请 {retry} 秒后再试",
+            )
+        base = base_url.rstrip("/")
         at = now_ms()
         with self.db.transaction() as connection:
             row = connection.execute("SELECT * FROM mt_users WHERE email=?", (email,)).fetchone()
             if row is None:
-                return {"mode": self.mail_mode, "result": "accepted"}
+                # 未注册邮箱返回同形响应：响应体差异与发信时序都是枚举侧信道。
+                return self._decoy_delivery(base_url=base)
             return self._delivery(
-                connection, user_id=row["id"], email=email, purpose="recovery", base_url=base_url.rstrip("/"), at_ms=at,
+                connection, user_id=row["id"], email=email, purpose="recovery", base_url=base, at_ms=at,
             )
 
+    @_flush_email_log_on_error
     def _send_account_mail(self, email: str, base_url: str, purpose: str) -> dict:
         email = normalize_email(email)
         self._assert_mail_ready()
@@ -576,6 +867,7 @@ class AuthService:
     def send_verification(self, email: str, base_url: str) -> dict:
         return self._send_account_mail(email, base_url, "verify")
 
+    @_flush_email_log_on_error
     def send_verification_for_user(self, user_id: str, base_url: str) -> dict:
         """登录账户自助补发验证邮件；无需知道邮箱，也避免按邮箱枚举账户。"""
         at = now_ms()
@@ -592,9 +884,27 @@ class AuthService:
             ).fetchone()
             if latest is not None and at - int(latest["created_at_ms"]) < _VERIFICATION_COOLDOWN_MS:
                 retry = max(1, (_VERIFICATION_COOLDOWN_MS - (at - int(latest["created_at_ms"]))) // 1000)
+                # 把「上一封到底发没发出去」带回给用户：仅说「太频繁」会让沙箱模式下
+                # 一直收不到信的人以为是自己点太快，而不是根本没投递。
+                last = connection.execute(
+                    """SELECT mode, result FROM mt_email_deliveries
+                    WHERE user_id=? AND purpose='verify' ORDER BY created_at_ms DESC LIMIT 1""",
+                    (user_id,),
+                ).fetchone()
+                if last is None:
+                    last_hint = "上一封发送记录未知"
+                elif last["mode"] == "sandbox":
+                    last_hint = "上一封未真实发送（沙箱模式）"
+                else:
+                    last_hint = "上一封已发送"
                 raise ApiError(
                     status.HTTP_429_TOO_MANY_REQUESTS, "EMAIL_RATE_LIMITED",
-                    f"验证邮件发送过于频繁，请 {retry} 秒后再试",
+                    f"验证邮件发送过于频繁，请 {retry} 秒后再试；{last_hint}",
+                    extra={
+                        "mode": last["mode"] if last is not None else None,
+                        "last_delivery_result": last["result"] if last is not None else None,
+                        "retry_after_seconds": retry,
+                    },
                 )
             delivery = self._delivery(
                 connection, user_id=user_id, email=user["email"], purpose="verify",

@@ -154,7 +154,7 @@ function revise() {
 .bp-card__status {
   display: inline-flex;
   align-items: center;
-  gap: 4px;
+  gap: var(--sp-1);
   padding: 1px 8px;
   border: 1px solid var(--border);
   border-radius: var(--radius-sm);

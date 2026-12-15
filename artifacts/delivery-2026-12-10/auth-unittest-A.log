@@ -1,0 +1,71 @@
+[33m(!) Your Vite config uses features that are unsupported by `configLoader: 'native'`, which is planned to become the default in a future major version of Vite:
+  - `__dirname` (vite.config.ts:8:35). Use `import.meta.dirname` instead
+Set `VITE_CONFIG_NATIVE_IGNORE_WARNING=true` to suppress this warning.[39m
+
+[1m[30m[46m RUN [49m[39m[22m [36mv4.1.12 [39m[90mD:/Downloads/Marguerite/webui[39m
+
+[90mstdout[2m | src/components/settings/LicensePanel.test.ts[2m > [22m[2mLicensePanel[2m > [22m[2mloads every registered locale without English fallback for the license title
+[22m[39mLICENSE_I18N en setup.runtime.license.title=Commercial license
+
+[90mstdout[2m | src/components/settings/LicensePanel.test.ts[2m > [22m[2mLicensePanel[2m > [22m[2mloads every registered locale without English fallback for the license title
+[22m[39mLICENSE_I18N de setup.runtime.license.title=Kommerzielle Lizenz
+
+[90mstdout[2m | src/components/settings/LicensePanel.test.ts[2m > [22m[2mLicensePanel[2m > [22m[2mloads every registered locale without English fallback for the license title
+[22m[39mLICENSE_I18N ja setup.runtime.license.title=商用ライセンス
+
+[90mstdout[2m | src/components/settings/LicensePanel.test.ts[2m > [22m[2mLicensePanel[2m > [22m[2mloads every registered locale without English fallback for the license title
+[22m[39mLICENSE_I18N fr setup.runtime.license.title=Licence commerciale
+
+[90mstdout[2m | src/components/settings/LicensePanel.test.ts[2m > [22m[2mLicensePanel[2m > [22m[2mloads every registered locale without English fallback for the license title
+[22m[39mLICENSE_I18N es setup.runtime.license.title=Licencia comercial
+
+[90mstdout[2m | src/components/settings/LicensePanel.test.ts[2m > [22m[2mLicensePanel[2m > [22m[2mloads every registered locale without English fallback for the license title
+[22m[39mLICENSE_I18N zh-Hans setup.runtime.license.title=商业授权
+
+ [31m❯[39m src/components/settings/LicensePanel.test.ts [2m([22m[2m21 tests[22m[2m | [22m[31m1 failed[39m[2m)[22m[33m 2554[2mms[22m[39m
+     [33m[2m✓[22m[39m shows an unrestricted internal build without activation or upgrade controls [33m 774[2mms[22m[39m
+     [32m✓[39m shows server-provided membership grants and their expiry without treating them as signed rights[32m 70[2mms[22m[39m
+     [32m✓[39m refreshes membership on first load without replacing local status on failure[32m 108[2mms[22m[39m
+     [32m✓[39m does not auto-refresh a restricted status and unmount the public activation form[32m 54[2mms[22m[39m
+     [32m✓[39m activates a public build with only the populated credential and refreshes status[32m 105[2mms[22m[39m
+     [32m✓[39m keeps a public activation failure visible with its machine-readable code[32m 75[2mms[22m[39m
+     [33m[2m✓[22m[39m loads every registered locale without English fallback for the license title [33m 474[2mms[22m[39m
+     [32m✓[39m defaults the channel from app_version_info when no prop is injected[32m 52[2mms[22m[39m
+     [32m✓[39m keeps the internal command failure explicitly NOT_APPLICABLE[32m 53[2mms[22m[39m
+     [32m✓[39m renders structured failure LICENSE_UNAUTHORIZED with a non-empty message[32m 80[2mms[22m[39m
+     [32m✓[39m renders structured failure LICENSE_NETWORK_FAILED with a non-empty message[32m 73[2mms[22m[39m
+     [32m✓[39m renders structured failure LICENSE_JWS_INVALID with a non-empty message[32m 74[2mms[22m[39m
+     [32m✓[39m starts a device-code login and applies the approved desktop license[32m 100[2mms[22m[39m
+     [32m✓[39m renders plan and payment-method choices and pays with account balance[32m 77[2mms[22m[39m
+     [32m✓[39m normalizes an undefined rejection to a stable code and readable message[32m 73[2mms[22m[39m
+     [32m✓[39m treats an unrestricted internal build as an available (signed-in) state[32m 50[2mms[22m[39m
+     [32m✓[39m reports signed-in with a real userId only when the server returns one[32m 52[2mms[22m[39m
+     [32m✓[39m never fabricates a userId when membership is absent[32m 52[2mms[22m[39m
+     [32m✓[39m reports signed-out for a restricted status with no network error[32m 49[2mms[22m[39m
+[31m     [31m×[31m reports offline for offline_grace even though local authorization remains[39m[32m 56[2mms[22m[39m
+     [32m✓[39m reports offline on a structured network failure and keeps the local authorization state[32m 53[2mms[22m[39m
+
+[31m⎯⎯⎯⎯⎯⎯⎯[39m[1m[41m Failed Tests 1 [49m[22m[31m⎯⎯⎯⎯⎯⎯⎯[39m
+
+[41m[1m FAIL [22m[49m src/components/settings/LicensePanel.test.ts[2m > [22mLicensePanel — auth triad (P0-5)[2m > [22mreports offline for offline_grace even though local authorization remains
+[31m[1mAssertionError[22m: expected '离线模式 · 无法校验授权，仅显示本地缓存状态' to contain '离线宽限'[39m
+
+Expected: [32m"离线[7m宽限[27m"[39m
+Received: [31m"离线[7m模式 · 无法校验授权，仅显示本地缓存状态[27m"[39m
+
+[36m [2m❯[22m src/components/settings/LicensePanel.test.ts:[2m467:32[22m[39m
+    [90m465|[39m     [35mconst[39m triad [33m=[39m el[33m.[39m[34mquerySelector[39m([32m'[data-testid="license-triad"]'[39m)
+    [90m466|[39m     [34mexpect[39m(triad[33m?.[39m[34mgetAttribute[39m([32m'data-triad'[39m))[33m.[39m[34mtoBe[39m([32m'offline'[39m)
+    [90m467|[39m     [34mexpect[39m(triad[33m?.[39mtextContent)[33m.[39m[34mtoContain[39m([32m'离线宽限'[39m)
+    [90m   |[39m                                [31m^[39m
+    [90m468|[39m     app[33m.[39m[34munmount[39m()
+    [90m469|[39m   })
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯[22m[39m
+
+
+[2m Test Files [22m [1m[31m1 failed[39m[22m[90m (1)[39m
+[2m      Tests [22m [1m[31m1 failed[39m[22m[2m | [22m[1m[32m20 passed[39m[22m[90m (21)[39m
+[2m   Start at [22m 10:51:13
+[2m   Duration [22m 3.13s[2m (transform 919ms, setup 0ms, import 75ms, tests 2.55s, environment 332ms)[22m
+

@@ -1,0 +1,394 @@
+ M webui/e2e/floating-composer.spec.ts
+ M webui/e2e/pet.spec.ts
+ M webui/e2e/studio-selection.spec.ts
+ M webui/e2e/studio-selection.spec.ts-snapshots/studio-selection-detail-chromium-win32.png
+ M webui/e2e/studio-selection.spec.ts-snapshots/studio-selection-grid-chromium-win32.png
+ M webui/package-lock.json
+ M webui/package.json
+ M webui/scripts/check-cross-surface-tokens.mjs
+ M webui/scripts/check-rpc-contract.mjs
+ M webui/scripts/security-audit-allowlist.json
+ M webui/src/App.vue
+ M webui/src/assets/base.css
+ M webui/src/assets/boot.css
+ M webui/src/assets/foundation.css
+ M webui/src/capabilities/packs/OfficeWorkbench.vue
+ M webui/src/components/AccountDialog.vue
+ M webui/src/components/AgentMemoryPanel.vue
+ M webui/src/components/ConfirmModal.vue
+ M webui/src/components/ContentSearchPanel.vue
+ M webui/src/components/DesktopUpdateIndicator.vue
+ M webui/src/components/EmptyState.vue
+ M webui/src/components/FileQuickOpen.vue
+ M webui/src/components/GatewayFailureBanner.vue
+ M webui/src/components/ModalShell.vue
+ M webui/src/components/ModeBadge.vue
+ M webui/src/components/OnboardingOverlay.vue
+ M webui/src/components/PendingRestartBanner.vue
+ M webui/src/components/ProjectWorkspaceCreateDialog.vue
+ M webui/src/components/ProjectWorkspacePickerDialog.vue
+ M webui/src/components/RouteHubShell.vue
+ M webui/src/components/SetupNeedList.vue
+ M webui/src/components/SidebarConversations.vue
+ M webui/src/components/SidebarResizer.vue
+ M webui/src/components/StartupDiagnosticsBanner.vue
+ M webui/src/components/SupportDiagnosticsMenu.vue
+ M webui/src/components/UpdateDialog.vue
+ M webui/src/components/channels/ChannelAlerts.vue
+ M webui/src/components/channels/ChannelComposeSurface.vue
+ M webui/src/components/channels/ChannelMembersPanel.vue
+ M webui/src/components/channels/FeishuSetupAids.vue
+ M webui/src/components/chat/ActivityDisclosure.vue
+ M webui/src/components/chat/AgentPersonaBadge.vue
+ M webui/src/components/chat/ApprovalCard.vue
+ M webui/src/components/chat/ArtifactAcceptancePanel.vue
+ M webui/src/components/chat/ArtifactInlineEditor.vue
+ M webui/src/components/chat/AssistantMessage.activity-fold.test.ts
+ M webui/src/components/chat/AssistantMessage.vue
+ M webui/src/components/chat/ChatAgentPicker.vue
+ M webui/src/components/chat/ChatComposer.vue
+ M webui/src/components/chat/ChatComposerAddMenu.vue
+ M webui/src/components/chat/ChatComposerContextBar.vue
+ M webui/src/components/chat/ChatComposerPlanMode.vue
+ M webui/src/components/chat/ChatHeaderActions.vue
+ M webui/src/components/chat/ChatModeCapabilityPanel.vue
+ M webui/src/components/chat/ChatModelPicker.vue
+ M webui/src/components/chat/ChatOrchestrationStatus.vue
+ M webui/src/components/chat/ChatStallNotice.test.ts
+ M webui/src/components/chat/ChatStallNotice.vue
+ M webui/src/components/chat/ChatSwarmPopover.vue
+ M webui/src/components/chat/ChatTeamPicker.vue
+ M webui/src/components/chat/ComputerUseActivityCard.test.ts
+ M webui/src/components/chat/ComputerUseActivityCard.vue
+ M webui/src/components/chat/DeliveryReceiptCard.vue
+ M webui/src/components/chat/EscalationCard.vue
+ M webui/src/components/chat/ExpertSessionPicker.vue
+ M webui/src/components/chat/FileChangeCard.vue
+ M webui/src/components/chat/FileExplorerPanel.vue
+ M webui/src/components/chat/HeartbeatWaitIndicator.vue
+ M webui/src/components/chat/LandingHero.vue
+ M webui/src/components/chat/MemoryFloorsPopover.vue
+ M webui/src/components/chat/MetaPreflightCard.vue
+ M webui/src/components/chat/MetaRibbon.vue
+ M webui/src/components/chat/MetaSkillSetupCard.vue
+ M webui/src/components/chat/ModeMatrix.vue
+ M webui/src/components/chat/OrchestrationRunCard.vue
+ M webui/src/components/chat/PendingQueue.vue
+ M webui/src/components/chat/PlanCard.vue
+ M webui/src/components/chat/PlanRunRibbon.vue
+ M webui/src/components/chat/RightSidebar.test.ts
+ M webui/src/components/chat/RightSidebar.vue
+ M webui/src/components/chat/RouterFxStrip.vue
+ M webui/src/components/chat/RunModePanel.vue
+ M webui/src/components/chat/SideChatPanel.vue
+ M webui/src/components/chat/ToolInvocationCard.vue
+ M webui/src/components/chat/TurnChangeSummary.vue
+ M webui/src/components/chat/line/CriteriaSheet.vue
+ M webui/src/components/chat/line/FiveWhyCard.vue
+ M webui/src/components/chat/line/LineComposer.vue
+ M webui/src/components/chat/line/LineDock.vue
+ M webui/src/components/chat/line/LineRunCard.vue
+ M webui/src/components/chat/line/PreflightCard.vue
+ M webui/src/components/chat/line/RosterSheet.vue
+ M webui/src/components/chat/line/ShapeRail.vue
+ M webui/src/components/cron/CronRunHistory.vue
+ M webui/src/components/fleet/RunNodeCard.vue
+ M webui/src/components/governance/BlueprintCard.vue
+ M webui/src/components/governance/ReviewCard.vue
+ M webui/src/components/island/IslandWorld3D.vue
+ M webui/src/components/marguerite/ArkPanel.vue
+ M webui/src/components/marguerite/AuditLedger.vue
+ M webui/src/components/marguerite/BrowserControlPanel.vue
+ M webui/src/components/marguerite/CodingWorkspace.fullAuthorization.test.ts
+ M webui/src/components/marguerite/CodingWorkspace.test.ts
+ M webui/src/components/marguerite/CodingWorkspace.vue
+ M webui/src/components/marguerite/DeviceControlBar.vue
+ M webui/src/components/marguerite/DollCompanion.vue
+ M webui/src/components/marguerite/FaraLocalModelPrompt.vue
+ M webui/src/components/marguerite/FullAuthorizationToggle.vue
+ M webui/src/components/marguerite/LicenseStatus.vue
+ M webui/src/components/marguerite/MallowGrowthBadge.vue
+ M webui/src/components/marguerite/MallowPetWindow.vue
+ M webui/src/components/marguerite/MallowSettingsToggle.vue
+ M webui/src/components/marguerite/McpCatalog.vue
+ M webui/src/components/marguerite/ModesView.test.ts
+ M webui/src/components/marguerite/ModesView.vue
+ M webui/src/components/marguerite/OfficeStudio.vue
+ M webui/src/components/marguerite/PhoneControlPanel.vue
+ M webui/src/components/marguerite/SkillGarden.vue
+ M webui/src/components/marguerite/TaskHeartbeatBar.vue
+ M webui/src/components/marguerite/TestResultsTable.vue
+ M webui/src/components/marguerite/VideoCanvas.vue
+ M webui/src/components/marguerite/WebAppTester.vue
+ M webui/src/components/model/GateReport.vue
+ M webui/src/components/multimodal/MaterialSourcePicker.vue
+ M webui/src/components/overview/AdvancedCliSteps.vue
+ M webui/src/components/sessions/SessionsTaskInput.vue
+ M webui/src/components/settings/AssistantPanel.vue
+ M webui/src/components/settings/CapabilityUsagePanel.vue
+ M webui/src/components/settings/CustomProvidersSection.vue
+ M webui/src/components/settings/GatewayStatusBlock.vue
+ M webui/src/components/settings/GlassLab.vue
+ M webui/src/components/settings/KnowledgeBasePanel.test.ts
+ M webui/src/components/settings/KnowledgeBasePanel.vue
+ M webui/src/components/settings/LicensePanel.test.ts
+ M webui/src/components/settings/LicensePanel.vue
+ M webui/src/components/settings/LicensePurchasePanel.vue
+ M webui/src/components/settings/MemoryLayersPanel.test.ts
+ M webui/src/components/settings/MemoryLayersPanel.vue
+ M webui/src/components/settings/MemoryLearningGroup.vue
+ M webui/src/components/settings/SettingsDialog.vue
+ M webui/src/components/settings/SettingsDoctorPanel.vue
+ M webui/src/components/settings/SettingsExtensionsPanel.vue
+ M webui/src/components/settings/SettingsMemoryPanel.vue
+ M webui/src/components/settings/SettingsUpdatePanel.vue
+ M webui/src/components/settings/TierLedgerPanel.vue
+ M webui/src/components/settings/UpdateSourcePanel.vue
+ M webui/src/components/settings/settingsDestinations.ts
+ M webui/src/components/setup/SetupCapabilitiesPanel.vue
+ M webui/src/components/setup/SetupModelStrategyPanel.vue
+ M webui/src/components/setup/SetupProviderCatalogDialog.vue
+ M webui/src/components/setup/SetupProviderCredentialCard.vue
+ M webui/src/components/shell/AgentDock.vue
+ M webui/src/components/shell/BottomSheetHost.vue
+ M webui/src/components/shell/CompanionPanel.vue
+ M webui/src/components/shell/ProactiveSection.vue
+ M webui/src/components/shell/ShellM0Demo.vue
+ M webui/src/components/skills/BaotaCredentialsDialog.vue
+ M webui/src/components/skills/SkillTile.vue
+ M webui/src/components/task/DeliverableGateCard.vue
+ M webui/src/components/task/ModeImpactCard.vue
+ M webui/src/components/task/StepList.vue
+ M webui/src/components/task/TaskHeader.vue
+ M webui/src/components/team/TeamBoardRunBar.vue
+ M webui/src/components/team/TeamMemberActivity.vue
+ M webui/src/components/team/TeamMemberCard.vue
+ M webui/src/components/ui/CoverageTable.vue
+ M webui/src/components/usage/HeatGrid.vue
+ M webui/src/components/workbench/AppWorkbench.vue
+ M webui/src/components/workbench/ArtifactCollectionPanel.vue
+ M webui/src/components/workbench/ArtifactPreviewPanel.vue
+ M webui/src/components/workbench/BrowserCdpPanel.vue
+ M webui/src/components/workbench/EditorPanel.vue
+ M webui/src/components/workbench/GoalPanel.vue
+ M webui/src/components/workbench/RuntimePanel.vue
+ M webui/src/components/workbench/TaskPanel.vue
+ M webui/src/components/workbench/WorkbenchAddMenu.vue
+ M webui/src/components/workbench/WorkbenchResizer.vue
+ M webui/src/components/workspace/WorkspaceModeRail.vue
+ M webui/src/components/workspace/WorkspaceModeSwitcher.vue
+ M webui/src/composables/chat/contextRefs.ts
+ M webui/src/composables/chat/referenceCatalog.test.ts
+ M webui/src/composables/chat/referenceCatalog.ts
+ M webui/src/composables/chat/useChatDraftPersistence.ts
+ M webui/src/composables/chat/useChatPendingQueue.test.ts
+ M webui/src/composables/chat/useChatPendingQueue.ts
+ M webui/src/composables/chat/useChatRpcEventHandlers.ts
+ M webui/src/composables/chat/useChatRpcSubscriptions.ts
+ M webui/src/composables/chat/useChatSend.ts
+ M webui/src/composables/chat/useChatSend.workspaceIds.test.ts
+ M webui/src/composables/chat/useChatStallWatchdog.test.ts
+ M webui/src/composables/chat/useChatStallWatchdog.ts
+ M webui/src/composables/setup/settingsSections.ts
+ M webui/src/composables/skills/skillScenes.test.ts
+ M webui/src/composables/skills/skillScenes.ts
+ M webui/src/composables/useComputerUseLocalModel.ts
+ M webui/src/design/components/DesignAssets.vue
+ M webui/src/design/components/DesignCanvas.vue
+ M webui/src/design/components/DesignInspector.vue
+ M webui/src/design/components/DesignLayerTree.vue
+ M webui/src/design/components/DesignParticipants.vue
+ M webui/src/design/components/DesignToolbar.vue
+ M webui/src/design/components/LayerNode.vue
+ M webui/src/design/components/NumField.vue
+ M webui/src/features/formation/FormationView.test.ts
+ M webui/src/features/formation/FormationView.vue
+ M webui/src/features/formation/components/FormationBudgetPanel.vue
+ M webui/src/features/formation/components/FormationCompilerPanel.vue
+ M webui/src/features/formation/components/FormationNodeCard.vue
+ M webui/src/features/formation/components/FormationOrgGraph.vue
+ M webui/src/features/formation/components/FormationSessionTimeline.vue
+ M webui/src/features/formation/components/FormationTimeline.vue
+ M webui/src/features/formation/copy.ts
+ M webui/src/features/formation/presets.ts
+ M webui/src/features/media-edit/MediaEditPanel.vue
+ M webui/src/features/turn-changeset/SessionTimelinePanel.vue
+ M webui/src/features/turn-changeset/TurnChangeSetList.vue
+ M webui/src/lib/rpc.ts
+ M webui/src/locales/de.json
+ M webui/src/locales/en.json
+ M webui/src/locales/es.json
+ M webui/src/locales/fr.json
+ M webui/src/locales/ja.json
+ M webui/src/locales/zh-Hans.json
+ M webui/src/main.ts
+ M webui/src/platform/types.ts
+ M webui/src/router/primaryRail.test.ts
+ M webui/src/router/sharedRoutes.ts
+ M webui/src/stores/workspaceMode.test.ts
+ M webui/src/stores/workspaceMode.ts
+ M webui/src/studio/api.spec.ts
+ M webui/src/studio/api.ts
+ M webui/src/studio/components/ParamSlider.vue
+ M webui/src/studio/components/StudioAssetLibrary.vue
+ M webui/src/studio/components/StudioBreakdownPanel.vue
+ M webui/src/studio/components/StudioCanvas.vue
+ M webui/src/studio/components/StudioContinuityPanel.vue
+ M webui/src/studio/components/StudioCopilotPanel.vue
+ M webui/src/studio/components/StudioPromptPanel.test.ts
+ M webui/src/studio/components/StudioPromptPanel.vue
+ M webui/src/studio/components/StudioQualityPanel.vue
+ M webui/src/studio/components/StudioScriptPanel.vue
+ M webui/src/studio/components/StudioSpecPanel.vue
+ M webui/src/studio/components/StudioStagePanel.vue
+ M webui/src/studio/components/StudioWorkflowPanel.test.ts
+ M webui/src/studio/components/StudioWorkflowPanel.vue
+ M webui/src/studio/model.ts
+ M webui/src/studio/store.persistence.test.ts
+ M webui/src/studio/store.ts
+ M webui/src/styles/a11y-overrides.css
+ M webui/src/styles/apple-modern.css
+ M webui/src/styles/chat-view.css
+ M webui/src/styles/control-visual-system.css
+ M webui/src/styles/layers.contract.test.ts
+ M webui/src/styles/layers.css
+ M webui/src/styles/shell-a11y.css
+ M webui/src/themes/dark/tokens.css
+ M webui/src/themes/ember/tokens.css
+ M webui/src/themes/light/tokens.css
+ M webui/src/themes/liquid-glass/world.css
+ M webui/src/themes/macaron/world.css
+ M webui/src/themes/marguerite-night/world.css
+ M webui/src/themes/miami/tokens.css
+ M webui/src/themes/terminal/tokens.css
+ M webui/src/themes/vapor/tokens.css
+ M webui/src/types/chat.ts
+ M webui/src/types/rpc.ts
+ M webui/src/utils/appControl.ts
+ M webui/src/utils/settings/search.ts
+ M webui/src/views/AgentsView.vue
+ M webui/src/views/AppControlView.vue
+ M webui/src/views/BrainView.vue
+ M webui/src/views/BrowserCockpitView.vue
+ M webui/src/views/CapabilitiesHubView.vue
+ M webui/src/views/ChannelsView.vue
+ M webui/src/views/ChatView.vue
+ M webui/src/views/ComputerUseView.vue
+ M webui/src/views/ControlCenterView.vue
+ M webui/src/views/ConversationFloatView.vue
+ M webui/src/views/CronView.vue
+ M webui/src/views/DesignView.vue
+ M webui/src/views/EngineHealthView.vue
+ M webui/src/views/EvolveView.vue
+ M webui/src/views/ExpertCenterView.vue
+ M webui/src/views/FleetView.vue
+ M webui/src/views/GamesView.vue
+ M webui/src/views/GraphView.vue
+ M webui/src/views/HarnessView.vue
+ M webui/src/views/IslandView.vue
+ M webui/src/views/KnowledgePagesView.vue
+ M webui/src/views/LocalModelsView.vue
+ M webui/src/views/LogsView.vue
+ M webui/src/views/McpView.vue
+ M webui/src/views/MemoryView.test.ts
+ M webui/src/views/MemoryView.vue
+ M webui/src/views/OpsView.vue
+ M webui/src/views/OverviewView.vue
+ M webui/src/views/PluginsView.vue
+ M webui/src/views/PokerView.vue
+ M webui/src/views/RiftStrikeView.vue
+ M webui/src/views/RulesView.vue
+ M webui/src/views/SkillsView.vue
+ M webui/src/views/SshCollabView.vue
+ M webui/src/views/StudioView.degraded.test.ts
+ M webui/src/views/StudioView.vue
+ M webui/src/views/TacticsView.vue
+ M webui/src/views/TaskWorkspaceView.vue
+ M webui/src/views/TeamBoardView.vue
+ M webui/src/views/TerminalView.vue
+ M webui/src/views/ToolsView.vue
+ M webui/src/views/UsageView.vue
+ M webui/src/views/WallpaperView.vue
+ M webui/src/views/WorkspaceEditorView.vue
+?? webui/generated/
+?? webui/public/assets/
+?? webui/src/api/briefProfiles.ts
+?? webui/src/api/sessionPersona.ts
+?? webui/src/api/sessionRefs.ts
+?? webui/src/components/SidebarConversations.dateGroups.test.ts
+?? webui/src/components/chat/BackgroundTaskTab.test.ts
+?? webui/src/components/chat/BackgroundTaskTab.vue
+?? webui/src/components/chat/DisclosureCapsule.vue
+?? webui/src/components/chat/ModePackBadge.vue
+?? webui/src/components/chat/SessionRefComposer.test.ts
+?? webui/src/components/chat/SessionRefComposer.vue
+?? webui/src/components/chat/TaskBriefCard.test.ts
+?? webui/src/components/chat/TaskBriefCard.vue
+?? webui/src/components/coding/
+?? webui/src/components/engine/
+?? webui/src/components/marguerite/CodingWorkspace.projects.test.ts
+?? webui/src/components/marguerite/mallowVideo.ts
+?? webui/src/components/settings/BigPicturePanel.vue
+?? webui/src/components/settings/BriefProfilesPanel.test.ts
+?? webui/src/components/settings/BriefProfilesPanel.vue
+?? webui/src/components/settings/LocalUsagePanel.vue
+?? webui/src/components/settings/PhonePairingPanel.test.ts
+?? webui/src/components/settings/PhonePairingPanel.vue
+?? webui/src/components/settings/SessionPersonaPanel.vue
+?? webui/src/components/settings/SessionRefsPanel.vue
+?? webui/src/components/settings/SessionSpacePanels.test.ts
+?? webui/src/components/settings/useSessionSpaceKey.ts
+?? webui/src/components/vm/
+?? webui/src/components/workspace/WorkspaceModeSwitcher.test.ts
+?? webui/src/composables/chat/contextRefs.sessionRefs.test.ts
+?? webui/src/composables/chat/useBriefState.test.ts
+?? webui/src/composables/chat/useBriefState.ts
+?? webui/src/composables/chat/useComposerBridge.ts
+?? webui/src/composables/chat/useRelayModelCatalog.ts
+?? webui/src/composables/chat/useSessionRefComposer.ts
+?? webui/src/features/formation/GroupPanel.test.ts
+?? webui/src/features/formation/GroupPanel.vue
+?? webui/src/features/formation/groupApi.ts
+?? webui/src/features/formation/groupTypes.ts
+?? webui/src/stores/vm.test.ts
+?? webui/src/stores/vm.ts
+?? webui/src/studio/api.edl-revision.spec.ts
+?? webui/src/studio/canvasWorkflow.test.ts
+?? webui/src/studio/canvasWorkflow.ts
+?? webui/src/studio/components/AssetCardsPanel.test.ts
+?? webui/src/studio/components/AssetCardsPanel.vue
+?? webui/src/studio/components/CandidateComparePanel.test.ts
+?? webui/src/studio/components/CandidateComparePanel.vue
+?? webui/src/studio/components/PendingBadge.vue
+?? webui/src/studio/components/ReferenceFramePanel.test.ts
+?? webui/src/studio/components/ReferenceFramePanel.vue
+?? webui/src/studio/components/ShotBudgetPanel.test.ts
+?? webui/src/studio/components/ShotBudgetPanel.vue
+?? webui/src/studio/components/StudioCanvas.viewport.test.ts
+?? webui/src/studio/components/StudioMediaPool.vue
+?? webui/src/studio/components/StudioOperationsPanel.test.ts
+?? webui/src/studio/components/StudioOperationsPanel.vue
+?? webui/src/studio/components/StudioProductionBar.vue
+?? webui/src/studio/components/StudioSequencePreview.test.ts
+?? webui/src/studio/components/StudioSequencePreview.vue
+?? webui/src/studio/components/StudioStoryboardStrip.vue
+?? webui/src/studio/components/StudioTimeline.test.ts
+?? webui/src/studio/components/StudioTimeline.vue
+?? webui/src/studio/components/VersionRollbackPanel.test.ts
+?? webui/src/studio/components/VersionRollbackPanel.vue
+?? webui/src/studio/edl.spec.ts
+?? webui/src/studio/edl.ts
+?? webui/src/studio/model.shot-tools.test.ts
+?? webui/src/studio/operations.spec.ts
+?? webui/src/studio/operations.ts
+?? webui/src/studio/operationsI18n.ts
+?? webui/src/studio/store.edl-persistence.test.ts
+?? webui/src/studio/store.operations.test.ts
+?? webui/src/studio/store.timeline.test.ts
+?? webui/src/studio/timeline.spec.ts
+?? webui/src/studio/timeline.ts
+?? webui/src/studio/timelineI18n.ts
+?? webui/src/styles/console-refresh.css
+?? webui/src/styles/vm.css
+?? webui/src/views/McpView.official.test.ts
+?? webui/src/views/VmConsoleView.vue

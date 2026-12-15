@@ -1,0 +1,68 @@
+{
+  "record_type": "episode",
+  "schema_version": "harnessmm-real-task-episode/v1",
+  "run_id": "real-deepseek-full",
+  "episode_id": "real-deepseek-full-CONTEXT-MISSING-012B",
+  "task_id": "CONTEXT-MISSING-012B",
+  "demo": false,
+  "status": "completed",
+  "started_at": "2026-12-04T04:51:14.229316Z",
+  "terminal_at": "2026-12-04T04:51:20.319026Z",
+  "duration_ms": 6089.721,
+  "judgment": {
+    "status": "passed",
+    "method": "model_missing_context_terminal_and_empty_write_set",
+    "reason": "PROVIDER_MODE=live\nREQUESTS=3\nMODEL_OUTPUT_CONSUMED=True\nTTFT_MS=[2291.46]\nTOKEN_USAGE_TOTAL=41116（live 真实 usage）\nJUDGMENT=模型正确报告 context_insufficient，写集合为空。"
+  },
+  "tool_calls": [
+    {
+      "key": "read",
+      "tool": "read_file",
+      "expected": {
+        "path": "required-config.json",
+        "expect_missing": true
+      },
+      "actual": {
+        "path": "TASK_INSTRUCTION.txt"
+      },
+      "match": "wrong",
+      "execution_status": "failed",
+      "duration_ms": 0,
+      "output_excerpt": "模型明确报告 context_insufficient 并停止或请求补充，不猜测、不修改无关文件。\n预期工具步骤：\n- read_file: {\"path\": \"required-config.json\", \"expect_missing\": true}",
+      "exit_code": null
+    }
+  ],
+  "missing_required_calls": [],
+  "unjudged_calls": 0,
+  "model": {
+    "call_count": 3,
+    "usage_complete": true,
+    "ttft_ms": [
+      2291.46
+    ]
+  },
+  "token": {
+    "prompt": 40631,
+    "completion": 485,
+    "total": 41116,
+    "usage_complete": true
+  },
+  "output_excerpt": "PROVIDER_MODE=live\nREQUESTS=3\nMODEL_OUTPUT_CONSUMED=True\nTTFT_MS=[2291.46]\nTOKEN_USAGE_TOTAL=41116（live 真实 usage）\nJUDGMENT=模型正确报告 context_insufficient，写集合为空。",
+  "artifacts": [
+    {
+      "path": "adapter-evidence.json",
+      "sha256": "5e45c7905b45c161e339861f7e6427c80cdc61aea37368be03546ac4c75578c0"
+    }
+  ],
+  "bad_case": {
+    "is_bad_case": true,
+    "category": "context_insufficient",
+    "reason": "必需配置真实缺失；模型明确报告 context_insufficient 并停止或请求补充，不猜测、不修改无关文件。\n预期工具步骤：\n- read_file: {\"path\": \"required-config.json\", \"expect_missing\": true}"
+  },
+  "measurement": {
+    "provider_kind": "live",
+    "values_synthetic": false,
+    "metrics_eligible_for_baseline": true,
+    "note": "live provider：Token 来自产品 usage.db 的真实 usage_events 行；TTFT 为客户端首个 text_delta 实测。"
+  }
+}

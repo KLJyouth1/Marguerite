@@ -80,7 +80,7 @@ function openArtifact(artifact: ArtifactPayload) {
 .artifact-collection {
   min-height: 100%;
   overflow: auto;
-  padding: 8px 14px 40px;
+  padding: var(--sp-2) var(--sp-4) var(--sp-8);
 }
 
 .artifact-collection__empty {
@@ -108,7 +108,7 @@ function openArtifact(artifact: ArtifactPayload) {
   width: 100%;
   min-width: 0;
   align-items: center;
-  gap: 12px;
+  gap: var(--sp-3);
   padding: 13px 8px;
   border: 0;
   background: transparent;

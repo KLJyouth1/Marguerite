@@ -1,0 +1,33 @@
+schema_version: 1
+module_path: core_engine/gateway_rpc/gateway_infrastructure
+title: Gateway RPC 基础设施（协议、配置与能力探测）
+scope:
+    - core/src/gateway/_helpers.rs
+    - core/src/gateway/config.rs
+    - core/src/gateway/cache.rs
+    - core/src/gateway/rate_limit.rs
+    - core/src/gateway/model_access.rs
+    - core/src/gateway/llm_profile.rs
+    - core/src/gateway/methods.rs
+    - core/src/gateway/protocol.rs
+    - core/src/gateway/ops_dispatch.rs
+source_files: []
+depends_on: []
+related_to:
+    - path: backend_server/app_superbrain
+      reason: 超脑服务端通过 HTTP 健康探针与 Gateway RPC 网关通信，用于运维自检和规则诊断
+kk_module_id: b4677c85-754f-4d76-89fb-fd5dd57201a4
+kk_ordinal: 13
+kk_cards:
+    architecture_design:
+        id: df2572be-588b-40c1-87da-f0525f9c1ab3
+        title: Gateway RPC 基础设施（协议、配置与能力探测）
+    coding_conventions:
+        id: 77421fdd-a75e-41a9-85a7-cbb974101916
+        title: Gateway RPC 基础设施（协议、配置与能力探测）
+    overview:
+        id: 0808b3c8-cba9-4b2a-8ed0-05f3cdd157db
+        title: Gateway RPC 基础设施（协议、配置与能力探测）
+    tech_stack:
+        id: 1e9110ea-39f9-4687-ba23-33b5b774b6e0
+        title: Gateway RPC 基础设施（协议、配置与能力探测）

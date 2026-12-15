@@ -1,0 +1,11 @@
+{
+  "synthetic": true,
+  "composerId": "synthetic-cursor-composer",
+  "sessionId": "synthetic-cursor-task20",
+  "title": "Synthetic Cursor composer",
+  "messages": [
+    {"role": "user", "createdAt": "2026-12-05T05:00:00Z", "content": "SYNTHETIC_CURSOR_USER: explain a fictional diff"},
+    {"role": "assistant", "createdAt": "2026-12-05T05:01:00Z", "content": "SYNTHETIC_CURSOR_ASSISTANT: no real repository was accessed"},
+    {"bubbleId": "synthetic-bubble-3", "type": "synthetic_custom_bubble", "timestamp": "2026-12-05T05:02:00Z", "data": {"marker": "SYNTHETIC_CURSOR_RAW", "opaque": ["retained"]}}
+  ]
+}

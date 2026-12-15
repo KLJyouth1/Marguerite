@@ -84,7 +84,12 @@ impl UserProfile {
         let mut out = String::new();
         out.push_str(HEADER);
         out.push_str("\n\n## 语言\n");
-        if let Some(lang) = self.language.as_deref().map(str::trim).filter(|s| !s.is_empty()) {
+        if let Some(lang) = self
+            .language
+            .as_deref()
+            .map(str::trim)
+            .filter(|s| !s.is_empty())
+        {
             out.push_str(&format!("- {lang}\n"));
         }
         out.push_str("\n## 技术栈\n");
@@ -137,7 +142,12 @@ impl UserProfile {
     /// 转成简报的 `preferences` 区（`confidence`：语言/禁忌为硬偏好，技术栈略低）
     pub fn to_preferences(&self) -> Vec<Preference> {
         let mut out = Vec::new();
-        if let Some(lang) = self.language.as_deref().map(str::trim).filter(|s| !s.is_empty()) {
+        if let Some(lang) = self
+            .language
+            .as_deref()
+            .map(str::trim)
+            .filter(|s| !s.is_empty())
+        {
             out.push(Preference {
                 key: "language".to_string(),
                 value: lang.to_string(),
@@ -177,7 +187,8 @@ impl Section {
         let h = heading.to_ascii_lowercase();
         if heading.contains("语言") || h.contains("language") || h.contains("lang") {
             Section::Language
-        } else if heading.contains("技术栈") || heading.contains("技术") || h.contains("stack") {
+        } else if heading.contains("技术栈") || heading.contains("技术") || h.contains("stack")
+        {
             Section::Stacks
         } else if heading.contains("禁忌") || heading.contains("禁止") || h.contains("taboo") {
             Section::Taboos

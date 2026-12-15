@@ -191,7 +191,12 @@ impl PermissionMatrix {
         autonomy: ToolAutonomy,
         trusted: bool,
     ) -> MatrixDecision {
-        self.decide(user_mode.intensity(), user_mode.working(), autonomy, trusted)
+        self.decide(
+            user_mode.intensity(),
+            user_mode.working(),
+            autonomy,
+            trusted,
+        )
     }
 }
 
@@ -254,9 +259,10 @@ pub fn matrix_status() -> serde_json::Value {
 pub fn classify_tool_autonomy(tool: &str) -> ToolAutonomy {
     match tool {
         // 桌面 / 系统级控制（高自主）
-        "computer_use" | "system_control" | "window_manage" | "clipboard"
-        | "office_automation" | "control_desktop" | "browser_control" | "auto_record"
-        | "auto_replay" => ToolAutonomy::HighAutonomy,
+        "computer_use" | "system_control" | "window_manage" | "clipboard" | "office_automation"
+        | "control_desktop" | "browser_control" | "auto_record" | "auto_replay" => {
+            ToolAutonomy::HighAutonomy
+        }
         // 出网（高自主）
         "web_fetch" | "web_search" | "web_research" | "http_request" | "research" | "vision"
         | "browser" | "browser_a11y" | "see" => ToolAutonomy::HighAutonomy,
@@ -270,9 +276,10 @@ pub fn classify_tool_autonomy(tool: &str) -> ToolAutonomy {
             ToolAutonomy::ReadOnly
         }
         // 文件、代码与记忆只读查询（只读）
-        "read_file" | "list_dir" | "grep" | "find_files" | "codebase_search"
-        | "count_lines" | "file_info" | "json_query" | "read_env" | "memory_list"
-        | "memory_search" => ToolAutonomy::ReadOnly,
+        "read_file" | "list_dir" | "grep" | "find_files" | "codebase_search" | "count_lines"
+        | "file_info" | "json_query" | "read_env" | "memory_list" | "memory_search" => {
+            ToolAutonomy::ReadOnly
+        }
         // 写操作（Mutating）
         "write_file" | "append_file" | "edit_file" | "write_code" | "create_file"
         | "delete_file" | "rename_file" | "copy_file" | "move_file" | "make_dir"
@@ -389,7 +396,8 @@ pub fn decide_tool(
     // 这里把该组合视为已授权（审计提升到 Full）；Ask / Plan / Minimal 的行为保持不变，
     // 极简档仍然默认锁高自主工具，必须走信任库显式授权。
     let authorized_by_mode = mode_authorizes_high_autonomy(user_mode, autonomy);
-    let decision = PermissionMatrix::new().check(user_mode, autonomy, trusted || authorized_by_mode);
+    let decision =
+        PermissionMatrix::new().check(user_mode, autonomy, trusted || authorized_by_mode);
     Some(match decision {
         MatrixDecision::Allow { audit } => ToolApproval {
             status: "approved",
@@ -474,9 +482,16 @@ mod tests {
         let v = matrix_status();
         assert_eq!(v["ok"], true);
         let modes = v["modes"].as_array().expect("modes 必须是数组");
-        assert_eq!(modes.len(), UserMode::all().len(), "档位数必须与 UserMode::all 一致");
+        assert_eq!(
+            modes.len(),
+            UserMode::all().len(),
+            "档位数必须与 UserMode::all 一致"
+        );
         for m in modes {
-            assert!(m["mode"].as_str().is_some_and(|s| !s.is_empty()), "mode key 非空");
+            assert!(
+                m["mode"].as_str().is_some_and(|s| !s.is_empty()),
+                "mode key 非空"
+            );
             assert!(m["intensity"].is_string() && m["working"].is_string());
             let rows = m["rows"].as_array().expect("rows 必须是数组");
             assert_eq!(rows.len(), 3, "三个工具自主档位都要有");
@@ -533,12 +548,17 @@ mod tests {
     fn minimal_doit_locks_high_autonomy_without_trust() {
         // 极简档位默认锁高自主工具（无授权 → 拒绝）
         let v = d(MinimalDoIt, ToolAutonomy::HighAutonomy, false);
-        assert!(matches!(v, MatrixDecision::Deny { .. }), "极简执行应锁高自主: {v:?}");
+        assert!(
+            matches!(v, MatrixDecision::Deny { .. }),
+            "极简执行应锁高自主: {v:?}"
+        );
         // 显式授权后放行
         let v2 = d(MinimalDoIt, ToolAutonomy::HighAutonomy, true);
         assert!(matches!(
             v2,
-            MatrixDecision::Allow { audit: AuditStrength::Full }
+            MatrixDecision::Allow {
+                audit: AuditStrength::Full
+            }
         ));
     }
 
@@ -551,7 +571,9 @@ mod tests {
         let v2 = d(StandardDoIt, ToolAutonomy::HighAutonomy, true);
         assert!(matches!(
             v2,
-            MatrixDecision::Allow { audit: AuditStrength::Full }
+            MatrixDecision::Allow {
+                audit: AuditStrength::Full
+            }
         ));
     }
 
@@ -561,7 +583,9 @@ mod tests {
         let v = d(ExtremeDoIt, ToolAutonomy::HighAutonomy, true);
         assert!(matches!(
             v,
-            MatrixDecision::Allow { audit: AuditStrength::Full }
+            MatrixDecision::Allow {
+                audit: AuditStrength::Full
+            }
         ));
         // 无授权仍需确认（fail-open 到人工，fail-closed 到拒绝）
         let v2 = d(ExtremeDoIt, ToolAutonomy::HighAutonomy, false);
@@ -578,7 +602,9 @@ mod tests {
             let v = d(m, ToolAutonomy::Mutating, false);
             assert!(matches!(
                 v,
-                MatrixDecision::Allow { audit: AuditStrength::Standard }
+                MatrixDecision::Allow {
+                    audit: AuditStrength::Standard
+                }
             ));
         }
     }
@@ -586,7 +612,12 @@ mod tests {
     #[test]
     fn classify_known_tools() {
         let high = [
-            "shell_exec", "exec", "terminal", "control_desktop", "web_fetch", "install_dependency",
+            "shell_exec",
+            "exec",
+            "terminal",
+            "control_desktop",
+            "web_fetch",
+            "install_dependency",
             "browser",
         ];
         for t in high {
@@ -596,7 +627,13 @@ mod tests {
                 "{t} 应归类高自主"
             );
         }
-        let mutating = ["edit_file", "write_file", "delete_file", "apply_patch", "git_commit"];
+        let mutating = [
+            "edit_file",
+            "write_file",
+            "delete_file",
+            "apply_patch",
+            "git_commit",
+        ];
         for t in mutating {
             assert_eq!(
                 classify_tool_autonomy(t),
@@ -604,7 +641,14 @@ mod tests {
                 "{t} 应归类写"
             );
         }
-        let read = ["read_file", "list_dir", "grep", "find_files", "memory_search", "run_tests"];
+        let read = [
+            "read_file",
+            "list_dir",
+            "grep",
+            "find_files",
+            "memory_search",
+            "run_tests",
+        ];
         for t in read {
             assert_eq!(
                 classify_tool_autonomy(t),
@@ -658,7 +702,8 @@ mod tests {
         assert!(denied.reason.is_some());
 
         crate::mode::set_runtime_mode(crate::mode::ModeKind::OmniTranscend);
-        let approved_by_mode = decide_tool("computer_use", "sess-approval-untouched", None).unwrap();
+        let approved_by_mode =
+            decide_tool("computer_use", "sess-approval-untouched", None).unwrap();
         // 极致·执行本身就是用户对该档位的显式授权（见 `mode_authorizes_high_autonomy`）：
         // 此前这里要求 pending，但桌面主路径没有同步审批通道 → fail-closed，
         // 于是「选了极致·执行却连截图都做不了」。现在按授权放行，并带全量审计。
@@ -733,7 +778,11 @@ mod tests {
             let screenshot = args_for("screenshot");
             assert!(
                 matches!(
-                    d(m, classify_call_autonomy("computer_use", Some(&screenshot)), false),
+                    d(
+                        m,
+                        classify_call_autonomy("computer_use", Some(&screenshot)),
+                        false
+                    ),
                     MatrixDecision::Allow { .. }
                 ),
                 "{:?} 下 screenshot 不得被拒绝",
@@ -742,7 +791,11 @@ mod tests {
             let click = args_for("click");
             assert!(
                 matches!(
-                    d(m, classify_call_autonomy("computer_use", Some(&click)), true),
+                    d(
+                        m,
+                        classify_call_autonomy("computer_use", Some(&click)),
+                        true
+                    ),
                     MatrixDecision::Deny { .. }
                 ),
                 "{:?} 下 click 必须仍被拒",
@@ -764,7 +817,11 @@ mod tests {
             let click = args_for("click");
             assert!(
                 matches!(
-                    d(m, classify_call_autonomy("computer_use", Some(&click)), false),
+                    d(
+                        m,
+                        classify_call_autonomy("computer_use", Some(&click)),
+                        false
+                    ),
                     MatrixDecision::Confirm { .. }
                 ),
                 "{:?} 下 click 未授权仍须确认",

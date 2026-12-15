@@ -672,12 +672,14 @@ impl<'a> TeamRunner<'a> {
                     .node(node_id)
                     .cloned()
                     .ok_or_else(|| RunError::Dag(DagError::UnknownNode(node_id.clone())))?;
-                let role = formation.role(&node.role).cloned().ok_or_else(|| {
-                    RunError::UnknownRole {
-                        node: node.id.clone(),
-                        role: node.role.clone(),
-                    }
-                })?;
+                let role =
+                    formation
+                        .role(&node.role)
+                        .cloned()
+                        .ok_or_else(|| RunError::UnknownRole {
+                            node: node.id.clone(),
+                            role: node.role.clone(),
+                        })?;
                 events.push(
                     TeamAuditEvent::new(
                         TeamEventKind::NodeDispatched,
@@ -1468,8 +1470,7 @@ mod tests {
             "同链节点已失败/已隔离，没有额外的跨链连坐"
         );
         assert!(
-            record.kept.contains(&"b1".to_string())
-                && record.kept.contains(&"c1".to_string()),
+            record.kept.contains(&"b1".to_string()) && record.kept.contains(&"c1".to_string()),
             "未取消的节点必须留在记录里：{:?}",
             record.kept
         );

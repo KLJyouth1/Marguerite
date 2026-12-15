@@ -1,0 +1,28 @@
+schema_version: 1
+module_path: core_engine/model_provider_layer/prompt_contract_tokenizer
+title: 提示词契约装配与精确分词
+scope:
+    - core/src/model/prompt_contract.rs
+    - core/src/model/prompt_layout.rs
+    - core/src/model/tokenizer.rs
+source_files: []
+depends_on: []
+related_to: []
+kk_module_id: b04b901c-c530-4fbd-90e4-232c733d1c02
+kk_ordinal: 3
+kk_cards:
+    architecture_design:
+        id: 758330f1-b0e8-4386-a097-4e36b07e48a2
+        title: 提示词契约装配与精确分词
+    coding_conventions:
+        id: 59f03648-4eb0-4e03-af9f-2e7feb90f0aa
+        title: 提示词契约装配与精确分词
+    overview:
+        id: 49d11794-4ac8-42d8-a678-feb2318e4443
+        title: 提示词契约装配与精确分词
+    tech_stack:
+        id: 05aabcc2-acb6-4996-84cf-0b58c044cda3
+        title: 提示词契约装配与精确分词
+    unique_setup_and_commands:
+        id: 1107759a-20b3-417b-a971-c5a044778ba6
+        title: 提示词契约装配与精确分词

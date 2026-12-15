@@ -1,16 +1,16 @@
 <template>
-  <article class="file-change-card" :data-kind="change.kind" :data-expanded="expanded ? 'true' : 'false'">
+  <article class="file-change-card" :data-kind="safeKind" :data-expanded="expanded ? 'true' : 'false'">
     <button
       type="button"
       class="file-change-card__header"
       :aria-expanded="expanded ? 'true' : 'false'"
-      :aria-label="t('chat.fileChange.toggle', { path: change.path })"
+      :aria-label="t('chat.fileChange.toggle', { path: safePath })"
       @click="expanded = !expanded"
     >
       <span class="file-change-card__chevron" aria-hidden="true">{{ expanded ? '▾' : '▸' }}</span>
-      <span class="file-change-card__badge" :class="`file-change-card__badge--${change.kind}`">{{ kindLabel }}</span>
-      <span class="file-change-card__path" :title="change.path">{{ change.path }}</span>
-      <span class="file-change-card__meta">{{ summaryLabel }}</span>
+      <span class="file-change-card__badge" :class="`file-change-card__badge--${safeKind}`">{{ kindLabel }}</span>
+      <span class="file-change-card__path" data-testid="file-change-path" :title="safePath">{{ safePath || '—' }}</span>
+      <span class="file-change-card__meta" data-testid="file-change-summary">{{ summaryLabel }}</span>
     </button>
 
     <div v-if="expanded" class="file-change-card__diff" role="region">
@@ -32,7 +32,7 @@
       <button
         type="button"
         class="file-change-card__action file-change-card__action--accept"
-        :disabled="accepted"
+        :disabled="accepted || !safePath"
         @click="accept"
       >
         <Icon v-if="accepted" name="check" :size="13" />
@@ -41,8 +41,8 @@
       <button
         type="button"
         class="file-change-card__action file-change-card__action--reject"
-        :disabled="rejecting"
-        @click="$emit('reject', change)"
+        :disabled="rejecting || !safePath"
+        @click="reject"
       >
         <span>{{ t('chat.fileChange.reject') }}</span>
       </button>
@@ -58,7 +58,7 @@ import type { FileChangePayload } from '@/types/rpc'
 import { diffLines as computeDiffLines, diffStats } from '@/utils/chat/fileDiff'
 
 const props = withDefaults(defineProps<{
-  change: FileChangePayload
+  change: unknown
   /** 回滚进行中：禁用「拒绝」按钮，避免重复提交。 */
   rejecting?: boolean
   /** 由外层（抽屉「接受全部」）控制的已接受状态；不传时沿用卡片本地状态。 */
@@ -76,10 +76,27 @@ const expanded = ref(false)
 const locallyAccepted = ref(false)
 const accepted = computed(() => props.accepted ?? locallyAccepted.value)
 
-const diffLines = computed(() => computeDiffLines(props.change.before, props.change.after))
+/** Malformed events must degrade to —/no diff and never emit an action payload. */
+const safeChange = computed<Record<string, unknown>>(() =>
+  props.change !== null && typeof props.change === 'object' && !Array.isArray(props.change)
+    ? props.change as Record<string, unknown>
+    : {},
+)
+const safePath = computed(() => typeof safeChange.value.path === 'string' ? safeChange.value.path : '')
+const actionChange = computed(() => props.change as FileChangePayload)
+const safeKind = computed(() => {
+  const kind = safeChange.value.kind
+  return kind === 'create' || kind === 'delete' || kind === 'modify' ? kind : 'modify'
+})
+const readableDiff = computed(() =>
+  typeof safeChange.value.before === 'string' && typeof safeChange.value.after === 'string',
+)
+const diffLines = computed(() => readableDiff.value
+  ? computeDiffLines(safeChange.value.before as string, safeChange.value.after as string)
+  : [])
 
 const kindLabel = computed(() => {
-  switch (props.change.kind) {
+  switch (safeKind.value) {
     case 'create': return t('chat.fileChange.create')
     case 'delete': return t('chat.fileChange.delete')
     default: return t('chat.fileChange.modify')
@@ -87,6 +104,7 @@ const kindLabel = computed(() => {
 })
 
 const summaryLabel = computed(() => {
+  if (!readableDiff.value) return '—'
   const { added, removed } = diffStats(diffLines.value)
   const parts: string[] = []
   if (added) parts.push(`+${added}`)
@@ -101,9 +119,14 @@ function lineMark(type: 'ctx' | 'del' | 'add'): string {
 }
 
 function accept() {
-  if (accepted.value) return
+  if (accepted.value || !safePath.value) return
   locallyAccepted.value = true
-  emit('accept', props.change)
+  emit('accept', actionChange.value)
+}
+
+function reject() {
+  if (!safePath.value) return
+  emit('reject', actionChange.value)
 }
 </script>
 
@@ -120,9 +143,9 @@ function accept() {
 .file-change-card__header {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: var(--sp-2);
   width: 100%;
-  padding: 8px 10px;
+  padding: var(--sp-2) var(--sp-3);
   border: 0;
   background: transparent;
   color: var(--text);
@@ -200,7 +223,7 @@ function accept() {
 .file-change-card__line {
   display: flex;
   min-width: max-content;
-  padding: 0 10px;
+  padding: 0 var(--sp-3);
 }
 
 .file-change-card__line[data-type='add'] {
@@ -230,7 +253,7 @@ function accept() {
 }
 
 .file-change-card__empty {
-  padding: 8px 10px;
+  padding: var(--sp-2) var(--sp-3);
   color: var(--text-muted);
   font-family: var(--font-sans);
   font-size: var(--fs-xs);
@@ -238,17 +261,17 @@ function accept() {
 
 .file-change-card__actions {
   display: flex;
-  gap: 6px;
-  padding: 6px 10px;
+  gap: var(--sp-2);
+  padding: var(--sp-2) var(--sp-3);
   border-top: 1px solid var(--border);
 }
 
 .file-change-card__action {
   display: inline-flex;
   align-items: center;
-  gap: 5px;
+  gap: var(--sp-1);
   height: 26px;
-  padding: 0 10px;
+  padding: 0 var(--sp-3);
   border: 1px solid var(--border);
   border-radius: var(--radius-sm);
   background: var(--bg-surface);

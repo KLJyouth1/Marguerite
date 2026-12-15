@@ -97,6 +97,26 @@ describe('useChatSend retry idempotency', () => {
     expect(options.messages.value.filter(m => m.role === 'user')).toHaveLength(1)
   })
 
+  it('coalesces repeated new composer submissions while async send preparation is in flight', async () => {
+    let finishPreparation: ((ready: boolean) => void) | undefined
+    const preparation = new Promise<boolean>(resolve => { finishPreparation = resolve })
+    const { api, rpc, options } = makeOptions({
+      prepareAttachmentsForSend: vi.fn(() => preparation),
+    })
+
+    const first = api.onSend()
+    const second = api.onSend()
+    finishPreparation?.(true)
+    await Promise.all([first, second])
+
+    expect(rpc.call).toHaveBeenCalledOnce()
+    expect(rpc.call.mock.calls[0]?.[1]).toEqual(expect.objectContaining({
+      message: '你好',
+      clientRequestId: expect.any(String),
+    }))
+    expect(options.messages.value.filter(message => message.role === 'user')).toHaveLength(1)
+  })
+
   it('returns not_sent instead of silently creating a duplicate when no live attempt exists', async () => {
     const { api } = makeOptions({ inputText: ref('') })
     expect(await api.retryLastSend()).toBe('not_sent')

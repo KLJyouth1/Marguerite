@@ -97,11 +97,7 @@ pub fn tools_for_domains(domains: &[String]) -> BTreeSet<String> {
 /// 为一个节点构造执行策略。
 ///
 /// `territory` 由映射层给出（相对工作区的路径）；`None` 且节点声明写 → 写类工具全拒。
-pub fn policy_for(
-    role: &RolePlan,
-    node: &DagNode,
-    workspace: &Path,
-) -> ToolAccessPolicy {
+pub fn policy_for(role: &RolePlan, node: &DagNode, workspace: &Path) -> ToolAccessPolicy {
     let read_only = role.read_only || !node.write;
     let write_root = if read_only {
         None
@@ -153,7 +149,9 @@ mod tests {
         for domain in ["read", "review", "workspace", "repo", "shell", "web"] {
             let set = tools_for_domains(&[domain.to_string()]);
             assert!(
-                !set.contains("shell_exec") && !set.contains("code_exec") && !set.contains("terminal"),
+                !set.contains("shell_exec")
+                    && !set.contains("code_exec")
+                    && !set.contains("terminal"),
                 "域 {domain} 不得授予命令执行器：{set:?}"
             );
         }

@@ -132,10 +132,14 @@ pub fn trust_gate(plan: &ImprovementPlan, proposal: &ChangeProposal) -> TrustVer
     for c in &proposal.changes {
         let p = normalize_path(&c.path);
         if p.starts_with("core/src") {
-            return TrustVerdict::RejectCoreSource { path: c.path.clone() };
+            return TrustVerdict::RejectCoreSource {
+                path: c.path.clone(),
+            };
         }
         if c.diff.trim().is_empty() {
-            return TrustVerdict::RejectUndiffable { path: c.path.clone() };
+            return TrustVerdict::RejectUndiffable {
+                path: c.path.clone(),
+            };
         }
     }
 
@@ -248,8 +252,8 @@ pub fn budget_gate(proposals: &[ChangeProposal], budget: &EditBudget) -> BudgetV
 
 #[cfg(test)]
 mod tests {
+    use super::super::meta::{ChangeTarget, RiskLevel, RootCause};
     use super::*;
-    use super::super::meta::{ChangeTarget, RootCause, RiskLevel};
 
     fn valid_plan() -> ImprovementPlan {
         ImprovementPlan {
@@ -282,7 +286,10 @@ mod tests {
     #[test]
     fn trust_gate_passes_full_chain() {
         let plan = valid_plan();
-        assert_eq!(trust_gate(&plan, &valid_proposal(&plan)), TrustVerdict::Merge);
+        assert_eq!(
+            trust_gate(&plan, &valid_proposal(&plan)),
+            TrustVerdict::Merge
+        );
     }
 
     #[test]
@@ -456,10 +463,7 @@ mod tests {
             .collect();
         assert_eq!(
             budget_gate(&proposals, &EditBudget::default()),
-            BudgetVerdict::RejectTooManyProposals {
-                used: 4,
-                limit: 3
-            }
+            BudgetVerdict::RejectTooManyProposals { used: 4, limit: 3 }
         );
     }
 

@@ -54,7 +54,12 @@ fn ensure_lead_node(team: &mut TeamPlan) -> Result<(), RpcError> {
     {
         return Ok(());
     }
-    let deps: Vec<String> = team.spec.nodes().iter().map(|node| node.id.clone()).collect();
+    let deps: Vec<String> = team
+        .spec
+        .nodes()
+        .iter()
+        .map(|node| node.id.clone())
+        .collect();
     let mut nodes = team.spec.nodes().to_vec();
     nodes.push(DagNode::new("lead", "lead", RoleKind::Lead).with_deps(deps));
     team.spec = DagSpec::new(nodes)
@@ -80,10 +85,7 @@ fn parse_difficulty(raw: &str) -> Difficulty {
 }
 
 fn parse_config(params: &Value) -> Result<(TeamSwitches, bool), RpcError> {
-    let config = params
-        .get("config")
-        .cloned()
-        .unwrap_or_else(|| json!({}));
+    let config = params.get("config").cloned().unwrap_or_else(|| json!({}));
     let bool_of = |camel: &str, snake: &str, default: bool| -> bool {
         config
             .get(camel)
@@ -129,7 +131,10 @@ fn parse_config(params: &Value) -> Result<(TeamSwitches, bool), RpcError> {
         knowledge_base: bool_of("knowledgeBase", "knowledge_base", false),
         tool_domains,
         task_scale: TaskScale {
-            modules: task_scale.get("modules").and_then(Value::as_u64).unwrap_or(0) as u32,
+            modules: task_scale
+                .get("modules")
+                .and_then(Value::as_u64)
+                .unwrap_or(0) as u32,
             steps: task_scale.get("steps").and_then(Value::as_u64).unwrap_or(0) as u32,
             difficulty: parse_difficulty(
                 task_scale
@@ -146,9 +151,9 @@ fn parse_tasks(params: &Value) -> Result<Option<Vec<BridgeTask>>, RpcError> {
     let Some(raw) = params.get("tasks") else {
         return Ok(None);
     };
-    let items = raw.as_array().ok_or_else(|| {
-        RpcError::new("FORMATION_TASKS_INVALID", "tasks 必须是数组")
-    })?;
+    let items = raw
+        .as_array()
+        .ok_or_else(|| RpcError::new("FORMATION_TASKS_INVALID", "tasks 必须是数组"))?;
     if items.is_empty() {
         return Ok(None);
     }
@@ -199,9 +204,8 @@ fn parse_tasks(params: &Value) -> Result<Option<Vec<BridgeTask>>, RpcError> {
                 ))
             }
         };
-        tasks.push(
-            BridgeTask::new(id.to_string(), role_label, text, system_prompt).with_deps(deps),
-        );
+        tasks
+            .push(BridgeTask::new(id.to_string(), role_label, text, system_prompt).with_deps(deps));
     }
     Ok(Some(tasks))
 }
@@ -218,7 +222,10 @@ fn derive_tasks(goal: &str, switches: &TeamSwitches) -> Vec<BridgeTask> {
                 BridgeTask::new(
                     format!("worker-{}", index + 1),
                     format!("执行-{}", index + 1),
-                    format!("{goal}（支线 {}）：完成分配的实现 / 调研并给出可核验步骤。", index + 1),
+                    format!(
+                        "{goal}（支线 {}）：完成分配的实现 / 调研并给出可核验步骤。",
+                        index + 1
+                    ),
                     "你是编队子体：只做本条支线，输出结论与证据，不越界。",
                 )
             })
@@ -256,7 +263,10 @@ fn derive_tasks(goal: &str, switches: &TeamSwitches) -> Vec<BridgeTask> {
             BridgeTask::new(
                 format!("worker-{}", index + 1),
                 format!("执行-{}", index + 1),
-                format!("{goal}（支线 {}）：完成分配的子任务并给出可核验产出。", index + 1),
+                format!(
+                    "{goal}（支线 {}）：完成分配的子任务并给出可核验产出。",
+                    index + 1
+                ),
                 "你是编队子体：只做本条支线，输出结论与证据，不越界。",
             )
         })
@@ -368,13 +378,9 @@ pub fn compile(params: &Value) -> Result<Value, RpcError> {
             strategy: strategy_for(&switches, tasks),
             tasks: tasks.clone(),
         };
-        let team = bridge::plan_with_switches(
-            &request,
-            &workspace_root(),
-            switches.clone(),
-            budget_units,
-        )
-        .map_err(|reason| RpcError::new("FORMATION_PLAN_REJECTED", reason.detail))?;
+        let team =
+            bridge::plan_with_switches(&request, &workspace_root(), switches.clone(), budget_units)
+                .map_err(|reason| RpcError::new("FORMATION_PLAN_REJECTED", reason.detail))?;
         let mut team = team;
         ensure_lead_node(&mut team)?;
         return Ok(json!({
@@ -452,7 +458,10 @@ fn aggregate_usage(nodes: &[Value]) -> (Option<u64>, Option<u64>) {
 pub async fn run(ctx: &GatewayContext, params: &Value) -> Result<Value, RpcError> {
     let goal = param_str(params, "goal", "goal", "").trim();
     if goal.is_empty() {
-        return Err(RpcError::new("FORMATION_GOAL_REQUIRED", "formation.run 需要 goal"));
+        return Err(RpcError::new(
+            "FORMATION_GOAL_REQUIRED",
+            "formation.run 需要 goal",
+        ));
     }
     let session = param_str(params, "sessionKey", "session_key", "formation");
     // 思考档位在入口解析一次并记录来源：`TURN_EFFORT` 是 task-local，
@@ -495,13 +504,8 @@ pub async fn run(ctx: &GatewayContext, params: &Value) -> Result<Value, RpcError
         strategy: strategy_for(&switches, &tasks),
         tasks,
     };
-    let plan = bridge::plan_with_switches(
-        &request,
-        &run_ctx.workspace,
-        switches,
-        budget_units,
-    )
-    .map_err(|reason| RpcError::new("FORMATION_PLAN_REJECTED", reason.detail))?;
+    let plan = bridge::plan_with_switches(&request, &run_ctx.workspace, switches, budget_units)
+        .map_err(|reason| RpcError::new("FORMATION_PLAN_REJECTED", reason.detail))?;
     let mut plan = plan;
     ensure_lead_node(&mut plan)?;
     let formation = plan.formation.clone();
@@ -511,10 +515,9 @@ pub async fn run(ctx: &GatewayContext, params: &Value) -> Result<Value, RpcError
     // lead 节点自身的模型调用与工具产物同样要归到本会话。
     let executed = match crate::model::thinking::scoped_effort(
         Some(effort),
-        crate::usage::SESSION.scope(
-            session.to_string(),
-            async { tokio::time::timeout(timeout, bridge::execute(&run_ctx, plan)).await },
-        ),
+        crate::usage::SESSION.scope(session.to_string(), async {
+            tokio::time::timeout(timeout, bridge::execute(&run_ctx, plan)).await
+        }),
     )
     .await
     {
@@ -638,7 +641,10 @@ mod tests {
         let result = compile(&params).expect("编译应成功");
         let nodes = result["dag"]["nodes"].as_array().expect("dag nodes");
         assert_eq!(nodes.len(), 3, "两个显式子体 + 一个真实主控节点");
-        assert!(nodes.iter().any(|node| node["id"] == "lead"), "必须有主控节点");
+        assert!(
+            nodes.iter().any(|node| node["id"] == "lead"),
+            "必须有主控节点"
+        );
         assert!(nodes.iter().all(|node| node["state"] == "pending"));
         assert!(result["dag"]["edges"].is_array());
     }

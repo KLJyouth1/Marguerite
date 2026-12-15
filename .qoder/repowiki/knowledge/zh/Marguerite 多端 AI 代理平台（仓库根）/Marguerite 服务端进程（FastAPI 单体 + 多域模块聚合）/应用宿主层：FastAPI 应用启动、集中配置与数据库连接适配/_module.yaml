@@ -1,0 +1,27 @@
+schema_version: 1
+module_path: backend_server/app_root_shell
+title: 应用宿主层：FastAPI 应用启动、集中配置与数据库连接适配
+scope:
+    - server/app/main.py
+    - server/app/config.py
+    - server/app/db.py
+source_files: []
+depends_on: []
+related_to:
+    - path: backend_server/scripts_deploy_and_migrate
+      reason: 服务部署迁移脚本启动 FastAPI 宿主时注入集中配置与数据库连接，是 app_root_shell 的运行期装配入口
+kk_module_id: 98779603-2df2-4e46-b7c9-8e09018a73e4
+kk_ordinal: 16
+kk_cards:
+    architecture_design:
+        id: c1adb954-d3dd-47fb-8853-017aa91a201e
+        title: 应用宿主层：FastAPI 应用启动、集中配置与数据库连接适配
+    coding_conventions:
+        id: 6fadab02-ad18-42ae-875b-497c8615e496
+        title: 应用宿主层：FastAPI 应用启动、集中配置与数据库连接适配
+    overview:
+        id: c86360fe-7dc5-4be0-8a38-a16c595396e7
+        title: 应用宿主层：FastAPI 应用启动、集中配置与数据库连接适配
+    tech_stack:
+        id: 7cc7b543-0e1d-438b-94e6-08a5378c120e
+        title: 应用宿主层：FastAPI 应用启动、集中配置与数据库连接适配

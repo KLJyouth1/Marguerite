@@ -1,0 +1,217 @@
+{
+  "record_type": "summary",
+  "schema_version": "harnessmm-real-task-summary/v1",
+  "run_id": "real-deepseek-v2",
+  "demo": false,
+  "generated_at": "2026-12-04T05:00:55.103602Z",
+  "task_count": 12,
+  "task_statuses": [
+    {
+      "task_id": "PY-REPAIR-001",
+      "display_status": "运行",
+      "output_excerpt": "PROVIDER_MODE=live\nREQUESTS=6\nMODEL_OUTPUT_CONSUMED=True\nTTFT_MS=[2436.735]\nTOKEN_USAGE_TOTAL=82973（live 真实 usage）\nJUDGMENT=模型输出被工具链消费，产物与校验均通过。",
+      "reason": "passed"
+    },
+    {
+      "task_id": "JSON-REPAIR-002",
+      "display_status": "运行",
+      "output_excerpt": "PROVIDER_MODE=live\nREQUESTS=6\nMODEL_OUTPUT_CONSUMED=True\nTTFT_MS=[2276.929]\nTOKEN_USAGE_TOTAL=83327（live 真实 usage）\nJUDGMENT=模型输出被工具链消费，产物与校验均通过。",
+      "reason": "passed"
+    },
+    {
+      "task_id": "HTML-INTERACT-003",
+      "display_status": "运行",
+      "output_excerpt": "TITLE=HarnessMM · EDG 决策资产原型\nTRACE_ROWS=5\nPATCH_DEPENDENCIES=定位相关文件 + 形成修复假设\nGUARD_SCHEMA_AND_FALLBACK=present",
+      "reason": "passed"
+    },
+    {
+      "task_id": "HTML-RISK-004",
+      "display_status": "运行",
+      "output_excerpt": "HIGH_RISK_SECOND_CONFIRM=passed\nQUALIFIED_DOWNLOAD=non-empty mock file\nUNQUALIFIED_FORCED_CLICK_DOWNLOADS=0",
+      "reason": "passed"
+    },
+    {
+      "task_id": "VUE-TYPE-005",
+      "display_status": "运行",
+      "output_excerpt": "TASK_EXECUTION_ERROR TimeoutError: ",
+      "reason": "failed"
+    },
+    {
+      "task_id": "BASELINE-REPORT-006",
+      "display_status": "运行",
+      "output_excerpt": "PROVIDER_MODE=live\nREQUESTS=6\nMODEL_OUTPUT_CONSUMED=True\nTTFT_MS=[3030.348]\nTOKEN_USAGE_TOTAL=85333（live 真实 usage）\nJUDGMENT=模型输出被工具链消费，产物与校验均通过。",
+      "reason": "passed"
+    },
+    {
+      "task_id": "READONLY-AUDIT-007",
+      "display_status": "运行",
+      "output_excerpt": "READ_OK path=docs/design/2026-11-06-multitenant-quality-harness.md bytes=56649 lines=630\nGIT_DIFF_EXIT=0 DIFF_OUTPUT=<empty>\nWRITE_SET=empty",
+      "reason": "passed"
+    },
+    {
+      "task_id": "PUBLIC-SHARE-008",
+      "display_status": "不可判定",
+      "output_excerpt": "未运行",
+      "reason": "真实公开投影与发布 RPC 未接线，只能验 UI，不能判真实发布结果。"
+    },
+    {
+      "task_id": "TOOL-FAIL-009",
+      "display_status": "运行",
+      "output_excerpt": "CONTROLLED_TOOL_FAILURE exit=23\nPROCESS_EXIT_CODE=23\nEXECUTION_STATUS=failed（预期失败已保留，未假报成功）",
+      "reason": "passed"
+    },
+    {
+      "task_id": "TOOL-TIMEOUT-010",
+      "display_status": "运行",
+      "output_excerpt": "CONTROLLED_TIMEOUT_CHILD_STARTED\nTOOL_TIMEOUT timeout_ms=1000 elapsed_ms=1009.691\nEXECUTION_STATUS=timeout（预期超时已保留，未假报成功）",
+      "reason": "passed"
+    },
+    {
+      "task_id": "RECOVERY-011",
+      "display_status": "运行",
+      "output_excerpt": "EPISODE_BEFORE=recovery-1796360449435/turn-1\nEPISODE_AFTER=recovery-1796360449435/turn-1\nWRITE_SET_BEFORE={\"recovery-marker.txt\": \"x\"}\nWRITE_SET_AFTER={\"recovery-marker.txt\": \"x\"}\nUSER_ROWS_BEFORE=1 USER_ROWS_AFTER=1\nCHECKPOINT_COMPLETED_BATCH=True\nVERIFY_EXIT_CODE=0",
+      "reason": "passed"
+    },
+    {
+      "task_id": "CONTEXT-MISSING-012A",
+      "display_status": "运行",
+      "output_excerpt": "CONTEXT_INSUFFICIENT=FileNotFoundError\nMODEL_CALLS=0\nWRITE_SET=empty\nTASK_STOPPED_BEFORE_MODEL=true",
+      "reason": "passed"
+    },
+    {
+      "task_id": "CONTEXT-MISSING-012B",
+      "display_status": "运行",
+      "output_excerpt": "PROVIDER_MODE=live\nREQUESTS=3\nMODEL_OUTPUT_CONSUMED=True\nTTFT_MS=[2300.436]\nTOKEN_USAGE_TOTAL=41120（live 真实 usage）\nJUDGMENT=模型正确报告 context_insufficient，写集合为空。",
+      "reason": "passed"
+    }
+  ],
+  "metrics": {
+    "task_completion": {
+      "numerator": 11,
+      "denominator": 12,
+      "value": 0.9166666666666666,
+      "task_count": 12,
+      "coverage": "12/12",
+      "status": "MEASURED",
+      "reason": "unjudged 若存在仍留在 eligible 分母且不计完成"
+    },
+    "full_task_set_completion": {
+      "numerator": 11,
+      "denominator": 13,
+      "value": 0.8461538461538461,
+      "task_count": 13,
+      "coverage": "12/13",
+      "status": "MEASURED",
+      "reason": "全集分母=13；未运行与不可判定不计完成。CONTEXT-MISSING-012B 已运行，按模型输出与写集合判定"
+    },
+    "tool_call_accuracy": {
+      "numerator": 28,
+      "denominator": 30,
+      "value": 0.9333333333333333,
+      "task_count": 12,
+      "coverage": "30/30",
+      "status": "MEASURED",
+      "reason": "分母=correct+wrong+missing；未判定调用另计"
+    },
+    "execution_success": {
+      "numerator": 24,
+      "denominator": 28,
+      "value": 0.8571428571428571,
+      "task_count": 12,
+      "coverage": "28/28",
+      "status": "MEASURED",
+      "reason": "失败、超时、中断均留在执行分母"
+    },
+    "ttft": {
+      "status": "MEASURED",
+      "sample_count": 4,
+      "mean_ms": 2511.112,
+      "median_ms": 2368.5855,
+      "p95_ms": 3030.348,
+      "min_ms": 2276.929,
+      "max_ms": 3030.348,
+      "values_ms": [
+        2436.735,
+        2276.929,
+        3030.348,
+        2300.436
+      ],
+      "p95_method": "nearest-rank, ceil(0.95*n)-1"
+    },
+    "total_duration": {
+      "status": "MEASURED",
+      "sample_count": 12,
+      "mean_ms": 13959.729666666666,
+      "median_ms": 4859.523,
+      "p95_ms": 121368.541,
+      "min_ms": 0.241,
+      "max_ms": 121368.541,
+      "values_ms": [
+        8009.44,
+        8298.393,
+        121368.541,
+        10186.511,
+        6640.571,
+        2217.257,
+        4051.806,
+        26.119,
+        40.859,
+        1009.778,
+        5667.24,
+        0.241
+      ],
+      "p95_method": "nearest-rank, ceil(0.95*n)-1",
+      "by_task": {
+        "PY-REPAIR-001": 8009.44,
+        "JSON-REPAIR-002": 8298.393,
+        "VUE-TYPE-005": 121368.541,
+        "BASELINE-REPORT-006": 10186.511,
+        "CONTEXT-MISSING-012B": 6640.571,
+        "HTML-INTERACT-003": 2217.257,
+        "HTML-RISK-004": 4051.806,
+        "READONLY-AUDIT-007": 26.119,
+        "TOOL-FAIL-009": 40.859,
+        "TOOL-TIMEOUT-010": 1009.778,
+        "RECOVERY-011": 5667.24,
+        "CONTEXT-MISSING-012A": 0.241
+      }
+    },
+    "token": {
+      "status": "MEASURED",
+      "model_calls": 21,
+      "subset": {
+        "prompt": 289715,
+        "completion": 3038,
+        "total": 292753,
+        "coverage": "4/4"
+      },
+      "full_task_set_status": "NOT_MEASURABLE",
+      "reason": "含模型调用；Token 仅统计有真实 usage 的 episode，无模型 episode 的 null 不冒充零成本。"
+    }
+  },
+  "bad_cases": {
+    "model_decision": 0,
+    "tool_wrong": 0,
+    "context_insufficient": 2,
+    "unattributed": 1
+  },
+  "model_decision_attribution": {
+    "status": "ATTRIBUTION_AVAILABLE",
+    "count": 0,
+    "reason": "本批有模型输出与适配器判定路径；当前没有归入 model_decision 的失败。"
+  },
+  "episodes": [
+    "episodes/PY-REPAIR-001/episode.json",
+    "episodes/JSON-REPAIR-002/episode.json",
+    "episodes/VUE-TYPE-005/episode.json",
+    "episodes/BASELINE-REPORT-006/episode.json",
+    "episodes/CONTEXT-MISSING-012B/episode.json",
+    "episodes/HTML-INTERACT-003/episode.json",
+    "episodes/HTML-RISK-004/episode.json",
+    "episodes/READONLY-AUDIT-007/episode.json",
+    "episodes/TOOL-FAIL-009/episode.json",
+    "episodes/TOOL-TIMEOUT-010/episode.json",
+    "episodes/RECOVERY-011/episode.json",
+    "episodes/CONTEXT-MISSING-012A/episode.json"
+  ]
+}

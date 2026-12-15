@@ -120,7 +120,11 @@ pub fn fuse(routes: &[Route], k: f64) -> Vec<FusedHit> {
             }
         })
         .collect();
-    fused.sort_by(|a, b| b.score.partial_cmp(&a.score).unwrap_or(std::cmp::Ordering::Equal));
+    fused.sort_by(|a, b| {
+        b.score
+            .partial_cmp(&a.score)
+            .unwrap_or(std::cmp::Ordering::Equal)
+    });
     fused
 }
 
@@ -166,7 +170,10 @@ mod tests {
             (fused[0].score - fused[1].score).abs() < 1e-15,
             "两条同名次候选应同分: {fused:?}"
         );
-        assert_eq!(fused[0].idx, 7, "第 0 路的候选必须先于第 1 路（与旧实现一致）");
+        assert_eq!(
+            fused[0].idx, 7,
+            "第 0 路的候选必须先于第 1 路（与旧实现一致）"
+        );
         assert_eq!(fused[1].idx, 9);
     }
 

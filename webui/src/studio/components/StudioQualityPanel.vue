@@ -171,7 +171,7 @@ function resetChecks() {
 .quality {
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: var(--sp-3);
   padding: var(--sp-3);
   min-height: 0;
   overflow: auto;
@@ -263,7 +263,7 @@ function resetChecks() {
 }
 .quality__note {
   width: 100%;
-  margin-top: 6px;
+  margin-top: var(--sp-2);
   background: transparent;
   border: 1px solid transparent;
   border-radius: var(--radius-sm);
@@ -288,11 +288,11 @@ function resetChecks() {
   width: 100%;
   box-sizing: border-box;
   background: var(--bg-elevated);
-  border: 1px solid var(--border);
+  border: 1px solid var(--border-strong);
   border-radius: var(--radius-md);
   color: var(--text);
   font-size: 11px;
-  padding: 6px;
+  padding: var(--sp-2);
   resize: vertical;
 }
 .quality__apply {

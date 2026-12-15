@@ -221,11 +221,11 @@ onUnmounted(() => { for (const unsubscribe of eventUnsubs) unsubscribe() })
 .goal-panel__steps li.is-complete { color: var(--ok); }
 .goal-panel__step-marker { display: inline-grid; width: 24px; height: 24px; place-items: center; }
 .goal-panel__compose { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2); }
-.goal-panel__input { flex: 1 1 180px; min-height: 36px; padding: 0 var(--sp-2); border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--bg-elevated); color: var(--text); }
+.goal-panel__input { flex: 1 1 180px; min-height: 36px; padding: 0 var(--sp-2); border: 1px solid var(--border-strong); border-radius: var(--radius-sm); background: var(--bg-elevated); color: var(--text); }
 .goal-panel__compose button { min-height: 36px; padding: 0 var(--sp-2); border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--bg-elevated); color: var(--text-muted); cursor: pointer; font-family: var(--font-mono); font-size: var(--fs-xs); }
 .goal-panel__compose button:hover:not(:disabled) { background: var(--bg-hover); color: var(--text); }
 .goal-panel__error { padding: var(--sp-2); border: 1px solid var(--danger); color: var(--danger); font-size: var(--fs-sm); }
 .goal-panel__empty, .goal-panel__loading { color: var(--text-muted); font-size: var(--fs-sm); }
 @media (max-width: 640px) { .goal-panel { padding: var(--sp-3); } .goal-panel__stats { grid-template-columns: 1fr; } }
-@media (prefers-reduced-motion: reduce) { .goal-panel * { transition: none !important; animation: none !important; } }
+@media (prefers-reduced-motion: reduce) { .goal-panel.goal-panel * { transition: none; animation: none; } }
 </style>

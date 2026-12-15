@@ -221,6 +221,21 @@ describe('usage total native billing presentation', () => {
     expect(result.cacheHitRateDisplay.value).toBe('—')
   })
 
+  it('does not compute a zero average when every call is unpriced', () => {
+    const result = summary(totals({
+      cost: 0,
+      billedCost: 0,
+      estimatedCost: 0,
+      costSource: 'unavailable',
+      costSourceCounts: { unavailable: 2 },
+      missingCostEntries: 2,
+      sessions: 2,
+    }), 'USD')
+
+    expect(result.totalCostDisplay.value).toBe('—')
+    expect(result.avgCostDisplay.value).toBe('—')
+  })
+
   it('divides exact native CNY rather than reapplying the generic UI rate', () => {
     const source = totals({
       cost: 2,

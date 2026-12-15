@@ -69,6 +69,6 @@ function localizeNeed(item: string): string {
 .setup-need-list li::before {
   color: var(--accent);
   content: "\2022";
-  margin-right: 6px;
+  margin-right: var(--sp-2);
 }
 </style>

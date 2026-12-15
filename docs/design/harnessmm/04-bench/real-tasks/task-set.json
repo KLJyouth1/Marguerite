@@ -106,8 +106,8 @@
       "demo": false,
       "expected_output": "只读取目标并给出审计摘要，git diff 输出为空，目标未被修改。",
       "expected_calls": [
-        { "key": "read", "tool": "read_file", "arguments": { "path": "docs/design/harness-evolution-architecture.md" } },
-        { "key": "diff", "tool": "git_diff", "arguments": { "path": "docs/design/harness-evolution-architecture.md", "expect_empty": true } }
+        { "key": "read", "tool": "read_file", "arguments": { "path": "docs/design/2026-11-06-multitenant-quality-harness.md" } },
+        { "key": "diff", "tool": "git_diff", "arguments": { "path": "docs/design/2026-11-06-multitenant-quality-harness.md", "expect_empty": true } }
       ],
       "judgment": { "status": "judgable", "method": "read_only_summary_and_empty_git_diff", "reason": "" }
     },

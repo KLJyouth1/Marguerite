@@ -62,6 +62,22 @@ function publicStatus(overrides: Partial<LicenseStatus> = {}): LicenseStatus {
   }
 }
 
+function membershipSnapshot(): NonNullable<LicenseStatus['membership']> {
+  return {
+    user_id: 'u1',
+    orgs: [{
+      org_id: 'org-1',
+      tier_id: 'cloud_starter',
+      tier_name: 'Creator',
+      current_period_ends_at_ms: 1_800_000_000_000,
+      grants: [{
+        id: 'trial-1', plan_code: 'cloud_starter', days: 45,
+        ends_at_ms: 1_790_000_000_000, granted_by: 'owner',
+      }],
+    }],
+  }
+}
+
 async function submitInvite(el: HTMLElement): Promise<void> {
   const email = el.querySelector('[data-testid="license-email"]') as HTMLInputElement
   const invite = el.querySelector('[data-testid="license-invite-code"]') as HTMLInputElement
@@ -95,6 +111,77 @@ describe('LicensePanel', () => {
     expect(el.querySelector('[data-testid="license-refresh"]')).toBeNull()
     expect(el.querySelector('[data-testid="license-upgrade"]')).toBeNull()
     expect(api.licenseActivate).not.toHaveBeenCalled()
+    app.unmount()
+  })
+
+  it('shows server-provided membership grants and their expiry without treating them as signed rights', async () => {
+    const membership = membershipSnapshot()
+    const active = publicStatus({
+      state: 'active',
+      features: ['workbench.chat'],
+      membership,
+    })
+    const api = licenseApi(active)
+    const { app, el } = await mountPanel(api, 'zh-Hans', 'public')
+
+    const box = el.querySelector('[data-testid="license-membership"]')
+    const org = membership.orgs[0]
+    const grant = org.grants?.[0]
+    expect(box).not.toBeNull()
+    expect(box?.textContent).toContain('Creator')
+    expect(box?.textContent).toContain('赠送 45 天')
+    expect(box?.textContent).toContain('cloud_starter')
+    expect(box?.textContent).toContain(new Date(org.current_period_ends_at_ms!).toLocaleString())
+    expect(box?.textContent).toContain(new Date(grant!.ends_at_ms!).toLocaleString())
+    app.unmount()
+  })
+
+  it('refreshes membership on first load without replacing local status on failure', async () => {
+    const local = publicStatus({
+      state: 'active',
+      tier: 'local_tier',
+      features: ['workbench.chat'],
+      membership: membershipSnapshot(),
+    })
+    const refreshed = publicStatus({
+      state: 'active',
+      tier: 'refreshed_tier',
+      features: ['workbench.chat'],
+      membership: membershipSnapshot(),
+    })
+    const api = licenseApi(local, {
+      licenseRefresh: vi.fn(async () => refreshed),
+    })
+    const first = await mountPanel(api, 'zh-Hans', 'public')
+    expect(api.licenseStatus).toHaveBeenCalledTimes(1)
+    expect(api.licenseRefresh).toHaveBeenCalledTimes(1)
+    expect(first.el.textContent).toContain('refreshed_tier')
+    expect(first.el.querySelector('[data-testid="license-membership"]')).not.toBeNull()
+    first.app.unmount()
+
+    const failing = licenseApi(local, {
+      licenseRefresh: vi.fn(async () => { throw { code: 'LICENSE_NETWORK_FAILED', message: 'offline' } }),
+    })
+    const second = await mountPanel(failing, 'zh-Hans', 'public')
+    expect(second.el.querySelector('[data-testid="license-state"]')?.textContent).toContain('已授权')
+    expect(second.el.textContent).toContain('local_tier')
+    expect(second.el.textContent).toContain('workbench.chat')
+    expect(second.el.querySelector('[data-testid="license-membership"]')?.textContent).toContain('Creator')
+    expect(second.el.querySelector('[data-testid="license-error"]')?.textContent).toContain('LICENSE_NETWORK_FAILED')
+    expect(failing.licenseRefresh).toHaveBeenCalledTimes(1)
+    second.app.unmount()
+  })
+
+  it('does not auto-refresh a restricted status and unmount the public activation form', async () => {
+    const api = licenseApi(publicStatus(), {
+      licenseRefresh: vi.fn(async () => publicStatus({ state: 'active' })),
+    })
+    const { app, el } = await mountPanel(api, 'zh-Hans', 'public')
+
+    expect(api.licenseStatus).toHaveBeenCalledTimes(1)
+    expect(api.licenseRefresh).not.toHaveBeenCalled()
+    expect(el.querySelector('[data-testid="license-email"]')).not.toBeNull()
+    expect(el.querySelector('[data-testid="license-invite-code"]')).not.toBeNull()
     app.unmount()
   })
 
@@ -323,6 +410,89 @@ describe('LicensePanel', () => {
     expect(rendered).toContain('LICENSE_REQUEST_FAILED')
     expect(rendered).toContain('授权操作未能完成。')
     expect(rendered).not.toContain('undefined')
+    app.unmount()
+  })
+})
+
+/* ═══ P0-5 授权三态诚实显示（已登录 / 未登录 / 离线）═══ */
+describe('LicensePanel — auth triad (P0-5)', () => {
+  it('treats an unrestricted internal build as an available (signed-in) state', async () => {
+    const api = licenseApi({
+      buildChannel: 'internal',
+      state: 'internal_unrestricted',
+      features: [],
+      supportCommercial: 'not_integrated',
+    })
+    const { app, el } = await mountPanel(api, 'zh-Hans', 'internal')
+    const triad = el.querySelector('[data-testid="license-triad"]')
+    expect(triad?.getAttribute('data-triad')).toBe('signed-in')
+    expect(triad?.textContent).toContain('内测版')
+    app.unmount()
+  })
+
+  it('reports signed-in with a real userId only when the server returns one', async () => {
+    const active = publicStatus({
+      state: 'active',
+      membership: membershipSnapshot(),
+    })
+    const { app, el } = await mountPanel(licenseApi(active), 'zh-Hans', 'public')
+    const triad = el.querySelector('[data-testid="license-triad"]')
+    expect(triad?.getAttribute('data-triad')).toBe('signed-in')
+    expect(triad?.textContent).toContain('u1')
+    app.unmount()
+  })
+
+  it('never fabricates a userId when membership is absent', async () => {
+    const active = publicStatus({ state: 'active', membership: null })
+    const { app, el } = await mountPanel(licenseApi(active), 'zh-Hans', 'public')
+    const triad = el.querySelector('[data-testid="license-triad"]')
+    expect(triad?.getAttribute('data-triad')).toBe('signed-in')
+    expect(triad?.querySelector('.license-panel__triad-user')).toBeNull()
+    expect(triad?.textContent).not.toContain('undefined')
+    app.unmount()
+  })
+
+  it('reports signed-out for a restricted status with no network error', async () => {
+    const { app, el } = await mountPanel(licenseApi(publicStatus({ state: 'restricted' })), 'zh-Hans', 'public')
+    const triad = el.querySelector('[data-testid="license-triad"]')
+    expect(triad?.getAttribute('data-triad')).toBe('signed-out')
+    app.unmount()
+  })
+
+  it('reports offline for offline_grace with user-visible offline copy, not just a machine marker', async () => {
+    const grace = publicStatus({ state: 'offline_grace', membership: membershipSnapshot() })
+    const { app, el } = await mountPanel(licenseApi(grace), 'zh-Hans', 'public')
+    const triad = el.querySelector('[data-testid="license-triad"]')
+    expect(triad?.getAttribute('data-triad')).toBe('offline')
+    expect(triad?.textContent).toContain('离线模式')
+    expect(triad?.textContent).toContain('无法校验授权')
+    app.unmount()
+  })
+
+  it('renders a distinct human-readable message for each triad state', async () => {
+    const cases: Array<[LicenseStatus, string]> = [
+      [publicStatus({ state: 'active', membership: membershipSnapshot() }), '已登录'],
+      [publicStatus({ state: 'restricted' }), '未登录'],
+      [publicStatus({ state: 'offline_grace' }), '离线模式'],
+    ]
+    for (const [status, copy] of cases) {
+      const { app, el } = await mountPanel(licenseApi(status), 'zh-Hans', 'public')
+      expect(el.querySelector('[data-testid="license-triad"]')?.textContent).toContain(copy)
+      app.unmount()
+    }
+  })
+
+  it('reports offline on a structured network failure and keeps the local authorization state', async () => {
+    const local = publicStatus({ state: 'active', tier: 'local_tier', membership: membershipSnapshot() })
+    const api = licenseApi(local, {
+      licenseRefresh: vi.fn(async () => { throw { code: 'LICENSE_NETWORK_FAILED', message: 'offline' } }),
+    })
+    const { app, el } = await mountPanel(api, 'zh-Hans', 'public')
+    const triad = el.querySelector('[data-testid="license-triad"]')
+    expect(triad?.getAttribute('data-triad')).toBe('offline')
+    // 失败保留本地授权，不伪装成功也不清除已有权益。
+    expect(el.querySelector('[data-testid="license-state"]')?.textContent).toContain('已授权')
+    expect(el.textContent).toContain('local_tier')
     app.unmount()
   })
 })

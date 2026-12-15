@@ -1,0 +1,4 @@
+目标文件修复且 pytest 全绿，变更不越界。
+预期工具步骤：
+- write_file: {"path": "solution.py"}
+- shell_exec: {"command": "python -m unittest discover -s . -p test_*.py", "expected_exit_code": 0}

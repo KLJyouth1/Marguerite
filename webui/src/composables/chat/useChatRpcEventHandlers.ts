@@ -297,6 +297,12 @@ export interface UseChatRpcEventHandlersOptions {
    */
   resyncArtifacts?: (payload: SessionEventPayload) => void
   /**
+   * task #20：`session.event.brief_updated` 的宿主回调（把最新修订送进
+   * useBriefState 的会话状态机）。可选：未接线的调用方零开销 —— 与
+   * resyncArtifacts 同一纪律，事件本身不携带回合状态，丢帧只影响卡片新鲜度。
+   */
+  onBriefUpdated?: (payload: SessionEventPayload) => void
+  /**
    * 智能体调用浏览器类工具时打开侧栏浏览器/驾驶舱（网址提取不到时传
    * `about:blank`）。可选：未接线的调用方回退到直接派发侧栏打开事件。
    */
@@ -675,6 +681,10 @@ export function useChatRpcEventHandlers(options: UseChatRpcEventHandlersOptions)
       handleRpcEnsembleProgress(payload as EnsembleProgressPayload)
     } else if (event === 'session.event.router_control_replay') {
       handleRpcRouterControlReplay(payload)
+    } else if (event === 'session.event.brief_updated') {
+      // task #20：简报修订帧若先于订阅就绪被缓冲，重放路径与 live 路径同一
+      // 会话门 + revision 幂等，重复到达不会让卡片回退。
+      handleRpcBriefUpdated(payload)
     } else if (event === 'session.event.compaction') {
       // A live snapshot is the authoritative base for the active stream, not
       // historical replay. Compaction deliberately ignores replayed
@@ -1183,6 +1193,19 @@ export function useChatRpcEventHandlers(options: UseChatRpcEventHandlersOptions)
     if (!payload) return
     if (!payloadIsCurrentSession(payload, sessionKey.value)) return
     options.resyncArtifacts?.(payload)
+  }
+
+  /**
+   * `session.event.brief_updated`（task #20）—— 简报修订推送。
+   *
+   * 会话门与 artifact.updated 同规（只按 session 过滤，不按 task/stream_seq：
+   * 简报不属于某个回合，确认执行后的回写帧往往落在 task 已清空之后）。
+   * 修订号的幂等收敛在 useBriefState.applyEvent 里做（revision 只增不减）。
+   */
+  function handleRpcBriefUpdated(payload: SessionEventPayload) {
+    if (!payload) return
+    if (!payloadIsCurrentSession(payload, sessionKey.value)) return
+    options.onBriefUpdated?.(payload)
   }
 
   function handleRpcStateChange(payload: SessionEventPayload) {
@@ -2147,6 +2170,7 @@ export function useChatRpcEventHandlers(options: UseChatRpcEventHandlersOptions)
     onToolResult: handleRpcToolResult,
     onArtifact: handleRpcArtifact,
     onArtifactUpdated: handleRpcArtifactUpdated,
+    onBriefUpdated: handleRpcBriefUpdated,
     onMemoryRecall: handleRpcMemoryRecall,
     onStepStart: handleRpcStepStart,
     onStepFinish: handleRpcStepFinish,

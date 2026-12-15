@@ -1,0 +1,27 @@
+schema_version: 1
+module_path: core_engine/browser_computer_automation
+title: 浏览器与桌面应用自动化桥（CDP 与 UIA）
+scope:
+    - core/src/browser/
+    - core/src/desktop_automation/
+source_files: []
+depends_on: []
+related_to: []
+kk_module_id: fc235f39-2c0a-410f-9c97-89c4274048b3
+kk_ordinal: 4
+kk_cards:
+    architecture_design:
+        id: 7103ace4-ec77-4734-893f-fec07324788e
+        title: 浏览器与桌面应用自动化桥（CDP 与 UIA）
+    coding_conventions:
+        id: 9b649c5f-fd39-40b5-a254-0ed67e0870bd
+        title: 浏览器与桌面应用自动化桥（CDP 与 UIA）
+    overview:
+        id: b706de70-a525-4de8-9604-28de5efdfdcb
+        title: 浏览器与桌面应用自动化桥（CDP 与 UIA）
+    tech_stack:
+        id: fcc87fdc-e155-43b3-b81b-f8ba2e67d5e6
+        title: 浏览器与桌面应用自动化桥（CDP 与 UIA）
+    unique_setup_and_commands:
+        id: 001c8fe8-647c-4708-9360-d207ae1a9499
+        title: 浏览器与桌面应用自动化桥（CDP 与 UIA）

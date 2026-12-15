@@ -1,0 +1,41 @@
+
+> marguerite-webui@0.2.25 typecheck
+> npm run check:architecture && vue-tsc --noEmit
+
+
+> marguerite-webui@0.2.25 check:architecture
+> node scripts/check-architecture.mjs && node scripts/check-chat-security.mjs && node scripts/check-webui-colors.mjs && node scripts/check-webui-motion.mjs && node scripts/check-webui-radius.mjs && node scripts/check-theme-contract.mjs && node scripts/check-theme-differentiation.mjs && node scripts/check-theme-scope.mjs && node scripts/check-cross-surface-tokens.mjs && node scripts/check-i18n.mjs && node scripts/check-channel-catalog-i18n.mjs && node scripts/check-rpc-contract.mjs && node scripts/check-index-injection-contract.mjs && node scripts/check-splash-i18n.mjs && node scripts/check-splash-media.mjs && node scripts/check-status-event-kinds.mjs
+
+Architecture guard passed.
+Chat security guard passed.
+WebUI color guard passed (13 theme(s) contrast-checked).
+WebUI motion guard passed.
+WebUI radius guard passed.
+Theme contract check passed (13 value theme(s) satisfy 29 required roles).
+Theme differentiation check passed (13 themes, 13 distinct signatures).
+
+theme             radius c/card/panel/modal   density       edge    motion   accent-max
+arctic            6/10/14/18                  -1 tight      line    steady   4%
+crt-green         3/6/9/12                    -2 compact    line    snap     5%
+dark              10/14/18/24                 0 standard    line    steady   4%
+ember             0/0/0/0                     +1 roomy      shadow  spring   6%
+ink               2/4/6/8                     +1 roomy      line    glide    3%
+light             8/12/16/20                  -1 tight      line    crisp    4%
+liquid-glass      14/22/24/30                 +2 airy       shadow  soft     4%
+macaron           14/24/28/32                 +2 airy       shadow  soft     4%
+marguerite-night  12/16/22/28                 +1 roomy      shadow  glide    5%
+miami             2/6/10/14                   0 standard    line    crisp    8%
+synthwave         0/0/0/0                     0 standard    shadow  spring   9%
+terminal          0/0/0/0                     -2 compact    line    snap     5%
+vapor             16/20/26/32                 +2 airy       shadow  soft     8%
+Theme scope guard passed.
+Cross-surface accent guard passed.
+[check-i18n] source scan: 8479 literal key(s) referenced, 0 undefined, 3086 en key(s) reached dynamically (informational)
+[check-i18n] hardcoded CJK in <template> grew in 1 file(s) — route it through t()/$t() (vue-i18n renders it verbatim in ja/fr/de/es):
+  src/components/marguerite/ModesView.vue: baseline 0 -> current 3 (+3)
+    hit line(s): L135, L154, L174
+    L135 <aside class="modes__shell-aside" aria-label="分镜信息">
+    L154 <aside class="modes__shell-aside" aria-label="运行面板">
+    L174 <aside class="modes__shell-foot" aria-label="文档状态">
+[check-i18n] hardcoded CJK in <template>: 37 line(s) in 5 file(s), baseline 34 — 1 file(s) above baseline (FAIL)
+[check-i18n] FAILED

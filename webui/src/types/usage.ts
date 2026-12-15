@@ -26,8 +26,9 @@ export interface SessionRow {
   cacheReadTokens?: number | string
   cache_write_tokens?: number | string
   cacheWriteTokens?: number | string
-  cost_usd?: number | string
-  costUsd?: number | string
+  /** null = 没有可核实价格；不要把它当成 0。 */
+  cost_usd?: number | string | null
+  costUsd?: number | string | null
   cost_source?: string
   costSource?: string
   cost_ephemeral?: boolean

@@ -113,7 +113,9 @@ pub fn generate_patch(rel_path: &str, line: usize, rule: &str, current: &str) ->
     let path = rel_path.replace('\\', "/");
     out.push_str(&format!("--- a/{path}\n"));
     out.push_str(&format!("+++ b/{path}\n"));
-    out.push_str(&format!("@@ -{start},{old_count} +{start},{new_count} @@\n"));
+    out.push_str(&format!(
+        "@@ -{start},{old_count} +{start},{new_count} @@\n"
+    ));
     for i in start..=end {
         let text = lines[i - 1];
         if i == line {
@@ -203,7 +205,8 @@ pub fn verify_patch(root: &Path, patch: &str) -> bool {
         let _ = std::fs::remove_dir_all(&tmp);
         return false;
     }
-    let ok = matches!(run_git(&tmp, &["apply", "--check", "fix.diff"]), Ok(o) if o.status.success());
+    let ok =
+        matches!(run_git(&tmp, &["apply", "--check", "fix.diff"]), Ok(o) if o.status.success());
     let _ = std::fs::remove_dir_all(&tmp);
     ok
 }
@@ -224,7 +227,9 @@ pub fn build_fix_patch(
         return None;
     }
     if !is_safe_rel_path(rel_path) {
-        notes.push(format!("{rel_path}: 路径不安全（绝对路径或含 ..），不生成补丁"));
+        notes.push(format!(
+            "{rel_path}: 路径不安全（绝对路径或含 ..），不生成补丁"
+        ));
         return None;
     }
     let full = root.join(rel_path);
@@ -302,7 +307,10 @@ pub fn apply_fixes_in_root(params: &Value, root_override: Option<&Path>) -> Valu
             }
         }
     }
-    let dry_run = params.get("dry_run").and_then(Value::as_bool).unwrap_or(false);
+    let dry_run = params
+        .get("dry_run")
+        .and_then(Value::as_bool)
+        .unwrap_or(false);
 
     // 先算报告（只读），拿到 id → issue 的映射。
     let report: Report = match build_report(params) {
@@ -424,7 +432,11 @@ fn apply_patch_to_workspace(root: &Path, patch: &str) -> Result<(), String> {
     }
     let result = run_git(
         root,
-        &["apply", "--whitespace=nowarn", &patch_file.to_string_lossy()],
+        &[
+            "apply",
+            "--whitespace=nowarn",
+            &patch_file.to_string_lossy(),
+        ],
     );
     let _ = std::fs::remove_dir_all(&tmp);
     match result {
@@ -486,7 +498,12 @@ mod tests {
 
     fn seed(session: &str, path: &str, before: &str, after: &str) {
         crate::tools::file_change::record_file_change_for(
-            session, path, "modify", before, after, "write_file",
+            session,
+            path,
+            "modify",
+            before,
+            after,
+            "write_file",
         );
     }
 
@@ -494,7 +511,10 @@ mod tests {
 
     #[test]
     fn rewrite_actions_are_limited_to_lossless_ones() {
-        assert_eq!(rewrite_line("dbg-println", "    dbg!(x);"), Some(Rewrite::Delete));
+        assert_eq!(
+            rewrite_line("dbg-println", "    dbg!(x);"),
+            Some(Rewrite::Delete)
+        );
         assert_eq!(
             rewrite_line("todo-macro", "    let v = todo!(\"later\");"),
             Some(Rewrite::Replace(
@@ -519,8 +539,14 @@ mod tests {
     fn generate_patch_builds_a_real_unified_diff() {
         let current = "fn a() {\n    let v = 1;\n    dbg!(v);\n    v\n}\n";
         let patch = generate_patch("core/src/a.rs", 3, "dbg-println", current).expect("应生成补丁");
-        assert!(patch.starts_with("--- a/core/src/a.rs\n+++ b/core/src/a.rs\n"), "{patch}");
-        assert!(patch.contains("@@ -1,5 +1,4 @@"), "块头必须给出真实计数: {patch}");
+        assert!(
+            patch.starts_with("--- a/core/src/a.rs\n+++ b/core/src/a.rs\n"),
+            "{patch}"
+        );
+        assert!(
+            patch.contains("@@ -1,5 +1,4 @@"),
+            "块头必须给出真实计数: {patch}"
+        );
         assert!(patch.contains("\n-    dbg!(v);\n"), "{patch}");
         assert_eq!(patch_target(&patch).as_deref(), Some("core/src/a.rs"));
     }
@@ -539,7 +565,13 @@ mod tests {
         let _g = gate();
         let ws = env("verify");
         write(&ws, "core/src/v.rs", "fn v() {\n    dbg!(1);\n}\n");
-        let good = generate_patch("core/src/v.rs", 2, "dbg-println", "fn v() {\n    dbg!(1);\n}\n").unwrap();
+        let good = generate_patch(
+            "core/src/v.rs",
+            2,
+            "dbg-println",
+            "fn v() {\n    dbg!(1);\n}\n",
+        )
+        .unwrap();
         assert!(verify_patch(&ws, &good), "与文件一致的补丁应通过");
 
         // 「文件漂移」的形态：补丁按**另一版**内容生成（多了一行），块头计数与上下文
@@ -719,7 +751,10 @@ mod tests {
         );
         assert_eq!(v["ok"], false, "{v}");
         assert_eq!(v["code"], "NOT_FOUND", "{v}");
-        assert!(v.get("applied").is_none(), "整体失败时不该给出 applied: {v}");
+        assert!(
+            v.get("applied").is_none(),
+            "整体失败时不该给出 applied: {v}"
+        );
         let after = std::fs::read_to_string(ws.join("core/src/fix.rs")).unwrap();
         assert_eq!(before, after, "NOT_FOUND 必须零写盘");
     }

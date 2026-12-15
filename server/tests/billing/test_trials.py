@@ -80,6 +80,9 @@ def _connect():
             id TEXT PRIMARY KEY, org_id TEXT, actor_type TEXT, actor_id TEXT,
             action TEXT, object_type TEXT, object_id TEXT, request_id TEXT,
             before_json TEXT, after_json TEXT, result TEXT, created_at_ms INTEGER);
+        CREATE TABLE mt_runtime_settings (
+            key TEXT PRIMARY KEY, value_json TEXT NOT NULL,
+            updated_by TEXT NOT NULL DEFAULT '', updated_at_ms INTEGER NOT NULL);
         """
     )
     return conn
@@ -182,6 +185,55 @@ def test_grant_at_registration_happy_path():
     assert _audit_actions(conn) == ["entitlement.grant", "trial.grant"]
 
 
+def test_registration_gift_config_drives_days_and_extra_features():
+    conn = _connect()
+    _seed_org(conn)
+    _seed_catalog_chat(conn)
+    conn.execute(
+        "INSERT INTO mt_feature_catalog(key,name,category,description,default_enabled,always_disabled,created_at_ms)"
+        " VALUES('market.private.read','私有市场','market','读取私有资产',0,0,?)",
+        (AT,),
+    )
+    updated = trials.update_registration_gift(
+        conn,
+        value={"enabled": True, "days": 7, "plan_code": "trial",
+               "feature_keys": ["market.private.read", "market.private.read"]},
+        actor_id="owner-1", at_ms=AT,
+    )
+    assert updated["days"] == 7 and updated["updated_by"] == "owner-1"
+    assert updated["feature_keys"] == ["market.private.read"]
+    result = trials.grant_at_registration(
+        conn, org_id="o1", user_id="u1", base_url="", at_ms=AT,
+    )
+    assert result["trial"]["days"] == 7
+    assert result["trial"]["ends_at_ms"] == AT + 7 * DAY_MS
+    assert result["entitlement"]["ends_at_ms"] == AT + 7 * DAY_MS
+    assert result["feature_keys"] == ["workbench.chat", "market.private.read"]
+    extra = conn.execute(
+        "SELECT source_type,source_id,ends_at_ms FROM mt_feature_grants "
+        "WHERE feature_key='market.private.read' AND subject_id='o1'"
+    ).fetchall()
+    assert len(extra) == 1
+    assert extra[0]["source_type"] == "trial"
+    assert extra[0]["source_id"] == result["trial"]["id"]
+    assert extra[0]["ends_at_ms"] == AT + 7 * DAY_MS
+
+
+def test_registration_gift_disabled_creates_no_trial_order_or_entitlement():
+    conn = _connect()
+    _seed_org(conn)
+    _seed_catalog_chat(conn)
+    trials.update_registration_gift(
+        conn, value={"enabled": False, "days": 30, "plan_code": "trial", "feature_keys": []},
+        actor_id="owner-1", at_ms=AT,
+    )
+    result = trials.grant_at_registration(conn, org_id="o1", user_id="u1", at_ms=AT)
+    assert result["disabled"] is True and result["trial"] is None
+    for table in ("mt_trials", "mt_orders", "mt_entitlements", "mt_quota_ledger",
+                  "mt_feature_grants"):
+        assert conn.execute(f"SELECT COUNT(*) AS n FROM {table}").fetchone()["n"] == 0, table
+
+
 def test_grant_happy_path():
     conn = _connect()
     _seed_org(conn)
@@ -206,7 +258,7 @@ def test_grant_days_invalid():
     conn = _connect()
     _seed_org(conn)
     _seed_plan(conn)
-    for bad_days in (0, -1, 366):
+    for bad_days in (0, -1, 3651):
         try:
             trials.grant(conn, org_id="o1", plan_code="pro", days=bad_days,
                          granted_by="admin1", at_ms=AT)
@@ -216,6 +268,11 @@ def test_grant_days_invalid():
         else:
             assert False, "days=%s 应报 TRIAL_DAYS_INVALID" % bad_days
     assert conn.execute("SELECT COUNT(*) AS n FROM mt_trials").fetchone()["n"] == 0
+    # 运营要求支持跨年赠送：上限 3650 天，不能再沿用旧的 365 天。
+    granted = trials.grant(conn, org_id="o1", plan_code="pro", days=3650,
+                           granted_by="admin1", at_ms=AT)
+    assert granted["trial"]["days"] == 3650
+    assert granted["trial"]["ends_at_ms"] == AT + 3650 * DAY_MS
 
 
 def test_grant_org_not_found():

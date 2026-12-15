@@ -18,9 +18,15 @@
 //! 界面上的 `blockAllNetwork` / `customDenyWritePaths` 开关是**装饰**。
 //!
 //! 改造后：
-//! - [`EffectiveSandboxPolicy`] 是「模式上限 + UI 收紧项」的**唯一**执行真相，
-//!   由 `security::exec_policy` 在每次 `exec_with` 前判定实际边界（工作区根 / 禁写路径 /
-//!   出网 / 需审批前缀 / 被禁运行时）。
+//! - [`EffectiveSandboxPolicy`] 是「模式上限 + UI 收紧项」的**唯一**执行真相。
+//!   `security::exec_policy::check` 在每次 `exec_with` / `exec_with_scoped`
+//!   spawn **之前**按它判定**两项可在命令边界确定性判定**的收紧项：
+//!   需审批前缀（[`EffectiveSandboxPolicy::approval_prefix_hit`]）与
+//!   被禁运行时（[`EffectiveSandboxPolicy::disabled_runtime_hit`]）。
+//! - **禁写路径（[`EffectiveSandboxPolicy::path_denied_for_write`]）刻意不在命令层接线**：
+//!   扫命令串挡不住 `$(...)` / 变量展开 / 编码变形 / 解释器内写文件，
+//!   真正的两道是 `security::os_sandbox`（内核层 roots / Seatbelt）与文件类工具
+//!   （拿到真实 `Path` 后做规范化包含判定）。详见 `security::exec_policy` 模块文档。
 //! - `sandbox::policy_store` 把持久化 JSON **反序列化成同一个 `SandboxPolicy`**
 //!   （见 `policy_store::to_typed` / `from_typed`），不再有两套真相。
 //! - `security::os_sandbox` 的 roots / Seatbelt profile 全部由本模块的 [`SandboxPolicy`] 生成
@@ -28,8 +34,9 @@
 //!
 //! **诚实边界**：`SandboxTightening` 只能收紧、不能放宽（模式是上限）。
 //! 因此 `commands.autoAllowPrefixes`（会放宽护栏）**故意不接线**，见
-//! [`SandboxTightening`] 文档与报告；`block_all_network` 只在用户显式打开时才在
-//! 执行层拒绝出网命令——模式档位的 `network_access: false` 语义是「出网类工具走审批门」
+//! [`SandboxTightening`] 文档与报告；`block_all_network` 由
+//! `policy_store::egress_guard::check` 在真实出网前 fail-closed 拦截；
+//! 模式档位的 `network_access: false` 语义是「出网类工具走审批门」
 //! （由 `mode::gate` 落地），不等于「shell 出网一律拒绝」，避免把 `git fetch` /
 //! `npm install` 这类正常开发命令打成死路。
 
@@ -63,8 +70,11 @@ pub enum SandboxPolicy {
         network_access: bool,
         #[serde(default)]
         exclude_tmpdir: bool,
-        /// 写入被拒绝的路径（与 webui `files.customDenyWritePaths` 同源；
-        /// 由 `security::exec_policy` 在 spawn **之前**判定并拒绝）。
+        /// 写入被拒绝的路径（与 webui `files.customDenyWritePaths` 同源）。
+        ///
+        /// **不在命令层接线**：命令串扫描挡不住 `$(...)` / 变量展开 / 编码变形 /
+        /// 解释器内写文件。由 `security::os_sandbox`（内核层 roots / Seatbelt）
+        /// 与文件类工具（拿到真实 `Path`）各自负责，见 `security::exec_policy` 模块文档。
         #[serde(default, skip_serializing_if = "Vec::is_empty")]
         deny_write_paths: Vec<PathBuf>,
     },
@@ -244,16 +254,22 @@ pub struct SandboxTightening {
     /// webui `commands.requireApprovalPrefixes`：命中即在执行层拒绝
     /// （执行层没有审批通道 → fail-closed 拒绝，审批仍由 `mode::gate` / `guard::ApprovalGate`
     /// 在工具链路上完成；这里是第二道闸）。
+    ///
+    /// **已接线**：`security::exec_policy::check` 在 `exec_with` / `exec_with_scoped`
+    /// spawn 之前对整串与每个命令段判定。
     pub require_approval_prefixes: Vec<String>,
     /// webui `runtimes.*`：被关掉的解释器/工具链（`python` / `node` / `gitBash`）。
+    ///
+    /// **已接线**：`security::exec_policy::check` 只判**命令起始位置**的程序名
+    /// （串首与 `;` / `&&` / `||` / `|` / 换行之后），故 `echo node` 不误拒。
     pub disabled_runtimes: Vec<String>,
 }
 
 /// 执行边界的**单一真相**：模式上限档位 + UI 收紧项 + 已绑定的工作区根。
 ///
 /// `workspace` 为 `None` 时**不做根包含检查**（进程级回退策略即为此形态，
-/// 以免多根会话被单根判定误伤）；网关/工具在会话开始时经
-/// `security::exec_policy::install_policy` 绑定真实根后，检查才生效。
+/// 以免多根会话被单根判定误伤）。根包含检查由 `security::os_sandbox` 在构造
+/// roots / Seatbelt profile 时消费本结构，**不是**命令串扫描。
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct EffectiveSandboxPolicy {
     /// 模式给出的上限档位
@@ -265,7 +281,8 @@ pub struct EffectiveSandboxPolicy {
     /// 是否跟随运行时模式自动重算 `tier`（`set_runtime_mode` 触发）。
     ///
     /// 默认 `false`：未显式开启时不动既有行为，避免单测里并发改写全局模式
-    /// 把无关命令判成越界。网关启动时调 `exec_policy::track_runtime_mode()` 打开。
+    /// 把无关命令判成越界。**注意**：目前没有任何生产代码写这个字段
+    /// （`security::exec_policy` 恒置 `false`），不要当成已接线的开关。
     pub mode_tracked: bool,
 }
 

@@ -305,9 +305,9 @@ pub fn effort_override_for(
 pub fn reasoning_system_prompt_for(effort: ThinkingEffort) -> Option<&'static str> {
     match effort {
         ThinkingEffort::Off => None,
-        ThinkingEffort::Normal => Some(
-            "回答前先在心里过一遍关键约束与已知事实；不要输出冗长的推理过程，直接给结论。",
-        ),
+        ThinkingEffort::Normal => {
+            Some("回答前先在心里过一遍关键约束与已知事实；不要输出冗长的推理过程，直接给结论。")
+        }
         ThinkingEffort::Deep => Some(
             "你是深度推理模型。面对困难问题，请先完整推理（reasoning）：\
              拆解约束、验证每步依据、主动寻找反例与边界情况，再给出最终答案；\
@@ -484,8 +484,14 @@ mod tests {
     fn resolve_effort_for_role_truth_table() {
         use ThinkingEffort as E;
         // 1) 双方都有声明：角色覆盖赢（这是「专家比通用成员多想一层」的入口）
-        assert_eq!(resolve_effort_for_role(Some(E::Normal), Some(E::Max)), Some(E::Max));
-        assert_eq!(resolve_effort_for_role(Some(E::Max), Some(E::Normal)), Some(E::Normal));
+        assert_eq!(
+            resolve_effort_for_role(Some(E::Normal), Some(E::Max)),
+            Some(E::Max)
+        );
+        assert_eq!(
+            resolve_effort_for_role(Some(E::Max), Some(E::Normal)),
+            Some(E::Normal)
+        );
         // 2) 只有会话/本轮档位：原样继承（现状行为，必须逐字节不变）
         assert_eq!(resolve_effort_for_role(Some(E::Deep), None), Some(E::Deep));
         // 3) 只有角色声明：用它
@@ -493,7 +499,10 @@ mod tests {
         // 4) 双方都没声明：None —— 绝不臆造档位（调用方继续走自适应）
         assert_eq!(resolve_effort_for_role(None, None), None);
         // 5) 显式 Off 是「声明」，不是「没声明」：它必须赢过会话档位
-        assert_eq!(resolve_effort_for_role(Some(E::Max), Some(E::Off)), Some(E::Off));
+        assert_eq!(
+            resolve_effort_for_role(Some(E::Max), Some(E::Off)),
+            Some(E::Off)
+        );
         assert_eq!(resolve_effort_for_role(Some(E::Off), None), Some(E::Off));
     }
 
@@ -514,8 +523,14 @@ mod tests {
     #[test]
     fn resolve_model_for_role_ignores_blank_override() {
         // 空白模型名（用户填了个空格）不得把请求打到空模型上 —— 回落会话模型。
-        assert_eq!(resolve_model_for_role("deepseek-v4-pro", Some("  ")), "deepseek-v4-pro");
-        assert_eq!(resolve_model_for_role("deepseek-v4-pro", None), "deepseek-v4-pro");
+        assert_eq!(
+            resolve_model_for_role("deepseek-v4-pro", Some("  ")),
+            "deepseek-v4-pro"
+        );
+        assert_eq!(
+            resolve_model_for_role("deepseek-v4-pro", None),
+            "deepseek-v4-pro"
+        );
         assert_eq!(
             resolve_model_for_role("deepseek-v4-pro", Some("deepseek-reasoner")),
             "deepseek-reasoner"
@@ -530,7 +545,9 @@ mod tests {
         assert_eq!(session_effort_or_persisted(None), None);
         // 有本轮显式档位：本轮赢（请求级 > 会话级，与 thinking_prefs 同口径）。
         let inside = TURN_EFFORT
-            .scope(Some(E::Normal), async move { session_effort_or_persisted(Some(E::Max)) })
+            .scope(Some(E::Normal), async move {
+                session_effort_or_persisted(Some(E::Max))
+            })
             .await;
         assert_eq!(inside, Some(E::Normal));
     }
@@ -672,19 +689,33 @@ mod tests {
             ThinkingEffort::Deep,
             ThinkingEffort::Max,
         ] {
-            assert_eq!(ThinkingEffort::from_key(e.as_key()), Some(e), "{}", e.as_key());
+            assert_eq!(
+                ThinkingEffort::from_key(e.as_key()),
+                Some(e),
+                "{}",
+                e.as_key()
+            );
         }
     }
 
     #[test]
     fn from_key_accepts_aliases_and_rejects_typos() {
         // 别名表与 chat.send 的 wire 值同源（low/medium/high）
-        assert_eq!(ThinkingEffort::from_key("low"), Some(ThinkingEffort::Normal));
-        assert_eq!(ThinkingEffort::from_key("medium"), Some(ThinkingEffort::Deep));
+        assert_eq!(
+            ThinkingEffort::from_key("low"),
+            Some(ThinkingEffort::Normal)
+        );
+        assert_eq!(
+            ThinkingEffort::from_key("medium"),
+            Some(ThinkingEffort::Deep)
+        );
         assert_eq!(ThinkingEffort::from_key("high"), Some(ThinkingEffort::Max));
         assert_eq!(ThinkingEffort::from_key("none"), Some(ThinkingEffort::Off));
         // 大小写/空白宽容
-        assert_eq!(ThinkingEffort::from_key("  MAX "), Some(ThinkingEffort::Max));
+        assert_eq!(
+            ThinkingEffort::from_key("  MAX "),
+            Some(ThinkingEffort::Max)
+        );
         // typo 必须 None（调用方响亮拒绝），绝不静默降级成 Deep
         assert_eq!(ThinkingEffort::from_key("higg"), None);
         assert_eq!(ThinkingEffort::from_key(""), None);

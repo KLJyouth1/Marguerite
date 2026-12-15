@@ -1,0 +1,328 @@
+/* ==========================================================================
+   账户中心 · 设计系统接入层（account-ds.css）
+   依赖：/admin/ds.css（令牌与组件），本文件只做「现有类名 → 设计系统」的映射。
+   载入顺序：ds.css → account.css → account-ds.css（本文件最后，覆盖前者）。
+   原则：只改视觉，不改结构、不改数据来源、不改任何 id（account.js 依赖 id）。
+   ========================================================================== */
+
+body.acct.ds {
+  --ds-card-lift: -2px;
+  /* account.css 全部用 px、0 处 rem，但 .ds 的 14px 基准会缩小未显式设字号的文本；
+     钉回 16px/1.7，保持原有阅读尺寸，设计系统组件各自用 --ds-fs-* 不受影响。 */
+  font-size: 16px;
+  line-height: 1.7;
+}
+
+/* ---------- 排印：数字等宽、标签字距 ---------- */
+body.acct.ds .kpi b,
+body.acct.ds .ring-center b,
+body.acct.ds .spec-grid dd,
+body.acct.ds .meta-list dd,
+body.acct.ds table.data td,
+body.acct.ds .eco-account__metric b {
+  font-variant-numeric: tabular-nums;
+  font-feature-settings: "tnum" 1;
+}
+body.acct.ds .eyebrow {
+  font-family: var(--ds-mono);
+  font-size: 11px;
+  letter-spacing: .18em;
+  color: var(--ds-accent);
+}
+
+/* ---------- 左侧导航：激活指示 + 分组标签 ---------- */
+body.acct.ds .side-nav a {
+  position: relative;
+  border-radius: var(--ds-radius);
+  transition: background-color var(--ds-dur-2) var(--ds-ease), color var(--ds-dur-2) var(--ds-ease);
+}
+body.acct.ds .side-nav a:hover { background: var(--ds-accent-faint); }
+body.acct.ds .side-nav a.is-active {
+  background: var(--ds-accent-soft);
+  font-weight: 600;
+}
+body.acct.ds .side-nav a.is-active::before {
+  content: "";
+  position: absolute; left: -6px; top: 9px; bottom: 9px; width: 3px;
+  border-radius: var(--ds-radius-pill); background: var(--ds-accent);
+}
+body.acct.ds .side-nav__label {
+  font-size: 11px; letter-spacing: .16em; text-transform: uppercase; color: var(--ds-ink-3);
+}
+
+/* ---------- 卡片：统一抬升与入场 ---------- */
+body.acct.ds .account-card,
+body.acct.ds .ring-card,
+body.acct.ds .kpi {
+  border-radius: var(--ds-radius-lg);
+  box-shadow: var(--ds-ring), var(--ds-elev-2);
+  transition: transform var(--ds-dur-2) var(--ds-ease), box-shadow var(--ds-dur-2) var(--ds-ease),
+              border-color var(--ds-dur-2) var(--ds-ease);
+}
+body.acct.ds .account-card:hover,
+body.acct.ds .ring-card:hover,
+body.acct.ds .kpi:hover {
+  transform: translateY(var(--ds-card-lift));
+  box-shadow: var(--ds-ring), var(--ds-elev-3);
+}
+body.acct.ds .account-card .card-head { border-bottom-color: var(--ds-line); }
+body.acct.ds .account-card .card-head h2 { letter-spacing: -.015em; }
+
+/* 入场：账户视图解除 hidden 时播放一次 */
+body.acct.ds .account-content > * { animation: ds-rise var(--ds-dur-3) var(--ds-ease-out) both; }
+body.acct.ds .account-content > *:nth-child(2) { animation-delay: var(--ds-stagger-1); }
+body.acct.ds .account-content > *:nth-child(3) { animation-delay: var(--ds-stagger-2); }
+body.acct.ds .account-content > *:nth-child(4) { animation-delay: var(--ds-stagger-3); }
+body.acct.ds .account-content > *:nth-child(5) { animation-delay: var(--ds-stagger-4); }
+body.acct.ds .account-content > *:nth-child(n+6) { animation-delay: var(--ds-stagger-5); }
+
+/* ---------- 指标砖 ---------- */
+body.acct.ds .kpi { position: relative; overflow: hidden; }
+body.acct.ds .kpi::after {           /* 顶部一线高光：让砖块有方向感 */
+  content: ""; position: absolute; inset: 0 0 auto 0; height: 1px;
+  background: linear-gradient(90deg, transparent, var(--ds-accent-soft) 40%, transparent);
+  opacity: 0; transition: opacity var(--ds-dur-2) var(--ds-ease);
+}
+body.acct.ds .kpi:hover::after { opacity: 1; }
+body.acct.ds .kpi p { font-size: var(--ds-fs-xs); letter-spacing: .04em; color: var(--ds-ink-3); }
+body.acct.ds .kpi b { letter-spacing: -.02em; }
+
+/* ---------- 额度环 ---------- */
+body.acct.ds .ring-progress {
+  stroke: var(--ds-accent);
+  transition: stroke-dashoffset var(--ds-dur-4) var(--ds-ease-out);
+}
+body.acct.ds .ring-track { stroke: var(--ds-surface-3); }
+
+/* ---------- 徽标 → 胶囊状态 ---------- */
+body.acct.ds .badge,
+body.acct.ds .chip {
+  border-radius: var(--ds-radius-pill);
+  font-size: var(--ds-fs-xs);
+  font-weight: 600;
+}
+
+/* ---------- 按钮：主按钮流光 + 统一焦点 ---------- */
+body.acct.ds .btn {
+  border-radius: var(--ds-radius);
+  transition: background-color var(--ds-dur-2) var(--ds-ease), color var(--ds-dur-2) var(--ds-ease),
+              border-color var(--ds-dur-2) var(--ds-ease), transform var(--ds-dur-1) var(--ds-ease),
+              box-shadow var(--ds-dur-2) var(--ds-ease);
+}
+body.acct.ds .btn:active { transform: translateY(1px); }
+body.acct.ds .btn--primary {
+  position: relative; overflow: hidden; isolation: isolate;
+  box-shadow: 0 10px 24px -14px var(--ds-accent);
+}
+body.acct.ds .btn--primary::after {
+  content: ""; position: absolute; inset: 0; z-index: -1;
+  background: linear-gradient(100deg, transparent 20%, rgba(255, 255, 255, .32) 50%, transparent 80%);
+  transform: translateX(-120%); transition: transform var(--ds-dur-4) var(--ds-ease-out);
+}
+body.acct.ds .btn--primary:hover::after { transform: translateX(120%); }
+body.acct.ds .btn:focus-visible,
+body.acct.ds .field input:focus-visible,
+body.acct.ds .field select:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 3px var(--ds-accent-soft);
+  border-color: var(--ds-accent);
+}
+
+/* ---------- 表单控件 ---------- */
+body.acct.ds .field input,
+body.acct.ds .field select {
+  border-radius: var(--ds-radius);
+  transition: border-color var(--ds-dur-2) var(--ds-ease), box-shadow var(--ds-dur-2) var(--ds-ease);
+}
+
+/* ---------- 表格：粘性表头 + 行悬停 ---------- */
+body.acct.ds .table-wrap {
+  border-radius: var(--ds-radius);
+  box-shadow: var(--ds-ring);
+  overflow: auto;
+}
+body.acct.ds table.data thead th {
+  position: sticky; top: 0; z-index: 1;
+  background: var(--ds-surface-2);
+  font-size: 11px; letter-spacing: .12em; text-transform: uppercase; color: var(--ds-ink-3);
+}
+body.acct.ds table.data tbody tr { transition: background-color var(--ds-dur-1) var(--ds-ease); }
+body.acct.ds table.data tbody tr:hover { background: var(--ds-accent-faint); }
+
+/* ---------- 规格网格：读数砖 ---------- */
+body.acct.ds .spec-grid > div,
+body.acct.ds .meta-list > div {
+  border-radius: var(--ds-radius);
+  background: var(--ds-surface-2);
+  transition: background-color var(--ds-dur-2) var(--ds-ease);
+}
+body.acct.ds .spec-grid > div:hover,
+body.acct.ds .meta-list > div:hover { background: var(--ds-surface-3); }
+
+/* ---------- 列表行（会话 / 设备 / 模型 / 奖励） ---------- */
+body.acct.ds .session-row,
+body.acct.ds .model-row,
+body.acct.ds .reward-row {
+  border-radius: var(--ds-radius);
+  transition: background-color var(--ds-dur-2) var(--ds-ease), transform var(--ds-dur-2) var(--ds-ease);
+}
+body.acct.ds .session-row:hover,
+body.acct.ds .model-row:hover,
+body.acct.ds .reward-row:hover { transform: translateX(2px); }
+
+/* ---------- 读取中 → 骨架 ---------- */
+body.acct.ds td.empty,
+body.acct.ds .session-list > .empty,
+body.acct.ds .reward-list > .empty {
+  color: transparent;
+  background: linear-gradient(90deg, var(--ds-surface-2), var(--ds-surface-3), var(--ds-surface-2));
+  background-size: 200% 100%;
+  animation: ds-sheen var(--ds-dur-loop-sheen) linear infinite;
+  border-radius: var(--ds-radius-sm);
+}
+
+/* ---------- 配额条 ---------- */
+body.acct.ds .quota-bar__track { background: var(--ds-surface-3); border-radius: var(--ds-radius-pill); }
+body.acct.ds .quota-bar__fill {
+  background: linear-gradient(90deg, var(--ds-accent-2), var(--ds-accent));
+  transform-origin: 0 50%;
+  animation: ds-grow var(--ds-dur-4) var(--ds-ease-out) both;
+}
+
+/* ---------- 移动端底部标签栏 ---------- */
+.acct-tabbar { display: none; }
+@media (max-width: 768px) {
+  body.acct.ds .acct-tabbar {
+    position: fixed; inset: auto 0 0 0; z-index: 60;
+    display: flex; justify-content: space-around; align-items: center;
+    padding: 8px 8px calc(8px + env(safe-area-inset-bottom));
+    background: var(--ds-bg-2); border-top: 1px solid var(--ds-line);
+    backdrop-filter: blur(12px);
+  }
+  body.acct.ds .acct-tabbar a {
+    display: grid; place-items: center; gap: 2px; padding: 6px 10px;
+    font-size: 11px; color: var(--ds-ink-3); border-radius: var(--ds-radius-sm);
+    text-decoration: none;
+  }
+  body.acct.ds .acct-tabbar a.is-active { color: var(--ds-accent); }
+  body.acct.ds .acct-tabbar svg { width: 20px; height: 20px; }
+  body.acct.ds .account-content { padding-bottom: 92px; }
+}
+
+/* ---------- 无障碍降级 ---------- */
+@media (prefers-reduced-motion: reduce) {
+  body.acct.ds .account-content > *,
+  body.acct.ds .quota-bar__fill,
+  body.acct.ds td.empty,
+  body.acct.ds .session-list > .empty,
+  body.acct.ds .reward-list > .empty {
+    animation: none !important;
+  }
+  body.acct.ds .account-card,
+  body.acct.ds .ring-card,
+  body.acct.ds .kpi,
+  body.acct.ds .btn,
+  body.acct.ds .side-nav a { transition: none !important; }
+  body.acct.ds .account-card:hover,
+  body.acct.ds .ring-card:hover,
+  body.acct.ds .kpi:hover { transform: none; }
+}
+
+/* ===================== 登录 / 注册视图 ===================== */
+body.acct.ds .auth-card {
+  border-radius: var(--ds-radius-lg);
+  box-shadow: var(--ds-ring), var(--ds-elev-3);
+}
+body.acct.ds .auth-card h2 { letter-spacing: -.02em; }
+
+/* 登录 / 注册分段控件 */
+body.acct.ds .auth-tabs {
+  padding: 3px; gap: 2px;
+  background: var(--ds-surface-2);
+  border: 1px solid var(--ds-line);
+  border-radius: var(--ds-radius-pill);
+}
+body.acct.ds .auth-tabs button {
+  border-radius: var(--ds-radius-pill);
+  font-weight: 600;
+  transition: background-color var(--ds-dur-2) var(--ds-ease), color var(--ds-dur-2) var(--ds-ease);
+}
+body.acct.ds .auth-tabs button.active {
+  background: var(--ds-accent);
+  color: var(--ds-on-accent);
+}
+
+/* 账户类型：两张可选卡片，选中态用强调边 + 勾选标记 */
+body.acct.ds .account-type { gap: var(--ds-space-3); }
+body.acct.ds .account-type__option {
+  border-radius: var(--ds-radius);
+  border: 1px solid var(--ds-line-2);
+  background: var(--ds-surface-2);
+  padding: var(--ds-space-4);
+  transition: border-color var(--ds-dur-2) var(--ds-ease), background-color var(--ds-dur-2) var(--ds-ease),
+              transform var(--ds-dur-2) var(--ds-ease);
+}
+body.acct.ds .account-type__option:hover { transform: translateY(-1px); border-color: var(--ds-line-2); }
+body.acct.ds .account-type__option:has(input:checked) {
+  border-color: var(--ds-accent);
+  background: var(--ds-accent-soft);
+  box-shadow: 0 0 0 1px var(--ds-accent) inset;
+}
+body.acct.ds .account-type__option::after {   /* 选中勾选标记 */
+  content: "";
+  position: absolute; top: 10px; right: 10px;
+  width: 16px; height: 16px; border-radius: 50%;
+  border: 1px solid var(--ds-line-2);
+  transition: background-color var(--ds-dur-2) var(--ds-ease), border-color var(--ds-dur-2) var(--ds-ease);
+}
+body.acct.ds .account-type__option:has(input:checked)::after {
+  background: var(--ds-accent);
+  border-color: var(--ds-accent);
+  box-shadow: inset 0 0 0 3px var(--ds-surface);
+}
+body.acct.ds .account-type__icon { color: var(--ds-accent); }
+body.acct.ds .account-type__option:has(input:focus-visible) {
+  outline: 2px solid var(--ds-accent);
+  outline-offset: 2px;
+}
+
+/* 两条路径的差异说明：纯 CSS 跟随选中项切换，不改 account.js */
+body.acct.ds .kind-hint { display: none; margin: 0; font-size: var(--ds-fs-sm); color: var(--ds-ink-2); line-height: 1.6; }
+body.acct.ds .register-form-hint-host { display: contents; }
+body.acct.ds #register-form:has(input[name="kind"][value="personal"]:checked) .kind-hint--personal { display: block; }
+body.acct.ds #register-form:has(input[name="kind"][value="organization"]:checked) .kind-hint--org { display: block; }
+
+/* 错误提示 */
+body.acct.ds .auth-error:not(:empty) {
+  padding: var(--ds-space-3) var(--ds-space-4);
+  border-radius: var(--ds-radius);
+  background: var(--ds-danger-soft);
+  color: var(--ds-danger);
+  font-size: var(--ds-fs-sm);
+}
+
+/* ---------- 图形控件打磨：卡面 hover 边框 + 静态通知色点（不写数字） ---------- */
+body.acct.ds .account-card:hover,
+body.acct.ds .ring-card:hover,
+body.acct.ds .kpi:hover {
+  border-color: var(--ds-line-2);
+}
+/* 通知入口若带 data-notify，仅画一个静态色点；无数字、无角标文本、不伪造计数。 */
+body.acct.ds .side-nav a[data-notify] { position: relative; }
+body.acct.ds .side-nav a[data-notify]::after {
+  content: "";
+  position: absolute;
+  right: 12px;
+  top: 50%;
+  width: 6px;
+  height: 6px;
+  margin-top: -3px;
+  border-radius: 50%;
+  background: var(--ds-accent);
+  opacity: .9;
+}
+@media (prefers-reduced-motion: reduce) {
+  body.acct.ds .account-card,
+  body.acct.ds .ring-card,
+  body.acct.ds .kpi { transition: none; }
+}

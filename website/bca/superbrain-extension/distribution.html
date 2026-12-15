@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>分发与打包 — 超脑与助手 Chrome 扩展 | Marguerite</title>
+<meta name="description" content="超脑扩展分发与打包：自托管 zip、当前 0.4.2 / 0.1.2 的 zip 哈希、打包命令、管理员安装与更新步骤。">
+<link rel="canonical" href="distribution.html">
+<link rel="stylesheet" href="../../assets/bca/bca.css">
+</head>
+<body class="bca" id="top">
+<a class="skip" href="#main">跳到正文</a>
+<header class="nav">
+<div class="nav__inner">
+<a class="brand" href="../../index.html" aria-label="Marguerite 首页">MARGUERITE · BCA</a>
+<nav class="nav__links" aria-label="主导航">
+<a href="../../index.html">首页</a>
+<a href="../../pro.html">产品</a>
+<a href="../../ecosystem.html">生态市场</a>
+<a href="../../docs.html">文档</a>
+<a href="../../download.html">下载</a>
+<a href="../../bca.html" class="is-current" aria-current="page">BCA</a>
+</nav>
+</div>
+</header>
+<nav class="crumbs" aria-label="面包屑">
+<ol>
+<li><a href="../../bca.html">BCA 列表</a></li>
+<li><a href="../superbrain-extension.html">超脑与助手 Chrome 扩展</a></li>
+<li><span aria-current="page">分发与打包</span></li>
+</ol>
+</nav>
+<main id="main">
+<section class="band">
+<div class="wrap">
+<p class="doc-group">所属项目：<a href="../superbrain-extension.html">超脑与助手 Chrome 扩展</a> · 分组：BETA · 实验产品 · ● 已出包</p>
+<h1 class="doc-title">分发与打包</h1>
+<p class="cover__lede">自托管 zip 分发、不上 Chrome Web Store；打包命令、管理员安装步骤与融合包实测。</p>
+<p>分发方式为自托管 zip（开发者模式加载），不上 Chrome 商店。发布真源是仓库里手工维护的解压目录 <code>extensions/superbrain</code>（0.4.2）与 <code>extensions/assistant</code>（0.1.2）；<code>extension/</code> 是早期 WXT + TypeScript 原型（0.1.0），已不再产出发布版。助手 0.1.2 已在官网下载页登记（新包已上线并回读一致）；超脑 0.4.2 面向管理员，由管理台 / 发布者提供 zip（管理台下载入口待联调）。</p>
+<div class="tablewrap">
+<table>
+<caption>当前可分发 zip（verify-distribution.cjs 实测，确定性打包）</caption>
+<thead><tr><th scope="col">扩展</th><th scope="col">版本</th><th scope="col">文件名</th><th scope="col">字节</th><th scope="col">SHA-256</th></tr></thead>
+<tbody>
+<tr class="row-2"><th scope="row">助手（用户版）</th><td>0.1.2</td><td><code>marguerite-assistant-extension-0.1.2-chrome.zip</code></td><td>656,973</td><td><code>bb30472d9a1dd82e647d20bb668a91ff24d5e8a29dd8d0d524f2bf947c9c67ed</code></td></tr>
+<tr class="row-2"><th scope="row">超脑（管理员版）</th><td>0.4.2</td><td><code>marguerite-superbrain-extension-0.4.2-chrome.zip</code></td><td>960,140</td><td><code>48113d61e367c8f74d74054d38c4e73cc34abbe922b0002c4565e093d886c5d3</code></td></tr>
+</tbody>
+</table>
+</div><div class="tablewrap">
+<table>
+<caption>打包与安装</caption>
+<thead><tr><th scope="col">步骤</th><th scope="col">操作</th></tr></thead>
+<tbody>
+<tr class="row-2"><th scope="row">对账 / 重打包</th><td><code>node extensions/tests/verify-distribution.cjs</code>（只读对账）· <code>node extensions/tests/verify-distribution.cjs --pack</code>（按当前源码确定性重打包到 <code>extension-dist/</code> 再校验）</td></tr>
+<tr class="row-2"><th scope="row">管理员安装</th><td>下载 zip 并核对 SHA-256 → 解压到固定目录 → <code>chrome://extensions</code> 开启开发者模式 → 加载已解压扩展；先在管理台登录 owner / 管理员账号，再点工具栏图标</td></tr>
+<tr class="row-2"><th scope="row">更新</th><td>自托管无自动更新：新版本下载 → 核对哈希 → 解压覆盖同一目录 → 扩展卡片点刷新；能力开关与设备标识保留在浏览器本地，短期 token 随会话失效、更新后需重填</td></tr>
+</tbody>
+</table>
+</div><div class="tablewrap">
+<table>
+<caption>2026-12-11 融合包（历史快照）</caption>
+<thead><tr><th scope="col">项</th><th scope="col">内容</th></tr></thead>
+<tbody>
+<tr><th scope="row">目录</th><td><code>marguerite-extensions-merged-2026-12-11/</code></td></tr>
+<tr><th scope="row">可直接加载</th><td><code>superbrain/</code>（0.2.2）· <code>assistant/</code>（0.1.0）</td></tr>
+<tr><th scope="row">仅存档</th><td><code>archive/</code>（0.1.0 旧版与 0.2.1-dev 两份快照，不用于安装）</td></tr>
+<tr class="row-2"><th scope="row">校验</th><td><code>README-MERGE.txt</code> · <code>SHA256SUMS.txt</code>（92 行，覆盖本包全部文件含存档）</td></tr>
+<tr class="row-2"><th scope="row">图标</th><td>取自品牌套件 <code>brand/app/app-icon-{16,32,48,128}.png</code>，已核对 128 尺寸哈希一致，非脚手架默认占位图</td></tr>
+</tbody>
+</table>
+</div><p class="muted">融合包是 2026-12-11 的历史快照（0.2.2 / 0.1.0），当前分发以 <code>extensions/superbrain</code>（0.4.2）与 <code>extensions/assistant</code>（0.1.2）为准；两者不可混用。</p>
+<p class="disclaimer">本页只写已核实事实；缺数据写「没有」，不编造数据、奖项与按钮。</p>
+<p class="pager"><a href="boundary.html">上一条：定位与边界</a> · <a href="../superbrain-extension.html">返回项目页</a> · <a href="status.html">下一条：现状与未接通项</a> · <a href="../../bca.html">返回 BCA 列表</a></p>
+</div>
+</section>
+</main>
+<footer class="foot">
+<div class="wrap">
+<h2>站内</h2>
+<ul>
+<li><a href="../../index.html">首页</a></li>
+<li><a href="../../pro.html">产品</a></li>
+<li><a href="../../docs.html">技术文档</a></li>
+<li><a href="../../download.html">下载与校验</a></li>
+<li><a href="../../bca.html">BCA 列表</a></li>
+</ul>
+
+<p class="disclaimer">本页为 BCA 文档级表面，版式取商业计划书 PDF 基线（brand/spec/visual-baseline.json）；事实更新于 2026-12-15，凡写“未核实”的以官方规则与服务端实际状态为准。</p>
+</div>
+</footer>
+</body>
+</html>

@@ -8,7 +8,9 @@
 <!--
   Marguerite 官网登录 / 注册页（新增，2026-11-29 官网改版）。
   官网此前没有独立登录页：登录/注册是页头挂件，由 website/site-auth.js 渲染，
-  入口是 /account/?mode=login 与 /account/?mode=register；登录态只由
+  入口是 /account/?mode=login 与 /account/?mode=register；该挂件与这两个入口仍然保留，
+  登录/注册同时由 website/site-auth.js 页头挂件与 /account/?mode=login、
+  /account/?mode=register 承载；登录态只由
   GET /api/v1/auth/session 判定。本页是真实入口：表单不再走 GET 提交
   （2026-11-30 闭环审计 E-W-01/D-04：GET 会把密码放进 URL 查询串），
   改为 JS 以 JSON POST 到真实接口 POST /api/v1/auth/login（登录）与
@@ -36,8 +38,8 @@ a{color:var(--accent);text-decoration:none}
 a:hover{text-decoration:underline}
 :focus-visible{outline:2px solid var(--accent);outline-offset:3px;border-radius:6px}
 .top{max-width:1120px;width:100%;margin:0 auto;padding:1rem clamp(1rem,4vw,2rem);display:flex;align-items:center;gap:1rem}
-.brand{font-weight:800;letter-spacing:.06em;font-size:1.1rem;color:var(--text);display:inline-flex;align-items:center;gap:.55rem}
-.brand i{width:11px;height:11px;border-radius:50%;background:rgba(245,102,0,.72);box-shadow:0 0 0 4px rgba(245,102,0,.18)}
+.brand{color:var(--text);display:inline-flex;align-items:center}
+.brand img{display:block;width:190px;max-width:48vw;height:auto}
 .top a.back{margin-left:auto;color:var(--text-2);font-size:.92rem}
 .auth{flex:1;display:grid;grid-template-columns:1.05fr .95fr;max-width:1020px;width:100%;margin:0 auto;padding:clamp(1rem,4vw,2.5rem) clamp(1rem,4vw,2rem) 3rem;gap:clamp(1.5rem,4vw,3.5rem);align-items:center}
 .intro h1{font-size:clamp(1.9rem,4.4vw,2.7rem);line-height:1.2;letter-spacing:-.01em;margin:.6rem 0 1rem}
@@ -56,7 +58,18 @@ a:hover{text-decoration:underline}
 .field input{width:100%;min-height:48px;padding:.65rem .9rem;border-radius:12px;border:1px solid var(--border-2);background:var(--bg-2);color:var(--text);font:inherit}
 .field input:focus{border-color:var(--accent);outline:2px solid var(--accent);outline-offset:1px}
 .field .hint{color:var(--text-3);font-size:.85rem;margin:.35rem 0 0}
+.field-label{display:block;font-size:.92rem;font-weight:600;margin-bottom:.4rem}
+.kind-switch{display:grid;grid-template-columns:1fr 1fr;gap:.55rem}
+.kind-switch label{position:relative;display:block;margin:0;cursor:pointer}
+.kind-switch input{position:absolute;opacity:0;pointer-events:none}
+.kind-switch span{display:flex;flex-direction:column;gap:2px;min-height:64px;padding:.65rem .8rem;border:1px solid var(--border-2);border-radius:12px;background:var(--bg-2);transition:border-color .18s,background .18s}
+.kind-switch b{font-size:.92rem}.kind-switch small{color:var(--text-3);font-size:.76rem;font-weight:400}
+.kind-switch input:checked+span{border-color:var(--accent);background:var(--accent-soft)}
+.kind-switch input:focus-visible+span{outline:2px solid var(--accent);outline-offset:2px}
 .field .err{color:var(--danger);font-size:.88rem;margin:.35rem 0 0}
+.consent-line{display:flex;gap:.6rem;align-items:flex-start;font-size:.88rem;font-weight:500;color:var(--text-2);cursor:pointer}
+.consent-line input{width:18px;min-height:18px;margin:.3rem 0 0;flex:none;accent-color:var(--accent)}
+.consent-line a{color:var(--accent)}
 .field input[aria-invalid="true"]{border-color:var(--danger)}
 .pw{position:relative}
 .pw button{position:absolute;right:.5rem;top:50%;transform:translateY(-50%);min-height:36px;padding:.2rem .7rem;border-radius:999px;border:1px solid var(--border-2);background:transparent;color:var(--text-2);font:inherit;font-size:.85rem;cursor:pointer}
@@ -91,10 +104,12 @@ a:hover{text-decoration:underline}
 @media (max-width:820px){.auth{grid-template-columns:1fr}.intro{order:2}}
 @media (prefers-reduced-motion:reduce){*{animation-duration:.01ms!important;transition-duration:.01ms!important}}
 </style>
+<link rel="stylesheet" href="site-ds.css">
+<link rel="stylesheet" href="assets/css/site-v2.css">
 </head>
-<body>
+<body class="site v2">
 <header class="top">
-  <a class="brand" href="index.html"><i aria-hidden="true"></i>Marguerite</a>
+  <a class="brand" href="index.html" aria-label="Marguerite 首页"><img src="assets/brand/svg/marguerite-logo-horizontal-dark.svg" alt="Marguerite" width="190" height="44"></a>
   <a class="back" href="index.html">← 返回首页</a>
 </header>
 
@@ -112,9 +127,10 @@ a:hover{text-decoration:underline}
 
   <section class="card" aria-labelledby="authTitle">
     <h2 id="authTitle" class="sr-only" style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)">登录或注册</h2>
-    <div class="tabs" role="tablist" aria-label="登录或注册">
+    <div class="tabs" role="tablist" aria-label="登录、注册或找回密码">
       <button type="button" role="tab" id="tab-login" aria-selected="true" aria-controls="panel-login" data-tab="login">登录</button>
       <button type="button" role="tab" id="tab-register" aria-selected="false" aria-controls="panel-register" data-tab="register" tabindex="-1">注册</button>
+      <button type="button" role="tab" id="tab-forgot" aria-selected="false" aria-controls="panel-forgot" data-tab="forgot" tabindex="-1">找回密码</button>
     </div>
 
     <p class="status" data-auth-status role="status" aria-live="polite">正在确认登录状态…（由同源会话接口判定；后端不可达时不谎报已登录。）</p>
@@ -135,14 +151,20 @@ a:hover{text-decoration:underline}
         <p class="err" data-err="loginPassword" hidden></p>
       </div>
       <button class="btn" type="submit">登录</button>
-      <div class="meta"><span>还没有账户？<a href="#" data-goto-tab="register">去注册</a></span><a href="/account/?mode=login">忘记密码</a></div>
+      <div class="meta"><span>还没有账户？<a href="#" data-goto-tab="register">去注册</a></span><a href="#" data-goto-tab="forgot">忘记密码</a></div>
     </form>
 
     <form id="panel-register" role="tabpanel" aria-labelledby="tab-register" method="post" novalidate hidden>
+      <div class="field kind-field">
+        <span class="field-label">账户类型</span>
+        <div class="kind-switch" role="radiogroup" aria-label="账户类型">
+          <label><input type="radio" name="regKind" value="personal" checked><span><b>个人</b><small>额度、订单与设备</small></span></label>
+          <label><input type="radio" name="regKind" value="organization"><span><b>组织 / 团队</b><small>需要组织名称</small></span></label>
+        </div>
+      </div>
       <div class="field">
         <label for="regName">称呼</label>
-        <input id="regName" name="name" type="text" autocomplete="nickname" placeholder="别人怎么称呼你" required maxlength="40">
-        <p class="hint">只用于打招呼，不作身份凭证。</p>
+        <input id="regName" name="name" type="text" autocomplete="nickname" placeholder="怎么称呼你" required maxlength="40">
         <p class="err" data-err="regName" hidden></p>
       </div>
       <div class="field">
@@ -150,10 +172,10 @@ a:hover{text-decoration:underline}
         <input id="regEmail" name="email" type="email" autocomplete="email" placeholder="name@example.com" required>
         <p class="err" data-err="regEmail" hidden></p>
       </div>
-      <div class="field">
+      <div class="field" id="regOrgField" hidden>
         <label for="regOrg">组织名</label>
-        <input id="regOrg" name="org_name" type="text" autocomplete="organization" placeholder="注册后归属的组织（必填）" required maxlength="200">
-        <p class="hint">注册接口必填：新账号归属该组织，配额由组织管理员配置。</p>
+        <input id="regOrg" name="org_name" type="text" autocomplete="organization" placeholder="公司或团队名称" maxlength="200">
+        <p class="hint">组织空间用于团队资产与成员管理。</p>
         <p class="err" data-err="regOrg" hidden></p>
       </div>
       <div class="field">
@@ -169,11 +191,42 @@ a:hover{text-decoration:underline}
         <input id="regPassword2" type="password" autocomplete="new-password" placeholder="再输入一次密码" required minlength="12">
         <p class="err" data-err="regPassword2" hidden></p>
       </div>
+      <div class="field consent-field">
+        <label class="consent-line"><input id="regAgree" type="checkbox" required> <span id="regAgreeText">我已阅读并同意当前有效的账户与隐私协议。</span></label>
+        <p class="err" data-err="regAgree" hidden></p>
+        <p class="hint" id="regAgreementMeta">正在读取当前协议…</p>
+      </div>
       <button class="btn" type="submit">注册账户</button>
-      <div class="meta"><span>已有账户？<a href="#" data-goto-tab="login">去登录</a></span><span>注册即表示同意服务条款与隐私说明</span></div>
+      <div class="meta"><span>已有账户？<a href="#" data-goto-tab="login">去登录</a></span><span>注册后需完成邮箱验证才能使用账户业务功能</span></div>
     </form>
 
-    <p class="form-note">提交后凭据以 JSON POST 到 <code>/api/v1/auth/login</code> 或 <code>/api/v1/auth/register</code>（同源，不进 URL、不进浏览器历史）；成功后凭会话 Cookie 进入 <code>/account/</code>，登录态由 <code>GET /api/v1/auth/session</code> 判定。本页不保存密码、不做假登录。未启用 JavaScript 时表单无法提交登录——请启用后重试。</p>
+    <form id="panel-forgot" role="tabpanel" aria-labelledby="tab-forgot" method="post" novalidate hidden>
+      <div class="field">
+        <label for="forgotEmail">注册邮箱</label>
+        <input id="forgotEmail" type="email" autocomplete="email" placeholder="你注册时用的邮箱" required>
+        <p class="err" data-err="forgotEmail" hidden></p>
+      </div>
+      <button class="btn" type="submit">发送重置链接</button>
+      <div class="meta"><a href="#" data-goto-tab="login">返回登录</a><span>链接由邮件送达，点开后在新页面设置新密码</span></div>
+      <div class="field"><p class="hint" data-forgot-note role="status"></p></div>
+    </form>
+
+    <div id="panel-verify" role="group" aria-label="邮箱验证" hidden>
+      <div class="field">
+        <span class="field-label">邮箱验证</span>
+        <p class="hint" data-verify-note role="status">你的邮箱尚未验证：完成验证后才能下单、支付、授权设备或修改资料。</p>
+      </div>
+      <div class="field">
+        <label for="verifyToken">验证令牌（邮件链接里自带，也可以手动粘贴）</label>
+        <input id="verifyToken" type="text" autocomplete="off" placeholder="粘贴验证令牌">
+        <p class="err" data-err="verifyToken" hidden></p>
+      </div>
+      <button class="btn" type="button" data-verify-submit>用令牌完成验证</button>
+      <div class="field"><p class="hint" data-verify-result role="status"></p></div>
+      <button class="btn" type="button" data-verify-resend>重发验证邮件</button>
+    </div>
+
+    <p class="form-note">提交后凭据以 JSON POST 到 <code>/api/v1/auth/login</code> 或 <code>/api/v1/auth/register</code>（同源，不进 URL、不进浏览器历史）；成功后凭会话 Cookie 回到 <code>next</code> 指向的原页面（只接受同源站内路径），没有 <code>next</code> 时进入 <code>/account/</code>，登录态由 <code>GET /api/v1/auth/session</code> 判定。找回密码只在本页发起，重置链接的落地页是 <code>/account/?mode=reset</code>；邮箱验证可用邮件里的令牌在本页完成。本页不保存密码、不做假登录。未启用 JavaScript 时表单无法提交登录——请启用后重试。</p>
     <noscript><p class="form-note">登录需要启用 JavaScript：凭据以 JSON POST 到同源登录接口，不进 URL；未启用时无法登录。</p></noscript>
   </section>
 </main>
@@ -194,16 +247,73 @@ a:hover{text-decoration:underline}
   'use strict';
   var status = document.querySelector('[data-auth-status]');
   var tabs = Array.prototype.slice.call(document.querySelectorAll('[data-tab]'));
-  var panels = { login: document.getElementById('panel-login'), register: document.getElementById('panel-register') };
+  var panels = {
+    login: document.getElementById('panel-login'),
+    register: document.getElementById('panel-register'),
+    forgot: document.getElementById('panel-forgot')
+  };
+  var verifyPanel = document.getElementById('panel-verify');
+  var sessionCsrf = '';
+  var registerAgreements = [];
+  var agreementsLoaded = false;
+  /* next 回跳：只接受同源站内路径，挡掉 //evil 与绝对 URL 的开放重定向；
+     也不回跳到账户中心自身与本页，避免循环。 */
+  function safeNext() {
+    var value = new URLSearchParams(location.search).get('next') || '';
+    if (!value) return '';
+    try {
+      var target = new URL(value, location.origin);
+      if (target.origin !== location.origin) return '';
+      var path = target.pathname;
+      if (path === '/account' || path.indexOf('/account/') === 0) return '';
+      if (path === '/login.html') return '';
+      return path + target.search + target.hash;
+    } catch (e) { return ''; }
+  }
+  function goNext() {
+    var next = safeNext();
+    if (next) { location.assign(next); return true; }
+    return false;
+  }
+  function loadAgreements() {
+    var meta = document.getElementById('regAgreementMeta');
+    if (agreementsLoaded) return Promise.resolve(registerAgreements);
+    return fetch('/api/eco/agreements?context=register', {
+      credentials: 'same-origin', headers: { Accept: 'application/json' }
+    }).then(function (r) {
+      if (!r.ok) throw new Error('协议读取失败（HTTP ' + r.status + '）');
+      return r.json();
+    }).then(function (body) {
+      var items = (body && body.items) || [];
+      if (!items.length) throw new Error('当前没有可同意的注册协议，暂不能注册');
+      registerAgreements = items.map(function (item) { return { code: item.code, version: item.version }; });
+      agreementsLoaded = true;
+      var text = document.getElementById('regAgreeText');
+      if (text) {
+        text.textContent = '我已阅读并同意：' + items.map(function (item) { return item.title; }).join('、');
+      }
+      if (meta) meta.textContent = '协议版本：' + items.map(function (item) { return item.code + ' ' + item.version; }).join(' · ') + '。未勾选不能注册。';
+      return registerAgreements;
+    }).catch(function (err) {
+      agreementsLoaded = false;
+      if (meta) meta.textContent = (err && err.message ? err.message : '协议读取失败') + '。请稍后重试或前往 /account/ 注册。';
+      throw err;
+    });
+  }
   function showTab(name) {
     tabs.forEach(function (t) {
       var on = t.getAttribute('data-tab') === name;
       t.setAttribute('aria-selected', on ? 'true' : 'false');
       if (on) t.removeAttribute('tabindex'); else t.setAttribute('tabindex', '-1');
     });
-    Object.keys(panels).forEach(function (k) { panels[k].hidden = k !== name; });
+    Object.keys(panels).forEach(function (k) { if (panels[k]) panels[k].hidden = k !== name; });
+    /* 切签时保留 next 等既有查询参数：丢了 next 就回不到原页面。 */
     var params = new URLSearchParams(location.search);
-    if (params.get('mode') !== name) history.replaceState(null, '', '?mode=' + name);
+    if (params.get('mode') !== name) {
+      params.set('mode', name);
+      history.replaceState(null, '', '?' + params.toString());
+    }
+    if (name === 'register') loadAgreements().catch(function () {});
   }
   tabs.forEach(function (t) { t.addEventListener('click', function () { showTab(t.getAttribute('data-tab')); }); });
   document.querySelectorAll('[data-goto-tab]').forEach(function (a) {
@@ -227,17 +337,21 @@ a:hover{text-decoration:underline}
   function validate(form, mode) {
     var ok = true;
     var email = form.querySelector('input[type="email"]');
-    if (email && !/^[^\\s@]+@[^\\s@]+\\.[^\\s@]{2,}$/.test(email.value.trim())) { setErr(email.id, '请输入有效的邮箱地址。'); ok = false; } else if (email) setErr(email.id, '');
+    if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email.value.trim())) { setErr(email.id, '请输入有效的邮箱地址。'); ok = false; } else if (email) setErr(email.id, '');
     var pw = form.querySelector('#loginPassword, #regPassword');
     var minPw = mode === 'register' ? 12 : 8;
     if (pw && pw.value.length < minPw) { setErr(pw.id, '密码至少 ' + minPw + ' 位。'); ok = false; } else if (pw) setErr(pw.id, '');
     if (mode === 'register') {
       var name = document.getElementById('regName');
       if (!name.value.trim()) { setErr('regName', '请填写称呼。'); ok = false; } else setErr('regName', '');
+      var kind = (form.querySelector('input[name="regKind"]:checked') || {}).value === 'organization' ? 'organization' : 'personal';
       var org = document.getElementById('regOrg');
-      if (!org.value.trim()) { setErr('regOrg', '请填写组织名。'); ok = false; } else setErr('regOrg', '');
+      if (kind === 'organization' && !org.value.trim()) { setErr('regOrg', '请填写组织名。'); ok = false; } else setErr('regOrg', '');
       var pw2 = document.getElementById('regPassword2');
       if (pw2.value !== document.getElementById('regPassword').value) { setErr('regPassword2', '两次输入的密码不一致。'); ok = false; } else setErr('regPassword2', '');
+      var agree = document.getElementById('regAgree');
+      if (!agree.checked) { setErr('regAgree', '请先阅读并勾选当前协议。'); ok = false; } else setErr('regAgree', '');
+      if (!agreementsLoaded) { setErr('regAgree', '协议尚未读取成功，请稍候重试。'); ok = false; }
     }
     return ok;
   }
@@ -263,7 +377,8 @@ a:hover{text-decoration:underline}
       body = { email: email, password: document.getElementById('loginPassword').value, device_name: 'browser' };
     } else {
       url = '/api/v1/auth/register';
-      body = { email: email, password: document.getElementById('regPassword').value, org_name: document.getElementById('regOrg').value.trim(), device_name: 'browser', display_name: document.getElementById('regName').value.trim(), agreements: [] };
+      var regKind = (document.querySelector('input[name="regKind"]:checked') || {}).value === 'organization' ? 'organization' : 'personal';
+      body = { email: email, password: document.getElementById('regPassword').value, kind: regKind, org_name: regKind === 'organization' ? document.getElementById('regOrg').value.trim() : '', device_name: 'browser', display_name: document.getElementById('regName').value.trim(), agreements: registerAgreements };
     }
     if (btn) btn.disabled = true;
     if (status) status.textContent = mode === 'login' ? '正在登录…' : '正在注册…';
@@ -278,9 +393,28 @@ a:hover{text-decoration:underline}
         });
       }
       return r.json().catch(function () { return {}; });
-    }).then(function () {
-      if (status) status.textContent = '登录成功，正在进入账户中心…';
-      location.href = '/account/';
+    }).then(function (payload) {
+      sessionCsrf = (payload && payload.csrf_token) || '';
+      var user = (payload && payload.user) || {};
+      var verified = user.email_verified_at_ms !== null && user.email_verified_at_ms !== undefined;
+      if (mode === 'register') {
+        var delivery = (payload && payload.delivery) || {};
+        /* 沙箱调试链接含一次性令牌：不打印、不预填到页面（与账户中心同一口径）。 */
+        if (!verified) {
+          status.textContent = '账户已创建，邮箱尚未验证。'
+            + (delivery.warning || '验证邮件尚未真实投递；请联系管理员核验后开通完整功能。')
+            + ' 验证完成后再继续。';
+          showVerify('邮箱尚未验证：完成验证后才能下单、支付、授权设备或修改资料。');
+          if (btn) btn.disabled = false;
+          return;
+        }
+        status.textContent = '账户已创建，邮箱已验证。正在前往' + (safeNext() ? '原页面…' : '账户中心…');
+      } else {
+        status.textContent = '登录成功，正在前往' + (safeNext() ? '原页面…' : '账户中心…');
+      }
+      window.setTimeout(function () {
+        if (!goNext()) location.href = '/account/';
+      }, mode === 'register' ? 1800 : 250);
     }).catch(function (err) {
       if (err && err.message && err.message.indexOf('Failed to fetch') !== -1) {
         if (status) status.textContent = '登录接口未接通：后端不可达（未部署或网络不可达），凭据未发送、未保存。';
@@ -290,23 +424,149 @@ a:hover{text-decoration:underline}
       if (btn) btn.disabled = false;
     });
   }
-  Object.keys(panels).forEach(function (mode) {
+  function syncRegKind() {
+    var selected = document.querySelector('input[name="regKind"]:checked');
+    var organization = !!selected && selected.value === 'organization';
+    var field = document.getElementById('regOrgField');
+    var input = document.getElementById('regOrg');
+    if (field) field.hidden = !organization;
+    if (input) input.required = organization;
+  }
+  document.querySelectorAll('input[name="regKind"]').forEach(function (radio) {
+    radio.addEventListener('change', syncRegKind);
+  });
+  syncRegKind();
+  /* 邮箱验证面板：注册后未验证时出现；也可用邮件里的令牌直接完成验证。 */
+  function showVerify(note) {
+    if (!verifyPanel) return;
+    var noteNode = verifyPanel.querySelector('[data-verify-note]');
+    if (noteNode && note) noteNode.textContent = note;
+    verifyPanel.hidden = false;
+  }
+  function readJson(r) {
+    return r.text().then(function (text) {
+      var data = null;
+      try { data = text ? JSON.parse(text) : null; } catch (e) {}
+      return { ok: r.ok, status: r.status, data: data };
+    });
+  }
+  function postJson(url, body, csrf) {
+    var headers = { 'Content-Type': 'application/json', Accept: 'application/json' };
+    if (csrf) headers['X-CSRF-Token'] = csrf;
+    return fetch(url, {
+      method: 'POST', credentials: 'same-origin', headers: headers,
+      body: JSON.stringify(body || {})
+    }).then(readJson).catch(function () {
+      return { ok: false, status: 0, data: null };
+    });
+  }
+  /* 找回密码：这里只发起；重置链接的落地页是 /account/?mode=reset（服务端 302 过去）。 */
+  function submitForgot() {
+    var form = panels.forgot;
+    var input = document.getElementById('forgotEmail');
+    var note = document.querySelector('[data-forgot-note]');
+    if (!form || !input) return;
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(input.value.trim())) { setErr('forgotEmail', '请输入有效的邮箱地址。'); return; }
+    setErr('forgotEmail', '');
+    var btn = form.querySelector('button[type="submit"]');
+    if (btn) btn.disabled = true;
+    if (note) note.textContent = '正在请求…';
+    postJson('/api/v1/auth/password/forgot', { email: input.value.trim() }).then(function (res) {
+      if (btn) btn.disabled = false;
+      if (!res.ok) {
+        if (note) note.textContent = '未发出：' + authErrorText({ status: res.status }, res.data);
+        return;
+      }
+      var delivery = (res.data && res.data.delivery) || {};
+      if (delivery.mode === 'sandbox') {
+        /* 沙箱模式没有真实投递；调试链接含一次性令牌，不打印、不预填到页面。 */
+        if (note) note.textContent = '邮件发送未启用（沙箱模式）：没有真实发出重置邮件，请联系管理员重置密码。';
+        return;
+      }
+      if (note) note.textContent = '已受理：如果该邮箱已注册，会收到重置链接。' + (delivery.warning || '');
+    });
+  }
+  var verifySubmit = document.querySelector('[data-verify-submit]');
+  if (verifySubmit) {
+    verifySubmit.addEventListener('click', function () {
+      var input = document.getElementById('verifyToken');
+      var out = document.querySelector('[data-verify-result]');
+      if (!input) return;
+      var token = input.value.trim();
+      if (!token) { setErr('verifyToken', '请粘贴验证令牌。'); return; }
+      setErr('verifyToken', '');
+      verifySubmit.disabled = true;
+      postJson('/api/v1/auth/verify-email', { token: token }).then(function (res) {
+        verifySubmit.disabled = false;
+        if (!res.ok) {
+          if (out) out.textContent = '验证未通过：' + authErrorText({ status: res.status }, res.data);
+          return;
+        }
+        if (out) out.textContent = '邮箱已验证。正在前往' + (safeNext() ? '原页面…' : '账户中心…');
+        window.setTimeout(function () { if (!goNext()) location.href = '/account/'; }, 250);
+      });
+    });
+  }
+  var verifyResend = document.querySelector('[data-verify-resend]');
+  if (verifyResend) {
+    verifyResend.addEventListener('click', function () {
+      var out = document.querySelector('[data-verify-result]');
+      if (!sessionCsrf) {
+        if (out) out.textContent = '未登录：重发验证邮件需要先登录或注册（缺少会话 CSRF 令牌）。';
+        return;
+      }
+      verifyResend.disabled = true;
+      postJson('/api/v1/auth/send-verification', {}, sessionCsrf).then(function (res) {
+        verifyResend.disabled = false;
+        if (!res.ok) {
+          if (out) out.textContent = '未发出：' + authErrorText({ status: res.status }, res.data);
+          return;
+        }
+        var data = res.data || {};
+        if (data.already_verified) {
+          if (out) out.textContent = '邮箱已验证，无需重发。';
+          return;
+        }
+        var delivery = data.delivery || {};
+        if (out) {
+          out.textContent = '已请求重发验证邮件。'
+            + (delivery.warning || '请到邮箱查收；完成后刷新本页。');
+        }
+      });
+    });
+  }
+  ['login', 'register'].forEach(function (mode) {
+    if (!panels[mode]) return;
     panels[mode].addEventListener('submit', function (e) {
       e.preventDefault();
       submitAuth(mode);
     });
   });
-  /* 初始签：?mode=register 打开注册；否则登录。登录态只读接口，不写结论。 */
+  if (panels.forgot) {
+    panels.forgot.addEventListener('submit', function (e) {
+      e.preventDefault();
+      submitForgot();
+    });
+  }
+  /* 初始签：?mode=register / ?mode=forgot；否则登录。登录态只读接口，不写结论。 */
   var initial = new URLSearchParams(location.search).get('mode');
-  showTab(initial === 'register' ? 'register' : 'login');
+  showTab(initial === 'register' || initial === 'forgot' ? initial : 'login');
   fetch('/api/v1/auth/session', { credentials: 'same-origin' }).then(function (r) {
     if (!r.ok) { if (status) status.textContent = '未登录。请登录或注册后查看你的订单与许可。'; return null; }
     return r.json();
   }).then(function (data) {
     if (!data || !status) return;
     var user = data.user || data.session && data.session.user;
-    if (user && (user.email || user.name)) status.textContent = '你已登录（' + (user.email || user.name) + '），可直接进入账户中心。';
-    else status.textContent = '未登录。请登录或注册后查看你的订单与许可。';
+    if (user && (user.email || user.name)) {
+      var next = safeNext();
+      status.textContent = '你已登录（' + (user.email || user.name) + '），'
+        + (next ? '可以直接回到原页面。' : '可直接进入账户中心。');
+      if (user.email_verified_at_ms === null || user.email_verified_at_ms === undefined) {
+        showVerify('你的邮箱尚未验证：完成验证后才能下单、支付、授权设备或修改资料。');
+      }
+    } else {
+      status.textContent = '未登录。请登录或注册后查看你的订单与许可。';
+    }
   }).catch(function () {
     if (status) status.textContent = '暂时无法确认登录状态（接口不可达）。登录需调用同源登录接口；接口不可达时提交会如实报错，不谎报已登录。';
   });

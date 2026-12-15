@@ -1,9 +1,183 @@
-<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  真实构建用的 manifest（AGP 读的就是这一份：src/main/AndroidManifest.xml）。
+  ⚠️ 仓库根目录 `mobile/android/AndroidManifest.xml` 是 sdk-debug.py 手搭流水线的旧参考件，
+     不参与 gradle 构建，改授权一律改这里。
+
+  授权纪律（2026-12-03 · #15）：
+  1. 这里声明的每一项，都必须在「系统授权」屏（ui/PermissionCenter.kt）有对应的**真实状态判定**，
+     判定不了就显示「未授权 / 受限 / 未实现」，不许画绿勾。
+  2. 全部是**运行时按需申请**：开屏引导只申请通知，其余在用户主动点某一项时才申请。
+  3. 不申请任何写操作类越权能力：日历只读为主（WRITE_CALENDAR 仅用于将来「把日程写回日历」，
+     当前 0 处调用，见 PermissionCenter 的「未实现」标注）。
+-->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
+
+    <!-- 网关/官网回环访问，原有能力 -->
     <uses-permission android:name="android.permission.INTERNET" />
-    <application android:label="Marguerite" android:icon="@mipmap/ic_launcher" android:allowBackup="false" android:networkSecurityConfig="@xml/network" android:theme="@android:style/Theme.Material.Light.NoActionBar">
-        <activity android:name=".MainActivity" android:exported="true" android:windowSoftInputMode="adjustResize">
-            <intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter>
+    <!-- 网络类型读数（「设备状态」页用）：normal 权限，不弹框；读不到时页面写「未知」 -->
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+
+    <!-- ① 通知：Android 13+ 是运行时权限；13 以下没有该权限，状态改由 areNotificationsEnabled() 判定 -->
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+
+    <!-- ② 日历（只读为主；写回未实现，声明它是为了让授权中心能如实标「未实现」而不是「不可用」） -->
+    <uses-permission android:name="android.permission.READ_CALENDAR" />
+    <uses-permission android:name="android.permission.WRITE_CALENDAR" />
+
+    <!-- ③ 通讯录：只读，仅在本机匹配名字用，见 Life.contacts() -->
+    <uses-permission android:name="android.permission.READ_CONTACTS" />
+
+    <!-- ④ 短信：只读。Play 政策约束——本 App 的用途限于「把验证码/物流短信读成上下文」，
+         不做默认短信应用、不发送、不上传。申请点在 PermissionCenter 的短信行。 -->
+    <uses-permission android:name="android.permission.READ_SMS" />
+
+    <!-- ⑤ 媒体（证据/照片/将来音视频）：33+ 用三件套细分权限；34+ 的 USER_SELECTED 支撑「只给你挑的那几张」受限态；
+         32 及以下仍走 READ_EXTERNAL_STORAGE（maxSdk 卡死）。三项细分权限在授权中心「文件系统」行
+         逐类显示真实五态（照片已接读取；视频/音频仅声明与状态，播放未实现会明写），申请点见 PermissionCenter 的媒体行。 -->
+    <uses-permission android:name="android.permission.READ_MEDIA_IMAGES" />
+    <uses-permission android:name="android.permission.READ_MEDIA_VIDEO" />
+    <uses-permission android:name="android.permission.READ_MEDIA_AUDIO" />
+    <uses-permission android:name="android.permission.READ_MEDIA_VISUAL_USER_SELECTED" />
+    <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" android:maxSdkVersion="32" />
+
+    <!-- ⑥ 位置：前台精度 + 粗略；后台位置单独声明、单独申请（Android 10+ 必须分两次申请） -->
+    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
+    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
+    <uses-permission android:name="android.permission.ACCESS_BACKGROUND_LOCATION" />
+    <uses-feature android:name="android.hardware.location.gps" android:required="false" />
+
+    <!-- ⑦ 精确闹钟：SCHEDULE_EXACT_ALARM 给提醒功能用（33+ 是特殊访问，用户可在系统设置里关掉，
+         授权中心用 AlarmManager.canScheduleExactAlarms() 判真态）；USE_EXACT_ALARM 仅覆盖「闹钟/日历」
+         类 App，本 App 属提醒类，故 maxSdkVersion 卡到 32，避免上架时被判定为违规声明。 -->
+    <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" />
+    <uses-permission android:name="android.permission.USE_EXACT_ALARM" android:maxSdkVersion="32" />
+
+    <!-- ⑧ 开机后把未触发的提醒重新排进 AlarmManager（Reminders.Boot） -->
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+
+    <!-- ⑨ 使用时长：signature|privileged 权限，普通 App 只能拿声明 + 用户的「有使用情况访问权限」
+         特殊开关，因此必须 tools:ignore 掉 lint 的 ProtectedPermissions 才能通过构建。
+         真实判定走 AppOpsManager.OPSTR_GET_USAGE_STATS，见 PermissionCenter 的 usage 行。 -->
+    <uses-permission android:name="android.permission.PACKAGE_USAGE_STATS" tools:ignore="ProtectedPermissions" />
+
+    <!-- ⑩ 枚举已安装应用（「连接应用」页的 Android tab）。
+         合规说明：本 App 只枚举「已装了哪些 + 图标 + 跳到系统应用详情」，不抓数据、不做风控指纹，
+         属于 Google 政策里 QUERY_ALL_PACKAGES 的例外场景（用户可见的应用清单）。
+         为降低上架风险，同时给出下面的 <queries> 兜底：即便该声明被商店要求摘掉，
+         可启动应用清单与深度链仍能通过 <queries> 拿到。 -->
+    <uses-permission android:name="android.permission.QUERY_ALL_PACKAGES" tools:ignore="QueryAllPackagesPermission" />
+
+    <!-- ⑪ 桌面链路前台服务（#16）：dataSync 型 FGS + 常驻通知 + 心跳。
+         状态真实判定在 BridgeCtl.running（只有 Service 真的 onStartCommand 才算开），
+         连接页显示。电池白名单权限是 normal（Play 政策内、自带系统确认框），
+         授予与否读 PowerManager.isIgnoringBatteryOptimizations，拒绝就显示「未授予」。 -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
+    <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
+
+    <!-- ⑫ 悬浮窗：授权中心「手动开启」页有真实状态判定（Settings.canDrawOverlays），
+         A3 视频调研用它显示「识别当前屏 / 批量模式」悬浮球；未授权时该页如实标注。 -->
+    <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
+
+    <!-- ⑬ A3 投屏前台服务：MediaProjection 每次都必须由用户明确授权，服务只在授权后的
+         会话期间抓帧；Android 14 起必须声明 mediaProjection 类型并先 startForeground。 -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PROJECTION" />
+
+    <!-- ⑭ 语音输入（会话输入区的麦克风）：只在用户点麦克风时才申请 RECORD_AUDIO；
+         识别器不可用或权限被拒绝时，界面如实显示「不可用 / 未授权」并给再次申请入口，不影响其它功能。
+         ⚠️ 授权中心（ui/PermissionCenter.kt）本轮**没有**为这一项加真实状态判定（该文件不在本次改动范围内），
+         待补判定之前，那一页不得为它画绿勾。 -->
+    <uses-permission android:name="android.permission.RECORD_AUDIO" />
+
+    <queries>
+        <!-- 有启动入口的应用（连接应用页的默认视图） -->
+        <intent>
+            <action android:name="android.intent.action.MAIN" />
+            <category android:name="android.intent.category.LAUNCHER" />
+        </intent>
+        <!-- 能打开链接 / 能接收分享：用于「交接」相关的真实可用性判断 -->
+        <intent>
+            <action android:name="android.intent.action.VIEW" />
+            <data android:scheme="https" />
+        </intent>
+        <intent>
+            <action android:name="android.intent.action.SEND" />
+            <data android:mimeType="*/*" />
+        </intent>
+        <!-- A2：查询系统相机（用于授予 FileProvider 输出 URI 写权限）与本机看图应用；
+             <queries> 只影响包可见性，不等于 CAMERA 权限，也不允许后台拍照。 -->
+        <intent>
+            <action android:name="android.media.action.IMAGE_CAPTURE" />
+        </intent>
+        <intent>
+            <action android:name="android.intent.action.VIEW" />
+            <data android:mimeType="image/*" />
+        </intent>
+        <!-- 语音输入：Android 11+ 的包可见性要求，SpeechRecognizer 要能查到本机的识别服务；
+             查不到时界面如实显示「不可用」，不假装在听。 -->
+        <intent>
+            <action android:name="android.speech.RecognitionService" />
+        </intent>
+        <!-- 日历/通讯录等 provider 包的可见性兜底 -->
+        <provider android:authorities="com.android.calendar" />
+        <provider android:authorities="com.android.contacts" />
+    </queries>
+
+    <application
+        android:label="Marguerite"
+        android:icon="@mipmap/ic_launcher"
+        android:allowBackup="false"
+        android:networkSecurityConfig="@xml/network"
+        android:theme="@android:style/Theme.Material.Light.NoActionBar">
+
+        <activity android:name=".MainActivity" android:exported="true" android:launchMode="singleTop" android:windowSoftInputMode="adjustResize">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
         </activity>
-        <activity android:name="app.marguerite.phone.WorkspaceActivity" android:exported="false" />
+
+        <!-- FileProvider：authority 必须与 Artifacts.shareIntent() 里的 ctx.packageName + ".files" 一致，
+             否则分享直接抛 IllegalArgumentException（#15 之前的真实崩溃点）。 -->
+        <!-- authority 写死而不是用 ${applicationId}：AGP 会替换占位符，但本仓离线的
+             sdk-debug.py（aapt2 直连）不替换，占位符会原样进包，导致 FileProvider 永远查不到、
+             分享直接抛 IllegalArgumentException。字面量两条流水线都能用（Life.kt 运行时会校对真实声明）。 -->
+        <provider
+            android:name="androidx.core.content.FileProvider"
+            android:authorities="app.marguerite.phone.files"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data android:name="android.support.FILE_PROVIDER_PATHS" android:resource="@xml/file_paths" />
+        </provider>
+
+        <!-- 旧 Receiver 仅承接升级前已交给 AlarmManager 的 PendingIntent；新任务统一排到 A4。
+             旧 Reminders$Boot 不再注册开机广播，避免与 A4 BootReceiver 双重重排。 -->
+        <receiver android:name="app.marguerite.phone.Reminders$Receiver" android:exported="false" />
+
+        <!-- A4 是唯一开机/包更新重排入口：先迁移旧 tasks 中确认排过的提醒，再统一恢复 A4 台账。
+             两个 receiver 均 exported=false；AlarmManager 显式 Intent 不受导出限制。 -->
+        <receiver android:name="app.marguerite.phone.reminders.ReminderScheduler$AlarmReceiver" android:exported="false" />
+        <receiver android:name="app.marguerite.phone.reminders.ReminderScheduler$BootReceiver" android:exported="false">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+            </intent-filter>
+        </receiver>
+
+        <!-- A3 视频调研：mediaProjection 型前台服务，用户每次授权后启动；
+             不声明无障碍服务，不自动滚动/自动点开任何第三方应用。 -->
+        <service
+            android:name="app.marguerite.phone.video.VideoResearchService"
+            android:exported="false"
+            android:foregroundServiceType="mediaProjection" />
+
+        <!-- 桌面链路心跳前台服务（BridgeService.kt）：API 34 必须带类型，dataSync 与代码里
+             startForeground(..., FOREGROUND_SERVICE_TYPE_DATA_SYNC) 一致。 -->
+        <service
+            android:name="app.marguerite.phone.BridgeService"
+            android:exported="false"
+            android:foregroundServiceType="dataSync" />
     </application>
 </manifest>

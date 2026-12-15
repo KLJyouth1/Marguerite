@@ -16,15 +16,20 @@ import hashlib
 import json
 import os
 import re
+import threading
 from dataclasses import asdict, dataclass, field, fields
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime, time, timedelta
 from pathlib import Path
 from typing import Literal
+
+import structlog
 
 from opensquilla.bootstrap_types import BootstrapFileReport
 from opensquilla.paths import default_opensquilla_home
 
 SCHEMA_VERSION = 16
+DEFAULT_LOG_RETENTION_FILES = 14
+DEFAULT_LOG_RETENTION_DAYS = 30
 _INTENT_SUMMARY_MAX_CHARS = 500
 _EMAIL_RE = re.compile(r"\b[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}\b", re.IGNORECASE)
 _URL_RE = re.compile(r"https?://[^\s<>'\"]+", re.IGNORECASE)
@@ -259,6 +264,115 @@ def _default_log_dir() -> Path:
     return Path(os.environ.get("OPENSQUILLA_LOG_DIR", str(default_opensquilla_home() / "logs")))
 
 
+log = structlog.get_logger(__name__)
+_RETENTION_STATE_LOCK = threading.Lock()
+_RETENTION_LAST_RUN: dict[tuple[str, str], date] = {}
+
+
+def parse_daily_log_date(filename: str, prefix: str) -> date | None:
+    """Return the valid UTC date encoded by an exact daily-log filename."""
+
+    match = re.fullmatch(rf"{re.escape(prefix)}-(\d{{8}})\.jsonl", filename)
+    if match is None:
+        return None
+    try:
+        return datetime.strptime(match.group(1), "%Y%m%d").date()
+    except ValueError as exc:
+        log.debug(
+            "observability.log_date_parse_skipped",
+            filename=filename,
+            reason=type(exc).__name__,
+        )
+        return None
+
+
+def prune_daily_logs(
+    log_dir: Path,
+    prefix: str,
+    *,
+    now: datetime | None = None,
+    keep_files: int = DEFAULT_LOG_RETENTION_FILES,
+    keep_days: int = DEFAULT_LOG_RETENTION_DAYS,
+    protect_path: Path | None = None,
+) -> int:
+    """Delete old daily files only outside both conservative retain windows.
+
+    A candidate must be older than ``keep_days`` AND outside the newest
+    ``keep_files`` valid dated files. Unknown filenames, invalid dates, and the
+    actively written path are never considered. File mtimes are not used.
+    """
+
+    if keep_files < 1 or keep_days < 0:
+        raise ValueError("keep_files must be >= 1 and keep_days must be >= 0")
+    current = (now or datetime.now(UTC)).date()
+    dated: list[tuple[date, Path]] = []
+    for path in log_dir.iterdir():
+        day = parse_daily_log_date(path.name, prefix)
+        if day is None or day > current:
+            continue
+        dated.append((day, path))
+
+    dated.sort(key=lambda item: (item[0], item[1].name), reverse=True)
+    protected = protect_path.resolve(strict=False) if protect_path is not None else None
+    removed = 0
+    for index, (day, path) in enumerate(dated):
+        if index < keep_files or current - day <= timedelta(days=keep_days):
+            continue
+        if protected is not None and path.resolve(strict=False) == protected:
+            continue
+        try:
+            if not path.is_file():
+                continue
+            path.unlink()
+            removed += 1
+        except FileNotFoundError:
+            log.debug(
+                "observability.log_retention_file_already_gone",
+                stream=prefix,
+                path=str(path),
+            )
+            continue
+        except OSError as exc:
+            log.warning(
+                "observability.log_retention_unlink_failed",
+                stream=prefix,
+                path=str(path),
+                error=str(exc),
+            )
+    return removed
+
+
+def _prune_daily_logs_once(
+    log_dir: Path,
+    day: str,
+    prefix: str,
+    *,
+    protect_path: Path | None = None,
+) -> None:
+    """Run at most one retention scan per stream, directory, and UTC date."""
+
+    try:
+        current = datetime.strptime(day, "%Y%m%d").date()
+        key = (str(log_dir.resolve(strict=False)), prefix)
+        with _RETENTION_STATE_LOCK:
+            if _RETENTION_LAST_RUN.get(key) == current:
+                return
+            _RETENTION_LAST_RUN[key] = current
+        prune_daily_logs(
+            log_dir,
+            prefix,
+            now=datetime.combine(current, time.min, tzinfo=UTC),
+            protect_path=protect_path,
+        )
+    except Exception as exc:
+        log.warning(
+            "observability.log_retention_scan_failed",
+            stream=prefix,
+            path=str(log_dir),
+            error=str(exc),
+        )
+
+
 def compute_hashes(
     prompt: str,
     system_prompt: str,
@@ -289,6 +403,8 @@ def write_decision_entry(
     path = log_dir / f"decisions-{day}.jsonl"
     with path.open("a", encoding="utf-8") as fh:
         fh.write(json.dumps(asdict(entry), ensure_ascii=False) + "\n")
+
+    _prune_daily_logs_once(log_dir, day, "decisions", protect_path=path)
 
     # Debug mirror: opt-in via OPENSQUILLA_DEBUG_LOG=1. Mirrors the *structured*
     # entry, never raw prompt bytes. Reuses `day` so primary and debug files

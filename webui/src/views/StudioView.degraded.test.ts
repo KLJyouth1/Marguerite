@@ -27,6 +27,7 @@ vi.mock('@/studio/components/StudioWorkflowPanel.vue', () => ({ default: { rende
 vi.mock('@/studio/components/StudioContinuityPanel.vue', () => ({ default: { render: () => null } }))
 vi.mock('@/studio/components/StudioQualityPanel.vue', () => ({ default: { render: () => null } }))
 vi.mock('@/studio/components/StudioSpecPanel.vue', () => ({ default: { render: () => null } }))
+vi.mock('@/studio/components/StudioOperationsPanel.vue', () => ({ default: { render: () => null } }))
 vi.mock('@/studio/components/StudioCopilotPanel.vue', () => ({ default: { render: () => null } }))
 vi.mock('@/components/ContentSearchPanel.vue', () => ({ default: { render: () => null } }))
 
@@ -64,7 +65,7 @@ let app: App | null = null
 let pinia: Pinia | null = null
 let activeRouter: ReturnType<typeof createRouter> | null = null
 
-async function mountView(options: { narrow?: boolean; query?: Record<string, string>; project?: ReturnType<typeof createProject>; openProject?: (id: string) => Promise<boolean> } = {}): Promise<HTMLElement> {
+async function mountView(options: { narrow?: boolean; query?: Record<string, string>; project?: ReturnType<typeof createProject>; openProject?: (id: string) => Promise<boolean>; createProject?: () => Promise<null> } = {}): Promise<HTMLElement> {
   stubViewport(Boolean(options.narrow))
   pinia = createPinia()
   const store = useStudioStore(pinia)
@@ -72,11 +73,13 @@ async function mountView(options: { narrow?: boolean; query?: Record<string, str
   store.boot = vi.fn(async () => undefined)
   if (options.project) store.project = options.project
   if (options.openProject) store.openProject = options.openProject
+  if (options.createProject) store.createProject = options.createProject
   const router = createRouter({
     history: createMemoryHistory(),
     routes: [
       { path: '/control/studio', component: StudioView },
       { path: '/engine', name: 'engine', component: { render: () => null } },
+      { path: '/settings/provider', name: 'settings-provider', component: { render: () => null } },
     ],
   })
   activeRouter = router
@@ -191,7 +194,8 @@ describe('StudioView degraded state', () => {
     expect(banner[0].getAttribute('role')).toBe('alert')
     expect(banner[0].querySelectorAll('p')).toHaveLength(1)
     expect(occurrences(text(el), SAME)).toBe(1)
-    const toolbarNew = el.querySelector<HTMLButtonElement>('.studio-toolbar__actions button.btn--ghost')
+    const toolbarNew = [...el.querySelectorAll<HTMLButtonElement>('.studio-toolbar__actions button.btn--ghost')]
+      .find(button => button.textContent?.trim() === en.studio.view.newProject)
     expect(toolbarNew?.disabled).toBe(true)
     expect(toolbarNew?.getAttribute('aria-describedby')).toBe('studio-error')
   })
@@ -433,5 +437,92 @@ describe('StudioView island tools', () => {
     await flush()
     expect(copilotExpanded(el)).toBe('false')
     expect(el.querySelectorAll('[data-testid="studio-assets-sheet"]')).toHaveLength(1)
+  })
+})
+
+describe('StudioView ?new=1 CTA flag (M-3)', () => {
+  it('creates one project on mount and strips the flag so a refresh does not create another', async () => {
+    const createProject = vi.fn(async () => null)
+    await mountView({ query: { new: '1' }, createProject })
+    expect(createProject).toHaveBeenCalledTimes(1)
+    expect(activeRouter?.currentRoute.value.query.new).toBeUndefined()
+  })
+
+  it('consumes a CTA push of ?new=1 while already on /studio (route reuse, no reload)', async () => {
+    await mountView()
+    const store = useStudioStore(pinia!)
+    const createProject = vi.fn(async () => null)
+    store.createProject = createProject
+    // rail CTA 在已处于 /studio 时再推一次 ?new=1：组件复用，onMounted 不重跑。
+    await activeRouter!.push({ path: '/control/studio', query: { new: '1' } })
+    await flush()
+    expect(createProject).toHaveBeenCalledTimes(1)
+    expect(activeRouter?.currentRoute.value.query.new).toBeUndefined()
+  })
+
+  it('keeps the failure notice and still strips the dirty flag when creation fails', async () => {
+    const createProject = vi.fn(async () => {
+      throw new Error('create failed')
+    })
+    const el = await mountView({ query: { new: '1' }, createProject })
+    const store = useStudioStore(pinia!)
+    expect(store.notice).toContain('create failed')
+    expect(activeRouter?.currentRoute.value.query.new).toBeUndefined()
+    expect(el.textContent).toContain('create failed')
+  })
+})
+
+describe('StudioView generation status badge (S-2)', () => {
+  const limits = {
+    aspectRatio: '16:9',
+    nativeSize: '1280x720',
+    clipSeconds: 10,
+    durationAdvisory: false,
+    aspectAdvisory: false,
+    note: '',
+  }
+
+  it('opens a popover with the real reason and a model-service settings link', async () => {
+    const el = await mountView({ project: createProject('badge') })
+    const store = useStudioStore(pinia!)
+    store.capabilities = { available: false, reason: 'NO_PROVIDER_CONFIGURED', limits, quota: null, quotaError: '' }
+    await flush()
+
+    const badge = el.querySelector<HTMLButtonElement>('[data-testid="studio-generation-status"]')!
+    expect(badge).not.toBeNull()
+    expect(badge.getAttribute('aria-expanded')).toBe('false')
+    expect(badge.getAttribute('title')).toBe('NO_PROVIDER_CONFIGURED')
+    expect(el.querySelector('[data-testid="studio-generation-status-pop"]')).toBeNull()
+
+    badge.click()
+    await flush()
+    const pop = el.querySelector('[data-testid="studio-generation-status-pop"]')!
+    expect(pop).not.toBeNull()
+    expect(pop.textContent).toContain('NO_PROVIDER_CONFIGURED')
+    const link = pop.querySelector<HTMLAnchorElement>('[data-testid="studio-generation-settings"]')!
+    expect(link.getAttribute('href')).toBe('/settings/provider')
+    expect(link.textContent?.trim()).toBe(en.settings.rail.provider)
+    expect(badge.getAttribute('aria-expanded')).toBe('true')
+  })
+
+  it('falls back honestly when reason is empty and closes on Escape', async () => {
+    const el = await mountView({ project: createProject('badge') })
+    const store = useStudioStore(pinia!)
+    store.capabilities = { available: false, reason: '', limits, quota: null, quotaError: '' }
+    store.capabilitiesError = 'Capabilities could not be loaded'
+    await flush()
+
+    const badge = el.querySelector<HTMLButtonElement>('[data-testid="studio-generation-status"]')!
+    // title 不再解析为空串：回落到能力接口报错。
+    expect(badge.getAttribute('title')).toBe('Capabilities could not be loaded')
+    badge.click()
+    await flush()
+    const pop = el.querySelector('[data-testid="studio-generation-status-pop"]')!
+    expect(pop.textContent).toContain('Capabilities could not be loaded')
+
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }))
+    await flush()
+    expect(el.querySelector('[data-testid="studio-generation-status-pop"]')).toBeNull()
+    expect(badge.getAttribute('aria-expanded')).toBe('false')
   })
 })

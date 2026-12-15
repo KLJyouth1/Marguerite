@@ -16,6 +16,7 @@ from .quota import QuotaService, period_bounds
 from .resources import require_membership
 from .util import json_text, new_id, now_ms
 from .wechat_pay import WechatNativeProvider, env_config as wechat_env_config
+from .alipay_pay import AlipayProvider, env_config as alipay_env_config
 
 
 def _verify_quota_grant(connection, order, plan, at: int) -> dict[str, int]:
@@ -94,6 +95,13 @@ class PaymentService:
         self.db = db
         # 未配置密钥时不构造 provider：读接口仍可用，创建订单/回调会 fail-closed。
         self.sandbox = SandboxProvider(sandbox_secret) if sandbox_secret else None
+        self._alipay_error = ""
+        try:
+            alipay_config = alipay_env_config()
+            self.alipay = AlipayProvider(**alipay_config) if alipay_config else None
+        except ValueError as exc:
+            self.alipay = None
+            self._alipay_error = str(exc)
         self._wechat_error = ""
         if wechat is not None:
             self.wechat = wechat
@@ -104,11 +112,24 @@ class PaymentService:
             if config:
                 try:
                     self.wechat = WechatNativeProvider(**config)
-                except ValueError as exc:
+                except (ValueError, OSError) as exc:
+                    # 证书路径指向不存在/不可读的文件时 _load_private_key 抛 OSError，
+                    # 只捕 ValueError 会让每次构造 PaymentService 都崩溃，连沙箱/余额
+                    # 订单也跟着不可用；此处与 marketplace/service.py 的做法一致，
+                    # 记下原因 fail-closed，只在真正选微信支付时返回 503。
                     self.wechat = None
                     self._wechat_error = str(exc)
             else:
                 self.wechat = None
+
+    def _alipay(self) -> AlipayProvider:
+        if self.alipay is None:
+            detail = self._alipay_error or (
+                "支付宝未配置：请设置 ALIPAY_APPID / ALIPAY_APP_PRIVATE_KEY_PATH / "
+                "ALIPAY_PUBLIC_KEY_PATH / ALIPAY_NOTIFY_URL"
+            )
+            raise ApiError(503, "PAYMENT_NOT_CONFIGURED", detail)
+        return self.alipay
 
     def _sandbox(self) -> SandboxProvider:
         if self.sandbox is None:
@@ -131,6 +152,8 @@ class PaymentService:
         providers = ["sandbox"] if self.sandbox and not production_mode() else []
         if self.wechat is not None:
             providers.append("wechat")
+        if self.alipay is not None:
+            providers.append("alipay")
         return providers
 
     @staticmethod
@@ -166,6 +189,8 @@ class PaymentService:
                     raise ApiError(422, "BALANCE_PAYMENT_REQUIRES_BALANCE", "余额支付必须启用 use_balance")
             elif provider == "wechat":
                 self._wechat()
+            elif provider == "alipay":
+                self._alipay()
             elif provider == "sandbox":
                 if production_mode():
                     raise ApiError(
@@ -226,6 +251,14 @@ class PaymentService:
             )
             snapshot = base_url.rstrip("/")
             notify_url = f"{snapshot}/api/v1/payments/{provider}/callback"
+            if provider == "wechat":
+                # 实际发给微信的 notify_url 取自 WECHAT_NOTIFY_URL（见 WechatNativeProvider），
+                # 订单行里存的回调地址必须与之一致，否则事后按订单查回调地址会查到
+                # 一个微信根本不会调用的地址。配置缺失时 create_order 前面已由
+                # _wechat() 拒绝，不会走到这里；这里只做一致性兜底。
+                wechat_cfg = wechat_env_config()
+                if wechat_cfg:
+                    notify_url = wechat_cfg["notify_url"]
             connection.execute(
                 """INSERT INTO mt_orders
                 (id,org_id,user_id,idempotency_key,plan_code,plan_version,plan_snapshot_json,
@@ -340,9 +373,9 @@ class PaymentService:
                 raise ApiError(409, "ORDER_NOT_PAYABLE", "该订单无需外部支付")
             provider = order["provider"]
             plan_snapshot = json.loads(order["plan_snapshot_json"] or "{}")
-            channel = self._wechat() if provider == "wechat" else self._sandbox()
+            channel = self._wechat() if provider == "wechat" else (self._alipay() if provider == "alipay" else self._sandbox())
         description = f"Marguerite {plan_snapshot.get('name') or order['plan_code']}"
-        result = channel.create_payment(order, description) if provider == "wechat" else {
+        result = channel.create_payment(order, description) if provider in ("wechat", "alipay") else {
             "provider": "sandbox", "code_url": "", "provider_order_id": order["provider_order_id"] or "",
         }
         return {"order": order, "payment": result, "channel": {"mode": provider}}
@@ -353,6 +386,8 @@ class PaymentService:
             verified = self._sandbox().verify_callback(headers, raw_body)
         elif provider == "wechat":
             verified = self._wechat().verify_callback(headers, raw_body)
+        elif provider == "alipay":
+            verified = self._alipay().verify_callback(headers, raw_body)
         else:
             raise ApiError(501, "PAYMENT_PROVIDER_NOT_CONFIGURED", f"支付渠道 {provider} 未接入")
         event_id = verified["event_id"]
@@ -394,11 +429,11 @@ class PaymentService:
                 (provider, event_id, order["id"], event_type, verified["payload_hash"], at),
             )
             if event_type == "paid" and order["status"] == "paid":
-                return {"order": self._order(order), "duplicate": True, "mode": "sandbox"}
+                return {"order": self._order(order), "duplicate": True, "mode": provider}
             if event_type == "refunded" and order["status"] == "refunded":
-                return {"order": self._order(order), "duplicate": True, "mode": "sandbox"}
+                return {"order": self._order(order), "duplicate": True, "mode": provider}
             if event_type == "failed" and order["status"] == "failed":
-                return {"order": self._order(order), "duplicate": True, "mode": "sandbox"}
+                return {"order": self._order(order), "duplicate": True, "mode": provider}
             if event_type == "paid":
                 result = self._mark_paid(connection, order, event_id, at,
                                          actor_type="system", actor_id=provider)

@@ -977,8 +977,8 @@ impl ContextLedger {
         ctx.overhead_tokens = if tokens_before == 0 {
             0
         } else {
-            let scaled =
-                (ctx.overhead_tokens as u128 * tokens_after_entries as u128) / tokens_before as u128;
+            let scaled = (ctx.overhead_tokens as u128 * tokens_after_entries as u128)
+                / tokens_before as u128;
             scaled.min(u64::MAX as u128) as u64
         };
         let tokens_after = ctx.used_tokens();
@@ -995,7 +995,8 @@ impl ContextLedger {
         } else {
             Some(1.0 - tokens_after as f64 / tokens_before as f64)
         };
-        ctx.snapshot_count = Self::snapshot_files_by_mtime(&self.snapshots_dir(session)).len() as u32;
+        ctx.snapshot_count =
+            Self::snapshot_files_by_mtime(&self.snapshots_dir(session)).len() as u32;
         // M1 Task 4：结构化交接状态。**只用已经持有的 ctx** —— `collect_for` 里绝不能再
         // 走 `context_status()` / `session_project()`，它们各自再取一次 `ledger()` 互斥锁，
         // 而本函数正是拿着那把锁被调进来的（自死锁）。
@@ -1009,6 +1010,10 @@ impl ContextLedger {
             return None;
         }
         self.sessions.insert(session.to_string(), ctx);
+        // 压缩确实改写了历史 ⇒ 缓存必然重建一次。登记的 `tokens_after` 是**投影值**
+        // （压缩后仍在请求里的历史 token 全部要重新 prefill）；provider 真报出
+        // cache_creation 时以对账台账里的 provider 事实优先。
+        note_compaction_cache_repay(tokens_after);
         Some(CompactReport {
             summary,
             mode: mode.to_string(),
@@ -1072,8 +1077,41 @@ fn compaction_evidence(ctx: &SessionContext) -> Option<Value> {
     let occ = Occupancy::new(ctx.context_window)
         .push(SectionKind::History, history_tokens, ctx.entries.len())
         .push(SectionKind::ToolResults, ctx.overhead_tokens, 0);
-    compaction::compress_if_needed(&occ, &resolved, &OfflineBackend, now_ms())
-        .map(|record| record.to_json())
+    compaction::compress_if_needed(&occ, &resolved, &OfflineBackend, now_ms()).map(|record| {
+        let mut json = record.to_json();
+        // §⑤.1a「压缩必然带来一次缓存重建」：把重建代价计入压缩收益投影。
+        // 口径 = 压缩后仍留在请求里的历史 token（冻结前缀之后的部分全部要重新预填充）。
+        // 这是**投影**而不是实测：真实重付量由 `cache.status` 的 `reconcile` 残差对账给出。
+        let repay = projected_cache_repay_tokens(ctx);
+        if let Some(object) = json.as_object_mut() {
+            object.insert("cache_repay_tokens".to_string(), serde_json::json!(repay));
+            object.insert(
+                "cache_repay_basis".to_string(),
+                serde_json::json!("压缩改写历史 → 冻结前缀之后的 token 需重新预填充（投影口径）"),
+            );
+        }
+        json
+    })
+}
+
+/// 压缩带来的缓存重建代价投影（token）。
+///
+/// 冻结前缀（开头连续 System 段 + 工具声明）保持逐字节不变，所以不计；
+/// 从历史区起点之后的一切都要重新 prefill。数值同时登记给
+/// [`crate::cache::PrefixCacheTracker::note_prefix_repay`]，让 §⑤.3 的
+/// miss 三分类能把这笔算成「压缩重付」而不是「用户说了新内容」。
+fn projected_cache_repay_tokens(ctx: &SessionContext) -> u64 {
+    let history_tokens: u64 = ctx.entries.iter().map(|e| e.tokens).sum();
+    history_tokens.saturating_add(ctx.overhead_tokens)
+}
+
+/// 物理压缩完成后把重付预告登记进缓存台账。
+fn note_compaction_cache_repay(tokens: u64) {
+    if tokens == 0 {
+        return;
+    }
+    crate::cache::prefix_cache_tracker()
+        .note_prefix_repay(crate::cache::RepayCause::Compaction, tokens);
 }
 
 /// 预算与上下文占用所用启发式估算的**可见口径文案**。
@@ -3067,7 +3105,9 @@ mod tests {
             ctx.compression_ratio = Some(0.5);
             ctx.provider_tokens = 12_345;
             ctx.provider_tokens_at_ms = Some(999);
-            ctx.compact_state = Some(crate::context::compact_state::collect_for("s-reset", None, 1));
+            ctx.compact_state = Some(crate::context::compact_state::collect_for(
+                "s-reset", None, 1,
+            ));
             l.save_snapshot(&ctx, "cmp-test").expect("测试快照必须落盘");
             l.persist(&ctx);
             l.sessions.insert("s-reset".to_string(), ctx);
@@ -3150,7 +3190,10 @@ mod tests {
         let report = l.compact(session, "cmp-persist-fail", None);
         assert!(report.is_none(), "台账写失败不得返回压缩报告");
         assert!(l.compact_error(session).is_some());
-        assert_eq!(ContextLedger::snapshot_files_by_mtime(&l.snapshots_dir(session)).len(), 1);
+        assert_eq!(
+            ContextLedger::snapshot_files_by_mtime(&l.snapshots_dir(session)).len(),
+            1
+        );
         let _ = std::fs::remove_dir_all(dir);
     }
 
@@ -3166,7 +3209,10 @@ mod tests {
                 assert_eq!(count, 5, "超过上限后应按实际文件数封顶");
             }
         }
-        assert_eq!(ContextLedger::snapshot_files_by_mtime(&l.snapshots_dir("snapshot-count")).len(), 5);
+        assert_eq!(
+            ContextLedger::snapshot_files_by_mtime(&l.snapshots_dir("snapshot-count")).len(),
+            5
+        );
         let _ = std::fs::remove_dir_all(dir);
     }
 
@@ -3385,14 +3431,24 @@ mod tests {
         let (mut l, dir) = tmp_ledger("snapshot-write-failure");
         for i in 0..20 {
             l.record("s-snapshot-fail", "user", &format!("第 {i} 步的原始上下文"));
-            l.record("s-snapshot-fail", "assistant", &format!("第 {i} 步的原始回复"));
+            l.record(
+                "s-snapshot-fail",
+                "assistant",
+                &format!("第 {i} 步的原始回复"),
+            );
         }
         let before = l.status("s-snapshot-fail");
-        std::fs::write(dir.join("context").join("snapshots"), "blocks snapshot directory")
-            .expect("创建快照目录阻挡文件");
+        std::fs::write(
+            dir.join("context").join("snapshots"),
+            "blocks snapshot directory",
+        )
+        .expect("创建快照目录阻挡文件");
 
         let report = l.compact("s-snapshot-fail", "cmp-must-not-complete", None);
-        assert!(report.is_none(), "快照写失败时必须禁止压缩，不得返回成功报告");
+        assert!(
+            report.is_none(),
+            "快照写失败时必须禁止压缩，不得返回成功报告"
+        );
         assert!(
             l.compact_error("s-snapshot-fail")
                 .as_deref()
@@ -3449,7 +3505,10 @@ mod tests {
             !tail.iter().any(|t| t.contains("第 0 步")),
             "已压缩的早期条目不应再以原文出现：{tail:?}"
         );
-        assert!(ctx.overhead_tokens < overhead_before, "工具开销必须随历史收缩");
+        assert!(
+            ctx.overhead_tokens < overhead_before,
+            "工具开销必须随历史收缩"
+        );
         assert!(ctx.summary.is_some());
         assert_eq!(ctx.last_mode.as_deref(), Some("deterministic"));
         assert!(ctx.compression_ratio.unwrap_or(0.0) > 0.0);

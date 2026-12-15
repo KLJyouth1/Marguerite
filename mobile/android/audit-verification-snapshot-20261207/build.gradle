@@ -1,0 +1,137 @@
+plugins {
+    id 'com.android.application' version '8.7.3'
+    id 'org.jetbrains.kotlin.android' version '2.0.21'
+    id 'org.jetbrains.kotlin.plugin.compose' version '2.0.21'
+    // A2 存单库：Room 的注解处理器走 KSP（Room 2.6.1 的 ksp 处理器与 Kotlin 2.0.21 配套版本）。
+    id 'com.google.devtools.ksp' version '2.0.21-1.0.28'
+}
+
+// Release 构建必须显式给出官网地址（HTTPS），避免把调试地址带进正式包。
+def siteBaseUrl = (System.getenv('MARGUERITE_SITE_BASE_URL') ?: project.findProperty('marguerite.siteBaseUrl') ?: '').trim()
+def isReleaseTask = gradle.startParameter.taskNames.any { it.toLowerCase().contains('release') }
+if (isReleaseTask && !(siteBaseUrl ==~ /https:\/\/.+/)) {
+    throw new GradleException('release build needs MARGUERITE_SITE_BASE_URL (https://…)')
+}
+
+// 品牌色资源的单一真源是 ui/Theme.kt 的令牌定义区：XML 资源无法引用 Kotlin 令牌，
+// 所以由本任务在构建期从 Theme.kt 生成 values/brand_colors.xml（落在 build/ 下），
+// src 里的 XML 只写 @color/brand_* 引用，不就地写色值 —— 「色值只许在 Theme.kt 定义」
+// 这条纪律因此对 XML 资源同样成立，缺令牌直接让构建失败而不是悄悄回退。
+def brandColorRoles = [brand_ink: 'Ink', brand_blue_bright: 'BlueBright', brand_strike: 'Strike']
+def brandResDir = layout.buildDirectory.dir('generated/res/brand')
+
+tasks.register('generateBrandColors') {
+    def themeFile = file('src/main/java/app/marguerite/phone/ui/Theme.kt')
+    inputs.file(themeFile)
+    inputs.property('roles', brandColorRoles)
+    outputs.dir(brandResDir)
+    doLast {
+        def declared = [:]
+        themeFile.eachLine('UTF-8') { line ->
+            def m = (line =~ /^val\s+([A-Za-z_][A-Za-z0-9_]*)\s*=\s*Color\(0x([0-9A-Fa-f]{8})\)/)
+            if (m.find()) declared[m.group(1)] = m.group(2)
+        }
+        def sb = new StringBuilder('<?xml version="1.0" encoding="utf-8"?>\n<resources>\n')
+        brandColorRoles.each { resName, token ->
+            def argb = declared[token]
+            if (argb == null) {
+                throw new GradleException("Theme.kt 里找不到令牌 ${token}：品牌色必须先在 Theme.kt 的令牌定义区声明")
+            }
+            sb.append("    <color name=\"${resName}\">#${argb}</color>\n")
+        }
+        sb.append('</resources>\n')
+        def dir = brandResDir.get().asFile.toPath().resolve('values').toFile()
+        dir.mkdirs()
+        new File(dir, 'brand_colors.xml').setText(sb.toString(), 'UTF-8')
+    }
+}
+
+tasks.named('preBuild') { dependsOn('generateBrandColors') }
+tasks.matching { it.name.startsWith('merge') && it.name.endsWith('Resources') }.configureEach {
+    dependsOn('generateBrandColors')
+}
+
+android {
+    namespace 'app.marguerite.phone'
+    compileSdk 35
+
+    defaultConfig {
+        applicationId 'app.marguerite.phone'
+        minSdk 26
+        targetSdk 34
+        versionCode 11
+        versionName '2.0.0'
+        buildConfigField 'String', 'SITE_BASE_URL', "\"${siteBaseUrl ?: 'https://kljyouth1.github.io/Marguerite/'}\""
+    }
+
+    signingConfigs {
+        release {
+            // 密钥库与口令都放在 build/ 下（已 git-ignore），没有就只出未签名包。
+            def props = rootProject.file('build/keystore.properties')
+            def jks = rootProject.file('build/marguerite-release.jks')
+            if (props.exists() && jks.exists()) {
+                def p = new Properties()
+                props.withInputStream { p.load(it) }
+                storeFile jks
+                storePassword p.getProperty('storePassword')
+                keyAlias p.getProperty('keyAlias')
+                keyPassword p.getProperty('keyPassword')
+            }
+        }
+    }
+
+    buildTypes {
+        release {
+            minifyEnabled false
+            signingConfig signingConfigs.release
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+    sourceSets { main { res.srcDirs += brandResDir.get().asFile } }
+    kotlinOptions { jvmTarget = '17' }
+    buildFeatures { compose true; buildConfig true }
+    testOptions {
+        unitTests.returnDefaultValues = true
+        // Room/FTS5 的离线单测跑在 Robolectric 上，需要真实的 android 资源与 manifest。
+        unitTests.includeAndroidResources = true
+        unitTests.all { testLogging { showStandardStreams = true } }
+    }
+    packaging { resources { excludes += ['/META-INF/{AL2.0,LGPL2.1}', 'META-INF/DEPENDENCIES', 'META-INF/LICENSE*', 'META-INF/NOTICE*', 'META-INF/versions/9/previous-compilation-data.bin'] } }
+}
+
+dependencies {
+    implementation platform('androidx.compose:compose-bom:2024.10.01')
+    implementation 'androidx.compose.ui:ui'
+    implementation 'androidx.compose.ui:ui-tooling-preview'
+    implementation 'androidx.compose.foundation:foundation'
+    implementation 'androidx.compose.material3:material3'
+    implementation 'androidx.compose.material:material-icons-extended'
+    implementation 'androidx.activity:activity-compose:1.9.3'
+    implementation 'androidx.core:core-ktx:1.15.0'
+    implementation 'androidx.lifecycle:lifecycle-runtime-ktx:2.8.7'
+    implementation 'org.jetbrains.kotlinx:kotlinx-coroutines-android:1.9.0'
+    debugImplementation 'androidx.compose.ui:ui-tooling'
+    // A2 存单库：Room 存取 + FTS5 全文索引。FTS5 虚表由 data/ReceiptStore.kt 用 raw SQL
+    // 建表、经 @RawQuery 检索，因此不被 Room 的编译期校验拦下。
+    // 2.7.x 的 SQLiteDriver API 让真机与 Robolectric 单测统一使用 BundledSQLiteDriver，
+    // 不再依赖各版本系统 SQLite / sqlite4java 是否编译了 FTS5。
+    implementation 'androidx.room:room-runtime:2.7.2'
+    implementation 'androidx.room:room-ktx:2.7.2'
+    ksp 'androidx.room:room-compiler:2.7.2'
+    implementation 'androidx.sqlite:sqlite-bundled:2.5.2'
+    // A2 离线 OCR：bundled 中英双语模型随 APK 下发（assets/mlkit-google-ocr-models/…Hani_ctc + Latn_ctc），
+    // 不用需要 Play Services 在线拉模型的 unbundled 版本 —— 断网也要能识别。
+    implementation 'com.google.mlkit:text-recognition-chinese:16.0.1'
+    testImplementation 'junit:junit:4.13.2'
+    testImplementation 'org.robolectric:robolectric:4.14.1'
+    testImplementation 'androidx.compose.ui:ui-test-junit4'
+    testImplementation 'androidx.compose.ui:ui-test-manifest'
+    testImplementation 'androidx.room:room-testing:2.7.2'
+    // BundledSQLiteDriver 的 JVM 变体（含 Windows/Linux/macOS 宿主原生库）只用于本地单测；
+    // Android 运行时由 sqlite-bundled AAR 的各 ABI .so 提供，二者不混进对方产物。
+    testImplementation 'androidx.sqlite:sqlite-bundled-jvm:2.5.2'
+}

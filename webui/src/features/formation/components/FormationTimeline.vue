@@ -153,7 +153,7 @@ function prettyData(event: FormationEvent): string {
   border-bottom: 1px dashed var(--hairline);
   display: flex;
   flex-direction: column;
-  gap: 4px;
+  gap: var(--sp-1);
   min-width: 0;
   padding: var(--sp-2) 0 var(--sp-3);
   width: 100%;

@@ -1,0 +1,26 @@
+schema_version: 1
+module_path: platform_web_runtime
+title: Marguerite 平台 Web 运行时集合
+scope:
+    - platform/
+source_files: []
+depends_on: []
+related_to: []
+kk_module_id: 40feb8e6-056a-4cdd-9913-2314ebf8cf90
+kk_ordinal: 2
+kk_cards:
+    architecture_design:
+        id: a48dcc5f-0025-4486-b3de-46f1d5ac12fd
+        title: Marguerite 平台 Web 运行时集合
+    coding_conventions:
+        id: 561fc99c-722b-4c6b-a7a2-94ab620c69a3
+        title: Marguerite 平台 Web 运行时集合
+    overview:
+        id: d8327908-2a63-4949-bcd2-a5260709bd4f
+        title: Marguerite 平台 Web 运行时集合
+    tech_stack:
+        id: f8e58337-6ea7-4d9c-a8ec-e01552fc207c
+        title: Marguerite 平台 Web 运行时集合
+    unique_setup_and_commands:
+        id: 821405f2-7dee-49e3-a5d9-8c5abfb7a7be
+        title: Marguerite 平台 Web 运行时集合

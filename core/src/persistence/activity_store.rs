@@ -125,11 +125,7 @@ fn trim_changes(root: &Path) -> std::io::Result<()> {
 }
 
 /// 读取某会话的改动（最新在前）。文件不存在 = 空集，不是错误。
-pub(crate) fn read_file_changes(
-    root: &Path,
-    session: &str,
-    limit: usize,
-) -> Vec<FileChangeRow> {
+pub(crate) fn read_file_changes(root: &Path, session: &str, limit: usize) -> Vec<FileChangeRow> {
     if session.trim().is_empty() || limit == 0 {
         return Vec::new();
     }
@@ -151,7 +147,11 @@ pub(crate) fn read_file_changes(
 }
 
 /// 保存某会话的团队快照（原子写：先 tmp 再 rename，避免读到半个文件）。
-pub(crate) fn save_team_snapshot(root: &Path, session: &str, payload: &serde_json::Value) -> std::io::Result<()> {
+pub(crate) fn save_team_snapshot(
+    root: &Path,
+    session: &str,
+    payload: &serde_json::Value,
+) -> std::io::Result<()> {
     let dir = members_dir(root);
     std::fs::create_dir_all(&dir)?;
     let path = dir.join(format!("{}.json", safe_session_file(session)));
@@ -181,7 +181,9 @@ pub(crate) fn latest_team_snapshot(root: &Path) -> Option<(String, serde_json::V
             continue;
         }
         let Ok(meta) = entry.metadata() else { continue };
-        let Ok(modified) = meta.modified() else { continue };
+        let Ok(modified) = meta.modified() else {
+            continue;
+        };
         if best.as_ref().map(|(t, _)| modified > *t).unwrap_or(true) {
             best = Some((modified, path));
         }
@@ -244,11 +246,7 @@ mod tests {
     use super::*;
 
     fn tmp_root(tag: &str) -> PathBuf {
-        let p = std::env::temp_dir().join(format!(
-            "mgt_activity_{}_{}",
-            tag,
-            std::process::id()
-        ));
+        let p = std::env::temp_dir().join(format!("mgt_activity_{}_{}", tag, std::process::id()));
         let _ = std::fs::remove_dir_all(&p);
         p
     }
@@ -283,7 +281,10 @@ mod tests {
         assert_eq!(s2[0].path, "b.rs");
 
         assert!(read_file_changes(&root, "nope", 10).is_empty());
-        assert!(read_file_changes(&root, "", 10).is_empty(), "空会话返回空集");
+        assert!(
+            read_file_changes(&root, "", 10).is_empty(),
+            "空会话返回空集"
+        );
         let _ = std::fs::remove_dir_all(&root);
     }
 
@@ -293,7 +294,10 @@ mod tests {
         append_file_change(&root, &row("s", "ok1.rs", 1)).unwrap();
         // 手工插入一行坏数据（模拟写盘中断）
         let path = changes_path(&root);
-        let mut f = std::fs::OpenOptions::new().append(true).open(&path).unwrap();
+        let mut f = std::fs::OpenOptions::new()
+            .append(true)
+            .open(&path)
+            .unwrap();
         f.write_all(b"{not json\n").unwrap();
         drop(f);
         append_file_change(&root, &row("s", "ok2.rs", 2)).unwrap();

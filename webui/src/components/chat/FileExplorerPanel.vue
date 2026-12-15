@@ -685,7 +685,7 @@ onBeforeUnmount(() => {
   display: flex;
   align-items: center;
   gap: 2px;
-  padding: 4px 6px;
+  padding: var(--sp-1) var(--sp-2);
   border-bottom: 1px solid var(--border);
 }
 .fx__icon {
@@ -704,7 +704,7 @@ onBeforeUnmount(() => {
 .fx__icon:hover { background: var(--bg-hover); color: var(--text); }
 .fx__root {
   min-width: 0;
-  margin-left: 4px;
+  margin-left: var(--sp-1);
   overflow: hidden;
   color: var(--text-dim);
   font-size: var(--fs-2xs);
@@ -721,14 +721,14 @@ onBeforeUnmount(() => {
   min-height: 0;
   flex: 1;
   margin: 0;
-  padding: 4px 0 12px;
+  padding: var(--sp-1) 0 var(--sp-3);
   overflow: auto;
   list-style: none;
 }
 .fx__row {
   display: flex;
   align-items: center;
-  gap: 4px;
+  gap: var(--sp-1);
   padding: 3px 6px;
   color: var(--text-muted);
   cursor: default;
@@ -744,11 +744,11 @@ onBeforeUnmount(() => {
 .fx__kind.is-dir { color: var(--accent); }
 .fx__name { overflow: hidden; text-overflow: ellipsis; }
 .fx__spinner { margin-left: auto; color: var(--text-dim); }
-.fx__empty { padding: 12px; color: var(--text-dim); font-size: var(--fs-2xs); }
-.fx__error { margin: 8px; color: var(--danger); font-size: var(--fs-2xs); line-height: 1.5; }
-.fx__hint { margin: 8px; color: var(--text-dim); font-size: var(--fs-2xs); }
+.fx__empty { padding: var(--sp-3); color: var(--text-dim); font-size: var(--fs-2xs); }
+.fx__error { margin: var(--sp-2); color: var(--danger); font-size: var(--fs-2xs); line-height: 1.5; }
+.fx__hint { margin: var(--sp-2); color: var(--text-dim); font-size: var(--fs-2xs); }
 .fx__hint--unbound {
-  margin: 4px 8px;
+  margin: var(--sp-1) var(--sp-2);
   padding: 5px 7px;
   border-left: 2px solid var(--accent-warn, var(--text-dim));
   background: var(--surface-2, transparent);
@@ -756,7 +756,7 @@ onBeforeUnmount(() => {
 }
 .fx__foot {
   margin: 0;
-  padding: 4px 8px;
+  padding: var(--sp-1) var(--sp-2);
   border-top: 1px solid var(--border);
   color: var(--text-dim);
   font-size: var(--fs-2xs);
@@ -766,7 +766,7 @@ onBeforeUnmount(() => {
   position: fixed;
   z-index: var(--layer-context-menu);
   width: 196px;
-  padding: 5px;
+  padding: var(--sp-1);
   border: 1px solid var(--border);
   border-radius: var(--radius-md);
   background: var(--bg-elevated, var(--bg-surface));
@@ -776,8 +776,8 @@ onBeforeUnmount(() => {
   display: flex;
   width: 100%;
   align-items: center;
-  gap: 8px;
-  padding: 5px 8px;
+  gap: var(--sp-2);
+  padding: var(--sp-1) var(--sp-2);
   border: 0;
   border-radius: var(--radius-sm);
   background: transparent;
@@ -789,7 +789,7 @@ onBeforeUnmount(() => {
 }
 .fx-menu__item:hover { background: var(--bg-hover); }
 .fx-menu__item.is-danger { color: var(--danger); }
-.fx-menu__sep { height: 1px; margin: 4px 6px; background: var(--border); }
+.fx-menu__sep { height: 1px; margin: var(--sp-1) var(--sp-2); background: var(--border); }
 
 .fx-dialog__backdrop {
   position: fixed;
@@ -802,8 +802,8 @@ onBeforeUnmount(() => {
 .fx-dialog {
   display: grid;
   width: min(360px, calc(100vw - 32px));
-  gap: 8px;
-  padding: 14px;
+  gap: var(--sp-2);
+  padding: var(--sp-4);
   border: 1px solid var(--border);
   border-radius: var(--radius-md);
   background: var(--bg-elevated, var(--bg-surface));
@@ -813,8 +813,8 @@ onBeforeUnmount(() => {
 .fx-dialog__label { color: var(--text-dim); font-size: var(--fs-2xs); }
 .fx-dialog__input {
   width: 100%;
-  padding: 6px 8px;
-  border: 1px solid var(--border);
+  padding: var(--sp-2) var(--sp-2);
+  border: 1px solid var(--border-strong);
   border-radius: var(--radius-sm);
   background: var(--bg);
   color: var(--text);
@@ -822,5 +822,5 @@ onBeforeUnmount(() => {
   font-size: var(--fs-xs);
 }
 .fx-dialog__error { margin: 0; color: var(--danger); font-size: var(--fs-2xs); }
-.fx-dialog__actions { display: flex; justify-content: flex-end; gap: 6px; }
+.fx-dialog__actions { display: flex; justify-content: flex-end; gap: var(--sp-2); }
 </style>

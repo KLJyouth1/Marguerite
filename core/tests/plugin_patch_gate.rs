@@ -28,7 +28,8 @@ fn unique_tmp_dir(tag: &str) -> PathBuf {
         .map(|d| d.as_nanos())
         .unwrap_or(0);
     let dir = std::env::temp_dir().join(format!("mg-gate-{tag}-{}-{n}", std::process::id()));
-    std::fs::create_dir_all(&dir).unwrap_or_else(|e| panic!("创建临时目录 {} 失败: {e}", dir.display()));
+    std::fs::create_dir_all(&dir)
+        .unwrap_or_else(|e| panic!("创建临时目录 {} 失败: {e}", dir.display()));
     dir
 }
 
@@ -63,8 +64,8 @@ fn load_manifests(repo: &Path) -> Vec<PluginManifest> {
         if !is_manifest {
             continue;
         }
-        let text =
-            std::fs::read_to_string(&path).unwrap_or_else(|e| panic!("读取 {} 失败: {e}", path.display()));
+        let text = std::fs::read_to_string(&path)
+            .unwrap_or_else(|e| panic!("读取 {} 失败: {e}", path.display()));
         let m = PluginManifest::from_json(&text)
             .unwrap_or_else(|e| panic!("解析 {} 失败: {e:?}", path.display()));
         out.push(m);
@@ -105,7 +106,11 @@ fn load_dir_bad_json_errors_with_filename() {
 #[test]
 fn orphan_target_produces_diagnostic() {
     let dir = unique_tmp_dir("orphan");
-    std::fs::write(dir.join("ghost.patch.json"), valid_patch("no-such-plugin", 0)).unwrap();
+    std::fs::write(
+        dir.join("ghost.patch.json"),
+        valid_patch("no-such-plugin", 0),
+    )
+    .unwrap();
     let layers = PatchLayer::load_dir(&dir).unwrap();
 
     // 真实清单里没有 no-such-plugin
@@ -287,10 +292,10 @@ fn apply_layers_registers_insert_and_reports_orphan_layer() {
     let layers = PatchLayer::load_dir(&dir).expect("合法 patch 应能装载");
     assert_eq!(layers.len(), 2);
 
-    let manifests = vec![
-        PluginManifest::from_json(r#"{"name":"plug-good","version":"0.1.0","description":"good"}"#)
-            .unwrap(),
-    ];
+    let manifests = vec![PluginManifest::from_json(
+        r#"{"name":"plug-good","version":"0.1.0","description":"good"}"#,
+    )
+    .unwrap()];
 
     let mut slot = PluginSlot::new();
     let report = patch::apply_layers(&mut slot, &manifests, &layers).expect("apply 不应整函数失败");
@@ -299,7 +304,11 @@ fn apply_layers_registers_insert_and_reports_orphan_layer() {
     assert_eq!(report.applied.len(), 1, "applied={:?}", report.applied);
     assert_eq!(report.skipped.len(), 1, "skipped={:?}", report.skipped);
     assert_eq!(report.errors.len(), 1, "errors={:?}", report.errors);
-    assert!(report.applied[0].contains("good.cmd"), "{:?}", report.applied);
+    assert!(
+        report.applied[0].contains("good.cmd"),
+        "{:?}",
+        report.applied
+    );
     assert_eq!(report.skipped[0].1, "`set` 尚无落点：无配置覆盖层");
     assert!(
         report.errors[0].1.contains("plug-orphan"),

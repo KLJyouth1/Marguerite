@@ -167,6 +167,34 @@ export function effectiveCnyPerUsd(snapshot: UsageSnapshot | null | undefined): 
   return null
 }
 
+/**
+ * Whether the cost value is only a known subtotal, or wholly unknown.
+ *
+ * Older gateways omit `missingCostEntries`/`costSourceCounts`; in that case we
+ * must not reinterpret missing metadata as "all prices unknown". A real zero
+ * remains valid for provider-billed/free rows and for rows with known-priced
+ * estimates. Only an explicit unavailable classification (or missing counts
+ * covering every event with no known component) means "—".
+ */
+export function hasUnknownUsageCost(
+  source: NativeBillingSource,
+  usd?: number | null,
+): boolean {
+  if (!source) return usd == null
+  const value = (key: string): unknown =>
+    source[key] ?? source[key.replace(/[A-Z]/g, letter => `_${letter.toLowerCase()}`)]
+  const costSource = String(value('costSource') || 'none')
+  const missing = Number(value('missingCostEntries') || 0)
+  const events = Number(value('eventCount') || 0)
+  const estimated = Number(value('estimatedEventCount') || 0)
+  const estimatedCost = Number(value('estimatedCostUsd') || 0)
+  const billedCost = Number(value('billedCostUsd') || 0)
+  const hasKnownAmount = Number(usd || 0) > 0 || estimatedCost > 0 || billedCost > 0
+  if (hasKnownAmount) return false
+  if (costSource === 'unavailable') return true
+  return events > 0 && missing >= events && estimated === 0
+}
+
 export function formatUsageCost(
   usd: number | null | undefined,
   currency: string,
@@ -175,6 +203,7 @@ export function formatUsageCost(
   source?: NativeBillingSource,
 ): string {
   if (usd == null) return '—'
+  if (hasUnknownUsageCost(source, usd)) return '—'
   const canonicalUsd = Number(usd)
   if (currency !== 'CNY') return '$' + canonicalUsd.toFixed(decimals)
   const native = nativeBillingDisplay(source, canonicalUsd)

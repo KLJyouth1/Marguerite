@@ -97,7 +97,8 @@ fn is_loopback_url(url: &str) -> bool {
     };
     // IPv6 在 URL 里带方括号（`[::1]`），`IpAddr::from_str` 不接受，需先剥掉。
     let host = host.trim_start_matches('[').trim_end_matches(']');
-    if host.eq_ignore_ascii_case("localhost") || host.eq_ignore_ascii_case("localhost.localdomain") {
+    if host.eq_ignore_ascii_case("localhost") || host.eq_ignore_ascii_case("localhost.localdomain")
+    {
         return true;
     }
     host.parse::<std::net::IpAddr>()
@@ -382,7 +383,9 @@ impl HttpFetch for UreqFetcher {
         ensure_network_allowed(url)?;
         // User-Agent 是 GitHub API 的硬要求（缺失直接 403），超时 10s 兜底。
         let agent = ureq::AgentBuilder::new()
-            .timeout(Duration::from_secs(crate::timeouts::UPDATE_HTTP_TIMEOUT_SECS))
+            .timeout(Duration::from_secs(
+                crate::timeouts::UPDATE_HTTP_TIMEOUT_SECS,
+            ))
             .user_agent(&user_agent())
             .build();
         match agent.get(url).call() {
@@ -743,10 +746,7 @@ fn write_atomic(target: &Path, bytes: &[u8], stamp: &str) -> std::io::Result<()>
     Ok(())
 }
 
-fn rollback_content_writes(
-    written: &[(PathBuf, Option<Vec<u8>>)],
-    stamp: &str,
-) -> Vec<String> {
+fn rollback_content_writes(written: &[(PathBuf, Option<Vec<u8>>)], stamp: &str) -> Vec<String> {
     let mut errors = Vec::new();
     for (target, previous) in written.iter().rev() {
         let result = match previous {
@@ -1451,7 +1451,10 @@ mod tests {
         let result = sync_content_at(root.path(), &fetcher, raw, true);
         assert_eq!(result["ok"], false, "{result}");
         assert_eq!(result["code"], "APPLY_FAILED");
-        assert_eq!(result["applied"], false, "回滚成功后不得声称净内容已应用：{result}");
+        assert_eq!(
+            result["applied"], false,
+            "回滚成功后不得声称净内容已应用：{result}"
+        );
         assert_eq!(result["rolledBack"], true, "{result}");
         assert_eq!(result["rollbackErrors"], json!([]), "{result}");
         assert_eq!(result["writtenCount"], 1, "{result}");
@@ -1533,8 +1536,12 @@ mod tests {
         assert_eq!(checked["ok"], false);
         assert_eq!(checked["code"], "NETWORK_DISABLED");
 
-        let synced =
-            sync_content_at(root.path(), &PanicFetcher, "https://raw.example.test", false);
+        let synced = sync_content_at(
+            root.path(),
+            &PanicFetcher,
+            "https://raw.example.test",
+            false,
+        );
         assert_eq!(synced["ok"], false);
         assert_eq!(synced["code"], "NETWORK_DISABLED", "{synced}");
 

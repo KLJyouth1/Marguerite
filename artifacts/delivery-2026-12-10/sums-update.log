@@ -1,0 +1,9 @@
+=== downloads/SHA256SUMS.txt (新) ===
+0a64324f7ca5c3447e8b9d8636b479d765947ad9de200a9dc75ac717f0fcc201  Marguerite_0.2.25_x64_en-US.msi
+e17257b833d2eb1ef11bafdd63beebb5f853418eae314fd3722556fe5a0cb5ac  Marguerite_0.2.25_x64-setup.exe
+8938b8b64040e87434106ea6647f9cc2c4d0b8945efac64e100cef86179695d0  MargueritePhone-release.apk
+=== downloads/latest/SHA256SUMS.txt (新) ===
+0a64324f7ca5c3447e8b9d8636b479d765947ad9de200a9dc75ac717f0fcc201  Marguerite-x64.msi
+e17257b833d2eb1ef11bafdd63beebb5f853418eae314fd3722556fe5a0cb5ac  Marguerite-Setup-x64.exe
+8938b8b64040e87434106ea6647f9cc2c4d0b8945efac64e100cef86179695d0  MargueritePhone.apk
+EXIT=0

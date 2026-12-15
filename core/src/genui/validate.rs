@@ -18,6 +18,7 @@
 //! （静默清洗会让调用方误以为内容可信）。
 
 use super::{GenUiDocument, GenUiError, GENUI_SCHEMA_VERSION};
+use crate::genui::contract::{Button as ContractButton, Widget as ContractWidget};
 
 /// 直接出现即拒绝的危险子串（匹配时大小写不敏感）及其人可读原因。
 const FORBIDDEN: &[(&str, &str)] = &[
@@ -67,6 +68,38 @@ fn scan_text(text: &str) -> Option<String> {
         return Some(format!("内联事件处理器属性 `{attr}=`"));
     }
     None
+}
+
+/// 校验一个 DSH 二创契约 widget（[`crate::genui::contract::Widget`]）是否可安全渲染。
+///
+/// 与 [`validate`] 同一套拒绝式规则（同一 `FORBIDDEN` 表 + 同一事件属性判定），
+/// 差别仅在扫描面来自 `contract::Widget::text_fields`。
+/// 这是 [`crate::genui::render`] 两个公开渲染入口在绘制前强制调用的闸门。
+pub fn validate_contract_widget(widget: &ContractWidget) -> Result<(), GenUiError> {
+    for (field, text) in widget.text_fields() {
+        if let Some(reason) = scan_text(text) {
+            return Err(GenUiError::Unsafe {
+                widget_id: widget.id().to_string(),
+                field: field.to_string(),
+                reason,
+            });
+        }
+    }
+    Ok(())
+}
+
+/// 校验单个契约按钮（供不经过 `Widget` 的独立按钮渲染入口使用）。
+pub fn validate_contract_button(btn: &ContractButton) -> Result<(), GenUiError> {
+    for (field, text) in btn.text_fields() {
+        if let Some(reason) = scan_text(text) {
+            return Err(GenUiError::Unsafe {
+                widget_id: btn.id.clone(),
+                field: field.to_string(),
+                reason,
+            });
+        }
+    }
+    Ok(())
 }
 
 /// 查找 HTML 内联事件处理器属性（`onclick=` / `onload=` / `onerror=` …）。

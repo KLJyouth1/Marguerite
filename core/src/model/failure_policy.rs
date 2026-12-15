@@ -49,9 +49,7 @@ pub enum FailureSignal {
     /// 模型不具备本次所需能力（工具/结构化/模态/推理档）。
     CapabilityInsufficient,
     /// 工具未注册或工具描述缺失。
-    ToolMissing {
-        tool: String,
-    },
+    ToolMissing { tool: String },
     /// 传输/服务层错误（复用既有 provider 归类）。
     Transport(ProviderErrorClass),
 }
@@ -210,10 +208,7 @@ pub fn classify(signal: &FailureSignal) -> FailurePlan {
         ),
         FailureSignal::ContextWindowExceeded => plan(
             FailureClass::ContextOverflow,
-            vec![
-                Remediation::CompressContext,
-                Remediation::RetryWithBackoff,
-            ],
+            vec![Remediation::CompressContext, Remediation::RetryWithBackoff],
             true,
             1,
             false,

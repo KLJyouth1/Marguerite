@@ -9,8 +9,8 @@
 
 use std::sync::Arc;
 
-use super::{AdapterError, Capability, HazardLevel, Transport};
 use super::adapter::parse_domain;
+use super::{AdapterError, Capability, HazardLevel, Transport};
 
 // ---------------------------------------------------------------------------
 // 可注入 MQTT 总线
@@ -141,7 +141,11 @@ impl MqttAdapter<UnconnectedBus> {
     /// 构造一个**未连接**的 MQTT 适配器（不碰 broker）。
     ///
     /// `host` 会先过 [`is_discovery_target`] 白名单；公网地址直接拒绝。
-    pub fn new(host: impl Into<String>, port: u16, topic_prefix: impl Into<String>) -> Result<Self, AdapterError> {
+    pub fn new(
+        host: impl Into<String>,
+        port: u16,
+        topic_prefix: impl Into<String>,
+    ) -> Result<Self, AdapterError> {
         let host = host.into();
         if !is_discovery_target(&host) {
             return Err(AdapterError::TransportForbidden);
@@ -204,7 +208,10 @@ impl<B: MqttBus> MqttAdapter<B> {
     pub fn build_publish(&self, entity_id: &str, action: &str) -> MqttMessage {
         let domain = parse_domain(entity_id);
         // entity_id 形如 `light.living_room` → object_id = `living_room`。
-        let object_id = entity_id.split_once('.').map(|(_, o)| o).unwrap_or(entity_id);
+        let object_id = entity_id
+            .split_once('.')
+            .map(|(_, o)| o)
+            .unwrap_or(entity_id);
         let prefix = self.topic_prefix.trim_end_matches('/');
         let topic = format!("{prefix}/{domain}/{object_id}/set");
         let payload = serde_json::json!({
@@ -266,8 +273,11 @@ mod tests {
 
     #[test]
     fn entity_from_topic_parses_standard_shape() {
-        let c = entity_from_topic("marguerite/devices/light/living_room/state", "marguerite/devices")
-            .expect("标准 topic 应解析成功");
+        let c = entity_from_topic(
+            "marguerite/devices/light/living_room/state",
+            "marguerite/devices",
+        )
+        .expect("标准 topic 应解析成功");
         assert_eq!(c.id, "light.living_room");
         assert_eq!(c.domain, "light");
         assert_eq!(c.hazard, HazardLevel::SafeAuto);
@@ -278,11 +288,7 @@ mod tests {
 
     #[test]
     fn entity_from_topic_sensors_are_readonly() {
-        let c = entity_from_topic(
-            "home/sensor/hall_temp/state",
-            "home",
-        )
-        .unwrap();
+        let c = entity_from_topic("home/sensor/hall_temp/state", "home").unwrap();
         assert_eq!(c.id, "sensor.hall_temp");
         assert!(!c.write, "sensor 不可写");
         assert_eq!(c.hazard, HazardLevel::ReadOnly);
@@ -290,11 +296,7 @@ mod tests {
 
     #[test]
     fn entity_from_topic_lock_is_physical_actuation() {
-        let c = entity_from_topic(
-            "home/lock/front_door/state",
-            "home",
-        )
-        .unwrap();
+        let c = entity_from_topic("home/lock/front_door/state", "home").unwrap();
         assert_eq!(c.id, "lock.front_door");
         assert_eq!(c.hazard, HazardLevel::PhysicalActuation);
     }
@@ -315,13 +317,8 @@ mod tests {
 
     #[test]
     fn build_publish_topic_and_payload_shape() {
-        let adapter = MqttAdapter::with_bus(
-            "192.168.1.10",
-            1883,
-            "home",
-            StubBus::new(vec![]),
-        )
-        .unwrap();
+        let adapter =
+            MqttAdapter::with_bus("192.168.1.10", 1883, "home", StubBus::new(vec![])).unwrap();
         let msg = adapter.build_publish("light.living_room", "turn_on");
         assert_eq!(msg.topic, "home/light/living_room/set");
         let body: serde_json::Value = serde_json::from_str(msg.payload_str().as_ref()).unwrap();

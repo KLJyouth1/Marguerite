@@ -51,7 +51,9 @@ pub fn long_running_pause(params: &Value) -> Value {
         .unwrap_or_else(|e| e.into_inner());
     match g.pause(task_id) {
         Ok(()) => saved_task(&g, task_id),
-        Err(e) => json!({ "ok": false, "code": "LONG_RUNNING_INVALID_STATE", "error": e.to_string() }),
+        Err(e) => {
+            json!({ "ok": false, "code": "LONG_RUNNING_INVALID_STATE", "error": e.to_string() })
+        }
     }
 }
 
@@ -66,7 +68,9 @@ pub fn long_running_resume(params: &Value) -> Value {
         .unwrap_or_else(|e| e.into_inner());
     match g.resume(task_id) {
         Ok(()) => saved_task(&g, task_id),
-        Err(e) => json!({ "ok": false, "code": "LONG_RUNNING_INVALID_STATE", "error": e.to_string() }),
+        Err(e) => {
+            json!({ "ok": false, "code": "LONG_RUNNING_INVALID_STATE", "error": e.to_string() })
+        }
     }
 }
 
@@ -100,6 +104,8 @@ pub fn long_running_checkpoint(params: &Value) -> Value {
         .unwrap_or_else(|e| e.into_inner());
     match g.save_checkpoint(task_id, stage, state) {
         Ok(()) => saved_task(&g, task_id),
-        Err(e) => json!({ "ok": false, "code": "LONG_RUNNING_INVALID_STATE", "error": e.to_string() }),
+        Err(e) => {
+            json!({ "ok": false, "code": "LONG_RUNNING_INVALID_STATE", "error": e.to_string() })
+        }
     }
 }

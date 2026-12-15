@@ -1,5 +1,5 @@
 <template>
-  <ModalShell :open="isOpen" layer="modal-top" @overlay="onCancel">
+  <ModalShell :open="isOpen" layer="confirm" @overlay="onCancel">
     <div
       ref="modalRef"
       class="modal"

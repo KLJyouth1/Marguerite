@@ -296,8 +296,8 @@ defineExpose({ device })
 .device-bar {
   display: flex;
   flex-direction: column;
-  gap: 16px;
-  padding: 16px;
+  gap: var(--sp-4);
+  padding: var(--sp-4);
   background: var(--mode-surface);
   color: var(--mode-ink);
   border: 1px solid var(--mode-border);
@@ -307,8 +307,8 @@ defineExpose({ device })
 .device-bar__strip {
   display: flex;
   align-items: center;
-  gap: 8px;
-  padding: 8px 12px;
+  gap: var(--sp-2);
+  padding: var(--sp-2) var(--sp-3);
   border-radius: 999px;
   background: var(--mode-accent-soft);
   border: 1px solid var(--mode-accent);
@@ -340,7 +340,7 @@ defineExpose({ device })
   border-radius: 999px;
   background: var(--mode-surface-raised);
   color: var(--mode-ink);
-  padding: 6px 14px;
+  padding: var(--sp-2) var(--sp-4);
   font: inherit;
   font-size: 13px;
 }
@@ -362,7 +362,7 @@ defineExpose({ device })
 }
 .device-bar__not-wired {
   margin: 0;
-  padding: 10px 12px;
+  padding: var(--sp-3) var(--sp-3);
   border-radius: var(--radius-sm);
   border: 1px dashed var(--mode-border);
   color: var(--mode-muted);
@@ -371,7 +371,7 @@ defineExpose({ device })
 }
 .device-bar__header {
   display: flex;
-  gap: 12px;
+  gap: var(--sp-3);
   align-items: center;
 }
 .device-bar__title {
@@ -381,7 +381,7 @@ defineExpose({ device })
 .device-bar__banner,
 .device-bar__scope,
 .device-bar__current {
-  margin: 4px 0 0;
+  margin: var(--sp-1) 0 0;
   color: var(--mode-muted);
   font-size: 13px;
 }
@@ -389,10 +389,10 @@ defineExpose({ device })
 .device-bar__approval-actions {
   display: flex;
   flex-wrap: wrap;
-  gap: 8px;
+  gap: var(--sp-2);
 }
 .device-bar__section-title {
-  margin: 0 0 8px;
+  margin: 0 0 var(--sp-2);
   font-size: 13px;
   color: var(--mode-muted);
 }
@@ -402,12 +402,12 @@ defineExpose({ device })
   padding: 0;
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: var(--sp-3);
 }
 .device-bar__approval {
   border: 1px solid var(--mode-error);
   border-radius: var(--radius-sm);
-  padding: 12px;
+  padding: var(--sp-3);
   background: var(--mode-bg);
 }
 .device-bar__approval-title {
@@ -417,12 +417,12 @@ defineExpose({ device })
 }
 .device-bar__approval-target,
 .device-bar__approval-detail {
-  margin: 6px 0 0;
+  margin: var(--sp-2) 0 0;
   font-size: 13px;
   color: var(--mode-muted);
 }
 .device-bar__approval-actions {
-  margin-top: 10px;
+  margin-top: var(--sp-3);
 }
 .device-bar__approvals-empty {
   color: var(--mode-muted);

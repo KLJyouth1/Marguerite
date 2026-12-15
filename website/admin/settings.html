@@ -21,6 +21,7 @@
 <link rel="stylesheet" href="../assets/nav/nav.css">
 <link rel="stylesheet" href="../assets/atlas/atlas.css">
 <link rel="stylesheet" href="admin.css">
+<link rel="stylesheet" href="admin-viz.css">
 </head>
 <body>
 
@@ -87,6 +88,20 @@
   <p class="sec-take">站点、支付、域名、角色配置的唯一收口；作用域分层，改哪里、影响多大范围，要在页面上写清楚。</p>
 </header>
 <p class="admin-src">数据来源：<strong>未接通</strong>：<code>/api/v1/admin/settings、/api/v1/admin/roles</code>。除“当前托管形态说明”等纯静态文案外，全部未接通。</p><p class="admin-src">可见角色：所有者（全部）、管理员（除所有权转让与默认收款账户外全部）；其他角色不可见本页。</p>
+<section class="viz-card" aria-labelledby="vizScopeTitle">
+  <div class="viz-card__head">
+    <h2 class="viz-card__title" id="vizScopeTitle">配置作用域 · 分层</h2>
+    <em class="admin-badge">未接通</em>
+  </div>
+  <ol class="viz-layers" role="list" aria-label="站点、支付、域名、角色四层配置作用域，读写均未接通">
+    <li class="viz-layers__step"><span class="viz-layers__no">01</span><span class="viz-layers__name">站点层</span><span class="viz-layers__state">未接通</span></li>
+    <li class="viz-layers__step"><span class="viz-layers__no">02</span><span class="viz-layers__name">支付层</span><span class="viz-layers__state">未接通</span></li>
+    <li class="viz-layers__step"><span class="viz-layers__no">03</span><span class="viz-layers__name">域名层</span><span class="viz-layers__state">未接通</span></li>
+    <li class="viz-layers__step"><span class="viz-layers__no">04</span><span class="viz-layers__name">角色层</span><span class="viz-layers__state">未接通</span></li>
+  </ol>
+  <p class="viz-card__note">阶梯自外向内影响范围逐层收窄；配置读写接口 <code>/api/v1/admin/settings</code>、<code>/api/v1/admin/roles</code> 未接通，<strong>不显示任何数字</strong>。</p>
+</section>
+
 <h2>个人层</h2>
 <p>自己的资料、密码、活跃会话在个人中心“安全”页管理（另一路落地中），后台不重复做一页。</p>
 <h2>账户层</h2>
@@ -96,7 +111,7 @@
 </ul>
 <h2>产品层</h2>
 <ul>
-  <li>支付与结算配置<strong>待接通</strong>：只列配置项与状态，不做假开关。渠道管理见 <a href="finance.html">财务总览 · 渠道管理</a>（微信支付、支付宝，当前未接通 / 待接入）。</li>
+  <li>支付与结算配置：微信支付配置接口为 <code>GET/PUT /api/admin/payment</code>（运营后台“站点与支付”页，必填 6 项：商户号、AppID、APIv3 密钥、商户证书路径、证书序列号、回调地址；密钥只写不回显，保存后重启生效）；支付宝当前未接通。渠道管理见 <a href="finance.html">财务总览 · 渠道管理</a>。配置未填全时支付模式保持 <code>unconfigured</code>，不做假开关。</li>
   <li>花圃抽成区间 10–15% 只展示 Noah 定下的区间，不写可编辑的分成比例输入框；比例变更须走公告 + 过渡期。</li>
   <li>通知与邮件配置待接通。</li>
 </ul>
@@ -134,7 +149,7 @@
 <img class="foot__cabin" src="../assets/brand/svg/cabin-silhouette.svg" alt="" aria-hidden="true" loading="lazy" decoding="async">
 </footer>
 <script src="../login-host-guard.js" defer></script>
-<script src="admin.js" defer></script>
+<script src="legacy-admin.js" defer></script>
 <script src="../site-auth.js" defer></script>
 <script src="../assets/brand-bloom.js" defer></script>
 <script src="../assets/nav/nav.js" defer></script>

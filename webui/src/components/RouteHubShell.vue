@@ -112,7 +112,7 @@ function isActive(path: string): boolean {
 .route-hub__title-block {
   display: flex;
   flex-direction: column;
-  gap: 4px;
+  gap: var(--sp-1);
   min-width: 0;
 }
 
@@ -171,7 +171,7 @@ function isActive(path: string): boolean {
   font-size: var(--fs-sm);
   font-weight: 600;
   gap: 7px;
-  padding: 6px 14px;
+  padding: var(--sp-2) var(--sp-4);
   text-decoration: none;
   white-space: nowrap;
 }

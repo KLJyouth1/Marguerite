@@ -36,7 +36,7 @@ impl PartialEq for EventError {
     }
 }
 
-/// 事件类型（11 种全集）
+/// 事件类型（全集以本枚举体为准 —— 写死数字必然过期，见 §10.2 的教训）
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum EventType {
@@ -119,6 +119,27 @@ pub enum EventType {
     /// `usage::live_counters` 在每次台账写入后推送 run 级计数快照，
     /// 预算 80%/100% 阈值事件也随帧携带 `budgetEvents`）
     RunCounters,
+    /// 任务简报状态跃迁（#19：`session.event.brief_updated`；payload =
+    /// `{briefId, revision, state}`，前端据 revision 对账丢弃乱序帧。
+    /// 事件面复用 `SUPPORTED_EVENTS` 的 `session.event.*` 通配，无需逐名登记）
+    BriefUpdated,
+    /// 运行活性状态跃迁（#33：`session.event.run_liveness`；设计册 §8.6 的冒泡通路）。
+    ///
+    /// 为什么必须是独立变体而不是复用 `RunHeartbeat` / `Status`：
+    /// · `run_heartbeat` 的既有语义是「只证明进程活着，不代表有产出」
+    ///   （`gateway/run_registry.rs` 明确不拿它刷新产出时钟），把「判红/恢复」塞进去
+    ///   会让心跳变成进度，恰好复刻「说在跑但其实卡死」；
+    /// · 塞进 `Status` 会让线名变成 `session.event.status`，前端按 `run_liveness`
+    ///   的订阅就成了死订阅（`review.done` 的老坑，见 `ReviewDone` 注释）。
+    ///
+    /// payload = `{run_id, kind, state, badge, transition, code, reason, idle_ms,
+    /// threshold_ms, factor, stale_pieces, silent_pieces[], unknown_pieces[],
+    /// evidence{proc,log,files,tool,observed_at}, at_ms}`；
+    /// `code` 是稳定枚举（`RUN_STALLED` / `RUN_STALL_SUSPECTED` / `RUN_RECOVERED` /
+    /// `RUN_NO_EVIDENCE` / `RUN_ORPHANED` / `RUN_DETACHED` / `RUN_TERMINATED` /
+    /// `RUN_REASSIGNED` / `RUN_RESUMED` / `RUN_REAPED`），文案由前端按码查 i18n，
+    /// 后端不塞中文句子（`orchestration::task_state::BlockedCode` 同纪律）。
+    RunLiveness,
 }
 
 impl EventType {
@@ -153,6 +174,8 @@ impl EventType {
             EventType::ReviewDone => "review_done",
             EventType::MouseCluster => "mouse_cluster",
             EventType::RunCounters => "run_counters",
+            EventType::BriefUpdated => "brief_updated",
+            EventType::RunLiveness => "run_liveness",
         }
     }
 
@@ -192,6 +215,8 @@ impl EventType {
             "review_done" => EventType::ReviewDone,
             "mouse_cluster" => EventType::MouseCluster,
             "run_counters" => EventType::RunCounters,
+            "brief_updated" => EventType::BriefUpdated,
+            "run_liveness" => EventType::RunLiveness,
             _ => return None,
         })
     }
@@ -533,7 +558,8 @@ impl Envelope {
     ///
     /// `context` 必须是 JSON 对象；其中的键会并入 payload 顶层（不覆盖 `code` /
     /// `message`）。非对象 context 被忽略（保持载荷仍是合法错误帧）。
-    pub fn error_structured(        session: &str,
+    pub fn error_structured(
+        session: &str,
         code: &str,
         message: &str,
         context: serde_json::Value,
@@ -667,6 +693,25 @@ impl Envelope {
             }),
             session,
         )
+    }
+
+    /// 运行活性帧（#33：`session.event.run_liveness`）。
+    ///
+    /// 与 [`Self::run_heartbeat`] 的分工：心跳只回答「进程还活着」，本帧回答
+    /// 「它现在到底是在跑、疑似卡住、还是已经卡死/已恢复」，并带证据四件套。
+    /// payload 由 `harness::liveness::tick` 构造（判定依据 + 阈值读数 + 证据），
+    /// 这里只做信封封装，不在事件层重新解释状态。
+    pub fn run_liveness(session: &str, payload: Value) -> Self {
+        let mut body = match payload {
+            Value::Object(map) => map,
+            other => {
+                let mut map = serde_json::Map::new();
+                map.insert("detail".into(), other);
+                map
+            }
+        };
+        body.insert("session_key".into(), json!(session));
+        Envelope::new(EventType::RunLiveness, Value::Object(body), session)
     }
 
     /// 产物登记/更新事件（Epic A R2：Web UI 顶层事件 `artifact.updated`）。
@@ -878,6 +923,9 @@ mod tests {
             (EventType::RunHeartbeat, "run_heartbeat"),
             (EventType::ReviewDone, "review_done"),
             (EventType::RunCounters, "run_counters"),
+            (EventType::BriefUpdated, "brief_updated"),
+            // #33：运行活性跃迁 —— 新增变体必须进这张表（漏一侧即红）
+            (EventType::RunLiveness, "run_liveness"),
         ];
         for (ty, name) in all {
             assert_eq!(ty.as_str(), name);

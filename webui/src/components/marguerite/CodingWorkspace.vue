@@ -47,6 +47,25 @@
         <span class="coding__directory-label">dir</span>
         <code>{{ currentDirectory }}</code>
       </p>
+      <p v-if="usingSampleProjects" class="coding__sample-notice" data-testid="sample-projects-notice" role="note">
+        {{ t('codingWorkspace.sampleProjectsNotice') }}
+      </p>
+      <p v-else-if="projectsLoading" class="coding__projects-status" data-testid="projects-loading" role="status">
+        {{ t('codingWorkspace.projectsLoading') }}
+      </p>
+      <p
+        v-else-if="projectsFailure"
+        :class="['coding__projects-status', 'coding__projects-status--error']"
+        :data-testid="projectsNotConnected ? 'projects-not-connected' : 'projects-error'"
+        role="alert"
+      >
+        {{ projectsNotConnected
+          ? t('codingWorkspace.projectsNotConnected', { error: projectsFailure.message })
+          : t('codingWorkspace.projectsFailed', { error: projectsFailure.message }) }}
+      </p>
+      <p v-else-if="projectsEmpty" class="coding__projects-status" data-testid="projects-empty" role="status">
+        {{ t('codingWorkspace.projectsEmpty') }}
+      </p>
     </header>
 
     <!-- Status line (ref #2): one sentence is the only status outlet.
@@ -358,7 +377,15 @@ import { parseTestOutput, type TestResultsSummary } from '@/utils/testResults'
 import { applyProbeToTargets, probeToolchains } from '../../composables/useToolchainProbe'
 import { useToolchainDisplayPrefs } from '../../composables/useToolchainDisplayPrefs'
 import { useFullAuthorization } from '../../composables/useFullAuthorization'
+import { useRpcStore } from '@/stores/rpc'
+import {
+  fetchWorkspaceProjects,
+  type BridgeCode,
+  type RpcCall,
+  type WorkspaceProject,
+} from '@/components/coding/codingWorkspaceBridge'
 import ArkPanel from './ArkPanel.vue'
+import TestResultsTable from './TestResultsTable.vue'
 
 const { t } = useI18n()
 
@@ -582,8 +609,75 @@ const probeError = ref<string | null>(null)
 const probing = ref(false)
 const probedAt = ref<string | null>(null)
 
-/** Resolved props: caller-supplied values, or the honest defaults. */
-const projects = computed(() => props.projects ?? defaultProjects())
+/* ── 真实项目列表（WEB-02）：经 codingWorkspaceBridge → RPC workspaces.list ──
+ * 宿主的 `projects` prop 仍然优先；无宿主时挂载即拉真实项目。
+ * 诚实状态机：loading / not-connected / failed 各自显式渲染，失败绝不伪装成
+ * 空列表或假项目；仅当 RPC 明确不可用（方法不存在，或本组件没有 RPC 层可寻）
+ * 才回退示例项目，且保留 sampleProjectsNotice 可见提示。 */
+let rpcStoreInstance: ReturnType<typeof useRpcStore> | null = null
+try {
+  rpcStoreInstance = useRpcStore()
+} catch (error) {
+  // 无活动 Pinia（纯展示测试 / 无宿主嵌入）：本层没有 RPC 通道，等同方法不可用。
+  // 后台诊断留痕：这是探测性降级而非用户可见失败，但静默吞掉会让「为什么显示示例项目」
+  // 无从排查，所以显式 warn 并保留原因。
+  console.warn('[coding-workspace] 无可用 RPC 层，回退示例项目并置 not-connected 态', error)
+  rpcStoreInstance = null
+}
+const rpcStore = rpcStoreInstance
+
+/** 真实工作区 → 组件 CodingProject 形状：只接线真实 path；文件树 / 工具链上下文未经本层探测，留空不伪造。 */
+function toCodingProject(project: WorkspaceProject): CodingProject {
+  return {
+    id: project.id || project.path,
+    name: project.name || project.path,
+    directory: project.path,
+    toolContext: '',
+    files: [],
+    openFile: '',
+    openFileContent: '',
+  }
+}
+
+const realProjects = ref<CodingProject[] | null>(null)
+const projectsFailure = ref<{ code: BridgeCode; message: string } | null>(null)
+/** 示例项目回退只在 RPC 明确不可用时启用（见上方诚实契约）。 */
+const projectsSampleFallback = ref(rpcStore === null)
+const projectsLoading = ref(props.projects === undefined && rpcStore !== null)
+
+async function loadProjects(): Promise<void> {
+  const store = rpcStore
+  if (props.projects !== undefined || !store) return
+  projectsLoading.value = true
+  projectsFailure.value = null
+  const call: RpcCall = (method, params) => store.call<Record<string, unknown>>(method, params)
+  const result = await fetchWorkspaceProjects(call)
+  projectsLoading.value = false
+  if (result.ok) {
+    realProjects.value = result.projects.map(toCodingProject)
+    return
+  }
+  if (result.code === 'METHOD_UNAVAILABLE') {
+    projectsSampleFallback.value = true
+    return
+  }
+  projectsFailure.value = { code: result.code, message: result.error }
+}
+
+/** Resolved props: caller-supplied values, real gateway projects, or clearly labelled sample projects. */
+const projects = computed<CodingProject[]>(() => {
+  if (props.projects !== undefined) return props.projects
+  if (realProjects.value !== null) return realProjects.value
+  if (projectsSampleFallback.value) return defaultProjects()
+  return []
+})
+const usingSampleProjects = computed(
+  () => props.projects === undefined && realProjects.value === null && projectsSampleFallback.value,
+)
+const projectsNotConnected = computed(() => projectsFailure.value?.code === 'NOT_CONNECTED')
+const projectsEmpty = computed(
+  () => props.projects === undefined && realProjects.value !== null && realProjects.value.length === 0,
+)
 const targets = computed(() => probedTargets.value ?? props.targets ?? defaultTargets())
 
 /* iOS card visibility is the user's choice, default shown. Display-only:
@@ -658,7 +752,7 @@ const capsuleText = ref('')
 const buildStatus = computed(() => {
   if (pendingAction.value) return `\u7b49待确认 \u00b7 \u8bf7求${pendingAction.value.kind === 'run' ? '\u8fd0行' : '\u6d4b试'} ${activeTargetLabel.value}`
   if (lastRequest.value) return lastRequest.value
-  return `\u5c31绪 \u2014 \u9009择目标后\u8fd0行或测试\uff08${activeTargetLabel.value}\uff09`
+  return t('codingWorkspace.executionUnavailableStatus', { target: activeTargetLabel.value })
 })
 
 function toggleBuildDetails(): void {
@@ -809,6 +903,9 @@ onMounted(() => {
   // Only auto-probe when no host supplied targets: a host that passes
   // `targets` owns the data. Manual re-check always runs the probe.
   if (props.targets === undefined) void reprobeToolchain()
+  // Real project list (WEB-02): skipped when a host owns `projects`, and
+  // when no RPC layer exists here (falls back to labelled samples).
+  void loadProjects()
 })
 
 /* ── Derived ───────────────────────────────────────────────────── */
@@ -852,11 +949,23 @@ function fileIcon(name: string): string {
 }
 
 // Initialise from the initial project — silently, via the same atomic
-// path, but without emitting: mounting is not a switch.
-{
-  const initial = projects.value.find((p) => p.id === initialProjectId.value) ?? projects.value[0]
-  if (initial) applyProject(initial)
-}
+// path, but without emitting: mounting is not a switch. When the real
+// project list arrives asynchronously (loadProjects), the same watcher
+// applies the first real project; a project already applied and still
+// present in the list is never disturbed.
+let projectApplied = false
+watch(
+  projects,
+  (list) => {
+    if (projectApplied && list.some((p) => p.id === currentProjectId.value)) return
+    const initial = list.find((p) => p.id === initialProjectId.value) ?? list[0]
+    if (initial) {
+      applyProject(initial)
+      projectApplied = true
+    }
+  },
+  { immediate: true },
+)
 
 defineExpose({
   switchProject,
@@ -898,6 +1007,12 @@ defineExpose({
   activeToolContext,
   terminalLines,
   lastRequest,
+  projectsLoading,
+  projectsFailure,
+  projectsNotConnected,
+  realProjects,
+  usingSampleProjects,
+  loadProjects,
 })
 </script>
 
@@ -910,10 +1025,10 @@ defineExpose({
   font-family: ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
   font-size: 12px;
   line-height: 1.45;
-  padding: 12px;
+  padding: var(--sp-3);
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: var(--sp-3);
   min-height: 100%;
   box-sizing: border-box;
 }
@@ -923,54 +1038,54 @@ defineExpose({
 
 /* Status line (ref #2): one sentence, hairline box, breathing dot
    while an approval is outstanding. */
-.coding__statusbar { background: var(--slate-950); border: 1px solid var(--slate-800); border-radius: var(--radius-sm); padding: 6px 10px; }
+.coding__statusbar { background: var(--slate-950); border: 1px solid var(--slate-800); border-radius: var(--radius-sm); padding: var(--sp-2) var(--sp-3); }
 .coding__status {
-  display: inline-flex; align-items: center; gap: 8px;
+  display: inline-flex; align-items: center; gap: var(--sp-2);
   background: none; border: 1px solid transparent; border-radius: 999px;
   color: var(--slate-400); font: inherit; font-size: 12px;
-  padding: 4px 10px 4px 6px; cursor: pointer;
+  padding: var(--sp-1) var(--sp-3) var(--sp-1) var(--sp-2); cursor: pointer;
 }
 .coding__status:hover { border-color: var(--slate-700); }
 .coding__status.is-busy { color: var(--mint); background: var(--mint-deep); }
 .coding__status-dot { width: 8px; height: 8px; flex-shrink: 0; border-radius: 999px; background: var(--slate-400); }
-.coding__status-dot.is-busy { background: var(--mint); animation: coding-breathe 2.4s ease-in-out infinite; }
+.coding__status-dot.is-busy { background: var(--mint); animation: coding-breathe var(--dur-ambient-2400) ease-in-out infinite; }
 @keyframes coding-breathe {
   0%, 100% { opacity: 0.45; transform: scale(0.85); }
   50% { opacity: 1; transform: scale(1.15); }
 }
-.coding__status-caret { font-size: 10px; opacity: 0.7; }
-.coding__build-details { display: flex; flex-direction: column; gap: 4px; padding: 6px 4px 4px; color: var(--slate-400); font-size: 11px; }
+.coding__status-caret { font-size: 11px; opacity: 0.7; }
+.coding__build-details { display: flex; flex-direction: column; gap: var(--sp-1); padding: var(--sp-2) var(--sp-1) var(--sp-1); color: var(--slate-400); font-size: 11px; }
 .coding__build-details p { margin: 0; }
 
 /* Approval card (ref #9): shield + title + explanation; "Allow once"
    (mint, first) vs "Decline" (ghost). Mint only on the primary action. */
 .coding__approval {
-  display: flex; gap: 12px; align-items: flex-start;
-  background: var(--slate-950); border: 1px solid var(--mint); border-radius: var(--radius-sm); padding: 12px;
+  display: flex; gap: var(--sp-3); align-items: flex-start;
+  background: var(--slate-950); border: 1px solid var(--mint); border-radius: var(--radius-sm); padding: var(--sp-3);
 }
 .coding__approval-shield { color: var(--mint); flex-shrink: 0; margin-top: 2px; }
 .coding__approval-body { flex: 1; min-width: 0; }
-.coding__approval-body p { color: var(--slate-400); font-size: 11px; margin: 6px 0; line-height: 1.6; }
+.coding__approval-body p { color: var(--slate-400); font-size: 11px; margin: var(--sp-2) 0; line-height: 1.6; }
 .coding__approval-body code { color: var(--mint); }
-.coding__approval-remember { display: flex; gap: 6px; align-items: center; color: var(--slate-400); font-size: 11px; cursor: pointer; }
-.coding__approval-actions { display: flex; gap: 6px; flex-shrink: 0; }
+.coding__approval-remember { display: flex; gap: var(--sp-2); align-items: center; color: var(--slate-400); font-size: 11px; cursor: pointer; }
+.coding__approval-actions { display: flex; gap: var(--sp-2); flex-shrink: 0; }
 
 /* Operation capsule (ref #11): floats, slides in var(--dur-enter), breathing ring. */
 .coding__capsule {
   position: sticky; bottom: 8px; z-index: 5;
-  display: flex; align-items: center; gap: 10px;
+  display: flex; align-items: center; gap: var(--sp-3);
   align-self: flex-start; max-width: 100%;
   background: var(--slate-950); border: 1px solid var(--mint); border-radius: 999px;
-  padding: 8px 8px 8px 12px; font-size: 12px;
+  padding: var(--sp-2) var(--sp-2) var(--sp-2) var(--sp-3); font-size: 12px;
   box-shadow: 0 8px 24px var(--shade-40);
   animation: coding-capsule-in var(--dur-enter) cubic-bezier(0.16, 1, 0.3, 1);
 }
 @keyframes coding-capsule-in { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: translateY(0); } }
 .coding__capsule-ring {
   width: 10px; height: 10px; flex-shrink: 0; border-radius: 999px;
-  border: 2px solid var(--mint); animation: coding-breathe 2.4s ease-in-out infinite;
+  border: 2px solid var(--mint); animation: coding-breathe var(--dur-ambient-2400) ease-in-out infinite;
 }
-.coding__capsule-dismiss { background: none; border: none; color: var(--slate-400); font: inherit; font-size: 14px; cursor: pointer; padding: 0 6px; }
+.coding__capsule-dismiss { background: none; border: none; color: var(--slate-400); font: inherit; font-size: 14px; cursor: pointer; padding: 0 var(--sp-2); }
 .coding__capsule-dismiss:hover { color: var(--mint); }
 
 /* Terminal folded by default (ref #2): the lines stay in the DOM so
@@ -983,53 +1098,56 @@ defineExpose({
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 12px;
+  gap: var(--sp-3);
   background: var(--slate-950);
   border: 1px solid var(--slate-800);
   border-radius: var(--radius-sm);
-  padding: 8px 12px;
+  padding: var(--sp-2) var(--sp-3);
 }
-.coding__title { display: flex; align-items: center; gap: 8px; }
+.coding__title { display: flex; align-items: center; gap: var(--sp-2); }
 .coding__title-mark { color: var(--mint); font-weight: 700; font-size: 16px; }
 .coding__subtitle { color: var(--slate-400); font-size: 11px; }
-.coding__switcher { display: flex; align-items: center; gap: 6px; margin-left: auto; }
-.coding__switcher-label { color: var(--slate-400); text-transform: uppercase; font-size: 10px; letter-spacing: 0.08em; }
+.coding__switcher { display: flex; align-items: center; gap: var(--sp-2); margin-left: auto; }
+.coding__switcher-label { color: var(--slate-400); text-transform: uppercase; font-size: 11px; letter-spacing: 0.08em; }
 .coding__project-btn {
   background: var(--slate-800);
   color: var(--slate-200);
   border: 1px solid var(--slate-700);
   border-radius: var(--radius-sm);
-  padding: 5px 10px;
+  padding: var(--sp-1) var(--sp-3);
   font: inherit;
   cursor: pointer;
 }
 .coding__project-btn--active { border-color: var(--mint); color: var(--mint); background: var(--mint-deep); }
 .coding__directory { color: var(--slate-400); }
 .coding__directory code { color: var(--mint); }
+.coding__sample-notice { flex-basis: 100%; margin: 0; color: var(--amber-warn); }
+.coding__projects-status { flex-basis: 100%; margin: 0; color: var(--slate-400); }
+.coding__projects-status--error { color: var(--red-missing); }
 
 .coding__targets {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
-  gap: 8px;
+  gap: var(--sp-2);
 }
 .target {
   background: var(--slate-950);
   border: 1px solid var(--slate-800);
   border-left: 3px solid var(--slate-700);
   border-radius: var(--radius-sm);
-  padding: 10px;
+  padding: var(--sp-3);
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: var(--sp-2);
 }
 .target--detected { border-left-color: var(--mint); }
 .target--partial { border-left-color: var(--amber-warn); }
 .target--missing { border-left-color: var(--red-missing); }
 .target--unchecked { border-left-color: var(--slate-400); }
 .target--unsupported { border-left-color: var(--slate-400); }
-.target__header { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
+.target__header { display: flex; justify-content: space-between; align-items: baseline; gap: var(--sp-2); }
 .target__badge {
-  font-size: 10px;
+  font-size: 11px;
   text-transform: uppercase;
   letter-spacing: 0.08em;
   padding: 2px 7px;
@@ -1048,33 +1166,33 @@ defineExpose({
 .target__check { color: var(--slate-400); display: inline-block; width: 16px; }
 .target__check--done { color: var(--mint); }
 .target__check--unknown { color: var(--slate-400); }
-.coding__targets-note { color: var(--slate-400); font-size: 11px; margin: 8px 0 0; }
-.coding__targets-probe { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; grid-column: 1 / -1; }
+.coding__targets-note { color: var(--slate-400); font-size: 11px; margin: var(--sp-2) 0 0; }
+.coding__targets-probe { display: flex; align-items: center; gap: var(--sp-2); flex-wrap: wrap; grid-column: 1 / -1; }
 .coding__targets-probe-error { color: var(--amber-warn); font-size: 11px; }
-.coding__targets-display-toggle { display: inline-flex; gap: 6px; align-items: center; color: var(--slate-400); font-size: 11px; cursor: pointer; }
+.coding__targets-display-toggle { display: inline-flex; gap: var(--sp-2); align-items: center; color: var(--slate-400); font-size: 11px; cursor: pointer; }
 .coding__targets-display-toggle input { accent-color: var(--mint); cursor: pointer; }
 .coding__targets-probe-at { color: var(--slate-400); font-size: 11px; }
-.target__meta { margin: 0; display: flex; gap: 16px; color: var(--slate-400); font-size: 11px; }
+.target__meta { margin: 0; display: flex; gap: var(--sp-4); color: var(--slate-400); font-size: 11px; }
 .target__meta dt { display: inline; }
-.target__meta dd { display: inline; margin: 0 0 0 4px; color: var(--slate-200); }
-.target__actions { margin: 10px 0 0; display: flex; gap: 8px; flex-wrap: wrap; }
-.target__actions .coding__btn { padding: 4px 10px; font-size: 12px; }
+.target__meta dd { display: inline; margin: 0 0 0 var(--sp-1); color: var(--slate-200); }
+.target__actions { margin: var(--sp-3) 0 0; display: flex; gap: var(--sp-2); flex-wrap: wrap; }
+.target__actions .coding__btn { padding: var(--sp-1) var(--sp-3); font-size: 12px; }
 .target__actions .coding__btn:disabled { opacity: 0.45; cursor: default; }
 
 .coding__workbench {
   display: grid;
   grid-template-columns: 200px 1fr 200px;
-  gap: 8px;
+  gap: var(--sp-2);
   min-height: 320px;
 }
 .coding__tree, .coding__run {
   background: var(--slate-950);
   border: 1px solid var(--slate-800);
   border-radius: var(--radius-sm);
-  padding: 10px;
+  padding: var(--sp-3);
   overflow: auto;
 }
-.coding__tree ul { list-style: none; margin: 8px 0; padding: 0; }
+.coding__tree ul { list-style: none; margin: var(--sp-2) 0; padding: 0; }
 .coding__file button {
   background: none;
   border: none;
@@ -1088,11 +1206,11 @@ defineExpose({
 .coding__file--active button { color: var(--mint); background: var(--mint-deep); border-radius: var(--radius-xs); }
 .coding__dir { color: var(--slate-400); margin-left: calc(var(--depth, 0) * 14px); }
 .coding__file-icon { color: var(--mint-dim); display: inline-block; min-width: 18px; }
-.coding__tree-note { color: var(--slate-400); font-size: 11px; margin-top: 10px; }
+.coding__tree-note { color: var(--slate-400); font-size: 11px; margin-top: var(--sp-3); }
 .coding__tree-note code { color: var(--mint); }
 
 .coding__editor { display: flex; flex-direction: column; background: var(--slate-950); border: 1px solid var(--slate-800); border-radius: var(--radius-sm); overflow: hidden; }
-.coding__editor-bar { display: flex; justify-content: space-between; padding: 6px 10px; border-bottom: 1px solid var(--slate-800); color: var(--slate-400); }
+.coding__editor-bar { display: flex; justify-content: space-between; padding: var(--sp-2) var(--sp-3); border-bottom: 1px solid var(--slate-800); color: var(--slate-400); }
 .coding__editor-lang { color: var(--mint); }
 .coding__editor-input {
   flex: 1;
@@ -1103,38 +1221,39 @@ defineExpose({
   border: none;
   outline: none;
   resize: none;
-  padding: 10px;
+  padding: var(--sp-3);
   font: inherit;
   line-height: 1.6;
   box-sizing: border-box;
 }
-.coding__run-note { color: var(--slate-400); font-size: 11px; margin: 8px 0; }
-.coding__run-actions { display: flex; gap: 6px; }
-.coding__full-auth-note { color: var(--amber); font-size: 11px; margin: 8px 0 0; line-height: 1.6; }
+.coding__run-note { color: var(--slate-400); font-size: 11px; margin: var(--sp-2) 0; }
+.coding__run-actions { display: flex; gap: var(--sp-2); }
+.coding__full-auth-note { color: var(--amber); font-size: 11px; margin: var(--sp-2) 0 0; line-height: 1.6; }
 .coding__btn {
   background: var(--slate-800);
   color: var(--slate-200);
   border: 1px solid var(--slate-700);
   border-radius: var(--radius-sm);
-  padding: 6px 12px;
+  padding: var(--sp-2) var(--sp-3);
   font: inherit;
   cursor: pointer;
 }
 .coding__btn--primary { background: var(--mint-dim); border-color: var(--mint-dim); color: var(--term-deep); font-weight: 700; }
-.coding__run-meta { margin: 12px 0 0; color: var(--slate-400); font-size: 11px; display: flex; flex-direction: column; gap: 6px; }
+.coding__run-meta { margin: var(--sp-3) 0 0; color: var(--slate-400); font-size: 11px; display: flex; flex-direction: column; gap: var(--sp-2); }
 .coding__run-meta dd { margin: 2px 0 0; color: var(--slate-200); }
 
 .coding__terminal { background: var(--term-bg); border: 1px solid var(--slate-800); border-radius: var(--radius-sm); overflow: hidden; }
-.coding__terminal-bar { display: flex; justify-content: space-between; padding: 6px 10px; background: var(--slate-950); color: var(--slate-400); border-bottom: 1px solid var(--slate-800); }
-.coding__terminal-lines { list-style: none; margin: 0; padding: 8px 10px; max-height: 120px; overflow: auto; color: var(--mint); }
-.coding__terminal-input-row { display: flex; gap: 6px; padding: 6px 10px; border-top: 1px solid var(--slate-800); color: var(--mint); }
+.coding__terminal-bar { display: flex; justify-content: space-between; padding: var(--sp-2) var(--sp-3); background: var(--slate-950); color: var(--slate-400); border-bottom: 1px solid var(--slate-800); }
+.coding__terminal-lines { list-style: none; margin: 0; padding: var(--sp-2) var(--sp-3); max-height: 120px; overflow: auto; color: var(--mint); }
+.coding__terminal-input-row { display: flex; gap: var(--sp-2); padding: var(--sp-2) var(--sp-3); border-top: 1px solid var(--slate-800); color: var(--mint); }
 .coding__terminal-input { flex: 1; background: transparent; border: none; outline: none; color: var(--slate-200); font: inherit; }
 
 @media (prefers-reduced-motion: reduce) {
-  .coding__status-dot.is-busy, .coding__capsule-ring { animation: none !important; opacity: 1; }
+  .coding__workbench .coding__status-dot.is-busy,
+  .coding__workbench .coding__capsule-ring { animation: none; opacity: 1; }
   .coding__capsule { animation: none; }
 }
-@media (max-width: 760px) {
+@media (max-width: 768px) {
   .coding__workbench { grid-template-columns: 1fr; }
 }
 </style>

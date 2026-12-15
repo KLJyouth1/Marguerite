@@ -157,10 +157,10 @@ async function copyBlock(kind: 'args' | 'output', text: string): Promise<void> {
 .tool-inv__head {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: var(--sp-2);
   width: 100%;
   min-width: 0;
-  padding: 4px 8px;
+  padding: var(--sp-1) var(--sp-2);
   border: 0;
   background: none;
   color: var(--text-muted);

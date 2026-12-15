@@ -71,10 +71,7 @@ impl PreflightReport {
 
 /// 读最近一次预检结论（`None` = 还没跑过 / 预检失败）。
 pub fn preflight_report() -> Option<PreflightReport> {
-    PREFLIGHT
-        .read()
-        .unwrap_or_else(|e| e.into_inner())
-        .clone()
+    PREFLIGHT.read().unwrap_or_else(|e| e.into_inner()).clone()
 }
 
 /// 覆盖预检结论（测试与预检本体共用）。
@@ -234,7 +231,11 @@ pub fn detect_python() -> Result<PathBuf> {
         ("python", vec!["--version"]),
     ];
     for (exe, args) in candidates {
-        if let Ok(out) = std::process::Command::new(exe).silent().args(&args).output() {
+        if let Ok(out) = std::process::Command::new(exe)
+            .silent()
+            .args(&args)
+            .output()
+        {
             if out.status.success() {
                 // 解析 version，要求 >=3.12
                 let stdout = String::from_utf8_lossy(&out.stdout).into_owned();
@@ -282,7 +283,10 @@ pub fn parse_python_version(text: &str) -> Option<(u32, u32)> {
 
 /// 判定一个候选目录是不是真的 pyengine 源码根（含 `opensquilla/cli/main.py`）。
 fn is_pyengine_src(dir: &Path) -> bool {
-    dir.join("opensquilla").join("cli").join("main.py").is_file()
+    dir.join("opensquilla")
+        .join("cli")
+        .join("main.py")
+        .is_file()
 }
 
 /// 在候选列表里挑第一个合法的源码根（纯函数，便于守卫）。
@@ -747,10 +751,7 @@ fn port_after_last_colon(raw: &str) -> Option<u16> {
 
 /// 读 Python 侧 pidfile（`<py_home>/default/state/gateway.pid`）里的 pid。
 pub fn read_python_gateway_pid(py_home: &Path) -> Option<u32> {
-    let path = py_home
-        .join("default")
-        .join("state")
-        .join("gateway.pid");
+    let path = py_home.join("default").join("state").join("gateway.pid");
     let text = std::fs::read_to_string(path).ok()?;
     let v: serde_json::Value = serde_json::from_str(&text).ok()?;
     let pid = v.get("pid")?.as_u64()?;
@@ -761,8 +762,14 @@ pub fn read_python_gateway_pid(py_home: &Path) -> Option<u32> {
 pub fn listening_ports_of(pid: u32) -> Vec<u16> {
     #[cfg(windows)]
     {
-        match std::process::Command::new("netstat").silent().arg("-ano").output() {
-            Ok(out) => parse_windows_netstat_listen_ports(&String::from_utf8_lossy(&out.stdout), pid),
+        match std::process::Command::new("netstat")
+            .silent()
+            .arg("-ano")
+            .output()
+        {
+            Ok(out) => {
+                parse_windows_netstat_listen_ports(&String::from_utf8_lossy(&out.stdout), pid)
+            }
             Err(_) => Vec::new(),
         }
     }
@@ -778,7 +785,11 @@ pub fn listening_ports_of(pid: u32) -> Vec<u16> {
                 return ports;
             }
         }
-        match std::process::Command::new("ss").silent().args(["-ltnp"]).output() {
+        match std::process::Command::new("ss")
+            .silent()
+            .args(["-ltnp"])
+            .output()
+        {
             Ok(out) => parse_unix_ss_listen_ports(&String::from_utf8_lossy(&out.stdout), pid),
             Err(_) => Vec::new(),
         }
@@ -1077,7 +1088,14 @@ impl PyEngineSidecar {
         // 连同存活时长与 stderr 尾部一起变成结构化证据：既进返回错误，也进跨重启的
         // 证据槽——启动失败后 `PyEngineSidecar` 不会被构造，实例字段无处可挂，
         // 只有进程级槽能保证 UI 后来仍读得到死因。
-        if let Some(evidence) = early_exit_reason(&cfg, &child, &started_at, Duration::from_secs(EARLY_EXIT_WINDOW_SECS)).await {
+        if let Some(evidence) = early_exit_reason(
+            &cfg,
+            &child,
+            &started_at,
+            Duration::from_secs(EARLY_EXIT_WINDOW_SECS),
+        )
+        .await
+        {
             // 用 spawn 时就取到的 pid（而非此刻的 `Child::id()`——后者已被 tokio
             // 融合成 None），这样记录文件缺失时也能新建一条，证据得以跨重启可读。
             record_exit_evidence(spawned_pid, cfg.port, evidence.clone());
@@ -1557,7 +1575,13 @@ async fn preflight_python_dependencies(cfg: &SidecarConfig) {
         if let Some(p) = line.strip_prefix("PY=") {
             detected = p.trim().to_string();
         } else if let Some(m) = line.strip_prefix("MISSING:") {
-            missing.push(MODULES.iter().find(|x| **x == m.trim()).copied().unwrap_or("?"));
+            missing.push(
+                MODULES
+                    .iter()
+                    .find(|x| **x == m.trim())
+                    .copied()
+                    .unwrap_or("?"),
+            );
         }
     }
     if detected.is_empty() {
@@ -1943,7 +1967,7 @@ pub(crate) struct RestartLoopPolicy {
 impl Default for RestartLoopPolicy {
     fn default() -> Self {
         Self {
-            window: Duration::from_secs(600),        // 10 分钟
+            window: Duration::from_secs(600), // 10 分钟
             restart_threshold: 5,
             fast_exit: Duration::from_secs(30),
             fast_exit_threshold: 3,
@@ -2216,7 +2240,9 @@ mod health_verdict_tests {
         let cwd = PathBuf::from("/somewhere/else");
         let cands = pyengine_src_candidates(&cwd, Some(&exe));
         assert_eq!(
-            cands.first().map(|p| p.to_string_lossy().replace('\\', "/")),
+            cands
+                .first()
+                .map(|p| p.to_string_lossy().replace('\\', "/")),
             Some("/install/Marguerite/resources/pyengine/src".to_string()),
             "打包资源布局必须排在首位（否则会被别的仓库目录抢走）"
         );
@@ -2250,7 +2276,9 @@ mod health_verdict_tests {
         let exe = PathBuf::from("D:/install/Marguerite/marguerite-gui.exe");
         let cands = bundled_python_candidates(Some(exe.as_path()));
         assert_eq!(
-            cands.first().map(|p| p.to_string_lossy().replace('\\', "/")),
+            cands
+                .first()
+                .map(|p| p.to_string_lossy().replace('\\', "/")),
             Some("D:/install/Marguerite/resources/python/python.exe".to_string()),
             "内置 Python 必须是第一候选（否则会退回系统 Python 或直接失败）"
         );
@@ -2287,7 +2315,10 @@ mod health_verdict_tests {
             "429 是服务在回答问题，必须算活着（否则限流会被当成死亡信号）"
         );
         assert!(health_status_is_alive(404), "404 同样证明进程在服务");
-        assert!(!health_status_is_alive(500), "5xx 说明应用自己坏了 → 不健康");
+        assert!(
+            !health_status_is_alive(500),
+            "5xx 说明应用自己坏了 → 不健康"
+        );
         assert!(!health_status_is_alive(503), "503 同上");
     }
 }
@@ -2325,7 +2356,11 @@ mod stability_hardening_tests {
     #[test]
     fn watchdog_probe_targets_ready_not_static_health() {
         assert_eq!(ready_probe_path(), "/ready");
-        assert_ne!(ready_probe_path(), "/health", "静态 /health 只证明 TCP 在，会放过卡死的引擎");
+        assert_ne!(
+            ready_probe_path(),
+            "/health",
+            "静态 /health 只证明 TCP 在，会放过卡死的引擎"
+        );
     }
 
     /// 复用的旧侧车：`/ready` 报 `code_stale=true` 时必须能取出证据文件名。
@@ -2528,10 +2563,8 @@ mod stability_hardening_tests {
 /// `data_dir()`——详见 [`record_path`] 的注释）。
 #[test]
 fn save_last_exit_creates_a_record_when_none_exists() {
-    let dir = std::env::temp_dir().join(format!(
-        "marguerite-save-exit-test-{}",
-        std::process::id()
-    ));
+    let dir =
+        std::env::temp_dir().join(format!("marguerite-save-exit-test-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     set_record_path_override(dir.join("sidecar.json"));
 
@@ -2557,7 +2590,10 @@ fn save_last_exit_creates_a_record_when_none_exists() {
     save_last_exit(None, 0, &exit);
     let rec = load_record().expect("记录仍在");
     assert_eq!(rec.pid, 4242, "无 pid 时不得覆盖既有 pid");
-    assert_eq!(rec.port, 51214, "无 pid 时不得把port 写成 0（会被整条丢弃）");
+    assert_eq!(
+        rec.port, 51214,
+        "无 pid 时不得把port 写成 0（会被整条丢弃）"
+    );
 
     // 无记录 + 无 pid → 不写（无法构成合法记录），且不得留下半成品
     set_record_path_override(dir.join("fresh.json"));
@@ -2591,7 +2627,10 @@ mod sidecar_reuse_tests {
         );
         assert!(parse_record("{}").is_none(), "缺字段");
         assert!(parse_record("not json").is_none(), "非 JSON");
-        assert!(parse_record(r#"{"pid": 0, "port": 1}"#).is_none(), "pid=0 无意义");
+        assert!(
+            parse_record(r#"{"pid": 0, "port": 1}"#).is_none(),
+            "pid=0 无意义"
+        );
         assert!(
             parse_record(r#"{"pid": 1, "port": 0}"#).is_none(),
             "port=0 无意义"
@@ -2701,7 +2740,11 @@ python  32484 user   12u  IPv4 0x1234      0t0  TCP 127.0.0.1:61750 (LISTEN)\n";
         let state = dir.join("default").join("state");
         std::fs::create_dir_all(&state).unwrap();
         let path = state.join("gateway.pid");
-        std::fs::write(&path, r#"{"pid": 32484, "start_ts": "2026-09-28T10:34:10Z"}"#).unwrap();
+        std::fs::write(
+            &path,
+            r#"{"pid": 32484, "start_ts": "2026-09-28T10:34:10Z"}"#,
+        )
+        .unwrap();
         assert_eq!(read_python_gateway_pid(&dir), Some(32484));
         std::fs::write(&path, "broken").unwrap();
         assert_eq!(read_python_gateway_pid(&dir), None);
@@ -2751,8 +2794,7 @@ python  32484 user   12u  IPv4 0x1234      0t0  TCP 127.0.0.1:61750 (LISTEN)\n";
             restart_backoff_max: Duration::from_secs(1),
             health_timeout: Duration::from_secs(1),
         };
-        let reason =
-            early_exit_reason(&cfg, &child, &started_at, Duration::from_secs(5)).await;
+        let reason = early_exit_reason(&cfg, &child, &started_at, Duration::from_secs(5)).await;
         let evidence = reason.expect("子进程退出必须被识别，而不是等满健康超时");
         assert_eq!(
             evidence.code,
@@ -2786,10 +2828,7 @@ python  32484 user   12u  IPv4 0x1234      0t0  TCP 127.0.0.1:61750 (LISTEN)\n";
         // max=5 → 起点 7 落在第一个 β 的**第二个字节**上，必须回退到下一个边界。
         std::fs::write(&path, "αααβββ").unwrap();
         let tail = tail_bytes(&path, 5);
-        assert!(
-            !tail.contains('\u{FFFD}'),
-            "不得产出替换符，实际 {tail:?}"
-        );
+        assert!(!tail.contains('\u{FFFD}'), "不得产出替换符，实际 {tail:?}");
         assert_eq!(tail, "ββ", "必须回退到下一个字符边界");
 
         // max 落在多字节字符内部的各种偏移都要保持合法 UTF-8，且结果始终是原文后缀
@@ -2920,10 +2959,8 @@ python  32484 user   12u  IPv4 0x1234      0t0  TCP 127.0.0.1:61750 (LISTEN)\n";
             return;
         }
         // 隔离记录文件，避免写到真实用户数据目录。
-        let dir = std::env::temp_dir().join(format!(
-            "marguerite-attach-guard-{}",
-            std::process::id()
-        ));
+        let dir =
+            std::env::temp_dir().join(format!("marguerite-attach-guard-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         set_record_path_override(dir.join("sidecar.json"));
 
@@ -2999,11 +3036,7 @@ python  32484 user   12u  IPv4 0x1234      0t0  TCP 127.0.0.1:61750 (LISTEN)\n";
         // 刻意**不**断言与 `sidecar.uptime_ms()` 完全相等：守护任务落证据的时刻与
         // 断言读取的时刻之间隔着一次监督轮询（2s tick），逐毫秒漂移
         // 是正常的（实测 3329 vs 3330）。断言相等于把测试绑死在调度时序上。
-        assert!(
-            ev.uptime_ms > 0,
-            "存活时长必须为正，实际 {}",
-            ev.uptime_ms
-        );
+        assert!(ev.uptime_ms > 0, "存活时长必须为正，实际 {}", ev.uptime_ms);
         assert!(
             ev.uptime_ms <= sidecar.uptime_ms() + 5_000,
             "存活时长 {} 不应超过「附着至今 + 一轮轮询余量」",
@@ -3088,9 +3121,18 @@ python  32484 user   12u  IPv4 0x1234      0t0  TCP 127.0.0.1:61750 (LISTEN)\n";
     #[test]
     fn candidate_sidecars_dedups_ports_and_carries_pid() {
         let cands = vec![
-            SidecarCandidate { pid: Some(111), port: 61000 },
-            SidecarCandidate { pid: Some(222), port: 61000 },
-            SidecarCandidate { pid: None, port: 62000 },
+            SidecarCandidate {
+                pid: Some(111),
+                port: 61000,
+            },
+            SidecarCandidate {
+                pid: Some(222),
+                port: 61000,
+            },
+            SidecarCandidate {
+                pid: None,
+                port: 62000,
+            },
         ];
         let mut seen = Vec::new();
         for c in &cands {

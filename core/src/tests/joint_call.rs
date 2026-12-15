@@ -103,7 +103,7 @@ fn offline_cfg(url: &str) -> Config {
             base_url: url.to_string(),
             copilot_model: None,
             timeout_secs: 0,
-                wire_api: crate::model::wire::WireApi::Chat,
+            wire_api: crate::model::wire::WireApi::Chat,
         },
         ..Default::default()
     }
@@ -191,8 +191,7 @@ async fn joint_call_routes_spawns_and_executes_tool() {
                 .into_iter()
                 .find(|p| p.tool == "probe");
             if let Some(p) = pending {
-                let result = crate::guard::approval_registry::global_registry()
-                    .decide(&p.id, true);
+                let result = crate::guard::approval_registry::global_registry().decide(&p.id, true);
                 if matches!(
                     result,
                     crate::guard::approval_registry::DecisionResult::Decided(

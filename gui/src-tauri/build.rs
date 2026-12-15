@@ -33,7 +33,10 @@ fn main() {
             ));
         }
     }
-    ensure_synced("能力包 runner scripts/packs/run_pack.py", &pack_runner_failures);
+    ensure_synced(
+        "能力包 runner scripts/packs/run_pack.py",
+        &pack_runner_failures,
+    );
     println!("cargo:rerun-if-changed=../../scripts/packs/run_pack.py");
 
     // 复制技能树（marguerite/skills）到 src-tauri/skills，使 bundle.resources 的
@@ -111,7 +114,11 @@ fn main() {
         if !synced {
             // 把"瞬态跳过"也升级为可见失败，避免交付一个缺内容的安装包。
             let mut all = last_failures;
-            all.extend(last_skipped.into_iter().map(|p| format!("未能同步（多次重试后仍缺）: {p}")));
+            all.extend(
+                last_skipped
+                    .into_iter()
+                    .map(|p| format!("未能同步（多次重试后仍缺）: {p}")),
+            );
             ensure_synced("技能树 skills/", &all);
         }
     }
@@ -304,7 +311,12 @@ fn main() {
         // code-review/SKILL.md 源 2026-11-13、资源 2026-11-08，差 14+/83- 行）。
         // .py 在原生树里被编译成 .pyd，字节不可比，故只比对非 .py/.pyc 资产。
         let mut stale: Vec<String> = Vec::new();
-        verify_skill_assets(&bundled_src, &bundled_dst, std::path::Path::new(""), &mut stale);
+        verify_skill_assets(
+            &bundled_src,
+            &bundled_dst,
+            std::path::Path::new(""),
+            &mut stale,
+        );
         if src_skills == dst_skills && stale.is_empty() {
             eprintln!(
                 "[build] 内置技能对齐：源={} 资源={} 清单={}（口径：目录内含 SKILL.md）",
@@ -340,7 +352,8 @@ fn main() {
     // 「资源不可用」告警。在这里补一步，让「控制台就位」不再依赖人工顺序，
     // 也不再依赖 build.rs 是否恰好重跑。
     let control_ui_src = std::path::Path::new("../../webui/dist");
-    let control_ui_dst = std::path::Path::new("resources/pyengine/src/opensquilla/gateway/static/dist");
+    let control_ui_dst =
+        std::path::Path::new("resources/pyengine/src/opensquilla/gateway/static/dist");
     if control_ui_src.join("index.html").is_file() {
         // 原实现是 `let _ = remove_dir_all(...)` + `if create_dir_all(...).is_ok()`：
         // 两步失败都**没有任何输出**，连 cargo:warning 都没有。改为并入 failures
@@ -415,8 +428,8 @@ fn main() {
         }
     }
 
-    tauri_build::try_build(
-        tauri_build::Attributes::new().app_manifest(tauri_build::AppManifest::new().commands(&[
+    tauri_build::try_build(tauri_build::Attributes::new().app_manifest(
+        tauri_build::AppManifest::new().commands(&[
             "sidecar_status",
             "sidecar_log_dir",
             "sidecar_start",
@@ -472,8 +485,12 @@ fn main() {
             // 只注册命令、不加 ACL 时 release 会回 `Command toolchain_probe not allowed by ACL`；
             // 这里和 capabilities/default.json 必须同时声明。
             "toolchain_probe",
-        ])),
-    )
+            // 升级备份只读摘要（DesktopRuntimePanel 设置页）：
+            // 注册命令但缺 AppManifest/ACL 时，release 会回
+            // `Command upgrade_backup_info not allowed by ACL`，dev 构建看不到。
+            "upgrade_backup_info",
+        ]),
+    ))
     .expect("tauri-build 失败（含 ACL 权限生成与 capabilities 校验）")
 }
 
@@ -483,8 +500,10 @@ fn main() {
 fn check_gateway_port_consistency() {
     let mod_rs = std::path::Path::new("../../core/src/gateway/mod.rs");
     let conf = std::path::Path::new("tauri.conf.json");
-    let (mod_src, conf_src) = match (std::fs::read_to_string(mod_rs), std::fs::read_to_string(conf))
-    {
+    let (mod_src, conf_src) = match (
+        std::fs::read_to_string(mod_rs),
+        std::fs::read_to_string(conf),
+    ) {
         (Ok(a), Ok(b)) => (a, b),
         _ => {
             println!(
@@ -689,11 +708,7 @@ fn copy_skills_dir_all(
 ///  · `.git/.hg/.svn` 等元数据目录**一律删除**（它们本就不该进入安装包）；
 ///  · 并发下的 NotFound 可忽略；其他读取/删除失败必须进入 `failures`，
 ///    防止旧技能残留却被当作同步成功。
-fn prune_missing_entries(
-    src: &std::path::Path,
-    dst: &std::path::Path,
-    failures: &mut Vec<String>,
-) {
+fn prune_missing_entries(src: &std::path::Path, dst: &std::path::Path, failures: &mut Vec<String>) {
     let entries = match std::fs::read_dir(dst) {
         Ok(entries) => entries,
         Err(error) => {
@@ -1081,7 +1096,8 @@ fn is_pyengine_skipped_dir(rel: &std::path::Path) -> bool {
 ///      `.pyc` 一并打包等于给这类失效再加一层更难排查的来源。宁可不打包，
 ///      交给 Python 首次运行时自行生成。
 fn is_pyengine_skipped_file(rel: &std::path::Path) -> bool {
-    rel.extension().is_some_and(|ext| ext.eq_ignore_ascii_case("pyc"))
+    rel.extension()
+        .is_some_and(|ext| ext.eq_ignore_ascii_case("pyc"))
 }
 
 /// 递归复制 pyengine 源码，**带排除规则**（`__pycache__` / `*.pyc` / 顶层
@@ -1157,7 +1173,10 @@ fn verify_pyengine_sync(
         let entry = match entry {
             Ok(entry) => entry,
             Err(error) => {
-                failures.push(format!("校验时读取源目录条目失败 {}: {error}", src.display()));
+                failures.push(format!(
+                    "校验时读取源目录条目失败 {}: {error}",
+                    src.display()
+                ));
                 continue;
             }
         };

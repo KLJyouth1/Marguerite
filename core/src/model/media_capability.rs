@@ -136,8 +136,8 @@ fn join_url(base: &str, path: &str) -> String {
 /// 用户把「图像输出」勾掉后，即使模型名带 `dall-e` 也不该再被选中。
 fn candidate_profiles() -> Result<Vec<ModelProfile>, String> {
     use crate::model::selector::ModelSelector;
-    let sel = ModelSelector::load()
-        .map_err(|e| format!("加载模型档案失败，无法解析多模态端点：{e}"))?;
+    let sel =
+        ModelSelector::load().map_err(|e| format!("加载模型档案失败，无法解析多模态端点：{e}"))?;
     let reg = sel.registry();
     let mut out = Vec::new();
     if let Some(active) = reg.active_profile() {

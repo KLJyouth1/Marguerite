@@ -48,7 +48,10 @@ fn write_heartbeat_and_run() {
         std::fs::write(&path, text).map_err(|error| format!("写入心跳文件失败: {error}"))
     })();
     match write_result {
-        Ok(()) => println!("{}", serde_json::to_string_pretty(&body).unwrap_or_default()),
+        Ok(()) => println!(
+            "{}",
+            serde_json::to_string_pretty(&body).unwrap_or_default()
+        ),
         Err(error) => println!(
             "{}",
             serde_json::json!({
@@ -65,7 +68,9 @@ fn write_heartbeat_and_run() {
 }
 
 fn main() {
-    let action = std::env::args().nth(1).unwrap_or_else(|| "heartbeat".to_string());
+    let action = std::env::args()
+        .nth(1)
+        .unwrap_or_else(|| "heartbeat".to_string());
     if action == "heartbeat" {
         write_heartbeat_and_run();
         return;
@@ -114,9 +119,8 @@ fn main() {
         .expect("构建探针 Tauri App 失败");
     let handle = app.handle().clone();
 
-    let result = tauri::async_runtime::block_on(marguerite_gui_lib::update_probe_dispatch(
-        handle, &action,
-    ));
+    let result =
+        tauri::async_runtime::block_on(marguerite_gui_lib::update_probe_dispatch(handle, &action));
     println!(
         "{}",
         serde_json::to_string_pretty(&result).unwrap_or_else(|e| {

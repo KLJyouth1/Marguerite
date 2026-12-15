@@ -231,7 +231,9 @@ async fn run_session_tool(args: HashMap<String, String>) -> Result<ToolResult> {
 
     match action.as_str() {
         "list" => {
-            let limit = arg_u64(&args, "limit").unwrap_or(DEFAULT_QUERY_LIMIT).min(MAX_QUERY_LIMIT);
+            let limit = arg_u64(&args, "limit")
+                .unwrap_or(DEFAULT_QUERY_LIMIT)
+                .min(MAX_QUERY_LIMIT);
             let v = match rpc("sessions.list", json!({ "limit": limit })).await {
                 Ok(v) => v,
                 Err((code, msg)) => return err(format!("sessions list 未执行：{msg}"), &code),

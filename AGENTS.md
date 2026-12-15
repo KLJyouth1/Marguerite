@@ -37,11 +37,19 @@
 | §5 | 贡献 workflow | [`docs/agents/05-contributing-workflow.md`](docs/agents/05-contributing-workflow.md) |
 | §6 | 文档/代码 CLI 漂移校验（CI 门禁） | [`docs/agents/06-doc-cli-drift.md`](docs/agents/06-doc-cli-drift.md) |
 | §7 | 第三方集成层（third_party/） | [`docs/agents/07-third-party.md`](docs/agents/07-third-party.md) |
+| §2B | 构建 / 磁盘 / 打包前手工检查（2026-11-12 从 §2 拆出） | [`docs/agents/02b-build-and-disk.md`](docs/agents/02b-build-and-disk.md) |
+| §8 细则 | 开工契约 30 条（判定细则与机械载体） | [`docs/agents/08-kickoff-contract.md`](docs/agents/08-kickoff-contract.md) |
+| §4 子册 | 已知坑按主题再分的 7 个子册（工具链 / 测试隔离 / 双引擎 / 网关侧车 / 发版卫生 / 前端与文档断言 / 两日失败模式） | `docs/agents/gotchas/`（入口仍是 §4 分册） |
+| 技能源 | 仓库受跟踪的方法论技能源（10 个；`.trae/skills/` 是其本机安装副本） | `docs/agents/skills/` 目录下的 README |
 
 > 维护约定：**新增「坑」写进 §4 分册**，新增门禁/命令写进 §2 分册，架构不变量写进 §3 分册；
 > 入口只改导航与铁律。任何一条分册不应超过 32 KiB（超了继续按 `###` 再拆）。
 
-## 0. 先读这一段（本文件已超长，尾部可能被截断）
+## 0b. 瘦身前的历史快照（2026-10-29，已过期，保留原文）
+
+> ⚠️ 下面这段是**瘦身前**的原文，其中「本文件约 160 KB / 尾部会被截断」对当前文件**不再成立**：
+> 2026-12-06 实测 `wc -c AGENTS.md` = **17,080 字节**，远低于 65536 B 的注入预算，入口不会被截断。
+> 保留它只为留痕，**不要按它推断当前文件大小**；现行铁律以上方 §0 为准。
 
 > ⚠️ 本文件约 **160 KB**（2026-10-29 实测；精确字节数写不得 —— 这句话自己就有 30 字节，改它必然让下一个数字过期），超过智能体指令预算（65536 B）时**尾部会被截断** —— 而铁律恰好在 §8。
 > 所以把最要紧的三件事提到最前，其余细节按需检索：
@@ -81,10 +89,22 @@
   ③ 它**会随提交发布**（`git ls-files -co` 里 76 个文件），所以在 R28 之前「无门禁跑过它的 71 个用例」
   属于真实缺口，现已由 `verify.sh --workbench` 覆盖并纳入 `--all`。
 - `docs/`：文档（`cli-reference.md` 为 CLI 权威手册；`mcp.md` / `development.md` 为技术指南）。
+- `skills/`：**随仓库发布的技能库**（2026-12-06 实测 `git ls-files skills` = **3673** 个文件、其中 **269** 个 `SKILL.md`，含 `skills/codebuddy/**` 与顶层 `*.yaml` 技能定义）。
+  运行时索引的是这一棵：`core/src/agent/tool_catalog.rs` 的 `resolve_shipped_skills_dir()` 解析到 `root.join("skills")`，`scan_skills()` 扫全量 `SKILL.md` 并做进程级缓存。
+  ⚠️ **本仓库有三套同名技能树，不要混**：① 根 `skills/`（运行时加载、随仓库发布）；
+  ② `docs/agents/skills/`（10 个方法论技能**源**，面向开发/审计流程，由 `scripts/check-skill-manifest.py` 守门）；
+  ③ `.trae/skills/`（②的本机安装副本，被 `.gitignore` 忽略）。本次未核验 ②③ 是否另有注册进运行时的路径。
+- 其它顶层目录（2026-12-06 实测存在，**用途本次未逐个核验**，以各自 README 与门禁为准）：
+  `server/`（授权 + 多租户 HTTP 服务，`--server` 门禁对象）、`website/`（对外静态官网，`--website` 门禁对象）、
+  `bench/`、`mobile/`、`blender/`、`omnipilot/`、`mcp/`、`plugins/`、`installer/`、`third_party/`、`tools/`、`data/`、`licenses/`、`next-gen-plan/`、`code-wiki/`。
 - `artifacts/`：**内部工作记录**（发布就绪状态与交接 `RELEASE-READINESS-STATUS.md` 等）。
   ⚠️ 它被 `.gitignore:127` 的 **`/artifacts/` 整目录忽略**（实测 `git ls-files artifacts` = **0**），
   **不随仓库发布**，`git add -A` 也带不进去 —— 所以**绝不要在被发布的文档（README / CONTRIBUTING / `docs/*.md`）里引用它**，
-  否则就是一个新人永远点不开的死链（实测当前 0 处引用，保持这样）。它是给本机会话用的，不是给 clone 用的。
+  否则就是一个新人永远点不开的死链。它是给本机会话用的，不是给 clone 用的。
+  ⚠️ **2026-12-06 实测更正**：此前这里写「实测当前 0 处引用」，与当前工作树不符 —— 受跟踪的顶层文档里至少有两处引用
+  `artifacts/`：`docs/computer-use-cli-anything.md`（本机测试日志 `artifacts/cli-anything-*.log`）与
+  `docs/修复并执行学校信息采集与展示.md`（相对链接 `../artifacts/recovery-staging-2026-11-13/DesktopPet.vue`，clone 后必然死链）。
+  这两处属于待修缺陷，不是本条规则的例外。
 
 
 ## 8. 完成前验证铁律（Verification Before Completion）
@@ -122,7 +142,7 @@ NO COMPLETION CLAIMS WITHOUT FRESH VERIFICATION EVIDENCE
 | `--pyengine` | Python 侧车三层：`tests/unit`（按 marker 排除网络/LLM/浏览器/真实终端）+ `tests/test_gateway` + 契约族 `tests/test_{ci,migrations,sandbox,onboarding,tools,recovery}` | Python 栈隔离 |
 | `--server` | `server/tests`（授权 + 多租户 HTTP 服务 + ERP MVP 单测，用例数以 `--server` 实跑为准、不写死）：先探依赖模块，再验 `fastapi.FastAPI()` 能否构造（fastapi↔starlette 必须成对，见 `server/requirements.txt`）；模块缺失或组合不兼容记 `[SKIP]` 并给出重装命令 | 单层取证；**其 exit 0 不得当作完成声明** |
 | `--governance` | 门禁覆盖审计 + 治理层七守卫（`check_quality_gate` / `check_wiring_claims` / `check_calibration_protocol` / `check_multitenant_ddl` / `check_drive_policy` / `check_gate_facts` / `check_action_evidence`），**不依赖 cargo/npm**；具名守卫清单在 `scripts/gate-guard-manifest.json`，覆盖审计核对每个守卫的**真实执行行**与 `--all` dispatch，摘任一处即判红 | 治理层单独取证；**不含编译 / 测试 / 硬编码门禁，其 exit 0 不得当作完成声明**（§8 只认 `--clean --all`） |
-| `--all`（默认） | **提交一致性审计（首项，失败即停）** + **门禁覆盖审计（第二项，失败即停）** + **治理层七守卫** + `--core` + `--webui` + `--gui` + `--pyengine` + `--workbench` + `--server` + `cargo build --workspace` + clippy(workspace) = **61 项检查**（2026-11-17 由 `python scripts/check-readme-claims.py` 实测；数字的**单一真源**是 `scripts/gate-facts.json`，由 `scripts/check-gate-facts.py` 每次从 `verify.sh` 的 `--all` 块重算并比对六处文档断言，改脚本/改台账/改文档任一侧单独漂移都判红。2026-11-10 新增 4 项：`check_drive_policy`：E 盘硬件层读不返回，脚本或生效文档再把 `CARGO_TARGET_DIR` / 产物 / 缓存默认指向 E 即判红；`check_gate_facts`：同一道 `--all` 曾被同时报成 52 / 54 / 55，现由台账拦死；`check_action_evidence`：动作类 RPC（`run`/`start`/`launch`/`exec`/`download`/`stop`）在成功路径上必须带外部副作用证据 token，回读不能证明进程真起来，`models.local.start` 为必须判红的固定夹具；`check_mcp_honesty`：MCP 就绪声明（`verified`）必须钉版本、列得出工具、并通过一次真实 `tools/call`，`@latest` 装上就崩 / 握手成功但调不通的伪造就绪 / 目标不可达误报 `failed` 三种都判红（`--self-test` 正例 2 绿、负例 3 红两侧读数）；较 2026-11-07 的 47 项新增 6 项：`check_expert_parity` 原先只在 `--workbench`、现接入 `--all`；`check_change_ownership` 为新增的改动归属校验；`check_server_tests` 把此前完全无门禁的 `server/tests` 接入（依赖锁在 `server/requirements.txt`）；`check_wallclock_assertions` 拦测试墙钟断言（量具坏）；`check_universal_claims` 要求全称断言附边界说明；`check_skill_manifest` 技能清单自检（frontmatter/触发词/描述相似度/目录名/文档引用五条断言 + 自证）；较 2026-11-06 的 43 项新增 4 项治理守卫；对外官网外观门禁在原稿通过前不进 `--all`） | 日常全量 |
+| `--all`（默认） | **提交一致性审计（首项，失败即停）** + **门禁覆盖审计（第二项，失败即停）** + **治理层七守卫** + `--core` + `--webui` + `--gui` + `--pyengine` + `--workbench` + `--server` + `cargo build --workspace` + clippy(workspace) = **73 项检查**（2026-12-14 由 `python scripts/check-readme-claims.py` 实测；数字的**单一真源**是 `scripts/gate-facts.json`，由 `scripts/check-gate-facts.py` 每次从 `verify.sh` 的 `--all` 块重算并比对六处文档断言，改脚本/改台账/改文档任一侧单独漂移都判红。2026-11-10 新增 4 项：`check_drive_policy`：E 盘硬件层读不返回，脚本或生效文档再把 `CARGO_TARGET_DIR` / 产物 / 缓存默认指向 E 即判红；`check_gate_facts`：同一道 `--all` 曾被同时报成 52 / 54 / 55，现由台账拦死；`check_action_evidence`：动作类 RPC（`run`/`start`/`launch`/`exec`/`download`/`stop`）在成功路径上必须带外部副作用证据 token，回读不能证明进程真起来，`models.local.start` 为必须判红的固定夹具；`check_mcp_honesty`：MCP 就绪声明（`verified`）必须钉版本、列得出工具、并通过一次真实 `tools/call`，`@latest` 装上就崩 / 握手成功但调不通的伪造就绪 / 目标不可达误报 `failed` 三种都判红（`--self-test` 正例 2 绿、负例 3 红两侧读数）；较 2026-11-07 的 47 项新增 6 项：`check_expert_parity` 原先只在 `--workbench`、现接入 `--all`；`check_change_ownership` 为新增的改动归属校验；`check_server_tests` 把此前完全无门禁的 `server/tests` 接入（依赖锁在 `server/requirements.txt`）；`check_wallclock_assertions` 拦测试墙钟断言（量具坏）；`check_universal_claims` 要求全称断言附边界说明；`check_skill_manifest` 技能清单自检（frontmatter/触发词/描述相似度/目录名/文档引用五条断言 + 自证）；较 2026-11-06 的 43 项新增 4 项治理守卫；2026-12-07 再新增 4 项：`check_build_disk`（构建盘可用空间低于阈值即判红，防磁盘写满无声截断源码）、`check_worktree_debt`（worktree 欠账棘轮，基线外新增欠账不得无声回填）、`check_cmd_line_endings`（`.cmd`/`.bat` 裸 LF，cmd.exe 不按行切分）、`check_film_continuity`（影视连续性判据自检，判据坏死即红）—— 这四项此前只在 `--governance` / `--core` 可达，完成凭据 `--clean --all` 看不到它们；2026-12-13 再新增 2 项：`check_extension_tests`（两版浏览器扩展的端到端夹具 `extensions/tests/run.cjs`）与 `check_extension_distribution`（扩展分发一致性校验 `extensions/tests/verify-distribution.cjs`）—— 这两项此前完全无门禁；同日再新增 1 项：`check_extension_runtime`（真实 Chromium 扩展运行时取证 `extensions/tests/chrome-runtime.cjs`）—— 该脚本此前完全无门禁，而管理员版扩展曾因 manifest 的 `web_accessible_resources.matches` 写成 `/admin/*` 被浏览器整包拒载，桩夹具与静态对账都发现不了；脚本 exit 2（起不来能加载扩展的浏览器）记 SKIP 不计入通过，exit 3（有 UNVERIFIED）判 FAIL；2026-12-14 再新增 2 项：`check_mobile_unit_tests`（移动端单元测试 `gradlew --no-daemon :testDebugUnitTest`，工具链缺失记 SKIP）与 `check_mobile_artifact`（release 产物核验：体积 50–80 MB、签名可验、SHA256 可回读，无产物记 SKIP）—— 手机端此前只有令牌门禁，这两项完全无门禁；对外官网外观门禁在原稿通过前不进 `--all`） | 日常全量 |
 | `--clean --all` | 上述 + 先 clean core | **完成声明用此档** |
 | `--release` | `--all` + `cargo tauri build` + 资源卫生（staged/物化两遍）+ **侧车启动冒烟**（`check-sidecar-boot.py`：真启动打包侧车，打 `/health`、`/api/config`、`/ws`） | 发版门禁 |
 

@@ -28,6 +28,7 @@
 <link rel="manifest" href="/site.webmanifest">
 <meta name="theme-color" content="#0B0E14">
 <link rel="stylesheet" href="styles.css">
+<link rel="stylesheet" href="motion2.css">
 <script>document.documentElement.classList.add('js');</script>
   <link rel="stylesheet" href="assets/nav/nav.css">
 </head>
@@ -68,17 +69,19 @@
       <a href="ecosystem.html" title="技能、工具、插件、主题与作品">生态市场</a>
       <a href="games.html" title="官方游戏与玩家市集">游戏</a>
       <a href="works.html#wall" title="创作者作品墙">作品墙</a>
-      <a href="control.html" title="后台、API 与已购权益">控制台</a>
+      <a href="control.html" title="控制台、接口与已购权益">控制台</a>
       <a href="#capabilities" title="一个核心与能力边界">能力</a>
       <a href="docs.html#evidence" title="可验证的证据">证据</a>
       <a href="license.html" title="五档服务与 MIT 边界">定价</a>
       <a href="docs.html" title="技术规格与长文">文档</a>
       <a href="#download" title="下载桌面端">下载</a>
     </nav>
-    <!-- 首页主导航不放账户入口（登录 / 注册 / 个人中心不进主导航）。账户仍可到达：
-         导航菜单里的「账户」入口（桌面端在菜单底部，移动端在工具行）、控制台页 control.html，
-         以及定价、结算等页面的页头。本页因此不引用 site-auth.js。唯一例外是页脚
-         「站内」栏的一条静态链接（login.html）：它只是一个链接，不挂账户挂件、不进主导航。 -->
+    <!-- 2026-12-07 变更：首页导航加入「登录 / 注册」入口（应用户要求，取代此前
+         「账户不进主导航」的决策）。登录走 /account/，注册带 mode=register 深链
+         直接落到注册页签；两者都是静态链接，不挂账户挂件、不引用 site-auth.js。
+         个人中心仍不进主导航（登录后从 /account/ 内进入）。 -->
+    <a class="btn btn--ghost nav__cta" href="/account/">登录</a>
+    <a class="btn btn--solid nav__cta" href="/account/?mode=register">注册</a>
     <a class="btn btn--solid nav__cta" href="#download">下载桌面端</a>
     <button class="nav__toggle" id="navToggle" aria-label="打开菜单" aria-expanded="false" aria-controls="navMenu">
       <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true" focusable="false"><path d="M4 6h16M4 12h16M4 18h16"/></svg>
@@ -95,6 +98,8 @@
     <a href="license.html">定价</a>
     <a href="docs.html">文档</a>
     <a href="#download">下载</a>
+    <a href="/account/">登录</a>
+    <a href="/account/?mode=register">注册</a>
   </nav>
 </header>
 
@@ -125,30 +130,18 @@
         <span class="ln"><span class="ln__in">成为你的工作台</span></span>
       </h1>
 
-      <p class="hero__lede">本地优先的桌面 AI Agent 工作台：在本机替你查资料、改文件、跑命令，过程留得下来，结果查得回去。</p>
+      <p class="m2-claim">一个 Rust 核心，四种入口。在本机查资料、改文件、跑命令；过程留痕，结果可查。</p>
 
-      <div class="hero__actions">
-        <a class="btn btn--solid btn--lg" href="#download">
-          下载桌面端
-          <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m7 10 5 5 5-5"/><path d="M12 15V3"/></svg>
-        </a>
-        <a class="btn btn--ghost btn--lg" href="docs.html#film">
-          看 85 秒卡点版
-          <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m7 4 13 8-13 8V4Z"/></svg>
-        </a>
+      <div class="m2-caps">
+        <a class="m2-cap m2-cap--solid" href="#download">下载桌面端</a>
+        <a class="m2-cap" href="docs.html#film">看 85 秒卡点版</a>
+        <a class="m2-cap" href="docs.html">读技术文档</a>
       </div>
-
-      <ul class="facts">
-        <li><b>85<small>s</small></b><span>卡点短片，56 BPM</span></li>
-        <li><b>1</b><span>个可执行文件</span></li>
-        <li><b>0</b><span>个外部开放端口</span></li>
-        <li><b>7</b><span>种界面语言</span></li>
-      </ul>
 
       <!-- 真实任务入口：指向 pro.html 的任务实录，首屏给一条看得到的作品证据。 -->
       <p class="hero__proof">
         <img class="hero__proof-thumb" src="assets/cases/pelican-04-give-back.webp" alt="动画片《鹈鹕送鱼》的一帧：鹈鹕举起翅膀喊「还我鱼」，三只海鸥叼着鱼停在栏杆上。" width="1440" height="900" decoding="async">
-        <span>一句话需求，变成一部能玩的动画。<a href="pro.html#case">看这次任务的记录与作品</a></span>
+        <span>一句话需求，变成一部能玩的动画。<a href="pro.html#case">看任务实录</a></span>
       </p>
     </div>
 
@@ -164,296 +157,212 @@
     </div>
   </section>
 
-  <section class="plain-intro" aria-labelledby="plainIntroTitle">
-    <div class="wrap plain-intro__grid">
-      <div>
-        <h2 class="plain-intro__title" id="plainIntroTitle">这个站是做什么的</h2>
-        <p>Marguerite 的官网。它介绍本地优先的桌面 AI Agent 工作台，也承载生态市场、官方游戏、玩家市集、作品墙、账户与已购权益。页面本身不收款；价格、许可、订单和权益由同源后台接口给出。</p>
-      </div>
-      <div>
-        <h2 class="plain-intro__title">怎么用</h2>
-        <ol class="plain-intro__steps">
-          <li><a href="download.html">下载桌面端</a>，安装后启动。</li>
-          <li>注册或登录账户；在<a href="ecosystem.html">生态市场</a>、<a href="games.html">游戏专区</a>或<a href="works.html">作品专区</a>查看商品。</li>
-          <li>购买前逐项同意协议；支付成功后，订单与许可进入<a href="/account/">账户中心</a>。</li>
-          <li>想改站、处理订单或接 API，走<a href="control.html">控制台</a>。</li>
-        </ol>
+  <!-- ================= 三个大数字 ================= -->
+  <section class="band m2-fx" id="numbers" aria-labelledby="numTitle">
+    <span class="m2-fx__aura" aria-hidden="true"></span>
+    <div class="wrap">
+      <header class="sec-head">
+        <p class="sec-kicker">01 — 规模</p>
+        <h2 class="sec-title sheen" id="numTitle">三个数字，都能在仓库里数出来</h2>
+        <p class="m2-strip">口径：以下三项由仓库脚本实测，出处见技术文档证据区</p>
+        <p class="m2-strip">本页短片 <b>85 秒卡点</b> · 配乐 <b>56 BPM</b> · 架构守卫 16 道 · 界面为实机录制</p>
+      </header>
+
+      <div class="m2-bignums">
+        <div class="m2-bignum m2-rise">
+          <b class="m2-num"><span data-m2-roll="607">607</span><span class="m2-num__u">条</span></b>
+          <span class="m2-bignum__l">RPC 方法声明</span>
+          <span class="m2-bignum__s">出处：<a href="docs.html#evidence">技术文档 · 证据区</a></span>
+        </div>
+        <div class="m2-bignum m2-rise">
+          <b class="m2-num"><span data-m2-roll="22">22</span><span class="m2-num__u">条</span></b>
+          <span class="m2-bignum__l">CLI 路由 · 四入口同源</span>
+          <span class="m2-bignum__s">出处：<a href="docs.html#entries">技术文档 · 四入口</a></span>
+        </div>
+        <div class="m2-bignum m2-rise">
+          <b class="m2-num"><span data-m2-roll="0">0</span><span class="m2-num__u">个</span></b>
+          <span class="m2-bignum__l">对外开放的端口</span>
+          <span class="m2-bignum__s">只监听 <code>127.0.0.1:18790</code> · <a href="docs.html#trust">验证方法</a></span>
+        </div>
       </div>
     </div>
   </section>
-  <section class="band band--tall has-glow" id="capabilities" aria-labelledby="capTitle">
+
+  <!-- ================= 独特在哪：六张玻璃卡 ================= -->
+  <section class="band band--alt m2-fx" id="capabilities" aria-labelledby="capTitle">
+    <span class="m2-fx__aura" aria-hidden="true"></span>
     <div class="wrap">
       <header class="sec-head">
-        <p class="sec-kicker">01 — 能力</p>
-        <h2 class="sec-title sheen" id="capTitle">四件写进核心的硬功夫</h2>
-        <p class="sec-take">每一条都能在你自己机器上验证，卡片右侧标了它住在仓库哪个目录。完整的九项能力在技术文档里。</p>
+        <p class="sec-kicker">02 — 独特</p>
+        <h2 class="sec-title sheen" id="capTitle">独特在哪：六件写进核心的事</h2>
       </header>
 
-      <div class="cap-list">
-        <article class="cap-row">
-          <h3>一个核心，两种外壳</h3>
-          <p>Rust 内核同时产出库与二进制，CLI 与 Tauri 桌面共用同一引擎，桌面端不另起后端进程。</p>
-          <p class="cap-row__where"><code>core/</code> <code>gui/src-tauri/</code></p>
+      <div class="m2-cards">
+        <article class="m2-glass m2-card m2-rise">
+          <p class="m2-card__k">01 · CORE</p>
+          <h3 class="m2-card__t">一个核心，四种入口</h3>
+          <ul class="m2-card__list">
+            <li>Rust 内核同时产出库与二进制</li>
+            <li>CLI · TUI · 桌面 · Web 同源</li>
+            <li>换界面不换引擎</li>
+          </ul>
         </article>
-        <article class="cap-row">
-          <h3>本地优先网关</h3>
-          <p>内嵌网关默认只监听 <code>127.0.0.1:18790</code>。局域网内其他机器扫不到，代码不为了检索离开这台机器。</p>
-          <p class="cap-row__where"><code>core/src/gateway/</code> 557 条 RPC 方法声明</p>
+        <article class="m2-glass m2-card m2-rise">
+          <p class="m2-card__k">02 · LOCAL</p>
+          <h3 class="m2-card__t">本地优先</h3>
+          <ul class="m2-card__list">
+            <li>网关只监听回环地址</li>
+            <li>局域网内扫不到</li>
+            <li>断网也能装、能跑</li>
+          </ul>
         </article>
-        <article class="cap-row">
-          <h3>分层记忆</h3>
-          <p>7 层记忆加 1 层经验，共 8 层。长期记忆用本地特征哈希向量化做余弦检索，不依赖外部 embedding 服务。</p>
-          <p class="cap-row__where"><code>core/src/memory/</code></p>
+        <article class="m2-glass m2-card m2-rise">
+          <p class="m2-card__k">03 · TRACE</p>
+          <h3 class="m2-card__t">过程可见</h3>
+          <ul class="m2-card__list">
+            <li>工具回执逐条落账</li>
+            <li>完成门禁可回放</li>
+            <li>查不到来源不算证据</li>
+          </ul>
         </article>
-        <article class="cap-row">
-          <h3>幻觉护栏</h3>
-          <p>语法、语义、事实、契约四道闸依次过闸。不过闸就进修复循环，规则修复最多两次，仍不过再交给模型。</p>
-          <p class="cap-row__where"><code>core/src/governance/</code> PlanGate</p>
+        <article class="m2-glass m2-card m2-rise">
+          <p class="m2-card__k">04 · MEMORY</p>
+          <h3 class="m2-card__t">分层记忆</h3>
+          <ul class="m2-card__list">
+            <li>7 层记忆 + 1 层经验</li>
+            <li>本地特征哈希向量检索</li>
+            <li>不依赖外部向量服务</li>
+          </ul>
+        </article>
+        <article class="m2-glass m2-card m2-rise">
+          <p class="m2-card__k">05 · GUARD</p>
+          <h3 class="m2-card__t">幻觉护栏</h3>
+          <ul class="m2-card__list">
+            <li>语法 · 语义 · 事实 · 契约四道闸</li>
+            <li>不过闸就进修复循环</li>
+            <li>规则修复最多两次</li>
+          </ul>
+        </article>
+        <article class="m2-glass m2-card m2-rise">
+          <p class="m2-card__k">06 · PROOF</p>
+          <h3 class="m2-card__t">证据可核</h3>
+          <ul class="m2-card__list">
+            <li>数字逐条对账，漂一处就红</li>
+            <li>安装包 SHA256 可校验</li>
+            <li>门禁命令可复跑</li>
+          </ul>
         </article>
       </div>
 
-      <p class="band__more"><a href="docs.html#capabilities">查看全部九项能力与仓库位置</a></p>
+      <p class="band__more"><a href="docs.html#capabilities">全部九项能力与仓库位置</a></p>
     </div>
   </section>
 
-  <!-- ================= 真实界面 ================= -->
-  <section class="band band--alt has-glow" id="shots" aria-labelledby="shotsTitle">
+  <!-- ================= 四端 × 能力矩阵 ================= -->
+  <section class="band m2-fx" id="matrix" aria-labelledby="mxTitle">
+    <span class="m2-fx__aura" aria-hidden="true"></span>
     <div class="wrap">
       <header class="sec-head">
-        <p class="sec-kicker">02 — 界面</p>
-        <h2 class="sec-title sheen" id="shotsTitle">装在你机器上的那一版界面</h2>
-        <p class="sec-take">以下三张均为 2026-10-27 实机录制，与官网首屏使用同一套取景。</p>
+        <p class="sec-kicker">03 — 四端</p>
+        <h2 class="sec-title sheen" id="mxTitle">同一套能力，四个入口都能用</h2>
       </header>
 
-      <div class="shots shots--home">
-        <figure class="shot spotlight tilt">
-          <img src="assets/ui/chat.webp" alt="Marguerite 桌面端对话界面：左侧会话列表，中间对话流，右侧工具调用与产物面板" width="2880" height="1800" loading="lazy" decoding="async">
-          <figcaption>对话：工具调用与产物在同一屏</figcaption>
+      <div class="m2-matrix">
+        <div class="m2-matrix__row m2-rise">
+          <span class="m2-matrix__k">CLI</span>
+          <span class="m2-matrix__v"><span class="m2-tag m2-tag--on">22 条路由</span><span class="m2-tag">doctor 自检</span><span class="m2-tag">JSON 输出</span><span class="m2-tag">脚本可编排</span></span>
+        </div>
+        <div class="m2-matrix__row m2-rise">
+          <span class="m2-matrix__k">TUI</span>
+          <span class="m2-matrix__v"><span class="m2-tag m2-tag--on">终端工作台</span><span class="m2-tag">文件树</span><span class="m2-tag">三视图</span><span class="m2-tag">状态栏</span></span>
+        </div>
+        <div class="m2-matrix__row m2-rise">
+          <span class="m2-matrix__k">桌面</span>
+          <span class="m2-matrix__v"><span class="m2-tag m2-tag--on">离线 WebView2</span><span class="m2-tag">托盘常驻</span><span class="m2-tag">自动更新</span><span class="m2-tag">桌宠</span></span>
+        </div>
+        <div class="m2-matrix__row m2-rise">
+          <span class="m2-matrix__k">Web 控制台</span>
+          <span class="m2-matrix__v"><span class="m2-tag m2-tag--on">回环托管</span><span class="m2-tag">7 种语言</span><span class="m2-tag">用量台账</span><span class="m2-tag">不开放公网</span></span>
+        </div>
+      </div>
+
+      <!-- 实机界面三联：只放有界面的三个入口；CLI 是纯终端，没有可截的界面，不硬凑第四张。 -->
+      <div class="m2-shots">
+        <figure class="m2-shot m2-rise">
+          <div class="m2-shot__frame">
+            <img src="assets/ui/tui.png" alt="Marguerite TUI 终端工作台实录：侧栏文件树、Chat/Code/Terminal 三视图与右侧智能体状态栏" width="2016" height="1368" loading="lazy" decoding="async">
+          </div>
+          <figcaption class="m2-shot__cap">
+            <b class="m2-shot__t">TUI 终端工作台</b>
+            <span class="m2-shot__s">文件树 · 三视图 · 状态栏</span>
+          </figcaption>
         </figure>
-        <div class="shots__side">
-          <figure class="shot spotlight tilt">
-            <img src="assets/ui/settings.webp" alt="Marguerite 设置界面：模型、网关与界面语言配置" width="2880" height="1800" loading="lazy" decoding="async">
-            <figcaption>设置：模型与网关</figcaption>
-          </figure>
-          <figure class="shot spotlight tilt">
-            <img src="assets/ui/pet.webp" alt="Marguerite 桌面宠物界面" width="2880" height="1800" loading="lazy" decoding="async">
-            <figcaption>桌宠：同一套运行时</figcaption>
-          </figure>
-        </div>
-      </div>
-
-      <!-- 证据墙：一次真实任务的记录与作品。剧照出自同一部动画，成片与过程在 pro.html 的任务实录里。 -->
-      <div class="shots__evidence">
-        <h3 class="shots__evidence-title">一次真实任务留下的东西</h3>
-        <p class="shots__evidence-take">需求只有一句话；下面是同一部动画里的三个瞬间，成片可以在任务实录里直接试玩。</p>
-        <div class="shots__evidence-grid">
-          <figure class="shot spotlight tilt">
-            <img src="assets/cases/pelican-01-ride.webp" alt="开场：戴红围巾的鹈鹕在海滨公路上骑车，车筐里露出三条鱼尾。" width="1440" height="900" loading="lazy" decoding="async">
-            <figcaption>开场：需求里的「骑车、车筐里有鱼」</figcaption>
-          </figure>
-          <figure class="shot spotlight tilt">
-            <img src="assets/cases/pelican-03-shock.webp" alt="筐空了，鹈鹕张大嘴，头顶冒出「嘎？！」的气泡，字幕是「……鱼呢？」" width="1440" height="900" loading="lazy" decoding="async">
-            <figcaption>转折：鱼被抢走之后</figcaption>
-          </figure>
-          <figure class="shot spotlight tilt">
-            <img src="assets/cases/pelican-04-give-back.webp" alt="鹈鹕举起翅膀喊「还我鱼——！」，三只海鸥叼着鱼停在路边栏杆上。" width="1440" height="900" loading="lazy" decoding="async">
-            <figcaption>高潮：要回自己的鱼</figcaption>
-          </figure>
-        </div>
-        <p class="shots__evidence-more">
-          <a class="btn btn--ghost" href="pro.html#case">看完整任务实录：需求原话、核对清单与 11 步过程</a>
-        </p>
+        <figure class="m2-shot m2-rise">
+          <div class="m2-shot__frame">
+            <picture><source type="image/webp" srcset="assets/ui/pet.webp"><img src="assets/ui/pet.png" alt="Marguerite 桌面端桌宠页实录：可切换的立体桌宠" width="1440" height="900" loading="lazy" decoding="async"></picture>
+          </div>
+          <figcaption class="m2-shot__cap">
+            <b class="m2-shot__t">桌面端 · 桌宠</b>
+            <span class="m2-shot__s">托盘常驻 · 离线 WebView2</span>
+          </figcaption>
+        </figure>
+        <figure class="m2-shot m2-rise">
+          <div class="m2-shot__frame">
+            <picture><source type="image/webp" srcset="assets/ui/settings.webp"><img src="assets/ui/settings.png" alt="Marguerite 设置页实录：主题、语言与声音设置即时生效" width="1440" height="900" loading="lazy" decoding="async"></picture>
+          </div>
+          <figcaption class="m2-shot__cap">
+            <b class="m2-shot__t">设置页 · 桌面与 Web 同源</b>
+            <span class="m2-shot__s">7 种语言 · 主题与声音</span>
+          </figcaption>
+        </figure>
       </div>
     </div>
   </section>
 
-  <!-- ================= 边界 ================= -->
-  <section class="band has-glow" id="trust" aria-labelledby="trustTitle">
-    <div class="wrap">
-      <header class="sec-head">
-        <p class="sec-kicker">03 — 边界</p>
-        <h2 class="sec-title sheen" id="trustTitle">三条可以核对的边界</h2>
-        <p class="sec-take">做不到的地方写「未报告」，不写「即将支持」。</p>
-      </header>
-
-      <dl class="boundary-list">
-        <div class="boundary-row">
-          <dt>网关只监听 127.0.0.1</dt>
-          <dd>内嵌网关默认只绑定回环地址，外部没有开放端口；Web 控制台只在你自己的机器上打开。</dd>
-        </div>
-        <div class="boundary-row">
-          <dt>断网也能装、能跑</dt>
-          <dd>安装包内含离线 WebView2，不依赖 CDN，也不用先联网拉运行时。</dd>
-        </div>
-        <div class="boundary-row">
-          <dt>内核 MIT，软件本体不收费</dt>
-          <dd>Rust 与 Python 内核依旧 MIT，任何人可自由编译使用；付费买的是私有市场资产访问与签名授权凭证。</dd>
-        </div>
-      </dl>
-
-      <!-- 定位对照：只写各家官方页面能查证的事，核实日期与来源写在表下；不做高下评判，
-           查不到的格（两家 README 都没写许可证）如实写「未说明」。 -->
-      <div class="compare">
-        <h3 class="compare__title">同类产品的官方定位，逐条可查</h3>
-        <div class="compare__scroll" tabindex="0" role="region" aria-label="定位对照表">
-          <table class="compare__table">
-            <caption class="sr-only">Marguerite、Claude Code、Cursor 的官方定位、入口形态与许可证</caption>
-            <thead>
-              <tr>
-                <th scope="col">产品</th>
-                <th scope="col">官方定位</th>
-                <th scope="col">入口形态</th>
-                <th scope="col">许可证</th>
-              </tr>
-            </thead>
-            <tbody>
-              <tr>
-                <th scope="row">Marguerite</th>
-                <td>本地优先的桌面 AI Agent 工作台</td>
-                <td>桌面应用（Windows x64）、终端界面与命令行、本机浏览器里的控制台</td>
-                <td>内核 MIT</td>
-              </tr>
-              <tr>
-                <th scope="row"><a href="https://github.com/anthropics/claude-code" rel="noopener noreferrer">Claude Code</a></th>
-                <td>运行在终端里的智能体编程工具</td>
-                <td>终端、IDE，或在 GitHub 上 @claude；安装方式覆盖 macOS、Linux、Windows</td>
-                <td>官方 README 未说明</td>
-              </tr>
-              <tr>
-                <th scope="row"><a href="https://cursor.com/" rel="noopener noreferrer">Cursor</a></th>
-                <td>面向大型软件的编程智能体</td>
-                <td>桌面应用、命令行、Slack、GitHub 评审，另有云端智能体</td>
-                <td>官方 README 未说明</td>
-              </tr>
-            </tbody>
-          </table>
-        </div>
-        <p class="compare__note">表中内容核实于 2026-11-24，来源：Claude Code 的 <a href="https://github.com/anthropics/claude-code" rel="noopener noreferrer">官方仓库 README</a>，Cursor 的 <a href="https://cursor.com/" rel="noopener noreferrer">官网</a>与 <a href="https://github.com/getcursor/cursor" rel="noopener noreferrer">官方仓库 README</a>。只记录各家自己写明的定位与入口，不做高下比较。</p>
-      </div>
-    </div>
-  </section>
-
-  <!-- ================= 用量账本 =================
-       口径纪律：只写所有者给的总量与覆盖面，不编造分项去凑总数。
-       点名的入口只能标「计入 / 未分项统计」，不许出现任何单客户端 token 数。 -->
-  <section class="band band--alt has-glow" id="usage" aria-labelledby="usageTitle">
+  <!-- ================= 用量口径 ================= -->
+  <section class="band band--alt m2-fx" id="usage" aria-labelledby="usageTitle">
+    <span class="m2-fx__aura" aria-hidden="true"></span>
     <div class="wrap">
       <header class="sec-head">
         <p class="sec-kicker">04 — 用量</p>
-        <h2 class="sec-title sheen" id="usageTitle">约 3 万亿 token</h2>
-        <p class="sec-take">落在 5 个大仓库、约 2000 个版本上。只写总量与覆盖面；没有分项的地方就写「未分项统计」，不拿编出来的分项去凑总数。</p>
+        <h2 class="sec-title sheen" id="usageTitle">累计约 400 亿 token（估算）</h2>
       </header>
 
-      <ul class="usage-kpis">
-        <li class="usage-kpi"><b class="usage-kpi__n">约 3 万亿</b><span class="usage-kpi__l">累计 token</span><em class="usage-kpi__t">按万亿位四舍五入</em></li>
-        <li class="usage-kpi"><b class="usage-kpi__n">5</b><span class="usage-kpi__l">个大仓库</span><em class="usage-kpi__t">全部计入总量</em></li>
-        <li class="usage-kpi"><b class="usage-kpi__n">约 2000</b><span class="usage-kpi__l">个版本</span><em class="usage-kpi__t">跨仓库版本记录</em></li>
-      </ul>
-
-      <div class="usage-grid">
-        <table class="usage-table">
-          <caption>覆盖清单：计入总量，但不做分项统计</caption>
-          <thead>
-            <tr><th scope="col">入口</th><th scope="col">是否计入</th><th scope="col">分项数字</th></tr>
-          </thead>
-          <tbody>
-            <tr><th scope="row">Codex</th><td>计入</td><td><span class="usage-none">未分项统计</span></td></tr>
-            <tr><th scope="row">Cursor</th><td>计入</td><td><span class="usage-none">未分项统计</span></td></tr>
-            <tr><th scope="row">Claude Code</th><td>计入</td><td><span class="usage-none">未分项统计</span></td></tr>
-            <tr><th scope="row">Mimo Code</th><td>计入</td><td><span class="usage-none">未分项统计</span></td></tr>
-            <tr><th scope="row">WorkBuddy</th><td>计入</td><td><span class="usage-none">未分项统计</span></td></tr>
-            <tr><th scope="row">CodeBuddy</th><td>计入</td><td><span class="usage-none">未分项统计</span></td></tr>
-            <tr><th scope="row">Trae</th><td>计入</td><td><span class="usage-none">未分项统计</span></td></tr>
-            <tr><th scope="row">Dumate</th><td>计入</td><td><span class="usage-none">未分项统计</span></td></tr>
-            <tr><th scope="row">国内外其他工作台与模型</th><td>计入，未逐一具名</td><td><span class="usage-none">未分项统计</span></td></tr>
-          </tbody>
-        </table>
-
-        <aside class="usage-note" aria-labelledby="usageNoteTitle">
-          <h3 id="usageNoteTitle">统计口径</h3>
-          <ul>
-            <li>总量约 <b>3 万亿 token</b>。按万亿位四舍五入，是汇总值，不是逐条账单的精确合计。</li>
-            <li>范围是上表点名的 8 个入口，加上国内外其他工作台与模型；总量不拆分到单个客户端、模型或仓库。</li>
-            <li>仓库 <b>5 个</b>，版本约 <b>2000</b> 个。</li>
-            <li>数据来源为所有者提供的汇总口径，不是后台接口读数。后台目前没有 token 用量接口，所以这里不显示实时数字，也不写 0 冒充。</li>
-            <li>更新时间 <b>2026-11-13</b>。</li>
-            <li>分项未统计，所以本页不做单价、成本或占比折算。这些数字是汇总口径，不构成审计结论，也不代表精确计量。</li>
-          </ul>
-        </aside>
-      </div>
-    </div>
-  </section>
-
-  <!-- ================= 定价入口 =================
-       价格与权益不在首页硬编码：完整五档、实时价格与 MIT 边界在 license.html，
-       由 /api/license-tiers 提供；接口不可用时该页显示真实错误态。 -->
-  <section class="band has-glow" id="pricing" aria-labelledby="pricingTitle">
-    <div class="wrap">
-      <div class="split">
-        <header class="sec-head">
-          <p class="sec-kicker">05 — 定价</p>
-          <h2 class="sec-title sheen" id="pricingTitle">软件本体不收费，付费只买服务边界</h2>
-          <p class="sec-take">个人非商用免费；个人商用、专业、小型组织与企业四档按后台配置展示。</p>
-          <p class="sec-dek">首页不写死任何价格。五档的名称、价格、额度与权益都来自后台接口，接口不可用时页面会直接说明失败原因，不用示例值顶替。</p>
-        </header>
-        <div class="split__aside">
-          <ul class="tick-list">
-            <li>内核 MIT，任何人可自由编译使用</li>
-            <li>付费项是私有市场资产访问与签名授权凭证</li>
-            <li>档位与权益以 <code>/api/license-tiers</code> 为准</li>
-          </ul>
-          <a class="btn btn--solid" href="license.html">查看五档与边界</a>
+      <dl class="m2-facts">
+        <div class="m2-fact m2-rise">
+          <dt>估算值</dt>
+          <dd>约 400 亿 token</dd>
         </div>
-      </div>
+        <div class="m2-fact m2-rise">
+          <dt>真实值区间</dt>
+          <dd>300–600 亿</dd>
+        </div>
+        <div class="m2-fact m2-rise">
+          <dt>更新时间</dt>
+          <dd>2026-12-02</dd>
+        </div>
+      </dl>
+
+      <p class="m2-strip">口径：全站累计，不是实时接口读数；未分项的不按 0 计。</p>
     </div>
   </section>
 
   <!-- ================= 下载 ================= -->
-  <section class="band band--alt band--cta has-glow" id="download" aria-labelledby="dlTitle">
+  <section class="band band--cta has-glow m2-fx" id="download" aria-labelledby="dlTitle">
+    <span class="m2-fx__aura" aria-hidden="true"></span>
     <div class="wrap">
       <div class="cta">
-        <p class="sec-kicker">06 — 下载</p>
+        <p class="sec-kicker">05 — 下载</p>
         <h2 class="cta__title" id="dlTitle">Windows 安装包，断网也能装</h2>
-        <p class="cta__dek">Windows x64，约 421 MB，内含离线 WebView2。下载器会取最新发布并校验摘要。</p>
-        <div class="hero__actions cta__actions">
-          <a class="btn btn--solid btn--lg"
-             href="https://github.com/KLJyouth1/Marguerite-Releases/releases/latest/download/MargueriteDownloader.exe"
-             rel="noopener">
-            专用下载
-            <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m7 10 5 5 5-5"/><path d="M12 15V3"/></svg>
-          </a>
-          <a class="btn btn--ghost btn--lg" href="download.html#download">校验与备选</a>
+        <p class="cta__dek">Windows x64 · 约 500 MB · 内含离线 WebView2 · 下载后核对 SHA256</p>
+        <div class="m2-caps m2-caps--center cta__actions">
+          <a class="m2-cap m2-cap--solid"
+             href="https://marguerite.gxggm.com/downloads/latest/Marguerite-Setup-x64.exe"
+             rel="noopener">下载 Windows 安装程序</a>
+          <a class="m2-cap" href="download.html#download">校验与备选</a>
+          <a class="m2-cap" href="license.html">五档与 MIT 边界</a>
         </div>
-        <p class="cta__note">下载与校验说明在 <a href="download.html">下载页</a>；安装包体积与版本以发布仓库为准。</p>
-        <!-- 可复制的获取入口：仓库里没有安装命令（README 与 CLI 手册都只给安装包），
-             所以这里给的是发布页地址；复制按钮由 main.js 挂到每个 pre.code 上。 -->
-        <div class="cta__get">
-          <h3 class="cta__get-title">下载器用不了时，从发布页取安装包</h3>
-          <pre class="code" data-copy-noun="地址"><code>https://github.com/KLJyouth1/Marguerite-Releases/releases/latest</code></pre>
-          <p class="cta__note">安装包目前只有 Windows x64 版本（.msi 与安装程序 .exe），每个版本附 <code>SHA256SUMS.txt</code>。校验步骤见 <a href="download.html#download">下载页</a>。</p>
-        </div>
-      </div>
-    </div>
-  </section>
-
-  <!-- ================= 站点索引 ================= -->
-  <section class="band has-glow" id="site-index" aria-labelledby="siteIndexTitle">
-    <div class="wrap">
-      <header class="sec-head">
-        <p class="sec-kicker">07 — 站内</p>
-        <h2 class="sec-title sheen" id="siteIndexTitle">首页只留入口，长文各归其位</h2>
-        <p class="sec-take">每一页只讲一件事：规格、模型、案例、版本、市场、资产、下载，点进去就能读完。</p>
-      </header>
-      <div class="index-list">
-        <a class="index-row spotlight" href="docs.html"><h3>技术规格与证据</h3><p>影片、规格、四入口、演示、能力、战术、纪律、FAQ 与品牌页。</p></a>
-        <a class="index-row spotlight" href="pro.html"><h3>模型与 Token</h3><p>模型档位、方案与 Token 口径。</p></a>
-        <a class="index-row spotlight" href="field-notes.html"><h3>案例与开发史</h3><p>六个查了很久的问题，以及一个人的工作台开发史。</p></a>
-        <a class="index-row spotlight" href="changelog.html"><h3>更新日志</h3><p>当前版本与历史版本记录完整保留。</p></a>
-        <a class="index-row spotlight" href="market.html"><h3>商品市场</h3><p>作者类型、价格档位、版本与最低桌面端版本；没有真实商品时如实显示空态。</p></a>
-        <a class="index-row spotlight" href="assets.html"><h3>资产库</h3><p>只列已审核并上架的资产；没有就保持空态，不摆示例卡片。</p></a>
-        <a class="index-row spotlight" href="omnipilot.html"><h3>OmniPilot</h3><p>本地体验模型说明、评测、下载与已知限制。</p></a>
-        <a class="index-row spotlight" href="license.html"><h3>服务档位</h3><p>五档配置、活动角标与 MIT 红线；价格来自后台接口。</p></a>
-        <a class="index-row spotlight" href="download.html"><h3>下载入口</h3><p>专用下载器、发布仓库、源码构建位置与校验说明。</p></a>
+        <p class="cta__note">MSI、Android 手机端与 <a href="https://marguerite.gxggm.com/downloads/latest/SHA256SUMS.txt" rel="noopener">SHA256SUMS.txt</a> 同目录；校验步骤见 <a href="download.html">下载页</a>。</p>
       </div>
     </div>
   </section>
@@ -480,22 +389,19 @@
         <li><a href="changelog.html">更新日志</a></li>
         <li><a href="license.html">服务档位</a></li>
         <li><a href="download.html">下载与校验</a></li>
+        <li><a href="https://marguerite.gxggm.com/bca.html">BCA 实验与竞赛</a></li>
       </ul>
     </nav>
     <div class="foot__col">
-      <h2 class="foot__h">运行信息</h2>
+      <h2 class="foot__h">产品</h2>
       <ul class="foot__plain">
-        <li>版本 <code data-ver>0.2.25</code></li>
-        <li>网关 <code>127.0.0.1:18790</code></li>
-        <li>CLI 路由 22 条，四入口共用</li>
-        <li>RPC 方法 557 条，内置工具 76 个</li>
-        <li>架构守卫 16 道 · 界面语言 7 种</li>
+        <li><a href="download.html">下载桌面端</a></li>
+        <li><a href="pro.html#plans">模型与方案</a></li>
+        <li><a href="license.html">服务档位</a></li>
+        <li><a href="changelog.html">更新日志</a></li>
       </ul>
     </div>
   </div>
-  <p class="foot__end">站内数字与口径见各节注记；没有分项的地方明确写「未分项统计」，不用 0 冒充。</p>
-  <!-- 后台连通状态：同源部署下显示真实版本与时间；不可达时写明失败原因，不写成「暂无数据」。 -->
-  <p class="foot__status" data-backend-status data-backend-scope="status" hidden></p>
   <!-- 页脚小屋剪影：品牌片“山顶加冕”段黑石小屋的原创描摹；装饰性，雏菊动画不受影响 -->
   <img class="foot__cabin" src="assets/brand/svg/cabin-silhouette.svg" alt="" aria-hidden="true" loading="lazy" decoding="async">
 </footer>
@@ -503,16 +409,17 @@
 <!-- 窄屏常驻下载条：过了首屏才出现，到下载区自动收起 -->
 <div class="dock" data-dock>
   <div class="dock__meta">
-    <b>Marguerite 0.2.25</b>
-    <span>Windows x64，约 421 MB</span>
+    <b data-ver>Marguerite 0.2.25</b>
+    <span>Windows x64，约 500 MB</span>
   </div>
   <a class="btn btn--solid"
-     href="https://github.com/KLJyouth1/Marguerite-Releases/releases/latest/download/MargueriteDownloader.exe"
-     rel="noopener" aria-label="下载 Marguerite 专用下载器">专用下载</a>
+     href="https://marguerite.gxggm.com/downloads/latest/Marguerite-Setup-x64.exe"
+     rel="noopener" aria-label="下载 Marguerite Windows 安装程序">下载安装程序</a>
 </div>
 
 <script src="pricing.js" defer></script>
 <script src="motion.js" defer></script>
+<script src="motion2.js" defer></script>
 <script src="main.js" defer></script>
 <script src="assets/brand/quantum/quantum-mark.js" defer></script>
 <script src="assets/brand-bloom.js" defer></script>

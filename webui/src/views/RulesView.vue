@@ -309,7 +309,7 @@ onMounted(load)
 .rules-grid {
   display: grid;
   grid-template-columns: minmax(220px, 320px) minmax(0, 1fr);
-  gap: 16px;
+  gap: var(--sp-4);
   align-items: start;
 }
 @media (max-width: 1100px) {
@@ -321,13 +321,13 @@ onMounted(load)
   border: 1px solid var(--border);
   border-radius: var(--radius-md);
   background: var(--bg-surface);
-  padding: 12px;
+  padding: var(--sp-3);
 }
 .rules-card__head {
   display: flex;
   justify-content: space-between;
-  gap: 8px;
-  padding-bottom: 8px;
+  gap: var(--sp-2);
+  padding-bottom: var(--sp-2);
   border-bottom: 1px solid var(--border);
   color: var(--text);
   font-size: var(--fs-sm);
@@ -341,9 +341,9 @@ onMounted(load)
 .rules-list__item {
   display: flex;
   flex-direction: column;
-  gap: 4px;
+  gap: var(--sp-1);
   width: 100%;
-  padding: 8px;
+  padding: var(--sp-2);
   border: 0;
   border-radius: var(--radius-sm);
   background: transparent;
@@ -364,7 +364,7 @@ onMounted(load)
 .rules-list__meta {
   display: flex;
   flex-wrap: wrap;
-  gap: 6px;
+  gap: var(--sp-2);
   align-items: center;
 }
 .rules-badge {
@@ -386,8 +386,8 @@ onMounted(load)
   font-size: var(--fs-xs);
 }
 .rules-note {
-  margin: 0 0 12px;
-  padding: 8px 10px;
+  margin: 0 0 var(--sp-3);
+  padding: var(--sp-2) var(--sp-3);
   border: 1px solid var(--border);
   border-radius: var(--radius-sm);
   color: var(--text-muted);
@@ -401,13 +401,13 @@ onMounted(load)
 .rules-editor {
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: var(--sp-2);
   min-height: 420px;
 }
 .rules-field {
   display: flex;
   flex-direction: column;
-  gap: 4px;
+  gap: var(--sp-1);
 }
 .rules-field--grow {
   flex: 1;
@@ -415,7 +415,7 @@ onMounted(load)
 }
 .rules-row {
   display: flex;
-  gap: 12px;
+  gap: var(--sp-3);
   align-items: flex-end;
   flex-wrap: wrap;
 }
@@ -435,7 +435,7 @@ onMounted(load)
 }
 .rules-check {
   display: flex;
-  gap: 6px;
+  gap: var(--sp-2);
   align-items: center;
   color: var(--text-muted);
   font-size: var(--fs-sm);
@@ -443,7 +443,7 @@ onMounted(load)
 .rules-textarea {
   flex: 1;
   min-height: 300px;
-  padding: 10px;
+  padding: var(--sp-3);
   border: 1px solid var(--border-strong);
   border-radius: var(--radius-sm);
   background: var(--bg-surface);
@@ -455,7 +455,7 @@ onMounted(load)
 }
 .rules-actions {
   display: flex;
-  gap: 8px;
+  gap: var(--sp-2);
   align-items: center;
 }
 .rules-danger {

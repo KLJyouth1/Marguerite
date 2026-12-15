@@ -1,0 +1,90 @@
+{
+  "record_type": "episode",
+  "schema_version": "harnessmm-real-task-episode/v1",
+  "run_id": "real-budget8",
+  "episode_id": "real-budget8-PY-REPAIR-001",
+  "task_id": "PY-REPAIR-001",
+  "demo": false,
+  "status": "completed",
+  "started_at": "2026-12-04T05:19:58.672752Z",
+  "terminal_at": "2026-12-04T05:20:12.949007Z",
+  "duration_ms": 14276.269,
+  "judgment": {
+    "status": "passed",
+    "method": "pytest_exit_code_and_workspace_diff",
+    "reason": "PROVIDER_MODE=live\nREQUESTS=6\nMODEL_OUTPUT_CONSUMED=True\nTTFT_MS=[8443.151]\nTOKEN_USAGE_TOTAL=77588（live 真实 usage）\nJUDGMENT=模型输出被工具链消费，产物与校验均通过。"
+  },
+  "tool_calls": [
+    {
+      "key": "write",
+      "tool": "write_file",
+      "expected": {
+        "path": "solution.py"
+      },
+      "actual": {
+        "path": "solution.py",
+        "content": "\"\"\"Workspace path normalization helpers.\"\"\"\n\n\ndef normalize_workspace_path(path):\n    \"\"\"Normalize a workspace-relative path to forward-slash form.\n\n    - strips surrounding whitespace\n    - converts backslashes to forward slashes\n    - empty (or whitespace-only) input normalizes to '.'\n    \"\"\"\n    if path is None:\n        return '.'\n    cleaned = str(path).strip().replace('\\\\', '/')\n    if not cleaned:\n        return '.'\n    return cleaned\n"
+      },
+      "match": "correct",
+      "execution_status": "succeeded",
+      "expected_failure": false,
+      "duration_ms": 29,
+      "output_excerpt": "wrote 445 bytes to solution.py",
+      "exit_code": null
+    },
+    {
+      "key": "test",
+      "tool": "shell_exec",
+      "expected": {
+        "command": "python -m unittest discover -s . -p test_*.py",
+        "expected_exit_code": 0
+      },
+      "actual": {
+        "command": "python -m unittest discover -s . -p test_*.py"
+      },
+      "match": "correct",
+      "execution_status": "succeeded",
+      "expected_failure": false,
+      "duration_ms": 241,
+      "output_excerpt": "[exit 0] [shell default] [cwd D:\\Downloads\\Marguerite\\docs\\design\\harnessmm\\04-bench\\real-results\\real-budget8\\episodes\\PY-REPAIR-001\\workspace] \n--- stdout ---\n\n--- stderr ---\n..\r\n----------------------------------------------------------------------\r\nRan 2 tests in 0.000s\r\n\r\nOK",
+      "exit_code": 0
+    }
+  ],
+  "missing_required_calls": [],
+  "unjudged_calls": 0,
+  "model": {
+    "call_count": 6,
+    "usage_complete": true,
+    "ttft_ms": [
+      8443.151
+    ]
+  },
+  "token": {
+    "prompt": 76892,
+    "completion": 696,
+    "total": 77588,
+    "usage_complete": true
+  },
+  "output_excerpt": "PROVIDER_MODE=live\nREQUESTS=6\nMODEL_OUTPUT_CONSUMED=True\nTTFT_MS=[8443.151]\nTOKEN_USAGE_TOTAL=77588（live 真实 usage）\nJUDGMENT=模型输出被工具链消费，产物与校验均通过。",
+  "artifacts": [
+    {
+      "path": "adapter-evidence.json",
+      "sha256": "93ad95bbaa92f166b7a78e246db6b0c67bd711d9ab743c835bb84ec064727118"
+    },
+    {
+      "path": "workspace/solution.py",
+      "sha256": "2d0c61ef59b5d778b061c086d72a54b4d62d83a1809dc2c4eee69997c6700100"
+    }
+  ],
+  "bad_case": {
+    "is_bad_case": false,
+    "category": null,
+    "reason": ""
+  },
+  "measurement": {
+    "provider_kind": "live",
+    "values_synthetic": false,
+    "metrics_eligible_for_baseline": true,
+    "note": "live provider：Token 来自产品 usage.db 的真实 usage_events 行；TTFT 为客户端首个 text_delta 实测。"
+  }
+}

@@ -595,10 +595,18 @@ def classify_methods(declared: list[str], rust: set[str], py: set[str],
 
 
 def selftest() -> bool:
-    """判据自检：新增「有实现、UI 无引用」的声明必须被 B 轴拦下。
+    """判据自检：分类判据与**生产棘轮**都必须按预期红/绿。
 
-    这一组断言全部走生产用的 [`classify_methods`]，不是另写一份判据 ——
+    这一组断言全部走生产用的 [`classify_methods`] 与 [`ratchet`]，不是另写一份判据 ——
     否则自检绿了而生产判据坏了，是比没有自检更糟的假绿。
+
+    2026-12-07 修复的缺口：旧自检只测合成夹具的分类，棘轮部分用
+    `bool(set(now) - set(base))` **另写了一份判据**（既没调用生产 `ratchet()`，
+    也没有任何「基线被放宽 / added 非空」的会红夹具）。真实事故是有人绕过
+    `--update-baseline` 手工把 `scripts/wiring-baseline.json` 的 B 轴从 7 条放宽到
+    10 条 —— 那种改法让 `added` 变空、门禁转绿，而自检对此完全无感。现在棘轮夹具
+    一律经生产 `ratchet()`，且**至少一条夹具必须判红**（added 非空 / 同条数但条目
+    不同 / 空基线 + 非空现状），红读数由 `ratchet()` 自己打印。
     """
     res = classify_methods(
         ["selftest.orphan", "selftest.wired", "selftest.test_only"],
@@ -608,11 +616,16 @@ def selftest() -> bool:
         {"selftest.test_only"},
     )
     ok = True
+    fixtures = 0
+    want_green = 0
+    want_red = 0
+
     def expect(cond: bool, msg: str) -> None:
         nonlocal ok
         if not cond:
             ok = False
             print(f"[FAIL] selftest: {msg}")
+
     expect("selftest.orphan" in res["B_implemented_no_shipped_consumer"],
            "UI 无引用的新声明必须进 B 轴")
     expect("selftest.orphan" not in res["A_ghost_declared"],
@@ -621,10 +634,46 @@ def selftest() -> bool:
            "仅测试引用必须进 C 轴")
     expect("selftest.wired" not in res["B_implemented_no_shipped_consumer"],
            "已接通的方法不得进 B 轴")
-    # 棘轮：空基线 + 一条新孤儿 = 新增，必须判红。
-    base: list[str] = []
-    now = ["selftest.orphan"]
-    expect(bool(set(now) - set(base)), "棘轮必须把新增项判为回归")
+
+    def ratchet_fixture(name: str, now: list[str], base: list[str],
+                        green: bool, why: str) -> None:
+        """经生产 [`ratchet`] 判定；`green=False` 即「这条夹具必须判红」。"""
+        nonlocal ok, fixtures, want_green, want_red
+        fixtures += 1
+        if green:
+            want_green += 1
+        else:
+            want_red += 1
+        got = bool(ratchet(name, now, base))
+        if got != green:
+            ok = False
+            print(f"[FAIL] selftest: 棘轮夹具 {name} 期望{'绿' if green else '红'}，"
+                  f"实测{'绿' if got else '红'}（{why}）")
+
+    baseline_7 = [f"selftest.debt-{i}" for i in range(7)]
+    # 正例：与基线一致 → 绿；债务减少 → 绿（棘轮只准减不准增）。
+    ratchet_fixture("selftest.ratchet_same_as_baseline", list(baseline_7),
+                    list(baseline_7), True, "与基线一致必须绿")
+    ratchet_fixture("selftest.ratchet_debt_reduced", baseline_7[:5],
+                    list(baseline_7), True, "债务减少必须绿")
+    # 会红夹具：基线被放宽（现状多出 3 条，added 非空）→ 必须红。
+    # 这正是「手工把 B 轴基线从 7 条放宽到 10 条」被掩盖时的形状。
+    ratchet_fixture("selftest.ratchet_baseline_relaxed",
+                    baseline_7 + ["selftest.new-1", "selftest.new-2", "selftest.new-3"],
+                    list(baseline_7), False, "added 非空（基线被放宽）必须红")
+    # 会红夹具：条数相同但条目不同 —— 只比条数的判据会假绿。
+    ratchet_fixture("selftest.ratchet_same_count_swapped",
+                    ["selftest.keep", "selftest.swapped"],
+                    ["selftest.keep", "selftest.gone"], False,
+                    "同条数但条目不同必须红")
+    # 会红夹具：空基线 + 非空现状（整轴新增）→ 必须红。
+    ratchet_fixture("selftest.ratchet_empty_baseline", ["selftest.orphan"], [],
+                    False, "空基线 + 新增项必须红")
+
+    print(f"SELFTEST_AXES={len(RATCHET_KEYS)}")
+    print(f"SELFTEST_FIXTURES={fixtures}")
+    print(f"SELFTEST_EXPECT_GREEN={want_green}")
+    print(f"SELFTEST_EXPECT_RED={want_red}")
     print("WIRING_SELFTEST: " + ("PASS" if ok else "FAIL"))
     return ok
 

@@ -1,0 +1,38 @@
+{
+  "identifier": "com.marguerite.workbench.view-windows",
+  "description": "多屏视图窗口（window.open 开出的 view-* 窗口）：窗口自身控制 + 控制台只读/通知类宿主命令。写类宿主命令（安装/回滚/重启更新、侧车启停、自启设置、授权激活与购买、桌宠控制、下载器、诊断导出、devtools）仍只在主窗口可用。边界如实说明：Tauri capability 约束的是「哪个窗口能调用」，不是「能操作哪个窗口」，因此这里不给任何窗口编排类命令，跨窗口编排一律走网关 window.* RPC。",
+  "windows": [
+    "view-*"
+  ],
+  "permissions": [
+    "core:default",
+    "core:window:allow-start-dragging",
+    "core:window:allow-close",
+    "core:window:allow-minimize",
+    "core:window:allow-toggle-maximize",
+    "core:window:allow-set-focus",
+    "allow-app-version-info",
+    "allow-app-startup-diagnostics",
+    "allow-app-control-url",
+    "allow-license-status",
+    "allow-license-refresh",
+    "allow-update-recovery-state",
+    "allow-check-for-updates",
+    "allow-update-preflight",
+    "allow-sidecar-status",
+    "allow-sidecar-log-dir",
+    "allow-notify-turn-ended",
+    "allow-notify-blocked",
+    "allow-autostart-status",
+    "allow-diagnostics-export-status",
+    "allow-toolchain-probe",
+    "allow-open-url",
+    "allow-reveal-path"
+  ],
+  "remote": {
+    "urls": [
+      "http://localhost:18790/*",
+      "http://127.0.0.1:18790/*"
+    ]
+  }
+}

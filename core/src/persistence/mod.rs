@@ -17,6 +17,7 @@ thread_local! {
 pub mod activity_store;
 pub mod config;
 pub(crate) mod fault_inject;
+pub mod migrations;
 pub mod safe_mode;
 pub mod session;
 pub mod task_queue;
@@ -24,8 +25,38 @@ pub mod upgrade_guard;
 
 pub use task_queue::{Task, TaskHandler, TaskQueue, TaskStatus};
 
+/// SQLite `busy_timeout` 默认值（30 秒）。
+///
+/// 为什么从 5s 提到 30s：长稳运行下 `usage` / `sessions` / `tool-ledger` 多个入口
+/// 并发写同一个库，5s 在 WAL 写锁排队 + 归档轮转时会直接把「等一下就好」翻译成
+/// `SQLITE_BUSY` 失败。30s 只是把排队时间还给 SQLite，不改变任何事务语义。
+const SQLITE_BUSY_TIMEOUT_MS_DEFAULT: u64 = 30_000;
+const SQLITE_BUSY_TIMEOUT_MS_ENV: &str = "MARGUERITE_SQLITE_BUSY_TIMEOUT_MS";
+
+/// 当前生效的 `busy_timeout`（env 可覆盖；非法值回落默认并告警）。
+///
+/// 进程内只解析一次：多库共用同一份等待预算，避免每次建连接都读环境变量。
+pub fn sqlite_busy_timeout() -> std::time::Duration {
+    static CACHE: std::sync::OnceLock<std::time::Duration> = std::sync::OnceLock::new();
+    *CACHE.get_or_init(|| match std::env::var(SQLITE_BUSY_TIMEOUT_MS_ENV) {
+        Ok(raw) => match raw.trim().parse::<u64>() {
+            Ok(v) if v > 0 => std::time::Duration::from_millis(v),
+            _ => {
+                tracing::warn!(
+                    env = SQLITE_BUSY_TIMEOUT_MS_ENV,
+                    value = %raw,
+                    default = SQLITE_BUSY_TIMEOUT_MS_DEFAULT,
+                    "SQLite busy_timeout 环境变量非法，回落到默认值"
+                );
+                std::time::Duration::from_millis(SQLITE_BUSY_TIMEOUT_MS_DEFAULT)
+            }
+        },
+        Err(_) => std::time::Duration::from_millis(SQLITE_BUSY_TIMEOUT_MS_DEFAULT),
+    })
+}
+
 /// 打开一个 SQLite 库后统一施加的写盘三件套：`journal_mode=WAL` + `synchronous=NORMAL`
-/// + `busy_timeout=5s`。**返回实际生效的 journal 模式**（不是请求的那个）。
+/// + `busy_timeout`（默认 30s，env 可覆盖）。**返回实际生效的 journal 模式**（不是请求的那个）。
 ///
 /// 为什么要集中在一处：默认组合是 `journal_mode=DELETE` + `synchronous=FULL`，于是
 /// **每条语句 = 一次独立事务 + 建/删 journal + 一次 fsync**。本仓已经两次因此栽过：
@@ -75,7 +106,7 @@ pub fn apply_sqlite_write_pragmas(
             "设置 synchronous 失败，沿用库默认值"
         );
     }
-    if let Err(err) = db.busy_timeout(std::time::Duration::from_secs(5)) {
+    if let Err(err) = db.busy_timeout(sqlite_busy_timeout()) {
         tracing::warn!(db = %label, error = %err, "设置 busy_timeout 失败");
     }
     mode
@@ -88,7 +119,8 @@ pub fn sqlite_journal_mode(path: &std::path::Path) -> Option<String> {
         rusqlite::OpenFlags::SQLITE_OPEN_READ_ONLY | rusqlite::OpenFlags::SQLITE_OPEN_NO_MUTEX,
     )
     .ok()?;
-    db.query_row("PRAGMA journal_mode", [], |row| row.get(0)).ok()
+    db.query_row("PRAGMA journal_mode", [], |row| row.get(0))
+        .ok()
 }
 
 /// 原子写 JSON 文本到 `path`（先写同目录 `*.tmp`，再 `rename` 覆盖）。
@@ -100,11 +132,34 @@ pub fn sqlite_journal_mode(path: &std::path::Path) -> Option<String> {
 /// 且表面无感知（内置数据会被重新 seed，看起来「只是重置了」）。
 ///
 /// `rename` 在同一文件系统内是**原子**的：读者要么看到旧内容、要么看到完整
-/// 新内容，没有中间态。临时路径不可用（权限不足/跨设备）时退回直写——
-/// 保证调用方主流程不被持久化失败阻断（与仓库各处 `let _ =` 的健壮性约定一致）。
+/// 新内容，没有中间态。临时文件在 rename 前 `sync_all`，rename 后（unix）同步
+/// 父目录，因此该承诺对**掉电**也成立，而不只是进程崩溃。临时路径不可用
+/// （权限不足/跨设备）时退回直写——保证调用方主流程不被持久化失败阻断
+/// （与仓库各处 `let _ =` 的健壮性约定一致）。
 ///
 /// 已按此模式修复的调用点：`agent::store`（R13）、`memory::recall`（R9）、
 /// `memory::synapse::save_to`、`cache::save`。新增 JSON 落盘一律走本函数。
+fn write_bytes_sync(path: &std::path::Path, raw: &[u8]) -> std::io::Result<()> {
+    use std::io::Write;
+    let mut file = std::fs::File::create(path)?;
+    file.write_all(raw)?;
+    // 掉电/硬复位时，rename 可能先落元数据；数据块必须先落盘，否则目标文件
+    // 可能变成 0 字节/半截（模块头承诺的「不会半截」只覆盖进程崩溃）。
+    file.sync_all()
+}
+
+#[cfg(unix)]
+fn sync_parent_dir(path: &std::path::Path) {
+    if let Some(parent) = path.parent() {
+        if let Ok(dir) = std::fs::File::open(parent) {
+            let _ = dir.sync_all();
+        }
+    }
+}
+
+#[cfg(not(unix))]
+fn sync_parent_dir(_path: &std::path::Path) {}
+
 pub fn write_json_atomic(path: &std::path::Path, raw: &str) -> std::io::Result<()> {
     // 升级预检未通过时，调用方在这里拿不到写句柄；seed/save 不能靠各自自觉跳过。
     let _permit = upgrade_guard::write_permit()
@@ -133,17 +188,22 @@ pub fn write_json_atomic(path: &std::path::Path, raw: &str) -> std::io::Result<(
         .unwrap_or_else(|| std::ffi::OsString::from("atomic"));
     tmp_name.push(".tmp");
     let tmp = path.with_file_name(tmp_name);
-    match std::fs::write(&tmp, raw.as_bytes()) {
+    match write_bytes_sync(&tmp, raw.as_bytes()) {
         Ok(()) => {
             // W7：写出口计数。挂在「成功写出」之后，失败的写不计 ——
             // 否则磁盘满/权限错也会被算进「本进程写了 N 次」，那个数就没意义了。
             crate::observability::io_report::tally_write(raw.len() as u64);
             match std::fs::rename(&tmp, path) {
-                Ok(()) => Ok(()),
+                Ok(()) => {
+                    sync_parent_dir(path);
+                    Ok(())
+                }
                 Err(e) => {
                     let _ = std::fs::remove_file(&tmp);
                     // rename 失败（典型：跨设备/目标被占用）→ 退回直写，至少不丢新数据
-                    std::fs::write(path, raw.as_bytes()).map(|_| ()).or(Err(e))
+                    write_bytes_sync(path, raw.as_bytes())
+                        .map(|_| ())
+                        .or(Err(e))
                 }
             }
         }
@@ -207,11 +267,8 @@ mod tests {
 
     #[test]
     fn write_json_atomic_leaves_no_tmp_and_roundtrips() {
-        let dir = std::env::temp_dir().join(format!(
-            "marg_atomic_{}_{}",
-            std::process::id(),
-            line!()
-        ));
+        let dir =
+            std::env::temp_dir().join(format!("marg_atomic_{}_{}", std::process::id(), line!()));
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).expect("建临时目录");
         let target = dir.join("agents.json");
@@ -246,11 +303,8 @@ mod tests {
     #[test]
     fn harden_private_file_makes_it_owner_only() {
         use std::os::unix::fs::PermissionsExt;
-        let dir = std::env::temp_dir().join(format!(
-            "marg_harden_{}_{}",
-            std::process::id(),
-            line!()
-        ));
+        let dir =
+            std::env::temp_dir().join(format!("marg_harden_{}_{}", std::process::id(), line!()));
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).expect("建临时目录");
         let target = dir.join(".env");
@@ -279,12 +333,8 @@ mod tests {
         // （2026-10-30 门禁实测：reopen 时报 unable to open database file）。
         static SEQ: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
         let n = SEQ.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
-        let dir = std::env::temp_dir().join(format!(
-            "marg_wal_{}_{}_{}",
-            std::process::id(),
-            n,
-            tag
-        ));
+        let dir =
+            std::env::temp_dir().join(format!("marg_wal_{}_{}_{}", std::process::id(), n, tag));
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).expect("建临时目录");
         let path = dir.join(format!("{tag}.db"));
@@ -305,7 +355,9 @@ mod tests {
             .query_row("PRAGMA journal_mode", [], |r| r.get(0))
             .unwrap();
         assert_eq!(effective, "wal", "返回值必须与库里的实际模式一致");
-        let sync: i64 = conn.query_row("PRAGMA synchronous", [], |r| r.get(0)).unwrap();
+        let sync: i64 = conn
+            .query_row("PRAGMA synchronous", [], |r| r.get(0))
+            .unwrap();
         assert_eq!(sync, 1, "NORMAL == 1");
     }
 
@@ -322,7 +374,9 @@ mod tests {
             apply_sqlite_write_pragmas(&conn2, "unit.db", "NORMAL").as_str(),
             "wal"
         );
-        let rows: i64 = conn2.query_row("SELECT count(*) FROM t", [], |r| r.get(0)).unwrap();
+        let rows: i64 = conn2
+            .query_row("SELECT count(*) FROM t", [], |r| r.get(0))
+            .unwrap();
         assert_eq!(rows, 1, "WAL 往返后数据仍在");
         let _ = std::fs::remove_dir_all(p.parent().unwrap());
     }
@@ -332,7 +386,9 @@ mod tests {
         // 审计库的口径：借 WAL 省 journal 反复建删，但不降 durability。
         let (_p, conn) = tmp_db("full");
         apply_sqlite_write_pragmas(&conn, "audit.db", "FULL");
-        let sync: i64 = conn.query_row("PRAGMA synchronous", [], |r| r.get(0)).unwrap();
+        let sync: i64 = conn
+            .query_row("PRAGMA synchronous", [], |r| r.get(0))
+            .unwrap();
         assert_eq!(sync, 2, "FULL == 2；审计记录不能为省写入而冒掉电丢失");
     }
 }

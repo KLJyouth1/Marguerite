@@ -7,7 +7,19 @@
  * 不重复实现一套编译器 —— 单一实现，避免两边规则漂移。
  */
 
-export const SCHEMA_VERSION = 1
+import {
+  createSequence,
+  normalizeSequence,
+  type StudioSequence,
+} from './edl'
+
+export * from './edl'
+
+/**
+ * v2 新增 `sequence`（EDL）；v1 的 shots/selectedClipAssetId 仍保留并可无损读入。
+ * 未知字段继续随项目 JSON 原样保留，避免 normalize 抹掉后端/其他任务的扩展。
+ */
+export const SCHEMA_VERSION = 2
 
 /** 时长/帧率/快门角的取值范围（STAGE_RANGES 用）。 */
 const DURATION_SEC_MIN = 1
@@ -273,6 +285,22 @@ export const QUALITY_CHECKS: QualityCheckDef[] = [
   },
 ]
 
+/**
+ * 镜头级重试预算（工单 #38 前端面 / 审计缺口 §4·§10）。
+ *
+ * 上限是导演对本镜「最多抽几次 / 出几条候选 / 花多少钱」的意图声明，随整份
+ * 项目 JSON 往返落库。后端 `budget_of/evaluate_retry` 会消费这些键；实际能否
+ * 重试以 `/budget` gate 和 retry 端点的 409 为准，本地提示不是第二道拦截。
+ */
+export interface ShotBudget {
+  /** 本镜允许的最大生成尝试数（含重试）。 */
+  maxAttempts?: number
+  /** 本镜允许保留的最大候选成片数。 */
+  maxCandidates?: number
+  /** 本镜允许的最大成本（美元）；无成本台账时不可判定。 */
+  maxCostUsd?: number
+}
+
 export interface Shot {
   id: string
   sceneId: string
@@ -319,6 +347,10 @@ export interface Shot {
   plan?: Record<string, unknown>
   /** 每个 stage 字段的来源：spec / inferred / default。 */
   stageSources?: Record<string, string>
+  /** 镜头级重试预算（后端 budget_of/evaluate_retry 消费）。 */
+  budget?: ShotBudget
+  /** 本镜声明的参考资产 id（角色/场景/风格图）；多图进 provider 请求待后端接线。 */
+  referenceAssetIds?: string[]
   storyboard?: StoryboardRow
   capabilityClauses?: CapabilityClause[]
   specRef?: SpecRef
@@ -348,6 +380,51 @@ export interface AssetLineage {
   sourceAssetId?: string
   atSec?: number
   disposition?: { action: string; fromSec?: number; toSec?: number; at?: string }
+  /** 序列渲染血缘；edlHash 对应规范化 EDL，renderHash 还包含源 SHA/输出参数。 */
+  renderJobId?: string
+  edlHash?: string
+  renderHash?: string
+  shotIds?: string[]
+  sourceAssetIds?: string[]
+  clipIds?: string[]
+  outputProfile?: Record<string, unknown>
+}
+
+export interface RenderJob {
+  id: string
+  kind: 'sequence_render'
+  status: 'queued' | 'running' | 'succeeded' | 'failed' | 'interrupted'
+  progress: number
+  attempts: number
+  assetId?: string | null
+  artifactId?: string | null
+  edlHash: string
+  renderHash: string
+  expectedDurationSec: number
+  durationToleranceSec: number
+  durationToleranceReason: string
+  shotIds: string[]
+  sourceAssetIds: string[]
+  clipIds: string[]
+  durationSec?: number | null
+  bytes?: number | null
+  sha256?: string | null
+  errorCode?: string | null
+  errorMessage?: string | null
+  ffmpeg?: { returnCode: number; timeoutSec: number; profile: Record<string, unknown> } | null
+  createdAt: string
+  updatedAt: string
+}
+
+export interface RenderResponse {
+  ok: boolean
+  renderJob: RenderJob
+  job: RenderJob
+  asset: Asset | null
+  edlHash: string
+  durationSec?: number | null
+  shotIds: string[]
+  sourceAssetIds: string[]
 }
 
 export type AssetRole =
@@ -377,8 +454,10 @@ export interface Asset {
   height?: number | null
   durationSec?: number | null
   probe?: { probed?: boolean; reason?: string }
+  /** 只有真实 ffmpeg/ffprobe 成功回写的成片才是 ready；旧资产缺省沿用原语义。 */
+  status?: 'ready' | 'unverified'
   createdAt: string
-  origin: 'generation' | 'upload' | 'trim' | 'frame' | 'assembly'
+  origin: 'generation' | 'upload' | 'trim' | 'frame' | 'assembly' | 'render'
   tags: string[]
   text: string
   lineage: AssetLineage
@@ -391,6 +470,24 @@ export interface Asset {
 export interface JobLogEntry {
   at: string
   message: string
+}
+
+/** 后端逐任务成本记录；unknown 时 usd=0 仅表示未记到价，不是已知免费。 */
+export interface GenerationJobCost {
+  usd?: number | null
+  usdIfCharged?: number | null
+  basis?: string
+  pricePerSecondUsd?: number | null
+  priceSource?: string
+  tier?: string
+  billingOnFailure?: string
+  charged?: boolean
+  seconds?: number | null
+  secondsBasis?: string
+  provider?: string
+  model?: string
+  note?: string
+  pricedAs?: string
 }
 
 export interface GenerationJob {
@@ -414,6 +511,13 @@ export interface GenerationJob {
   firstFrameAssetId?: string | null
   /** 实际请求（provider URL / model / body），用于在任务卡片上如实展示参数。 */
   request?: { url?: string; model?: string; body?: Record<string, unknown> } | null
+  /** 后端成本台账；旧任务或提交前失败可能缺省。 */
+  cost?: GenerationJobCost | null
+  /** 后端 evaluate_retry 的提交时快照与显式覆盖标记。 */
+  budgetGate?: Record<string, unknown> | null
+  budgetOverride?: boolean
+  failureLabel?: string
+  workflowRunId?: string
 }
 
 export interface ReviewCheck {
@@ -593,6 +697,10 @@ export interface StudioProject {
   shots: Shot[]
   assets: Asset[]
   jobs: GenerationJob[]
+  /** canonical EDL 的 ffmpeg 渲染任务；旧项目缺省为空。 */
+  renderJobs?: RenderJob[]
+  /** v2 执行/成片层；旧项目在 normalize 时由 shots + selectedClipAssetId 派生。 */
+  sequence: StudioSequence
   canvas: CanvasState
   workflow: { nodes: WorkflowNode[]; edges: WorkflowEdge[] }
   /** 人物/道具/地点/状态连续性契约；旧项目缺省即 legacy。 */
@@ -602,6 +710,8 @@ export interface StudioProject {
   spec?: SpecEnvelope
   /** 量具跑出来的「要求 vs 能力」实测证据（按 requirement id 保留最新一条）。 */
   capabilityEvidence?: CapabilityEvidence[]
+  /** 显式预算覆盖的前端审计记录；操作者由用户声明，不冒充认证身份。 */
+  budgetOverrides?: Array<Record<string, unknown>>
 }
 
 export interface VideoLimits {
@@ -742,6 +852,7 @@ export function createProject(title = '未命名制片项目'): StudioProject {
     shots: [shot],
     assets: [],
     jobs: [],
+    sequence: createSequence(),
     canvas: { nodes: [], viewport: { x: 0, y: 0, zoom: 1 } },
     workflow: { nodes: [], edges: [] },
   }
@@ -867,6 +978,20 @@ function normalizeQuality(raw: unknown): ShotQuality | undefined {
   }
 }
 
+function normalizeBudget(raw: unknown): ShotBudget | undefined {
+  if (!isRecord(raw)) return undefined
+  const positive = (value: unknown): number | undefined =>
+    typeof value === 'number' && Number.isFinite(value) && value > 0 ? value : undefined
+  const budget: ShotBudget = {}
+  const maxAttempts = positive(raw.maxAttempts)
+  const maxCandidates = positive(raw.maxCandidates)
+  const maxCostUsd = positive(raw.maxCostUsd)
+  if (maxAttempts !== undefined) budget.maxAttempts = maxAttempts
+  if (maxCandidates !== undefined) budget.maxCandidates = maxCandidates
+  if (maxCostUsd !== undefined) budget.maxCostUsd = maxCostUsd
+  return Object.keys(budget).length ? budget : undefined
+}
+
 function normalizeShot(raw: unknown, index: number): Shot | null {
   if (!isRecord(raw)) return null
   const durationSec =
@@ -887,6 +1012,8 @@ function normalizeShot(raw: unknown, index: number): Shot | null {
     postOnly: stringList(raw.postOnly),
     modelCanDo: stringList(raw.modelCanDo),
     stage: normalizeStage(raw.stage),
+    budget: normalizeBudget(raw.budget),
+    referenceAssetIds: stringList(raw.referenceAssetIds),
     promptVersions: Array.isArray(raw.promptVersions)
       ? raw.promptVersions
           .map((item, i) => normalizePromptVersion(item, i))
@@ -921,7 +1048,8 @@ function normalizeAsset(raw: unknown, index: number): Asset | null {
     bytes: typeof raw.bytes === 'number' && Number.isFinite(raw.bytes) ? raw.bytes : 0,
     sha256: pickString(raw.sha256),
     createdAt: pickString(raw.createdAt),
-    origin: pickEnum(raw.origin, ['generation', 'upload', 'trim', 'frame', 'assembly'] as const, 'upload'),
+    origin: pickEnum(raw.origin, ['generation', 'upload', 'trim', 'frame', 'assembly', 'render'] as const, 'upload'),
+    status: raw.status === 'ready' || raw.status === 'unverified' ? raw.status : undefined,
     tags: stringList(raw.tags),
     text: pickString(raw.text),
     lineage: isRecord(raw.lineage) ? (raw.lineage as AssetLineage) : {},
@@ -999,8 +1127,19 @@ export function normalizeProject(raw: unknown): StudioProject {
     typeof value === 'number' && Number.isFinite(value) ? value : fallback
   const brief = isRecord(src.brief) ? src.brief : {}
   const workflow = isRecord(src.workflow) ? src.workflow : {}
+  const assets = Array.isArray(src.assets)
+    ? src.assets.map((item, i) => normalizeAsset(item, i)).filter((item): item is Asset => item !== null)
+    : []
+  const jobs = Array.isArray(src.jobs)
+    ? src.jobs.map((item, i) => normalizeJob(item, i)).filter((item): item is GenerationJob => item !== null)
+    : []
+  // `edl` 是读取兼容别名，不是第二份可写真相；返回前移除，避免旧副本与 sequence 漂移。
+  const source = { ...src }
+  delete source.edl
+  const rawSequence = src.sequence === undefined ? src.edl : src.sequence
+  const sequence = normalizeSequence(rawSequence, assets, shots)
   return {
-    ...(src as unknown as StudioProject),
+    ...(source as unknown as StudioProject),
     schemaVersion: SCHEMA_VERSION,
     id: pickString(src.id) || base.id,
     title: pickString(src.title, base.title) || base.title,
@@ -1016,12 +1155,9 @@ export function normalizeProject(raw: unknown): StudioProject {
     },
     scenes,
     shots,
-    assets: Array.isArray(src.assets)
-      ? src.assets.map((item, i) => normalizeAsset(item, i)).filter((item): item is Asset => item !== null)
-      : [],
-    jobs: Array.isArray(src.jobs)
-      ? src.jobs.map((item, i) => normalizeJob(item, i)).filter((item): item is GenerationJob => item !== null)
-      : [],
+    assets,
+    jobs,
+    sequence,
     canvas: {
       nodes: Array.isArray(canvas.nodes)
         ? canvas.nodes.map(normalizeCanvasNode).filter((item): item is CanvasNode => item !== null)
@@ -1573,4 +1709,219 @@ export function formatBytes(bytes: number): string {
     unit += 1
   }
   return `${value.toFixed(value >= 10 || unit === 0 ? 0 : 1)} ${units[unit]}`
+}
+
+// --------------------------------------------------------------------------- //
+// 工单 #38 前端面：重试预算 / 候选对比 / 首尾帧参考 / 版本回滚 / 资产卡
+// 全部是从真实项目 JSON 派生的纯函数——后端无新端点时，界面据此显示真值与诚实边界，
+// 绝不伪造候选、成本、引用或拦截。
+// --------------------------------------------------------------------------- //
+
+/** 本镜的全部生成任务（数组顺序即时间顺序，真实血缘）。 */
+export function shotJobs(project: StudioProject, shotId: string): GenerationJob[] {
+  return project.jobs.filter(job => job.shotId === shotId)
+}
+
+/**
+ * 本镜候选成片：血缘指回本镜的视频资产。多次生成/重试自然沉淀为多候选；
+ * 排除 `origin: 'frame'`（抽帧产物是图片，不是成片）。
+ */
+export function shotCandidates(project: StudioProject, shotId: string): Asset[] {
+  return project.assets.filter(
+    asset => asset.kind === 'video' && asset.lineage?.shotId === shotId && asset.origin !== 'frame',
+  )
+}
+
+/**
+ * 本镜已发生的尝试次数。审计 §4 说明「每次重试是一个新 job」，
+ * 所以镜头级尝试数 = 该镜 job 数；无 job 时回落到 0，不猜。
+ */
+export function shotAttemptCount(project: StudioProject, shotId: string): number {
+  return shotJobs(project, shotId).length
+}
+
+/** 审片结论排序：PASS 最优，未审片垫底；用于候选对比视图默认排序。 */
+const VERDICT_RANK: Record<string, number> = { PASS: 0, RETRY: 2, FAIL: 3 }
+export function verdictRank(asset: Asset): number {
+  const code = asset.review?.verdict?.code
+  if (code && code in VERDICT_RANK) return VERDICT_RANK[code]
+  if (asset.review?.status === 'succeeded') return 1 // 审完但结论码不在已知集：中间档
+  return 4 // 未审片 / 审片中 / 审片失败
+}
+
+export type BudgetStatus = 'unset' | 'ok' | 'warn' | 'exceeded'
+
+export interface BudgetUsage {
+  attempts: number
+  candidates: number
+  /** 后端逐任务台账合计；unknown/缺失记录不会被当作已知 $0。 */
+  costUsd: number | null
+  /** 已存在 cost 记录的合计（unknown 记录按后端 usd=0 汇总），仅供解释口径。 */
+  recordedCostUsd: number | null
+  costUnknown: boolean
+  costReason: string
+  jobsWithoutCostRecord: number
+  maxAttempts?: number
+  maxCandidates?: number
+  maxCostUsd?: number
+  overAttempts: boolean
+  overCandidates: boolean
+  /** 只有成本已知且达到上限才为 true；不可判定不等于未超。 */
+  overCost: boolean
+  costKnown: boolean
+  status: BudgetStatus
+}
+
+function capFlag(value: number, cap?: number): { over: boolean; warn: boolean } {
+  if (cap === undefined) return { over: false, warn: false }
+  if (value >= cap) return { over: true, warn: false }
+  return { over: false, warn: value >= cap - 1 }
+}
+
+/**
+ * 项目快照中的镜头用量（兼容旧调用）。后端 `/budget` 返回的 gate 是重试前的
+ * 有效裁决，面板应优先使用它；这里的 capFlag 只是本地快照提示，不是拦截依据。
+ */
+export function budgetUsage(project: StudioProject, shot: Shot): BudgetUsage {
+  const jobs = shotJobs(project, shot.id)
+  const attempts = jobs.length
+  const candidates = shotCandidates(project, shot.id).length
+  const budget = shot.budget || {}
+  const a = capFlag(attempts, budget.maxAttempts)
+  const c = capFlag(candidates, budget.maxCandidates)
+  const costRows = jobs.map(job => job.cost).filter((cost): cost is GenerationJobCost => Boolean(cost && typeof cost === 'object'))
+  const missing = jobs.length - costRows.length
+  const unpriced = costRows.some(cost => !cost.basis || cost.basis === 'unknown')
+  const localUnsettled = costRows.some(cost => cost.priceSource === 'local_free')
+  const recorded = costRows.reduce((sum, cost) => {
+    const value = typeof cost.usd === 'number' && Number.isFinite(cost.usd) ? cost.usd : 0
+    return sum + value
+  }, 0)
+  const complete = missing === 0 && !unpriced && !localUnsettled && costRows.length === jobs.length
+  const costKnown = jobs.length === 0 || complete
+  const costUnknown = jobs.length > 0 && !complete
+  const costReason = missing > 0
+    ? 'usage_unreported'
+    : unpriced
+      ? 'unpriced'
+      : localUnsettled
+        ? 'local_free_unsettled'
+        : costRows.length === 0 && jobs.length > 0
+          ? 'usage_unreported'
+          : ''
+  const costUsd = costKnown ? recorded : recorded > 0 ? recorded : null
+  const overCost = costUsd !== null && budget.maxCostUsd !== undefined && costUsd >= budget.maxCostUsd
+  const costWarn = !overCost && costUsd !== null && budget.maxCostUsd !== undefined
+    && budget.maxCostUsd - costUsd <= Math.max(0.01, budget.maxCostUsd * 0.1)
+  const capsSet =
+    budget.maxAttempts !== undefined ||
+    budget.maxCandidates !== undefined ||
+    budget.maxCostUsd !== undefined
+  const exceeded = a.over || c.over || overCost
+  const warn = !exceeded && (a.warn || c.warn || costWarn)
+  const status: BudgetStatus = !capsSet ? 'unset' : exceeded ? 'exceeded' : warn ? 'warn' : 'ok'
+  return {
+    attempts,
+    candidates,
+    costUsd,
+    recordedCostUsd: costRows.length ? recorded : null,
+    costUnknown,
+    costReason,
+    jobsWithoutCostRecord: missing,
+    maxAttempts: budget.maxAttempts,
+    maxCandidates: budget.maxCandidates,
+    maxCostUsd: budget.maxCostUsd,
+    overAttempts: a.over,
+    overCandidates: c.over,
+    overCost,
+    costKnown,
+    status,
+  }
+}
+
+export interface PromptVersionUsage {
+  jobs: number
+  candidates: number
+  /** 该版本候选的审片结论码（来自真实 asset.review.verdict，供回滚参考历史表现）。 */
+  verdicts: string[]
+}
+
+/** 某提示词版本关联的真实生成足迹：任务数 / 候选数 / 候选审片结论。 */
+export function promptVersionUsage(project: StudioProject, versionId: string): PromptVersionUsage {
+  const jobs = project.jobs.filter(job => job.promptVersionId === versionId)
+  const assets = project.assets.filter(
+    asset => asset.kind === 'video' && asset.lineage?.promptVersionId === versionId,
+  )
+  const verdicts = Array.from(
+    new Set(
+      assets
+        .map(asset => asset.review?.verdict?.code)
+        .filter((code): code is string => Boolean(code)),
+    ),
+  )
+  return { jobs: jobs.length, candidates: assets.length, verdicts }
+}
+
+export type AssetCardKind = 'character' | 'location' | 'prop' | 'style'
+
+export interface AssetCard {
+  kind: AssetCardKind
+  id: string
+  name: string
+  referenceAssetIds: string[]
+  /** 有多少镜头引用了该实体：角色/道具进 shot.characters/props、地点进 shot.locationId、风格进每条提示词。 */
+  referenceCount: number
+  anchors?: string[]
+  /** 风格卡无结构化资产，仅取项目简报文本 → 界面须标注派生来源。 */
+  derived?: boolean
+}
+
+/**
+ * 从连续性契约 + 项目简报派生资产卡（审计 §8：当前无独立风格卡/跨项目库）。
+ * 引用计数全部从真实镜头字段算出，不编造跨项目复用数据。
+ */
+export function deriveAssetCards(project: StudioProject): AssetCard[] {
+  const cards: AssetCard[] = []
+  const continuity = project.continuity
+  for (const character of continuity?.characters || []) {
+    cards.push({
+      kind: 'character',
+      id: character.id,
+      name: character.name || character.id,
+      referenceAssetIds: character.referenceAssetIds || [],
+      referenceCount: project.shots.filter(shot => (shot.characters || []).includes(character.id))
+        .length,
+      anchors: character.identityAnchors || [],
+    })
+  }
+  for (const location of continuity?.locations || []) {
+    cards.push({
+      kind: 'location',
+      id: location.id,
+      name: location.name || location.id,
+      referenceAssetIds: location.referenceAssetIds || [],
+      referenceCount: project.shots.filter(shot => shot.locationId === location.id).length,
+    })
+  }
+  for (const prop of continuity?.props || []) {
+    cards.push({
+      kind: 'prop',
+      id: prop.id,
+      name: prop.name || prop.id,
+      referenceAssetIds: prop.referenceAssetIds || [],
+      referenceCount: project.shots.filter(shot => (shot.props || []).includes(prop.id)).length,
+    })
+  }
+  // 风格：brief.style 会进每一条编译后的提示词（见 compilePrompt baseBits），
+  // 但项目里没有「结构化风格卡资产」——所以这张卡是派生的，引用数取镜头总数并显式标 derived。
+  const style = project.brief?.style?.trim()
+  cards.push({
+    kind: 'style',
+    id: 'style:project',
+    name: style || '',
+    referenceAssetIds: [],
+    referenceCount: style ? project.shots.length : 0,
+    derived: true,
+  })
+  return cards
 }

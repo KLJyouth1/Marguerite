@@ -485,7 +485,10 @@ fn exclusion_rule(root: &str, relative: &Path) -> Option<(&'static str, &'static
     // 运行时 PID / 锁文件由活进程持有（例如网关正在跑时 `state/gateway.pid.lock`）。
     // 它们不是不可再生数据，纳入快照只会让预检在“另一个实例还活着”时误报读取失败。
     if lower.ends_with(".pid") || lower.ends_with(".pid.lock") {
-        return Some(("runtime-lock", "运行时 PID/锁文件是瞬时状态，不属于不可再生数据"));
+        return Some((
+            "runtime-lock",
+            "运行时 PID/锁文件是瞬时状态，不属于不可再生数据",
+        ));
     }
     // 实测（2026-11-15，网关在跑时）：`state/gateway.pid.lock` 可以 open，但读到第 1 个
     // 字节就返回 ERROR_LOCK_VIOLATION（原生 os error 33）——活进程用字节区间锁占着它。
@@ -493,7 +496,10 @@ fn exclusion_rule(root: &str, relative: &Path) -> Option<(&'static str, &'static
     // 依赖锁文件（Cargo.lock / poetry.lock …）是有语义的数据，必须留在快照里。
     let file_name = parts.last().copied().unwrap_or("");
     if file_name.ends_with(".lock") && !is_dependency_lockfile(file_name) {
-        return Some(("runtime-lock", "运行时互斥锁会被活进程字节锁占用，读它必然报锁冲突"));
+        return Some((
+            "runtime-lock",
+            "运行时互斥锁会被活进程字节锁占用，读它必然报锁冲突",
+        ));
     }
     // Unix 域套接字是 IPC 端点而非普通文件：既无法快照，收集阶段还会被判成「非常规文件」。
     // Windows 的命名管道不在文件系统里，本就不会被枚举。
@@ -1327,10 +1333,7 @@ enum BackupOutcome {
     SkippedLocked(String),
 }
 
-fn backup_file(
-    file: &CollectedFile,
-    backup_dir: &Path,
-) -> Result<BackupOutcome, GuardError> {
+fn backup_file(file: &CollectedFile, backup_dir: &Path) -> Result<BackupOutcome, GuardError> {
     let relative = manifest_relative(&file.relative)?;
     let destination = backup_dir.join(&file.root).join(&file.relative);
     if let Some(parent) = destination.parent() {
@@ -1338,7 +1341,11 @@ fn backup_file(
             GuardError::preflight(format!("创建备份目录失败 {}: {e}", parent.display()))
         })?;
     }
-    let described = format!("{}/{}", file.root, file.relative.to_string_lossy().replace('\\', "/"));
+    let described = format!(
+        "{}/{}",
+        file.root,
+        file.relative.to_string_lossy().replace('\\', "/")
+    );
     let source_hash = match hash_file_if_present(&file.source) {
         Ok(value) => value,
         Err(error) if error.is_lock_violation() => {
@@ -2101,7 +2108,9 @@ fn dir_size(dir: &Path) -> u64 {
 }
 
 fn dir_age(dir: &Path) -> Option<std::time::Duration> {
-    let modified = std::fs::metadata(dir).and_then(|meta| meta.modified()).ok()?;
+    let modified = std::fs::metadata(dir)
+        .and_then(|meta| meta.modified())
+        .ok()?;
     std::time::SystemTime::now().duration_since(modified).ok()
 }
 
@@ -2404,7 +2413,10 @@ fn set_repair_state(
 ///
 /// 这是数据安全边界，不是性能开关：2026-11-17 两次实测，仅启动网关就永久删除用户的
 /// 升级备份（`std::fs::remove_dir_all`，不进回收站、无确认）。把不可逆动作交回操作者。
-fn preflight_retention_policy(apply_explicitly: bool, mut policy: RetentionPolicy) -> RetentionPolicy {
+fn preflight_retention_policy(
+    apply_explicitly: bool,
+    mut policy: RetentionPolicy,
+) -> RetentionPolicy {
     if !apply_explicitly {
         policy.dry_run = true;
     }
@@ -2444,7 +2456,10 @@ fn preflight_inner(
     // 永久删除（`std::fs::remove_dir_all`，不进回收站），用户没有任何确认机会。
     // 真正的清理必须由操作者显式设置 `MARGUERITE_UPGRADE_BACKUP_APPLY=1`。
     let policy = preflight_retention_policy(
-        std::env::var("MARGUERITE_UPGRADE_BACKUP_APPLY").ok().as_deref() == Some("1"),
+        std::env::var("MARGUERITE_UPGRADE_BACKUP_APPLY")
+            .ok()
+            .as_deref()
+            == Some("1"),
         RetentionPolicy::from_env(),
     );
     let pruned = prune_backups_with(&backup_root, &policy);
@@ -2900,7 +2915,9 @@ mod half_isolation_tests {
         assert!(half_isolation_missing_state_dir(true, false, false, false));
         assert!(half_isolation_missing_state_dir(false, true, false, false));
         // 正常启动（一个都没覆盖）→ 不告警，避免每次启动刷日志
-        assert!(!half_isolation_missing_state_dir(false, false, false, false));
+        assert!(!half_isolation_missing_state_dir(
+            false, false, false, false
+        ));
         // 只覆盖侧车定位不是半隔离
         assert!(!half_isolation_missing_state_dir(false, false, true, false));
         assert!(!half_isolation_missing_state_dir(false, false, false, true));
@@ -2973,14 +2990,20 @@ mod python_state_root_tests {
     fn blank_profile_falls_back_to_the_default_profile() {
         let root = python_state_root(None, os("/tmp/profiles"), Some("  ".into()), None)
             .expect("空白 profile 回退到 default");
-        assert_eq!(root, Path::new("/tmp/profiles").join("default").join("state"));
+        assert_eq!(
+            root,
+            Path::new("/tmp/profiles").join("default").join("state")
+        );
     }
 
     #[test]
     fn without_overrides_the_real_homes_state_directory_is_used() {
         let root = python_state_root(None, None, None, Some(PathBuf::from("/tmp/real")))
             .expect("有真实主目录时可定位");
-        assert_eq!(root, Path::new("/tmp/real").join(".opensquilla").join("state"));
+        assert_eq!(
+            root,
+            Path::new("/tmp/real").join(".opensquilla").join("state")
+        );
     }
 
     #[test]
@@ -3100,7 +3123,9 @@ mod skip_preflight_tests {
     #[test]
     fn only_desktop_only_commands_skip_the_startup_snapshot() {
         assert!(command_skips_preflight(&args(&["mouse", "overlay"])));
-        assert!(command_skips_preflight(&args(&["--safe", "mouse", "click"])));
+        assert!(command_skips_preflight(&args(&[
+            "--safe", "mouse", "click"
+        ])));
         // 会写台账/迁移的命令必须继续跑快照
         assert!(!command_skips_preflight(&args(&["config", "set"])));
         assert!(!command_skips_preflight(&args(&["migrate"])));
@@ -3131,9 +3156,7 @@ mod skip_preflight_tests {
         // 只读探测以外的网关命令仍要走预检（它们会迁移/写台账）
         assert!(!command_skips_preflight(&args(&["gateway"])));
         assert!(!command_skips_preflight(&args(&[
-            "gateway",
-            "--port",
-            "18790"
+            "gateway", "--port", "18790"
         ])));
         // `--health` 只有挂在 gateway/serve 上才是只读探测
         assert!(!command_skips_preflight(&args(&["chat", "--health"])));
@@ -4145,7 +4168,10 @@ mod tests {
         let (root, _rows) = fixture_backups(5, "keep-2");
         let policy = RetentionPolicy::from_keep(Some("2"));
         let report = prune_backups_with(&root, &policy);
-        assert_eq!(remaining(&root), vec!["upgrade-00-0".to_string(), "upgrade-01-0".to_string()]);
+        assert_eq!(
+            remaining(&root),
+            vec!["upgrade-00-0".to_string(), "upgrade-01-0".to_string()]
+        );
         assert_eq!(report.removed_backups, 3);
         assert_eq!(report.kept_backups, 2);
         let _ = std::fs::remove_dir_all(&root);
@@ -4167,7 +4193,11 @@ mod tests {
             .unwrap();
 
         let report = prune_backups_with(&root, &RetentionPolicy::from_keep(Some("0")));
-        assert_eq!(remaining(&root).len(), rows.len() + 1, "关闭清理时一个目录都不该少");
+        assert_eq!(
+            remaining(&root).len(),
+            rows.len() + 1,
+            "关闭清理时一个目录都不该少"
+        );
         assert_eq!(report.removed_backups, 0);
         assert_eq!(report.removed_orphans, 0);
         assert_eq!(report.freed_bytes, 0);
@@ -4204,7 +4234,11 @@ mod tests {
 
         let report = prune_backups_with(&root, &policy);
 
-        assert_eq!(remaining(&root).len(), rows.len(), "dry-run 必须一个目录都不少");
+        assert_eq!(
+            remaining(&root).len(),
+            rows.len(),
+            "dry-run 必须一个目录都不少"
+        );
         assert_eq!(report.planned_backups, 1);
         assert_eq!(report.removed_backups, 0);
         assert_eq!(report.removed_orphans, 0);
@@ -4216,7 +4250,10 @@ mod tests {
         );
 
         let plan = std::fs::read_to_string(root.join("retention.plan.log")).unwrap();
-        let lines: Vec<&str> = plan.lines().filter(|line| line.starts_with("remove path=")).collect();
+        let lines: Vec<&str> = plan
+            .lines()
+            .filter(|line| line.starts_with("remove path="))
+            .collect();
         assert_eq!(lines.len(), 1);
         assert!(lines[0].contains("upgrade-10-0"), "计划里应是那份最旧备份");
         let _ = std::fs::remove_dir_all(&root);
@@ -4236,10 +4273,16 @@ mod tests {
         assert_eq!(report.skipped_by_cap, 5);
         assert_eq!(report.kept_backups, 15);
 
-        let mut expected: Vec<String> = (0..10).map(|index| format!("upgrade-{index:02}-0")).collect();
+        let mut expected: Vec<String> = (0..10)
+            .map(|index| format!("upgrade-{index:02}-0"))
+            .collect();
         expected.extend((30..35).map(|index| format!("upgrade-{index:02}-0")));
         expected.sort();
-        assert_eq!(remaining(&root), expected, "先删最旧的 20 份，最新 5 份超限项留到下次");
+        assert_eq!(
+            remaining(&root),
+            expected,
+            "先删最旧的 20 份，最新 5 份超限项留到下次"
+        );
         let _ = std::fs::remove_dir_all(&root);
     }
 
@@ -4259,7 +4302,10 @@ mod tests {
         assert_eq!(report.planned_backups, 5);
         assert_eq!(remaining(&root).len(), 25, "dry-run 不删任何目录");
         let plan = std::fs::read_to_string(root.join("retention.plan.log")).unwrap();
-        let planned: Vec<&str> = plan.lines().filter(|line| line.starts_with("remove path=")).collect();
+        let planned: Vec<&str> = plan
+            .lines()
+            .filter(|line| line.starts_with("remove path="))
+            .collect();
         assert_eq!(planned.len(), 5);
         assert!(
             planned.iter().all(|line| line.contains("可用空间不足")),

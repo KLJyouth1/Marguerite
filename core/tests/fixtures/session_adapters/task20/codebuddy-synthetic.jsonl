@@ -1,0 +1,4 @@
+{"synthetic":true,"type":"session","codebuddySessionId":"synthetic-codebuddy-task20","timestamp":"2026-12-05T07:00:00Z"}
+{"synthetic":true,"role":"user","timestamp":"2026-12-05T07:01:00Z","content":"SYNTHETIC_CODEBUDDY_USER: run no real commands"}
+{"synthetic":true,"role":"assistant","timestamp":"2026-12-05T07:02:00Z","content":[{"type":"text","text":"SYNTHETIC_CODEBUDDY_ASSISTANT: only synthetic analysis"},{"type":"tool_call","name":"synthetic_codebuddy_tool","arguments":{"marker":"SYNTHETIC_CODEBUDDY_TOOL"}}]}
+{"synthetic":true,"type":"synthetic_event","timestamp":"2026-12-05T07:03:00Z","payload":{"marker":"SYNTHETIC_CODEBUDDY_RAW","value":9}}

@@ -289,7 +289,10 @@ impl AutomationManager {
                                         .clone()
                                         .or_else(|| rec.result.clone())
                                         .unwrap_or_else(|| {
-                                            format!("运行结束状态 {} 无错误详情", rec.status.as_str())
+                                            format!(
+                                                "运行结束状态 {} 无错误详情",
+                                                rec.status.as_str()
+                                            )
                                         }),
                                 )
                             }
@@ -633,7 +636,11 @@ mod tests {
         let rec = mgr.run("c1").unwrap();
         assert_eq!(rec.status, RunStatus::NotImplemented);
         assert_eq!(rec.error_code.as_deref(), Some("not_implemented"));
-        assert!(rec.error.as_deref().unwrap_or("").contains("not_implemented"));
+        assert!(rec
+            .error
+            .as_deref()
+            .unwrap_or("")
+            .contains("not_implemented"));
         // 结果里只出现命令原文用于诊断，不再出现“占位执行/占位完成”。
         let result = rec.result.unwrap_or_default();
         assert!(result.contains("echo hi"));
@@ -735,7 +742,9 @@ mod tests {
         let corrupt = "# automations memory\n\n```json\n[{\"run_id\":";
         std::fs::write(&memory, corrupt).unwrap();
 
-        let err = mgr.run("broken").expect_err("损坏历史不得被当成空台账继续运行");
+        let err = mgr
+            .run("broken")
+            .expect_err("损坏历史不得被当成空台账继续运行");
         assert!(err.to_string().contains("未改写原文件"), "{err}");
         assert_eq!(std::fs::read_to_string(&memory).unwrap(), corrupt);
         let _ = std::fs::remove_dir_all(&root);

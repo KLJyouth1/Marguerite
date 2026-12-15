@@ -26,9 +26,11 @@ pub(crate) fn copy_file_tool(
                 }
                 // 目标路径过 L3；源文件内容过 L2（复制是"内容落到新位置"，
                 // 等价于一次写入，不能因为内容不是本次生成就免检）。
-                if let Some(denied) =
-                    gate(&PREFLIGHT.check_path_multi(OpKind::WriteFile, &abs_dst, &guard_roots(&ws)))
-                {
+                if let Some(denied) = gate(&PREFLIGHT.check_path_multi(
+                    OpKind::WriteFile,
+                    &abs_dst,
+                    &guard_roots(&ws),
+                )) {
                     return denied;
                 }
                 if let Ok(src_text) = std::fs::read_to_string(&abs_src) {
@@ -74,9 +76,11 @@ pub(crate) fn move_file_tool(workspace: impl Into<RootSet>) -> Box<dyn ToolExecu
                 {
                     return denied;
                 }
-                if let Some(denied) =
-                    gate(&PREFLIGHT.check_path_multi(OpKind::WriteFile, &abs_dst, &guard_roots(&ws)))
-                {
+                if let Some(denied) = gate(&PREFLIGHT.check_path_multi(
+                    OpKind::WriteFile,
+                    &abs_dst,
+                    &guard_roots(&ws),
+                )) {
                     return denied;
                 }
                 if let Some(parent) = abs_dst.parent() {
@@ -171,6 +175,31 @@ pub(crate) fn delete_file_permanent_tool(workspace: impl Into<RootSet>) -> Box<d
                     gate(&PREFLIGHT.check_path_multi(OpKind::Delete, &abs, &guard_roots(&ws)))
                 {
                     return denied;
+                }
+                // 与 delete_file（回收站）同一保护线（审计 CTL-07）：永久删除不可恢复，
+                // 目标是目录时还会级联删除。L3 路径裁决对「工作区根本身」是 Allow，
+                // 因此必须在这里显式拒绝两类目标：包含工作区根的路径、回收站自身
+                // （以及它的任何祖先，例如 `.marguerite`）。
+                for root in ws.all() {
+                    if crate::tools::fs_path::is_within(&abs, root) {
+                        return err(
+                            format!(
+                                "refuse to permanently delete a path containing workspace root: {}",
+                                root.display()
+                            ),
+                            "UNSAFE_DELETE",
+                        );
+                    }
+                    let trash = crate::tools::trash::trash_dir(root);
+                    if crate::tools::fs_path::is_within(&abs, &trash) {
+                        return err(
+                            format!(
+                                "refuse to permanently delete the recycle bin (or its ancestor): {}",
+                                trash.display()
+                            ),
+                            "UNSAFE_DELETE",
+                        );
+                    }
                 }
                 let was_file = abs.is_file();
                 let before = if was_file {

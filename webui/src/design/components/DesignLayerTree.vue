@@ -267,7 +267,7 @@ function resetDrag() {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 8px 10px 6px;
+  padding: var(--sp-2) var(--sp-3) var(--sp-2);
 }
 
 .tree__title {
@@ -285,7 +285,7 @@ function resetDrag() {
 }
 
 .tree__filter {
-  padding: 0 8px 6px;
+  padding: 0 var(--sp-2) var(--sp-2);
 }
 
 .tree__search {
@@ -314,7 +314,7 @@ function resetDrag() {
   align-items: center;
   gap: 3px;
   height: 24px;
-  padding-right: 4px;
+  padding-right: var(--sp-1);
   border-radius: var(--radius-sm);
   cursor: default;
   position: relative;
@@ -441,7 +441,7 @@ function resetDrag() {
 }
 
 .tree__empty {
-  margin: 16px 8px;
+  margin: var(--sp-4) var(--sp-2);
   font-size: 11px;
   color: var(--text-dim);
   text-align: center;

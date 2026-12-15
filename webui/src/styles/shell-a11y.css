@@ -60,7 +60,8 @@
   font-size: var(--fs-xs);
 }
 
-/* 右槽浮条：竖排标签是主操作名，必须按正文处理 */
+/* 右槽浮条标签：现在是悬停浮出的气泡（2026-12-03 重设计，不再是竖排正文），
+   排版仍由本层统一持有，几何与显隐在各组件 scoped 样式里。 */
 #app .rs-toggle__label,
 #app .wam__rail-label {
   color: var(--text-muted);
@@ -69,12 +70,11 @@
   letter-spacing: 0.06em;
 }
 
-/* 新增面板浮条与展开面板同宽同高：英文竖排 "Add panel" 在 86px 高、12px 字
-   下需要约 96px（图标 18 + 最长列 5 字 × 12 + 间距），86px 会把 "panel" 切掉。
-   104px 与 rs-toggle 对齐，550 高窗口下仍完整落在底栏上方。 */
+/* 新增面板浮条与展开面板同构：44×44 图标钮（--shell-rail-width 方形），
+   竖排 104px 汉字条已废弃——六维度评审判它「像调试件、压画布右缘」。 */
 #app .wam--rail .wam__trigger {
   width: var(--shell-rail-width);
-  height: 104px;
+  height: var(--shell-rail-width);
 }
 
 /* 指挥台与产线状态条 */
@@ -118,7 +118,7 @@
 
 #app .wam--rail {
   top: auto;
-  bottom: calc(var(--shell-dock-bottom, 32px) + 32px + 104px + 12px);
+  bottom: calc(var(--shell-dock-bottom, 32px) + 32px + var(--shell-rail-width) + 12px);
 }
 
 /* 底栏展开时，浮条跟着抬到展开高度之上，避免被 200px 底栏盖住。 */
@@ -127,7 +127,7 @@
 }
 
 #app:has(.dock-host--expanded) .wam--rail {
-  bottom: calc(200px + 32px + 104px + 12px);
+  bottom: calc(200px + 32px + var(--shell-rail-width) + 12px);
 }
 
 @media (max-width: 1100px) {

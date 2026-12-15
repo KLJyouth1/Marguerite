@@ -1,0 +1,23 @@
+{
+  "provider_kind": "live",
+  "session": "live-json-repair-002-1796358034909",
+  "provider_request_count": 0,
+  "model_output_consumed": false,
+  "tool_messages": [],
+  "usage_rows": [
+    {
+      "prompt_tokens": 5425,
+      "completion_tokens": 94,
+      "total_tokens": 5519
+    }
+  ],
+  "expected_fake_total_tokens": null,
+  "actual_total_tokens": 5519,
+  "ttft_ms": [],
+  "client_ttft_ms": 10771.078,
+  "final_text": "<|start_header_id|>assistant<|end_header_id|>\n\n本地单步文件任务是指一次只读或写操作，具体来说：\n\n*   读取文件：可以用 `read_file`、`str_replace_editor` 等工具进行。\n*   写入文件：可以用 `write_file`、`apply_patch` 等工具进行。\n\n请注意，上述所有操作都是只读的，不需要用户手动输入任何内容，只需回复结果即可。",
+  "judgment_reason": "工具执行成功，但模型产物未通过任务判定，归为 model_decision。",
+  "failure_category": "model_decision",
+  "source_run_id": null,
+  "baseline_metrics_eligible": false
+}

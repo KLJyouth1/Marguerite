@@ -252,28 +252,31 @@ test.describe('Chat Page', () => {
     await expect(page).toHaveTitle(/Marguerite/)
   })
 
-  test('sidebar core shows the flat primary navigation', async ({ page }) => {
-    // 新壳默认先给「模式轨」：4 条主入口平铺，同样没有可折叠组。
-    const rail = page.locator('.workspace-rail__nav').first()
-    await expect(rail.getByRole('button')).toHaveText(['Home', 'Projects', 'Assets', 'Plugins'])
+  test('workspace rail shows three destinations plus one New task action', async ({ page }) => {
+    // Task 1.4：首屏目的地 = 模式首页/Projects/Assets + CTA，footer Settings
+    // 是第 5 个；四个模式 tab 属于独立工作区轴。Market 不再占首屏 pinned 位。
+    const rail = page.locator('.workspace-rail')
+    await expect(rail.locator('.workspace-rail__nav').first().getByRole('button')).toHaveText([
+      'Home', 'Projects', 'Assets',
+    ])
+    await expect(rail.locator('.workspace-rail__cta')).toHaveCount(1)
+    await expect(rail.locator('.workspace-rail__nav')).toHaveCount(1)
+    await expect(page.locator('.sidebar-core')).toHaveCount(0)
     await expect(page.locator('.sidebar-nav-group-toggle')).toHaveCount(0)
 
-    // 完整索引收进「全部工具」（默认折叠），展开后才是常驻入口行。
+    // 完整索引收进「全部工具」（默认折叠），展开后恢复 Work flat + 五分组。
     await page.getByTestId('workspace-all-tools').click()
-    const core = page.locator('.sidebar-core')
+    await expect(page.locator('[data-tools-group="Work"]')).toBeVisible()
+    await expect(page.locator('[data-tools-path="/skills"]')).toBeVisible()
+    await expect(page.locator('[data-tools-path="/cron"]')).toHaveCount(1)
+    await expect(page.locator('[data-tools-path="/usage"]')).toHaveCount(1)
+    await expect(page.locator('[data-tools-path="/market"]')).toHaveCount(1)
 
     // Chat stays the dedicated New-chat action. Long-lived Agent management and
     // the old Build disclosure are intentionally absent from the primary rail.
-    await expect(core.getByText('Chat', { exact: true })).toHaveCount(0)
-    // Sessions is routed but off the nav; New task leads the index as an action
-    // row (its own class) rather than a destination.
-    await expect(core.locator('> .sidebar-new-session')).toHaveText(/New task/)
-    await expect(core.locator('> .sidebar-fn-item .sidebar-fn-label')).toHaveText(
-      ['Task history', 'Task workspace', 'My files', 'Market'],
-    )
-    await expect(core.getByText('Sessions', { exact: true })).toHaveCount(0)
-    await expect(core.getByText('Agents', { exact: true })).toHaveCount(0)
-    await expect(core.locator('.sidebar-nav-group-toggle')).toHaveCount(0)
+    await expect(page.locator('[data-tools-path="/chat"]')).toHaveCount(0)
+    await expect(page.locator('[data-tools-path="/agents"]')).toHaveCount(0)
+    await expect(page.locator('.sidebar-nav-group-toggle')).toHaveCount(0)
   })
 
   test('command palette opens on recent tasks, not on a list of destinations', async ({ page }) => {
@@ -393,22 +396,26 @@ test.describe('Chat Page', () => {
   })
 
   test('can navigate between views', async ({ page }) => {
-    // 常驻入口现在收在「全部工具」之后：先展开，再逐条点。
-    await page.getByTestId('workspace-all-tools').click()
-    const core = page.locator('.sidebar-core')
-    for (const [label, url] of [
-      ['Task history', /\/sessions/],
-      ['Task workspace', /\/task/],
-      ['My files', /\/artifacts/],
-      ['Market', /\/market/],
+    // 首屏三条主路由直接可点；Market 在「全部工具」的 Settings 分组。
+    const rail = page.locator('.workspace-rail')
+    for (const [path, url] of [
+      ['/sessions', /\/sessions/],
+      ['/task', /\/task/],
+      ['/artifacts', /\/artifacts/],
     ] as const) {
-      await core.getByText(label, { exact: true }).click()
+      await rail.locator(`[data-workspace-item="${path}"]`).click()
       await expect(page).toHaveURL(url)
     }
 
-    // New task is instant (no modal): the primary row drops straight to a
-    // draft. 展开「全部工具」后模式轨 CTA 与索引里的 New task 同名，锚定索引那一行。
-    await core.getByRole('button', { name: 'New task', exact: true }).click()
+    await page.getByTestId('workspace-all-tools').click()
+    await page.locator('[data-tools-path="/market"]').click()
+    await expect(page).toHaveURL(/\/market/)
+
+    // New task is instant (no modal): the single Office CTA drops straight to
+    // a draft. Non-icon mode no longer renders a duplicate App pinned row.
+    await page.getByTestId('workspace-mode-office').click()
+    await expect(page).toHaveURL(/\/task/)
+    await rail.getByRole('button', { name: 'New task', exact: true }).click()
     await expect(page.getByRole('dialog', { name: 'New chat' })).toHaveCount(0)
     await expect(page).toHaveURL(/\/chat\/new\?agent=[a-z0-9_-]+$/i)
 
@@ -452,11 +459,11 @@ test.describe('Chat Page', () => {
       const overflow = page.getByTestId('topbar-overflow-trigger')
       if (width === 1100) {
         await expect(page.locator('.topbar')).toHaveClass(/topbar--compact/)
-        await overflow.click()
       } else {
         await expect(page.locator('.topbar')).toHaveClass(/topbar--full/)
-        await expect(overflow).toHaveCount(0)
       }
+      // 语言/主题/音乐在所有档位都收进「更多」：先展开菜单，再操作主题。
+      await overflow.click()
       const themeButton = page.getByRole('button', { name: 'Theme', exact: true })
       await themeButton.click()
       const menu = page.getByRole('menu', { name: 'Theme', exact: true })
@@ -505,6 +512,11 @@ test.describe('Chat Page', () => {
       await page.evaluate(() => Reflect.get(window, 'resolveTestBuildChannel')())
       await expect(page.getByTestId('titlebar-edition-badge')).toHaveCount(channel === 'internal' ? 1 : 0)
 
+      // 语言/主题在所有档位都收进「更多」：先展开菜单，横条上只留状态与通知。
+      const overflow = page.getByTestId('topbar-overflow-trigger')
+      await overflow.click()
+      await expect(overflow).toHaveAttribute('aria-expanded', 'true')
+
       for (const locale of ['en', 'zh-Hans']) {
         if (locale !== 'en') {
           await page.getByTestId('language-switcher-trigger').click()
@@ -529,7 +541,6 @@ test.describe('Chat Page', () => {
         await expect(themeButton).toBeFocused()
       }
       await page.setViewportSize({ width: 1100, height: 760 })
-      const overflow = page.getByTestId('topbar-overflow-trigger')
       await overflow.click()
       await expect(overflow).toHaveAttribute('aria-expanded', 'true')
     })

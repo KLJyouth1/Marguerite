@@ -165,15 +165,12 @@ pub fn evaluate(results: &[TacticResult], criteria: &Criteria) -> Rationale {
             .map(|(r, _)| r);
         (pick, true)
     } else {
-        let pick = viable
-            .iter()
-            .copied()
-            .max_by(|a, b| {
-                a.success_rate
-                    .total_cmp(&b.success_rate)
-                    .then_with(|| b.p90_cost_usd.total_cmp(&a.p90_cost_usd))
-                    .then_with(|| b.p90_ms.total_cmp(&a.p90_ms))
-            });
+        let pick = viable.iter().copied().max_by(|a, b| {
+            a.success_rate
+                .total_cmp(&b.success_rate)
+                .then_with(|| b.p90_cost_usd.total_cmp(&a.p90_cost_usd))
+                .then_with(|| b.p90_ms.total_cmp(&a.p90_ms))
+        });
         (pick, false)
     };
 
@@ -494,10 +491,10 @@ mod tests {
         };
         let verdict = evaluate(&r, &card);
         assert!(verdict.no_viable_tactic);
-        assert!(verdict
-            .verdicts
+        assert!(verdict.verdicts.iter().all(|v| v
+            .checks
             .iter()
-            .all(|v| v.checks.iter().any(|c| c.id == "budget-tokens" && c.violated)));
+            .any(|c| c.id == "budget-tokens" && c.violated)));
     }
 
     #[test]

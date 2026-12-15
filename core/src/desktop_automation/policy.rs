@@ -37,7 +37,17 @@ const TEXT_KINDS: &[&str] = &["type", "type_text", "set_value"];
 
 /// 命令面注入特征（含路径逃逸；只在命令字段内匹配）。
 const COMMAND_INJECTION_PATTERNS: &[&str] = &[
-    ";", "&&", "||", "|", "$(", "`", "..\\", "../", "cmd", "powershell", "regsvr32",
+    ";",
+    "&&",
+    "||",
+    "|",
+    "$(",
+    "`",
+    "..\\",
+    "../",
+    "cmd",
+    "powershell",
+    "regsvr32",
 ];
 
 /// 危险操作的目标文案（点击/调用这些控件前必须二次确认）。
@@ -241,9 +251,17 @@ impl Policy {
                 .collect::<Vec<_>>()
                 .join(" ")
                 .to_ascii_lowercase();
-            ["terminal", "console", "shell", "地址栏", "address", "omnibox", "url"]
-                .iter()
-                .any(|needle| target.contains(needle))
+            [
+                "terminal",
+                "console",
+                "shell",
+                "地址栏",
+                "address",
+                "omnibox",
+                "url",
+            ]
+            .iter()
+            .any(|needle| target.contains(needle))
         } else {
             false
         };
@@ -293,7 +311,10 @@ mod tests {
 
     #[test]
     fn plain_text_containing_command_words_is_not_blocked() {
-        let a = action("type_text", json!({ "text": "比较 cmd 与 powershell 的区别" }));
+        let a = action(
+            "type_text",
+            json!({ "text": "比较 cmd 与 powershell 的区别" }),
+        );
         assert_eq!(Policy::scan_command_text(&a), None);
         let piped_note = action("type", json!({ "name": "笔记", "text": "a|b" }));
         assert_eq!(Policy::scan_command_text(&piped_note), None);
@@ -331,9 +352,18 @@ mod tests {
 
     #[test]
     fn ascii_destructive_labels_match_on_word_boundaries() {
-        assert!(Policy::require_confirmation(&action("click", json!({ "name": "Delete file" }))));
-        assert!(Policy::require_confirmation(&action("click", json!({ "name": "Sign out" }))));
-        assert!(!Policy::require_confirmation(&action("click", json!({ "name": "sender" }))));
+        assert!(Policy::require_confirmation(&action(
+            "click",
+            json!({ "name": "Delete file" })
+        )));
+        assert!(Policy::require_confirmation(&action(
+            "click",
+            json!({ "name": "Sign out" })
+        )));
+        assert!(!Policy::require_confirmation(&action(
+            "click",
+            json!({ "name": "sender" })
+        )));
     }
 
     #[test]

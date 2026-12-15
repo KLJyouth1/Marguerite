@@ -169,7 +169,7 @@ useDocumentEvent('keydown', (event) => {
   font-size: var(--fs-sm);
   gap: var(--sp-2);
   min-height: 40px;
-  padding: 8px 10px;
+  padding: var(--sp-2) var(--sp-3);
   text-align: left;
   width: 100%;
 }

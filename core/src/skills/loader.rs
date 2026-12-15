@@ -315,12 +315,19 @@ fn collect_entries(
 
     for path in entries {
         if path.is_dir() {
+            let name = path.file_name().and_then(|n| n.to_str()).unwrap_or("");
+            // 版本库 / 依赖 / 构建产物不是技能：嵌套 `.git` 里还有 pack 文件，
+            // 每次扫描都遍历会让 `skills.coverage`、`list_skills` 随目录膨胀变慢。
+            // 刻意不跳过所有隐藏目录：`.claude/skills` 与 `.cursor/skills` 是真实技能根。
+            if matches!(
+                name,
+                ".git" | "node_modules" | "target" | "dist" | ".next" | ".venv" | "__pycache__"
+            ) {
+                report.skip(&path, root, "ignored-dir");
+                continue;
+            }
             // 停用标记：目录整体改名为 `*.disabled`，扫描时直接跳过。
-            if path
-                .file_name()
-                .and_then(|n| n.to_str())
-                .is_some_and(|n| n.ends_with(".disabled"))
-            {
+            if name.ends_with(".disabled") {
                 report.skip(&path, root, "disabled");
                 continue;
             }
@@ -534,7 +541,8 @@ impl SkillLoader {
         // 把总扫描量放大成 N 倍。
         let mut processed = 0usize;
 
-        let mut roots: Vec<&Path> = Vec::with_capacity(BUILTIN_ROOT_HEADROOM + self.extra_roots.len());
+        let mut roots: Vec<&Path> =
+            Vec::with_capacity(BUILTIN_ROOT_HEADROOM + self.extra_roots.len());
         roots.push(root.as_path());
         for extra in &self.extra_roots {
             roots.push(extra.as_path());
@@ -677,10 +685,7 @@ impl SkillLoader {
         }
 
         report.roots = root_reports;
-        Ok(SkillScan {
-            skills,
-            report,
-        })
+        Ok(SkillScan { skills, report })
     }
 
     /// 停用索引文件路径（隐藏文件，不被技能扫描识别）。
@@ -759,7 +764,11 @@ impl SkillLoader {
         if enabled {
             let Some(rel) = index.get(&name).cloned() else {
                 // 没有停用记录：已启用是幂等成功，但不能把「不存在」当成功。
-                if self.try_skill_path(&name).map(|p| p.exists()).unwrap_or(false) {
+                if self
+                    .try_skill_path(&name)
+                    .map(|p| p.exists())
+                    .unwrap_or(false)
+                {
                     let path = self.try_skill_path(&name).ok();
                     return Ok(SkillToggleOutcome {
                         name,
@@ -1158,7 +1167,6 @@ impl SkillLoader {
     }
 }
 
-
 // MAGIC-NUMBERS: 以下常量替代原先散落在调用点的裸数字。
 /// 技能根目录预分配：多留 1 个槽位给内置目录。
 const BUILTIN_ROOT_HEADROOM: usize = 1;
@@ -1260,12 +1268,14 @@ prompt_template: "模板: {{text}}"
         let scan = loader.scan_all().unwrap();
         let p = &scan.skills[0].prompt_template;
         assert!(
-            p.contains("[...truncated: ")
-                && p.contains(" chars; source: big/SKILL.md]"),
+            p.contains("[...truncated: ") && p.contains(" chars; source: big/SKILL.md]"),
             "截断必须留正文字符数 + 相对路径标记: 尾部 = {}",
             &p[p.len().saturating_sub(80)..]
         );
-        assert!(p.chars().count() < 4200, "注入 prompt 的正文必须被压到 4k 级");
+        assert!(
+            p.chars().count() < 4200,
+            "注入 prompt 的正文必须被压到 4k 级"
+        );
         fs::remove_dir_all(&root).unwrap();
     }
 
@@ -1304,7 +1314,11 @@ prompt_template: "模板: {{text}}"
         let loader = SkillLoader::new(&root);
         let scan = loader.scan_all().unwrap();
         assert_eq!(scan.skills.len(), 1);
-        assert_eq!(scan.skills[0].prompt_template.trim(), "A", "按路径排序先到先得");
+        assert_eq!(
+            scan.skills[0].prompt_template.trim(),
+            "A",
+            "按路径排序先到先得"
+        );
         assert_eq!(scan.report.skipped_total, 1);
         assert_eq!(scan.report.skipped[0].reason, "duplicate-name");
         assert_eq!(scan.report.skipped[0].path, "b/SKILL.md");
@@ -1316,7 +1330,11 @@ prompt_template: "模板: {{text}}"
         let root = temp_root("badfm");
         let cases = [
             ("nofm", "没有 frontmatter 的正文", "missing-frontmatter"),
-            ("badyaml", "---\nname: [unclosed\n---\n正文", "invalid-frontmatter"),
+            (
+                "badyaml",
+                "---\nname: [unclosed\n---\n正文",
+                "invalid-frontmatter",
+            ),
             ("emptybody", "---\nname: empty\n---\n\n", "empty-body"),
         ];
         for (dir, content, _reason) in cases {
@@ -1392,9 +1410,8 @@ prompt_template: "模板: {{text}}"
         let loader = SkillLoader::new(&root);
         let one = loader.scan_all().unwrap();
         let two = loader.scan_all().unwrap();
-        let names = |s: &SkillScan| -> Vec<String> {
-            s.skills.iter().map(|x| x.name.clone()).collect()
-        };
+        let names =
+            |s: &SkillScan| -> Vec<String> { s.skills.iter().map(|x| x.name.clone()).collect() };
         assert_eq!(names(&one), names(&two), "同输入必须同输出");
         assert_eq!(one.report.skipped, two.report.skipped);
         assert_eq!(one.report.files_scanned, two.report.files_scanned);
@@ -1521,7 +1538,8 @@ prompt_template: "模板: {{text}}"
         std::fs::create_dir_all(&dir).unwrap();
         let loader = SkillLoader::new(&dir);
 
-        let yaml = "name: ../../pwned\ndescription: x\nversion: \"1.0.0\"\nprompt_template: |\n  hi\n";
+        let yaml =
+            "name: ../../pwned\ndescription: x\nversion: \"1.0.0\"\nprompt_template: |\n  hi\n";
         let res = loader.install_yaml("../../pwned", yaml);
         assert!(res.is_err(), "穿越型技能名必须被拒绝");
         assert!(
@@ -1757,7 +1775,11 @@ prompt_template: "模板: {{text}}"
 
         // 落盘回读不变量：真正落盘的字节必须与扫描过的内容逐字节一致（含中文 UTF-8）。
         let landed = std::fs::read(dir.join("adder.yaml")).unwrap();
-        assert_eq!(landed.as_slice(), good.as_bytes(), "落盘内容须与安装内容逐字节一致");
+        assert_eq!(
+            landed.as_slice(),
+            good.as_bytes(),
+            "落盘内容须与安装内容逐字节一致"
+        );
 
         // 已安装的技能可被 load 读出
         let reloaded = loader.load("adder").unwrap();
@@ -1815,7 +1837,12 @@ prompt_template: "模板: {{text}}"
         assert!(!dir.join("toggle-me.yaml").exists());
         assert!(dir.join("toggle-me.yaml.disabled").exists());
         assert!(loader.is_disabled("toggle-me"));
-        assert!(!loader.scan_all().unwrap().skills.iter().any(|s| s.name == "toggle-me"));
+        assert!(!loader
+            .scan_all()
+            .unwrap()
+            .skills
+            .iter()
+            .any(|s| s.name == "toggle-me"));
         assert!(loader.load("toggle-me").is_err());
         assert_eq!(loader.disabled_skills().len(), 1);
 
@@ -1853,21 +1880,29 @@ prompt_template: "模板: {{text}}"
         loader.set_enabled("dir-skill", false).unwrap();
         assert!(dir.join("pkg.disabled").exists());
         assert!(!dir.join("pkg").exists());
-        assert!(!loader.scan_all().unwrap().skills.iter().any(|s| s.name == "dir-skill"));
+        assert!(!loader
+            .scan_all()
+            .unwrap()
+            .skills
+            .iter()
+            .any(|s| s.name == "dir-skill"));
 
         loader.set_enabled("dir-skill", true).unwrap();
         assert!(dir.join("pkg").exists());
-        assert!(loader.scan_all().unwrap().skills.iter().any(|s| s.name == "dir-skill"));
+        assert!(loader
+            .scan_all()
+            .unwrap()
+            .skills
+            .iter()
+            .any(|s| s.name == "dir-skill"));
         let _ = std::fs::remove_dir_all(&dir);
     }
 
     /// 删除技能：YAML 与 SKILL.md 目录都必须被移除，且越界路径被拒绝。
     #[test]
     fn remove_skill_handles_file_and_directory() {
-        let dir = std::env::temp_dir().join(format!(
-            "marguerite_skill_remove_{}",
-            std::process::id()
-        ));
+        let dir =
+            std::env::temp_dir().join(format!("marguerite_skill_remove_{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(dir.join("pkg")).unwrap();
         std::fs::write(

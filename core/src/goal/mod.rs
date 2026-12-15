@@ -387,7 +387,6 @@ impl GoalRegistry {
         self.armed = false;
         Ok(())
     }
-
 }
 
 pub fn global() -> &'static std::sync::Mutex<GoalRegistry> {

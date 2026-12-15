@@ -9,8 +9,8 @@
 
 1. **选路线 A**：`CreateRestrictedToken` → `CreateProcessAsUserW`，失败回退 `CreateProcessWithTokenW`。
    理由不是「理论上更好」，而是**这个仓库里已经有一份跑在生产上的同款实现**：
-   [windows_default_runner.py:3159-3170](file:///d:/Downloads/Marguerite/pyengine/src/opensquilla/sandbox/backend/windows_default_runner.py#L3159-L3170)
-   建受限令牌，[windows_default_runner.py:3236-3292](file:///d:/Downloads/Marguerite/pyengine/src/opensquilla/sandbox/backend/windows_default_runner.py#L3236-L3292)
+   [windows_default_runner.py:3159-3170](../../pyengine/src/opensquilla/sandbox/backend/windows_default_runner.py#L3159-L3170)
+   建受限令牌，[windows_default_runner.py:3236-3292](../../pyengine/src/opensquilla/sandbox/backend/windows_default_runner.py#L3236-L3292)
    先 `CreateProcessAsUserW`、失败再 `CreateProcessWithTokenW`，把两次 Win32 错误都带进异常文本。
    Rust 侧照抄语义即可，不需要从零试错。
 2. **路线 A 只买得到「写隔离 + 去特权」，买不到网络隔离**。所以按你的口径（限制到文件**或**网络即可置 true），
@@ -28,16 +28,16 @@
 
 | # | 语义 | 现在由谁保证 | 位置 |
 |---|---|---|---|
-| 1 | 命令行 quoting（含 `-File "带 空格 的路径"`） | std 的 Windows 参数转义 | [exec.rs:313-315](file:///d:/Downloads/Marguerite/core/src/security/exec.rs#L313-L315)、[exec.rs:438-445](file:///d:/Downloads/Marguerite/core/src/security/exec.rs#L438-L445) |
-| 2 | 环境块（继承 / `env_clear` + 白名单 / 补 PATH、PATHEXT） | std 构造 UTF-16 环境块 | [exec.rs:189-198](file:///d:/Downloads/Marguerite/core/src/security/exec.rs#L189-L198)、[exec.rs:456-481](file:///d:/Downloads/Marguerite/core/src/security/exec.rs#L456-L481) |
-| 3 | stdout/stderr 管道、stdin 置空 | `Stdio::piped()` / `Stdio::null()` | [exec.rs:183-188](file:///d:/Downloads/Marguerite/core/src/security/exec.rs#L183-L188) |
-| 4 | 有界读取 + 截断标记 | `read_capped`（tokio `AsyncRead`） | [exec.rs:537-563](file:///d:/Downloads/Marguerite/core/src/security/exec.rs#L537-L563) |
-| 5 | 异步等待 / 退出码 | `child.wait()` → `status.code().unwrap_or(-1)` | [exec.rs:225-241](file:///d:/Downloads/Marguerite/core/src/security/exec.rs#L225-L241) |
-| 6 | 超时 + 整树终止（Job Object 优先，`taskkill /T` 兜底） | 我们自己的 `ExecJob` + `kill_tree_sync` | [exec.rs:243-274](file:///d:/Downloads/Marguerite/core/src/security/exec.rs#L243-L274)、[exec.rs:610-634](file:///d:/Downloads/Marguerite/core/src/security/exec.rs#L610-L634) |
-| 7 | 取消（future 被 drop）也要杀整树 | `ProcessTreeGuard::drop` + `kill_on_drop` | [exec.rs:575-604](file:///d:/Downloads/Marguerite/core/src/security/exec.rs#L575-L604) |
-| 8 | `CREATE_NO_WINDOW` | `creation_flags(0x08000000)` | [exec.rs:199-202](file:///d:/Downloads/Marguerite/core/src/security/exec.rs#L199-L202) |
-| 9 | 工作目录 / 错误语义（`failed to spawn ...`） | `current_dir` + `spawn()` 的 `io::Error` | [exec.rs:184](file:///d:/Downloads/Marguerite/core/src/security/exec.rs#L184)、[exec.rs:206-208](file:///d:/Downloads/Marguerite/core/src/security/exec.rs#L206-L208) |
-| 10 | 控制台输出解码（UTF-8 严格 → OEM 代码页） | 与 spawn 无关，保留 | [exec.rs:489-534](file:///d:/Downloads/Marguerite/core/src/security/exec.rs#L489-L534) |
+| 1 | 命令行 quoting（含 `-File "带 空格 的路径"`） | std 的 Windows 参数转义 | [exec.rs:313-315](../../core/src/security/exec.rs#L313-L315)、[exec.rs:438-445](../../core/src/security/exec.rs#L438-L445) |
+| 2 | 环境块（继承 / `env_clear` + 白名单 / 补 PATH、PATHEXT） | std 构造 UTF-16 环境块 | [exec.rs:189-198](../../core/src/security/exec.rs#L189-L198)、[exec.rs:456-481](../../core/src/security/exec.rs#L456-L481) |
+| 3 | stdout/stderr 管道、stdin 置空 | `Stdio::piped()` / `Stdio::null()` | [exec.rs:183-188](../../core/src/security/exec.rs#L183-L188) |
+| 4 | 有界读取 + 截断标记 | `read_capped`（tokio `AsyncRead`） | [exec.rs:537-563](../../core/src/security/exec.rs#L537-L563) |
+| 5 | 异步等待 / 退出码 | `child.wait()` → `status.code().unwrap_or(-1)` | [exec.rs:225-241](../../core/src/security/exec.rs#L225-L241) |
+| 6 | 超时 + 整树终止（Job Object 优先，`taskkill /T` 兜底） | 我们自己的 `ExecJob` + `kill_tree_sync` | [exec.rs:243-274](../../core/src/security/exec.rs#L243-L274)、[exec.rs:610-634](../../core/src/security/exec.rs#L610-L634) |
+| 7 | 取消（future 被 drop）也要杀整树 | `ProcessTreeGuard::drop` + `kill_on_drop` | [exec.rs:575-604](../../core/src/security/exec.rs#L575-L604) |
+| 8 | `CREATE_NO_WINDOW` | `creation_flags(0x08000000)` | [exec.rs:199-202](../../core/src/security/exec.rs#L199-L202) |
+| 9 | 工作目录 / 错误语义（`failed to spawn ...`） | `current_dir` + `spawn()` 的 `io::Error` | [exec.rs:184](../../core/src/security/exec.rs#L184)、[exec.rs:206-208](../../core/src/security/exec.rs#L206-L208) |
+| 10 | 控制台输出解码（UTF-8 严格 → OEM 代码页） | 与 spawn 无关，保留 | [exec.rs:489-534](../../core/src/security/exec.rs#L489-L534) |
 
 **第 10 条不受影响**；第 5–7 条已经由我们自己的 Job Object 承担一半，重写时只需要把「进程句柄」换来源。
 
@@ -90,20 +90,20 @@
 
 依据是**本仓库生产实现**，不是二手博客：
 
-- 令牌构造：[windows_default_runner.py:27-30](file:///d:/Downloads/Marguerite/pyengine/src/opensquilla/sandbox/backend/windows_default_runner.py#L27-L30)
+- 令牌构造：[windows_default_runner.py:27-30](../../pyengine/src/opensquilla/sandbox/backend/windows_default_runner.py#L27-L30)
   使用 `DISABLE_MAX_PRIVILEGE | LUA_TOKEN | WRITE_RESTRICTED`；
-- 限制 SID 只有 `S-1-1-0`（Everyone）：[windows_default_runner.py:104-105](file:///d:/Downloads/Marguerite/pyengine/src/opensquilla/sandbox/backend/windows_default_runner.py#L104-L105)；
-- 收尾：设令牌默认 DACL + 打开 `SeChangeNotifyPrivilege`：[windows_default_runner.py:2701-2709](file:///d:/Downloads/Marguerite/pyengine/src/opensquilla/sandbox/backend/windows_default_runner.py#L2701-L2709)。
+- 限制 SID 只有 `S-1-1-0`（Everyone）：[windows_default_runner.py:104-105](../../pyengine/src/opensquilla/sandbox/backend/windows_default_runner.py#L104-L105)；
+- 收尾：设令牌默认 DACL + 打开 `SeChangeNotifyPrivilege`：[windows_default_runner.py:2701-2709](../../pyengine/src/opensquilla/sandbox/backend/windows_default_runner.py#L2701-L2709)。
 
 | 能力 | 受限令牌（A） | 依据 |
 |---|---|---|
 | **写文件**（写/删/改 ACL） | **限制**：`WRITE_RESTRICTED` 让写操作要求目标 ACL 授予「写受限」SID；普通用户文件默认不授予 → 写被拒 | 生产实现 + Win32 语义；本机对抗实验**未验证**（本轮只出文档） |
 | 写注册表 | **限制**（同一套写受限检查） | 同上 |
-| **读文件** | **不限制**：限制 SID 含 Everyone，普通 ACL 的读取照样通过 | 由 [runner:104-105](file:///d:/Downloads/Marguerite/pyengine/src/opensquilla/sandbox/backend/windows_default_runner.py#L104-L105) 直接推出 |
+| **读文件** | **不限制**：限制 SID 含 Everyone，普通 ACL 的读取照样通过 | 由 [runner:104-105](../../pyengine/src/opensquilla/sandbox/backend/windows_default_runner.py#L104-L105) 直接推出 |
 | **网络** | **完全不限制**：TCP 连接不查令牌 | pyengine 的断网来自独立离线账户 SID + 防火墙/WFP，不是令牌 |
 | 提权 | **限制**：`LUA_TOKEN` 去掉管理员组，`DISABLE_MAX_PRIVILEGE` 去高权特权 | 由令牌标志直接推出 |
-| 新建对象默认权限 | 收紧到令牌默认 DACL 里的 SID 列表 | [runner:2701-2709](file:///d:/Downloads/Marguerite/pyengine/src/opensquilla/sandbox/backend/windows_default_runner.py#L2701-L2709) |
-| 进程数 / 内存 / 树终止 | **与令牌无关**：那是 Job Object | [core/src/sandbox/job.rs](file:///d:/Downloads/Marguerite/core/src/sandbox/job.rs) |
+| 新建对象默认权限 | 收紧到令牌默认 DACL 里的 SID 列表 | [runner:2701-2709](../../pyengine/src/opensquilla/sandbox/backend/windows_default_runner.py#L2701-L2709) |
+| 进程数 / 内存 / 树终止 | **与令牌无关**：那是 Job Object | [core/src/sandbox/job.rs](../../core/src/sandbox/job.rs) |
 
 **结论与字段口径（建议，等你拍板）**
 
@@ -125,34 +125,34 @@
 
 | 调用点 | 位置 | 说明 |
 |---|---|---|
-| `exec_with` → `exec_direct` | [exec.rs:141-144](file:///d:/Downloads/Marguerite/core/src/security/exec.rs#L141-L144) | 兼容入口 |
-| `exec_with_scoped(None)` → `exec_direct` | [exec.rs:173-174](file:///d:/Downloads/Marguerite/core/src/security/exec.rs#L173-L174) | 开关关闭态 |
-| `sandboxed_exec` | [exec.rs:128-135](file:///d:/Downloads/Marguerite/core/src/security/exec.rs#L128-L135) | 兼容入口 |
-| `LocalProcessProvider::exec_checked` → `exec_direct` | [provider.rs:53-85](file:///d:/Downloads/Marguerite/core/src/sandbox/provider.rs#L53-L85) | provider 打开态 |
-| 通用命令工具（`MARGUERITE_SANDBOX_PROVIDER` 开关） | [tools/builtin/web.rs:154-204](file:///d:/Downloads/Marguerite/core/src/tools/builtin/web.rs#L154-L204) | 真实用户命令的主要入口 |
-| 电脑操作工具里的 shell 调用 | [tools/computer_use.rs:271](file:///d:/Downloads/Marguerite/core/src/tools/computer_use.rs#L271) | `sandboxed_exec` |
+| `exec_with` → `exec_direct` | [exec.rs:141-144](../../core/src/security/exec.rs#L141-L144) | 兼容入口 |
+| `exec_with_scoped(None)` → `exec_direct` | [exec.rs:173-174](../../core/src/security/exec.rs#L173-L174) | 开关关闭态 |
+| `sandboxed_exec` | [exec.rs:128-135](../../core/src/security/exec.rs#L128-L135) | 兼容入口 |
+| `LocalProcessProvider::exec_checked` → `exec_direct` | [provider.rs:53-85](../../core/src/sandbox/provider.rs#L53-L85) | provider 打开态 |
+| 通用命令工具（`MARGUERITE_SANDBOX_PROVIDER` 开关） | [tools/builtin/web.rs:154-204](../../core/src/tools/builtin/web.rs#L154-L204) | 真实用户命令的主要入口 |
+| 电脑操作工具里的 shell 调用 | [tools/computer_use.rs:271](../../core/src/tools/computer_use.rs#L271) | `sandboxed_exec` |
 
 ### 4.2 间接受影响（只共享杀树/进程树守卫）
 
 | 调用点 | 位置 | 影响 |
 |---|---|---|
-| `harness::dsh_plugin_host` | [dsh_plugin_host.rs:23](file:///d:/Downloads/Marguerite/core/src/harness/dsh_plugin_host.rs#L23)、[:234](file:///d:/Downloads/Marguerite/core/src/harness/dsh_plugin_host.rs#L234) | 用 `ProcessTreeGuard`，不共享 spawn；`Drop` 语义改了就一起变 |
+| `harness::dsh_plugin_host` | [dsh_plugin_host.rs:23](../../core/src/harness/dsh_plugin_host.rs#L23)、[:234](../../core/src/harness/dsh_plugin_host.rs#L234) | 用 `ProcessTreeGuard`，不共享 spawn；`Drop` 语义改了就一起变 |
 
 ### 4.3 不受影响，但同属「裸奔面」（独立 spawn，本次不碰，必须在能力报告里区分）
 
 | 分组 | 代表位置 |
 |---|---|
-| Python 侧车 | [pyengine/sidecar.rs:1524](file:///d:/Downloads/Marguerite/core/src/pyengine/sidecar.rs#L1524)、[:1625](file:///d:/Downloads/Marguerite/core/src/pyengine/sidecar.rs#L1625) |
-| 浏览器 | [browser/mod.rs:306](file:///d:/Downloads/Marguerite/core/src/browser/mod.rs#L306)、[:705](file:///d:/Downloads/Marguerite/core/src/browser/mod.rs#L705) |
-| MCP / 插件宿主 | [mcp/host.rs:422](file:///d:/Downloads/Marguerite/core/src/mcp/host.rs#L422)、[plugins/mcp_launch.rs:198](file:///d:/Downloads/Marguerite/core/src/plugins/mcp_launch.rs#L198)、[harness/dispatch.rs:448](file:///d:/Downloads/Marguerite/core/src/harness/dispatch.rs#L448) |
-| 终端后端（native / WSL / Docker） | [terminal/backend.rs:274](file:///d:/Downloads/Marguerite/core/src/terminal/backend.rs#L274)、[:302](file:///d:/Downloads/Marguerite/core/src/terminal/backend.rs#L302)、[:333](file:///d:/Downloads/Marguerite/core/src/terminal/backend.rs#L333)、[terminal/mod.rs:274](file:///d:/Downloads/Marguerite/core/src/terminal/mod.rs#L274) |
-| 终端沙箱执行器（另一份 spawn） | [sandbox/mod.rs:145-186](file:///d:/Downloads/Marguerite/core/src/sandbox/mod.rs#L145-L186)（`ProcessRunner`，`Sandbox` 默认注入，[:200](file:///d:/Downloads/Marguerite/core/src/sandbox/mod.rs#L200)） |
-| Git 相关 | [agent/worktree.rs:893](file:///d:/Downloads/Marguerite/core/src/agent/worktree.rs#L893)、[harness/checkpoint.rs:273](file:///d:/Downloads/Marguerite/core/src/harness/checkpoint.rs#L273)、[review/apply.rs:165](file:///d:/Downloads/Marguerite/core/src/review/apply.rs#L165)、[context/continuity.rs:348](file:///d:/Downloads/Marguerite/core/src/context/continuity.rs#L348) |
-| 工具/媒体 | [tools/code.rs:77](file:///d:/Downloads/Marguerite/core/src/tools/code.rs#L77)、[tools/audio.rs:260](file:///d:/Downloads/Marguerite/core/src/tools/audio.rs#L260)、[tools/web_video.rs:608](file:///d:/Downloads/Marguerite/core/src/tools/web_video.rs#L608) |
-| 测试/治理/部署 | [chain/builtin.rs:351](file:///d:/Downloads/Marguerite/core/src/chain/builtin.rs#L351)、[governance/verifier.rs:166](file:///d:/Downloads/Marguerite/core/src/governance/verifier.rs#L166)、[governance/completion_gate.rs:116](file:///d:/Downloads/Marguerite/core/src/governance/completion_gate.rs#L116)、[deploy/ssh/transport.rs:54](file:///d:/Downloads/Marguerite/core/src/deploy/ssh/transport.rs#L54) |
-| 模型/环境/诊断 | [gateway/local_models.rs:924](file:///d:/Downloads/Marguerite/core/src/gateway/local_models.rs#L924)、[gateway/packs.rs:227](file:///d:/Downloads/Marguerite/core/src/gateway/packs.rs#L227)、[doctor/backend.rs:55](file:///d:/Downloads/Marguerite/core/src/doctor/backend.rs#L55)、[sandbox/runtime.rs:481](file:///d:/Downloads/Marguerite/core/src/sandbox/runtime.rs#L481)（`run_capture` 探针） |
-| 审计 / 子代理 | [automation/audit.rs:113](file:///d:/Downloads/Marguerite/core/src/automation/audit.rs#L113)、[harness/subagent.rs:1052](file:///d:/Downloads/Marguerite/core/src/harness/subagent.rs#L1052)（git） |
-| 打开外部程序 | [gateway/open_path.rs:143](file:///d:/Downloads/Marguerite/core/src/gateway/open_path.rs#L143)、[gateway/workspace.rs:202](file:///d:/Downloads/Marguerite/core/src/gateway/workspace.rs#L202)、[miniapp/scaffold.rs:231](file:///d:/Downloads/Marguerite/core/src/miniapp/scaffold.rs#L231) |
+| Python 侧车 | [pyengine/sidecar.rs:1524](../../core/src/pyengine/sidecar.rs#L1524)、[:1625](../../core/src/pyengine/sidecar.rs#L1625) |
+| 浏览器 | [browser/mod.rs:306](../../core/src/browser/mod.rs#L306)、[:705](../../core/src/browser/mod.rs#L705) |
+| MCP / 插件宿主 | [mcp/host.rs:422](../../core/src/mcp/host.rs#L422)、[plugins/mcp_launch.rs:198](../../core/src/plugins/mcp_launch.rs#L198)、[harness/dispatch.rs:448](../../core/src/harness/dispatch.rs#L448) |
+| 终端后端（native / WSL / Docker） | [terminal/backend.rs:274](../../core/src/terminal/backend.rs#L274)、[:302](../../core/src/terminal/backend.rs#L302)、[:333](../../core/src/terminal/backend.rs#L333)、[terminal/mod.rs:274](../../core/src/terminal/mod.rs#L274) |
+| 终端沙箱执行器（另一份 spawn） | [sandbox/mod.rs:145-186](../../core/src/sandbox/mod.rs#L145-L186)（`ProcessRunner`，`Sandbox` 默认注入，[:200](../../core/src/sandbox/mod.rs#L200)） |
+| Git 相关 | [agent/worktree.rs:893](../../core/src/agent/worktree.rs#L893)、[harness/checkpoint.rs:273](../../core/src/harness/checkpoint.rs#L273)、[review/apply.rs:165](../../core/src/review/apply.rs#L165)、[context/continuity.rs:348](../../core/src/context/continuity.rs#L348) |
+| 工具/媒体 | [tools/code.rs:77](../../core/src/tools/code.rs#L77)、[tools/audio.rs:260](../../core/src/tools/audio.rs#L260)、[tools/web_video.rs:608](../../core/src/tools/web_video.rs#L608) |
+| 测试/治理/部署 | [chain/builtin.rs:351](../../core/src/chain/builtin.rs#L351)、[governance/verifier.rs:166](../../core/src/governance/verifier.rs#L166)、[governance/completion_gate.rs:116](../../core/src/governance/completion_gate.rs#L116)、[deploy/ssh/transport.rs:54](../../core/src/deploy/ssh/transport.rs#L54) |
+| 模型/环境/诊断 | [gateway/local_models.rs:924](../../core/src/gateway/local_models.rs#L924)、[gateway/packs.rs:227](../../core/src/gateway/packs.rs#L227)、[doctor/backend.rs:55](../../core/src/doctor/backend.rs#L55)、[sandbox/runtime.rs:481](../../core/src/sandbox/runtime.rs#L481)（`run_capture` 探针） |
+| 审计 / 子代理 | [automation/audit.rs:113](../../core/src/automation/audit.rs#L113)、[harness/subagent.rs:1052](../../core/src/harness/subagent.rs#L1052)（git） |
+| 打开外部程序 | [gateway/open_path.rs:143](../../core/src/gateway/open_path.rs#L143)、[gateway/workspace.rs:202](../../core/src/gateway/workspace.rs#L202)、[miniapp/scaffold.rs:231](../../core/src/miniapp/scaffold.rs#L231) |
 
 **这一节是「不许吹」的依据**：即使 Step 2 完成，能力报告也只能说「Rust 受控执行路径」，
 不能说「所有 Rust 子进程」。`terminal/backend.rs` 与 `sandbox/mod.rs:145` 这两处尤其要盯，
@@ -162,7 +162,7 @@
 
 ## 5. 回归风险与测试改判据
 
-现有测试在 [exec.rs:657-1027](file:///d:/Downloads/Marguerite/core/src/security/exec.rs#L657-L1027)，判据只能「等价或更严」：
+现有测试在 [exec.rs:657-1027](../../core/src/security/exec.rs#L657-L1027)，判据只能「等价或更严」：
 
 | 测试 | 现判据 | 重写后判据 | 是否放宽 |
 |---|---|---|---|
@@ -175,8 +175,8 @@
 | `truncates_oversized_output_but_keeps_exit_code` | `truncated=true` 且 ≤ 上限 | 同判据（适配层不许把 8KB 读块变小） | 否 |
 | `times_out_long_running` | 错误文本含 `timed out` | 同文本，且要求含 `process tree terminated` | 更严 |
 | `provider_switch_off_is_identical_and_on_tightens` | 开关关闭逐字段一致 | 同判据 + 环境块字符串逐字节相等 | 更严 |
-| `job_object_terminates_assigned_child`（[job.rs](file:///d:/Downloads/Marguerite/core/src/sandbox/job.rs)） | 作业内子进程被终止 | 不变；新增「挂起创建 → 入 Job → Resume」顺序断言 | 更严 |
-| provider 测试（[provider.rs:333-527](file:///d:/Downloads/Marguerite/core/src/sandbox/provider.rs#L333-L527)） | cwd/env/路径守卫/超时 | 不变 | 否 |
+| `job_object_terminates_assigned_child`（[job.rs](../../core/src/sandbox/job.rs)） | 作业内子进程被终止 | 不变；新增「挂起创建 → 入 Job → Resume」顺序断言 | 更严 |
+| provider 测试（[provider.rs:333-527](../../core/src/sandbox/provider.rs#L333-L527)） | cwd/env/路径守卫/超时 | 不变 | 否 |
 
 **新增必测（Step 1 的门禁）**：同一组 `(argv, env, cwd, shell)` 分别走 std 与新 spawner，
 输出/退出码/截断标志逐字段一致；至少覆盖：含空格参数、含引号参数、含中文参数、空参数 `""`、
@@ -202,7 +202,7 @@
 
 ### Step 2：打开受限令牌（写隔离）
 
-- 做法：按 [runner:3159-3292](file:///d:/Downloads/Marguerite/pyengine/src/opensquilla/sandbox/backend/windows_default_runner.py#L3159-L3292) 移植
+- 做法：按 [runner:3159-3292](../../pyengine/src/opensquilla/sandbox/backend/windows_default_runner.py#L3159-L3292) 移植
   `CreateRestrictedToken` + `CreateProcessAsUserW`（失败回退 `CreateProcessWithTokenW`），
   标志与限制 SID 与 pyengine 保持一致。
 - 验证（红/绿对抗，必须两种都有）：
@@ -216,7 +216,7 @@
 
 - 只有这一条能翻 `rustExecIsolatedScope:"file+network"`。
 - 复用 pyengine 已验证的模型：独立离线账户 + 防火墙/WFP + 代理白名单
-  （身份登录见 [windows_default_identity.py:40](file:///d:/Downloads/Marguerite/pyengine/src/opensquilla/sandbox/backend/windows_default_identity.py#L40)）。
+  （身份登录见 [windows_default_identity.py:40](../../pyengine/src/opensquilla/sandbox/backend/windows_default_identity.py#L40)）。
 - 代价必须写进产品文案：**默认断网**，只有白名单代理端口可用；`npm install` / `cargo fetch` 需要走代理或加白。
 - 退回条件：任何「用户以为能上网但其实被断」的静默失败 → 退回 Step 2 并只保留写隔离。
 
@@ -437,7 +437,7 @@ Test-Path "$env:LOCALAPPDATA\Packages\marguerite.rustexec"
 |---|---|---|---|
 | System32 | `C:\windows\System32\drivers\etc\hosts` | ok | 被拒（`code=1`，`Access is denied.`） |
 | Program Files | `C:\Program Files` | ok | 被拒（`code=1`） |
-| 工作区（仓库根） | `D:\Downloads\Marguerite\Cargo.toml` | ok | 被拒（`code=1`） |
+| 工作区（仓库根） | `<仓库根>\Cargo.toml` | ok | 被拒（`code=1`） |
 | `%USERPROFILE%` | `C:\Users\Administrator` | ok | 被拒（`code=1`） |
 | `%TEMP%` | `D:\temp` | ok | 被拒（`code=1`） |
 | 网络共享 | — | — | `SKIP(无共享)`：本机无共享，未取证 |
@@ -584,7 +584,7 @@ Windows 完整性级别的默认策略是 **no-write-up**，不是 no-read-up；
 |---|---|---|---|---|
 | System32 | `type ...\drivers\etc\hosts` | 0 | **0（可读）** | 读不受限 |
 | Program Files | `dir "C:\Program Files"` | 1 | 1 | **量具失败**：关组也 1（参数引号问题），不作数 |
-| 工作区 | `type D:\Downloads\Marguerite\Cargo.toml` | 0 | **1（`Access is denied.`）** | 文件读被拒 |
+| 工作区 | `type <仓库根>\Cargo.toml` | 0 | **1（`Access is denied.`）** | 文件读被拒 |
 | `%USERPROFILE%` | `dir C:\Users\Administrator\Desktop` | 0 | **1（`Access is denied.`）** | 目录读被拒 |
 | `%TEMP%` | `dir D:\temp` | 0 | **1（`Access is denied.`）** | 目录读被拒 |
 | 网络共享 | — | — | `SKIP(无共享)` | 未取证 |
@@ -768,7 +768,7 @@ icacls <dir> /T | findstr /C:"S-1-15-2-"
 
 | 判断 | 依据到哪一步 | 状态 |
 |---|---|---|
-| `CreateProcessAsUserW` 对「派生自调用者主令牌的受限令牌」是否免 `SeAssignPrimaryTokenPrivilege` | MSDN 语义 + pyengine 有 `CreateProcessWithTokenW` 回退（[runner:3259](file:///d:/Downloads/Marguerite/pyengine/src/opensquilla/sandbox/backend/windows_default_runner.py#L3259)） | **未验证**（本机未单独跑非提权场景） |
+| `CreateProcessAsUserW` 对「派生自调用者主令牌的受限令牌」是否免 `SeAssignPrimaryTokenPrivilege` | MSDN 语义 + pyengine 有 `CreateProcessWithTokenW` 回退（[runner:3259](../../pyengine/src/opensquilla/sandbox/backend/windows_default_runner.py#L3259)） | **未验证**（本机未单独跑非提权场景） |
 | `WRITE_RESTRICTED` 对「读」不影响、对「写」全拦 | pyengine 生产实现 + 其限制 SID 只有 Everyone | **未验证**（本轮未做对抗实验，只在文档里推导） |
 | AppContainer 不授 `internetClient` 即断网 | 管理员基座令牌下三类全通（**该读数已作废**，基座未降权）；低权令牌下探针起不来 | **未实现（定稿）**；三类目标没有有效读数 |
 | 令牌到底有没有包身份 | `TokenIsAppContainer` / `TokenAppContainerSid` / 逐字节比对（§8.1） | **有**：`IsAppContainer=1`，SID 非空、len=40、与派生 SID 逐字节相等 |

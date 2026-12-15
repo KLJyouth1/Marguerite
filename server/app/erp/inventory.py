@@ -15,6 +15,7 @@ from app.errors import ApiError
 
 from ..multitenant.audit import write_audit
 from ..multitenant.util import new_id, now_ms
+from . import ledger_order
 from .permissions import require_erp_role
 
 DOC_KINDS: tuple[str, str, str] = ("inbound", "outbound", "count")
@@ -68,9 +69,11 @@ def apply_move(
             409, "STOCK_INSUFFICIENT",
             f"可用库存不足：当前 {before} milli，请求变动 {delta_milli} milli",
         )
+    # 余额落账走 INSERT OR REPLACE（删除+插入），不经过 UPDATE 路径：
+    # erp_stock_no_update 触发器（db.py 统一安装）把一切直接 UPDATE 余额
+    # 物理拒绝（F3「禁止直接改库存数」是 DDL 约束，不是约定）。
     connection.execute(
-        """INSERT INTO erp_stock(org_id,product_id,qty_milli,updated_at_ms) VALUES(?,?,?,?)
-        ON CONFLICT(org_id,product_id) DO UPDATE SET qty_milli=excluded.qty_milli,updated_at_ms=excluded.updated_at_ms""",
+        "INSERT OR REPLACE INTO erp_stock(org_id,product_id,qty_milli,updated_at_ms) VALUES(?,?,?,?)",
         (org_id, product_id, after, at_ms),
     )
     move_id = new_id()
@@ -250,5 +253,5 @@ def list_moves(connection, *, org_id: str, user_id: str, product_id: str = "") -
     if product_id:
         sql += " AND product_id=?"
         params.append(product_id)
-    sql += " ORDER BY created_at_ms, id"
+    sql += ledger_order(connection)
     return [_move_row(r) for r in connection.execute(sql, tuple(params)).fetchall()]

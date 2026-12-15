@@ -63,7 +63,8 @@
     "allow-mallow-pet-show",
     "allow-mallow-pet-hide",
     "allow-mallow-pet-toggle",
-    "allow-mallow-pet-open-chat"
+    "allow-mallow-pet-open-chat",
+    "allow-upgrade-backup-info"
   ],
   "remote": {
     "urls": [

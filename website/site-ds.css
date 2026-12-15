@@ -1,0 +1,141 @@
+/* ==========================================================================
+   Marguerite website - shared design layer (site-ds.css)
+   Self-contained: owns its own --sd-* tokens, so it never depends on or
+   conflicts with the three existing page stylesheets (styles.css, pro.css,
+   assets/ecosystem/ecosystem.css) which each use different token names.
+   Load order: page css -> nav.css -> atlas.css -> site-ds.css (last wins).
+   Goal: one card / button / footer / focus language across all 28 pages.
+   ========================================================================== */
+
+.site {
+  --sd-bg: #0B0E14;
+  --sd-surface: #151B26;
+  --sd-surface-2: #1B2230;
+  --sd-line: rgba(233, 240, 255, .10);
+  --sd-line-2: rgba(233, 240, 255, .20);
+  --sd-ink: #F2F5FB;
+  --sd-ink-2: #A6B2C4;
+  --sd-ink-3: #7F8CA1;
+  --sd-accent: #60A5FA;
+  --sd-accent-soft: rgba(96, 165, 250, .12);
+  --sd-accent-faint: rgba(96, 165, 250, .06);
+  --sd-on-accent: #061326;
+  --sd-r: 12px;
+  --sd-r-lg: 20px;
+  --sd-t: 180ms;
+  --sd-t-sheen: 1.2s;
+  --sd-ease: cubic-bezier(.22, 1, .36, 1);
+}
+
+/* ---------- cards ---------- */
+.card,
+.eco-right-card,
+.cf,
+.guard {
+  border-radius: var(--sd-r-lg);
+  border: 1px solid var(--sd-line);
+  transition: border-color var(--sd-t) var(--sd-ease), transform var(--sd-t) var(--sd-ease), box-shadow var(--sd-t) var(--sd-ease);
+}
+.card:hover,
+.eco-right-card:hover {
+  border-color: var(--sd-line-2);
+  transform: translateY(-2px);
+  box-shadow: 0 18px 44px -28px rgba(0, 0, 0, .8);
+}
+
+/* ---------- buttons ---------- */
+.btn,
+.eco-btn {
+  border-radius: var(--sd-r);
+  transition: background-color var(--sd-t) var(--sd-ease), color var(--sd-t) var(--sd-ease), border-color var(--sd-t) var(--sd-ease), transform var(--sd-t) var(--sd-ease), box-shadow var(--sd-t) var(--sd-ease);
+}
+.btn:active,
+.eco-btn:active { transform: translateY(1px); }
+.btn--solid,
+.eco-btn--solid {
+  position: relative; overflow: hidden; isolation: isolate;
+  box-shadow: 0 10px 26px -16px rgba(96, 165, 250, .5);
+}
+
+.btn--solid::after,
+.eco-btn--solid::after {
+  content: ""; position: absolute; inset: 0;
+  background: linear-gradient(100deg, transparent 35%, rgba(255, 255, 255, .3) 50%, transparent 65%);
+  transform: translateX(-120%);
+  transition: transform var(--sd-t-sheen) var(--sd-ease);
+  pointer-events: none; z-index: -1;
+}
+.btn--solid:hover::after,
+.eco-btn--solid:hover::after { transform: translateX(120%); }
+
+/* ---------- nav mega panel: drop the repeated slogan ---------- */
+.mg-mega__foot { justify-content: flex-end; gap: 12px; }
+.mg-mega__foot > span:first-child { display: none; }
+.mg-mega__foot-links {
+  display: inline-flex; align-items: center; gap: 14px;
+  font-size: .86rem;
+}
+.mg-mega__foot-links a {
+  padding: 6px 14px;
+  border: 1px solid var(--sd-line-2);
+  border-radius: 999px;
+  transition: border-color var(--sd-t) var(--sd-ease), color var(--sd-t) var(--sd-ease), background-color var(--sd-t) var(--sd-ease);
+}
+.mg-mega__foot-links a:hover {
+  border-color: var(--sd-accent);
+  color: var(--sd-accent);
+  background: var(--sd-accent-faint);
+}
+
+/* ---------- footer: one quiet line instead of a noisy status row ---------- */
+.foot__end,
+.foot__source {
+  max-width: 72rem;
+  margin: 26px auto 0;
+  font-size: .78rem;
+  line-height: 1.7;
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+}
+.foot__end::before {
+  content: "";
+  flex: none;
+  width: 4px; height: 4px;
+  border-radius: 50%;
+  background: var(--sd-accent);
+  opacity: .5;
+  transform: translateY(-2px);
+}
+
+.foot__tag {
+  display: flex; flex-wrap: wrap; gap: 10px 14px; align-items: center;
+  justify-content: center;
+  font-size: .82rem;
+}
+.foot__tag a {
+  padding: 5px 12px;
+  border: 1px solid var(--sd-line);
+  border-radius: 999px;
+  transition: border-color var(--sd-t) var(--sd-ease), color var(--sd-t) var(--sd-ease);
+}
+.foot__tag a:hover { border-color: var(--sd-accent); color: var(--sd-accent); }
+
+/* ---------- tabular numbers ---------- */
+.cf__cell,
+.cf__k,
+.term__line { font-variant-numeric: tabular-nums; }
+
+/* ---------- focus ring ---------- */
+:where(a, button, input, select, textarea):focus-visible {
+  outline: 2px solid var(--sd-accent);
+  outline-offset: 3px;
+  border-radius: 6px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .btn--solid::after,
+  .eco-btn--solid::after { display: none; }
+  .card, .eco-right-card, .btn, .eco-btn { transition: none; }
+}
+

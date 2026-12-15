@@ -39,13 +39,13 @@ assertAbsent(
 )
 
 assertAbsent(
-  'src/components/chat/ChatArtifactList.vue',
+  'src/components/chat/turn/tray/ChatArtifactList.vue',
   /artifactPreviewUrl\(|:href="artifactUrl\(|:src="artifactUrl\(/,
   'artifact previews must not render credential-bearing artifact URLs directly into the DOM.',
 )
 
 assertPresent(
-  'src/components/chat/ChatArtifactList.vue',
+  'src/components/chat/turn/tray/ChatArtifactList.vue',
   /URL\.createObjectURL\(blob\)/,
   'artifact previews must render fetched blob object URLs.',
 )

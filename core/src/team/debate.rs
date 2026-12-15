@@ -100,11 +100,8 @@ impl DebateConfig {
             score_margin: env_f64(SCORE_MARGIN_ENV, defaults.score_margin),
             budget_ratio: env_f64(BUDGET_RATIO_ENV, defaults.budget_ratio).clamp(0.0, 1.0),
             max_rounds: env_u32(MAX_ROUNDS_ENV, defaults.max_rounds).clamp(1, 4),
-            max_tokens_per_round: env_u32(
-                MAX_TOKENS_PER_ROUND_ENV,
-                defaults.max_tokens_per_round,
-            )
-            .clamp(64, 2048),
+            max_tokens_per_round: env_u32(MAX_TOKENS_PER_ROUND_ENV, defaults.max_tokens_per_round)
+                .clamp(64, 2048),
             max_total_tokens: env_u32(MAX_TOTAL_TOKENS_ENV, defaults.max_total_tokens)
                 .clamp(128, 8192),
             timeout_ms: env_u64(TIMEOUT_MS_ENV, defaults.timeout_ms).clamp(1000, 120_000),
@@ -503,7 +500,8 @@ async fn ask_participant(
     candidate: &DebateCandidate,
     question: &str,
 ) -> Result<(String, f64, TokenUsage), String> {
-    let system = "你是编队决策辩论的参与方（DEBATE_PARTICIPANT）。只输出你的主张与证据，不要复述问题。";
+    let system =
+        "你是编队决策辩论的参与方（DEBATE_PARTICIPANT）。只输出你的主张与证据，不要复述问题。";
     let user = format!(
         "决策问题：{question}\n\
          你的候选方案：{}\n\
@@ -634,67 +632,66 @@ pub async fn maybe_decide(
     // 必须是**真实已完成轮数**，而不是超时后一律写 0。
     let completed_rounds = AtomicU32::new(0);
 
-    let loop_result = tokio::time::timeout(
-        Duration::from_millis(config.timeout_ms),
-        async {
-            for round in 1..=config.max_rounds {
-                let mut arguments = Vec::new();
-                for (index, candidate) in setup.candidates.iter().enumerate() {
-                    if tokens.total >= config.max_total_tokens {
-                        return LoopEnd::Fallback {
-                            reason: "token_budget_exhausted".to_string(),
-                            rounds: round,
-                        };
-                    }
-                    match ask_participant(router, config, candidate, &setup.question).await {
-                        Ok((claim, evidence, usage)) => {
-                            tokens.input = tokens.input.saturating_add(usage.prompt_tokens);
-                            tokens.output = tokens.output.saturating_add(usage.completion_tokens);
-                            tokens.total = tokens
-                                .total
-                                .saturating_add(usage.total_tokens.max(usage.prompt_tokens + usage.completion_tokens));
-                            if let Some(participant) = participants.get_mut(index) {
-                                participant.claim = Some(claim.clone());
-                                participant.evidence = Some(evidence);
-                            }
-                            arguments.push(
-                                DebateArgument::new(candidate.id.clone(), claim.clone())
-                                    .with_reasoning(claim)
-                                    .with_evidence(evidence),
-                            );
+    let loop_result = tokio::time::timeout(Duration::from_millis(config.timeout_ms), async {
+        for round in 1..=config.max_rounds {
+            let mut arguments = Vec::new();
+            for (index, candidate) in setup.candidates.iter().enumerate() {
+                if tokens.total >= config.max_total_tokens {
+                    return LoopEnd::Fallback {
+                        reason: "token_budget_exhausted".to_string(),
+                        rounds: round,
+                    };
+                }
+                match ask_participant(router, config, candidate, &setup.question).await {
+                    Ok((claim, evidence, usage)) => {
+                        tokens.input = tokens.input.saturating_add(usage.prompt_tokens);
+                        tokens.output = tokens.output.saturating_add(usage.completion_tokens);
+                        tokens.total = tokens.total.saturating_add(
+                            usage
+                                .total_tokens
+                                .max(usage.prompt_tokens + usage.completion_tokens),
+                        );
+                        if let Some(participant) = participants.get_mut(index) {
+                            participant.claim = Some(claim.clone());
+                            participant.evidence = Some(evidence);
                         }
-                        Err(err) => {
-                            return LoopEnd::Fallback {
-                                reason: format!("model_error: {err}"),
-                                rounds: round,
-                            };
-                        }
+                        arguments.push(
+                            DebateArgument::new(candidate.id.clone(), claim.clone())
+                                .with_reasoning(claim)
+                                .with_evidence(evidence),
+                        );
                     }
-                    if tokens.total >= config.max_total_tokens {
+                    Err(err) => {
                         return LoopEnd::Fallback {
-                            reason: "token_budget_exhausted".to_string(),
+                            reason: format!("model_error: {err}"),
                             rounds: round,
                         };
                     }
                 }
-                let outcome = converge_debate(&arguments);
-                completed_rounds.store(round, Ordering::SeqCst);
-                if outcome.converged {
-                    if let Some(winner) = outcome.winner {
-                        return LoopEnd::Converged {
-                            winner,
-                            summary: outcome.summary,
-                            rounds: round,
-                        };
-                    }
+                if tokens.total >= config.max_total_tokens {
+                    return LoopEnd::Fallback {
+                        reason: "token_budget_exhausted".to_string(),
+                        rounds: round,
+                    };
                 }
             }
-            LoopEnd::Fallback {
-                reason: "no_convergence".to_string(),
-                rounds: config.max_rounds,
+            let outcome = converge_debate(&arguments);
+            completed_rounds.store(round, Ordering::SeqCst);
+            if outcome.converged {
+                if let Some(winner) = outcome.winner {
+                    return LoopEnd::Converged {
+                        winner,
+                        summary: outcome.summary,
+                        rounds: round,
+                    };
+                }
             }
-        },
-    )
+        }
+        LoopEnd::Fallback {
+            reason: "no_convergence".to_string(),
+            rounds: config.max_rounds,
+        }
+    })
     .await;
 
     let (winner, rationale, rounds, fallback_reason) = match loop_result {
@@ -715,9 +712,7 @@ pub async fn maybe_decide(
                 .unwrap_or_else(|| setup.default_winner.clone());
             (
                 fallback,
-                format!(
-                    "辩论未收敛（{reason}），按优先级裁决：代价低 > 评分高 > id 字典序"
-                ),
+                format!("辩论未收敛（{reason}），按优先级裁决：代价低 > 评分高 > id 字典序"),
                 rounds,
                 Some(reason),
             )

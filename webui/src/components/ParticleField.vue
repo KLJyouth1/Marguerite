@@ -3,6 +3,7 @@
 </template>
 
 <script setup lang="ts">
+import { isMotionReduced } from '@/composables/useMotionPreference'
 import { onBeforeUnmount, onMounted, ref } from 'vue'
 import { useBgm } from '../composables/useBgm'
 
@@ -177,7 +178,7 @@ function renderStatic(): void {
 }
 
 function start(): void {
-  if (running || reducedMotionMql?.matches) return
+  if (running || isMotionReduced()) return
   running = true
   lastTime = 0
   rafId = requestAnimationFrame(drawFrame)
@@ -197,7 +198,7 @@ onMounted(() => {
   resize()
 
   reducedMotionMql = window.matchMedia('(prefers-reduced-motion: reduce)')
-  if (reducedMotionMql.matches) {
+  if (isMotionReduced()) {
     renderStatic()
   } else {
     start()
@@ -207,7 +208,7 @@ onMounted(() => {
   themeObserver = new MutationObserver(() => {
     refreshPalette()
     rebuildParticles()
-    if (reducedMotionMql?.matches) renderStatic()
+    if (isMotionReduced()) renderStatic()
   })
   themeObserver.observe(document.documentElement, {
     attributes: true,
@@ -216,13 +217,13 @@ onMounted(() => {
 
   resizeObserver = new ResizeObserver(() => {
     resize()
-    if (reducedMotionMql?.matches) renderStatic()
+    if (isMotionReduced()) renderStatic()
   })
   resizeObserver.observe(canvas)
 
   visibilityHandler = () => {
     if (document.hidden) stop()
-    else if (!reducedMotionMql?.matches) start()
+    else if (!isMotionReduced()) start()
   }
   document.addEventListener('visibilitychange', visibilityHandler)
 

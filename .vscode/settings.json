@@ -1,0 +1,71 @@
+{
+  "// 说明": "Marguerite 项目 52GB / 55万文件，以下配置用于避免 IDE 监听与索引把内存撑爆，请勿删除",
+
+  "files.watcherExclude": {
+    "**/artifacts/**": true,
+    "**/third_party/**": true,
+    "**/target/**": true,
+    "**/dist/**": true,
+    "**/release/**": true,
+    "**/dsh-data/**": true,
+    "**/node_modules/**": true,
+    "**/.git/**": true,
+    "**/mobile/android/build/**": true,
+    "**/mobile/android/.gradle/**": true,
+    "**/deliverables/**": true,
+    "**/.marguerite/**": true,
+    "**/.workbuddy/**": true,
+    "**/.workbuddy-ai/**": true,
+    "**/.pytest_cache/**": true,
+    "**/.ruff_cache/**": true,
+    "**/__pycache__/**": true,
+    "**/*.log": true
+  },
+
+  "search.exclude": {
+    "**/artifacts/**": true,
+    "**/third_party/**": true,
+    "**/target/**": true,
+    "**/dist/**": true,
+    "**/release/**": true,
+    "**/dsh-data/**": true,
+    "**/node_modules/**": true,
+    "**/.git/**": true,
+    "**/mobile/android/build/**": true,
+    "**/mobile/android/.gradle/**": true,
+    "**/deliverables/**": true,
+    "**/.marguerite/**": true,
+    "**/.workbuddy/**": true,
+    "**/.workbuddy-ai/**": true,
+    "**/.pytest_cache/**": true,
+    "**/.ruff_cache/**": true,
+    "**/__pycache__/**": true,
+    "**/*.img": true,
+    "**/*.qcow2": true,
+    "**/*.rlib": true,
+    "**/*.lib": true,
+    "**/*.pdb": true,
+    "**/*.pack": true,
+    "**/*.msi": true
+  },
+
+  "files.exclude": {
+    "**/artifacts/android-qa/**": true,
+    "**/target/**": true
+  },
+
+  "files.maxMemoryForLargeFilesMB": 1024,
+  "search.followSymlinks": false,
+  "editor.largeFileOptimizations": true,
+
+  "rust-analyzer.files.excludeDirs": ["target", "artifacts", "third_party", "dsh-data", "deliverables"],
+  "java.import.exclusions": [
+    "**/node_modules/**",
+    "**/third_party/**",
+    "**/target/**",
+    "**/artifacts/**"
+  ],
+  "java.jdt.ls.vmargs": "-XX:+UseParallelGC -Xmx2G",
+  "typescript.tsserver.maxTsServerMemory": 3072,
+  "typescript.disableAutomaticTypeAcquisition": true
+}

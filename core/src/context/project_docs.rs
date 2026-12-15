@@ -94,7 +94,9 @@ pub fn read_bounded(roots: &[PathBuf]) -> (String, Vec<String>) {
     let block = format!(
         "【项目记忆与进度（强制）】\n\
          本次任务必须遵守项目记忆中的约定与进度，不要重复已完成工作。\n\
-         若与你的计划冲突，以项目记忆为准；完成后必须调用项目进度文档写回（由系统自动完成）。\n\n{}",
+         若与你的计划冲突，以项目记忆为准；完成后必须调用项目进度文档写回（由系统自动完成）。\n\
+         项目记忆三节仍为「待补充」时：用本轮**已验证**的事实补齐至少一节（项目约定 / 已知缺陷 / 教训），\n\
+         没有证据的节保持「待补充」，不得编造。\n\n{}",
         sections.join("\n\n")
     );
     (block, files)
@@ -246,7 +248,9 @@ pub fn append_progress(
     match std::fs::rename(&tmp, &path) {
         Ok(()) => Ok(()),
         Err(error) => {
-            let _ = std::fs::remove_file(&tmp);
+            if let Err(cleanup_err) = std::fs::remove_file(&tmp) {
+                tracing::debug!(error = %cleanup_err, path = %tmp.display(), "progress.md 临时文件清理失败");
+            }
             Err(error)
         }
     }

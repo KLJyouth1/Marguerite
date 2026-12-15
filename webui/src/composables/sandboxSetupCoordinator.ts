@@ -31,6 +31,13 @@ export function normalizeSandboxSetupStatus(payload: unknown): SandboxSetupStatu
     message: String(raw.message || ''),
     requiresAdmin: raw.requiresAdmin === true || raw.requires_admin === true,
     detail: typeof raw.detail === 'string' ? raw.detail : undefined,
+    reasonCode: typeof raw.reasonCode === 'string'
+      ? raw.reasonCode
+      : (typeof raw.reason_code === 'string' ? raw.reason_code : undefined),
+    verifiedBy: typeof raw.verifiedBy === 'string' ? raw.verifiedBy : undefined,
+    probeVersion: typeof raw.probeVersion === 'number'
+      ? raw.probeVersion
+      : (typeof raw.probe_version === 'number' ? raw.probe_version : undefined),
   }
 }
 

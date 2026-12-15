@@ -1,0 +1,33 @@
+schema_version: 1
+module_path: core_engine/persistence_cache
+title: 持久化与缓存子系统
+scope:
+    - core/src/persistence/
+    - core/src/cache/
+source_files: []
+depends_on: []
+related_to:
+    - path: core_engine/sandbox_execution
+      reason: 终端沙箱与持久化模块共用 SQLite 存储会话、配置及任务队列，是进程内依赖但不属于已知的 code graph edges
+    - path: core_engine/gateway_rpc/gateway_session_endpoints
+      reason: Gateway 的会话 RPC 直读 sessions.db 并与缓存层的会话 KV 表协同提供运行时数据视图
+    - path: core_engine/orchestra_core/agent_runtime_persona/task_checkpoint_store
+      reason: Agent 运行时持久化使用 persistence_cache 提供的会话 KV 存储 checkpoint 与自定义智能体台账
+kk_module_id: 27699d05-eb35-4a5a-b795-d2f6c936ddb0
+kk_ordinal: 7
+kk_cards:
+    architecture_design:
+        id: a2d32bd2-8551-4dae-8690-adac63455525
+        title: 持久化与缓存子系统
+    coding_conventions:
+        id: 5dde46ce-b49d-4038-92e6-2f78cf3e6101
+        title: 持久化与缓存子系统
+    overview:
+        id: 8762f67a-d3d1-44c4-a807-81aabc6c66c0
+        title: 持久化与缓存子系统
+    tech_stack:
+        id: a99c542a-3325-4d0c-8fb7-a4eb3f4570dd
+        title: 持久化与缓存子系统
+    unique_setup_and_commands:
+        id: 01c2eb80-6ca4-436c-a932-4b5bc1ec4278
+        title: 持久化与缓存子系统

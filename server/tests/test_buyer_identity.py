@@ -43,6 +43,14 @@ def test_upsert_merges_three_identity_sources(connection: sqlite3.Connection) ->
     assert row["license_user_id"] == "lic_1"
     assert buyer_identity.find_by_mt_user(connection, "mt_1")["id"] == row["id"]
     assert buyer_identity.find_by_license_user(connection, "lic_1")["id"] == row["id"]
+    # 后到的非空值也不能把已有主体改成另一个用户/组织，否则跨账号懒回填会越权合并。
+    protected = buyer_identity.upsert(
+        connection, "buyer@example.invalid",
+        mt_user_id="mt_other", mt_org_id="org_other", license_user_id="lic_other",
+    )
+    assert protected["mt_user_id"] == "mt_1"
+    assert protected["mt_org_id"] == "org_1"
+    assert protected["license_user_id"] == "lic_1"
 
 
 def test_identity_id_is_stable_and_creates_on_demand(connection: sqlite3.Connection) -> None:

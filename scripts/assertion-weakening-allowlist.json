@@ -222,6 +222,18 @@
       "metric": "assertions",
       "reason": "2026-12-01 登记：11→10，抑制逻辑用例内断言合并（前置状态断言并入动作断言），工作树内为未提交改动，判据语义未减。",
       "approved_by": "主智能体（会话 lead）"
+    },
+    {
+      "path": "webui/src/components/chat/TurnChangeSummary.test.ts",
+      "metric": "assertions",
+      "reason": "2026-12-13 R34：TurnChangeSummary.vue 是零引用组件 —— 生产调用点 0（只有自身测试引用），其能力已由 TurnTray 渲染的 TurnSummaryCard 承担；组件与测试一并删除，非弱化存活组件的覆盖。证据：删除前全仓引用检索只剩组件自身与自身测试。",
+      "approved_by": "用户（2026-12-13 指令：做完登记未做的 R34 清理）+ 主智能体登记"
+    },
+    {
+      "path": "webui/src/components/chat/TurnChangeSummary.test.ts",
+      "metric": "cases",
+      "reason": "同上：组件删除随删 8 个用例（全部只覆盖已删除组件）。",
+      "approved_by": "用户（2026-12-13 指令：做完登记未做的 R34 清理）+ 主智能体登记"
     }
   ]
 }

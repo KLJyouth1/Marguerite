@@ -1,0 +1,27 @@
+schema_version: 1
+module_path: platform_web_runtime/chrome_runtime/register_sessions
+title: Chrome 浏览器用户数据文件（注册会话配置目录）
+scope:
+    - platform/runtime/chrome-cdp-register2/
+    - platform/runtime/chrome-cdp-register3/
+source_files: []
+depends_on: []
+related_to: []
+kk_module_id: f0bdd9bc-1e9f-4301-b69f-26f5e90e7ee9
+kk_ordinal: 1
+kk_cards:
+    architecture_design:
+        id: 34a87efd-f85b-4702-baed-8c980d19dd4b
+        title: Chrome 浏览器用户数据文件（注册会话配置目录）
+    coding_conventions:
+        id: a984e35c-2dd9-4f4a-ba06-02a2837a2ed3
+        title: Chrome 浏览器用户数据文件（注册会话配置目录）
+    overview:
+        id: 5e6faa50-f416-499a-8cc1-675fbaba5d04
+        title: Chrome 浏览器用户数据文件（注册会话配置目录）
+    tech_stack:
+        id: e12259e8-3624-408a-b94c-3707f008e2ef
+        title: Chrome 浏览器用户数据文件（注册会话配置目录）
+    unique_setup_and_commands:
+        id: 8463263a-eef0-4914-a02f-ad44cba42b40
+        title: Chrome 浏览器用户数据文件（注册会话配置目录）

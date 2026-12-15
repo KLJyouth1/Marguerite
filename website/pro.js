@@ -44,9 +44,7 @@
   }
 
   function contextText(value) {
-    var number = Number(value || 0);
-    if (number >= 1000) return Math.round(number / 1000) + "K";
-    return String(number);
+    return Number(value || 0).toLocaleString("zh-CN");
   }
 
   function perMillion(micros) {
@@ -63,7 +61,7 @@
         sub: free ? "不限期" : "预登记，不产生订单",
       };
     }
-    return { main: money(monthly), suffix: "/ 月", sub: "按月订阅，价格以后台配置为准" };
+    return { main: money(monthly), suffix: "/ 月", sub: "按月订阅" };
   }
 
   // 能力字典只认接口的 feature_catalog（键 + 中文名 + 分类 + 说明）。
@@ -140,7 +138,7 @@
     }).join("");
     var versions = models.map(function (model) { return model.version; }).filter(Boolean);
     $("[data-rack-version]").textContent = versions.length ? "v " + versions[0] : "v —";
-    $("[data-stat-models]").textContent = String((state.data.models || []).filter(function (model) { return model.available !== false; }).length || (state.data.models || []).length);
+    $("[data-stat-models]").textContent = String((state.data.models || []).length);
     var maxContext = Math.max.apply(null, (state.data.models || []).map(function (model) { return Number(model.context_window || 0); }).concat([0]));
     $("[data-stat-context]").textContent = maxContext ? contextText(maxContext) : "—";
     var catalog = featureCatalog();
@@ -173,26 +171,34 @@
       var models = modelText(plan);
       var organization = plan.tier_id === "small_organization" || plan.tier_id === "enterprise";
       var priceClass = /^[\u00a5\d]/.test(price.main) ? "" : " plan__price--text";
+      var quota = plan.token_quota ? tokenText(plan.token_quota) : "自带密钥";
+      var rpm = plan.rpm ? plan.rpm.toLocaleString("zh-CN") : "—";
+      var concurrency = plan.concurrency || "—";
+      var seats = organization ? "暂未提供成员服务（候补）" : (plan.seats || 1);
+      var keys = plan.key_limit < 0 ? "不限" : (plan.key_limit || "—");
     return '<article class="plan' + (plan.highlight ? " plan--hot" : "") + '">' +
         (plan.badge ? '<span class="plan__badge">' + esc(plan.badge) + "</span>" : "") +
         '<div><div class="plan__name">' + esc(plan.name) + '</div><p class="plan__tagline">' + esc(plan.tagline || "") + "</p></div>" +
         '<div class="plan__price' + priceClass + '"><b>' + esc(price.main) + "</b><span>" + esc(price.suffix) + "</span></div>" +
-        '<div class="plan__price" style="margin-top:-10px"><span>' + esc(price.sub) + "</span></div>" +
-        '<dl class="plan__specs">' +
-        "<div><dt>月度额度</dt><dd>" + (plan.token_quota ? tokenText(plan.token_quota) + " tokens" : "自带密钥") + "</dd></div>" +
-        "<div><dt>RPM</dt><dd>" + (plan.rpm ? plan.rpm.toLocaleString("zh-CN") : "—") + "</dd></div>" +
-        "<div><dt>并发</dt><dd>" + (plan.concurrency || "—") + "</dd></div>" +
-        "<div><dt>成员上限</dt><dd>" + (organization ? "暂未提供成员服务（候补）" : (plan.seats || 1)) + "</dd></div>" +
-        "<div><dt>密钥</dt><dd>" + (plan.key_limit < 0 ? "不限" : (plan.key_limit || "—")) + "</dd></div>" +
-        "<div><dt>模型</dt><dd>" + esc(models) + "</dd></div>" +
+        '<p class="plan__billing">' + esc(price.sub) + "</p>" +
+        '<dl class="plan__metrics" aria-label="核心规格">' +
+        '<div class="' + (plan.token_quota ? "plan__metric" : "plan__metric plan__metric--text") + '"><dt>月额度</dt><dd>' + esc(quota) + "</dd></div>" +
+        "<div><dt>RPM</dt><dd>" + esc(rpm) + "</dd></div>" +
+        "<div><dt>并发</dt><dd>" + esc(concurrency) + "</dd></div>" +
         "</dl>" +
         '<div class="plan__rights">' + keyRights + "</div>" +
+        '<details class="plan__details"><summary>成员、密钥与模型</summary>' +
+        '<dl class="plan__specs">' +
+        "<div><dt>成员上限</dt><dd>" + esc(seats) + "</dd></div>" +
+        "<div><dt>密钥</dt><dd>" + esc(keys) + "</dd></div>" +
+        "<div><dt>模型</dt><dd>" + esc(models) + "</dd></div>" +
+        "</dl></details>" +
         '<div class="plan__cta">' + (
           plan.code === "free"
             ? '<a class="btn btn--line" href="download.html">下载本地版</a>'
             : plan.purchase_enabled === true
               ? '<button type="button" class="btn ' + (plan.highlight ? "btn--solid" : "btn--line") + '" data-buy="' + esc(plan.plan_code || plan.code) + '">' +
-                (paymentReady ? "余额 / 订阅月付" : "余额支付 · 月付") + " · " + esc(price.main) + '</button>'
+                "选择支付方式 · " + esc(price.main) + '</button>'
               : '<a class="btn btn--line" href="license.html#license">' +
                 (organization ? "登记团队候补 / 合同咨询" : "预登记") + '</a>'
         ) + "</div>" +
@@ -212,6 +218,8 @@
     }).join("") + "</tr>";
     table.tHead.innerHTML = head;
     if (!catalog) {
+      var rightsPanel = table.closest ? table.closest(".rights-detail") : null;
+      if (rightsPanel) rightsPanel.open = true;
       table.tBodies[0].innerHTML = '<tr><td class="matrix-error" colspan="' + (plans.length + 1) +
         '">接口未返回 feature_catalog，权益矩阵无法渲染。请检查 /api/store/catalog 或后端版本；这里不会用空表冒充“无权益”。</td></tr>';
       return;
@@ -295,7 +303,7 @@
       return Number(a.sort_order || 100) - Number(b.sort_order || 100);
     });
     host.innerHTML = models.map(function (model) {
-      var stage = { preview: "灰度", ga: "可用", stable: "稳定", deprecated: "将下线", retired: "已下线" }[model.release_stage] || model.release_stage;
+      var stage = model.release_stage || "未声明";
       var live = model.available !== false;
       var capabilities = (model.capabilities || []).map(function (cap) {
         return '<span class="tag">' + esc(cap) + "</span>";
@@ -305,8 +313,8 @@
         '<div class="model__id">' + esc(model.id) + " · " + esc(model.version) + "</div></div>" +
         '<span class="model__family">' + esc(model.family || "M") + "</span></div>" +
         "<p>" + esc(model.summary || "") + "</p>" +
-        '<div class="model__tags"><span class="tag ' + (live ? "tag--live" : "tag--soon") + '">' + (live ? "在售" : "预告") + "</span>" +
-        '<span class="tag">' + esc(stage) + "</span>" + capabilities + "</div>" +
+        '<div class="model__tags"><span class="tag ' + (live ? "tag--live" : "tag--soon") + '">' + (live ? "已开放" : "未开放") + "</span>" +
+        '<span class="tag">发布阶段 · ' + esc(stage) + "</span>" + capabilities + "</div>" +
         '<dl class="model__specs">' +
         "<div><dt>上下文</dt><dd>" + contextText(model.context_window) + "</dd></div>" +
         "<div><dt>最大输出</dt><dd>" + contextText(model.max_output) + "</dd></div>" +
@@ -327,12 +335,14 @@
         "<div><div class=\"pack__name\">" + esc(pack.name) +
         (pack.badge ? ' <span class="pack__badge">' + esc(pack.badge) + "</span>" : "") +
         "<small>" + esc(pack.subtitle || "") + "</small></div>" +
-        '<ul class="pack__perks">' + (pack.perks || []).map(function (perk) { return "<li>" + esc(perk) + "</li>"; }).join("") + "</ul></div>" +
-        '<div class="pack__cell">' + tokenText(total) + "<small>tokens</small></div>" +
-        '<div class="pack__cell">' + (unit ? money(unit / 10000) : "—") + "<small>每百万 token</small></div>" +
-        '<div class="pack__cell">' + esc(pack.validity_days || 365) + " 天<small>有效期</small></div>" +
+        "</div>" +
+        '<div class="pack__cell">' + tokenText(total) + "<small>tokens · 总额度</small></div>" +
+        '<div class="pack__cell pack__cell--unit">' + (unit ? money(unit / 10000) : "—") + "<small>每百万 token</small></div>" +
+        '<div class="pack__cell pack__cell--validity">' + (pack.validity_days ? esc(pack.validity_days) + " 天" : "未声明") + "<small>有效期</small></div>" +
         '<div class="pack__price">' + money(pack.price_minor) + "</div>" +
         '<div class="pack__buy"><a class="btn btn--line" href="license.html#license">预约开通</a></div>' +
+        '<details class="pack__details"><summary>权益说明</summary>' +
+        '<ul class="pack__perks">' + (pack.perks || []).map(function (perk) { return "<li>" + esc(perk) + "</li>"; }).join("") + "</ul></details>" +
         "</article>";
     }).join("");
   }
@@ -434,9 +444,19 @@
     return input.value.split(/[\s,，]+/).filter(function (item) { return !!item; }).slice(0, 3);
   }
 
+  function planByCode(code) {
+    var plans = (state.data && state.data.plans) || [];
+    for (var i = 0; i < plans.length; i += 1) {
+      if ((plans[i].plan_code || plans[i].code) === code) return plans[i];
+    }
+    return null;
+  }
+
   function paymentChoice(planCode) {
     var methods = (state.data && state.data.payments && state.data.payments.methods) || [];
     var provider = methods.indexOf("wechat") >= 0 ? "wechat" : (methods.indexOf("sandbox") >= 0 ? "sandbox" : "");
+    var plan = planByCode(planCode);
+    var monthly = Number(plan && plan.price && plan.price.monthly_minor || 0);
     var wrap = document.createElement("div");
     wrap.setAttribute("role", "dialog");
     wrap.setAttribute("aria-modal", "true");
@@ -446,10 +466,13 @@
         '<div style="display:flex;justify-content:space-between;align-items:center"><strong style="font-size:17px">选择支付方式</strong>'+
         '<button type="button" data-close aria-label="关闭" style="background:none;border:0;color:#9aa0ad;font-size:22px;cursor:pointer">×</button></div>'+
         '<p style="color:#9aa0ad;margin:8px 0 16px">权益在支付成功后自动进入组织账本，不需要另外提交申请。</p>'+
+        '<button type="button" data-mode="receipt" style="width:100%;text-align:left;margin:0 0 10px;padding:14px 16px;border:1px solid #3d6b52;border-radius:12px;background:#121e18;color:inherit;cursor:pointer">'+
+          '<b style="display:block;font-size:14px">微信扫码 · 收款小票核验' + (monthly ? '（' + money(monthly) + '）' : '') + '</b>'+
+          '<span style="color:#9aa0ad;font-size:12.5px">扫码付款后上传「小票单详情」截图，系统读字段、核金额与备注码，运营在风控台放行后开通权益。按原价收款，优惠码不适用。现在就能用。</span></button>'+
         '<button type="button" data-mode="balance" style="width:100%;text-align:left;margin:0 0 10px;padding:14px 16px;border:1px solid #2a2e39;border-radius:12px;background:#1b1e26;color:inherit;cursor:pointer">'+
           '<b style="display:block;font-size:14px">余额支付</b><span style="color:#9aa0ad;font-size:12.5px">仅用账户余额结算；余额不足会提示改用第三方支付，不会生成待支付死单。</span></button>'+
         '<button type="button" data-mode="external" '+(provider?'':'disabled ')+'style="width:100%;text-align:left;padding:14px 16px;border:1px solid #2a2e39;border-radius:12px;background:#1b1e26;color:inherit;cursor:'+(provider?'pointer':'not-allowed')+';opacity:'+(provider?'1':'.55')+'">'+
-          '<b style="display:block;font-size:14px">全额第三方支付</b><span style="color:#9aa0ad;font-size:12.5px">'+(provider?'不扣余额，直接创建第三方待支付订单。':'第三方通道未配置；当前不会创建订单，也不会显示虚假成功。')+'</span></button>'+
+          '<b style="display:block;font-size:14px">全额第三方支付</b><span style="color:#9aa0ad;font-size:12.5px">'+(provider?'不扣余额，直接创建第三方待支付订单。':'商户号还没批下来，这条通道不会创建订单。需要现在付款请用上面的「微信扫码 · 收款小票核验」。')+'</span></button>'+
       '</div>';
     document.body.appendChild(wrap);
     wrap.addEventListener("click", function (event) {
@@ -461,7 +484,34 @@
     });
   }
 
+  // 收款小票核验通道：建单前先解析组织（权益必须归属某个组织），
+  // 付款弹窗走 /receipt/pay-widget.js —— 与账户中心共用同一份实现。
+  function receiptCheckout(planCode) {
+    var plan = planByCode(planCode);
+    var monthly = Number(plan && plan.price && plan.price.monthly_minor || 0);
+    if (!monthly) { alert("该档位没有可支付的价格，不创建订单。"); return; }
+    if (!window.ReceiptPay) { alert("付款组件未加载，请刷新页面重试。"); return; }
+    requestJSON("/api/v1/auth/session").then(function (session) {
+      if (!session || session.authenticated !== true) {
+        location.href = "/account/?mode=login&next=" + encodeURIComponent("/pro.html#plans");
+        return null;
+      }
+      var org = (session.memberships || [])[0] || {};
+      var orgId = org.org_id || org.id || "";
+      if (!orgId) throw new Error("当前账户没有可下单的组织");
+      return window.ReceiptPay.open({
+        amountCents: monthly,
+        label: (plan && plan.name ? plan.name : planCode) + " 套餐",
+        note: "marguerite " + planCode + " " + orgId,
+        onApproved: function () { load(); },
+      });
+    }).catch(function (error) {
+      alert("收款核验通道建单失败：" + (error && error.message ? error.message : "未知错误"));
+    });
+  }
+
   function checkout(planCode, mode) {
+    if (mode === "receipt") { receiptCheckout(planCode); return; }
     var methods = (state.data && state.data.payments && state.data.payments.methods) || [];
     var provider = methods.indexOf("wechat") >= 0 ? "wechat" : (methods.indexOf("sandbox") >= 0 ? "sandbox" : "");
     var externalOnly = mode === "external";
@@ -557,6 +607,8 @@
         state.data = { vendor: {}, models: [], plans: [], packs: [], feature_catalog: null, legacy_rights_map: [] };
         render();
         renderSource("none");
+        var rightsPanel = $(".rights-detail");
+        if (rightsPanel) rightsPanel.open = true;
       });
   }
 

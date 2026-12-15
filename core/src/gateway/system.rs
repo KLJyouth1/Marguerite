@@ -102,7 +102,7 @@ pub fn system_status(ctx: &GatewayContext) -> Value {
 /// 本函数因此直接 await [`crate::doctor::run_doctor_with_config_probe_async`]：
 /// 探针由当前 slow runtime 驱动，全程无 `block_on`，因此既能跑在 worker 线程上，
 /// 又不会拖住承载 WebSocket 的那个 runtime（见 `server.rs` 的 `SLOW_RUNTIME`）。
-pub async fn doctor_status(_ctx: &GatewayContext, params: &Value) -> Value {
+pub async fn doctor_status(ctx: &GatewayContext, params: &Value) -> Value {
     let probe = params
         .get("probe")
         .and_then(Value::as_bool)
@@ -129,13 +129,27 @@ pub async fn doctor_status(_ctx: &GatewayContext, params: &Value) -> Value {
     let report = crate::doctor::run_doctor_with_config_probe_async(&effective, tier).await;
     // run_doctor 输出的是可解析 JSON 字符串；解析失败时按诚实原则回退为错误对象，
     // 而非静默返回空/假成功。
-    serde_json::from_str(&report).unwrap_or_else(|e| {
+    let mut report = serde_json::from_str(&report).unwrap_or_else(|e| {
         json!({
             "status": "MISSING",
             "version": env!("CARGO_PKG_VERSION"),
             "detail": format!("doctor 报告解析失败: {e}"),
         })
-    })
+    });
+    // 长稳可观测性：把事件总线丢帧与 PTY 泄漏计数并入既有 doctor 响应，
+    // **不新增 RPC 方法**（避免 check-rpc-contract 双向闭合与 68 项门禁漂移）。
+    if let Some(obj) = report.as_object_mut() {
+        obj.insert("event_bus".to_string(), ctx.bus.observability_snapshot());
+        obj.insert(
+            "pty".to_string(),
+            crate::tools::terminal::leaked_pty_snapshot(),
+        );
+        obj.insert(
+            "ledger".to_string(),
+            crate::tools::reliability::ledger_observability_snapshot(),
+        );
+    }
+    report
 }
 
 /// `runtime.status`：重型运行时（ASR / 本地量化模型）诚实状态清单。

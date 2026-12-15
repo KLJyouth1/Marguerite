@@ -191,7 +191,7 @@ describe('RightSidebar · 四个主标签 + 更多', () => {
     await nextTick()
     const items = Array.from(el.querySelectorAll<HTMLElement>('.rs-tabs__add-menu [role="menuitem"]'))
       .map(item => item.textContent?.trim())
-    expect(items).toEqual(['Subagents', 'Artifacts', 'Side chat'])
+    expect(items).toEqual(['Subagents', 'Artifacts', 'Side chat', 'Background tasks'])
 
     Array.from(el.querySelectorAll<HTMLElement>('.rs-tabs__add-menu [role="menuitem"]'))
       .find(item => item.textContent?.includes('Artifacts'))!

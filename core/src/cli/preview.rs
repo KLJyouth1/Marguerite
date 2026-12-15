@@ -119,7 +119,8 @@ fn read_old(path: &Path) -> String {
 /// 纯函数之外只做一次文件读取；参数缺失或不是写类工具时降级为「参数摘要」，
 /// 不返回空串 —— 空预览会让用户以为「什么都没变」。
 pub fn render_approval_preview(tool: &str, args_json: &str, workspace: &Path) -> String {
-    let args: serde_json::Value = serde_json::from_str(args_json).unwrap_or(serde_json::Value::Null);
+    let args: serde_json::Value =
+        serde_json::from_str(args_json).unwrap_or(serde_json::Value::Null);
     let get = |key: &str| -> Option<&str> { args.get(key).and_then(|v| v.as_str()) };
 
     match tool {
@@ -209,7 +210,10 @@ mod tests {
         let before = "fn main() {\n    let a = 1;\n    println!(\"{a}\");\n}\n";
         let after = "fn main() {\n    let a = 2;\n    println!(\"{a}\");\n}\n";
         let diff = unified_diff("src/main.rs", before, after, 3);
-        assert!(diff.starts_with("--- a/src/main.rs\n+++ b/src/main.rs\n"), "{diff}");
+        assert!(
+            diff.starts_with("--- a/src/main.rs\n+++ b/src/main.rs\n"),
+            "{diff}"
+        );
         assert!(diff.contains("-    let a = 1;"), "{diff}");
         assert!(diff.contains("+    let a = 2;"), "{diff}");
         // 上下文行必须带一个前导空格，且未变化的行不得出现在 -/+ 里
@@ -275,6 +279,9 @@ mod tests {
     fn preview_never_returns_empty_for_unknown_tool() {
         let ws = std::env::temp_dir();
         let body = render_approval_preview("shell_exec", r#"{"command":"ls"}"#, &ws);
-        assert!(body.contains("shell_exec") || body.contains("command"), "{body}");
+        assert!(
+            body.contains("shell_exec") || body.contains("command"),
+            "{body}"
+        );
     }
 }

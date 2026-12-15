@@ -309,6 +309,10 @@ pub struct DispatchRequest {
     /// 本次调度的自定义 ID（空则生成 UUID）
     #[serde(default)]
     pub run_id: Option<String>,
+    /// 归属会话（监管状态卡挂在哪个会话的任务轴上）。
+    /// 空则回落到 `usage::current_session()`，再回落 `harness:dispatch`。
+    #[serde(default)]
+    pub session_id: Option<String>,
 }
 
 fn default_timeout() -> u64 {
@@ -328,7 +332,14 @@ impl DispatchRequest {
             timeout_secs: default_timeout(),
             env: HashMap::new(),
             run_id: None,
+            session_id: None,
         }
+    }
+
+    /// 指定归属会话（监管状态卡的任务轴主语）
+    pub fn with_session(mut self, session: impl Into<String>) -> Self {
+        self.session_id = Some(session.into());
+        self
     }
 
     pub fn with_timeout(mut self, secs: u64) -> Self {
@@ -407,6 +418,8 @@ impl DispatchResult {
 /// - 任何缺失 CLI 只返回 `DispatchResult.ok=false` + `unavailable_reason`，不 panic。
 /// - 超时会 kill 子进程；僵尸不残留（wait 语义）。
 /// - stdout / stderr 分开保存；`output` 作为给上层的单一字符串（stdout\n\nstderr）。
+/// - **每次真实启动都进 §8 监管**（[`supervise_start`] / [`supervise_end`]）：
+///   本模块是 `liveness::RunSpec.pid` 的唯一生产写入方，也就是 §8.2 E1 的唯一真实来源。
 pub async fn dispatch(req: DispatchRequest) -> Result<DispatchResult> {
     let run_id = req
         .run_id
@@ -417,6 +430,8 @@ pub async fn dispatch(req: DispatchRequest) -> Result<DispatchResult> {
 
     // 1) 检查命令是否存在；不存在直接返回 unavailable
     if !binary_exists(&tmpl.bin).await {
+        // 没有进程被启动过，就不该占一行台账（与 `dispatch_contract::audit_dispatch`
+        // 拒绝时「不留 run 行」是同一条纪律：监管面记的是真实执行，不是意图）。
         return Ok(DispatchResult::unavailable(
             target,
             run_id,
@@ -473,6 +488,9 @@ pub async fn dispatch(req: DispatchRequest) -> Result<DispatchResult> {
         .spawn()
         .with_context(|| format!("dispatch 启动 {} 失败", target.as_str()))?;
     let id = child.id();
+    // 监管起点：pid 是真的（`child.id()`），§8.2 E1 才有依据可查；
+    // 直接落 `Running` 而不是 `Queued`——走到这一步进程已经起来了。
+    supervise_start(&run_id, &req, id);
 
     // 4) 写入 stdin（若走 stdin 传 task）
     if tmpl.pass_task_via_stdin {
@@ -503,6 +521,12 @@ pub async fn dispatch(req: DispatchRequest) -> Result<DispatchResult> {
         Ok(Ok(status)) => {
             let ok = status.success();
             let output = merge_output(&stdout_buf, &stderr_buf);
+            supervise_end(
+                &run_id,
+                ok,
+                if ok { None } else { Some("exit_nonzero") },
+                &output,
+            );
             Ok(DispatchResult {
                 run_id,
                 target,
@@ -516,10 +540,13 @@ pub async fn dispatch(req: DispatchRequest) -> Result<DispatchResult> {
                 timeout_killed: false,
             })
         }
-        Ok(Err(e)) => Err(anyhow::anyhow!(
-            "dispatch:{} 子进程 wait 失败: {e}",
-            target.as_str()
-        )),
+        Ok(Err(e)) => {
+            supervise_end(&run_id, false, Some("wait_failed"), &e.to_string());
+            Err(anyhow::anyhow!(
+                "dispatch:{} 子进程 wait 失败: {e}",
+                target.as_str()
+            ))
+        }
         Err(_elapsed) => {
             // 超时：kill 子进程（跨平台：有 id 走 cmd / kill，否则再次 try_wait 回收）
             let killed = {
@@ -557,6 +584,18 @@ pub async fn dispatch(req: DispatchRequest) -> Result<DispatchResult> {
                 target.as_str(),
                 req.timeout_secs
             );
+            // 真回执（§8.4）：kill 没成功就不能说「已回收」——子进程可能还在烧钱，
+            // 终态子因必须把这件事分开写清楚，供 §11.1 的孤儿统计核对。
+            supervise_end(
+                &run_id,
+                false,
+                Some(if killed {
+                    "timeout"
+                } else {
+                    "timeout_unchecked"
+                }),
+                &msg,
+            );
             Ok(DispatchResult {
                 run_id,
                 target,
@@ -570,6 +609,75 @@ pub async fn dispatch(req: DispatchRequest) -> Result<DispatchResult> {
                 timeout_killed: true,
             })
         }
+    }
+}
+
+// --------------------------------------------------------------------------- //
+// §8 监管接线：外部 CLI 是 E1 进程证据的唯一真实来源（设计册 §8.2 / §8.5-3）
+// --------------------------------------------------------------------------- //
+
+/// 把一次真实启动的外部 CLI 登记进监管面：`harness_runs` 一行 `running` + 进程内探针带 pid。
+///
+/// 为什么接线在 `dispatch` 内部而不是靠调用方自觉：本函数是 11 个外部 agent CLI 的公共咽喉。
+/// 少这一层就会出现「派给 codex 之后两小时没有下文」——台账无行、E1 无 pid、
+/// 重启清扫（`liveness::hydrate_after_restart` 扫 `UNFINISHED_RUN_STATES`）也看不见它，
+/// 孤儿进程连被收的机会都没有。
+fn supervise_start(run_id: &str, req: &DispatchRequest, pid: Option<u32>) {
+    use super::{ledger as harness_ledger, liveness};
+    let session = req
+        .session_id
+        .as_deref()
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+        .map(str::to_string)
+        .or_else(crate::usage::current_session)
+        .unwrap_or_else(|| "harness:dispatch".to_string());
+    let spec = liveness::RunSpec {
+        target: dispatch_label(req),
+        pid,
+        // 外部进程归 daemon 监督：父回合被停不该把它掐掉（钱已经花了），
+        // 收尾只由「超时 kill」与「重启清扫」负责（§8.5-1 的显式脱离语义）。
+        lease_owner: Some("daemon".to_string()),
+        ..liveness::RunSpec::new(run_id, session, liveness::RunKind::Background)
+    };
+    liveness::register(spec, liveness::RunState::Running, harness_ledger::global());
+}
+
+/// 收口：终态写台账 + 摘探针 + 冒泡一帧 `run_liveness`。
+///
+/// 判定与写库口径全在 `liveness` 一侧（本模块不自造第二套状态机），
+/// `error_code` 只描述**终因**；做没做对仍由 `verdict` 表达（§8.1b 的两轴分离）。
+fn supervise_end(run_id: &str, ok: bool, error_code: Option<&str>, summary: &str) {
+    use super::{ledger as harness_ledger, liveness};
+    liveness::finish_run(
+        harness_ledger::global(),
+        crate::events::global_bus().as_ref(),
+        run_id,
+        ok,
+        error_code,
+        &dispatch_summary(summary),
+    );
+}
+
+/// 状态卡的任务名（target 有截断口径，这里先按字符裁到可读长度）。
+fn dispatch_label(req: &DispatchRequest) -> String {
+    let head: String = req.task.trim().chars().take(80).collect();
+    format!("{} CLI：{head}", req.target.as_str())
+}
+
+/// 收口摘要：取第一行非空输出并截断。完整 stdout/stderr 在 `DispatchResult` 里，
+/// 台账只留「一眼能读懂为什么结束」的那一句。
+fn dispatch_summary(raw: &str) -> String {
+    let line = raw
+        .lines()
+        .map(str::trim)
+        .find(|l| !l.is_empty())
+        .unwrap_or("");
+    let clipped: String = line.chars().take(200).collect();
+    if clipped.is_empty() {
+        "dispatch finished without output".to_string()
+    } else {
+        clipped
     }
 }
 
@@ -731,7 +839,6 @@ async fn binary_exists(bin: &Path) -> bool {
         .await
         .is_ok()
 }
-
 
 /// 分派请求的默认超时（秒）。
 const DEFAULT_DISPATCH_TIMEOUT_SECS: u64 = 600;

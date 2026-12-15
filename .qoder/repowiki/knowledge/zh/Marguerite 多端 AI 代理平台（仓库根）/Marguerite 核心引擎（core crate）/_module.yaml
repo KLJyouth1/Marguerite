@@ -1,0 +1,25 @@
+schema_version: 1
+module_path: core_engine
+title: Marguerite 核心引擎（core crate）
+scope:
+    - core/
+source_files: []
+depends_on: []
+related_to: []
+kk_module_id: fb10d774-711d-4bff-96e8-5ac8af1af3da
+kk_cards:
+    architecture_design:
+        id: 42a66ad6-d857-4c12-9207-28858f27e7ce
+        title: Marguerite 核心引擎（core crate）
+    coding_conventions:
+        id: 184cdf15-008c-42a7-a8a6-7ecc992fe24c
+        title: Marguerite 核心引擎（core crate）
+    overview:
+        id: aff807df-9f7b-474f-960c-7fc614baaf1e
+        title: Marguerite 核心引擎（core crate）
+    tech_stack:
+        id: 2f06658b-1502-4876-b63f-eacae6120aab
+        title: Marguerite 核心引擎（core crate）
+    unique_setup_and_commands:
+        id: 3b0ef014-e812-4514-ad2a-d74695891c13
+        title: Marguerite 核心引擎（core crate）

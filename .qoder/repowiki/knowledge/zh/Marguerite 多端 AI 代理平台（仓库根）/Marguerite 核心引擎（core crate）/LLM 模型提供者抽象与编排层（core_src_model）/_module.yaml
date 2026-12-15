@@ -1,0 +1,23 @@
+schema_version: 1
+module_path: core_engine/model_provider_layer
+title: LLM 模型提供者抽象与编排层（core/src/model）
+scope:
+    - core/src/model/
+source_files: []
+depends_on: []
+related_to: []
+kk_module_id: 3248d124-fd4c-4575-936a-2b4fb1146a57
+kk_ordinal: 2
+kk_cards:
+    architecture_design:
+        id: 0c4741fd-3102-47c4-bd7a-f37f7650bafa
+        title: LLM 模型提供者抽象与编排层（core/src/model）
+    coding_conventions:
+        id: bb21ffa3-8b63-4181-a4a8-6c2bdd3ca9c4
+        title: LLM 模型提供者抽象与编排层（core/src/model）
+    overview:
+        id: 041914c2-6ea5-4089-b456-4d4eed3824be
+        title: LLM 模型提供者抽象与编排层（core/src/model）
+    tech_stack:
+        id: a15ffa4c-eb8f-44a7-bf19-66c5e131675e
+        title: LLM 模型提供者抽象与编排层（core/src/model）

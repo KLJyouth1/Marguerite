@@ -716,9 +716,14 @@ mod tests {
         let item = &listed[0];
         assert_eq!(item.path, "artifacts/probe.md", "前端展示仍用相对路径");
         assert_eq!(item.size, 20, "大小必须按绝对路径读取");
-        assert!(item.sha256.as_deref().is_some_and(|h| h.len() == 64), "必须记录 SHA256");
         assert!(
-            item.abs_path.as_deref().is_some_and(|p| std::path::Path::new(p).is_file()),
+            item.sha256.as_deref().is_some_and(|h| h.len() == 64),
+            "必须记录 SHA256"
+        );
+        assert!(
+            item.abs_path
+                .as_deref()
+                .is_some_and(|p| std::path::Path::new(p).is_file()),
             "必须保留可回查的绝对路径"
         );
 
@@ -783,7 +788,10 @@ mod tests {
         before.files.insert(p.clone(), (1_000, 4));
         after.files.insert(p, (1_000, 4));
         let session = format!("ws.diff.sametick.{}", uuid::Uuid::new_v4());
-        assert_eq!(register_workspace_diff(&before, &after, &session, "generated"), 0);
+        assert_eq!(
+            register_workspace_diff(&before, &after, &session, "generated"),
+            0
+        );
         clear_artifacts(&session);
     }
 
@@ -795,7 +803,10 @@ mod tests {
         std::fs::write(ws.join("a.txt"), "x").unwrap();
         let before = snapshot_workspace(&ws);
         let after = snapshot_workspace(&ws);
-        assert_eq!(register_workspace_diff(&before, &after, &session, "generated"), 0);
+        assert_eq!(
+            register_workspace_diff(&before, &after, &session, "generated"),
+            0
+        );
         assert!(list_artifacts(&session, None, 50).0.is_empty());
         clear_artifacts(&session);
         let _ = std::fs::remove_dir_all(&ws);
@@ -813,7 +824,12 @@ mod tests {
         }
         let snap = snapshot_workspace(&ws);
         assert!(!snap.truncated);
-        assert_eq!(snap.files.len(), 1, "只应看到 keep.py: {:?}", snap.files.keys());
+        assert_eq!(
+            snap.files.len(),
+            1,
+            "只应看到 keep.py: {:?}",
+            snap.files.keys()
+        );
         assert!(snap.files.contains_key(&ws.join("keep.py")));
         let _ = std::fs::remove_dir_all(&ws);
     }
@@ -824,14 +840,22 @@ mod tests {
         let session = format!("ws.diff.trunc.{}", uuid::Uuid::new_v4());
         let mut before = WorkspaceSnapshot::default();
         let mut after = WorkspaceSnapshot::default();
-        after.files.insert(std::path::PathBuf::from("C:/ws/new.pptx"), (1, 1));
+        after
+            .files
+            .insert(std::path::PathBuf::from("C:/ws/new.pptx"), (1, 1));
         // 未截断时该文件会被登记（差分有效）
         before.truncated = false;
-        assert_eq!(register_workspace_diff(&before, &after, &session, "generated"), 1);
+        assert_eq!(
+            register_workspace_diff(&before, &after, &session, "generated"),
+            1
+        );
         clear_artifacts(&session);
         // 任一侧截断即拒绝登记（宁可少登记，也不猜）
         before.truncated = true;
-        assert_eq!(register_workspace_diff(&before, &after, &session, "generated"), 0);
+        assert_eq!(
+            register_workspace_diff(&before, &after, &session, "generated"),
+            0
+        );
         clear_artifacts(&session);
     }
 

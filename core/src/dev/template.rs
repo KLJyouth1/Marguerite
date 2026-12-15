@@ -15,7 +15,11 @@ pub struct TemplateInput {
 
 impl TemplateInput {
     pub fn new(goal: impl Into<String>) -> Self {
-        Self { goal: goal.into(), intent: None, unknown_field: None }
+        Self {
+            goal: goal.into(),
+            intent: None,
+            unknown_field: None,
+        }
     }
 
     pub fn with_intent(mut self, intent: DevIntent) -> Self {
@@ -26,7 +30,9 @@ impl TemplateInput {
     /// Test/helper representing input from an untrusted structured payload.
     pub fn with_unknown_field(mut self, field: impl Into<String>) -> Result<Self, TemplateError> {
         self.unknown_field = Some(field.into());
-        Err(TemplateError::InvalidField { field: self.unknown_field.clone().unwrap_or_default() })
+        Err(TemplateError::InvalidField {
+            field: self.unknown_field.clone().unwrap_or_default(),
+        })
     }
 }
 
@@ -53,7 +59,9 @@ pub fn render_template(input: TemplateInput) -> Result<TemplateOutput, TemplateE
         return Err(TemplateError::EmptyGoal);
     }
     if input.unknown_field.is_some() {
-        return Err(TemplateError::InvalidField { field: input.unknown_field.unwrap_or_default() });
+        return Err(TemplateError::InvalidField {
+            field: input.unknown_field.unwrap_or_default(),
+        });
     }
     let intent = input.intent.unwrap_or_else(|| super::classify_intent(goal));
     let kind = match intent {
@@ -65,8 +73,18 @@ pub fn render_template(input: TemplateInput) -> Result<TemplateOutput, TemplateE
     Ok(TemplateOutput {
         schema_version: "dev.v1".to_string(),
         summary: format!("{}：{}", kind, goal),
-        steps: vec!["确认目标与约束".to_string(), "执行离线处理并记录结果".to_string(), "按验收项复核输出".to_string()],
-        risks: vec!["输入信息不足可能导致结果不完整".to_string(), "预算耗尽时需缩减上下文".to_string()],
-        verification: vec!["检查输出字段完整性".to_string(), "确认分层预算未超出总预算".to_string()],
+        steps: vec![
+            "确认目标与约束".to_string(),
+            "执行离线处理并记录结果".to_string(),
+            "按验收项复核输出".to_string(),
+        ],
+        risks: vec![
+            "输入信息不足可能导致结果不完整".to_string(),
+            "预算耗尽时需缩减上下文".to_string(),
+        ],
+        verification: vec![
+            "检查输出字段完整性".to_string(),
+            "确认分层预算未超出总预算".to_string(),
+        ],
     })
 }

@@ -22,7 +22,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.unit.dp
 
 /** 「今日一页」卡片：本机真实数据拼的一段话，可以读给我听。没有语音引擎就如实说。 */
 @Composable
@@ -44,8 +43,8 @@ fun BriefingCard(text: String, onNoEngine: () -> Unit, modifier: Modifier = Modi
     MqCard(modifier, tone = mq.surfaceAlt) {
         Row(verticalAlignment = Alignment.Top) {
             Column(Modifier.weight(1f)) {
-                Text("今日一页", style = MaterialTheme.typography.labelSmall, color = mq.textFaint)
-                Spacer(Modifier.height(6.dp))
+                MqBadge("今日一页")
+                Spacer(Modifier.height(SpaceSm))
                 Text(text, style = MaterialTheme.typography.bodyMedium, color = mq.text)
             }
             IconButton(onClick = {

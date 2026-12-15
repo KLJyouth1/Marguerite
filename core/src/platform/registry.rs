@@ -71,7 +71,8 @@ impl RegRoot {
 #[cfg(windows)]
 pub trait RegWriter: Send + Sync {
     /// 在 `root` 下创建（或打开）`path` 键并写入一个 REG_SZ 值（覆盖即幂等）。
-    fn write_value(&self, root: RegRoot, path: &str, name: &str, value: &str) -> Result<(), String>;
+    fn write_value(&self, root: RegRoot, path: &str, name: &str, value: &str)
+        -> Result<(), String>;
     /// 读一个 REG_SZ 值；键或值不存在回 `Ok(None)`，读失败回 `Err`。
     fn read_value(&self, root: RegRoot, path: &str, name: &str) -> Result<Option<String>, String>;
     /// 删除整个键；返回「删除前是否存在」。
@@ -86,14 +87,19 @@ pub struct WinregWriter;
 
 #[cfg(windows)]
 impl RegWriter for WinregWriter {
-    fn write_value(&self, root: RegRoot, path: &str, name: &str, value: &str) -> Result<(), String> {
+    fn write_value(
+        &self,
+        root: RegRoot,
+        path: &str,
+        name: &str,
+        value: &str,
+    ) -> Result<(), String> {
         let hive = root_hive(root);
         let (key, _) = winreg::RegKey::predef(hive)
             .create_subkey(path)
             .map_err(|e| format!("create_subkey({}\\\\{}) 失败: {e}", root.as_str(), path))?;
-        key.set_value(name, &value).map_err(|e| {
-            format!("set_value({}\\\\{}, {name}) 失败: {e}", root.as_str(), path)
-        })
+        key.set_value(name, &value)
+            .map_err(|e| format!("set_value({}\\\\{}, {name}) 失败: {e}", root.as_str(), path))
     }
 
     fn read_value(&self, root: RegRoot, path: &str, name: &str) -> Result<Option<String>, String> {
@@ -162,7 +168,8 @@ pub fn register_with(writer: &dyn RegWriter, install_path: Option<&str>) -> Valu
         return fail(
             "UNAVAILABLE",
             "NO_INSTALL_PATH",
-            "无法定位安装目录（current_exe/canonicalize 失败）：登记需要真实 InstallPath，拒绝猜测".into(),
+            "无法定位安装目录（current_exe/canonicalize 失败）：登记需要真实 InstallPath，拒绝猜测"
+                .into(),
         );
     };
     // 红线 1：只写这三个值，只写这一个键，只写 HKCU。逐值写、逐值查错 ——
@@ -194,22 +201,26 @@ pub fn register_with(writer: &dyn RegWriter, install_path: Option<&str>) -> Valu
 pub fn status_with(writer: &dyn RegWriter) -> Value {
     let exists = match writer.key_exists(RegRoot::CurrentUser, REG_SUBKEY) {
         Ok(v) => v,
-        Err(e) => return fail(
-            "INTERNAL",
-            "REG_READ_FAILED",
-            format!("读取注册表键失败: {e}"),
-        ),
+        Err(e) => {
+            return fail(
+                "INTERNAL",
+                "REG_READ_FAILED",
+                format!("读取注册表键失败: {e}"),
+            )
+        }
     };
     if !exists {
         return json!({ "ok": true, "registered": false, "reason": "ABSENT" });
     }
     let app_id = match writer.read_value(RegRoot::CurrentUser, REG_SUBKEY, "AppId") {
         Ok(v) => v,
-        Err(e) => return fail(
-            "INTERNAL",
-            "REG_READ_FAILED",
-            format!("读取注册表值 AppId 失败: {e}"),
-        ),
+        Err(e) => {
+            return fail(
+                "INTERNAL",
+                "REG_READ_FAILED",
+                format!("读取注册表值 AppId 失败: {e}"),
+            )
+        }
     };
     let Some(_) = app_id else {
         // 键在但 AppId 没了：视同未登记（三值登记是原子的语义单位）。
@@ -217,11 +228,13 @@ pub fn status_with(writer: &dyn RegWriter) -> Value {
     };
     let version = match writer.read_value(RegRoot::CurrentUser, REG_SUBKEY, "Version") {
         Ok(v) => v.unwrap_or_default(),
-        Err(e) => return fail(
-            "INTERNAL",
-            "REG_READ_FAILED",
-            format!("读取注册表值 Version 失败: {e}"),
-        ),
+        Err(e) => {
+            return fail(
+                "INTERNAL",
+                "REG_READ_FAILED",
+                format!("读取注册表值 Version 失败: {e}"),
+            )
+        }
     };
     json!({
         "ok": true,
@@ -412,7 +425,12 @@ mod tests {
             name: &str,
             value: &str,
         ) -> Result<(), String> {
-            self.push_log(Op::Write(root, path.to_string(), name.to_string(), value.to_string()));
+            self.push_log(Op::Write(
+                root,
+                path.to_string(),
+                name.to_string(),
+                value.to_string(),
+            ));
             if root == RegRoot::LocalMachine {
                 return Err("mock 拒绝写入 HKLM".into());
             }
@@ -428,7 +446,12 @@ mod tests {
             Ok(())
         }
 
-        fn read_value(&self, root: RegRoot, path: &str, name: &str) -> Result<Option<String>, String> {
+        fn read_value(
+            &self,
+            root: RegRoot,
+            path: &str,
+            name: &str,
+        ) -> Result<Option<String>, String> {
             self.push_log(Op::Read(root, path.to_string(), name.to_string()));
             Ok(self
                 .values
@@ -521,7 +544,10 @@ mod tests {
         assert_eq!(first["removed"], true, "{first}");
 
         let second = unregister_with(&w);
-        assert_eq!(second["ok"], true, "ABSENT 也是 ok:true（语义性空结果）: {second}");
+        assert_eq!(
+            second["ok"], true,
+            "ABSENT 也是 ok:true（语义性空结果）: {second}"
+        );
         assert_eq!(second["removed"], false, "{second}");
         assert_eq!(second["reason"], "ABSENT", "{second}");
     }
@@ -532,13 +558,19 @@ mod tests {
     fn never_touches_hklm_root() {
         let w = MockWriter::new();
         let out = register_with(&w, Some(&expected_install()));
-        assert_eq!(out["ok"], true, "mock 会对 HKLM 写入直接报错，ok:true 证明从未尝试: {out}");
+        assert_eq!(
+            out["ok"], true,
+            "mock 会对 HKLM 写入直接报错，ok:true 证明从未尝试: {out}"
+        );
         let _ = status_with(&w);
         let _ = unregister_with(&w);
         for (root, path) in w.mutating_ops() {
             assert_ne!(root, RegRoot::LocalMachine, "红线 2：绝不写 HKLM（{path}）");
             assert_eq!(root, RegRoot::CurrentUser, "写根只允许 HKCU");
-            assert_eq!(path, REG_SUBKEY, "只允许写 Software\\Marguerite，却写了 {path}");
+            assert_eq!(
+                path, REG_SUBKEY,
+                "只允许写 Software\\Marguerite，却写了 {path}"
+            );
         }
     }
 
@@ -625,7 +657,10 @@ mod tests {
             "{out}"
         );
         assert!(
-            w.values.lock().unwrap_or_else(|e| e.into_inner()).is_empty(),
+            w.values
+                .lock()
+                .unwrap_or_else(|e| e.into_inner())
+                .is_empty(),
             "拿不到路径就不许写任何东西"
         );
     }
@@ -638,16 +673,18 @@ mod tests {
         let p = Path::new(&dir);
         assert!(p.is_absolute(), "InstallPath 必须是绝对路径: {dir}");
         let exe = std::env::current_exe().expect("current_exe 可用");
-        let expected = exe.canonicalize().expect("canonicalize 可用").parent().expect("有父目录").to_path_buf();
+        let expected = exe
+            .canonicalize()
+            .expect("canonicalize 可用")
+            .parent()
+            .expect("有父目录")
+            .to_path_buf();
         assert_eq!(
             p,
             strip_verbatim(&expected),
             "InstallPath 必须 = exe 父目录（去逐字前缀）: {dir}"
         );
-        assert!(
-            !dir.starts_with(r"\\?\"),
-            "不得残留逐字前缀: {dir}"
-        );
+        assert!(!dir.starts_with(r"\\?\"), "不得残留逐字前缀: {dir}");
     }
 }
 
@@ -694,7 +731,10 @@ mod non_windows_tests {
     /// 非 Windows：register / unregister 恒 `UNAVAILABLE + UNSUPPORTED_PLATFORM`。
     #[test]
     fn register_and_unregister_are_unavailable() {
-        for (name, v) in [("register", register(&ctx())), ("unregister", unregister(&ctx()))] {
+        for (name, v) in [
+            ("register", register(&ctx())),
+            ("unregister", unregister(&ctx())),
+        ] {
             assert_eq!(v["ok"], false, "{name} → {v}");
             assert_eq!(v["code"], "UNAVAILABLE", "{name} → {v}");
             assert_eq!(v["reason"], "UNSUPPORTED_PLATFORM", "{name} → {v}");

@@ -46,9 +46,9 @@ use serde::{Deserialize, Serialize};
 
 use crate::agent::tool_cycle::ToolResult;
 use crate::harness::decision_guard::{
-    args_schema_hash, env_fingerprint, fnv1a64_hex, is_reusable_action, verify_guard,
-    Fallback, GuardDecision, GuardSpec, GuardVerdict, HazardClass, HitKind, IsolationScope,
-    MissReason, ModelIdentity, Receipt, GUARD_SCHEMA_VERSION,
+    args_schema_hash, env_fingerprint, fnv1a64_hex, is_reusable_action, verify_guard, Fallback,
+    GuardDecision, GuardSpec, GuardVerdict, HazardClass, HitKind, IsolationScope, MissReason,
+    ModelIdentity, Receipt, GUARD_SCHEMA_VERSION,
 };
 
 /// Time-to-live of a compiled spec, in milliseconds. Same 10-minute window
@@ -133,11 +133,7 @@ pub struct GuardCandidate {
 /// The standalone `guard_specs` table (`guard-contract-v1.sql`) has no Rust
 /// reader by design — see the module docs — so no adapter reads it.
 pub trait GuardStore: Send + Sync {
-    fn load_by_intent(
-        &self,
-        intent: &str,
-        session_id: &str,
-    ) -> Result<Vec<GuardCandidate>>;
+    fn load_by_intent(&self, intent: &str, session_id: &str) -> Result<Vec<GuardCandidate>>;
     fn load_by_node_id(&self, node_id: &str) -> Result<Option<GuardCandidate>>;
 }
 
@@ -202,11 +198,7 @@ impl AuditSink for NoopAuditSink {
 /// its own configuration.
 #[async_trait]
 pub trait NativeDispatcher: Send + Sync {
-    async fn dispatch(
-        &self,
-        action_name: &str,
-        args: &HashMap<String, String>,
-    ) -> ToolResult;
+    async fn dispatch(&self, action_name: &str, args: &HashMap<String, String>) -> ToolResult;
 }
 
 /// Result of layer 1: a reused decision text with the verdict that allowed it.
@@ -274,11 +266,7 @@ where
     /// Layer 1 (GDR): return the first candidate whose spec reuses under the
     /// current observation. Each evaluated candidate leaves one audit row —
     /// a hit *and* every miss must leave a trace.
-    pub fn try_reuse_decision(
-        &self,
-        intent: &str,
-        obs: &Observation,
-    ) -> Option<ReusedDecision> {
+    pub fn try_reuse_decision(&self, intent: &str, obs: &Observation) -> Option<ReusedDecision> {
         if !self.enabled {
             return None;
         }
@@ -598,13 +586,9 @@ pub fn compile_guard_spec(asset: &EdgAssetRecord, obs: &Observation) -> Option<G
     //    downgrade a reusable declaration to Destructive, never upgrade.
     if let Some(risk) = asset.risk_class {
         let mapped = risk.to_hazard_class();
-        if matches!(
-            hazard,
-            HazardClass::ReadOnly | HazardClass::IdempotentWrite
-        ) && !matches!(
-            mapped,
-            HazardClass::ReadOnly | HazardClass::IdempotentWrite
-        ) {
+        if matches!(hazard, HazardClass::ReadOnly | HazardClass::IdempotentWrite)
+            && !matches!(mapped, HazardClass::ReadOnly | HazardClass::IdempotentWrite)
+        {
             hazard = HazardClass::Destructive;
         }
     }
@@ -621,7 +605,11 @@ pub fn compile_guard_spec(asset: &EdgAssetRecord, obs: &Observation) -> Option<G
     if !recorded_os_matches_local(&asset.env_fingerprint) {
         return None;
     }
-    let env_fingerprint = env_fingerprint(&obs.tool_versions, &obs.workspace_digest, &obs.model_identity);
+    let env_fingerprint = env_fingerprint(
+        &obs.tool_versions,
+        &obs.workspace_digest,
+        &obs.model_identity,
+    );
     // 5. Scope is the asset's locally-observed library scope.
     let scope = asset.scope;
     // 6. Only raced-passed assets compile.
@@ -733,8 +721,12 @@ mod tests {
             action_name: "read_file".into(),
             action_params_schema: "{\"path\":\"string\"}".into(),
             action_params: Some("{\"path\":\"README.md\"}".into()),
-            params_schema_hash: Some("sha256:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef".into()),
-            action_params_hash: Some("sha256:fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210".into()),
+            params_schema_hash: Some(
+                "sha256:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef".into(),
+            ),
+            action_params_hash: Some(
+                "sha256:fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210".into(),
+            ),
             env_fingerprint: serde_json::json!({
                 "os": {"system": local_os(), "release": "10.0.22631"}
             })
@@ -771,7 +763,10 @@ mod tests {
         assert_eq!(spec.action_name, "read_file");
         assert_eq!(spec.hazard_class, HazardClass::ReadOnly);
         assert_eq!(spec.isolation_scope, IsolationScope::Personal);
-        assert_eq!(spec.args_schema_hash, args_schema_hash("{\"path\":\"string\"}"));
+        assert_eq!(
+            spec.args_schema_hash,
+            args_schema_hash("{\"path\":\"string\"}")
+        );
         assert_eq!(
             spec.action_params_hash,
             fnv1a64_hex("{\"path\":\"README.md\"}")
@@ -779,7 +774,11 @@ mod tests {
         assert_eq!(spec.model_identity, model());
         assert_eq!(
             spec.env_fingerprint,
-            env_fingerprint(&obs.tool_versions, &obs.workspace_digest, &obs.model_identity)
+            env_fingerprint(
+                &obs.tool_versions,
+                &obs.workspace_digest,
+                &obs.model_identity
+            )
         );
         assert_eq!(spec.min_confidence, 0.95);
         assert_eq!(spec.confidence, 0.98);
@@ -817,10 +816,13 @@ mod tests {
         let mut missing_hash = asset();
         missing_hash.action_params_hash = None;
         assert!(compile_guard_spec(&missing_hash, &obs).is_none());
-        assert!(compile_guard_spec(&asset(), &Observation {
-            action_params_json: "   ".into(),
-            ..observation()
-        })
+        assert!(compile_guard_spec(
+            &asset(),
+            &Observation {
+                action_params_json: "   ".into(),
+                ..observation()
+            }
+        )
         .is_none());
     }
 
@@ -828,7 +830,11 @@ mod tests {
     fn compile_refuses_os_mismatch() {
         let obs = observation();
         let mut asset = asset();
-        let other_os = if local_os() == "windows" { "linux" } else { "windows" };
+        let other_os = if local_os() == "windows" {
+            "linux"
+        } else {
+            "windows"
+        };
         asset.env_fingerprint = serde_json::json!({
             "os": {"system": other_os, "release": "10.0.22631"}
         })
@@ -898,7 +904,10 @@ mod tests {
             AssetRiskClass::UnknownExternal.to_hazard_class(),
             HazardClass::Credentialed
         );
-        assert_eq!(AssetRiskClass::parse("delete"), Some(AssetRiskClass::Delete));
+        assert_eq!(
+            AssetRiskClass::parse("delete"),
+            Some(AssetRiskClass::Delete)
+        );
         assert_eq!(AssetRiskClass::parse("nope"), None);
     }
 
@@ -922,11 +931,7 @@ mod tests {
     }
 
     impl GuardStore for MemGuardStore {
-        fn load_by_intent(
-            &self,
-            intent: &str,
-            session_id: &str,
-        ) -> Result<Vec<GuardCandidate>> {
+        fn load_by_intent(&self, intent: &str, session_id: &str) -> Result<Vec<GuardCandidate>> {
             Ok(self
                 .by_intent
                 .get(&(intent.to_string(), session_id.to_string()))
@@ -960,11 +965,7 @@ mod tests {
 
     #[async_trait]
     impl NativeDispatcher for FakeDispatcher {
-        async fn dispatch(
-            &self,
-            action_name: &str,
-            args: &HashMap<String, String>,
-        ) -> ToolResult {
+        async fn dispatch(&self, action_name: &str, args: &HashMap<String, String>) -> ToolResult {
             self.calls
                 .lock()
                 .unwrap()
@@ -1022,7 +1023,9 @@ mod tests {
         let (controller, audit, _) = controller_with_candidate();
         let mut obs = observation();
         obs.action_params_json = "{\"path\":\"OTHER.md\"}".into();
-        assert!(controller.try_reuse_decision("read the readme", &obs).is_none());
+        assert!(controller
+            .try_reuse_decision("read the readme", &obs)
+            .is_none());
         let entries = audit.entries.lock().unwrap();
         assert_eq!(entries.len(), 1, "a miss must leave a trace too");
         assert_eq!(entries[0].decision, GuardDecision::Miss);
@@ -1039,7 +1042,9 @@ mod tests {
             "session-1".to_string(),
             false,
         );
-        assert!(disabled.try_reuse_decision("read the readme", &observation()).is_none());
+        assert!(disabled
+            .try_reuse_decision("read the readme", &observation())
+            .is_none());
         assert_eq!(audit.entries.lock().unwrap().len(), 0);
     }
 
@@ -1066,7 +1071,10 @@ mod tests {
         let calls = dispatcher.calls.lock().unwrap();
         assert_eq!(calls.len(), 1);
         assert_eq!(calls[0].0, "read_file");
-        assert_eq!(calls[0].1.get("path").map(String::as_str), Some("README.md"));
+        assert_eq!(
+            calls[0].1.get("path").map(String::as_str),
+            Some("README.md")
+        );
         assert_eq!(audit.entries.lock().unwrap().len(), 1);
     }
 

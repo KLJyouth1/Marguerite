@@ -1,0 +1,26 @@
+schema_version: 1
+module_path: backend_server
+title: Marguerite 服务端进程（FastAPI 单体 + 多域模块聚合）
+scope:
+    - server/
+source_files: []
+depends_on: []
+related_to: []
+kk_module_id: 2788c1b7-dd22-41c1-8ff2-94d0f4440bb2
+kk_ordinal: 3
+kk_cards:
+    architecture_design:
+        id: a84c79c7-4077-40b9-91c1-4e562e50e552
+        title: Marguerite 服务端进程（FastAPI 单体 + 多域模块聚合）
+    coding_conventions:
+        id: 2640fda0-5b14-4753-80c3-4ea48c24b380
+        title: Marguerite 服务端进程（FastAPI 单体 + 多域模块聚合）
+    overview:
+        id: b1fd0b06-88e7-414e-8ea7-fe444e66a7d0
+        title: Marguerite 服务端进程（FastAPI 单体 + 多域模块聚合）
+    tech_stack:
+        id: c2a6f373-451c-41aa-8588-d41a2ef72246
+        title: Marguerite 服务端进程（FastAPI 单体 + 多域模块聚合）
+    unique_setup_and_commands:
+        id: 89171083-d5bc-45d4-bfdc-067a39e57f7d
+        title: Marguerite 服务端进程（FastAPI 单体 + 多域模块聚合）

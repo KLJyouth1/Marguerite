@@ -52,10 +52,23 @@ describe('workspace modes', () => {
     expect(workspaceModeForPath('/chat')).toBeNull()
     expect(workspaceModeForPath('/artifacts')).toBeNull()
     expect(workspaceModeForPath('/capabilities-hub')).toBeNull()
+    expect(workspaceModeForPath('/sessions')).toBeNull()
     const store = useWorkspaceModeStore()
     store.setMode('video')
     store.syncFromPath('/artifacts')
     expect(store.mode).toBe('video')
+  })
+
+  it('M-2: clicking 项目 (/sessions) from Video must not silently switch to Office', () => {
+    const store = useWorkspaceModeStore()
+    store.setMode('video')
+    store.syncFromPath('/sessions')
+    expect(store.mode).toBe('video')
+    expect(localStorage.getItem(STORAGE_KEY)).toBe('video')
+    // 深链子路由同样共享；显式切到 Office 仍落在 /task 工作台。
+    store.syncFromPath('/sessions/some-session')
+    expect(store.mode).toBe('video')
+    expect(store.ownsPath('/sessions', 'office')).toBe(false)
   })
 
   it('persists an explicit switch and survives a fresh store instance', () => {
@@ -78,6 +91,47 @@ describe('workspace modes', () => {
     expect(localStorage.getItem(STORAGE_KEY)).toBe('video')
   })
 
+  it.each([
+    ['/editor', 'coding'],
+    ['/studio', 'video'],
+    ['/task', 'office'],
+  ] as const)('reconciles the %s deep link to %s after reload', (path, expected) => {
+    const store = useWorkspaceModeStore()
+    store.setMode('home')
+    store.syncFromPath(path)
+    expect(store.mode).toBe(expected)
+    expect(localStorage.getItem(STORAGE_KEY)).toBe(expected)
+
+    setActivePinia(createPinia())
+    const reloaded = useWorkspaceModeStore()
+    reloaded.syncFromPath(path)
+    expect(reloaded.mode).toBe(expected)
+    expect(localStorage.getItem(STORAGE_KEY)).toBe(expected)
+  })
+
+  it.each(['video', 'office', 'coding'] as const)(
+    'explicit %s selection survives reload on shared /chat and /sessions routes',
+    selected => {
+      for (const path of ['/chat', '/chat/session-1', '/sessions', '/sessions/session-1']) {
+        localStorage.clear()
+        setActivePinia(createPinia())
+        const store = useWorkspaceModeStore()
+        store.setMode(selected)
+        // Navigate to a shared surface after the explicit workbench choice.
+        store.syncFromPath(path)
+        expect(store.mode).toBe(selected)
+
+        // A fresh Pinia instance + the App route watcher's immediate sync is
+        // the unit-level equivalent of reloading this shared deep link.
+        setActivePinia(createPinia())
+        const reloaded = useWorkspaceModeStore()
+        reloaded.syncFromPath(path)
+        expect(reloaded.mode).toBe(selected)
+        expect(localStorage.getItem(STORAGE_KEY)).toBe(selected)
+      }
+    },
+  )
+
   it('never treats shared surfaces as owned by a workbench', () => {
     const store = useWorkspaceModeStore()
     const shared = [
@@ -87,6 +141,7 @@ describe('workspace modes', () => {
       '/capabilities-hub',
       '/settings',
       '/account',
+      '/sessions',
     ]
     for (const id of ['video', 'office', 'coding', 'home'] as const) {
       for (const path of shared) {

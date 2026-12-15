@@ -1,0 +1,30 @@
+schema_version: 1
+module_path: core_engine/gateway_rpc/gateway_auth_trust
+title: 网关本地认证与 RBAC/审批安全缝
+scope:
+    - core/src/gateway/auth.rs
+    - core/src/gateway/security_seam.rs
+    - core/src/gateway/security_seam_tests.rs
+source_files: []
+depends_on: []
+related_to:
+    - path: backend_server/app_multitenant/core_identity
+      reason: 多租户官网的注册登录、设备码配对等身份流为 Gateway 本地认证令牌签发提供凭据来源
+kk_module_id: 60bdc65f-e354-480d-b9df-6a7f2a8e6df8
+kk_ordinal: 7
+kk_cards:
+    architecture_design:
+        id: 6db5adb5-327d-4d58-b42b-e8d86e644501
+        title: 网关本地认证与 RBAC/审批安全缝
+    coding_conventions:
+        id: d24aa7e2-d240-41e2-9192-8bdf8e5c41ad
+        title: 网关本地认证与 RBAC/审批安全缝
+    overview:
+        id: cac88d69-067f-40fb-835a-a940aee56749
+        title: 网关本地认证与 RBAC/审批安全缝
+    tech_stack:
+        id: dbf375d3-bf0e-4e51-8871-65e6ee636d12
+        title: 网关本地认证与 RBAC/审批安全缝
+    unique_setup_and_commands:
+        id: 54cfc232-52a8-46f7-91a4-25ab12dc110f
+        title: 网关本地认证与 RBAC/审批安全缝

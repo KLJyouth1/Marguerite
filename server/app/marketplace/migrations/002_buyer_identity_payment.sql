@@ -12,12 +12,14 @@
 
 ALTER TABLE market_orders ADD COLUMN buyer_identity_id TEXT;
 ALTER TABLE market_orders ADD COLUMN provider_order_id TEXT;
+-- 新匿名订单写入所属订单 ID；首次补列时由迁移代码吊销无法区分的历史无范围令牌。
+ALTER TABLE market_buyer_tokens ADD COLUMN order_id VARCHAR(191) NOT NULL DEFAULT '';
 
 CREATE TABLE IF NOT EXISTS market_payment_events (
     provider TEXT NOT NULL,
     event_id TEXT NOT NULL,
-    order_id TEXT NOT NULL DEFAULT '',
-    payload_hash TEXT NOT NULL DEFAULT '',
+    order_id VARCHAR(191) NOT NULL DEFAULT '',
+    payload_hash VARCHAR(191) NOT NULL DEFAULT '',
     received_at TEXT NOT NULL,
     PRIMARY KEY (provider, event_id)
 );
@@ -25,10 +27,10 @@ CREATE TABLE IF NOT EXISTS market_payment_events (
 CREATE TABLE IF NOT EXISTS market_settings_events (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     setting TEXT NOT NULL,
-    old_value TEXT NOT NULL DEFAULT '',
-    new_value TEXT NOT NULL DEFAULT '',
+    old_value VARCHAR(191) NOT NULL DEFAULT '',
+    new_value VARCHAR(191) NOT NULL DEFAULT '',
     at TEXT NOT NULL,
-    actor TEXT NOT NULL DEFAULT ''
+    actor VARCHAR(191) NOT NULL DEFAULT ''
 );
 
 CREATE INDEX IF NOT EXISTS idx_market_payment_events_order

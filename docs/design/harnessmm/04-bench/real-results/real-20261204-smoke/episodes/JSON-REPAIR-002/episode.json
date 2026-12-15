@@ -1,0 +1,41 @@
+{
+  "record_type": "episode",
+  "schema_version": "harnessmm-real-task-episode/v1",
+  "run_id": "real-20261204-smoke",
+  "episode_id": "real-20261204-smoke-JSON-REPAIR-002",
+  "task_id": "JSON-REPAIR-002",
+  "demo": false,
+  "status": "failed",
+  "started_at": "2026-12-04T04:17:03.699661Z",
+  "terminal_at": "2026-12-04T04:19:04.954932Z",
+  "duration_ms": 121255.282,
+  "judgment": {
+    "status": "failed",
+    "method": "json_schema_and_hash_validation",
+    "reason": "TASK_EXECUTION_ERROR TimeoutError: "
+  },
+  "tool_calls": [],
+  "missing_required_calls": [
+    "write",
+    "validate"
+  ],
+  "unjudged_calls": 0,
+  "model": {
+    "call_count": 0,
+    "usage_complete": null,
+    "ttft_ms": []
+  },
+  "token": {
+    "prompt": null,
+    "completion": null,
+    "total": null,
+    "usage_complete": null
+  },
+  "output_excerpt": "TASK_EXECUTION_ERROR TimeoutError: ",
+  "artifacts": [],
+  "bad_case": {
+    "is_bad_case": true,
+    "category": "unattributed",
+    "reason": "任务判定失败或存在缺失调用，但缺少足够证据归入前三类。"
+  }
+}

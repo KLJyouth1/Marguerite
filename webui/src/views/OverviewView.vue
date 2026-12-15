@@ -1083,7 +1083,7 @@ function gatewayContextUrl(): string {
   font-size: var(--fs-sm);
   padding: 2px 0;
 }
-.ov-count b { color: var(--text); font-weight: 600; margin-right: 4px; font-variant-numeric: tabular-nums; }
+.ov-count b { color: var(--text); font-weight: 600; margin-right: var(--sp-1); font-variant-numeric: tabular-nums; }
 .ov-count.is-hot.is-danger b { color: var(--danger); }
 .ov-count.is-hot.is-warn b { color: var(--warn); }
 .ov-count.is-hot.is-info b { color: var(--info); }
@@ -1131,9 +1131,9 @@ function gatewayContextUrl(): string {
   flex-wrap: wrap;
   font-size: var(--fs-xs);
   padding: 2px var(--sp-1);
-  row-gap: 6px;
+  row-gap: var(--sp-2);
 }
-.ov-readout__kv { align-items: center; display: flex; gap: 6px; min-width: 0; }
+.ov-readout__kv { align-items: center; display: flex; gap: var(--sp-2); min-width: 0; }
 .ov-readout__kv b { color: var(--text-dim); font-weight: var(--fw-eyebrow); }
 .ov-readout__kv code {
   color: var(--text-muted);
@@ -1238,8 +1238,8 @@ function gatewayContextUrl(): string {
   align-items: center;
   display: flex;
   flex-direction: column;
-  gap: 8px;
-  padding-top: 4px;
+  gap: var(--sp-2);
+  padding-top: var(--sp-1);
 }
 
 .health-finding__dot {
@@ -1270,7 +1270,7 @@ function gatewayContextUrl(): string {
   flex-wrap: wrap;
   font-size: var(--fs-2xs);
   font-weight: 700;
-  gap: 6px;
+  gap: var(--sp-2);
   letter-spacing: 0.12em;
   min-width: 0;
   overflow-wrap: anywhere;
@@ -1341,7 +1341,7 @@ function gatewayContextUrl(): string {
 .health-finding__detail {
   color: var(--text-muted);
   line-height: 1.5;
-  margin-top: 4px;
+  margin-top: var(--sp-1);
   min-width: 0;
   overflow-wrap: anywhere;
 }
@@ -1363,7 +1363,7 @@ function gatewayContextUrl(): string {
 .health-finding__more > summary::before {
   content: "\25B8";
   display: inline-block;
-  margin-right: 5px;
+  margin-right: var(--sp-1);
   transition: transform var(--dur-fast);
 }
 .health-finding__more[open] > summary::before { transform: rotate(90deg); }
@@ -1376,7 +1376,7 @@ function gatewayContextUrl(): string {
   margin-top: var(--sp-2);
   min-width: 0;
   overflow-wrap: anywhere;
-  row-gap: 4px;
+  row-gap: var(--sp-1);
 }
 
 /* Quiet text, not chips: inside the details disclosure these are readings, and
@@ -1386,7 +1386,7 @@ function gatewayContextUrl(): string {
   display: inline-flex;
   font-family: var(--font-mono);
   font-size: var(--fs-2xs);
-  gap: 6px;
+  gap: var(--sp-2);
   line-height: 1.5;
   max-width: 100%;
   min-width: 0;

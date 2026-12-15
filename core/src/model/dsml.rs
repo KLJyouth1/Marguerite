@@ -78,7 +78,9 @@ fn locate_block(text: &str) -> Option<(usize, usize)> {
     for tag in ["tool_calls", "calls"] {
         let open = format!("<{TAG}{tag}>");
         let close = format!("</{TAG}{tag}>");
-        let Some(start) = text.find(&open) else { continue };
+        let Some(start) = text.find(&open) else {
+            continue;
+        };
         let body_start = start + open.len();
         return Some(match text[body_start..].find(&close) {
             Some(rel) => (start, body_start + rel + close.len()),
@@ -97,7 +99,9 @@ fn parse_invokes(block: &str, base_index: usize) -> Vec<ToolCall> {
 
     while let Some(rel) = block[cursor..].find(&invoke_open) {
         let name_start = cursor + rel + invoke_open.len();
-        let Some(quote) = block[name_start..].find('"') else { break };
+        let Some(quote) = block[name_start..].find('"') else {
+            break;
+        };
         let name = block[name_start..name_start + quote].trim().to_string();
         // 跳过 `">`，进入参数区
         let body_start = match block[name_start + quote..].find('>') {
@@ -140,12 +144,16 @@ fn parse_parameters(body: &str) -> Map<String, Value> {
 
     while let Some(rel) = body[cursor..].find(&param_open) {
         let name_start = cursor + rel + param_open.len();
-        let Some(quote) = body[name_start..].find('"') else { break };
+        let Some(quote) = body[name_start..].find('"') else {
+            break;
+        };
         let name = body[name_start..name_start + quote].trim().to_string();
         let after_name = name_start + quote;
 
         // `">` 或 `" string="false">`：属性区到第一个 `>` 结束。
-        let Some(gt) = body[after_name..].find('>') else { break };
+        let Some(gt) = body[after_name..].find('>') else {
+            break;
+        };
         let attrs = &body[after_name..after_name + gt];
         let value_start = after_name + gt + 1;
         let (value_end, next_cursor) = match body[value_start..].find(&param_close) {

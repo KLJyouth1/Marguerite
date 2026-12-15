@@ -170,6 +170,9 @@ struct LicenseState {
     snapshot: Option<EntitlementSnapshot>,
     access_token: Option<String>,
     compact_jws: Option<String>,
+    /// `/api/license/entitlement` 下发的未签名会员快照，仅供设置页展示；
+    /// 判权仍以验签后的 snapshot.features 与服务端 tier_gate 为准。
+    membership: Option<Value>,
     last_error: Option<LicenseError>,
     /// 本进程本次确实观察到传输失败或 5xx；不落盘，重启后必须重新观察。
     offline_failure_observed: bool,
@@ -245,6 +248,8 @@ impl LicenseManager {
                 state.access_token = None;
                 state.compact_jws = None;
             }
+            // 会员快照不持久化：它可能已过期，每次启动必须向站点重新读取。
+            state.membership = None;
             state.last_error = if !loaded_valid && store_present {
                 Some(LicenseError::new(
                     "LICENSE_STORE_INVALID",
@@ -311,8 +316,15 @@ impl LicenseManager {
         state.snapshot = Some(verified.snapshot);
         state.access_token = Some(access_token);
         state.compact_jws = Some(verified.compact_jws);
+        state.membership = None;
         state.last_error = None;
         state.offline_failure_observed = false;
+        Ok(())
+    }
+
+    fn save_membership(&self, response: &Value) -> Result<(), LicenseError> {
+        let mut state = self.lock()?;
+        state.membership = response.get("membership").cloned();
         Ok(())
     }
 
@@ -321,6 +333,7 @@ impl LicenseManager {
         state.snapshot = None;
         state.access_token = None;
         state.compact_jws = None;
+        state.membership = None;
         state.last_error = None;
         state.offline_failure_observed = false;
         Ok(())
@@ -342,6 +355,7 @@ impl LicenseManager {
         let now = unix_now();
         let mut state = self.lock()?;
         let online = !state.offline_failure_observed;
+        let membership = state.membership.clone();
         let (evaluation, features, kid, tier, exp, advanced) = match state.snapshot.as_mut() {
             Some(snapshot) => {
                 let evaluation = evaluate_snapshot(snapshot, now, online);
@@ -378,6 +392,7 @@ impl LicenseManager {
             "kid": kid,
             "tier": tier,
             "exp": exp,
+            "membership": membership,
             "supportCommercial": if DEFERRED_FEATURES.contains(&"support.commercial") {
                 "not_integrated"
             } else {
@@ -469,6 +484,7 @@ impl LicenseManager {
         let access_token = required_string(&response, "access_token")?;
         let verified = verify_entitlement(&compact, self.effective_now()?)?;
         self.save_verified(verified, access_token)?;
+        self.save_membership(&response)?;
         let _ = self.heartbeat_blocking();
         self.status()
     }
@@ -554,6 +570,7 @@ impl LicenseManager {
         let access_token = required_string(&response, "access_token")?;
         let verified = verify_entitlement(&compact, self.effective_now()?)?;
         self.save_verified(verified, access_token)?;
+        self.save_membership(&response)?;
         let _ = self.heartbeat_blocking();
         self.status()
     }
@@ -576,6 +593,7 @@ impl LicenseManager {
         let compact = required_string(&response, "entitlement_token")?;
         let verified = verify_entitlement(&compact, self.effective_now()?)?;
         self.save_verified(verified, access_token)?;
+        self.save_membership(&response)?;
         let _ = self.heartbeat_blocking();
         self.status()
     }
@@ -620,6 +638,9 @@ impl LicenseManager {
                     "siteBaseUrl": SITE_BASE_URL.trim_end_matches('/'),
                     "state": state,
                     "features": status.get("features").cloned().unwrap_or_else(|| json!([])),
+                    // 离线回退不能丢掉上一次成功响应的会员快照；否则前端会用这份
+                    // 不完整状态覆盖旧值，已展示的会员/赠送区域会突然消失。
+                    "membership": status.get("membership").cloned().unwrap_or(Value::Null),
                     "supportCommercial": "not_integrated",
                     "lastError": LicenseError::new("NETWORK_UNAVAILABLE", "授权服务暂时不可用，使用已验证快照"),
                 }));
@@ -672,9 +693,10 @@ impl LicenseManager {
     /// 与 `/api/eco/desktop/sync` 同一份数据，但用设备令牌鉴权：
     /// 桌面端不需要再走一次网站登录，也不会因为 cookie 过期拿不到自己的东西。
     fn access_token(&self) -> Result<String, LicenseError> {
-        self.lock()?.access_token.clone().ok_or_else(|| {
-            LicenseError::new("NOT_ACTIVATED", "请先登录桌面授权，再查看或购买套餐")
-        })
+        self.lock()?
+            .access_token
+            .clone()
+            .ok_or_else(|| LicenseError::new("NOT_ACTIVATED", "请先登录桌面授权，再查看或购买套餐"))
     }
 
     fn store_blocking(&self) -> Result<Value, LicenseError> {
@@ -688,12 +710,19 @@ impl LicenseManager {
         .map_err(purchase_failure)
     }
 
-    fn order_blocking(&self, plan_code: String, idempotency_key: String) -> Result<Value, LicenseError> {
+    fn order_blocking(
+        &self,
+        plan_code: String,
+        idempotency_key: String,
+    ) -> Result<Value, LicenseError> {
         if plan_code.trim().is_empty() {
             return Err(LicenseError::new("PLAN_CODE_REQUIRED", "请选择套餐"));
         }
         if idempotency_key.trim().len() < 8 {
-            return Err(LicenseError::new("IDEMPOTENCY_KEY_REQUIRED", "缺少幂等键，未提交订单"));
+            return Err(LicenseError::new(
+                "IDEMPOTENCY_KEY_REQUIRED",
+                "缺少幂等键，未提交订单",
+            ));
         }
         let token = self.access_token()?;
         let body = json!({
@@ -1300,7 +1329,10 @@ pub async fn license_order(
 
 #[cfg(not(feature = "public"))]
 #[tauri::command]
-pub async fn license_order(_plan_code: String, _idempotency_key: String) -> Result<Value, LicenseError> {
+pub async fn license_order(
+    _plan_code: String,
+    _idempotency_key: String,
+) -> Result<Value, LicenseError> {
     Err(LicenseError::not_applicable())
 }
 
@@ -1553,6 +1585,33 @@ mod tests {
                 assert_eq!(manager.status().unwrap()["state"], "restricted");
             }
         }
+    }
+
+    #[test]
+    fn offline_degrade_preserves_membership_snapshot() {
+        let manager = LicenseManager::empty();
+        let now = unix_now();
+        let mut value = snapshot();
+        value.exp = now + 3600;
+        value.max_seen_unix = now;
+        manager.lock().unwrap().snapshot = Some(value);
+        let membership = json!({
+            "user_id": "u-membership",
+            "orgs": [{"org_id": "org-membership", "grants": []}]
+        });
+        manager.lock().unwrap().membership = Some(membership.clone());
+        let failure = HttpFailure {
+            status: None,
+            transport: true,
+            body: None,
+        };
+
+        let degraded = manager
+            .degrade_inner(failure, false)
+            .expect("有效快照可离线使用");
+        assert_eq!(degraded["state"], "active");
+        assert_eq!(degraded["membership"], membership);
+        assert_eq!(manager.status().unwrap()["membership"], membership);
     }
 
     #[test]

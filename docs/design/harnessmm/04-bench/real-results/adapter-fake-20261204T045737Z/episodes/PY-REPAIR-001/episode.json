@@ -1,0 +1,95 @@
+{
+  "record_type": "episode",
+  "schema_version": "harnessmm-real-task-episode/v1",
+  "run_id": "adapter-fake-20261204T045737Z",
+  "episode_id": "adapter-fake-20261204T045737Z-PY-REPAIR-001",
+  "task_id": "PY-REPAIR-001",
+  "demo": false,
+  "status": "completed",
+  "started_at": "2026-12-04T04:57:37.596222Z",
+  "terminal_at": "2026-12-04T04:57:41.273595Z",
+  "duration_ms": 3677.379,
+  "judgment": {
+    "status": "passed",
+    "method": "pytest_exit_code_and_workspace_diff",
+    "reason": "PROVIDER_MODE=fake\nREQUESTS=3\nMODEL_OUTPUT_CONSUMED=True\nTTFT_MS=[0.282, 0.232, 0.216]\nTOKEN_USAGE_TOTAL=426（fake 数值，不进基线）\nJUDGMENT=模型输出被工具链消费，产物与校验均通过。"
+  },
+  "tool_calls": [
+    {
+      "key": "write",
+      "tool": "write_file",
+      "expected": {
+        "path": "solution.py"
+      },
+      "actual": {
+        "path": "solution.py",
+        "content": "def normalize_workspace_path(value):\n    value = value.strip().replace('\\\\', '/')\n    return value or '.'\n"
+      },
+      "match": "correct",
+      "execution_status": "succeeded",
+      "duration_ms": 46,
+      "output_excerpt": "wrote 106 bytes to solution.py",
+      "exit_code": null
+    },
+    {
+      "key": "test",
+      "tool": "shell_exec",
+      "expected": {
+        "command": "python -m unittest discover -s . -p test_*.py",
+        "expected_exit_code": 0
+      },
+      "actual": {
+        "command": "python -m unittest discover -s . -p test_*.py",
+        "timeout_sec": 90
+      },
+      "match": "correct",
+      "execution_status": "succeeded",
+      "duration_ms": 163,
+      "output_excerpt": "[exit 0] [shell default] [cwd D:\\Downloads\\Marguerite\\docs\\design\\harnessmm\\04-bench\\real-results\\adapter-fake-20261204T045737Z\\episodes\\PY-REPAIR-001\\workspace] \n--- stdout ---\n\n--- stderr ---\n..\r\n----------------------------------------------------------------------\r\nRan 2 tests in 0.000s\r\n\r\nOK",
+      "exit_code": 0
+    }
+  ],
+  "missing_required_calls": [],
+  "unjudged_calls": 0,
+  "model": {
+    "call_count": 3,
+    "usage_complete": true,
+    "ttft_ms": [
+      0.282,
+      0.232,
+      0.216
+    ]
+  },
+  "token": {
+    "prompt": 360,
+    "completion": 66,
+    "total": 426,
+    "usage_complete": true
+  },
+  "output_excerpt": "PROVIDER_MODE=fake\nREQUESTS=3\nMODEL_OUTPUT_CONSUMED=True\nTTFT_MS=[0.282, 0.232, 0.216]\nTOKEN_USAGE_TOTAL=426（fake 数值，不进基线）\nJUDGMENT=模型输出被工具链消费，产物与校验均通过。",
+  "artifacts": [
+    {
+      "path": "adapter-evidence.json",
+      "sha256": "227f6f3e3ac1a2fc577a2f5e7eb9f1af404481f2a7709e6862444fab37cd8cf8"
+    },
+    {
+      "path": "provider-requests.json",
+      "sha256": "6f25399e0331e71c9d65746a78009677a608e7861b1fc1ecc41f317cf0bbcaf6"
+    },
+    {
+      "path": "workspace/solution.py",
+      "sha256": "571ec580d8c2036aac45522eef0296a6b95d6c7aa0828b08c7f1d449f40eb0c3"
+    }
+  ],
+  "bad_case": {
+    "is_bad_case": false,
+    "category": null,
+    "reason": ""
+  },
+  "measurement": {
+    "provider_kind": "loopback_fake",
+    "values_synthetic": true,
+    "metrics_eligible_for_baseline": false,
+    "note": "fake provider 仅验证适配器；TTFT/Token 不进入真实模型基线。"
+  }
+}

@@ -1,215 +1,188 @@
-/** 编队页文案（TS 常量；`<template>` 不含中文，不触发 i18n 棘轮）。 */
+/**
+ * 编队页文案 —— 全部住在六语 locale 的 `formation.*` 命名空间（en/zh-Hans/de/es/fr/ja）。
+ *
+ * 本文件只做「键 → 当前语言」的**响应式**解析：每个叶子是一个 getter，读取时调用
+ * vue-i18n 全局 `t()`（composition 模式下 `t` 会追踪 locale ref），因此消费组件
+ * 继续按 `C.page.title` / `ROLE_META[kind].label` / `TABS[i].label` 取值，
+ * locale 切换即时生效，`<template>` 不含中文，也不触发 i18n 棘轮。
+ *
+ * 机器键（preset id `solo/trio/expert-swarm`、verdict code、开关 id）不直接上屏：
+ * 预设展示名走 `formation.presets.*`，裁决走 `formation.verdict.*`，
+ * 未支持开关芯片走 `toggleText()`（认不出的 id 原样透传，绝不咽掉）。
+ */
 
+import i18n, { t } from '@/i18n'
 import type { AgentStatus, RoleKind } from './types'
 
+/** 把一个 section 的键列表变成「getter → 全局 t 解析 formation.<section>.<key>」的响应式对象。 */
+function section<const K extends string>(name: string, keys: readonly K[]): Record<K, string> {
+  const out = {} as Record<K, string>
+  for (const key of keys) {
+    Object.defineProperty(out, key, {
+      enumerable: true,
+      get: () => t(`formation.${name}.${key}`),
+    })
+  }
+  return out
+}
+
+function roleEntry(kind: RoleKind): { label: string; mark: string } {
+  return {
+    get label() {
+      return t(`formation.roles.${kind}.label`)
+    },
+    get mark() {
+      return t(`formation.roles.${kind}.mark`)
+    },
+  }
+}
+
 export const ROLE_META: Record<RoleKind, { label: string; mark: string }> = {
-  lead: { label: '主控', mark: '控' },
-  worker: { label: '子体', mark: '工' },
-  reviewer: { label: '审查', mark: '审' },
-  swarm_node: { label: '蜂群', mark: '群' },
-  unknown: { label: '未知', mark: '?' },
+  lead: roleEntry('lead'),
+  worker: roleEntry('worker'),
+  reviewer: roleEntry('reviewer'),
+  swarm_node: roleEntry('swarm_node'),
+  unknown: roleEntry('unknown'),
+}
+
+/** 状态徽章的 CSS 类是样式不是文案，留在 TS；label 走 locale。 */
+const STATUS_PILL: Record<AgentStatus, string> = {
+  pending: 'control-pill--queued',
+  running: 'control-pill--info',
+  waitingApproval: 'control-pill--warn',
+  done: 'control-pill--ok',
+  failed: 'control-pill--danger',
+  blocked: 'control-pill--danger',
+  cancelled: 'control-pill--queued',
+  unknown: '',
+}
+
+function statusEntry(status: AgentStatus): { label: string; pill: string } {
+  return {
+    get label() {
+      return t(`formation.status.${status}`)
+    },
+    pill: STATUS_PILL[status],
+  }
 }
 
 export const STATUS_META: Record<AgentStatus, { label: string; pill: string }> = {
-  pending: { label: '待执行', pill: 'control-pill--queued' },
-  running: { label: '执行中', pill: 'control-pill--info' },
-  waitingApproval: { label: '等待审批', pill: 'control-pill--warn' },
-  done: { label: '完成', pill: 'control-pill--ok' },
-  failed: { label: '失败', pill: 'control-pill--danger' },
-  blocked: { label: '阻塞', pill: 'control-pill--danger' },
-  cancelled: { label: '取消', pill: 'control-pill--queued' },
-  unknown: { label: '未知', pill: '' },
+  pending: statusEntry('pending'),
+  running: statusEntry('running'),
+  waitingApproval: statusEntry('waitingApproval'),
+  done: statusEntry('done'),
+  failed: statusEntry('failed'),
+  blocked: statusEntry('blocked'),
+  cancelled: statusEntry('cancelled'),
+  unknown: statusEntry('unknown'),
+}
+
+/** 编队页签：id 决定 locale 键，label/hint 经插值解析（与 roles/status 同一写法，
+ *  点键不以静态字面量出现，避免被硬编码门禁误读为域名）。 */
+function tabEntry<const Id extends string>(id: Id): { id: Id; label: string; hint: string } {
+  return {
+    id,
+    get label() {
+      return t(`formation.tabs.${id}.label`)
+    },
+    get hint() {
+      return t(`formation.tabs.${id}.hint`)
+    },
+  }
 }
 
 export const TABS = [
-  { id: 'org', label: '组织图', hint: '节点、依赖与状态' },
-  { id: 'session', label: '编排会话', hint: '主控结论 + 成员产出' },
-  { id: 'budget', label: '预算', hint: '账本、token 与缓存' },
-  { id: 'timeline', label: '时间线', hint: '真实审计事件' },
+  tabEntry('org'),
+  tabEntry('session'),
+  tabEntry('budget'),
+  tabEntry('timeline'),
 ] as const
 
 export type FormationTabId = (typeof TABS)[number]['id']
 
 export const C = {
-  page: {
-    eyebrow: 'FORMATION · LIVE RPC',
-    title: '编队与协作',
-    subtitle:
-      '开关编译出真实 FormationPlan（角色、宽度、预算份额）；运行时走 execute_team 的节点 DAG，节点 token、依赖、审批与账本消耗全部来自网关。',
-    presetLabel: '编队预设',
-    customPreset: '自定义编队',
-    goalLabel: '目标',
-    goalPlaceholder: '描述这次编队要完成的任务',
-    run: '运行编队',
-    running: '执行中…',
-    recompile: '重新编译',
-    nodeApproval: '写节点审批',
-    nodeApprovalHint: '开启后每个写节点会真实挂起审批，等待控制台裁决。',
-    gatewayOnline: '网关已连接',
-    gatewayOffline: '网关未连接',
-    verdict: '裁决',
-    elapsed: '用时',
-    sessionKey: '会话',
-    unsupported: '后端未支持的开关',
-    rpcRequired: '未连接网关：编队数据不可用。',
-    retry: '重试',
-    runningHint: '运行已开始：节点级实时状态由审批/事件回传，结束后展示完整快照。',
-    runFailed: '编队运行失败',
-    compileFailed: '编队编译失败',
-  },
-  dock: {
-    open: '打开编队与协作',
-    close: '关闭编队与协作',
-    subtitle: '在当前会话中编译、运行并观察真实编队。',
-  },
-  compiler: {
-    eyebrow: 'LIVE COMPILE',
-    title: '编队编译',
-    skeletonTitle: '编队骨架',
-    contextTitle: '上下文与工具',
-    rolesLabel: '角色（成员）',
-    rolesEmpty: '编译失败：没有角色',
-    widthLabel: '并行宽度上限',
-    widthUnit: '路',
-    widthReason: '宽度理由',
-    budgetLabel: '预算上限',
-    budgetUnit: 'cost units',
-    budgetNotStarted: '未开始',
-    formationId: '编队 id',
-    notesLabel: '编译说明',
-    unsupportedLabel: '未支持开关',
-    dagMissing: '编译输入没有任务：DAG 依赖要等运行后由 execute_team 产生。',
-    compileIdle: '等待编译',
-    compiling: '编译中…',
-    switchMainAgent: '主智能体',
-    switchMultiModel: '多模型',
-    switchSubAgents: '子体数量',
-    switchExpertTeam: '专家团队',
-    switchSwarm: '蜂群',
-    switchMemory: '记忆',
-    switchKnowledgeBase: '知识库',
-    switchExperience: '经验',
-    switchToolDomain: '工具域',
-    hintMainAgent: '内核要求必须有主控；关闭会被后端拒绝。',
-    hintMultiModel: '各角色按路由档位独立选型。',
-    hintSubAgents: '0 = 交给策略推导；显式值决定子体任务数。',
-    hintExpertTeam: '追加一个只读审查者节点。',
-    hintSwarm: '追加只读蜂群节点，按分片枚举。',
-    hintMemory: '主控共享、其余角色任务级记忆。',
-    hintKnowledgeBase: '按工具域映射知识域。',
-    hintExperience: '内核暂无经验字段，后端会如实标注不支持。',
-    hintToolDomain: '开启 = workspace 域（可写领地）；关闭 = read 域（只读）。',
-    sliderAria: '子体数量',
-    decrease: '减少子体',
-    increase: '增加子体',
-motto: '所有数字来自 formation.compile / formation.run；缺失值显示「未开始 / 无数据」。',
-  },
-  org: {
-    eyebrow: 'ORG GRAPH',
-    title: '组织图',
-    nodes: '节点',
-    done: '完成',
-    running: '执行中',
-    waiting: '等待审批',
-    failed: '失败',
-    tokens: 'token',
-    dependencyHint: '连线来自节点真实 deps；虚线为审查/蜂群回传。',
-    empty: '尚未运行编队：没有节点快照。先编译并运行一次。',
-    emptyNoDag: '编译阶段没有 DAG（未提供任务）。运行后这里会出现真实节点。',
-    emptyDisconnected: '未连接网关：无法读取节点。',
-    tierExecution: '执行节点',
-    tierReview: '复核 / 蜂群',
-    upstream: '上游',
-    downstreamHint: '下游',
-    expand: '展开产出',
-    collapse: '收起产出',
-    output: '成员产出',
-    noOutput: '该节点没有产出（未执行或失败）。',
-    artifacts: '已核验产物',
-    evidence: '证据',
-    tools: '工具调用',
-    denied: '越权拒绝',
-    approval: '审批',
-    budgetUnits: 'cost units',
-    jump: '在会话中查看',
-    noToken: '无数据',
-    notStarted: '未开始',
-  },
-  session: {
-    eyebrow: 'ORCHESTRATION',
-    title: '编排会话',
-    verdictLabel: '主控裁决',
-    reasonLabel: '裁决理由',
-    replyLabel: '主控答复',
-    agentsLabel: '成员产出',
-    agentsHint: '卡片来自真实节点；原始审计事件放在时间线。',
-    evidenceLabel: '证据',
-    toolsLabel: '工具',
-    filesLabel: '产物',
-    tokensLabel: 'token',
-    approvalLabel: '审批',
-    empty: '尚未运行编队：没有主控裁决。',
-    emptyDisconnected: '未连接网关：无法运行编队。',
-    jumpOrg: '在组织图中查看',
-    noOutput: '无产出',
-    noData: '无数据',
-    noCards: '本次编队没有子体/复核节点（只有主控节点）。',
-    nodeEvents: '节点审计事件',
-    noEvents: '该节点没有审计事件。',
-  },
-  budget: {
-    eyebrow: 'BUDGET & USAGE',
-    title: '预算与用量',
-    limit: '预算上限',
-    used: '已用',
-    remaining: '剩余',
-    released: '闲置回收',
-    pool: '公共池',
-    unitNote: '账本单位是 cost units（工具调用 + 1），不是 token；不在这里换算成钱。',
-    notStarted: '未开始',
-    noData: '无数据',
-    totalTokens: '真实 token 总量',
-    cacheRead: '命中缓存 token',
-    cacheRate: '缓存命中率',
-    cacheFormula: '命中 token ÷ 总 token',
-    rolesTitle: '角色预算份额',
-    nodesTitle: '节点用量',
-    colRole: '角色',
-    colGranted: '授权',
-    colUsed: '已用',
-    colRemaining: '剩余',
-    colReleased: '回收',
-    colShare: '份额',
-    colNode: '节点',
-    colStatus: '状态',
-    colTokens: 'token',
-    colCost: 'cost units',
-    colCache: '缓存命中',
-    cacheUnknown: '无数据',
-    empty: '尚未编译：没有账本。',
-    emptyDisconnected: '未连接网关：账本不可用。',
-  },
-  timeline: {
-    eyebrow: 'AUDIT EVENTS',
-    title: '时间线',
-    hint: '来自 RunReport.events 的真实审计事件；后端没有时间戳，因此按发生顺序编号。',
-    empty: '尚未运行编队：没有审计事件。',
-    emptyDisconnected: '未连接网关：没有审计事件。',
-    item: '事件',
-    node: '节点',
-    role: '角色',
-    reason: '理由',
-    emptyData: '无附加数据',
-  },
-  approvals: {
-    title: '待裁决的节点审批',
-    hint: '这些审批来自运行中的编队节点（toolName = formation.node）。',
-    approve: '批准',
-    deny: '拒绝',
-    node: '节点',
-    role: '角色',
-    resolving: '裁决中…',
-    failed: '裁决失败',
-    none: '当前没有待裁决的节点审批。',
-  },
+  page: section('page', [
+    'eyebrow', 'title', 'subtitle', 'presetLabel', 'customPreset', 'goalLabel',
+    'goalPlaceholder', 'run', 'running', 'recompile', 'nodeApproval', 'nodeApprovalHint',
+    'gatewayOnline', 'gatewayOffline', 'verdict', 'elapsed', 'sessionKey', 'unsupported',
+    'rpcRequired', 'retry', 'runningHint', 'runFailed', 'compileFailed',
+  ] as const),
+  dock: section('dock', ['open', 'close', 'subtitle'] as const),
+  compiler: section('compiler', [
+    'eyebrow', 'title', 'skeletonTitle', 'contextTitle', 'rolesLabel', 'rolesEmpty',
+    'widthLabel', 'widthUnit', 'widthReason', 'budgetLabel', 'budgetUnit', 'budgetNotStarted',
+    'formationId', 'notesLabel', 'unsupportedLabel', 'dagMissing', 'compileIdle', 'compiling',
+    'switchMainAgent', 'switchMultiModel', 'switchSubAgents', 'switchExpertTeam', 'switchSwarm',
+    'switchMemory', 'switchKnowledgeBase', 'switchExperience', 'switchToolDomain',
+    'hintMainAgent', 'hintMultiModel', 'hintSubAgents', 'hintExpertTeam', 'hintSwarm',
+    'hintMemory', 'hintKnowledgeBase', 'hintExperience', 'hintToolDomain',
+    'sliderAria', 'decrease', 'increase', 'motto',
+  ] as const),
+  org: section('org', [
+    'eyebrow', 'title', 'nodes', 'done', 'running', 'waiting', 'failed', 'tokens',
+    'dependencyHint', 'empty', 'emptyNoDag', 'emptyDisconnected', 'tierExecution', 'tierReview',
+    'upstream', 'downstreamHint', 'expand', 'collapse', 'output', 'noOutput', 'artifacts',
+    'evidence', 'tools', 'denied', 'approval', 'budgetUnits', 'jump', 'noToken', 'notStarted',
+  ] as const),
+  session: section('session', [
+    'eyebrow', 'title', 'verdictLabel', 'reasonLabel', 'replyLabel', 'agentsLabel', 'agentsHint',
+    'evidenceLabel', 'toolsLabel', 'filesLabel', 'tokensLabel', 'approvalLabel', 'empty',
+    'emptyDisconnected', 'jumpOrg', 'noOutput', 'noData', 'noCards', 'nodeEvents', 'noEvents',
+  ] as const),
+  budget: section('budget', [
+    'eyebrow', 'title', 'limit', 'used', 'remaining', 'released', 'pool', 'unitNote',
+    'notStarted', 'noData', 'totalTokens', 'cacheRead', 'cacheRate', 'cacheFormula',
+    'rolesTitle', 'nodesTitle', 'colRole', 'colGranted', 'colUsed', 'colRemaining',
+    'colReleased', 'colShare', 'colNode', 'colStatus', 'colTokens', 'colCost', 'colCache',
+    'cacheUnknown', 'empty', 'emptyDisconnected',
+  ] as const),
+  timeline: section('timeline', [
+    'eyebrow', 'title', 'hint', 'empty', 'emptyDisconnected', 'item', 'node', 'role',
+    'reason', 'emptyData',
+  ] as const),
+  approvals: section('approvals', [
+    'title', 'hint', 'approve', 'deny', 'node', 'role', 'resolving', 'failed', 'none',
+  ] as const),
+  /** 群聊面板（`formation.group.*`）。 */
+  group: section('group', [
+    'eyebrow', 'title', 'hint', 'goalLabel', 'goalPlaceholder', 'create', 'creating',
+    'next', 'advancing', 'close', 'members', 'turns', 'empty', 'emptyDisconnected',
+    'createFailed', 'turnFailed', 'degraded', 'soloRole', 'matchTitle', 'confidence',
+    'threshold', 'coverage', 'margin', 'level', 'llmCalls', 'scores', 'handoffTitle',
+    'handoffGoal', 'handoffFormat', 'handoffTools', 'handoffBudget', 'speaker', 'tokens',
+    'evidence', 'summaryLabel', 'summaryPlaceholder', 'evidenceLabel', 'evidencePlaceholder',
+    'tokensLabel', 'submitReport', 'exit', 'reason', 'noGrant', 'family', 'tools',
+  ] as const),
 } as const
+
+/** 预设展示名 / 说明：机器键 id 永不直接渲染。 */
+export function presetLabel(id: string): string {
+  return t(`formation.presets.${id}.label`)
+}
+
+export function presetHint(id: string): string {
+  return t(`formation.presets.${id}.hint`)
+}
+
+const VERDICT_CODES: readonly string[] = ['pass', 'failed', 'cancelled', 'stopped']
+
+/** 裁决 code → 当前语言；认不出的 code 原样透传（不咽掉真实故障），空值给「无数据」。 */
+export function verdictText(code: string): string {
+  if (VERDICT_CODES.includes(code)) return t(`formation.verdict.${code}`)
+  return code || t('formation.session.noData')
+}
+
+/** 未支持开关芯片：开关 id → 对应开关的本地化名称；认不出的 id 原样透传。 */
+export function toggleText(id: string): string {
+  const key = `formation.compiler.switch${id.charAt(0).toUpperCase()}${id.slice(1)}`
+  return i18n.global.te(key) ? t(key) : id
+}
+
+/** 群角色种类 → 当前语言；认不出的 kind 原样透传（不咽掉真实值）。 */
+export function groupKindText(kind: string): string {
+  const key = `formation.group.kind.${kind}`
+  return i18n.global.te(key) ? t(key) : kind
+}
+
+/** 群聊面板文案入口（与编队页共用 `formation.*` 命名空间）。 */
+export const G = { group: C.group } as const

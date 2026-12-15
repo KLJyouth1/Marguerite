@@ -34,7 +34,6 @@ import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.semantics.contentDescription
@@ -65,11 +64,19 @@ import kotlin.math.sin
 // Strike 橙仍然只给「待核验」那一瓣（与 trustColor 一致）。
 // ─────────────────────────────────────────────────────────────────────────────
 
+/** 亮瓣呼吸相位；系统动画关闭时不启动无限动画，直接停在起始帧（终态）。 */
+@Composable
+private fun petalBreath(): Float {
+    if (rememberReduceMotion()) return 0f
+    val transition = rememberInfiniteTransition(label = "petal")
+    val breath by transition.animateFloat(0f, 1f, infiniteRepeatable(tween(MotionPulse, easing = FastOutSlowInEasing), RepeatMode.Reverse), label = "breath")
+    return breath
+}
+
 @Composable
 fun PetalDaisy(petals: List<PetalState>, size: Dp, modifier: Modifier = Modifier, onPetal: ((PetalState) -> Unit)? = null) {
     val mq = LocalMq.current
-    val transition = rememberInfiniteTransition(label = "petal")
-    val breath by transition.animateFloat(0f, 1f, infiniteRepeatable(tween(2600, easing = FastOutSlowInEasing), RepeatMode.Reverse), label = "breath")
+    val breath = petalBreath()
     val litCount = petals.count { it.lit }
     val description = if (litCount == 0) "安静雏菊，今天没有要你看的事"
     else "安静雏菊，$litCount 瓣要你看：" + petals.filter { it.lit }.joinToString("、") { it.label }
@@ -124,10 +131,10 @@ fun QuietDaisyCard(petals: List<PetalState>, onPetal: (PetalState) -> Unit, modi
     MqCard(modifier, tone = if (mq.dark) mq.surfaceAlt else mq.accentSoft, padding = 16.dp) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             PetalDaisy(petals, 96.dp) { onPetal(it) }
-            Spacer(Modifier.width(18.dp))
+            Spacer(Modifier.width(SpaceLg))
             Column(Modifier.weight(1f)) {
                 Text(if (lit.isEmpty()) "今天很安静" else "${lit.size} 瓣要你看", style = MaterialTheme.typography.titleLarge, color = mq.text)
-                Spacer(Modifier.height(4.dp))
+                Spacer(Modifier.height(SpaceXs))
                 Text(
                     if (lit.isEmpty()) "花心亮着就够了。想记点什么，或者去会话里说一句。" else lit.joinToString(" · ") { "${it.label} ${it.count}" },
                     style = MaterialTheme.typography.bodySmall, color = mq.textSoft
@@ -135,19 +142,19 @@ fun QuietDaisyCard(petals: List<PetalState>, onPetal: (PetalState) -> Unit, modi
             }
         }
         if (lit.isNotEmpty()) {
-            Spacer(Modifier.height(12.dp))
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            Spacer(Modifier.height(SpaceMd))
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(SpaceXsPlus)) {
                 lit.take(3).forEach { p ->
                     val color = if (p.key == "check") Strike else mq.accent
                     Text(
                         "${p.label} ${p.count} ›", style = MaterialTheme.typography.labelSmall, color = color,
                         modifier = Modifier.clip(RoundedCornerShape(50)).background(color.copy(alpha = if (mq.dark) 0.16f else 0.12f))
-                            .clickableNoRipple { onPetal(p) }.padding(horizontal = 10.dp, vertical = 6.dp)
+                            .clickableNoRipple { onPetal(p) }.padding(horizontal = SpaceSmPlus, vertical = SpaceXsPlus)
                     )
                 }
             }
             if (lit.size > 3) {
-                Spacer(Modifier.height(6.dp))
+                Spacer(Modifier.height(SpaceXsPlus))
                 Text("还有 " + lit.drop(3).joinToString("、") { it.label }, style = MaterialTheme.typography.labelSmall, color = mq.textFaint)
             }
         }
@@ -158,9 +165,9 @@ fun QuietDaisyCard(petals: List<PetalState>, onPetal: (PetalState) -> Unit, modi
 fun Modifier.dayPhaseBg(mq: Mq, nowMs: Long = System.currentTimeMillis()): Modifier {
     if (mq.dark) return this.background(mq.ground)
     val tint = when (dayPhase(nowMs)) {
-        DayPhase.DAWN -> Color(0xFFCFE2F7)
-        DayPhase.NOON -> Color(0xFFEFEADF)
-        DayPhase.DUSK -> Color(0xFFFFD9BC)
+        DayPhase.DAWN -> DayPhaseDawn
+        DayPhase.NOON -> DayPhaseNoon
+        DayPhase.DUSK -> DayPhaseDusk
         DayPhase.NIGHT -> mq.ground
     }
     return this.background(Brush.verticalGradient(0f to tint, 0.6f to mq.ground))
@@ -174,20 +181,28 @@ fun Modifier.dayPhaseBg(mq: Mq, nowMs: Long = System.currentTimeMillis()): Modif
 @Composable
 fun DaySeparator(label: String) {
     val mq = LocalMq.current
-    Row(Modifier.fillMaxWidth().padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+    Row(Modifier.fillMaxWidth().padding(vertical = SpaceSmPlus), verticalAlignment = Alignment.CenterVertically) {
         Box(Modifier.weight(1f).height(1.dp).background(mq.line))
-        Text(label, Modifier.padding(horizontal = 12.dp), style = MaterialTheme.typography.labelSmall, color = mq.textFaint)
+        Text(label, Modifier.padding(horizontal = SpaceMd), style = MaterialTheme.typography.labelSmall, color = mq.textFaint)
         Box(Modifier.weight(1f).height(1.dp).background(mq.line))
     }
+}
+
+/** 三点错相位呼吸的相位；系统动画关闭时不启动无限动画，直接停在起始帧（终态）。 */
+@Composable
+private fun typingPhase(): Float {
+    if (rememberReduceMotion()) return 0f
+    val transition = rememberInfiniteTransition(label = "typing")
+    val phase by transition.animateFloat(0f, 1f, infiniteRepeatable(tween(MotionTypingDots, easing = LinearEasing)), label = "p")
+    return phase
 }
 
 /** 打字态：三点错相位呼吸（约 1.2s 一轮），代替静态的「…」。 */
 @Composable
 fun TypingDots(modifier: Modifier = Modifier) {
     val mq = LocalMq.current
-    val transition = rememberInfiniteTransition(label = "typing")
-    val phase by transition.animateFloat(0f, 1f, infiniteRepeatable(tween(1200, easing = LinearEasing)), label = "p")
-    Row(modifier, horizontalArrangement = Arrangement.spacedBy(5.dp), verticalAlignment = Alignment.CenterVertically) {
+    val phase = typingPhase()
+    Row(modifier, horizontalArrangement = Arrangement.spacedBy(SpaceXsPlus), verticalAlignment = Alignment.CenterVertically) {
         repeat(3) { i ->
             val f = (phase - i * 0.2f + 1f) % 1f
             val s = 0.5f - 0.5f * cos(f * 2f * Math.PI.toFloat())

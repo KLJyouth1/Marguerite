@@ -874,7 +874,11 @@ def public_catalog(connection, *, available_ids: set[str] | None = None) -> dict
         "vendor": {"name": "Marguerite", "cloud": "Marguerite Inference Cloud",
                    "region": "cn-east", "updated_at_ms": now_ms()},
         "models": models,
-        "plans": list_plans(connection),
+        # 公开目录只发布品牌订阅档（挂 license_tiers 的五档）；注册即授的 $0 试用
+        # 等内部计划（tier_id 为 NULL）不进公开目录——官网矩阵与升档阶梯都按
+        # 品牌五档组织（tests/test_commerce_store.py 的 brand-only 契约）。
+        # 后台 list_plans / get_plan 不受此过滤影响，试用计划仍可内部授额。
+        "plans": [plan for plan in list_plans(connection) if plan.get("tier_id") is not None],
         "packs": list_packs(connection),
         # 官网按 key 关联计划里的 features；名称/分类只在这里给一份，不再让前端显示原始键名。
         "feature_catalog": _feature_catalog(connection),

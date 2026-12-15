@@ -1,0 +1,27 @@
+schema_version: 1
+module_path: core_engine/memory_and_knowledge
+title: 记忆与知识库（短期/长期/向量检索、RAG 知识库质量闭环）
+scope:
+    - core/src/memory/
+    - core/src/kb/
+source_files: []
+depends_on: []
+related_to: []
+kk_module_id: b8304ae2-f2e0-4f4b-ac47-9ef086b4dccb
+kk_ordinal: 3
+kk_cards:
+    architecture_design:
+        id: 76d18403-da8a-46b8-8e84-62376378a70a
+        title: 记忆与知识库（短期/长期/向量检索、RAG 知识库质量闭环）
+    coding_conventions:
+        id: b1de047a-f105-4ec7-8db0-82b6a91a1d99
+        title: 记忆与知识库（短期/长期/向量检索、RAG 知识库质量闭环）
+    overview:
+        id: 93b1b5ba-3124-43f9-a12c-c8dbab058c85
+        title: 记忆与知识库（短期/长期/向量检索、RAG 知识库质量闭环）
+    tech_stack:
+        id: 035cfe91-efc9-48cb-bddd-f393ed02c988
+        title: 记忆与知识库（短期/长期/向量检索、RAG 知识库质量闭环）
+    unique_setup_and_commands:
+        id: 7011a6ca-5b73-4aa7-a34a-5076a8f5e63b
+        title: 记忆与知识库（短期/长期/向量检索、RAG 知识库质量闭环）

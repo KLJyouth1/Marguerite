@@ -21,8 +21,29 @@
 <meta name="theme-color" content="#0B0E14">
 <link rel="stylesheet" href="styles.css">
 <script>document.documentElement.classList.add('js');</script>
+<script>
+/* 受保护页守卫：未登录就跳登录页并带 next，登录成功后回到本页。
+   与 mcp-apply.js 同一口径；接口不可达时不跳转，交给本页自己的状态文案。 */
+(function () {
+  if (location.protocol === 'file:') return;
+  if (typeof fetch !== 'function') return;
+  var next = location.pathname + location.search + location.hash;
+  fetch('/api/v1/auth/session', {
+    method: 'GET', credentials: 'same-origin', cache: 'no-store',
+    headers: { Accept: 'application/json' }
+  }).then(function (r) {
+    if (!r.ok) return null;
+    return r.json();
+  }).then(function (data) {
+    if (data === null) return;
+    if (data && data.authenticated === true) return;
+    location.replace('/login.html?next=' + encodeURIComponent(next));
+  }).catch(function () {});
+})();
+</script>
 <link rel="stylesheet" href="assets/nav/nav.css">
 <link rel="stylesheet" href="assets/atlas/atlas.css">
+<link rel="stylesheet" href="site-ds.css">
 <style>
   /* 自助页只写布局与状态色：金额、币种、状态与时间全部由接口返回。 */
   .account-band{padding-top:2.4rem;}
@@ -38,8 +59,9 @@
      用量单独成页（usage.html），数字只来自 /api/v1/account/usage；不在本页补计数。 */
   .usage-link{margin:0 0 2.6rem;padding:1rem 1.2rem;border:1px solid var(--line, #e5e0d8);border-radius:.8rem;color:var(--text-2);font-size:.95rem;line-height:1.7;}
 </style>
+<link rel="stylesheet" href="assets/css/site-v2.css">
 </head>
-<body>
+<body class="site v2">
 <a class="skip" href="#main">跳到正文</a>
 <header class="nav">
   <div class="nav__inner">
@@ -92,16 +114,11 @@
       </section>
 
 
-      <div class="admin-link">
-        <p>需要管理生态上架、订单处理或 API 配置？运营后台与账户中心是同一套登录。</p>
-        <a class="btn" href="/admin/login">进入管理员登录</a>
-      </div>
-
       <noscript><p class="account-note">订单、许可与设备由同源接口渲染，这个页面需要启用 JavaScript。启用后按接口返回展示；接口不可用时只显示失败原因。</p></noscript>
     </div>
   </section>
 </main>
-<footer class="foot"><div class="wrap"><p class="foot__tag"><a href="index.html">返回首页</a> · <a href="license.html">服务档位</a> · <a href="control.html">控制台 / API</a> · <a href="market.html">商品市场</a> · <a href="download.html">下载</a></p></div><!-- 页脚小屋剪影：品牌片“山顶加冕”段黑石小屋的原创描摹；装饰性，雏菊动画不受影响 -->
+<footer class="foot"><div class="wrap"><p class="foot__tag"><a href="index.html">返回首页</a> · <a href="license.html">服务档位</a> · <a href="control.html">接口目录</a> · <a href="market.html">商品市场</a> · <a href="download.html">下载</a></p></div><!-- 页脚小屋剪影：品牌片“山顶加冕”段黑石小屋的原创描摹；装饰性，雏菊动画不受影响 -->
 <img class="foot__cabin" src="assets/brand/svg/cabin-silhouette.svg" alt="" aria-hidden="true" loading="lazy" decoding="async">
 </footer>
 <script src="account.js" defer></script>

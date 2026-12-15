@@ -6,6 +6,7 @@ import type {
   InputDispositionPayload,
   MemoryRecallPayload,
   RouterDecisionPayload,
+  RunLivenessPayload,
   SessionEventPayload,
   StepLoopPayload,
   SubagentCompletionPayload,
@@ -29,6 +30,12 @@ export type ChatRpcSubscriptionHandlers = {
   onArtifact: (payload: ArtifactPayload) => void
   onStateChange: (payload: SessionEventPayload) => void
   onRunHeartbeat: (payload: SessionEventPayload) => void
+  /**
+   * `session.event.run_liveness`（§8.6 进度实时冒泡）：后端对某个被监管 run 的
+   * 活性裁决（状态 / 判红码 / 证据四件套）。第二个参数是 WS 帧的 `meta` ——
+   * 该帧的会话归属只在 `meta.session` 里，payload 自身不带会话键。
+   */
+  onRunLiveness?: (payload: RunLivenessPayload, meta?: Record<string, unknown>) => void
   onCompaction: (payload: CompactionPayload, meta: unknown) => void
   onWarning: (payload: WarningPayload) => void
   onInputDisposition: (payload: InputDispositionPayload) => void
@@ -49,6 +56,12 @@ export type ChatRpcSubscriptionHandlers = {
    * EVENT artifact.updated). Drives a sidebar index resync so inline edits and
    * externally-written files surface without a manual refresh. */
   onArtifactUpdated: (payload: SessionEventPayload) => void
+  /**
+   * task #20：`session.event.brief_updated` —— 任务简报被别的通道改动
+   * （重新蒸馏 / 确认后网关回写）时推送最新 revision。处理器按修订号幂等，
+   * 双订阅实例（chat-scoped + global）同时到达也只会收敛一次。
+   */
+  onBriefUpdated: (payload: SessionEventPayload) => void
   // T04：此前被前端丢弃的 3 类 Rust 事件（补订订阅 + 渲染）。
   onMemoryRecall: (payload: MemoryRecallPayload) => void
   onStepStart: (payload: StepLoopPayload) => void
@@ -79,6 +92,9 @@ export function useChatRpcSubscriptions(
       rpc.on('session.event.artifact', handlers.onArtifact),
       rpc.on('session.event.state_change', handlers.onStateChange),
       rpc.on('session.event.run_heartbeat', handlers.onRunHeartbeat),
+      ...(handlers.onRunLiveness
+        ? [rpc.on('session.event.run_liveness', handlers.onRunLiveness)]
+        : []),
       rpc.on('session.event.compaction', handlers.onCompaction),
       rpc.on('session.event.warning', handlers.onWarning),
       rpc.on('session.event.input_disposition', handlers.onInputDisposition),
@@ -105,6 +121,8 @@ export function useChatRpcSubscriptions(
       // names causes one resync, not two.
       rpc.on('artifact.updated', handlers.onArtifactUpdated),
       rpc.on('session.event.artifact_updated', handlers.onArtifactUpdated),
+      // task #20：简报修订推送（core 侧与会话事件同命名空间，单通道订阅）。
+      rpc.on('session.event.brief_updated', handlers.onBriefUpdated),
       // T04：补订 3 类此前无订阅的事件（Rust 侧已稳定发布）。
       rpc.on('session.event.memory_recall', handlers.onMemoryRecall),
       rpc.on('session.event.step_start', handlers.onStepStart),

@@ -161,19 +161,23 @@ def test_payment_config_masks_secret_and_endpoint_requires_session(client: TestC
     assert anonymous.json()["code"] == "SESSION_REQUIRED"
     assert "mchid" not in json.dumps(anonymous.json())
 
+    # 夹具必须满足 put_payment 的保存前校验（_validate_payment_save）：
+    # mchid 纯数字、appid 为 wx + 16 位十六进制、api_v3_key 恰 32 字节、
+    # 证书路径指向真实存在的文件、notify_url 必须 https。
+    # 证书用测试文件自身充当（os.path.isfile 必为真），不引入额外夹具。
     configured = client.put("/api/admin/payment", headers=auth_headers, json={
-        "mchid": "example-mchid",
-        "appid": "example-appid",
-        "api_v3_key": "test-only-api-v3-key",
-        "cert_path": "/example/nonexistent.pem",
-        "platform_cert_path": "/example/nonexistent-platform.pem",
+        "mchid": "1234567890",
+        "appid": "wx0123456789abcdef",
+        "api_v3_key": "0123456789abcdef0123456789abcdef",
+        "cert_path": __file__,
+        "platform_cert_path": __file__,
         "cert_serial": "example-serial",
         "notify_url": "https://example.invalid/api/payments/wechat/notify",
     })
     assert configured.status_code == 200
     visible = client.get("/api/admin/payment", headers=auth_headers).json()
     assert visible["api_v3_key_configured"] is True
-    assert "test-only-api-v3-key" not in json.dumps(visible)
+    assert "0123456789abcdef0123456789abcdef" not in json.dumps(visible)
 
 
 def test_email_templates_render_branded_html_and_escape_values():

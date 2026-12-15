@@ -581,9 +581,7 @@ impl<DL: DynamicLoad> PluginLoader<DL> {
                                     reason = %reason,
                                     "插件清单读取/解析失败：安全审计取 fail-closed，记为上下文泄漏嫌疑（避免漏报）"
                                 );
-                                self.invariants
-                                    .context_leak_suspects
-                                    .insert(e.name.clone());
+                                self.invariants.context_leak_suspects.insert(e.name.clone());
                             }
                         }
                     }

@@ -1,0 +1,15 @@
+// 允许 marguerite-site 的服务账号手动触发一次全量备份
+// （/api/admin/ops/backup → systemctl start marguerite-backup.service）。
+//
+// 为什么需要：备份要读 600 root 的 /etc/marguerite-mysql.cnf，只能以 root 跑，
+// 而站点服务以 marguerite 账号运行；在进程内直跑备份脚本必然失败。
+// 只放行「启动这一个单元」这一个动作，不授予任何其它 systemd 权限，
+// 单元本身是 oneshot，站点进程无法借此常驻或提权。
+polkit.addRule(function (action, subject) {
+    if (action.id === "org.freedesktop.systemd1.manage-units" &&
+        action.lookup("unit") === "marguerite-backup.service" &&
+        action.lookup("verb") === "start" &&
+        subject.user === "marguerite") {
+        return polkit.Result.YES;
+    }
+});

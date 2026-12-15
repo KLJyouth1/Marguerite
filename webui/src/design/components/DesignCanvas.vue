@@ -1420,7 +1420,7 @@ watch(
 }
 
 .cursor__label {
-  margin-top: 12px;
+  margin-top: var(--sp-3);
   padding: 1px 6px;
   border-radius: var(--radius-sm);
   background: var(--actor, var(--accent));
@@ -1434,7 +1434,7 @@ watch(
 }
 
 .cursor__badge {
-  margin-top: 12px;
+  margin-top: var(--sp-3);
   padding: 1px 5px;
   border-radius: var(--radius-sm);
   border: 1px dashed var(--border-strong);

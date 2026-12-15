@@ -91,16 +91,16 @@ function formatFreshness(raw: string | number | null | undefined): string {
 .coverage-table {
   border: 1px solid var(--border);
   border-radius: var(--radius-control);
-  padding: 8px 10px;
+  padding: var(--sp-2) var(--sp-3);
   display: grid;
-  gap: 6px;
+  gap: var(--sp-2);
   background: var(--bg-elevated, transparent);
 }
 
 .coverage-table__head {
   display: flex;
   align-items: baseline;
-  gap: 8px;
+  gap: var(--sp-2);
 }
 
 .coverage-table__title {
@@ -127,7 +127,7 @@ function formatFreshness(raw: string | number | null | undefined): string {
 .coverage-table__row {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: var(--sp-2);
   font-size: var(--fs-xs);
   min-height: 20px;
 }

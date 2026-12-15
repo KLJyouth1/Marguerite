@@ -22,7 +22,6 @@ use serde_json::{json, Value};
 use crate::events::EventBus;
 use crate::governance::quality_metrics::{CostMetrics, QualityMetrics};
 use crate::governance::task_contract::{
-
     CompletionAssessment, CompletionInput, EvidenceKind, EvidenceRecord, TaskContract, TaskStatus,
 };
 
@@ -131,9 +130,7 @@ impl VerifiedTerminal {
     ///
     /// 返回 `Err` 时调用方必须回退或落 `blocked`；这是生产路径必经的门，
     /// 不是只在单测里成立的断言。
-    pub fn new(
-        assessment: &CompletionAssessment,
-    ) -> Result<Self, TerminalContradiction> {
+    pub fn new(assessment: &CompletionAssessment) -> Result<Self, TerminalContradiction> {
         if assessment.status == TaskStatus::DoneVerified && assessment.verified_evidence_total == 0
         {
             return Err(TerminalContradiction {
@@ -161,9 +158,7 @@ impl VerifiedTerminal {
             let independent = evidence.iter().any(EvidenceRecord::is_verified);
             if !independent {
                 // 区分「自证」与「完全没证据」：前者给出可诊断的专门原因。
-                let self_passed = evidence
-                    .iter()
-                    .any(EvidenceRecord::is_executor_self_passed);
+                let self_passed = evidence.iter().any(EvidenceRecord::is_executor_self_passed);
                 let reason = if self_passed {
                     TerminalContradictionReason::NoIndependentVerifier
                 } else {
@@ -259,7 +254,6 @@ pub fn query(session: Option<&str>, kinds: &[String], limit: usize) -> Value {
 pub fn clear_log() {
     log().lock().unwrap_or_else(|e| e.into_inner()).clear();
 }
-
 
 // MAGIC-NUMBERS: 以下常量替代原先散落在调用点的裸数字。
 /// 结算列表条数上下界。
@@ -365,7 +359,10 @@ mod tests {
         };
         let bad = forged.clone();
         let rejected = VerifiedTerminal::new(&bad);
-        assert!(rejected.is_err(), "无证据的 done_verified 必须被生产硬门拒绝");
+        assert!(
+            rejected.is_err(),
+            "无证据的 done_verified 必须被生产硬门拒绝"
+        );
         assert_eq!(
             rejected.unwrap_err().task_id,
             "forged",

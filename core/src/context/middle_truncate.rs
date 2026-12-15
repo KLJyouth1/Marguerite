@@ -131,10 +131,10 @@ pub fn truncate_for_context(tool: &str, output: &str) -> String {
     }
     let window = crate::agent::turn_budget::context_window_tokens();
     let scale = window as f64 / (128.0 * 1024.0);
-    let head = ((DEFAULT_HEAD_CHARS as f64 * scale).round() as usize)
-        .clamp(DEFAULT_HEAD_CHARS, 80 * 1024);
-    let tail = ((DEFAULT_TAIL_CHARS as f64 * scale).round() as usize)
-        .clamp(DEFAULT_TAIL_CHARS, 16 * 1024);
+    let head =
+        ((DEFAULT_HEAD_CHARS as f64 * scale).round() as usize).clamp(DEFAULT_HEAD_CHARS, 80 * 1024);
+    let tail =
+        ((DEFAULT_TAIL_CHARS as f64 * scale).round() as usize).clamp(DEFAULT_TAIL_CHARS, 16 * 1024);
     let probe = middle_truncate(output, head, tail);
     let Some(omitted) = probe.omitted_chars else {
         return probe.text;
@@ -149,8 +149,7 @@ pub fn truncate_for_context(tool: &str, output: &str) -> String {
             false,
         ),
     };
-    let truncated =
-        middle_truncate_with_hint(output, head, tail, &hint);
+    let truncated = middle_truncate_with_hint(output, head, tail, &hint);
     tracing::info!(
         tool = %tool,
         omitted_chars = omitted,

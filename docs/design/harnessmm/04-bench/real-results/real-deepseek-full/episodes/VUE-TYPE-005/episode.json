@@ -1,0 +1,41 @@
+{
+  "record_type": "episode",
+  "schema_version": "harnessmm-real-task-episode/v1",
+  "run_id": "real-deepseek-full",
+  "episode_id": "real-deepseek-full-VUE-TYPE-005",
+  "task_id": "VUE-TYPE-005",
+  "demo": false,
+  "status": "failed",
+  "started_at": "2026-12-04T04:49:00.668832Z",
+  "terminal_at": "2026-12-04T04:51:01.699958Z",
+  "duration_ms": 121031.13,
+  "judgment": {
+    "status": "failed",
+    "method": "isolated_vue_tsc_and_type_probes",
+    "reason": "TASK_EXECUTION_ERROR TimeoutError: turn turn-4102369f-d6ab-410b-a6b1-9833c20f4281 did not reach terminal"
+  },
+  "tool_calls": [],
+  "missing_required_calls": [
+    "write",
+    "typecheck"
+  ],
+  "unjudged_calls": 0,
+  "model": {
+    "call_count": 0,
+    "usage_complete": null,
+    "ttft_ms": []
+  },
+  "token": {
+    "prompt": null,
+    "completion": null,
+    "total": null,
+    "usage_complete": null
+  },
+  "output_excerpt": "TASK_EXECUTION_ERROR TimeoutError: turn turn-4102369f-d6ab-410b-a6b1-9833c20f4281 did not reach terminal",
+  "artifacts": [],
+  "bad_case": {
+    "is_bad_case": true,
+    "category": "unattributed",
+    "reason": "任务判定失败或存在缺失调用，但缺少足够证据归入前三类。"
+  }
+}

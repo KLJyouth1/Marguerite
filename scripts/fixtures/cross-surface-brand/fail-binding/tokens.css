@@ -1,0 +1,6 @@
+/* Fixture (negative): registered role names bound to non-authoritative values.
+   No orange is involved, so only the binding detector can catch it. */
+:root {
+  --mq-ink: #10131A;
+  --brand-paper: #EEF3FA;
+}

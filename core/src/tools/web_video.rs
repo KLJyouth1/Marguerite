@@ -118,9 +118,8 @@ pub fn compose_html(html: &str, background: &str) -> String {
             t
         }
     };
-    let style = format!(
-        "<style>html,body{{margin:0;padding:0;overflow:hidden;background:{bg}}}</style>"
-    );
+    let style =
+        format!("<style>html,body{{margin:0;padding:0;overflow:hidden;background:{bg}}}</style>");
     let injection = format!("{style}<script>{HOOK_JS}</script>");
     let lower = html.to_ascii_lowercase();
 
@@ -165,8 +164,8 @@ pub fn to_file_url(path: &Path) -> String {
     let trimmed = raw.trim_start_matches('/');
     let mut out = String::from("file:///");
     for b in trimmed.bytes() {
-        let keep = b.is_ascii_alphanumeric()
-            || matches!(b, b'/' | b':' | b'-' | b'_' | b'.' | b'~');
+        let keep =
+            b.is_ascii_alphanumeric() || matches!(b, b'/' | b':' | b'-' | b'_' | b'.' | b'~');
         if keep {
             out.push(b as char);
         } else {
@@ -186,9 +185,7 @@ pub fn frame_count(duration_seconds: f64, fps: u32) -> Result<u32, String> {
         ));
     }
     if !(MIN_FPS..=MAX_FPS).contains(&fps) {
-        return Err(format!(
-            "fps 必须在 {MIN_FPS}–{MAX_FPS} 之间，收到：{fps}"
-        ));
+        return Err(format!("fps 必须在 {MIN_FPS}–{MAX_FPS} 之间，收到：{fps}"));
     }
     // 上限即 60 秒的帧数；超过会被拒（防止误传超大时长把机器拖死）。
     let cap = fps.saturating_mul(60);
@@ -322,10 +319,7 @@ impl ToolExecutor for WebVideoTool {
 
     async fn execute(&self, args: &HashMap<String, String>) -> Result<ToolResult> {
         // ① 源码：空内容必须在启动浏览器之前拒绝，绝不空跑一次渲染。
-        let html = args
-            .get("html")
-            .map(|s| s.to_string())
-            .unwrap_or_default();
+        let html = args.get("html").map(|s| s.to_string()).unwrap_or_default();
         if html.trim().is_empty() {
             return Ok(ToolResult::Error {
                 message: "web_video 需要非空的 html（完整文档或片段）".to_string(),
@@ -334,26 +328,50 @@ impl ToolExecutor for WebVideoTool {
         }
 
         // ② 参数解析与区间校验（帧数校验同时覆盖 duration/fps 的合法区间）。
-        let duration_seconds =
-            match parse_num(args, "duration_seconds", DEFAULT_DURATION_SECONDS) {
-                Ok(v) => v,
-                Err(f) => return Ok(ToolResult::Error { message: f.message, code: f.code.to_string() }),
-            };
+        let duration_seconds = match parse_num(args, "duration_seconds", DEFAULT_DURATION_SECONDS) {
+            Ok(v) => v,
+            Err(f) => {
+                return Ok(ToolResult::Error {
+                    message: f.message,
+                    code: f.code.to_string(),
+                })
+            }
+        };
         let fps = match parse_num(args, "fps", DEFAULT_FPS) {
             Ok(v) => v,
-            Err(f) => return Ok(ToolResult::Error { message: f.message, code: f.code.to_string() }),
+            Err(f) => {
+                return Ok(ToolResult::Error {
+                    message: f.message,
+                    code: f.code.to_string(),
+                })
+            }
         };
         let width = match parse_num(args, "width", DEFAULT_WIDTH) {
             Ok(v) => v,
-            Err(f) => return Ok(ToolResult::Error { message: f.message, code: f.code.to_string() }),
+            Err(f) => {
+                return Ok(ToolResult::Error {
+                    message: f.message,
+                    code: f.code.to_string(),
+                })
+            }
         };
         let height = match parse_num(args, "height", DEFAULT_HEIGHT) {
             Ok(v) => v,
-            Err(f) => return Ok(ToolResult::Error { message: f.message, code: f.code.to_string() }),
+            Err(f) => {
+                return Ok(ToolResult::Error {
+                    message: f.message,
+                    code: f.code.to_string(),
+                })
+            }
         };
         let timeout_seconds = match parse_num(args, "timeout_seconds", DEFAULT_TIMEOUT_SECONDS) {
             Ok(v) => v,
-            Err(f) => return Ok(ToolResult::Error { message: f.message, code: f.code.to_string() }),
+            Err(f) => {
+                return Ok(ToolResult::Error {
+                    message: f.message,
+                    code: f.code.to_string(),
+                })
+            }
         };
         if width == 0 || height == 0 {
             return Ok(ToolResult::Error {
@@ -622,9 +640,12 @@ async fn render(
         .current_dir(&dir)
         .stdout(Stdio::null())
         .stderr(Stdio::piped());
-    let output = cmd
-        .output()
-        .map_err(|e| Fail::new("FFMPEG_FAILED", format!("执行 ffmpeg 失败：{e}\n\n{}", missing_message("ffmpeg"))))?;
+    let output = cmd.output().map_err(|e| {
+        Fail::new(
+            "FFMPEG_FAILED",
+            format!("执行 ffmpeg 失败：{e}\n\n{}", missing_message("ffmpeg")),
+        )
+    })?;
     if !output.status.success() {
         let stderr = String::from_utf8_lossy(&output.stderr);
         return Err(Fail::new(
@@ -720,7 +741,11 @@ mod tests {
     fn frame_count_rounds_and_enforces_limits() {
         assert_eq!(frame_count(3.0, 24).unwrap(), 72);
         assert_eq!(frame_count(0.5, 6).unwrap(), 3);
-        assert_eq!(frame_count(30.0, 60).unwrap(), 1800, "30s × 60fps 正好等于上限");
+        assert_eq!(
+            frame_count(30.0, 60).unwrap(),
+            1800,
+            "30s × 60fps 正好等于上限"
+        );
         // 时长 / 帧率越界
         assert!(frame_count(0.4, 24).is_err(), "低于 0.5s 应拒绝");
         assert!(frame_count(31.0, 24).is_err(), "超过 30s 应拒绝");

@@ -350,7 +350,10 @@ pub fn scaffold(params: &Value) -> Value {
         }
         if let Some(parent) = full.parent() {
             if let Err(e) = std::fs::create_dir_all(parent) {
-                return err("INTERNAL", format!("创建目录 {} 失败: {e}", parent.display()));
+                return err(
+                    "INTERNAL",
+                    format!("创建目录 {} 失败: {e}", parent.display()),
+                );
             }
         }
         if let Err(e) = std::fs::write(&full, content) {
@@ -540,9 +543,15 @@ mod tests {
     fn templates_are_embedded_at_compile_time() {
         // include_str! 的路径以 CARGO_MANIFEST_DIR 为基准，本用例只断言
         // 内嵌内容非空且能对上平台特征（不依赖 cwd）。
-        assert!(WECHAT_TEMPLATES.iter().any(|(r, c)| *r == "app.json" && !c.is_empty()));
-        assert!(DOUYIN_TEMPLATES.iter().any(|(r, c)| *r == "project.tt.json" && c.contains("appid")));
-        assert!(ALIPAY_TEMPLATES.iter().any(|(r, c)| *r == "mini.project.json" && c.contains("appid")));
+        assert!(WECHAT_TEMPLATES
+            .iter()
+            .any(|(r, c)| *r == "app.json" && !c.is_empty()));
+        assert!(DOUYIN_TEMPLATES
+            .iter()
+            .any(|(r, c)| *r == "project.tt.json" && c.contains("appid")));
+        assert!(ALIPAY_TEMPLATES
+            .iter()
+            .any(|(r, c)| *r == "mini.project.json" && c.contains("appid")));
         assert!(template_files("unknown").len() == WECHAT_TEMPLATES.len());
     }
 }

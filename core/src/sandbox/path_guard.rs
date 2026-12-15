@@ -331,11 +331,20 @@ mod tests {
         )
         .expect("sub\\.. 仍落在工作区内，应放行");
         // 两级 `..` 才真正逃出工作区。
-        let err = check_command(r"echo hi > ..\..\outside.txt", &sub, std::slice::from_ref(&root)).unwrap_err();
+        let err = check_command(
+            r"echo hi > ..\..\outside.txt",
+            &sub,
+            std::slice::from_ref(&root),
+        )
+        .unwrap_err();
         assert!(err.contains("越界"), "{err}");
         // `2>` 这类 fd 重定向前缀必须剥掉后再判定。
-        let err_fd =
-            check_command(r"echo hi 2>..\..\outside.txt", &sub, std::slice::from_ref(&root)).unwrap_err();
+        let err_fd = check_command(
+            r"echo hi 2>..\..\outside.txt",
+            &sub,
+            std::slice::from_ref(&root),
+        )
+        .unwrap_err();
         assert!(err_fd.contains("越界"), "{err_fd}");
         let err2 = check_command("echo hi > ../../outside.txt", &sub, &[root]).unwrap_err();
         assert!(err2.contains("越界"), "{err2}");

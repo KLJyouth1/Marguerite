@@ -11,11 +11,12 @@ afterEach(() => {
   document.body.innerHTML = ''
 })
 
-async function mountHero(props: Record<string, unknown> = {}) {
+async function mountHero() {
   const host = document.createElement('div')
   document.body.appendChild(host)
+  // 仍然按旧契约传入 model slot：断言它**不再被渲染**（去重后模型只在输入框有一处）。
   const app = createApp({
-    render: () => h(LandingHero, props, { model: () => h('button', { class: 'slot-model' }, 'model') }),
+    render: () => h(LandingHero, {}, { model: () => h('button', { class: 'slot-model' }, 'model') }),
   })
   app.use(i18n)
   app.mount(host)
@@ -25,35 +26,30 @@ async function mountHero(props: Record<string, unknown> = {}) {
 }
 
 describe('LandingHero', () => {
-  it('把项目与分支作为只读 chip 展示，模型走注入的 slot', async () => {
-    const host = await mountHero({
-      projectName: 'marguerite',
-      projectPath: 'D:/work/marguerite',
-      branch: 'master',
-    })
+  it('只渲染问候与副标题两行，不再叠上下文胶囊', async () => {
+    const host = await mountHero()
 
     expect(host.querySelector('.landing-hero__title')?.textContent)
       .toBe(i18n.global.t('chat.landingHero.title'))
-    expect(host.querySelector('[data-testid="landing-project"]')?.textContent).toContain('marguerite')
-    // 完整路径只在 title 里，不占首屏文字
-    expect(host.querySelector('[data-testid="landing-project"]')?.getAttribute('title'))
-      .toBe('D:/work/marguerite')
-    expect(host.querySelector('[data-testid="landing-branch"]')?.textContent).toContain('master')
-    expect(host.querySelector('.slot-model')).not.toBeNull()
+    expect(host.querySelector('.landing-hero__subtitle')?.textContent)
+      .toBe(i18n.global.t('chat.landingHero.subtitle'))
+    expect(host.querySelector('.landing-hero__context')).toBeNull()
   })
 
-  it('未绑定项目时如实说明，而不是留空或猜一个目录', async () => {
+  it('不再重复项目/分支/模型：这三项在上下文条与输入框里各只有一处真源', async () => {
     const host = await mountHero()
 
-    expect(host.querySelector('[data-testid="landing-project"]')?.textContent)
-      .toContain(i18n.global.t('chat.landingHero.unbound'))
+    expect(host.querySelector('[data-testid="landing-project"]')).toBeNull()
     expect(host.querySelector('[data-testid="landing-branch"]')).toBeNull()
+    expect(host.querySelector('.slot-model')).toBeNull()
   })
 
-  it('分离 HEAD 时显示状态，不显示空的分支 chip', async () => {
-    const host = await mountHero({ projectName: 'marguerite', detached: true })
+  it('落地态只输出标题与副标题两个节点，不留空容器或额外包裹', async () => {
+    const host = await mountHero()
+    const root = host.querySelector('.landing-hero')
 
-    expect(host.querySelector('[data-testid="landing-branch"]')?.textContent)
-      .toContain(i18n.global.t('chat.landingHero.detached'))
+    expect(root?.children.length).toBe(2)
+    expect(root?.firstElementChild?.tagName).toBe('H1')
+    expect(root?.lastElementChild?.tagName).toBe('P')
   })
 })

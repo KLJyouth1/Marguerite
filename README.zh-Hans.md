@@ -10,7 +10,7 @@
 **能证明自己真的做过的桌面智能体。**
 
 - **已验证（2026-11-06）**：core/webui 本轮实测、workbench 73 条通过、四文档基线对账、16 项架构守卫（含主题差异化守卫；2026-11-14 复核，`check-i18n` 当前红）、CLI 漂移守卫与文档规模守卫。
-- **未验证**：50 项完整干净门禁、clippy、web e2e、pyengine 网关契约，以及真实安装包构建。
+- **未验证**：68 项完整干净门禁、clippy、web e2e、pyengine 网关契约，以及真实安装包构建。
 - **本轮已知红项**：core 测试 7 个失败、webui 10 个失败、pyengine 单测 1 个失败、契约族 12 个失败、裸收集 1 个错误、接线审计新增 9 个无发货消费端方法与 1 个孤儿模块。
 
 [![CI](https://github.com/KLJyouth1/Marguerite/actions/workflows/ci.yml/badge.svg)](https://github.com/KLJyouth1/Marguerite/actions/workflows/ci.yml)
@@ -77,7 +77,7 @@ Marguerite 拒绝这个取舍 —— 一个 Rust 内核暴露四个界面，而�
 
 | | 界面 | 用途 |
 |---|---|---|
-| ⌨️ | **CLI**（`marguerite-core`） | 可脚本化的单发与管道模式、21 个子命令、`--json` 契约 |
+| ⌨️ | **CLI**（`marguerite-core`） | 可脚本化的单发与管道模式、22 个子命令、`--json` 契约 |
 | 🖥️ | **TUI**（`marguerite-tui`） | ratatui 全屏工作台，适合长会话 |
 | 🪟 | **桌面端**（`marguerite-gui`） | Tauri 2 外壳：托盘、全局快捷键、桌宠悬浮窗 |
 | 🌐 | **Web 控制台** | 由网关在 `127.0.0.1:18790` 托管的 Vue 3 单页应用 |
@@ -103,7 +103,7 @@ Marguerite 拒绝这个取舍 —— 一个 Rust 内核暴露四个界面，而�
 | **2023 · 一个人接活** | 写业务、带项目、上课。工具换了一茬又一茬，结论越来越清楚：每个助手都只懂你正打开的那一个窗口 —— 切走就忘，关掉就散，换台机器就等于从零开始。 |
 | **2024 · 把能试的都试了** | 国内外的对话模型、IDE、Agent 工作台、编辑器插件，接进来、拆开看、再换下一个。自己也拉过 LoRA 配置调模型，给每个助手写过一套 skills 与智能体，最后都散在各自的文件夹里。归档里还躺着 `archived-claude-code-source`、`archived-LLaMA-Factory`、`archived-hermes-telegram`、`agentpot`、`gui-agent`。试到最后发现：没有一个能留下「我的过程」。 |
 | **2025 · 从零写内核** | 第一版 agent 循环、第一套工具协议、第一个 MCP 子进程。目标从「能用」改成「可复核」：每一步要有回执，每个结论要能复跑，断网也要能开工。 |
-| **2026 · 收口，不阉割** | 32 天里从 0.2.7 走到 0.2.17，把 204.9 MB 离线 WebView2、209.6 MB 内置 Python 3.12 一起塞进安装包。门禁不在这个安装包里 —— 它在仓库里跑：此后调度扩到 50 项；本轮未完成当前 50 项的完整清洁复跑，因此不宣称全绿。有人说这是过度设计；他只回一句：我自己每天也要用这台机器。 |
+| **2026 · 收口，不阉割** | 32 天里从 0.2.7 走到 0.2.17，把 204.9 MB 离线 WebView2、209.6 MB 内置 Python 3.12 一起塞进安装包。门禁不在这个安装包里 —— 它在仓库里跑：此后调度扩到 68 项；本轮未完成当前 68 项的完整清洁复跑，因此不宣称全绿。有人说这是过度设计；他只回一句：我自己每天也要用这台机器。 |
 
 **三笔账**（三种口径，别混着读）：
 
@@ -183,7 +183,7 @@ flowchart TB
 
 **十个对象，一个闭环。** 可改进的不只是 system prompt：
 
-> 主智能体 · 子代理 · 子智能体 · 专家（48 角色）· 团队（9 个）·
+> 主智能体 · 子代理 · 子智能体 · 专家（20 角色）· 团队（9 个）·
 > 蜂群 · 记忆 · 经验 · 知识库 · 技能与工具
 
 **三条边界，由类型强制，而不是靠文档口号：**
@@ -264,7 +264,7 @@ cargo build -p marguerite-core --bin marguerite-core
 
 ```bash
 ./target/debug/marguerite-core doctor       # 10 项环境自检
-./target/debug/marguerite-core --help       # 全部 21 个子命令
+./target/debug/marguerite-core --help       # 全部 22 个子命令
 ```
 
 ### 接入模型
@@ -300,7 +300,7 @@ Marguerite 不声称自己跑不了的能力。`capabilities` 是一份自审清
   会话内锚定阶段**只增不减**工具面，绝不中途撤回。
 - **7+1 记忆楼层落盘**：感知 → 短期 → 长期构成三层沉淀骨架；召回、跨项目、行为、默认关闭的分层稀疏检索与经验共同组成完整八层。默认本地嵌入，真实模型后端藏在 feature flag 后。
 - **技能与插件 JIT**：YAML 技能按意图触发；清单把外部 harness 桥接进内置技能所用的同一注册表。
-- **快照与回滚**：每个会话都有 tar+sha256 快照，智能体的改动可回退。
+- **快照与回滚**：工作区快照用 tar+zstd+逐文件 SHA-256；会话历史独立版本化，智能体的改动可回退。
 - **MCP 双向**：Marguerite 既是 MCP 客户端，也是 MCP 服务端。
 - **桌面级 computer use**：截图感知 + 键鼠控制 + 视觉闭环定位。
 
@@ -343,7 +343,7 @@ bash scripts/verify.sh --website      # 只跑对外官网证据门禁 + 六个�
 bash scripts/verify.sh --release      # 追加 Tauri 发布打包
 ```
 
-当前基线 —— 整道闸门调度 **61 项**检查（2026-11-17 由 `python scripts/check-readme-claims.py` 实测）。
+当前基线 —— 整道闸门调度 **73 项**检查（2026-12-14 由 `python scripts/check-readme-claims.py` 实测）。
 web e2e 接入三态汇总判定未新增顶层检查项；专家定义自洽检查与改动归属标记检查于 2026-11-09
 新增接入 `--all`，`server/tests`（此前完全无门禁）也于同日接入、依赖钉在 `server/requirements.txt`（+3）；
 同日再接入墙钟断言门禁 `check_wallclock_assertions` 与全称断言门禁 `check_universal_claims`（+2），
@@ -362,19 +362,19 @@ web e2e 接入三态汇总判定未新增顶层检查项；专家定义自洽检
 钉版本、列得出工具、并通过一次真实 `tools/call`；`@latest` 装上就崩、握手成功但调不通的
 伪造就绪 server、以及把「目标不可达」误报成 `failed` 的写法，三种都判红。
 本轮对账**没有运行** `verify.sh --clean --all`，
-因此不对当前 57 项作全绿断言。本轮分层实测为 core **5594 passed / 7 failed / 38 ignored**、
+因此不对当前 68 项作全绿断言。本轮分层实测为 core **5594 passed / 7 failed / 38 ignored**、
 webui **5700 passed / 10 failed / 2 skipped（605 个文件）**；`audit-wiring.py` 为红，
 新增 9 个「已实现但无发货消费端」方法与 1 个孤儿 Rust 模块。下表记录分层结果，
-不表示当前 57 项全部通过。官网外观门禁仍不接入 `--all` 与 CI，可选 `--website`
+不表示当前 68 项全部通过。官网外观门禁仍不接入 `--all` 与 CI，可选 `--website`
 模式保留失败基线。其余每一层都在 CI（[`.github/workflows/ci.yml`](.github/workflows/ci.yml)）里跑，
 **只有 web e2e 层暂时只在本机闸门里跑**：CI 需要把 Playwright 浏览器缓存与 Rust
 构建出的网关放进同一个 job（列为后续项，不在这里悄悄声称已覆盖）。
 
 | 门禁 | 结果 |
 |---|---|
-| `cargo test -p marguerite-core --lib` | 5594 passed / 7 failed / 38 ignored（2026-11-06 实测；ignored 上界于 2026-11-25 刷新） |
+| `cargo test -p marguerite-core --lib` | 5594 passed / 7 failed / 45 ignored（passed/failed 为 2026-11-06 实测；ignored 上界于 2026-12-04 按全量实测刷新为 45——该变更集未新增 `#[ignore]`，断言强度守卫通过） |
 | core 集成测试（`core/tests/{e2e,plugin_manifest_gate,plugin_patch_gate,tui_model_panel}`） | 离线且确定性；`third_party/` 缺失时 `third_party_integration` 记 `[SKIP]`（跳过永不计入通过） |
-| `webui` 单测（Vitest） | 7080 passed / 0 failed（735 个文件），2026-12-02 全量实测；共 7082 条，2 skipped —— 2026-12-01 记录的 3 处聊天虚拟滚动失败（ChatMessageList.virtual ×2、chat-surface-v2.virtual.contract ×1）在本次运行中未复现 |
+| `webui` 单测（Vitest） | 7354 passed / 0 failed（767 个文件），2026-12-07 全量实测；共 7356 条，2 skipped —— 2026-12-01 记录的 3 处聊天虚拟滚动失败（ChatMessageList.virtual ×2、chat-surface-v2.virtual.contract ×1）未复现；2026-12-06 出现的 3 处失败（CodingWorkspace ×2、LicensePanel ×1）已在夹具层修复，本次运行未复现 |
 | `pyengine` 单测（pytest，`tests/unit`） | 834 passed / 1 failed / 7 skipped（15.02s，2026-11-06 实测） |
 | `pyengine` 网关契约（pytest，`tests/test_gateway`） | 本轮无法证实：进度停在 55%，无 pytest 汇总；不填当前通过 / 失败 / 跳过数 |
 | `pyengine` 契约族（pytest，`tests/test_{ci,migrations,sandbox,onboarding,tools,recovery}`） | 4445 passed / 12 failed / 391 skipped（六目录分别实测，2026-11-06） |

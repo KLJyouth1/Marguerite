@@ -382,10 +382,10 @@ impl RealEngine {
             }
         }
         let outcome = orch.dispatch(&text).await?; // Orchestrator 已在失败时发布 Error 事件
-        // 自进化：本轮完成后由 LLM 自主抽取踩坑/决策写入台账（best-effort）。
-        // 必须**脱离回合的关键路径**：它是一次额外的 LLM 调用，若在这里 await，
-        // 网关要等它返回才发布 Done / sessions.changed(idle)，前端就表现为
-        // 「任务已经做完，界面还一直显示思考中」，并且答完之后仍持续有网络动作。
+                                                   // 自进化：本轮完成后由 LLM 自主抽取踩坑/决策写入台账（best-effort）。
+                                                   // 必须**脱离回合的关键路径**：它是一次额外的 LLM 调用，若在这里 await，
+                                                   // 网关要等它返回才发布 Done / sessions.changed(idle)，前端就表现为
+                                                   // 「任务已经做完，界面还一直显示思考中」，并且答完之后仍持续有网络动作。
         if let Some(evo) = evolution.filter(|_| auto_capture) {
             let reply = outcome.lead_reply.clone();
             let extraction_session = session.clone();
@@ -911,7 +911,10 @@ impl WorkbenchApp {
                 ));
                 if out.get("ok").and_then(Value::as_bool) == Some(true) {
                     let pid = out.get("profile_id").and_then(Value::as_str).unwrap_or("");
-                    let activated = out.get("activated").and_then(Value::as_bool).unwrap_or(false);
+                    let activated = out
+                        .get("activated")
+                        .and_then(Value::as_bool)
+                        .unwrap_or(false);
                     set_notice(
                         self,
                         format!("已部署本地模型 {id} → {pid} (activated={activated})"),
@@ -921,19 +924,26 @@ impl WorkbenchApp {
                         self,
                         format!(
                             "部署失败: {}",
-                            out.get("error").and_then(Value::as_str).unwrap_or("未知错误")
+                            out.get("error")
+                                .and_then(Value::as_str)
+                                .unwrap_or("未知错误")
                         ),
                     );
                 }
             }
             ModelOp::OllamaDeploy(tag, activate) => {
-                let out = self.rt.block_on(crate::gateway::local_models::local_ollama_deploy(
-                    &ctx,
-                    &serde_json::json!({ "model": tag, "activate": activate }),
-                ));
+                let out = self
+                    .rt
+                    .block_on(crate::gateway::local_models::local_ollama_deploy(
+                        &ctx,
+                        &serde_json::json!({ "model": tag, "activate": activate }),
+                    ));
                 if out.get("ok").and_then(Value::as_bool) == Some(true) {
                     let pid = out.get("profile_id").and_then(Value::as_str).unwrap_or("");
-                    let activated = out.get("activated").and_then(Value::as_bool).unwrap_or(false);
+                    let activated = out
+                        .get("activated")
+                        .and_then(Value::as_bool)
+                        .unwrap_or(false);
                     set_notice(
                         self,
                         format!("已部署 Ollama 模型 {tag} → {pid} (activated={activated})"),
@@ -943,7 +953,9 @@ impl WorkbenchApp {
                         self,
                         format!(
                             "Ollama 部署失败: {}",
-                            out.get("error").and_then(Value::as_str).unwrap_or("未知错误")
+                            out.get("error")
+                                .and_then(Value::as_str)
+                                .unwrap_or("未知错误")
                         ),
                     );
                 }
@@ -1440,7 +1452,10 @@ mod tests {
 
         let long = "开".repeat(5000) + "尾";
         let clipped = clip_for_extraction(&long);
-        assert!(clipped.chars().count() <= MAX_EXTRACT_INPUT_CHARS + 40, "{clipped}");
+        assert!(
+            clipped.chars().count() <= MAX_EXTRACT_INPUT_CHARS + 40,
+            "{clipped}"
+        );
         assert!(clipped.starts_with('开'));
         assert!(clipped.ends_with('尾'), "必须保留结尾结论：{clipped}");
         assert!(clipped.contains("中间省略"), "{clipped}");

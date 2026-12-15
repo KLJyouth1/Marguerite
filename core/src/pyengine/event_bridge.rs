@@ -89,7 +89,11 @@ async fn run(mut rx: broadcast::Receiver<Value>, bus: EventBus) -> Result<()> {
                 let seq = frame.get("seq").and_then(Value::as_u64).unwrap_or_default();
                 let payload = frame.get("payload").cloned().unwrap_or(Value::Null);
                 let (session, payload) = enrich_payload(event, &meta, payload, seq);
-                let env = Envelope::new(EventType::Status, /* status-kind: none */ payload, format!("pyengine.{session}"));
+                let env = Envelope::new(
+                    EventType::Status,
+                    /* status-kind: none */ payload,
+                    format!("pyengine.{session}"),
+                );
                 bus.publish(env);
             }
             Err(broadcast::error::RecvError::Lagged(n)) => {
@@ -143,10 +147,14 @@ mod tests {
     #[test]
     fn enrich_payload_wraps_non_object_payloads_with_the_session_key() {
         let meta = json!({"session": "agent:main:webchat:a"});
-        let (session, payload) = enrich_payload("session.event.state_change", &meta, Value::Null, 3);
+        let (session, payload) =
+            enrich_payload("session.event.state_change", &meta, Value::Null, 3);
         assert_eq!(session, "agent:main:webchat:a");
         assert_eq!(payload["session_key"], "agent:main:webchat:a");
-        assert!(payload.get("py_payload").is_some(), "原始 null 载荷应保留在 py_payload");
+        assert!(
+            payload.get("py_payload").is_some(),
+            "原始 null 载荷应保留在 py_payload"
+        );
         assert_eq!(payload["py_event"], "session.event.state_change");
     }
 

@@ -125,7 +125,9 @@ fn write_into(dir: &Path, fp: &str, output: &str) -> bool {
     // 并发写同一份内容时 rename 可能被另一个写者抢先（Windows 上会失败）——
     // 只有目标内容指纹一致才视为成功，不把同名不同内容的文件当成可用留底。
     if std::fs::rename(&tmp, &path).is_err() {
-        let _ = std::fs::remove_file(&tmp);
+        if let Err(err) = std::fs::remove_file(&tmp) {
+            tracing::debug!(error = %err, path = %tmp.display(), "spool 临时文件清理失败");
+        }
         if read_verified(dir, fp).is_none() {
             return false;
         }

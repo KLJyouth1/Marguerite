@@ -68,8 +68,34 @@ def _install_proactor_exception_handler() -> None:
     ProactorBasePipeTransport._call_connection_lost = _patched_call_connection_lost
 
 
+# Strong references to every task spawned by ``create_background_task``.
+# asyncio only keeps a weak reference to running tasks, so a caller that
+# discards the returned task (e.g. gateway/boot.py) leaves it collectable —
+# it can be cancelled by the garbage collector at any moment. Holding the
+# tasks here keeps them alive until they finish, at which point the done
+# callback drops them again so the set cannot grow without bound.
+_BACKGROUND_TASKS: set[asyncio.Task[Any]] = set()
+
+
+def _on_background_task_done(task: asyncio.Task[Any]) -> None:
+    _BACKGROUND_TASKS.discard(task)
+    if task.cancelled():
+        return
+    exc = task.exception()
+    if exc is not None:
+        # Retrieving the exception here also marks it consumed, so a failing
+        # background task can never fail silently.
+        log.error("asyncio.background_task_failed", exc_info=exc)
+
+
 def create_background_task(coro: Coroutine[Any, Any, Any]) -> Any:
-    """Create a background task and close unconsumed coroutines in tests."""
+    """Create a background task and close unconsumed coroutines in tests.
+
+    The task is registered in a module-level set so it stays strongly
+    referenced (and therefore alive) even when the caller drops the return
+    value, and its exception is logged by a done callback instead of being
+    swallowed.
+    """
     try:
         task = asyncio.create_task(coro)
     except Exception:
@@ -80,4 +106,28 @@ def create_background_task(coro: Coroutine[Any, Any, Any]) -> Any:
     frame = getattr(coro, "cr_frame", None)
     if frame is not None and not isinstance(task, asyncio.Task):
         coro.close()
+    if isinstance(task, asyncio.Task):
+        _BACKGROUND_TASKS.add(task)
+        task.add_done_callback(_on_background_task_done)
     return task
+
+
+async def shutdown_background_tasks() -> None:
+    """Cancel and await every pending task registered by create_background_task.
+
+    Called on gateway shutdown so registered tasks have an explicit teardown
+    path instead of being left as orphans.
+    """
+    loop = asyncio.get_running_loop()
+    pending = [
+        task
+        for task in _BACKGROUND_TASKS
+        if not task.done() and task.get_loop() is loop
+    ]
+    for task in pending:
+        task.cancel()
+    if pending:
+        await asyncio.gather(*pending, return_exceptions=True)
+    for task in list(_BACKGROUND_TASKS):
+        if task.done():
+            _BACKGROUND_TASKS.discard(task)

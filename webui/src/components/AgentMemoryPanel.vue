@@ -586,7 +586,7 @@ const contextPreview = computed(() => context.value?.text ?? '')
 
 .agent-memory__input {
   background: var(--bg);
-  border: 1px solid var(--border);
+  border: 1px solid var(--border-strong);
   border-radius: var(--radius-sm);
   color: var(--text);
   font-size: var(--fs-sm);
@@ -708,7 +708,7 @@ const contextPreview = computed(() => context.value?.text ?? '')
   border-radius: var(--radius-sm);
   color: var(--text-dim);
   font-size: var(--fs-2xs);
-  padding: 0 4px;
+  padding: 0 var(--sp-1);
 }
 
 .agent-memory__badge--decision {

@@ -409,6 +409,17 @@
           </ul>
         </div>
 
+        <!-- 后台任务（task #20 次级标签）：编排 runs + 交付流水线 + 产物/改动复用。
+             无状态展示组件，切走即卸载不持有计时器。 -->
+        <div v-if="activeTab === 'bgTasks'" class="rs-section" data-testid="rs-bg-tasks">
+          <BackgroundTaskTab
+            :runs="bgRuns"
+            :now="bgNow"
+            :artifacts="artifacts"
+            :changes="changes"
+          />
+        </div>
+
         <!-- 文件树：IDE 式项目资源管理器（可展开 / 双击打开 / 右键菜单） -->
         <div v-if="activeTab === 'files'" class="rs-section rs-section--explorer">
           <FileExplorerPanel :root-path="rootPath || ''" :scope-id="sessionKey" />
@@ -428,7 +439,8 @@
   </Transition>
 
   <!-- 折叠按钮（侧边栏关闭时显示在右边缘）。
-       尺寸从 28×56 放大到 40×96：旧尺寸在 1440 宽屏上只有指甲盖大，用户反馈「按钮太小」。 -->
+       2026-12-03 重设计：右缘竖排文字条 → 44×44 图标按钮，title/aria-label 保持动作名，
+       短标签只在悬停或键盘聚焦时浮出（见 .rs-toggle__label）。 -->
   <button
     v-if="!open && toggleVisible"
     type="button"
@@ -465,9 +477,11 @@ import {
   usePanelResize,
 } from '@/composables/usePanelResize'
 import { useShellLayoutStore } from '@/stores/shellLayout'
+import type { OrchestrationRun } from '@/composables/chat/useOrchestrationRuns'
 import ChatContextMeter from './ChatContextMeter.vue'
 import FileExplorerPanel from './FileExplorerPanel.vue'
 import SideChatPanel from './SideChatPanel.vue'
+import BackgroundTaskTab from './BackgroundTaskTab.vue'
 
 /** 任务轴节点：计划步骤 / 子智能体 / 待审批（数据契约见 `utils/chat/taskAxis`） */
 export type RsTask = TaskAxisNode
@@ -534,9 +548,18 @@ const props = withDefaults(defineProps<{
   focusSeq?: number
   /** 从消息流点击子智能体卡时传入 child session key；空串表示不过滤。 */
   focusSubagentKey?: string
+  /**
+   * 后台任务标签（task #20）：编排 runs 由 ChatView 的 useOrchestrationRuns
+   * 实例经 props 下发（模块级 sessionRuns 是共享的，但实例 ref 不跟踪彼此的
+   * 数组替换，双实例会看到两份不同步的列表），`bgNow` 同 `orchestrationNow`。
+   */
+  bgRuns?: OrchestrationRun[]
+  bgNow?: number
 }>(), {
   // 布尔 prop 缺省会被 Vue 转成 false；这里显式默认 true，保留关闭态折叠入口。
   toggleVisible: true,
+  bgRuns: () => [],
+  bgNow: 0,
 })
 
 const emit = defineEmits<{
@@ -684,7 +707,7 @@ const runStatusText = computed(() => {
 })
 
 const PRIMARY_TAB_IDS = ['context', 'files', 'changes', 'evidence'] as const
-const SECONDARY_TAB_IDS = ['subagents', 'artifacts', 'sideChat'] as const
+const SECONDARY_TAB_IDS = ['subagents', 'artifacts', 'sideChat', 'bgTasks'] as const
 export type RsPrimaryTab = (typeof PRIMARY_TAB_IDS)[number]
 export type RsSecondaryTab = (typeof SECONDARY_TAB_IDS)[number]
 export type RsTabId = RsPrimaryTab | RsSecondaryTab
@@ -895,6 +918,10 @@ function toggleWide() {
 const runningTaskCount = computed(() =>
   props.tasks.filter(task => task.status === 'running').length)
 
+// 后台任务徽标只数「此刻真在跑」的编排；产物/改动计数在下面小节复用既有 props。
+const bgRunningCount = computed(() =>
+  (props.bgRuns ?? []).filter(run => run.status === 'running').length)
+
 // 四个主标签常驻；次级标签（更多）只在打开时追加，可关闭。
 const allTabs = computed(() => [
   { id: 'context' as const, label: t('chat.rightSidebar.tabs.context'), icon: 'gauge' as IconName, count: 0 },
@@ -904,6 +931,7 @@ const allTabs = computed(() => [
   { id: 'subagents' as const, label: t('chat.rightSidebar.tabs.subagents'), icon: 'boxes' as IconName, count: (props.subagents ?? []).length },
   { id: 'artifacts' as const, label: t('chat.rightSidebar.tabs.artifacts'), icon: 'fileText' as IconName, count: props.artifacts.length },
   { id: 'sideChat' as const, label: t('chat.sideChat.title'), icon: 'chat' as IconName, count: 0 },
+  { id: 'bgTasks' as const, label: t('chat.rightSidebar.tabs.bgTasks'), icon: 'timer' as IconName, count: bgRunningCount.value },
 ])
 const primaryTabs = computed(() => allTabs.value.filter(tab => isPrimaryTab(tab.id)))
 const tabs = computed(() => [
@@ -1072,13 +1100,13 @@ function copyArtifactPath(account: RsArtifact) {
   transform: translateY(-50%);
   z-index: var(--layer-workbench);
   display: flex;
-  flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 4px;
-  /* 竖排标签按正文 12px 显示；40px 会把「展开面板」压成 10px。 */
+  /* 右缘图标按钮（2026-12-03 重设计）：竖排中文压成 44×44 图标钮，
+     短标签改为悬停/聚焦时在左侧浮出的气泡，不再占用右缘竖条高度。
+     44×44 与 shell-a11y.css 短窗口档同构，满足 e2e「主按钮 ≥28px」守卫。 */
   width: var(--shell-rail-width, 44px);
-  height: 104px;
+  height: var(--shell-rail-width, 44px);
   border: 1px solid var(--border);
   border-right: none;
   border-radius: var(--radius-md) 0 0 var(--radius-md);
@@ -1088,15 +1116,33 @@ function copyArtifactPath(account: RsArtifact) {
   transition: background var(--dur-fast, 120ms) var(--ease-standard), color var(--dur-fast, 120ms) var(--ease-standard);
 }
 
+/* 悬停浮出的短标签：排版（--fs-xs / 行高 / 字距 / 颜色）仍由 shell-a11y.css
+   的 `#app .rs-toggle__label` 统一持有，这里只管几何与显隐。
+   绝对定位不撑开按钮，因此 scrollHeight === clientHeight，不触发「竖排标签被裁」守卫。 */
 .rs-toggle__label {
-  font-size: var(--fs-xs);
-  line-height: 1.25;
-  letter-spacing: 0.06em;
-  writing-mode: vertical-rl;
+  position: absolute;
+  right: calc(100% + var(--sp-2, 8px));
+  top: 50%;
+  transform: translate(4px, -50%);
+  padding: var(--sp-1, 4px) var(--sp-2, 8px);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-pill, 999px);
+  background: var(--bg-elevated);
+  box-shadow: var(--shadow-xs);
+  white-space: nowrap;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity var(--dur-fast, 120ms) var(--ease-standard),
+    transform var(--dur-fast, 120ms) var(--ease-standard);
 }
 .rs-toggle:hover {
   background: var(--bg-hover);
   color: var(--text);
+}
+.rs-toggle:hover .rs-toggle__label,
+.rs-toggle:focus-visible .rs-toggle__label {
+  transform: translate(0, -50%);
+  opacity: 1;
 }
 .rs-toggle:focus-visible {
   outline: none;
@@ -1185,8 +1231,8 @@ function copyArtifactPath(account: RsArtifact) {
 .rs-tabs {
   display: flex;
   align-items: center;
-  gap: 6px;
-  padding: 8px;
+  gap: var(--sp-2);
+  padding: var(--sp-2);
   border-bottom: 1px solid var(--border);
 }
 .rs-tabs__scroll {
@@ -1213,7 +1259,7 @@ function copyArtifactPath(account: RsArtifact) {
   flex-direction: column;
   gap: 2px;
   min-width: 150px;
-  padding: 4px;
+  padding: var(--sp-1);
   border: 1px solid var(--border);
   border-radius: var(--radius-md);
   background: var(--bg-elevated);
@@ -1222,9 +1268,9 @@ function copyArtifactPath(account: RsArtifact) {
 .rs-tabs__add-menu button {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: var(--sp-2);
   width: 100%;
-  padding: 6px 8px;
+  padding: var(--sp-2) var(--sp-2);
   border: 0;
   border-radius: var(--radius-sm);
   background: transparent;
@@ -1236,7 +1282,7 @@ function copyArtifactPath(account: RsArtifact) {
 .rs-tabs__add-menu button:hover { background: var(--bg-hover); }
 .rs-tabs__add-empty {
   margin: 0;
-  padding: 6px 8px;
+  padding: var(--sp-2) var(--sp-2);
   color: var(--text-dim);
   font-size: var(--fs-xs);
 }
@@ -1260,8 +1306,8 @@ function copyArtifactPath(account: RsArtifact) {
   display: flex;
   align-items: center;
   flex-shrink: 0;
-  gap: 5px;
-  padding: 6px 10px;
+  gap: var(--sp-1);
+  padding: var(--sp-2) var(--sp-3);
   border: none;
   border-radius: 999px;
   background: transparent;
@@ -1283,7 +1329,7 @@ function copyArtifactPath(account: RsArtifact) {
   justify-content: center;
   min-width: 16px;
   height: 16px;
-  padding: 0 4px;
+  padding: 0 var(--sp-1);
   border-radius: var(--radius-md);
   background: var(--accent);
   color: var(--text);
@@ -1312,9 +1358,9 @@ function copyArtifactPath(account: RsArtifact) {
 .rs-more-btn {
   display: inline-flex;
   align-items: center;
-  gap: 4px;
+  gap: var(--sp-1);
   height: 28px;
-  padding: 0 8px;
+  padding: 0 var(--sp-2);
   border: 0;
   border-radius: var(--radius-sm);
   background: transparent;
@@ -1335,8 +1381,8 @@ function copyArtifactPath(account: RsArtifact) {
   }
 
   .rs-tab {
-    padding: 6px var(--sp-1);
-    gap: 4px;
+    padding: var(--sp-2) var(--sp-1);
+    gap: var(--sp-1);
   }
 
   .rs-tab .icon,
@@ -1345,8 +1391,8 @@ function copyArtifactPath(account: RsArtifact) {
   }
 }
 
-.rs-body { flex: 1; overflow-y: auto; padding: 8px 6px; }
-.rs-section { display: flex; flex-direction: column; gap: 6px; }
+.rs-body { flex: 1; overflow-y: auto; padding: var(--sp-2) var(--sp-2); }
+.rs-section { display: flex; flex-direction: column; gap: var(--sp-2); }
 /* 项目树自己带滚动：容器给足高度，列表在内部滚动（不再整页跟着滚） */
 .rs-context-empty {
   color: var(--text-dim);
@@ -1386,12 +1432,12 @@ function copyArtifactPath(account: RsArtifact) {
 
 .rs-empty {
   display: flex; flex-direction: column; align-items: center; justify-content: center;
-  gap: 8px; padding: 40px 16px; color: var(--text-dim); font-size: var(--fs-xs); text-align: center;
+  gap: var(--sp-2); padding: var(--sp-8) var(--sp-4); color: var(--text-dim); font-size: var(--fs-xs); text-align: center;
 }
 .rs-empty--artifacts { padding: 28px 16px; }
 .rs-empty__lead { color: var(--text-muted); font-size: var(--fs-xs); font-weight: 500; }
 .rs-empty__sub { font-size: var(--fs-2xs); line-height: 1.5; max-width: 220px; }
-.rs-empty__actions { display: flex; gap: 6px; margin-top: 4px; }
+.rs-empty__actions { display: flex; gap: var(--sp-2); margin-top: var(--sp-1); }
 .rs-empty__hint {
   color: var(--text-muted);
   font-size: var(--fs-2xs);
@@ -1399,8 +1445,8 @@ function copyArtifactPath(account: RsArtifact) {
   max-width: 220px;
 }
 .rs-empty__btn {
-  display: inline-flex; align-items: center; gap: 4px;
-  padding: 6px 12px; border: 1px solid var(--accent);
+  display: inline-flex; align-items: center; gap: var(--sp-1);
+  padding: var(--sp-2) var(--sp-3); border: 1px solid var(--accent);
   border-radius: var(--radius-md);
   background: var(--accent); color: var(--text);
   font-size: var(--fs-xs); cursor: pointer;
@@ -1414,8 +1460,8 @@ function copyArtifactPath(account: RsArtifact) {
 .rs-empty__btn--ghost:hover { background: var(--bg-hover); color: var(--text); }
 
 .rs-diagnostic {
-  display: flex; align-items: center; gap: 6px;
-  padding: 6px 10px; border-radius: var(--radius-md);
+  display: flex; align-items: center; gap: var(--sp-2);
+  padding: var(--sp-2) var(--sp-3); border-radius: var(--radius-md);
   background: color-mix(in srgb, var(--warn) 12%, transparent);
   border: 1px solid color-mix(in srgb, var(--warn) 40%, transparent);
   color: var(--text-muted); font-size: var(--fs-2xs);
@@ -1430,12 +1476,12 @@ function copyArtifactPath(account: RsArtifact) {
 .rs-diagnostic__retry:hover { background: color-mix(in srgb, var(--warn) 22%, transparent); }
 
 /* Timeline */
-.rs-timeline { list-style: none; margin: 0; padding: 0 0 0 16px; position: relative; }
+.rs-timeline { list-style: none; margin: 0; padding: 0 0 0 var(--sp-4); position: relative; }
 .rs-timeline::before {
   content: ''; position: absolute; left: 5px; top: 4px; bottom: 4px;
   width: 1px; background: var(--border);
 }
-.rs-timeline__item { position: relative; padding: 6px 0 10px 14px; }
+.rs-timeline__item { position: relative; padding: var(--sp-2) 0 var(--sp-3) var(--sp-4); }
 .rs-timeline__dot {
   position: absolute; left: -16px; top: 10px; width: 10px; height: 10px;
   border-radius: 50%; border: 2px solid var(--border);
@@ -1474,7 +1520,7 @@ function copyArtifactPath(account: RsArtifact) {
 
 /* 状态徽章：文字与色点同源（同一 status 值），失败/阻塞一眼可辨 */
 .rs-task-status {
-  flex: 0 0 auto; margin-left: auto; padding: 0 5px;
+  flex: 0 0 auto; margin-left: auto; padding: 0 var(--sp-1);
   border: 1px solid var(--border); border-radius: var(--radius-pill);
   color: var(--text-muted); font-size: var(--fs-2xs); line-height: 1.6; white-space: nowrap;
 }
@@ -1487,16 +1533,16 @@ function copyArtifactPath(account: RsArtifact) {
   font-variant-numeric: tabular-nums;
 }
 .rs-run-state {
-  padding: 0 6px; border-radius: var(--radius-pill);
+  padding: 0 var(--sp-2); border-radius: var(--radius-pill);
   background: color-mix(in srgb, var(--accent) 10%, transparent);
   color: var(--text-muted); font-size: var(--fs-2xs); white-space: nowrap;
 }
 .rs-run-error {
-  margin: 0 0 4px; padding: 6px 8px; border-radius: var(--radius-sm);
+  margin: 0 0 var(--sp-1); padding: var(--sp-2) var(--sp-2); border-radius: var(--radius-sm);
   background: color-mix(in srgb, var(--danger) 10%, transparent);
   color: var(--danger); font-size: var(--fs-2xs); line-height: 1.5;
 }
-.rs-timeline__tools { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 4px; }
+.rs-timeline__tools { display: flex; flex-wrap: wrap; gap: var(--sp-1); margin-top: var(--sp-1); }
 .rs-tool-chip {
   display: inline-flex; align-items: center; gap: 3px;
   padding: 1px 6px; border-radius: var(--radius-xs);
@@ -1507,11 +1553,11 @@ function copyArtifactPath(account: RsArtifact) {
 
 /* ── 运行流（任务 tab） ───────────────────────────────────────── */
 .rs-run-head {
-  display: flex; align-items: center; gap: 8px;
+  display: flex; align-items: center; gap: var(--sp-2);
   padding: 2px 4px 4px;
   font-size: var(--fs-2xs); color: var(--text-dim);
 }
-.rs-run-live { display: inline-flex; align-items: center; gap: 6px; font-weight: 600; }
+.rs-run-live { display: inline-flex; align-items: center; gap: var(--sp-2); font-weight: 600; }
 .rs-run-live i {
   width: 6px; height: 6px; border-radius: var(--radius-pill);
   background: var(--text-dim);
@@ -1524,7 +1570,7 @@ function copyArtifactPath(account: RsArtifact) {
 .rs-run-count { margin-left: auto; font-variant-numeric: tabular-nums; opacity: 0.7; }
 
 .rs-run-row {
-  display: flex; align-items: center; gap: 6px;
+  display: flex; align-items: center; gap: var(--sp-2);
   width: 100%; padding: 0; border: 0; background: transparent;
   font: inherit; text-align: left; cursor: pointer;
 }
@@ -1540,14 +1586,14 @@ function copyArtifactPath(account: RsArtifact) {
 }
 .rs-run-row__chevron.is-open { transform: rotate(180deg); }
 
-.rs-run-body { margin-top: 6px; display: flex; flex-direction: column; gap: 6px; }
+.rs-run-body { margin-top: var(--sp-2); display: flex; flex-direction: column; gap: var(--sp-2); }
 .rs-run-block { display: flex; flex-direction: column; gap: 2px; }
 .rs-run-block__label {
   font-size: var(--fs-2xs); font-weight: 700; letter-spacing: 0.04em;
   text-transform: uppercase; color: var(--text-dim);
 }
 .rs-run-pre {
-  margin: 0; padding: 6px 8px;
+  margin: 0; padding: var(--sp-2) var(--sp-2);
   max-height: 220px; overflow: auto;
   border: 1px solid var(--border);
   border-radius: var(--radius-sm);
@@ -1560,10 +1606,10 @@ function copyArtifactPath(account: RsArtifact) {
 }
 
 /* Artifacts */
-.rs-artifact-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
+.rs-artifact-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--sp-1); }
 .rs-artifact {
-  display: flex; align-items: center; gap: 8px;
-  padding: 8px 10px; border-radius: var(--radius-md);
+  display: flex; align-items: center; gap: var(--sp-2);
+  padding: var(--sp-2) var(--sp-3); border-radius: var(--radius-md);
   background: var(--card);
   border: 1px solid var(--border);
   transition: background var(--dur-fast, 120ms) var(--ease-standard), border-color var(--dur-fast, 120ms) var(--ease-standard);
@@ -1599,14 +1645,14 @@ function copyArtifactPath(account: RsArtifact) {
 .rs-artifact__menu-wrap { position: relative; flex-shrink: 0; }
 .rs-artifact__menu {
   position: absolute; right: 0; top: calc(100% + 4px); z-index: 10;
-  min-width: 150px; margin: 0; padding: 4px; list-style: none;
+  min-width: 150px; margin: 0; padding: var(--sp-1); list-style: none;
   background: var(--bg-elevated);
   border: 1px solid var(--border);
   border-radius: var(--radius-md);
   box-shadow: var(--shadow-lg);
 }
 .rs-artifact__menu button {
-  display: flex; align-items: center; gap: 8px; width: 100%;
+  display: flex; align-items: center; gap: var(--sp-2); width: 100%;
   padding: 7px 8px; border: none; border-radius: var(--radius-sm);
   background: transparent; color: var(--text); font-size: var(--fs-xs); cursor: pointer;
   transition: background var(--dur-fast, 120ms) var(--ease-standard);
@@ -1617,8 +1663,8 @@ function copyArtifactPath(account: RsArtifact) {
 /* Changes */
 .rs-change-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 2px; }
 .rs-change {
-  display: flex; align-items: center; gap: 6px;
-  padding: 5px 8px; border-radius: var(--radius-sm); font-size: var(--fs-xs);
+  display: flex; align-items: center; gap: var(--sp-2);
+  padding: var(--sp-1) var(--sp-2); border-radius: var(--radius-sm); font-size: var(--fs-xs);
 }
 .rs-change:hover { background: var(--bg-hover); }
 .rs-change__path { flex: 1; color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-family: var(--font-mono, monospace); font-size: var(--fs-2xs); }
@@ -1626,12 +1672,12 @@ function copyArtifactPath(account: RsArtifact) {
 .rs-change__del { color: var(--danger); font-size: var(--fs-2xs); font-weight: 600; font-family: var(--font-mono, monospace); }
 
 /* File tree */
-.rs-tree-toolbar { display: flex; align-items: center; gap: 6px; padding: 4px 6px; }
+.rs-tree-toolbar { display: flex; align-items: center; gap: var(--sp-2); padding: var(--sp-1) var(--sp-2); }
 .rs-tree-path { flex: 1; font-size: var(--fs-2xs); color: var(--text-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-family: var(--font-mono, monospace); }
 .rs-tree-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 1px; }
 .rs-tree-row {
-  display: flex; align-items: center; gap: 8px; width: 100%;
-  padding: 5px 8px; border: none; border-radius: var(--radius-sm);
+  display: flex; align-items: center; gap: var(--sp-2); width: 100%;
+  padding: var(--sp-1) var(--sp-2); border: none; border-radius: var(--radius-sm);
   background: transparent; color: var(--text); font-size: var(--fs-xs); cursor: pointer; text-align: left;
   transition: background var(--dur-fast, 120ms) var(--ease-standard);
 }
@@ -1642,7 +1688,7 @@ function copyArtifactPath(account: RsArtifact) {
 
 /* Subagents axis */
 .rs-subagent-filter {
-  display: inline-flex; align-items: center; gap: 4px; align-self: flex-start;
+  display: inline-flex; align-items: center; gap: var(--sp-1); align-self: flex-start;
   margin: 2px 0 4px; padding: 3px 8px;
   border: 1px solid var(--border); border-radius: var(--radius-pill);
   background: var(--bg-surface); color: var(--text-muted);
@@ -1657,7 +1703,7 @@ function copyArtifactPath(account: RsArtifact) {
   background: var(--bg-surface);
 }
 .rs-subagent__dot {
-  flex-shrink: 0; width: 6px; height: 6px; margin-top: 5px;
+  flex-shrink: 0; width: 6px; height: 6px; margin-top: var(--sp-1);
   border-radius: var(--radius-pill); background: var(--text-dim);
 }
 .rs-subagent--ok .rs-subagent__dot { background: var(--ok); }

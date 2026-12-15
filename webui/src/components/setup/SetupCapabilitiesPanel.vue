@@ -558,7 +558,7 @@ function resetLabel(capabilityId: CapabilityId): string {
 }
 
 .setup-capabilities__intro {
-  margin: 0 0 4px;
+  margin: 0 0 var(--sp-1);
   color: var(--text-muted);
   font-size: var(--fs-xs);
   line-height: 1.55;
@@ -645,19 +645,19 @@ function resetLabel(capabilityId: CapabilityId): string {
 }
 
 .capability-card__panel {
-  padding: 0 var(--sp-4) 16px;
+  padding: 0 var(--sp-4) var(--sp-4);
   border-top: 1px solid var(--border);
 }
 
 .capability-card__description {
-  margin: 14px 0 4px;
+  margin: var(--sp-4) 0 var(--sp-1);
   color: var(--text-muted);
   font-size: var(--fs-xs);
   line-height: 1.5;
 }
 
 .capability-card__draft-note {
-  margin: 10px 0 0;
+  margin: var(--sp-3) 0 0;
   padding: 9px 11px;
   border: 1px solid var(--border);
   border-radius: var(--radius-md);
@@ -681,7 +681,7 @@ function resetLabel(capabilityId: CapabilityId): string {
   justify-content: space-between;
   gap: var(--sp-4);
   margin-top: var(--sp-3);
-  padding: 12px 14px;
+  padding: var(--sp-3) var(--sp-4);
   background: color-mix(in srgb, var(--accent) 6%, var(--bg-elevated));
 }
 
@@ -730,7 +730,7 @@ function resetLabel(capabilityId: CapabilityId): string {
   display: grid;
   grid-template-columns: auto minmax(0, 1fr) auto;
   align-items: center;
-  gap: 10px;
+  gap: var(--sp-3);
   padding: 10px 11px;
   border: 1px solid color-mix(in srgb, var(--ok) 32%, var(--border));
   border-radius: var(--radius-md);
@@ -781,7 +781,7 @@ function resetLabel(capabilityId: CapabilityId): string {
 }
 
 .capability-card__credential-action {
-  padding: 4px 0 4px 8px;
+  padding: var(--sp-1) 0 var(--sp-1) var(--sp-2);
   border: 0;
   color: var(--accent);
   background: transparent;
@@ -808,8 +808,8 @@ function resetLabel(capabilityId: CapabilityId): string {
   align-items: center;
   justify-content: space-between;
   gap: var(--sp-4);
-  margin-top: 14px;
-  padding: 12px 14px;
+  margin-top: var(--sp-4);
+  padding: var(--sp-3) var(--sp-4);
   border-radius: var(--radius-md);
   background: var(--bg-elevated);
   color: var(--text-muted);

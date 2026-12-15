@@ -7,107 +7,97 @@
   ],
   "requests": [
     {
-      "url": "http://127.0.0.1:63306/index.html",
+      "url": "http://127.0.0.1:53539/index.html",
       "resourceType": "document",
       "phase": "initial"
     },
     {
-      "url": "http://127.0.0.1:63306/styles.css",
+      "url": "http://127.0.0.1:53539/styles.css",
       "resourceType": "stylesheet",
       "phase": "initial"
     },
     {
-      "url": "http://127.0.0.1:63306/assets/nav/nav.css",
+      "url": "http://127.0.0.1:53539/motion2.css",
       "resourceType": "stylesheet",
       "phase": "initial"
     },
     {
-      "url": "http://127.0.0.1:63306/assets/video/splash-poster.jpg",
+      "url": "http://127.0.0.1:53539/assets/nav/nav.css",
+      "resourceType": "stylesheet",
+      "phase": "initial"
+    },
+    {
+      "url": "http://127.0.0.1:53539/assets/video/splash-poster.jpg",
       "resourceType": "image",
       "phase": "initial"
     },
     {
-      "url": "http://127.0.0.1:63306/assets/brand/svg/marguerite-logo-horizontal-dark.svg",
+      "url": "http://127.0.0.1:53539/assets/brand/svg/marguerite-logo-horizontal-dark.svg",
       "resourceType": "image",
       "phase": "initial"
     },
     {
-      "url": "http://127.0.0.1:63306/assets/video/hero-poster.jpg",
+      "url": "http://127.0.0.1:53539/assets/video/hero-poster.jpg",
       "resourceType": "image",
       "phase": "initial"
     },
     {
-      "url": "http://127.0.0.1:63306/assets/cases/pelican-04-give-back.webp",
+      "url": "http://127.0.0.1:53539/assets/cases/pelican-04-give-back.webp",
       "resourceType": "image",
       "phase": "initial"
     },
     {
-      "url": "http://127.0.0.1:63306/pricing.js",
+      "url": "http://127.0.0.1:53539/pricing.js",
       "resourceType": "script",
       "phase": "initial"
     },
     {
-      "url": "http://127.0.0.1:63306/motion.js",
+      "url": "http://127.0.0.1:53539/motion.js",
       "resourceType": "script",
       "phase": "initial"
     },
     {
-      "url": "http://127.0.0.1:63306/main.js",
+      "url": "http://127.0.0.1:53539/motion2.js",
       "resourceType": "script",
       "phase": "initial"
     },
     {
-      "url": "http://127.0.0.1:63306/assets/brand/quantum/quantum-mark.js",
+      "url": "http://127.0.0.1:53539/main.js",
       "resourceType": "script",
       "phase": "initial"
     },
     {
-      "url": "http://127.0.0.1:63306/assets/brand-bloom.js",
+      "url": "http://127.0.0.1:53539/assets/brand/quantum/quantum-mark.js",
       "resourceType": "script",
       "phase": "initial"
     },
     {
-      "url": "http://127.0.0.1:63306/assets/nav/nav.js",
+      "url": "http://127.0.0.1:53539/assets/brand-bloom.js",
       "resourceType": "script",
       "phase": "initial"
     },
     {
-      "url": "http://127.0.0.1:63306/assets/ui/chat.webp",
-      "resourceType": "image",
+      "url": "http://127.0.0.1:53539/assets/nav/nav.js",
+      "resourceType": "script",
       "phase": "initial"
     },
     {
-      "url": "http://127.0.0.1:63306/assets/ui/settings.webp",
-      "resourceType": "image",
-      "phase": "initial"
-    },
-    {
-      "url": "http://127.0.0.1:63306/assets/ui/pet.webp",
-      "resourceType": "image",
-      "phase": "initial"
-    },
-    {
-      "url": "http://127.0.0.1:63306/assets/cases/pelican-01-ride.webp",
-      "resourceType": "image",
-      "phase": "initial"
-    },
-    {
-      "url": "http://127.0.0.1:63306/assets/video/splash.mp4",
+      "url": "http://127.0.0.1:53539/assets/video/splash.mp4",
       "resourceType": "media",
       "phase": "initial"
     },
     {
-      "url": "http://127.0.0.1:63306/assets/video/clip-promo-bg.mp4",
+      "url": "http://127.0.0.1:53539/assets/video/clip-promo-bg.mp4",
       "resourceType": "media",
       "phase": "initial"
     },
     {
-      "url": "http://127.0.0.1:63306/api/health",
+      "url": "http://127.0.0.1:53539/api/health",
       "resourceType": "fetch",
       "phase": "initial"
     },
     {
-      "url": "http://127.0.0.1:63306/assets/brand/svg/marguerite-mark-dark.svg",
+      "url": "http://127.0.0.1:53539/assets/brand/svg/marguerite-mark-dark.svg",
       "resourceType": "image",
       "phase": "initial"
     }
@@ -115,16 +105,20 @@
   "externalRequests": [],
   "externalAfterOffline": [],
   "externalSucceeded": [],
-  "requestCount": 21,
+  "requestCount": 19,
   "navigatorOnLine": false,
   "introInitiallyPresent": true,
   "introExited": true,
-  "lcpMs": 444,
+  "lcpMs": 424,
   "cls": 0,
   "overflowX": false,
   "bodyOverflowY": "auto",
-  "consoleErrors": [],
+  "consoleErrors": [
+    "Failed to load resource: the server responded with a status of 404 (Not Found)"
+  ],
   "environmentalErrors": [],
-  "httpErrors": [],
-  "pass": true
+  "httpErrors": [
+    "404 http://127.0.0.1:53539/api/health"
+  ],
+  "pass": false
 }

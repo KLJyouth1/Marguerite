@@ -60,7 +60,10 @@ const TOOL_GROUPS: &[(&str, &[&str])] = &[
             "git",
         ],
     ),
-    ("执行与终端", &["shell_exec", "code_exec", "terminal"]),
+    (
+        "执行与终端",
+        &["shell_exec", "code_exec", "terminal", "read_env"],
+    ),
     (
         "浏览器与网络",
         &[
@@ -81,6 +84,7 @@ const TOOL_GROUPS: &[(&str, &[&str])] = &[
             "process_manage",
             "desktop_launch",
             "desktop_action",
+            "desktop_attach",
             "office_automation",
         ],
     ),
@@ -100,6 +104,10 @@ const TOOL_GROUPS: &[(&str, &[&str])] = &[
             "ocr_screen",
             "blender",
             "vision",
+            // feature-gated：默认构建不注册，但名字是真实契约（`external-detectorscope`
+            // / `external-code2video`）。登记进目录，开启 feature 后模型立刻能读到语义。
+            "detectorscope",
+            "code2video",
         ],
     ),
     (
@@ -144,6 +152,10 @@ const TOOL_GROUPS: &[(&str, &[&str])] = &[
             "use_skill",
             "reuse_search",
             "create_skill",
+            "search_skills",
+            "dsh_plugin",
+            "tool_output_retrieve",
+            "structured_output",
             // 必须是权威真名（`_marguerite_discover_tools`），不能写别名：
             // 目录里写错一个名字，模型就会去调一个必然不存在的工具。
             crate::agent::tool_schema::DISCOVER_TOOLS_NAME,
@@ -164,6 +176,27 @@ const TOOL_GROUPS: &[(&str, &[&str])] = &[
             "workbench_schedule",
             "workbench_registry",
             "workbench_govern",
+        ],
+    ),
+    (
+        // 宝塔面板运维：由 `tools/baota.rs` 注册。不登记会被 `grouped()` 归到
+        // 「其他（含 MCP 远端工具）」，模型会把自带的宝塔工具误认成第三方 MCP。
+        "宝塔面板（运维）",
+        &[
+            "baota_system_info",
+            "baota_network_info",
+            "baota_exec_shell",
+            "baota_list_sites",
+            "baota_get_site_info",
+            "baota_create_site",
+            "baota_set_site_status",
+            "baota_list_files",
+            "baota_read_file",
+            "baota_write_file",
+            "baota_list_databases",
+            "baota_create_database",
+            "baota_list_ftp",
+            "baota_create_ftp",
         ],
     ),
 ];
@@ -274,8 +307,16 @@ const BUILTIN_SURFACES_COMPACT: &[(&str, &str, &str)] = &[
         "用户可实时查看与手改的面板",
         "write_file、edit_file、apply_patch",
     ),
-    ("产物中心", "交付产物自动登记并校验落盘；核对交付物用工具查", "artifacts"),
-    ("团队看板", "子代理/成员进度实时状态；核对成员用工具查", "team_board"),
+    (
+        "产物中心",
+        "交付产物自动登记并校验落盘；核对交付物用工具查",
+        "artifacts",
+    ),
+    (
+        "团队看板",
+        "子代理/成员进度实时状态；核对成员用工具查",
+        "team_board",
+    ),
     ("TUI 与 CLI", "同引擎命令行形态，工具面相同", ""),
     (
         "桌面窗口（GUI）",
@@ -659,7 +700,6 @@ pub fn compact_catalog_text(tools: &[ToolDef], snap: &CapabilitySnapshot) -> Str
     out
 }
 
-
 // MAGIC-NUMBERS: 以下常量替代原先散落在调用点的裸数字。
 /// 目录/摘要渲染的预分配容量：按经验值预留，避免多次扩容。
 const CATALOG_BUFFER_BYTES: usize = 2048;
@@ -813,10 +853,7 @@ mod tests {
                 assert!(!snap.skills.is_empty(), "随包根存在时必须回落到它：{dir:?}");
                 // `skill_total` 是真实总数，`skills` 是提示上限内的截断清单；
                 // 两者只在上限内相等，超过上限时必须满足「清单 = 总数截断到上限」。
-                assert!(
-                    snap.skill_total >= snap.skills.len(),
-                    "总数不得小于清单"
-                );
+                assert!(snap.skill_total >= snap.skills.len(), "总数不得小于清单");
                 assert_eq!(
                     snap.skills.len(),
                     snap.skill_total.min(MAX_SKILLS_IN_PROMPT),
@@ -841,10 +878,8 @@ mod tests {
         use crate::mcp::registry::ToolRegistry;
         use std::collections::BTreeSet;
 
-        let root = std::env::temp_dir().join(format!(
-            "mgt_catalog_consistency_{}",
-            uuid::Uuid::new_v4()
-        ));
+        let root =
+            std::env::temp_dir().join(format!("mgt_catalog_consistency_{}", uuid::Uuid::new_v4()));
         let skills = root.join("skills");
         std::fs::create_dir_all(&skills).unwrap();
 
@@ -876,6 +911,10 @@ mod tests {
         known.insert(crate::agent::tool_schema::DISCOVER_TOOLS_NAME.to_string());
         // 仅由编排器注入能力实例时才注册；名字本身是真实契约。
         for name in ["research", "vision", "automation", "blender"] {
+            known.insert(name.to_string());
+        }
+        // feature-gated 工具：默认构建不注册，但名字是真实契约（见 Cargo.toml）。
+        for name in ["detectorscope", "code2video"] {
             known.insert(name.to_string());
         }
 
@@ -913,7 +952,10 @@ mod tests {
                 .find(|(n, _)| *n == name)
                 .map(|(_, d)| *d)
                 .unwrap_or("");
-            assert!(desc.contains(expected), "{name} 的长版说明未告知模型可用 {expected}");
+            assert!(
+                desc.contains(expected),
+                "{name} 的长版说明未告知模型可用 {expected}"
+            );
         }
     }
 
@@ -926,10 +968,7 @@ mod tests {
         use crate::mcp::registry::ToolRegistry;
         use std::collections::BTreeSet;
 
-        let root = std::env::temp_dir().join(format!(
-            "mgt_control_plane_{}",
-            uuid::Uuid::new_v4()
-        ));
+        let root = std::env::temp_dir().join(format!("mgt_control_plane_{}", uuid::Uuid::new_v4()));
         let skills = root.join("skills");
         std::fs::create_dir_all(&skills).unwrap();
         let mut registry = ToolRegistry::new();
@@ -950,13 +989,9 @@ mod tests {
             .map(str::to_string)
             .collect();
         let registered: Vec<String> = registry.list_tools();
+        // 全量反查：任何已注册工具都不允许漏登记（不再只筛 workbench 族）。
         let missing: Vec<&str> = registered
             .iter()
-            .filter(|n| {
-                n.starts_with("workbench_")
-                    || n.as_str() == "artifacts"
-                    || n.as_str() == "team_board"
-            })
             .filter(|n| !declared.contains(n.as_str()))
             .map(|n| n.as_str())
             .collect();
@@ -984,11 +1019,10 @@ mod tests {
     /// 表面工具名门禁的负控：故意写错必须被抓出来，否则上面的门禁没接电。
     #[test]
     fn surface_tools_gate_catches_fabricated_names() {
-        let known: std::collections::BTreeSet<String> =
-            ["artifacts", "team_board", "computer_use"]
-                .iter()
-                .map(|s| s.to_string())
-                .collect();
+        let known: std::collections::BTreeSet<String> = ["artifacts", "team_board", "computer_use"]
+            .iter()
+            .map(|s| s.to_string())
+            .collect();
         let fake: &[(&str, &str, &str)] = &[
             ("产物中心", "", "artifacts"),
             ("团队看板", "", "team_boardd"),
@@ -1007,8 +1041,10 @@ mod tests {
     /// 门禁负控：故意写错的名字必须被抓出来，否则上面的门禁等于没接电。
     #[test]
     fn tool_catalog_gate_catches_fabricated_names() {
-        let known: std::collections::BTreeSet<String> =
-            ["read_file", "todo_write"].iter().map(|s| s.to_string()).collect();
+        let known: std::collections::BTreeSet<String> = ["read_file", "todo_write"]
+            .iter()
+            .map(|s| s.to_string())
+            .collect();
         let fake: &[(&str, &[&str])] = &[
             ("技能与发现", &["discover_tools"]),
             ("文件与代码", &["read_file", "file_read"]),

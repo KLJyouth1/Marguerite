@@ -34,8 +34,8 @@ function verdictLabel(v: GateFinding['verdict']): string {
 
 <style scoped>
 .gate-report {
-  margin-top: 10px;
-  padding: 10px 12px;
+  margin-top: var(--sp-3);
+  padding: var(--sp-3) var(--sp-3);
   border-radius: var(--radius-sm);
   font-size: var(--fs-xs);
   background: color-mix(in srgb, var(--card) 60%, transparent);
@@ -45,18 +45,18 @@ function verdictLabel(v: GateFinding['verdict']): string {
 .gate-report.is-fail { border-color: color-mix(in srgb, var(--danger) 35%, var(--hairline)); }
 .gate-report__head {
   font-weight: 700;
-  margin-bottom: 6px;
+  margin-bottom: var(--sp-2);
   display: flex;
-  gap: 8px;
+  gap: var(--sp-2);
   align-items: baseline;
   flex-wrap: wrap;
 }
 .gate-report__muted { color: var(--text-dim); font-weight: 400; }
-.gate-report__list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
-.gate-report__list li { display: flex; gap: 6px; line-height: 1.5; }
+.gate-report__list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--sp-1); }
+.gate-report__list li { display: flex; gap: var(--sp-2); line-height: 1.5; }
 .gate-report__v {
   flex-shrink: 0;
-  padding: 0 6px;
+  padding: 0 var(--sp-2);
   border-radius: var(--radius-xs);
   font-size: var(--fs-2xs);
   font-weight: 700;

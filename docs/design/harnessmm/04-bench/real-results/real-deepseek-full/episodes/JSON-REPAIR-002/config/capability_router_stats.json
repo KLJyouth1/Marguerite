@@ -1,0 +1,372 @@
+{
+  "schema": 1,
+  "stats": {
+    "skill:business-logic-reconstruction": {
+      "calls": 0,
+      "successes": 0,
+      "selections": 1,
+      "last_used_ms": null,
+      "last_selected_ms": 1796359734072,
+      "day_calls": {},
+      "day_successes": {}
+    },
+    "skill:code-review": {
+      "calls": 0,
+      "successes": 0,
+      "selections": 1,
+      "last_used_ms": null,
+      "last_selected_ms": 1796359734072,
+      "day_calls": {},
+      "day_successes": {}
+    },
+    "skill:code-style-review": {
+      "calls": 0,
+      "successes": 0,
+      "selections": 1,
+      "last_used_ms": null,
+      "last_selected_ms": 1796359734072,
+      "day_calls": {},
+      "day_successes": {}
+    },
+    "skill:code-task": {
+      "calls": 0,
+      "successes": 0,
+      "selections": 1,
+      "last_used_ms": null,
+      "last_selected_ms": 1796359734072,
+      "day_calls": {},
+      "day_successes": {}
+    },
+    "skill:defensive-security": {
+      "calls": 0,
+      "successes": 0,
+      "selections": 1,
+      "last_used_ms": null,
+      "last_selected_ms": 1796359734072,
+      "day_calls": {},
+      "day_successes": {}
+    },
+    "skill:engineering-reliability-discipline": {
+      "calls": 0,
+      "successes": 0,
+      "selections": 1,
+      "last_used_ms": null,
+      "last_selected_ms": 1796359734072,
+      "day_calls": {},
+      "day_successes": {}
+    },
+    "skill:git-security-collector": {
+      "calls": 0,
+      "successes": 0,
+      "selections": 1,
+      "last_used_ms": null,
+      "last_selected_ms": 1796359734072,
+      "day_calls": {},
+      "day_successes": {}
+    },
+    "skill:jiaozhen-factcheck": {
+      "calls": 0,
+      "successes": 0,
+      "selections": 1,
+      "last_used_ms": null,
+      "last_selected_ms": 1796359734072,
+      "day_calls": {},
+      "day_successes": {}
+    },
+    "skill:meta-security-review-bundle": {
+      "calls": 0,
+      "successes": 0,
+      "selections": 1,
+      "last_used_ms": null,
+      "last_selected_ms": 1796359734072,
+      "day_calls": {},
+      "day_successes": {}
+    },
+    "skill:python-code-review": {
+      "calls": 0,
+      "successes": 0,
+      "selections": 1,
+      "last_used_ms": null,
+      "last_selected_ms": 1796359734072,
+      "day_calls": {},
+      "day_successes": {}
+    },
+    "skill:python-code-tutoring": {
+      "calls": 0,
+      "successes": 0,
+      "selections": 1,
+      "last_used_ms": null,
+      "last_selected_ms": 1796359734072,
+      "day_calls": {},
+      "day_successes": {}
+    },
+    "skill:skill-scanner": {
+      "calls": 0,
+      "successes": 0,
+      "selections": 1,
+      "last_used_ms": null,
+      "last_selected_ms": 1796359734072,
+      "day_calls": {},
+      "day_successes": {}
+    },
+    "skill:skill-security-audit": {
+      "calls": 0,
+      "successes": 0,
+      "selections": 1,
+      "last_used_ms": null,
+      "last_selected_ms": 1796359734072,
+      "day_calls": {},
+      "day_successes": {}
+    },
+    "skill:skills-security-check": {
+      "calls": 0,
+      "successes": 0,
+      "selections": 1,
+      "last_used_ms": null,
+      "last_selected_ms": 1796359734072,
+      "day_calls": {},
+      "day_successes": {}
+    },
+    "skill:sub-agent": {
+      "calls": 0,
+      "successes": 0,
+      "selections": 1,
+      "last_used_ms": null,
+      "last_selected_ms": 1796359734072,
+      "day_calls": {},
+      "day_successes": {}
+    },
+    "skill:superpowers-receiving-code-review": {
+      "calls": 0,
+      "successes": 0,
+      "selections": 1,
+      "last_used_ms": null,
+      "last_selected_ms": 1796359734072,
+      "day_calls": {},
+      "day_successes": {}
+    },
+    "skill:trae-figma-to-code": {
+      "calls": 0,
+      "successes": 0,
+      "selections": 1,
+      "last_used_ms": null,
+      "last_selected_ms": 1796359734072,
+      "day_calls": {},
+      "day_successes": {}
+    },
+    "skill:vulnerability-bug-analysis": {
+      "calls": 0,
+      "successes": 0,
+      "selections": 1,
+      "last_used_ms": null,
+      "last_selected_ms": 1796359734072,
+      "day_calls": {},
+      "day_successes": {}
+    },
+    "tool:append_file": {
+      "calls": 0,
+      "successes": 0,
+      "selections": 1,
+      "last_used_ms": null,
+      "last_selected_ms": 1796359734072,
+      "day_calls": {},
+      "day_successes": {}
+    },
+    "tool:apply_patch": {
+      "calls": 0,
+      "successes": 0,
+      "selections": 1,
+      "last_used_ms": null,
+      "last_selected_ms": 1796359734072,
+      "day_calls": {},
+      "day_successes": {}
+    },
+    "tool:code_exec": {
+      "calls": 0,
+      "successes": 0,
+      "selections": 1,
+      "last_used_ms": null,
+      "last_selected_ms": 1796359734072,
+      "day_calls": {},
+      "day_successes": {}
+    },
+    "tool:codebase_search": {
+      "calls": 0,
+      "successes": 0,
+      "selections": 1,
+      "last_used_ms": null,
+      "last_selected_ms": 1796359734072,
+      "day_calls": {},
+      "day_successes": {}
+    },
+    "tool:computer_use": {
+      "calls": 0,
+      "successes": 0,
+      "selections": 1,
+      "last_used_ms": null,
+      "last_selected_ms": 1796359734072,
+      "day_calls": {},
+      "day_successes": {}
+    },
+    "tool:find_files": {
+      "calls": 0,
+      "successes": 0,
+      "selections": 1,
+      "last_used_ms": null,
+      "last_selected_ms": 1796359734072,
+      "day_calls": {},
+      "day_successes": {}
+    },
+    "tool:git": {
+      "calls": 0,
+      "successes": 0,
+      "selections": 1,
+      "last_used_ms": null,
+      "last_selected_ms": 1796359734072,
+      "day_calls": {},
+      "day_successes": {}
+    },
+    "tool:glob_file_search": {
+      "calls": 0,
+      "successes": 0,
+      "selections": 1,
+      "last_used_ms": null,
+      "last_selected_ms": 1796359734072,
+      "day_calls": {},
+      "day_successes": {}
+    },
+    "tool:list_dir": {
+      "calls": 1,
+      "successes": 1,
+      "selections": 1,
+      "last_used_ms": 1796359735782,
+      "last_selected_ms": 1796359734072,
+      "day_calls": {
+        "2026-12-04": 1
+      },
+      "day_successes": {
+        "2026-12-04": 1
+      }
+    },
+    "tool:list_skills": {
+      "calls": 0,
+      "successes": 0,
+      "selections": 1,
+      "last_used_ms": null,
+      "last_selected_ms": 1796359734072,
+      "day_calls": {},
+      "day_successes": {}
+    },
+    "tool:read_file": {
+      "calls": 2,
+      "successes": 2,
+      "selections": 1,
+      "last_used_ms": 1796359736389,
+      "last_selected_ms": 1796359734072,
+      "day_calls": {
+        "2026-12-04": 2
+      },
+      "day_successes": {
+        "2026-12-04": 2
+      }
+    },
+    "tool:search_skills": {
+      "calls": 0,
+      "successes": 0,
+      "selections": 1,
+      "last_used_ms": null,
+      "last_selected_ms": 1796359734072,
+      "day_calls": {},
+      "day_successes": {}
+    },
+    "tool:shell_exec": {
+      "calls": 1,
+      "successes": 1,
+      "selections": 1,
+      "last_used_ms": 1796359738761,
+      "last_selected_ms": 1796359734072,
+      "day_calls": {
+        "2026-12-04": 1
+      },
+      "day_successes": {
+        "2026-12-04": 1
+      }
+    },
+    "tool:ssh_exec": {
+      "calls": 0,
+      "successes": 0,
+      "selections": 1,
+      "last_used_ms": null,
+      "last_selected_ms": 1796359734072,
+      "day_calls": {},
+      "day_successes": {}
+    },
+    "tool:str_replace_editor": {
+      "calls": 0,
+      "successes": 0,
+      "selections": 1,
+      "last_used_ms": null,
+      "last_selected_ms": 1796359734072,
+      "day_calls": {},
+      "day_successes": {}
+    },
+    "tool:terminal": {
+      "calls": 0,
+      "successes": 0,
+      "selections": 1,
+      "last_used_ms": null,
+      "last_selected_ms": 1796359734072,
+      "day_calls": {},
+      "day_successes": {}
+    },
+    "tool:use_skill": {
+      "calls": 0,
+      "successes": 0,
+      "selections": 1,
+      "last_used_ms": null,
+      "last_selected_ms": 1796359734072,
+      "day_calls": {},
+      "day_successes": {}
+    },
+    "tool:workbench_govern": {
+      "calls": 0,
+      "successes": 0,
+      "selections": 1,
+      "last_used_ms": null,
+      "last_selected_ms": 1796359734072,
+      "day_calls": {},
+      "day_successes": {}
+    },
+    "tool:workbench_session": {
+      "calls": 0,
+      "successes": 0,
+      "selections": 1,
+      "last_used_ms": null,
+      "last_selected_ms": 1796359734072,
+      "day_calls": {},
+      "day_successes": {}
+    },
+    "tool:workbench_task": {
+      "calls": 0,
+      "successes": 0,
+      "selections": 1,
+      "last_used_ms": null,
+      "last_selected_ms": 1796359734072,
+      "day_calls": {},
+      "day_successes": {}
+    },
+    "tool:write_file": {
+      "calls": 1,
+      "successes": 1,
+      "selections": 1,
+      "last_used_ms": 1796359738165,
+      "last_selected_ms": 1796359734072,
+      "day_calls": {
+        "2026-12-04": 1
+      },
+      "day_successes": {
+        "2026-12-04": 1
+      }
+    }
+  }
+}

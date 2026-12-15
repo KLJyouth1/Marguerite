@@ -183,8 +183,14 @@ def test_selfservice_endpoints_only_expose_own_data(client):
 
     own_orders = client.get("/api/v1/account/orders", cookies=_session(first))
     other_orders = client.get("/api/v1/account/orders", cookies=_session(second))
-    assert [item["id"] for item in own_orders.json()["items"]] == ["order-a"]
-    assert [item["id"] for item in other_orders.json()["items"]] == ["order-b"]
+    # 注册即授试用订单（bec1cb7f，created_at=真实注册时间，晚于用例插入的
+    #  epoch 级时间戳），按 created_at 倒序排最前；两组织的试用订单互不可见。
+    assert [item["id"] for item in own_orders.json()["items"]] == [
+        first["trial"]["order"]["id"], "order-a",
+    ]
+    assert [item["id"] for item in other_orders.json()["items"]] == [
+        second["trial"]["order"]["id"], "order-b",
+    ]
 
     own_licenses = client.get("/api/v1/account/licenses", cookies=_session(first)).json()
     other_licenses = client.get("/api/v1/account/licenses", cookies=_session(second)).json()
@@ -204,13 +210,15 @@ def test_orders_pagination_cursor_and_limit_cap(client):
     account = _register(client, "paging@example.invalid", "Paging Org")
     for offset, order_id in enumerate(("order-1", "order-2", "order-3"), start=1):
         _insert_order(client, account["org"]["id"], account["user"]["id"], order_id, offset * 1_000)
+    # 共 4 单：注册试用订单（created_at 最新）+ 三张插入单；倒序分页。
+    trial_id = account["trial"]["order"]["id"]
 
     first_page = client.get(
         "/api/v1/account/orders", params={"limit": 2}, cookies=_session(account),
     )
     assert first_page.status_code == 200, first_page.text
     payload = first_page.json()
-    assert [item["id"] for item in payload["items"]] == ["order-3", "order-2"]
+    assert [item["id"] for item in payload["items"]] == [trial_id, "order-3"]
     assert payload["next_cursor"]
 
     second_page = client.get(
@@ -219,7 +227,7 @@ def test_orders_pagination_cursor_and_limit_cap(client):
         cookies=_session(account),
     )
     assert second_page.status_code == 200, second_page.text
-    assert [item["id"] for item in second_page.json()["items"]] == ["order-1"]
+    assert [item["id"] for item in second_page.json()["items"]] == ["order-2", "order-1"]
     assert second_page.json()["next_cursor"] is None
 
     over_limit = client.get(
@@ -237,3 +245,127 @@ def test_invite_mode_blocks_self_serve_registration(client, monkeypatch):
     })
     assert response.status_code == 403, response.text
     assert response.json()["code"] == "REGISTRATION_INVITE_ONLY"
+
+
+def test_unverified_email_is_blocked_only_for_business_writes(client, monkeypatch):
+    """生产策略：可查账户/补发验证/退出，但不能改资料或产生交易副作用。"""
+    monkeypatch.setenv("MARGUERITE_EMAIL_VERIFICATION_REQUIRED", "true")
+    account = _register(client, "unverified-write@example.invalid", "Unverified Org")
+    cookies = _session(account)
+    csrf = {"X-CSRF-Token": account["session"]["csrf_token"]}
+
+    overview = client.get("/api/v1/me/overview", cookies=cookies)
+    assert overview.status_code == 200, overview.text
+
+    blocked = client.patch(
+        "/api/v1/auth/me/profile", json={"display_name": "未验证用户"},
+        cookies=cookies, headers=csrf,
+    )
+    assert blocked.status_code == 403, blocked.text
+    assert blocked.json()["code"] == "EMAIL_NOT_VERIFIED"
+
+    # 补发验证属于自助白名单；注册时那封仍在 60 秒冷却内，返回 429 而不是 403，
+    # 证明请求已穿过邮箱验证闸门。
+    resend = client.post("/api/v1/auth/send-verification", cookies=cookies, headers=csrf)
+    assert resend.status_code == 429, resend.text
+    assert resend.json()["code"] == "EMAIL_RATE_LIMITED"
+
+    with _conn(client) as connection:
+        connection.execute(
+            "UPDATE mt_users SET email_verified_at_ms=1 WHERE id=?", (account["user"]["id"],),
+        )
+        connection.commit()
+    allowed = client.patch(
+        "/api/v1/auth/me/profile", json={"display_name": "已验证用户"},
+        cookies=cookies, headers=csrf,
+    )
+    assert allowed.status_code == 200, allowed.text
+    assert allowed.json()["user"]["display_name"] == "已验证用户"
+
+
+class _FakeSMTP:
+    instances = []
+
+    def __init__(self, host, port, timeout):
+        self.host, self.port, self.timeout = host, port, timeout
+        self.calls = []
+        self.__class__.instances.append(self)
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *exc):
+        return False
+
+    def starttls(self):
+        self.calls.append("starttls")
+
+    def login(self, username, password):
+        self.calls.append("login")
+
+    def send_message(self, message):
+        self.calls.append("send")
+
+
+def test_smtp_465_uses_implicit_ssl_without_starttls(monkeypatch):
+    from app.config import mail_settings
+    from app.multitenant import auth as auth_module
+
+    monkeypatch.setenv("MT_MAIL_MODE", "smtp")
+    monkeypatch.setenv("SMTP_HOST", "smtp.exmail.qq.com")
+    monkeypatch.setenv("SMTP_PORT", "465")
+    monkeypatch.setenv("SMTP_FROM", "admin@example.invalid")
+    settings = mail_settings()
+    assert settings["smtp"]["security"] == "ssl"
+    assert settings["smtp"]["starttls"] is False
+
+    created = []
+
+    class FakeSSL(_FakeSMTP):
+        def __init__(self, *args, **kwargs):
+            super().__init__(*args, **kwargs)
+            created.append(("ssl", self))
+
+    class FakePlain(_FakeSMTP):
+        def __init__(self, *args, **kwargs):
+            super().__init__(*args, **kwargs)
+            created.append(("plain", self))
+
+    monkeypatch.setattr(auth_module.smtplib, "SMTP_SSL", FakeSSL)
+    monkeypatch.setattr(auth_module.smtplib, "SMTP", FakePlain)
+    with auth_module._open_smtp(settings["smtp"]) as smtp:
+        assert isinstance(smtp, FakeSSL)
+        smtp.starttls() if settings["smtp"]["starttls"] else None
+    assert [kind for kind, _ in created] == ["ssl"]
+
+
+def test_smtp_587_uses_starttls(monkeypatch):
+    from app.config import mail_settings
+
+    monkeypatch.setenv("SMTP_PORT", "587")
+    monkeypatch.delenv("SMTP_SECURITY", raising=False)
+    settings = mail_settings()["smtp"]
+    assert settings["security"] == "starttls"
+    assert settings["starttls"] is True
+
+
+def test_production_sandbox_mail_never_returns_debug_token(client, monkeypatch):
+    """生产 sandbox 不得把验证/找回链接放进响应，否则等于绕过邮箱所有权。"""
+    monkeypatch.setenv("MARGUERITE_ENV", "production")
+    response = client.post("/api/v1/auth/register", json={
+        "email": "sandbox-prod@example.invalid",
+        "password": PASSWORD,
+        "org_name": "Sandbox Prod",
+        "agreements": _agreements(client),
+    })
+    assert response.status_code == 201, response.text
+    delivery = response.json()["delivery"]
+    assert delivery["mode"] == "sandbox"
+    assert "debug_url" not in delivery
+    assert "不返回验证链接" in delivery["warning"]
+
+    recovery = client.post(
+        "/api/v1/auth/password/forgot", json={"email": "sandbox-prod@example.invalid"},
+    )
+    assert recovery.status_code == 200, recovery.text
+    assert "debug_url" not in recovery.json()["delivery"]

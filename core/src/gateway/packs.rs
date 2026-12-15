@@ -135,14 +135,12 @@ fn resolve_image_provider_at(
     models_path: &std::path::Path,
     explicit_profile: Option<&str>,
 ) -> Result<ImageProvider, ImageResolveError> {
-    let selector =
-        crate::model::selector::ModelSelector::with_path(models_path.to_path_buf()).map_err(
-            |err| ImageResolveError {
-                code: "IMAGE_PROVIDER_UNRESOLVED",
-                error: format!("无法读取模型档案（{}）: {err}", models_path.display()),
-                remedy: Some("去设置页检查模型档案是否损坏，或重新添加一个图像档案".into()),
-            },
-        )?;
+    let selector = crate::model::selector::ModelSelector::with_path(models_path.to_path_buf())
+        .map_err(|err| ImageResolveError {
+            code: "IMAGE_PROVIDER_UNRESOLVED",
+            error: format!("无法读取模型档案（{}）: {err}", models_path.display()),
+            remedy: Some("去设置页检查模型档案是否损坏，或重新添加一个图像档案".into()),
+        })?;
     let registry = selector.registry();
     let explicit = explicit_profile
         .map(str::trim)
@@ -217,8 +215,7 @@ fn finish_image_provider(
                 profile.id, profile.base_url
             ),
             remedy: Some(
-                "去设置页为该图像档案配置密钥，或在 .env 里写 MARGUERITE_API_KEY_<档案ID>"
-                    .into(),
+                "去设置页为该图像档案配置密钥，或在 .env 里写 MARGUERITE_API_KEY_<档案ID>".into(),
             ),
         });
     }
@@ -240,10 +237,7 @@ fn resolve_image_provider() -> Result<ImageProvider, ImageResolveError> {
     let explicit = std::env::var(IMAGE_PROFILE_ENV)
         .ok()
         .filter(|value| !value.trim().is_empty());
-    resolve_image_provider_at(
-        &crate::model::selector::models_path(),
-        explicit.as_deref(),
-    )
+    resolve_image_provider_at(&crate::model::selector::models_path(), explicit.as_deref())
 }
 
 fn python_bin() -> String {
@@ -913,7 +907,10 @@ mod tests {
             "https://api.example.com/v1/images/edits"
         );
         assert_eq!(
-            image_endpoint_for("https://api.example.com/v1", Some("https://other.example.com/img")),
+            image_endpoint_for(
+                "https://api.example.com/v1",
+                Some("https://other.example.com/img")
+            ),
             "https://other.example.com/img"
         );
     }

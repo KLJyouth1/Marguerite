@@ -27,14 +27,24 @@ const BASE_PROPS = {
   voiceReady: true,
 }
 
-async function mountComposer() {
+async function mountComposer(selectionStart = 0, selectionEnd = 0, modelValue = '') {
   const el = document.createElement('div')
   document.body.appendChild(el)
-  const app = createApp(ChatComposer, BASE_PROPS)
+  const app = createApp(ChatComposer, {
+    ...BASE_PROPS,
+    modelValue,
+    selectionStart,
+    selectionEnd,
+    'onUpdate:selectionStart': () => {},
+    'onUpdate:selectionEnd': () => {},
+  })
   // composer 现在内嵌 ChatModelPicker（依赖 rpc store），挂载必须带 Pinia。
   app.use(createPinia())
   app.use(i18n)
-  const vm = app.mount(el) as unknown as { focusTextarea: () => void }
+  const vm = app.mount(el) as unknown as {
+    focusTextarea: () => void
+    restoreSelection: () => void
+  }
   await nextTick()
   const textarea = el.querySelector<HTMLTextAreaElement>('.chat-textarea')
   expect(textarea).toBeTruthy()
@@ -57,6 +67,50 @@ describe('ChatComposer focus contract', () => {
     await nextTick()
 
     expect(focus).toHaveBeenCalledOnce()
+    app.unmount()
+  })
+
+  it('restores the selected range, not only the caret start', async () => {
+    vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('visible')
+    vi.spyOn(document, 'hasFocus').mockReturnValue(true)
+    const { app, textarea, vm } = await mountComposer(
+      8,
+      20,
+      'explain this exact passage please',
+    )
+    Object.defineProperty(textarea, 'selectionStart', {
+      configurable: true,
+      writable: true,
+      value: 0,
+    })
+    Object.defineProperty(textarea, 'selectionEnd', {
+      configurable: true,
+      writable: true,
+      value: 0,
+    })
+    const setSelectionRange = vi.spyOn(textarea, 'setSelectionRange')
+
+    vm.focusTextarea()
+    await nextTick()
+
+    expect(setSelectionRange).toHaveBeenCalledWith(8, 20)
+    app.unmount()
+  })
+
+  it('restores selection after session switching without focusing the textarea', async () => {
+    const { app, textarea, vm } = await mountComposer(
+      8,
+      20,
+      'explain this exact passage please',
+    )
+    const focus = vi.spyOn(textarea, 'focus')
+    const setSelectionRange = vi.spyOn(textarea, 'setSelectionRange')
+
+    vm.restoreSelection()
+    await nextTick()
+
+    expect(setSelectionRange).toHaveBeenCalledWith(8, 20)
+    expect(focus).not.toHaveBeenCalled()
     app.unmount()
   })
 

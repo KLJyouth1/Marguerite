@@ -383,7 +383,7 @@ function requestRetry(): void {
 .why__error {
   display: flex;
   align-items: flex-start;
-  gap: 6px;
+  gap: var(--sp-2);
   margin: 0;
   padding: 7px 10px;
   border: 1px solid color-mix(in srgb, var(--danger) 45%, var(--hairline));
@@ -396,7 +396,7 @@ function requestRetry(): void {
 .why__meta {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: var(--sp-2);
   flex-wrap: wrap;
   font-size: var(--fs-2xs);
   color: var(--text-dim);
@@ -413,7 +413,7 @@ function requestRetry(): void {
 .why__section {
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: var(--sp-2);
   padding-bottom: var(--sp-3);
   border-bottom: 1px solid var(--hairline);
 }
@@ -437,7 +437,7 @@ function requestRetry(): void {
 }
 
 .why__subtitle {
-  margin: 4px 0 0;
+  margin: var(--sp-1) 0 0;
   font-size: var(--fs-2xs);
   font-weight: 600;
   color: var(--text-dim);
@@ -446,7 +446,7 @@ function requestRetry(): void {
 .why__chain {
   display: flex;
   flex-direction: column;
-  gap: 5px;
+  gap: var(--sp-1);
   margin: 0;
   padding: 0;
   list-style: none;
@@ -464,7 +464,7 @@ function requestRetry(): void {
 }
 
 .why__link--d1 {
-  margin-left: 14px;
+  margin-left: var(--sp-4);
 }
 
 .why__link--d2 {
@@ -499,7 +499,7 @@ function requestRetry(): void {
 .why__linkTop {
   display: flex;
   align-items: baseline;
-  gap: 6px;
+  gap: var(--sp-2);
 }
 
 .why__step {
@@ -509,7 +509,7 @@ function requestRetry(): void {
 }
 
 .why__kind {
-  padding: 0 6px;
+  padding: 0 var(--sp-2);
   border-radius: 999px;
   border: 1px solid var(--hairline);
   font-size: var(--fs-2xs);
@@ -551,7 +551,7 @@ function requestRetry(): void {
 .why__cite {
   display: flex;
   align-items: baseline;
-  gap: 5px;
+  gap: var(--sp-1);
   margin: 0;
   font-size: var(--fs-2xs);
 }
@@ -567,14 +567,14 @@ function requestRetry(): void {
   color: var(--text);
   border: 1px solid var(--hairline);
   border-radius: var(--radius-xs);
-  padding: 0 4px;
+  padding: 0 var(--sp-1);
   word-break: break-all;
 }
 
 .why__notice {
   display: flex;
   align-items: flex-start;
-  gap: 6px;
+  gap: var(--sp-2);
   margin: 0;
   padding: 6px 9px;
   border-radius: var(--radius-xs);
@@ -591,14 +591,14 @@ function requestRetry(): void {
 .why__grid {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
-  gap: 6px;
+  gap: var(--sp-2);
 }
 
 .why__cell {
   display: flex;
   flex-direction: column;
   gap: 1px;
-  padding: 5px 8px;
+  padding: var(--sp-1) var(--sp-2);
   border: 1px solid var(--hairline);
   border-radius: var(--radius-xs);
   background: var(--card);
@@ -625,7 +625,7 @@ function requestRetry(): void {
 .why__table th,
 .why__table td {
   text-align: left;
-  padding: 4px 6px;
+  padding: var(--sp-1) var(--sp-2);
   border-bottom: 1px solid var(--hairline);
 }
 
@@ -635,8 +635,8 @@ function requestRetry(): void {
   font-size: var(--fs-2xs);
 }
 
-.why__numCol {
-  text-align: right !important;
+.why__table .why__numCol {
+  text-align: right;
   font-variant-numeric: tabular-nums;
 }
 
@@ -650,7 +650,7 @@ function requestRetry(): void {
 
 .why__dim {
   color: var(--text-dim);
-  margin-left: 4px;
+  margin-left: var(--sp-1);
 }
 
 .why__mono {
@@ -661,7 +661,7 @@ function requestRetry(): void {
 .why__gaps {
   display: flex;
   flex-direction: column;
-  gap: 4px;
+  gap: var(--sp-1);
   margin: 0;
   padding: 0;
   list-style: none;
@@ -669,7 +669,7 @@ function requestRetry(): void {
 
 .why__gaps li {
   display: flex;
-  gap: 6px;
+  gap: var(--sp-2);
   align-items: baseline;
   color: var(--text-dim);
   font-size: var(--fs-2xs);
@@ -677,7 +677,7 @@ function requestRetry(): void {
 
 .why__next {
   border-left: 2px solid color-mix(in srgb, var(--accent) 45%, var(--hairline));
-  padding-left: 10px;
+  padding-left: var(--sp-3);
   border-bottom: none;
 }
 
@@ -692,15 +692,15 @@ function requestRetry(): void {
 .why__foot {
   display: flex;
   justify-content: flex-end;
-  gap: 8px;
+  gap: var(--sp-2);
   margin-top: auto;
 }
 
 .why__btn {
   display: inline-flex;
   align-items: center;
-  gap: 5px;
-  padding: 4px 12px;
+  gap: var(--sp-1);
+  padding: var(--sp-1) var(--sp-3);
   border: 1px solid var(--hairline);
   border-radius: 999px;
   background: transparent;
@@ -737,7 +737,7 @@ function requestRetry(): void {
   .why__link--d2,
   .why__link--d3,
   .why__link--d4 {
-    margin-left: 8px;
+    margin-left: var(--sp-2);
   }
 }
 </style>

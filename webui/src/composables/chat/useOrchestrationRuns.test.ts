@@ -194,6 +194,28 @@ describe('useOrchestrationRuns', () => {
     expect(model.runs.value[0].runId).toBe('run-7')
   })
 
+  it('被上限挤掉的更早编排要计数，刷新后这句计数不能丢', async () => {
+    const model = useOrchestrationRuns(ref(SESSION))
+    for (let i = 0; i < 8; i += 1) {
+      model.handleFrame({
+        payload: { kind: 'orchestration', phase: 'run_started', runId: `run-${i}`, form: 'team' },
+        meta: { session: SESSION },
+      })
+    }
+    expect(model.runs.value).toHaveLength(6)
+    expect(model.droppedRuns.value).toBe(2)
+    await nextTick()
+
+    // 刷新：进程内缓存清空，只剩 localStorage 快照。
+    __resetOrchestrationRunsCache()
+    const restored = useOrchestrationRuns(ref(SESSION))
+    expect(restored.droppedRuns.value).toBe(2)
+
+    restored.clear()
+    await nextTick()
+    expect(localStorage.getItem(`marguerite.chat.orchRuns.v1:${SESSION}`)).toBeNull()
+  })
+
   // 刷新/重启后仍能看到执行过程：已结束的编排落 localStorage，按会话分桶。
   it('刷新后恢复已结束的编排，且不串会话', async () => {
     const model = useOrchestrationRuns(ref(SESSION))

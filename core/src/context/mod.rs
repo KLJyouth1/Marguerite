@@ -3,6 +3,7 @@
 //! 极致利用 token：按语义边界分页、LRU 摘要缓存、预算压缩策略。
 
 pub mod auto_expand;
+pub mod big_picture;
 pub mod budget;
 pub mod budget_ledger;
 pub mod cache;
@@ -15,8 +16,10 @@ pub mod middle_truncate;
 pub mod optimize;
 pub mod paging;
 pub mod prefix_guard;
+pub mod prefix_plan;
 pub mod pressure;
 pub mod project_docs;
+pub mod recipe;
 pub mod session;
 pub mod spool;
 

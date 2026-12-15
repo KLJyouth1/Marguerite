@@ -69,7 +69,10 @@ mod tests {
 
     #[test]
     fn classify_maps_physical_actuation_to_l3() {
-        assert_eq!(HazardLevel::classify("lock"), HazardLevel::PhysicalActuation);
+        assert_eq!(
+            HazardLevel::classify("lock"),
+            HazardLevel::PhysicalActuation
+        );
         assert_eq!(
             HazardLevel::classify("garage_door"),
             HazardLevel::PhysicalActuation
@@ -80,14 +83,22 @@ mod tests {
     #[test]
     fn classify_maps_approval_domains_to_l2() {
         for d in ["climate", "cover", "valve"] {
-            assert_eq!(HazardLevel::classify(d), HazardLevel::RequiresApproval, "domain={d}");
+            assert_eq!(
+                HazardLevel::classify(d),
+                HazardLevel::RequiresApproval,
+                "domain={d}"
+            );
         }
     }
 
     #[test]
     fn classify_maps_safe_writes_to_l1() {
         for d in ["light", "switch", "fan"] {
-            assert_eq!(HazardLevel::classify(d), HazardLevel::SafeAuto, "domain={d}");
+            assert_eq!(
+                HazardLevel::classify(d),
+                HazardLevel::SafeAuto,
+                "domain={d}"
+            );
         }
     }
 

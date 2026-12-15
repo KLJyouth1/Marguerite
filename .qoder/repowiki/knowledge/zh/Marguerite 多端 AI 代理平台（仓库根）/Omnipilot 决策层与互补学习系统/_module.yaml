@@ -1,0 +1,28 @@
+schema_version: 1
+module_path: omnipilot
+title: Omnipilot 决策层与互补学习系统
+scope:
+    - omnipilot/
+source_files: []
+depends_on: []
+related_to:
+    - path: core_engine/model_provider_layer
+      reason: Omnipilot 决策层依赖模型提供者抽象的选模型、配对与提示词能力实现 Choice/Noul/Score 三路策略
+kk_module_id: 14c2f6fe-46c5-4987-b661-f5a58e8a0029
+kk_ordinal: 11
+kk_cards:
+    architecture_design:
+        id: 387e921e-9c4f-4fbf-a88f-afacdb933956
+        title: Omnipilot 决策层与互补学习系统
+    coding_conventions:
+        id: e64f42cc-4557-410a-96b5-14664038d2de
+        title: Omnipilot 决策层与互补学习系统
+    overview:
+        id: 88b01ad5-c3cc-45e6-8c5f-b92ef916d700
+        title: Omnipilot 决策层与互补学习系统
+    tech_stack:
+        id: 1314b2d0-6bb4-4192-85eb-cffff483254e
+        title: Omnipilot 决策层与互补学习系统
+    unique_setup_and_commands:
+        id: 9ecb2213-6c21-4ae5-a868-500a22921637
+        title: Omnipilot 决策层与互补学习系统

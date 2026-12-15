@@ -177,10 +177,7 @@ fn collect_artifact<F>(
     match collect(opts) {
         Ok((text, truncated)) => {
             if truncated {
-                truncations.push(format!(
-                    "{name}（上限 {} 字节）",
-                    opts.max_artifact_bytes
-                ));
+                truncations.push(format!("{name}（上限 {} 字节）", opts.max_artifact_bytes));
             }
             match write_text(builder, name, &text) {
                 Ok(()) => entries.push(name.to_string()),
@@ -224,7 +221,9 @@ fn read_tail(path: &Path, cap: usize) -> (String, bool) {
         let Ok(mut f) = std::fs::File::open(path) else {
             return (String::new(), false);
         };
-        if f.seek(SeekFrom::Start(size.saturating_sub(cap as u64))).is_err() {
+        if f.seek(SeekFrom::Start(size.saturating_sub(cap as u64)))
+            .is_err()
+        {
             return (String::new(), false);
         }
         let mut buf = Vec::new();
@@ -238,7 +237,11 @@ fn read_tail(path: &Path, cap: usize) -> (String, bool) {
     if size > cap as u64 {
         truncated = true;
         // 丢掉首个不完整行（含它自己）：半截 `key=value` 会整体漏过脱敏。
-        let idx = body.iter().position(|b| *b == b'\n').map(|i| i + 1).unwrap_or(body.len());
+        let idx = body
+            .iter()
+            .position(|b| *b == b'\n')
+            .map(|i| i + 1)
+            .unwrap_or(body.len());
         body = body[idx..].to_vec();
     }
     let mut text = String::from_utf8_lossy(&body).into_owned();
@@ -305,10 +308,7 @@ fn collect_sidecar_logs(
 ) {
     let dir = crate::pyengine::sidecar::sidecar_log_dir();
     let Ok(read_dir) = std::fs::read_dir(&dir) else {
-        collection_errors.push(format!(
-            "sidecar/: 日志目录不可读: {}",
-            dir.display()
-        ));
+        collection_errors.push(format!("sidecar/: 日志目录不可读: {}", dir.display()));
         return;
     };
     let mut files: Vec<PathBuf> = read_dir
@@ -330,7 +330,11 @@ fn collect_sidecar_logs(
         let entry_name = format!("sidecar/{name}");
         let (text, truncated) = read_tail(&path, opts.max_artifact_bytes);
         if truncated {
-            truncations.push(format!("{entry_name}（源 {}，上限 {} 字节）", path.display(), opts.max_artifact_bytes));
+            truncations.push(format!(
+                "{entry_name}（源 {}，上限 {} 字节）",
+                path.display(),
+                opts.max_artifact_bytes
+            ));
         }
         match write_text(builder, &entry_name, &text) {
             Ok(()) => entries.push(entry_name),
@@ -453,7 +457,10 @@ mod tests {
         let dest = dir.join("out.tar");
         let manifest = export_bundle(&dest, &BundleOptions::default()).unwrap();
         assert!(
-            manifest.excluded.iter().any(|x| x.contains("skill_block.jsonl")),
+            manifest
+                .excluded
+                .iter()
+                .any(|x| x.contains("skill_block.jsonl")),
             "排除项必须被显式记账: {:?}",
             manifest.excluded
         );
@@ -608,7 +615,10 @@ mod tests {
         // ⚠️ 必须用 `extension()` 而不是 `Path::ends_with(".tar")`：
         // `Path::ends_with` 比的是**路径分量**，`"x.tar"` 不等于分量 `".tar"`，
         // 那个写法恒为 false。
-        assert_eq!(resolve_output(None, 0).extension(), Some(std::ffi::OsStr::new("tar")));
+        assert_eq!(
+            resolve_output(None, 0).extension(),
+            Some(std::ffi::OsStr::new("tar"))
+        );
     }
 
     #[test]

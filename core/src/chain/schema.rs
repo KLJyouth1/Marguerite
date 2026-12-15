@@ -255,7 +255,10 @@ mod tests {
         let ctx = ChainContext::new(HashMap::from([
             ("file".into(), serde_json::json!("short.rs")),
             ("file2".into(), serde_json::json!("long.rs")),
-            ("literal".into(), serde_json::json!("$file must stay literal")),
+            (
+                "literal".into(),
+                serde_json::json!("$file must stay literal"),
+            ),
         ]));
         assert_eq!(ctx.interpolate_str("$file2 / $file"), "long.rs / short.rs");
         assert_eq!(

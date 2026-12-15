@@ -63,7 +63,7 @@ python scripts/check-design-authority.py --write-baseline  # 只接受更好的�
 | 640px | 28 | [`chat-view.css:807`](file:///d:/Downloads/Marguerite/webui/src/styles/chat-view.css#L807)、[`ChatComposer.vue:1718`](file:///d:/Downloads/Marguerite/webui/src/components/chat/ChatComposer.vue#L1718) |
 | 720px | 26 | [`attention-system.css:44`](file:///d:/Downloads/Marguerite/webui/src/styles/attention-system.css#L44)、[`BootOrchestra.vue:579`](file:///d:/Downloads/Marguerite/webui/src/components/boot/BootOrchestra.vue#L579) |
 | 760px | 16 | [`control-visual-system.css:694`](file:///d:/Downloads/Marguerite/webui/src/styles/control-visual-system.css#L694) |
-| 480px | 13 | [`ActivityDisclosure.vue:437`](file:///d:/Downloads/Marguerite/webui/src/components/chat/ActivityDisclosure.vue#L437) |
+| 480px | 13 | [`ActivityDisclosure.vue:437`](file:///d:/Downloads/Marguerite/webui/src/components/chat/turn/spine/ActivityDisclosure.vue#L437) |
 | 560px | 10 | [`control-visual-system.css:962`](file:///d:/Downloads/Marguerite/webui/src/styles/control-visual-system.css#L962) |
 | 520px | 9 | [`LineComposer.vue:669`](file:///d:/Downloads/Marguerite/webui/src/components/chat/line/LineComposer.vue#L669) |
 | 479px | 8 | [`base.css:2474`](file:///d:/Downloads/Marguerite/webui/src/assets/base.css#L2474)、[`chat-view.css:1367`](file:///d:/Downloads/Marguerite/webui/src/styles/chat-view.css#L1367) |
@@ -76,7 +76,7 @@ python scripts/check-design-authority.py --write-baseline  # 只接受更好的�
 - 首跑：`token=1821`、`raw=3264`、`mixed=92`，覆盖率 **35.1%**。
 - 直写 px 的前 5 名：`6px` 318 次、`8px` 302 次、`4px` 210 次、`2px` 174 次、`10px` 165 次。
 - token 阶梯是 `4/8/12/18/24/30/40`；`6px` 与 `10px` 根本不在阶梯上，却各出现 300+/165 次。
-- 单个组件内的例子：[`DeliveryReceiptCard.vue:347`](file:///d:/Downloads/Marguerite/webui/src/components/chat/DeliveryReceiptCard.vue#L347) `padding:1px 7px`、[`:365`](file:///d:/Downloads/Marguerite/webui/src/components/chat/DeliveryReceiptCard.vue#L365) `0 10px 8px`、[`:371`](file:///d:/Downloads/Marguerite/webui/src/components/chat/DeliveryReceiptCard.vue#L371) `2px 10px 8px`、[`:380`](file:///d:/Downloads/Marguerite/webui/src/components/chat/DeliveryReceiptCard.vue#L380) `0 0 4px` —— 四行里出现 1/2/4/7/8/10 六个值，其中 1/2/7/10 都不在阶梯上。
+- 单个组件内的例子：[`DeliveryReceiptCard.vue:347`](file:///d:/Downloads/Marguerite/webui/src/components/chat/turn/receipt/DeliveryReceiptCard.vue#L347) `padding:1px 7px`、[`:365`](file:///d:/Downloads/Marguerite/webui/src/components/chat/turn/receipt/DeliveryReceiptCard.vue#L365) `0 10px 8px`、[`:371`](file:///d:/Downloads/Marguerite/webui/src/components/chat/turn/receipt/DeliveryReceiptCard.vue#L371) `2px 10px 8px`、[`:380`](file:///d:/Downloads/Marguerite/webui/src/components/chat/turn/receipt/DeliveryReceiptCard.vue#L380) `0 0 4px` —— 四行里出现 1/2/4/7/8/10 六个值，其中 1/2/7/10 都不在阶梯上。
 
 #### 超时：16 个 TIMEOUT 常量，HTTP 族 10/15/30/300s
 
@@ -130,7 +130,7 @@ python scripts/check-design-authority.py --write-baseline  # 只接受更好的�
 
 ### 2.3 重复样式与样式补丁
 
-- **`!important` 90 处**（首跑）。当前热点：[`base.css`](file:///d:/Downloads/Marguerite/webui/src/assets/base.css) 17、[`ChatComposer.vue`](file:///d:/Downloads/Marguerite/webui/src/components/chat/ChatComposer.vue) 15、[`DesktopPet.vue`](file:///d:/Downloads/Marguerite/webui/src/components/pet/DesktopPet.vue) 8、[`MetaSkillSetupCard.vue`](file:///d:/Downloads/Marguerite/webui/src/components/chat/MetaSkillSetupCard.vue) 5、[`PetOverlayView.vue`](file:///d:/Downloads/Marguerite/webui/src/views/PetOverlayView.vue) 4。
+- **`!important` 90 处**（首跑）。当前热点：[`base.css`](file:///d:/Downloads/Marguerite/webui/src/assets/base.css) 17、[`ChatComposer.vue`](file:///d:/Downloads/Marguerite/webui/src/components/chat/ChatComposer.vue) 15、[`DesktopPet.vue`](../../artifacts/recovery-staging-2026-11-13/DesktopPet.vue) 8、[`MetaSkillSetupCard.vue`](file:///d:/Downloads/Marguerite/webui/src/components/chat/MetaSkillSetupCard.vue) 5、[`PetOverlayView.vue`](file:///d:/Downloads/Marguerite/webui/src/views/PetOverlayView.vue) 4。
 - **composer 表面 6 个文件、101 处匹配**：`ChatComposer.vue` 57、`apple-modern.css` 17、`chat-view.css` 13、`chat-surface-v2.css` 8、`marguerite-night/world.css` 7、`ChatView.vue` 1。
 - **`.modal-overlay` 7 份复制**（见 §0 第 4 条）。
 - **reduced-motion 160 处 / 127 文件**：每个组件自己写 `@media (prefers-reduced-motion: reduce)`，而不是一个全局 kill-switch + 少量例外。全局兜底在 [`base.css:2548-2552`](file:///d:/Downloads/Marguerite/webui/src/assets/base.css#L2548-L2552)、[`a11y-overrides.css:25-27`](file:///d:/Downloads/Marguerite/webui/src/styles/a11y-overrides.css#L25-L27)，但复制没有停止。
@@ -146,10 +146,10 @@ python scripts/check-design-authority.py --write-baseline  # 只接受更好的�
 
 - 解析后的不同字号：**49 个**；其中 8–32px 文本区间 45 个。
 - 最高频：13px 898 次、14px 516 次、11px 354 次、12px 313 次、10px 190 次、10.5px 82 次、16px 68 次、11.5px 60 次、19px 39 次、12.5px 28 次。
-- **<11px 声明 306 条**。其中 1 条是 SVG 地图标签 [`IslandView.vue:688`](file:///d:/Downloads/Marguerite/webui/src/views/IslandView.vue#L688) `2.6px`，1 条是把警告三角当文字画 [`SettingsDialog.vue:1130`](file:///d:/Downloads/Marguerite/webui/src/components/settings/SettingsDialog.vue#L1130) `7px`；其余是 8–10.5px 的 UI 标签，例如 [`RouterFxStrip.vue:861`](file:///d:/Downloads/Marguerite/webui/src/components/chat/RouterFxStrip.vue#L861) `8.5px`、[`DeliveryReceiptCard.vue:349`](file:///d:/Downloads/Marguerite/webui/src/components/chat/DeliveryReceiptCard.vue#L349) `10.5px`。
+- **<11px 声明 306 条**。其中 1 条是 SVG 地图标签 [`IslandView.vue:688`](file:///d:/Downloads/Marguerite/webui/src/views/IslandView.vue#L688) `2.6px`，1 条是把警告三角当文字画 [`SettingsDialog.vue:1130`](file:///d:/Downloads/Marguerite/webui/src/components/settings/SettingsDialog.vue#L1130) `7px`；其余是 8–10.5px 的 UI 标签，例如 [`RouterFxStrip.vue:861`](file:///d:/Downloads/Marguerite/webui/src/components/chat/RouterFxStrip.vue#L861) `8.5px`、[`DeliveryReceiptCard.vue:349`](file:///d:/Downloads/Marguerite/webui/src/components/chat/turn/receipt/DeliveryReceiptCard.vue#L349) `10.5px`。
 - **29 条无法静态解析**（`em`/`clamp`/`inherit`/无 fallback token），所以真实层级数只可能比 49 更高。
 - **两套/三套 token 家族**：`--fs-*`（13/14/16/19/26/32）与 `--shell-font-*`（12/11）并存；`chat-surface-v2.css:32` 又加 `--chat-content-size:0.9375rem`（15px）。这直接违反「正文 12 / 次要 11 起」的单一权威：`--fs-xs` 从 13 起，shell 从 12/11 起，新层从 15 起。
-- **7 条引用未定义 token**：`--fs-2xs` 5 次（[`OrchestrationRunCard.vue:893`](file:///d:/Downloads/Marguerite/webui/src/components/chat/OrchestrationRunCard.vue#L893) 等，靠 fallback 11px）、`--fs-base` 1 次（[`ClarifyCard.vue:714`](file:///d:/Downloads/Marguerite/webui/src/components/chat/ClarifyCard.vue#L714)）、`--font-size-sm` 1 次（[`TerminalPanel.vue:367`](file:///d:/Downloads/Marguerite/webui/src/components/workbench/TerminalPanel.vue#L367)）。
+- **7 条引用未定义 token**：`--fs-2xs` 5 次（[`OrchestrationRunCard.vue:893`](file:///d:/Downloads/Marguerite/webui/src/components/chat/OrchestrationRunCard.vue#L893) 等，靠 fallback 11px）、`--fs-base` 1 次（[`ClarifyCard.vue:714`](file:///d:/Downloads/Marguerite/webui/src/components/chat/turn/interrupt/ClarifyCard.vue#L714)）、`--font-size-sm` 1 次（[`TerminalPanel.vue:367`](file:///d:/Downloads/Marguerite/webui/src/components/workbench/TerminalPanel.vue#L367)）。
 
 ### 2.5 动效时长：90 条 >400ms，全部是 animation
 
@@ -279,7 +279,7 @@ python scripts/check-design-authority.py --write-baseline  # 只接受更好的�
 |---|---|---|---|
 | P0-1 | 7 份 `.modal-overlay` 收成 1 个 `ModalShell` / 全局类；`ConfirmModal` 保留 `modal-top` prop | §0 第 4 条的 7 个文件 | `npx vitest run webui/src/components/ConfirmModal.a11y.test.ts webui/src/styles/layers.contract.test.ts`；7 个弹窗截图逐一对比；门禁 `modal_overlay_files=1` |
 | P0-2 | 90 条裸动效时长改为 token（值不变，只换写法） | §2.5 清单 | 门禁 `motion_over_limit=0`；同一页面在 `prefers-reduced-motion: reduce` 下截图；不新增 `!important` |
-| P0-3 | 消除 7 条未定义字号 token：定义 `--fs-2xs` 或改用 11px token；删 `--fs-base`/`--font-size-sm` 的 fallback 依赖 | [`OrchestrationRunCard.vue:893`](file:///d:/Downloads/Marguerite/webui/src/components/chat/OrchestrationRunCard.vue#L893)、[`ClarifyCard.vue:714`](file:///d:/Downloads/Marguerite/webui/src/components/chat/ClarifyCard.vue#L714)、[`TerminalPanel.vue:367`](file:///d:/Downloads/Marguerite/webui/src/components/workbench/TerminalPanel.vue#L367) | 门禁 `undefined_font_token_usages=0`；`vue-tsc`；三处组件截图对比 |
+| P0-3 | 消除 7 条未定义字号 token：定义 `--fs-2xs` 或改用 11px token；删 `--fs-base`/`--font-size-sm` 的 fallback 依赖 | [`OrchestrationRunCard.vue:893`](file:///d:/Downloads/Marguerite/webui/src/components/chat/OrchestrationRunCard.vue#L893)、[`ClarifyCard.vue:714`](file:///d:/Downloads/Marguerite/webui/src/components/chat/turn/interrupt/ClarifyCard.vue#L714)、[`TerminalPanel.vue:367`](file:///d:/Downloads/Marguerite/webui/src/components/workbench/TerminalPanel.vue#L367) | 门禁 `undefined_font_token_usages=0`；`vue-tsc`；三处组件截图对比 |
 
 ### P1 — 设计权威收口（会改变布局，必须看截图）
 

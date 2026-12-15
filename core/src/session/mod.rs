@@ -2,6 +2,7 @@
 
 pub mod acceptance;
 pub mod fork;
+pub mod persona_prefs;
 pub mod rollback;
 pub mod thinking_prefs;
 pub mod turn_anchor;

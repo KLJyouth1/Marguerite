@@ -124,7 +124,7 @@ StageNode {
 
 ### 3.5 产物 chip（复用现有组件）
 
-复用 [ArtifactChip.vue](../../webui/src/components/chat/ArtifactChip.vue)：`[icon] 文件名 · 大小`，点击 → L3 条目；右键 → 复制路径/在文件夹中显示。
+复用 [ArtifactChip.vue](../../webui/src/components/chat/turn/tray/ArtifactChip.vue)：`[icon] 文件名 · 大小`，点击 → L3 条目；右键 → 复制路径/在文件夹中显示。
 **唯一改动**：chip 必须携带 `asset_id`（缺则回退 `artifact.id`），这样画布里的缩略和对话里的 chip 是同一个东西。
 
 ## 4. 任务层壳

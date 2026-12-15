@@ -188,8 +188,13 @@ def main() -> int:
     ok("真实迁移建表", expected <= tables, f"{len(tables & expected)}/{len(expected)} 张关键表")
     ok("对账视图存在", "mt_metering_report" in views, sorted(views)[:3].__str__())
 
-    con.execute("INSERT INTO mt_orgs VALUES(?,?,?,?,?)",
-                ("o1", "星野工作室", "active", 1, 1))
+    # 2026-12-04：015_org_kind 给 mt_orgs 加了 org_kind（有默认值），裸 VALUES
+    # 再次因列数不符而崩。与 mt_users 一样改成显式列名，后续加列不再误伤本校验。
+    con.execute(
+        "INSERT INTO mt_orgs(id, name, status, created_at_ms, updated_at_ms)"
+        " VALUES(?,?,?,?,?)",
+        ("o1", "星野工作室", "active", 1, 1),
+    )
     # 2026-11-16：004_user_profile 给 mt_users 加了 display_name/avatar（均有默认值），
     # 裸 VALUES 插入因列数不符而崩。改成显式列名，后续再加列不会再误伤本校验。
     con.execute(

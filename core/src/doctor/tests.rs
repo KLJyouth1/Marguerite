@@ -100,7 +100,11 @@ fn data_dir_writable_probe_checks_the_actual_target() {
     let item = appliance::check_data_dir_write_at(&file);
     std::fs::remove_file(&file).unwrap();
     assert_eq!(item.status, Status::Missing, "detail: {}", item.detail);
-    assert!(item.detail.contains("写入探针失败"), "detail: {}", item.detail);
+    assert!(
+        item.detail.contains("写入探针失败"),
+        "detail: {}",
+        item.detail
+    );
 }
 
 /// 磁盘余量：>2G → OK（用 temp_dir 当前盘实测，本机一般满足）。

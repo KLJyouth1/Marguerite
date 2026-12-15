@@ -228,16 +228,15 @@ pub(crate) async fn approvals_resolve(
         .unwrap_or(false);
     // 「记住同类」：`allow_same_type` 只在真正批准后才落规则。`decide` 会消费挂起项，
     // 所以必须先把快照取出来；拒绝 / 超时都不写任何规则（fail-closed）。
-    let remember_candidate = if approved
-        && parsed.get("choice").and_then(Value::as_str) == Some("allow_same_type")
-    {
-        global_registry()
-            .pending_snapshots()
-            .into_iter()
-            .find(|p| p.id == id)
-    } else {
-        None
-    };
+    let remember_candidate =
+        if approved && parsed.get("choice").and_then(Value::as_str) == Some("allow_same_type") {
+            global_registry()
+                .pending_snapshots()
+                .into_iter()
+                .find(|p| p.id == id)
+        } else {
+            None
+        };
 
     match global_registry().decide(id, approved) {
         DecisionResult::Decided(outcome) => {
@@ -1039,15 +1038,14 @@ mod tests {
             rate_limit_enabled: false,
         };
         let mut headers = HeaderMap::new();
-        headers.insert(
-            header::AUTHORIZATION,
-            HeaderValue::from_static("Bearer t"),
-        );
+        headers.insert(header::AUTHORIZATION, HeaderValue::from_static("Bearer t"));
         let response = approvals_resolve(
             State(std::sync::Arc::new(state)),
             headers,
             axum::http::Uri::from_static("/api/approvals/resolve"),
-            Bytes::from_static(br#"{"id":"ap_missing","approved":true,"choice":"allow_same_type"}"#),
+            Bytes::from_static(
+                br#"{"id":"ap_missing","approved":true,"choice":"allow_same_type"}"#,
+            ),
         )
         .await;
         assert_eq!(
@@ -1066,8 +1064,9 @@ mod tests {
             uuid::Uuid::new_v4()
         ));
         std::fs::create_dir_all(&dir).unwrap();
-        let store =
-            crate::guard::approval_store::ApprovalPolicyStore::load(dir.join("approvals_policy.json"));
+        let store = crate::guard::approval_store::ApprovalPolicyStore::load(
+            dir.join("approvals_policy.json"),
+        );
 
         let (mode, allow, deny) = policy_fields(&store);
         assert_eq!(mode, "prompt");

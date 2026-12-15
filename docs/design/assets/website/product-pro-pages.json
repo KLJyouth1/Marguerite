@@ -1,0 +1,299 @@
+{
+  "generatedAt": "2026-12-05T02:56:14.372Z",
+  "source": "http://127.0.0.1:18899/pro.html",
+  "scope": "pro.html only; does not describe market product.html",
+  "viewports": [
+    1440,
+    1024,
+    768,
+    390
+  ],
+  "screenshots": [
+    "product-pro-1440.png",
+    "product-pro-390.png",
+    "product-pro-hero-1440.png",
+    "product-pro-hero-390.png",
+    "product-pro-plans-1440.png",
+    "product-pro-plans-390.png",
+    "product-pro-nav-390.png",
+    "product-pro-case-1440.png",
+    "product-pro-tokens-1440.png"
+  ],
+  "results": {
+    "desktop": {
+      "viewport": 1440,
+      "scrollWidth": 1440,
+      "overflow": [],
+      "plans": 5,
+      "packs": 5,
+      "models": 1,
+      "matrixRows": 43,
+      "sectionHeights": [
+        {
+          "id": "closing",
+          "height": 591
+        },
+        {
+          "id": "visitor",
+          "height": 497
+        },
+        {
+          "id": "plans",
+          "height": 802
+        },
+        {
+          "id": "rights",
+          "height": 356
+        },
+        {
+          "id": "models",
+          "height": 645
+        },
+        {
+          "id": "case",
+          "height": 1284
+        },
+        {
+          "id": "tokens",
+          "height": 645
+        },
+        {
+          "id": "ledger",
+          "height": 477
+        },
+        {
+          "id": "faq",
+          "height": 565
+        },
+        {
+          "id": "closing",
+          "height": 372
+        }
+      ],
+      "rightsOpen": false,
+      "caseOpen": false,
+      "context": "32,768"
+    },
+    "rightsOpened": {
+      "open": true,
+      "rows": 43,
+      "wrapClient": 1132,
+      "wrapScroll": 1132
+    },
+    "caseOpened": {
+      "open": true,
+      "steps": 11,
+      "frames": 5,
+      "proof": 4
+    },
+    "w1024": {
+      "viewport": 1024,
+      "scrollWidth": 1024,
+      "overflow": [],
+      "plans": 5,
+      "packs": 5,
+      "models": 1,
+      "matrixRows": 43,
+      "sectionHeights": [
+        {
+          "id": "closing",
+          "height": 922
+        },
+        {
+          "id": "visitor",
+          "height": 467
+        },
+        {
+          "id": "plans",
+          "height": 1208
+        },
+        {
+          "id": "rights",
+          "height": 326
+        },
+        {
+          "id": "models",
+          "height": 615
+        },
+        {
+          "id": "case",
+          "height": 1121
+        },
+        {
+          "id": "tokens",
+          "height": 999
+        },
+        {
+          "id": "ledger",
+          "height": 447
+        },
+        {
+          "id": "faq",
+          "height": 535
+        },
+        {
+          "id": "closing",
+          "height": 335
+        }
+      ],
+      "rightsOpen": false,
+      "caseOpen": false,
+      "context": "32,768"
+    },
+    "w768": {
+      "viewport": 768,
+      "scrollWidth": 768,
+      "overflow": [],
+      "plans": 5,
+      "packs": 5,
+      "models": 1,
+      "matrixRows": 43,
+      "sectionHeights": [
+        {
+          "id": "closing",
+          "height": 864
+        },
+        {
+          "id": "visitor",
+          "height": 673
+        },
+        {
+          "id": "plans",
+          "height": 1557
+        },
+        {
+          "id": "rights",
+          "height": 294
+        },
+        {
+          "id": "models",
+          "height": 582
+        },
+        {
+          "id": "case",
+          "height": 938
+        },
+        {
+          "id": "tokens",
+          "height": 1350
+        },
+        {
+          "id": "ledger",
+          "height": 437
+        },
+        {
+          "id": "faq",
+          "height": 503
+        },
+        {
+          "id": "closing",
+          "height": 279
+        }
+      ],
+      "rightsOpen": false,
+      "caseOpen": false,
+      "context": "32,768"
+    },
+    "w390": {
+      "viewport": 390,
+      "scrollWidth": 390,
+      "overflow": [],
+      "plans": 5,
+      "packs": 5,
+      "models": 1,
+      "matrixRows": 43,
+      "sectionHeights": [
+        {
+          "id": "closing",
+          "height": 758
+        },
+        {
+          "id": "visitor",
+          "height": 949
+        },
+        {
+          "id": "plans",
+          "height": 2280
+        },
+        {
+          "id": "rights",
+          "height": 303
+        },
+        {
+          "id": "models",
+          "height": 587
+        },
+        {
+          "id": "case",
+          "height": 1267
+        },
+        {
+          "id": "tokens",
+          "height": 2047
+        },
+        {
+          "id": "ledger",
+          "height": 666
+        },
+        {
+          "id": "faq",
+          "height": 486
+        },
+        {
+          "id": "closing",
+          "height": 267
+        }
+      ],
+      "rightsOpen": false,
+      "caseOpen": false,
+      "context": "32,768"
+    },
+    "mobileRightsOpen": {
+      "open": true,
+      "docWidth": 390,
+      "innerWidth": 390,
+      "wrapClient": 318,
+      "wrapScroll": 760
+    },
+    "planDetail": true,
+    "packPerks": true,
+    "buyCount": 2,
+    "paymentDialog": true,
+    "mobileNavToggle": true,
+    "catalogFailure": {
+      "rightsOpen": true,
+      "error": "接口未返回 feature_catalog，权益矩阵无法渲染。请检查 /api/store/catalog 或后端版本；这里不会用空表冒充“无权益”。",
+      "source": "未读取到后台目录：本页保持空态，不回退到示例或静态副本。"
+    },
+    "errors": [],
+    "failedRequests": [],
+    "mobileNav": {
+      "toggleSelector": ".mg-toggle",
+      "visible": true,
+      "open": {
+        "panel": true,
+        "expanded": "true",
+        "docWidth": 390,
+        "links": 15,
+        "headerRect": 69
+      },
+      "closed": true,
+      "consoleErrors": []
+    },
+    "pass": true,
+    "mobileNavToggleSelector": ".mg-toggle",
+    "notes": [
+      "Initial probe used nonexistent .nav__toggle; corrected to actual .mg-toggle and reran.",
+      "Payment dialog opened only; no real order or payment submitted.",
+      "Catalog failure tested with a local 503 route fixture."
+    ]
+  },
+  "verification": {
+    "nodeCheck": 0,
+    "websiteAuthority": 0,
+    "websiteLinks": 0,
+    "websitePrices": 0,
+    "diffCheck": 0,
+    "note": "Final static rerun after summary marker CSS-only change."
+  }
+}

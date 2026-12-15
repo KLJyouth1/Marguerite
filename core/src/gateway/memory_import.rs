@@ -171,12 +171,10 @@ impl ImportStore {
                 ))
             }
         };
-        let list = serde_json::from_str::<Vec<RecentImport>>(&raw).map_err(|e| {
-            format!("解析导入回执 {} 失败: {e}", self.store_path.display())
-        })?;
+        let list = serde_json::from_str::<Vec<RecentImport>>(&raw)
+            .map_err(|e| format!("解析导入回执 {} 失败: {e}", self.store_path.display()))?;
         for receipt in list {
-            self.receipts
-                .insert(receipt.receipt_id.clone(), receipt);
+            self.receipts.insert(receipt.receipt_id.clone(), receipt);
         }
         Ok(())
     }
@@ -888,8 +886,7 @@ fn rollback_import_files(snapshots: &[UndoSnapshot]) -> Result<(), String> {
     for snapshot in snapshots.iter().rev() {
         let path = PathBuf::from(&snapshot.absolute_path);
         let result = if snapshot.was_existing {
-            ensure_parent(&path)
-                .and_then(|()| std::fs::write(&path, &snapshot.previous_content))
+            ensure_parent(&path).and_then(|()| std::fs::write(&path, &snapshot.previous_content))
         } else {
             match std::fs::remove_file(&path) {
                 Ok(()) => Ok(()),
@@ -972,10 +969,7 @@ fn persist_import_receipt(
     if let Err(error) = store.save_receipts() {
         store.receipts.remove(&receipt_id);
         return Err(apply_write_failed(
-            format!(
-                "保存导入回执失败 {}：{error}",
-                store.store_path.display()
-            ),
+            format!("保存导入回执失败 {}：{error}", store.store_path.display()),
             &receipt.undo_snapshots,
         ));
     }

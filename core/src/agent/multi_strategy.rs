@@ -10,13 +10,16 @@
 
 use std::collections::HashMap;
 use std::sync::atomic::AtomicU64;
-use std::sync::Arc;
+use std::sync::{Arc, Mutex};
 
 use anyhow::Result;
 use chrono::Utc;
 
 use crate::agent::runtime::parse_tool_args;
 use crate::agent::tool_cycle::{ToolCall as CycleToolCall, ToolCycle, ToolResult};
+use crate::agent::tool_schema::{
+    discovery_query, SessionToolFace, ToolDisclosure, DISCOVER_TOOLS_NAME,
+};
 use crate::mcp::registry::ToolRegistry;
 use crate::model::ensemble::ChatBackend;
 use crate::model::llm::{LLMResponse, TokenUsage, ToolDef};
@@ -106,7 +109,7 @@ pub async fn run_multi_strategy<B: ChatBackend>(
         futures.push(Box::pin(strategies[i].backend.chat(msgs)));
     }
 
-    // 真正并行：join_all 同时驱动全部策略（修正「标称并行、实则顺序 await」的旧实现）。
+    // 真正并行：join_all 同时驱动全部策略。
     let raws = futures_util::future::join_all(futures).await;
 
     // 保留成功策略的产出，只丢弃失败的那一个。
@@ -326,9 +329,56 @@ async fn run_tool_loop_for_strategy(
     prompt: &str,
     session: Option<&str>,
 ) -> Result<String> {
+    // 与主 AgentRuntime / 流式回路共用同一份会话级工具面：宽目录首轮只暴露核心
+    // 工具与发现器，搜索命中的完整 schema 从下一轮起进入模型请求。每个策略有
+    // 独立的 disclosure，避免并行策略互相加载工具而改变彼此的请求前缀。
+    //
+    // Bloom 传给多策略 fallback 的 `tool_defs` 可能只是锚定后的子集；发现目录
+    // 必须像 runtime 一样取注册表全量，否则被锚定掉的工具永远搜不到。显式空
+    // `tool_defs` 仍表示调用方要求纯文本（selector），不得从注册表自行恢复工具。
+    let disclosure_catalog = if tool_defs.is_empty() {
+        Vec::new()
+    } else {
+        let mut catalog: Vec<ToolDef> = registry
+            .describe_tools_for_llm()
+            .into_iter()
+            .map(|(name, description, parameters)| ToolDef {
+                name,
+                description,
+                parameters,
+            })
+            .collect();
+        for def in tool_defs {
+            if !catalog.iter().any(|candidate| candidate.name == def.name) {
+                catalog.push(def.clone());
+            }
+        }
+        catalog
+    };
+    let mode = crate::mode::runtime_mode();
+    let narrowed = tool_defs.len() < disclosure_catalog.len();
+    let face = if narrowed {
+        SessionToolFace::bootstrap_narrowed(disclosure_catalog.clone(), tool_defs, mode)
+    } else {
+        SessionToolFace::bootstrap(disclosure_catalog.clone(), mode)
+    };
+    let face = Arc::new(Mutex::new(face));
+    let mut disclosure = if narrowed {
+        ToolDisclosure::with_face_narrowed(&disclosure_catalog, tool_defs, prompt, mode, face)
+    } else {
+        ToolDisclosure::with_face(&disclosure_catalog, prompt, mode, face)
+    };
+    let discovery_notice = if disclosure.is_enabled() {
+        format!(
+            "\n缺少所需能力时，先调用 `{DISCOVER_TOOLS_NAME}` 描述能力或工具名；\
+             匹配工具的完整参数 schema 会在下一轮提供，然后再调用该工具。"
+        )
+    } else {
+        String::new()
+    };
     let mut messages = vec![
         Message::System {
-            content: system.to_string(),
+            content: format!("{system}{discovery_notice}"),
             timestamp: Utc::now(),
         },
         Message::User {
@@ -338,16 +388,36 @@ async fn run_tool_loop_for_strategy(
     ];
     let cycle = ToolCycle::new(registry.clone()).with_session(session.map(str::to_string));
     for _ in 0..8 {
-        let resp = router.chat_with_tools(&messages, tool_defs).await?;
+        let active_tools = disclosure.active_tools();
+        let resp = router.chat_with_tools(&messages, &active_tools).await?;
         if resp.tool_calls.is_empty() {
             return Ok(resp.content);
         }
-        let calls: Vec<CycleToolCall> = resp
-            .tool_calls
-            .iter()
-            .map(|tc| CycleToolCall::new(&tc.name, parse_tool_args(&tc.arguments)))
-            .collect();
-        let results = cycle.execute_sequential(calls).await?;
+        let mut results = Vec::with_capacity(resp.tool_calls.len());
+        for tc in &resp.tool_calls {
+            if disclosure.is_discovery_tool(&tc.name) {
+                let args = serde_json::from_str::<serde_json::Value>(&tc.arguments)
+                    .unwrap_or(serde_json::Value::Null);
+                let output = discovery_query(&args)
+                    .map(|query| disclosure.discover(query))
+                    .unwrap_or_else(|| "发现工具需要提供字符串参数 query。".to_string());
+                results.push(ToolResult::Success {
+                    data: output,
+                    metadata: HashMap::new(),
+                });
+            } else if !disclosure.permits(&tc.name) {
+                results.push(ToolResult::Error {
+                    message: format!(
+                        "工具 `{}` 尚未加载参数 schema。请先调用 `{}` 并描述所需能力，再在下一轮调用该工具。",
+                        tc.name, DISCOVER_TOOLS_NAME
+                    ),
+                    code: "TOOL_SCHEMA_NOT_LOADED".to_string(),
+                });
+            } else {
+                let call = CycleToolCall::new(&tc.name, parse_tool_args(&tc.arguments));
+                results.extend(cycle.execute_sequential(vec![call]).await?);
+            }
+        }
         for (tc, res) in resp.tool_calls.iter().zip(results) {
             let output = match &res {
                 ToolResult::Success { data, .. } => data.clone(),
@@ -382,10 +452,7 @@ async fn run_tool_loop_for_strategy(
                 name: tc.name.clone(),
                 input: tc.arguments.clone(),
                 // D11：进上下文前中间截断（与 runtime / multi_strategy 同一入口）。
-                output: crate::security::spotlight::wrap_if_untrusted(
-                    &tc.name,
-                    &context_output,
-                ),
+                output: crate::security::spotlight::wrap_if_untrusted(&tc.name, &context_output),
                 timestamp: Utc::now(),
                 elapsed_ms: None,
             });
@@ -859,5 +926,196 @@ mod tests {
         assert!(builtin_role_route_table()
             .iter()
             .any(|(role, _)| *role == "critic"));
+    }
+
+    /// 真实 HTTP 请求回归：多策略回路不得每轮发送全量 schema；发现器命中后，
+    /// 下一轮请求必须带上目标工具的完整参数定义，并允许真正执行。
+    #[tokio::test]
+    async fn strategy_loop_discovers_and_executes_deferred_schema() {
+        use std::sync::atomic::{AtomicUsize, Ordering};
+        use tokio::io::AsyncWriteExt;
+
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0")
+            .await
+            .expect("绑定测试模型端口");
+        let addr = listener.local_addr().expect("读取测试模型端口");
+        let requests = Arc::new(std::sync::Mutex::new(Vec::<serde_json::Value>::new()));
+        let server_requests = Arc::clone(&requests);
+        let call_count = Arc::new(AtomicUsize::new(0));
+        let server_count = Arc::clone(&call_count);
+        let server = tokio::spawn(async move {
+            loop {
+                let Ok((mut socket, _)) = listener.accept().await else {
+                    break;
+                };
+                let raw = crate::tests::mock_http::read_request_full(&mut socket).await;
+                let text = String::from_utf8_lossy(&raw);
+                let body = text.split("\r\n\r\n").nth(1).unwrap_or("");
+                if let Ok(value) = serde_json::from_str::<serde_json::Value>(body) {
+                    server_requests
+                        .lock()
+                        .unwrap_or_else(|e| e.into_inner())
+                        .push(value);
+                }
+                let n = server_count.fetch_add(1, Ordering::SeqCst) + 1;
+                let response = match n {
+                    1 => serde_json::json!({
+                        "choices": [{"message": {"content": null, "tool_calls": [{
+                            "id": "call-discover", "type": "function",
+                            "function": {
+                                "name": DISCOVER_TOOLS_NAME,
+                                "arguments": "{\"query\":\"file_info\"}"
+                            }
+                        }]}, "finish_reason": "tool_calls"}]
+                    }),
+                    2 => serde_json::json!({
+                        "choices": [{"message": {"content": null, "tool_calls": [{
+                            "id": "call-file-info", "type": "function",
+                            "function": {
+                                "name": "file_info",
+                                "arguments": "{\"path\":\"demo.txt\"}"
+                            }
+                        }]}, "finish_reason": "tool_calls"}]
+                    }),
+                    _ => serde_json::json!({
+                        "choices": [{"message": {"content": "done"}, "finish_reason": "stop"}]
+                    }),
+                }
+                .to_string();
+                let head = format!(
+                    "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n",
+                    response.len()
+                );
+                let _ = socket.write_all(head.as_bytes()).await;
+                let _ = socket.write_all(response.as_bytes()).await;
+                let _ = socket.flush().await;
+            }
+        });
+
+        let executed = Arc::new(AtomicUsize::new(0));
+        let tool_executed = Arc::clone(&executed);
+        let mut registry = ToolRegistry::new();
+        registry.register_local(crate::tools::make_local_tool(
+            "file_info",
+            "读取文件元信息",
+            serde_json::json!({
+                "type": "object",
+                "properties": {"path": {"type": "string"}},
+                "required": ["path"]
+            }),
+            Arc::new(move |_args| {
+                let executed = Arc::clone(&tool_executed);
+                Box::pin(async move {
+                    executed.fetch_add(1, Ordering::SeqCst);
+                    Ok(ToolResult::Success {
+                        data: "metadata-ok".to_string(),
+                        metadata: HashMap::new(),
+                    })
+                })
+            }),
+        ));
+        // 注册其余专用工具，模拟 Bloom 锚定后只把一个子集传给多策略、但注册表
+        // 仍持有完整目录的真实形态。
+        struct StubTool {
+            name: String,
+        }
+        #[async_trait::async_trait]
+        impl crate::mcp::registry::ToolExecutor for StubTool {
+            fn name(&self) -> &str {
+                &self.name
+            }
+            fn description(&self) -> &str {
+                "按需发现的专用工具"
+            }
+            fn input_schema(&self) -> serde_json::Value {
+                serde_json::json!({"type": "object"})
+            }
+            async fn execute(&self, _args: &HashMap<String, String>) -> Result<ToolResult> {
+                Ok(ToolResult::Success {
+                    data: "stub-ok".to_string(),
+                    metadata: HashMap::new(),
+                })
+            }
+        }
+        for i in 0..25 {
+            registry.register_local(Box::new(StubTool {
+                name: format!("deferred_special_{i}"),
+            }));
+        }
+        // 锚定/路由后传给策略的可见子集不含 `file_info`；它只存在于注册表全量目录。
+        let defs = vec![ToolDef {
+            name: "deferred_special_0".to_string(),
+            description: "按需发现的专用工具".to_string(),
+            parameters: serde_json::json!({"type": "object"}),
+        }];
+        let available_count = registry.describe_tools_for_llm().len();
+
+        let mut config = crate::persistence::config::Config::default();
+        config.model.api_key = "test-key".to_string();
+        config.model.base_url = format!("http://{addr}/v1");
+        let router = ModelRouter::new(&config);
+        let answer = run_tool_loop_for_strategy(
+            &router,
+            &Arc::new(registry),
+            &defs,
+            "测试策略",
+            "查询文件信息",
+            None,
+        )
+        .await
+        .expect("发现与执行闭环不应失败");
+        assert_eq!(answer, "done");
+        assert_eq!(executed.load(Ordering::SeqCst), 1, "file_info 应真实执行");
+
+        let captured = requests.lock().unwrap_or_else(|e| e.into_inner());
+        assert_eq!(captured.len(), 3, "发现轮 + 执行轮 + 最终答复轮");
+        let names_at = |request: &serde_json::Value| -> Vec<String> {
+            request["tools"]
+                .as_array()
+                .expect("请求必须携带 tools")
+                .iter()
+                .map(|tool| {
+                    tool["function"]["name"]
+                        .as_str()
+                        .or_else(|| tool["name"].as_str())
+                        .unwrap_or_default()
+                        .to_string()
+                })
+                .collect()
+        };
+        let first = names_at(&captured[0]);
+        assert!(first.contains(&DISCOVER_TOOLS_NAME.to_string()));
+        assert!(
+            first.iter().any(|name| name == "deferred_special_0"),
+            "锚定传入的工具必须保留在首轮可见面"
+        );
+        assert!(!first.iter().any(|name| name == "file_info"));
+        assert!(
+            first.len() < available_count + 1,
+            "首轮不得发送注册表全量 schema"
+        );
+        let second = names_at(&captured[1]);
+        assert!(
+            second.iter().any(|name| name == "file_info"),
+            "发现后的下一轮必须包含 file_info 完整 schema: {second:?}"
+        );
+        let file_schema = captured[1]["tools"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|tool| {
+                tool["function"]["name"].as_str() == Some("file_info")
+                    || tool["name"].as_str() == Some("file_info")
+            })
+            .expect("file_info schema");
+        assert!(
+            file_schema.to_string().contains("\"path\""),
+            "必须发送完整参数 schema，而不只是工具名: {file_schema}"
+        );
+        assert!(names_at(&captured[2])
+            .iter()
+            .any(|name| name == "file_info"));
+        drop(captured);
+        server.abort();
     }
 }

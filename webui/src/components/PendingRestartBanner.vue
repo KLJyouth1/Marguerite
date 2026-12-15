@@ -60,9 +60,9 @@ async function copyCommand(command: string): Promise<void> {
   gap: var(--sp-2) var(--sp-3);
   padding: 9px 13px;
 }
-.prb__text { align-items: center; color: var(--info); display: flex; gap: 8px; min-width: 0; }
+.prb__text { align-items: center; color: var(--info); display: flex; gap: var(--sp-2); min-width: 0; }
 .prb__text p { color: var(--text); font-size: var(--fs-sm); margin: 0; }
-.prb__channels { display: flex; flex-wrap: wrap; gap: 6px; }
+.prb__channels { display: flex; flex-wrap: wrap; gap: var(--sp-2); }
 .prb__chip {
   align-items: center;
   border: 1px solid var(--border);
@@ -71,7 +71,7 @@ async function copyCommand(command: string): Promise<void> {
   display: inline-flex;
   font-family: var(--font-mono);
   font-size: var(--fs-2xs);
-  gap: 4px;
+  gap: var(--sp-1);
   max-width: 100%;
   min-width: 0;
   padding: 1px 4px 1px 9px;

@@ -8,7 +8,27 @@
 """
 from __future__ import annotations
 
+import re
+from pathlib import Path
+
 PASSWORD = "correct horse battery"
+REPO_ROOT = Path(__file__).resolve().parents[2]
+
+
+def test_public_login_email_validator_accepts_normal_addresses():
+    """Regression: the inline JS regex was double-escaped and rejected every email.
+
+    This checks the literal shipped source, not a Python reimplementation of the
+    form. Browser E2E on production additionally submitted a real registration.
+    """
+    html = (REPO_ROOT / "website" / "login.html").read_text(encoding="utf-8")
+    match = re.search(r"if \(email && !(/\^.*?\$)/\.test\(email\.value\.trim\(\)\)\)", html)
+    assert match, "login.html email validator not found"
+    source = match.group(1)
+    assert "\\\\s" not in source, f"double-escaped whitespace class: {source}"
+    pattern = re.compile(source[1:-1])
+    assert pattern.match("user@example.com")
+    assert not pattern.match("not-an-email")
 
 
 def _register(client, email: str, display_name: str = ""):

@@ -3,7 +3,7 @@
 Source of truth for this plan: the three files Noah provided on 2026-11-29,
 plus the GitHub repo `KLJyouth1/Marguerite`, branch `muse-bridge`.
 Do NOT treat the provided files as code — they are reports. The actual
-uncommitted work from Noah's Windows machine (D:\Downloads\Marguerite)
+uncommitted work from Noah's Windows machine (the repo root on that machine)
 is not in GitHub and cannot be recovered from here.
 
 ## What is already true (from the reports — verify against the clone)

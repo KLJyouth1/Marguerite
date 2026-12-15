@@ -25,8 +25,10 @@
 <script>document.documentElement.classList.add('js');</script>
   <link rel="stylesheet" href="assets/nav/nav.css">
 <link rel="stylesheet" href="assets/atlas/atlas.css">
+<link rel="stylesheet" href="site-ds.css">
+<link rel="stylesheet" href="assets/css/site-v2.css">
 </head>
-<body>
+<body class="site v2">
 <a class="skip" href="#main">跳到正文</a>
 <header class="nav">
   <div class="notice" data-notice data-campaign-mount><p class="notice__text">资产库只收录已审核并上架的资产；没有就保持空态，不摆示例卡片。</p><button class="notice__close" type="button" data-notice-close aria-label="关闭公告"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true" focusable="false"><path d="M6 6 18 18M18 6 6 18"/></svg></button></div>
@@ -46,7 +48,7 @@
       <header class="sec-head"><h1 class="sec-title" id="marketTitle">资产只列已审核的，没有就摆空态</h1><p class="sec-take">不编造作者、下载量、评分、星数，也不提供假下载。</p></header>
       <p class="market-empty" data-market-empty><strong>当前没有可展示的资产。</strong>资产库只列已审核并上架的资产；没有就保持空态，不摆示例卡片，也不提供假下载。</p>
       <div class="market-grid" data-market-grid hidden></div>
-      <noscript><p class="market-empty">资产列表由后台接口渲染，这个页面需要启用 JavaScript。启用后只显示已审核并上架的资产；没有就保持空态。</p></noscript>
+      <noscript><p class="market-empty">资产列表由实时数据渲染，这个页面需要启用 JavaScript。启用后只显示已审核并上架的资产；没有就保持空态。</p></noscript>
     </div>
   </section>
 </main>

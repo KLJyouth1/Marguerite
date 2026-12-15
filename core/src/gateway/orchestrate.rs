@@ -342,8 +342,7 @@ pub async fn run(ctx: &GatewayContext, params: &Value) -> Result<Value, RpcError
     // 先过权限门：未授权的多智能体/蜂群形态不进入执行（能力↑ → 控制↑）。
     gate_form(form, user_mode, confirmed)?;
     // 授权之后才落盘附件：未授权请求不该在磁盘上留下文件。
-    let materialized =
-        crate::gateway::attachments::materialize(ctx, &session, incoming).await?;
+    let materialized = crate::gateway::attachments::materialize(ctx, &session, incoming).await?;
     if let Some(block) = crate::gateway::attachments::render_paths_only(&materialized) {
         message = format!("{message}\n\n{block}");
     }
@@ -800,8 +799,8 @@ mod tests {
         .unwrap_err();
         assert_eq!(error.code, "TEAM_TIMEOUT");
         assert!(error.message.contains("成员未收口"));
-        let fallback = ensure_backend_ok(json!({ "ok": false, "error": "boom" }), "FALLBACK")
-            .unwrap_err();
+        let fallback =
+            ensure_backend_ok(json!({ "ok": false, "error": "boom" }), "FALLBACK").unwrap_err();
         assert_eq!(fallback.code, "FALLBACK");
     }
 

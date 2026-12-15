@@ -4,8 +4,66 @@ import type {
   ChatPendingItem,
   HiddenControlDispatchResult,
 } from '@/types/chat'
+import type { SessionRefSendRef } from './contextRefs'
+import { serializableAttachment } from './useChatDraftPersistence'
 
 const MAX_PENDING = 5
+const PENDING_QUEUE_KEY_PREFIX = 'marguerite.chat.pending-queue:'
+const PENDING_QUEUE_STORAGE_VERSION = 1
+
+interface StoredPendingQueue {
+  version: typeof PENDING_QUEUE_STORAGE_VERSION
+  items: ChatPendingItem[]
+}
+
+function pendingQueueStorageKey(sessionKey: string): string {
+  return PENDING_QUEUE_KEY_PREFIX + sessionKey
+}
+
+function isRestorablePendingItem(value: unknown): value is ChatPendingItem {
+  if (!value || typeof value !== 'object') return false
+  const item = value as Partial<ChatPendingItem>
+  return typeof item.text === 'string'
+    && item.text.trim().length > 0
+    && item.hiddenControl !== true
+    && item.deliveryState === undefined
+}
+
+function sanitizeRestoredPendingItem(
+  item: ChatPendingItem,
+  sessionKey: string,
+): ChatPendingItem {
+  return {
+    text: item.text,
+    attachments: Array.isArray(item.attachments)
+      ? item.attachments.map(serializableAttachment)
+      : [],
+    intent: typeof item.intent === 'string' ? item.intent : null,
+    ownerSessionKey: sessionKey,
+    ...(Array.isArray(item.sessionRefs) && item.sessionRefs.length > 0
+      ? { sessionRefs: item.sessionRefs.map(ref => ({ ...ref })) }
+      : {}),
+  }
+}
+
+function readPendingQueue(sessionKey: string): ChatPendingItem[] {
+  if (!sessionKey) return []
+  try {
+    const raw = localStorage.getItem(pendingQueueStorageKey(sessionKey))
+    if (!raw) return []
+    const parsed = JSON.parse(raw) as Partial<StoredPendingQueue> | null
+    if (parsed?.version !== PENDING_QUEUE_STORAGE_VERSION || !Array.isArray(parsed.items)) {
+      return []
+    }
+    return parsed.items
+      .filter(isRestorablePendingItem)
+      .slice(0, MAX_PENDING)
+      .map(item => sanitizeRestoredPendingItem(item, sessionKey))
+  } catch (error) {
+    console.warn('读取待发队列失败，本轮按空队列继续：', error)
+    return []
+  }
+}
 
 export type BusySendMode = 'queue' | 'steer'
 export type PendingDeliveryOutcome =
@@ -27,6 +85,7 @@ export interface PendingQueuePayload {
   text: string
   attachments?: Attachment[]
   intent?: string | null
+  sessionRefs?: SessionRefSendRef[]
 }
 
 export interface PendingSteerRetryPayload {
@@ -68,10 +127,65 @@ export interface UseChatPendingQueueOptions {
 }
 
 export function useChatPendingQueue(options: UseChatPendingQueueOptions) {
-  const pendingQueue = ref<ChatPendingItem[]>([])
+  const pendingQueue = ref<ChatPendingItem[]>(readPendingQueue(options.sessionKey.value))
   const parkedQueues = new Map<string, ChatPendingItem[]>()
   let pendingDrainTimer: ReturnType<typeof setTimeout> | null = null
   let deferredDrainRequested = false
+  let persistenceSuppressed = false
+  let preparedSwitchSessionKey: string | null = null
+
+  function persistPendingQueue(sessionKey: string, items: ChatPendingItem[]): void {
+    if (!sessionKey || persistenceSuppressed) return
+    const restorable = items.filter(item => (
+      !item.hiddenControl
+      && !item.deliveryState
+      && item.ownerSessionKey === sessionKey
+    ))
+    try {
+      if (restorable.length === 0) {
+        localStorage.removeItem(pendingQueueStorageKey(sessionKey))
+        return
+      }
+      const stored: StoredPendingQueue = {
+        version: PENDING_QUEUE_STORAGE_VERSION,
+        items: restorable.map(item => ({
+          text: item.text,
+          attachments: (item.attachments || []).map(serializableAttachment),
+          intent: item.intent ?? null,
+          ownerSessionKey: sessionKey,
+          ...(item.sessionRefs?.length
+            ? { sessionRefs: item.sessionRefs.map(ref => ({ ...ref })) }
+            : {}),
+        })),
+      }
+      localStorage.setItem(pendingQueueStorageKey(sessionKey), JSON.stringify(stored))
+    } catch (error) {
+      // In-memory queued input remains usable when storage is unavailable.
+      console.warn('待发队列写入本地存储失败，本轮仅保留内存队列：', error)
+    }
+  }
+
+  watch(
+    pendingQueue,
+    items => persistPendingQueue(options.sessionKey.value, items),
+    { deep: true, flush: 'sync' },
+  )
+  watch(options.sessionKey, (key, previousKey) => {
+    // Runtime navigation calls switchPendingQueue before assigning the key.
+    // In that case its already-restored queue is authoritative. Direct key
+    // changes (tests, draft rebinding) still need to load the target itself.
+    if (preparedSwitchSessionKey === key) {
+      preparedSwitchSessionKey = null
+      persistPendingQueue(key, pendingQueue.value)
+      return
+    }
+    if (previousKey && previousKey !== key) {
+      persistPendingQueue(previousKey, pendingQueue.value)
+    }
+    const parked = parkedQueues.get(key) || []
+    parkedQueues.delete(key)
+    pendingQueue.value = [...parked, ...readPendingQueue(key)].slice(0, MAX_PENDING)
+  }, { flush: 'sync' })
 
   const canQueueMore = computed(() => pendingQueue.value.length < MAX_PENDING)
   // A direct queued delivery owns its item until it succeeds, is removed, or
@@ -122,6 +236,9 @@ export function useChatPendingQueue(options: UseChatPendingQueueOptions) {
       text: payload.text,
       attachments: (payload.attachments || []).map(a => ({ ...a })),
       intent: payload.intent ?? null,
+      ...(payload.sessionRefs?.length
+        ? { sessionRefs: payload.sessionRefs.map(ref => ({ ...ref })) }
+        : {}),
       ownerSessionKey: options.sessionKey.value,
       ...(ownerRequestId ? { ownerRequestId } : {}),
     })
@@ -298,17 +415,39 @@ export function useChatPendingQueue(options: UseChatPendingQueueOptions) {
   function switchPendingQueue(targetSessionKey: string) {
     clearPendingDrainAfterTerminalTimer()
     const sourceSessionKey = options.sessionKey.value
+    if (sourceSessionKey === targetSessionKey) return
     const sourceHidden = pendingQueue.value.filter(item => item.hiddenControl)
-    if (sourceSessionKey && sourceHidden.length > 0) {
+    if (sourceSessionKey) {
+      // Persist before replacing the queue; the session key itself has not
+      // changed yet, so synchronous watchers still address the source.
+      persistPendingQueue(sourceSessionKey, pendingQueue.value)
       const existing = parkedQueues.get(sourceSessionKey) || []
-      parkedQueues.set(sourceSessionKey, [...existing, ...sourceHidden])
+      const sourceVisible = pendingQueue.value.filter(item => (
+        !item.hiddenControl && item.deliveryState !== 'steering'
+      ))
+      parkedQueues.set(sourceSessionKey, [...existing, ...sourceHidden, ...sourceVisible])
     }
-    const restored = parkedQueues.get(targetSessionKey) || []
+    const parked = parkedQueues.get(targetSessionKey) || []
     parkedQueues.delete(targetSessionKey)
-    // Explicit navigation keeps its historical behavior of discarding the
-    // active session's ordinary queue. Machine controls remain bound to their
-    // source session and resume with the same durable request identity.
-    pendingQueue.value = restored
+    // Parked visible items are the in-memory authority for this app instance.
+    // Read storage only when no visible queue was parked (for example after a
+    // hot reload where only machine controls remained in the parked map).
+    const hasParkedVisible = parked.some(item => !item.hiddenControl)
+    const stored = hasParkedVisible ? [] : readPendingQueue(targetSessionKey)
+    const restored = [...parked, ...stored].slice(0, MAX_PENDING)
+    persistenceSuppressed = true
+    preparedSwitchSessionKey = targetSessionKey
+    try {
+      pendingQueue.value = restored
+    } finally {
+      persistenceSuppressed = false
+    }
+    // The session ref is normally changed by the runtime immediately after
+    // this call. Persist again only for callers that drive the ref themselves.
+    if (options.sessionKey.value === targetSessionKey) {
+      preparedSwitchSessionKey = null
+      persistPendingQueue(targetSessionKey, restored)
+    }
   }
 
   function adoptPendingQueue(targetSessionKey: string, ownerRequestId: string) {
@@ -343,9 +482,18 @@ export function useChatPendingQueue(options: UseChatPendingQueueOptions) {
         ...stayingHidden,
       ])
     }
+    // Carried items changed ownership. Rewrite the source before replacing
+    // the active array so a refresh cannot restore a duplicate under both
+    // the provisional and accepted child session keys.
+    persistPendingQueue(sourceSessionKey, stayingVisible)
     const targetItems = parkedQueues.get(targetSessionKey) || []
     parkedQueues.delete(targetSessionKey)
+    preparedSwitchSessionKey = targetSessionKey
     pendingQueue.value = [...targetItems, ...carried]
+    if (options.sessionKey.value === targetSessionKey) {
+      preparedSwitchSessionKey = null
+      persistPendingQueue(targetSessionKey, pendingQueue.value)
+    }
   }
 
   function popPendingTail() {

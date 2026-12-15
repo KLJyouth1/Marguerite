@@ -272,6 +272,90 @@ pub fn plans_capabilities() -> Value {
     })
 }
 
+/// `cache.stats`：对账台账（§⑤.3 未命中三桶归因 + 能力行 + 冻结前缀读数）。
+///
+/// 数据源与 `cache.status` 同一份进程级 tracker（[`crate::cache::cache_reconcile_json`]），
+/// 只补 `ok` 标记；没有流量时各计数为 0 —— 那是真实读数，不是占位。
+pub fn cache_stats() -> Value {
+    let mut value = crate::cache::cache_reconcile_json();
+    if let Some(obj) = value.as_object_mut() {
+        obj.insert("ok".into(), json!(true));
+    }
+    value
+}
+
+/// `context.inspect`：冻结前缀计划检查器（请求侧 `prefix_plan::observe`）。
+///
+/// 入参（都可选，但至少一项才走「请求侧」模式）：
+/// - `staticText` / `toolDeclarationText` / `dynamicTailText`：三段文本原文；
+/// - `modelId`（缺省空串 → 能力表兜底行）、`anthropic`（bool）、
+///   `tokenFamily`（缺省 1.0，与 `leading_frozen_tokens` 的请求路径口径一致）；
+/// - `declaredMarker`：`automatic_prefix` | `explicit_breakpoints` | `none`，未知值如实报错。
+///
+/// 无参时回「tracker 实测」模式：当前累计冻结前缀 token 与门槛，不虚构一次计划。
+pub fn context_inspect(params: &Value) -> Value {
+    use crate::cache::capability::MarkerShape;
+    use crate::context::prefix_plan::{self, PrefixInput};
+
+    let static_text = params.get("staticText").and_then(Value::as_str);
+    let tool_text = params.get("toolDeclarationText").and_then(Value::as_str);
+    let dynamic_text = params.get("dynamicTailText").and_then(Value::as_str);
+    let model_id = params.get("modelId").and_then(Value::as_str).unwrap_or("");
+    let request_scoped = static_text.is_some()
+        || tool_text.is_some()
+        || dynamic_text.is_some()
+        || !model_id.is_empty();
+    if !request_scoped {
+        let tracker = crate::cache::prefix_cache_tracker();
+        let capability = serde_json::to_value(tracker.capability_row()).unwrap_or(Value::Null);
+        return json!({
+            "ok": true,
+            "mode": "tracker",
+            "frozenPrefixTokens": tracker.frozen_prefix_tokens(),
+            "capability": capability,
+            "note": "无请求文本入参：返回 tracker 实测读数；传 staticText 等字段可做请求侧计划",
+        });
+    }
+    let declared_marker = match params.get("declaredMarker").and_then(Value::as_str) {
+        None | Some("") => None,
+        Some("automatic_prefix") => Some(MarkerShape::AutomaticPrefix),
+        Some("explicit_breakpoints") => Some(MarkerShape::ExplicitBreakpoints),
+        Some("none") => Some(MarkerShape::None),
+        Some(other) => {
+            return json!({
+                "ok": false,
+                "mode": "request",
+                "code": "INVALID_REQUEST",
+                "message": format!(
+                    "declaredMarker 只接受 automatic_prefix | explicit_breakpoints | none（收到 {other:?}）"
+                ),
+            })
+        }
+    };
+    let input = PrefixInput {
+        static_text: static_text.unwrap_or(""),
+        tool_declaration_text: tool_text,
+        dynamic_tail_text: dynamic_text,
+        model_id,
+        anthropic: params
+            .get("anthropic")
+            .and_then(Value::as_bool)
+            .unwrap_or(false),
+        token_family: params
+            .get("tokenFamily")
+            .and_then(Value::as_f64)
+            .unwrap_or(1.0),
+        declared_marker,
+    };
+    let plan = prefix_plan::observe(&input);
+    let mut value = serde_json::to_value(&plan).unwrap_or(Value::Null);
+    if let Some(obj) = value.as_object_mut() {
+        obj.insert("ok".into(), json!(true));
+        obj.insert("mode".into(), json!("request"));
+    }
+    value
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -709,5 +793,41 @@ mod tests {
                 "未安装多层缓存时必须如实报 null，而不是编造一个维度"
             ),
         }
+    }
+}
+
+#[cfg(test)]
+mod rpc_surface_tests {
+    use super::*;
+    use serde_json::json;
+
+    /// #27d：`cache.stats` 必须带真实对账台账，`context.inspect` 双模式都要如实。
+    #[test]
+    fn cache_stats_and_context_inspect_expose_honest_modes() {
+        let stats = cache_stats();
+        assert_eq!(stats["ok"], true, "{stats}");
+        assert!(
+            stats.get("reconcile").is_some(),
+            "对账台账必须出现在 cache.stats: {stats}"
+        );
+
+        let tracker = context_inspect(&json!({}));
+        assert_eq!(tracker["ok"], true);
+        assert_eq!(tracker["mode"], "tracker");
+
+        let plan = context_inspect(&json!({
+            "staticText": "You are Marguerite. Follow the dispatch contract verbatim.",
+            "modelId": "deepseek-chat",
+            "declaredMarker": "automatic_prefix",
+        }));
+        assert_eq!(plan["ok"], true, "{plan}");
+        assert_eq!(plan["mode"], "request");
+        assert!(
+            plan["frozen_tokens"].as_u64().unwrap_or(0) > 0,
+            "非空静态前缀必须产生 frozen_tokens: {plan}"
+        );
+
+        let bad = context_inspect(&json!({ "staticText": "x", "declaredMarker": "magic" }));
+        assert_eq!(bad["code"], "INVALID_REQUEST", "{bad}");
     }
 }

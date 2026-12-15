@@ -182,14 +182,11 @@ impl ResolvedBackend {
                 };
                 (b, status)
             }
-            None => {
-                
-                resolve_auto_backend(
-                    TerminalBackend::Wsl.is_available(),
-                    TerminalBackend::Docker.is_available(),
-                    cfg!(windows),
-                )
-            }
+            None => resolve_auto_backend(
+                TerminalBackend::Wsl.is_available(),
+                TerminalBackend::Docker.is_available(),
+                cfg!(windows),
+            ),
         };
         let available = auto_status;
         // Windows 缺少 WSL/Docker 时保留不可用状态，禁止静默启动 cmd.exe。

@@ -1,0 +1,22 @@
+schema_version: 1
+module_path: core_engine/orchestra_core/intent_routing
+title: 意图识别、路由与规则引擎
+scope:
+    - core/src/intent/
+source_files: []
+depends_on: []
+related_to: []
+kk_module_id: 0485a907-45b1-4530-b56f-d4a73e5f992d
+kk_cards:
+    architecture_design:
+        id: 6723781d-c53a-45af-beed-0aa7c700398e
+        title: 意图识别、路由与规则引擎
+    coding_conventions:
+        id: 1b380078-af66-43e9-af92-39962243df4a
+        title: 意图识别、路由与规则引擎
+    overview:
+        id: 089fc0b3-4f27-403d-ad1f-42d46d4b09cf
+        title: 意图识别、路由与规则引擎
+    tech_stack:
+        id: 237def21-6994-4bb9-a1b9-048c325d901c
+        title: 意图识别、路由与规则引擎

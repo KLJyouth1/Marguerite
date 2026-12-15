@@ -204,8 +204,8 @@ async function runTests(): Promise<void> {
 .web-tester {
   display: flex;
   flex-direction: column;
-  gap: 12px;
-  padding: 16px;
+  gap: var(--sp-3);
+  padding: var(--sp-4);
   background: var(--mode-surface);
   color: var(--mode-ink);
   border: 1px solid var(--mode-border);
@@ -214,10 +214,10 @@ async function runTests(): Promise<void> {
 }
 .web-tester__title {
   margin: 0;
-  font-size: 15px;
+  font-size: var(--fs-md);
 }
 .web-tester__target {
-  margin: 4px 0 0;
+  margin: var(--sp-1) 0 0;
   font-size: 13px;
   color: var(--mode-muted);
   font-family: var(--font-mono);
@@ -226,7 +226,7 @@ async function runTests(): Promise<void> {
 .web-tester__not-wired,
 .web-tester__error {
   margin: 0;
-  padding: 10px 12px;
+  padding: var(--sp-3) var(--sp-3);
   border-radius: var(--radius-sm);
   border: 1px dashed var(--mode-border);
   color: var(--mode-muted);
@@ -243,16 +243,16 @@ async function runTests(): Promise<void> {
   padding: 0;
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: var(--sp-2);
 }
 .web-tester__assertion {
   display: flex;
   flex-wrap: wrap;
-  gap: 4px 10px;
+  gap: var(--sp-1) var(--sp-3);
   align-items: baseline;
   border: 1px solid var(--mode-border);
   border-radius: var(--radius-sm);
-  padding: 10px 12px;
+  padding: var(--sp-3) var(--sp-3);
   background: var(--mode-bg);
   font-size: 13px;
 }
@@ -292,10 +292,10 @@ async function runTests(): Promise<void> {
 }
 .web-tester__report {
   border-top: 1px solid var(--mode-border);
-  padding-top: 12px;
+  padding-top: var(--sp-3);
 }
 .web-tester__report-title {
-  margin: 0 0 4px;
+  margin: 0 0 var(--sp-1);
   font-size: 13px;
 }
 .web-tester__report-summary {
@@ -304,12 +304,12 @@ async function runTests(): Promise<void> {
   font-weight: 600;
 }
 .web-tester__report-time {
-  margin: 4px 0 0;
+  margin: var(--sp-1) 0 0;
   font-size: 12px;
   color: var(--mode-muted);
 }
 .web-tester__report-verdict {
-  margin: 8px 0 0;
+  margin: var(--sp-2) 0 0;
   font-size: 13px;
 }
 </style>

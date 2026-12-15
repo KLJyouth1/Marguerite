@@ -246,7 +246,8 @@ pub fn wta_compress(vec: &SparseVector) -> WtaFingerprint {
         for &idx in &coords {
             let val = vec.get(idx);
             if val > 0
-                && (val > best_val || (val == best_val && (best == WTA_EMPTY || idx < best as usize)))
+                && (val > best_val
+                    || (val == best_val && (best == WTA_EMPTY || idx < best as usize)))
             {
                 best = idx as u16;
                 best_val = val;

@@ -1,0 +1,15 @@
+﻿[VIEWPORT] 390 lcp=580ms cls=0 overflowX=false consoleErrors=1 pass=false
+[VIEWPORT] 768 lcp=1108ms cls=0 overflowX=false consoleErrors=1 pass=false
+[VIEWPORT] 1024x550 lcp=2060ms cls=0 overflowX=false consoleErrors=1 pass=false
+node : EVIDENCE_CAPTURE ERROR: page.goto: Timeout 30000ms exceeded.
+所在位置 行:15 字符: 874
++ ... M = 'dumb'; node scripts/capture-website-evidence.cjs *> artifacts/kb ...
++                 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: (EVIDENCE_CAPTUR...000ms exceeded.:String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+ 
+Call log:
+[2m  - navigating to "http://127.0.0.1:60484/index.html", waiting until "load"[22m
+
+    at runViewport (D:\Downloads\Marguerite\scripts\capture-website-evidence.cjs:231:14)
+    at async D:\Downloads\Marguerite\scripts\capture-website-evidence.cjs:717:22

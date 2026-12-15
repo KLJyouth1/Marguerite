@@ -270,7 +270,10 @@ mod poker_rpc_success_contract_tests {
     fn start_success_is_a_non_null_ok_object() {
         let room_id = two_player_room();
         let out = poker_start(&json!({ "roomId": room_id }));
-        assert!(!out.is_null(), "开局成功不得回 Null（会被 dispatch 当未实现）: {out}");
+        assert!(
+            !out.is_null(),
+            "开局成功不得回 Null（会被 dispatch 当未实现）: {out}"
+        );
         assert_eq!(out["ok"], true, "开局成功必须回 ok:true: {out}");
         assert_eq!(out["started"], true, "应明确标注已开局: {out}");
     }

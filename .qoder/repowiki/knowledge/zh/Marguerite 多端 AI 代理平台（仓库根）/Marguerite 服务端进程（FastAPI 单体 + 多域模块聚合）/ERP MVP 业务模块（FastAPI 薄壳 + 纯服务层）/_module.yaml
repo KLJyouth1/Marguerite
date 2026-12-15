@@ -1,0 +1,23 @@
+schema_version: 1
+module_path: backend_server/app_erp
+title: ERP MVP 业务模块（FastAPI 薄壳 + 纯服务层）
+scope:
+    - server/app/erp/
+source_files: []
+depends_on: []
+related_to: []
+kk_module_id: 3b58feaa-5352-465b-9eb9-071ac4b931e0
+kk_ordinal: 15
+kk_cards:
+    architecture_design:
+        id: fbd1ef3c-b521-46be-995c-c5fd4b49b618
+        title: ERP MVP 业务模块（FastAPI 薄壳 + 纯服务层）
+    coding_conventions:
+        id: 85dcf8f0-d741-493f-a4f4-9bcc6b0cbc6b
+        title: ERP MVP 业务模块（FastAPI 薄壳 + 纯服务层）
+    overview:
+        id: 76cee223-be7b-4847-a497-8fb127056936
+        title: ERP MVP 业务模块（FastAPI 薄壳 + 纯服务层）
+    tech_stack:
+        id: 8e629003-2c82-4f15-94c6-4179083ee7be
+        title: ERP MVP 业务模块（FastAPI 薄壳 + 纯服务层）

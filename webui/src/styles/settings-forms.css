@@ -96,8 +96,9 @@
 .setup-tier-table__row select {
   background: var(--bg-surface);
   /* hairline 与行底色同档（arctic 实测 1.03:1），输入框边界不可见；
-     改用控件描边 --border。 */
-  border: 1px solid var(--border);
+     2026-12-14：--border 压 --bg-surface 实测只有 1.22–1.88:1，控件描边
+     需 ≥3:1（WCAG 1.4.11），改用 --border-strong（实测 3.05–3.93:1）。 */
+  border: 1px solid var(--border-strong);
   border-radius: var(--radius-sm);
   color: var(--text);
   font-size: var(--fs-xs);
@@ -165,7 +166,9 @@
 .setup-ensemble-table__row input,
 .setup-ensemble-table__row select {
   background: var(--bg);
-  border: 1px solid var(--border);
+  /* 2026-12-14：--border 压 --bg 实测只有 1.16–2.10:1，控件描边需 ≥3:1
+     （WCAG 1.4.11），改用 --border-strong（实测 3.00–4.35:1）。 */
+  border: 1px solid var(--border-strong);
   border-radius: var(--radius-sm);
   color: var(--text);
   font-size: var(--fs-xs);

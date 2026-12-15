@@ -12,26 +12,26 @@
   /* #4a2c22 在 --bg-elevated 上只有 1.16:1；#533226 实测 1.28:1。 */
   --border: #533226;
   --border-strong: #816F68; /* 2026-11-12: 1.96→3.70（surface）/3.04（elevated），WCAG 1.4.11 边界 3:1 */
-  --border-focus: #ff7a3d;
+  --border-focus: #ffbe3d;
   --card: #241512;
   --hairline: #3a2018;
-  --accent: #ff6a2b;
-  --accent-hover: #ff8047;
-  --accent-deep: #c23e12;
+  --accent: #ffb82b;
+  --accent-hover: #ffc247;
+  --accent-deep: #c28712;
   --accent-secondary: #ffb638;
   --accent-foreground: #2a0d04;
   --ok: #7fd66a;
   --warn: #ffc23d;
   --danger: #ff5c47;
-  --info: #ff9d5c;
+  --info: #ffc95c;
   --queued: #e08bff;
   /* AA 4.5:1 on --bg-surface (was #a8735a = 4.42:1). */
   --syntax-comment: #B07A60;
-  --syntax-keyword: #ff7a3d;
+  --syntax-keyword: #ffbe3d;
   --syntax-string: #ffb638;
-  --syntax-literal: #ff9d6b;
+  --syntax-literal: #ffce6b;
   --syntax-title: #ffd08a;
-  --syntax-attr: #ff8f6b;
+  --syntax-attr: #ffce6b;
 }
 
 /* Structural identity — moved here from world.css so the forge type + hard frames

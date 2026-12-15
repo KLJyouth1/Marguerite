@@ -1,8 +1,8 @@
 {
   "schema": 1,
   "fact": "verify_all_dispatch_items",
-  "value": 61,
-  "measured_at": "2026-11-17",
+  "value": 73,
+  "measured_at": "2026-12-14",
   "source": "scripts/verify.sh",
   "method": "count of check_* calls inside the `if [ \"$MODE_ALL\" -eq 1 ]` block, parsed by scripts/check-readme-claims.py:dispatched_checks()",
   "why": "52 / 54 / 55 were all being reported for the same gate. A count that lives only in prose is a rumour with a date; this ledger is the single number every document must restate, and scripts/check-gate-facts.py recomputes it from verify.sh on every run so a change on either side alone goes red.",
@@ -46,6 +46,36 @@
       "value": 61,
       "measured_at": "2026-11-17",
       "note": "after check_feature_regression (capability-registry only-shrink ratchet: a cap-id once registered and silently deleted/commented/cfg-hidden goes red against scripts/feature-regression-baseline.json; a shrink is only accepted via --update-baseline with reason/approved_by) was wired into --all"
+    },
+    {
+      "value": 63,
+      "measured_at": "2026-12-04",
+      "note": "after check_cross_surface_brand (brand strike orange band: any literal inside hue 14-32 / sat>=0.7 / light 0.18-0.72 that is not the authoritative #F56600 goes red across webui + mobile) and check_mobile_tokens (Android resource tokens: bare colors / bare dp corners) were wired into --all; both were previously unreferenced orphans reported by check-gate-coverage.py"
+    },
+    {
+      "value": 64,
+      "measured_at": "2026-12-06",
+      "note": "after check_relationship_coach_skill was wired into --all: the product skill has its own frontmatter/12-scenario/redaction contract and was previously an unreferenced orphan reported by check-gate-coverage.py"
+    },
+    {
+      "value": 68,
+      "measured_at": "2026-12-07",
+      "note": "after check_build_disk / check_worktree_debt / check_cmd_line_endings / check_film_continuity were wired into --all: they were previously reachable only via --governance or --core, so the completion credential (--clean --all) could not see a full disk, a silently backfilled worktree-debt baseline, a bare-LF .cmd/.bat or a dead film-continuity criterion"
+    },
+    {
+      "value": 70,
+      "measured_at": "2026-12-13",
+      "note": "after check_extension_tests / check_extension_distribution were wired into --all: 两版浏览器扩展的端到端夹具（extensions/tests/run.cjs）与分发一致性校验（extensions/tests/verify-distribution.cjs）此前完全无门禁"
+    },
+    {
+      "value": 71,
+      "measured_at": "2026-12-13",
+      "note": "after check_extension_runtime was wired into --all: 真实 Chromium 扩展运行时取证（extensions/tests/chrome-runtime.cjs）此前完全无门禁，管理员版曾因 web_accessible_resources.matches 写成 /admin/* 被浏览器整包拒载而桩夹具与静态对账都发现不了"
+    },
+    {
+      "value": 73,
+      "measured_at": "2026-12-14",
+      "note": "after check_mobile_unit_tests / check_mobile_artifact were wired into --all: 手机端此前只有令牌门禁（check_mobile_tokens），单元测试（gradlew --no-daemon :testDebugUnitTest）与 release 产物核验（体积 50–80 MB、签名可验、SHA256 可回读）完全无门禁；工具链缺失或无产物一律记 SKIP，不计入通过"
     }
   ],
   "declarations": [

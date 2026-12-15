@@ -4,6 +4,7 @@
 """
 from __future__ import annotations
 
+import hashlib
 import json
 import os
 import uuid
@@ -111,7 +112,31 @@ class CouponInput(BaseModel):
 class TrialInput(BaseModel):
     org_id: str = Field(min_length=1, max_length=100)
     plan_code: str = Field(default="cloud_starter", min_length=1, max_length=100)
-    days: int = Field(default=14, ge=1, le=365)
+    days: int = Field(default=14, ge=1, le=3_650)
+
+
+class UserGiftInput(BaseModel):
+    """按用户赠送：多组织账户必须显式给 org_id，防止把权益送错组织。"""
+
+    model_config = ConfigDict(str_strip_whitespace=True)
+    user_id: str = Field(default="", max_length=100)
+    email: str = Field(default="", max_length=320)
+    org_id: str = Field(default="", max_length=100)
+    plan_code: str = Field(default="cloud_starter", min_length=1, max_length=100)
+    days: int = Field(default=30, ge=1, le=3_650)
+    feature_keys: list[str] = Field(default_factory=list, max_length=50)
+    reason: str = Field(default="管理员赠送会员", min_length=1, max_length=300)
+
+
+class RegistrationGiftInput(BaseModel):
+    """新账号注册赠礼：全局配置，不按组织隔离。"""
+
+    model_config = ConfigDict(str_strip_whitespace=True)
+    enabled: bool = True
+    plan_code: str = Field(default="trial", min_length=1, max_length=100)
+    days: int = Field(default=30, ge=1, le=3_650)
+    feature_keys: list[str] = Field(default_factory=list, max_length=50)
+    reason: str = Field(default="后台调整注册赠礼", min_length=1, max_length=300)
 
 
 class FeatureGrantInput(BaseModel):
@@ -780,10 +805,40 @@ def refund_order_partial(order_id: str, payload: PartialRefundInput, request: Re
     累计退满时复用同一套权益回收（撤销权益、回收未用额度、撤销功能授权）。
     """
     actor = identity["admin_user_id"]
-    key = payload.idempotency_key.strip() or f"admin-partial-refund-{order_id}-{uuid.uuid4().hex}"
+    supplied_key = payload.idempotency_key.strip()
+    key = supplied_key or f"admin-partial-refund-{order_id}-{uuid.uuid4().hex}"
     at = now_ms()
     with database(request).transaction() as connection:
-        order = _order(connection, order_id)
+        # 锁定订单行（MySQL InnoDB）；SQLite 的 BEGIN IMMEDIATE 已在事务开始
+        # 时取得数据库写锁。不能先在无锁连接上读累计退款再写，否则并发请求
+        # 会各自基于旧值入账并覆盖更新。
+        for_update = "" if getattr(connection, "dialect", "sqlite") == "sqlite" else " FOR UPDATE"
+        order = connection.execute(
+            f"SELECT * FROM mt_orders WHERE id=?{for_update}", (order_id,)
+        ).fetchone()
+        if order is None:
+            raise ApiError(404, "ORDER_NOT_FOUND", "订单不存在")
+        if supplied_key:
+            prior = connection.execute(
+                "SELECT * FROM mt_refunds WHERE order_id=? AND provider_ref=?",
+                (order_id, key),
+            ).fetchone()
+            if prior is not None:
+                if int(prior["amount_minor"]) != payload.amount_minor:
+                    raise ApiError(409, "REFUND_IDEMPOTENCY_CONFLICT", "同一退款幂等键不能用于不同金额")
+                row = _order(connection, order_id)
+                refunded = int(row["refunded_amount_minor"] or 0)
+                payable = int(row["payable_minor"])
+                write_audit(
+                    connection, org_id=row["org_id"], actor_type="admin", actor_id=actor,
+                    action="order.partial_refund.replay", object_type="order", object_id=order_id,
+                    after={"refunded_minor": refunded, "idempotency_key": key},
+                )
+                return {
+                    "order": dict(row), "refunded_minor": refunded,
+                    "remaining_minor": max(0, payable - refunded),
+                    "fully_refunded": row["status"] == "refunded", "duplicate": True,
+                }
         if order["status"] != "paid":
             raise ApiError(409, "ORDER_NOT_REFUNDABLE", "只有已支付订单可以部分退款")
         payable = int(order["payable_minor"])
@@ -797,21 +852,29 @@ def refund_order_partial(order_id: str, payload: PartialRefundInput, request: Re
         plan = connection.execute(
             "SELECT * FROM mt_plans WHERE code=? AND version=?", (order["plan_code"], order["plan_version"]),
         ).fetchone()
+        # 账本幂等键的唯一范围是全局 (account,idempotency_key)，必须把 order_id
+        # 纳入命名空间；mt_refunds 的 (order_id,provider_ref) 唯一范围不能代替它。
+        ledger_namespace = f"{order_id}:{key}".encode("utf-8")
+        ledger_key = f"partial-refund:{hashlib.sha256(ledger_namespace).hexdigest()}"
         accounts.refund_to_balance(
             connection, org_id=order["org_id"], amount_minor=payload.amount_minor,
-            idempotency_key=key, source_type="order_partial_refund", source_id=order_id,
+            idempotency_key=ledger_key, source_type="order_partial_refund", source_id=order_id,
             actor_type="admin", actor_id=actor, memo=payload.reason or "订单部分退款", at_ms=at,
         )
         receipts.record_refund(
             connection, order=order, entitlement_id=entitlement["id"] if entitlement else None,
             channel="balance", amount_minor=payload.amount_minor, plan=plan, at_ms=at,
             actor_type="admin", actor_id=actor, reason=payload.reason or "订单部分退款",
+            provider_ref=key,
         )
         refunded = already + payload.amount_minor
-        connection.execute(
-            "UPDATE mt_orders SET refunded_amount_minor=?,updated_at_ms=? WHERE id=?",
-            (refunded, at, order_id),
+        updated = connection.execute(
+            "UPDATE mt_orders SET refunded_amount_minor=?,updated_at_ms=? "
+            "WHERE id=? AND refunded_amount_minor=? AND refunded_amount_minor+?<=payable_minor",
+            (refunded, at, order_id, already, payload.amount_minor),
         )
+        if updated.rowcount != 1:
+            raise ApiError(409, "REFUND_CONFLICT", "订单退款金额已被其他操作修改，请重试")
         fully_refunded = refunded >= payable
         if fully_refunded:
             order_state.transition(connection, order, "refunded", actor_type="admin",
@@ -843,6 +906,7 @@ def refund_order_partial(order_id: str, payload: PartialRefundInput, request: Re
     return {
         "order": dict(row), "refunded_minor": refunded,
         "remaining_minor": payable - refunded, "fully_refunded": fully_refunded,
+        "duplicate": False,
     }
 
 
@@ -1056,6 +1120,94 @@ def list_trials(request: Request, response: Response, paging: Paging = Depends()
             (paging.limit, paging.offset),
         ).fetchall()
     return [dict(row) for row in rows]
+
+
+@router.get("/registration-gift")
+def get_registration_gift(request: Request,
+                          _: dict = Depends(require_roles(*WRITE_ROLES))):
+    with database(request).connection() as connection:
+        return trials.registration_gift_settings(connection)
+
+
+@router.put("/registration-gift")
+def put_registration_gift(payload: RegistrationGiftInput, request: Request,
+                          identity: dict = Depends(require_roles(*WRITE_ROLES))):
+    with database(request).transaction() as connection:
+        settings = trials.update_registration_gift(
+            connection, value=payload.model_dump(), actor_id=identity["admin_user_id"],
+            reason=payload.reason,
+        )
+        readback = trials.registration_gift_settings(connection)
+        _check(readback["enabled"] == settings["enabled"]
+               and readback["days"] == settings["days"]
+               and readback["plan_code"] == settings["plan_code"]
+               and readback["feature_keys"] == settings["feature_keys"],
+               "REGISTRATION_GIFT_READBACK", "注册赠礼配置回读不一致")
+    return {"settings": readback}
+
+
+@router.post("/users/{user_id}/gift")
+def gift_user_membership(user_id: str, payload: UserGiftInput, request: Request,
+                         identity: dict = Depends(require_roles(*WRITE_ROLES))):
+    """给指定用户的组织赠送限期会员与可选能力。
+
+    与 ``POST /trials`` 的区别：入口以用户为中心；已有有效试用/赠送时仍可
+    再送一笔（``allow_concurrent``），每笔独立到期、独立回收。多组织成员必须
+    在请求里带 org_id；唯一组织时可省略，避免管理员误送到别的组织。
+    """
+    if payload.user_id and payload.user_id != user_id:
+        raise ApiError(422, "USER_ID_CONFLICT", "路径 user_id 与请求体不一致")
+    with database(request).transaction() as connection:
+        user = connection.execute("SELECT * FROM mt_users WHERE id=?", (user_id,)).fetchone()
+        if user is None:
+            raise ApiError(404, "USER_NOT_FOUND", "用户不存在")
+        memberships = connection.execute(
+            "SELECT org_id,role FROM mt_memberships WHERE user_id=? ORDER BY org_id", (user_id,),
+        ).fetchall()
+        if not memberships:
+            raise ApiError(409, "USER_HAS_NO_ORG", "该用户尚未归属任何组织，无法赠送")
+        org_ids = {row["org_id"] for row in memberships}
+        if payload.org_id:
+            if payload.org_id not in org_ids:
+                raise ApiError(403, "ORG_NOT_MEMBER", "目标用户不属于指定组织")
+            org_id = payload.org_id
+        elif len(org_ids) == 1:
+            org_id = next(iter(org_ids))
+        else:
+            raise ApiError(409, "ORG_ID_REQUIRED", "该用户有多个组织，请明确选择 org_id")
+        result = trials.grant(
+            connection, org_id=org_id, plan_code=payload.plan_code, days=payload.days,
+            granted_by=identity["admin_user_id"], actor_id=identity["admin_user_id"],
+            reason=payload.reason, allow_concurrent=True,
+        )
+        extra_features = []
+        ends_at = int(result["trial"]["ends_at_ms"])
+        for feature_key in dict.fromkeys(payload.feature_keys):
+            row = features.grant(
+                connection, subject_type="org", subject_id=org_id, feature_key=feature_key,
+                value={"enabled": True}, source_type="admin", source_id=result["trial"]["id"],
+                ends_at_ms=ends_at, granted_by=identity["admin_user_id"], actor_type="admin",
+                actor_id=identity["admin_user_id"], reason=payload.reason,
+            )
+            extra_features.append(row["feature_key"])
+        write_audit(
+            connection, org_id=org_id, actor_type="admin", actor_id=identity["admin_user_id"],
+            action="user.membership.gift", object_type="user", object_id=user_id,
+            after={"trial_id": result["trial"]["id"], "plan_code": payload.plan_code,
+                   "days": payload.days, "ends_at_ms": ends_at,
+                   "extra_features": extra_features, "reason": payload.reason},
+        )
+        readback = connection.execute(
+            "SELECT * FROM mt_trials WHERE id=? AND org_id=? AND status='active'",
+            (result["trial"]["id"], org_id),
+        ).fetchone()
+        _check(readback is not None and int(readback["ends_at_ms"]) == ends_at,
+               "USER_GIFT_READBACK", "赠送记录回读不一致")
+    return {
+        "user": public_user(user), "org_id": org_id, "trial": dict(readback),
+        "quota_grants": result["quota_grants"], "plan_features": result["feature_keys"],
+        "extra_features": extra_features,
+    }
 
 
 @router.post("/trials")

@@ -62,12 +62,16 @@ def test_live_loopback_http_full_flow_and_failure_branches(mt_client):
             assert client.get(f"/api/v1/orgs/{org_id}/entitlements").json()[0]["status"] == "active"
             balance = client.get(f"/api/v1/orgs/{org_id}/quota/balances?unit=token")
             assert balance.status_code == 200, balance.text
-            assert balance.json()["granted"] == 3_000_000
+            # 注册试用 300_000 + cloud_starter 3_000_000 同账期叠加（bec1cb7f）。
+            assert balance.json()["granted"] == 3_300_000
 
             duplicate = client.post("/api/v1/payments/sandbox/callback", content=body, headers=headers)
             assert duplicate.status_code == 200
             assert duplicate.json()["duplicate"] is True
-            assert len(client.get(f"/api/v1/orgs/{org_id}/entitlements").json()) == 1
+            ents = client.get(f"/api/v1/orgs/{org_id}/entitlements").json()
+            # 试用权益 + 本单权益各一条；重复回调绝不第二次发放本单权益。
+            assert len(ents) == 2
+            assert sum(item["source_order_id"] == order_json["id"] for item in ents) == 1
 
             bad_order = client.post(
                 f"/api/v1/orgs/{org_id}/orders", json={"plan_code": "cloud_starter", "provider": "sandbox"},
@@ -80,8 +84,9 @@ def test_live_loopback_http_full_flow_and_failure_branches(mt_client):
             assert rejected.json()["code"] == "PAYMENT_SIGNATURE_INVALID"
             assert client.get(f"/api/v1/orgs/{org_id}/orders/{bad_order['id']}").json()["status"] == "pending"
 
+            # 可用额度含试用叠加（3_300_000）；超支 1 token 也必须整笔拒绝、零扣减。
             insufficient = client.post(
-                f"/api/v1/orgs/{org_id}/quota/token/consume", json={"amount": 3_000_001, "usage_id": "live-over"},
+                f"/api/v1/orgs/{org_id}/quota/token/consume", json={"amount": 3_300_001, "usage_id": "live-over"},
                 headers={"X-CSRF-Token": csrf},
             )
             assert insufficient.status_code == 409

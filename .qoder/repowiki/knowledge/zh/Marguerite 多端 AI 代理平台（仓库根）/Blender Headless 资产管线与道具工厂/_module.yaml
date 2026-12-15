@@ -1,0 +1,28 @@
+schema_version: 1
+module_path: blender_pipeline
+title: Blender Headless 资产管线与道具工厂
+scope:
+    - blender/
+source_files: []
+depends_on: []
+related_to:
+    - path: platform_web_runtime/static_web_assets
+      reason: Blender 资产管线生成的 glTF/GLB 模型资源最终在 WebUI 运行时中通过浏览器加载展示，构成内容生产→消费链路
+kk_module_id: 3dd1ab48-9e39-428c-957c-b6a863ed92bf
+kk_ordinal: 6
+kk_cards:
+    architecture_design:
+        id: 394ff930-8403-4be9-a917-7c05328eec40
+        title: Blender Headless 资产管线与道具工厂
+    coding_conventions:
+        id: 4814df5c-780d-4f80-8b4e-bf11f9642760
+        title: Blender Headless 资产管线与道具工厂
+    overview:
+        id: 21a48f42-061c-4ac2-8f20-cb0ea0e1c739
+        title: Blender Headless 资产管线与道具工厂
+    tech_stack:
+        id: 67116f99-ba0f-429a-ae8f-fc2ea864b94c
+        title: Blender Headless 资产管线与道具工厂
+    unique_setup_and_commands:
+        id: 6dd3fe7e-ff9f-466f-baf2-b58a48fa7640
+        title: Blender Headless 资产管线与道具工厂

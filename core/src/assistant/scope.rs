@@ -152,7 +152,12 @@ mod tests {
             workspace: ws.clone(),
         })
         .expect("切到 project 应成功");
-        assert_eq!(saved.scope(), AssistantScope::Project { workspace: ws.clone() });
+        assert_eq!(
+            saved.scope(),
+            AssistantScope::Project {
+                workspace: ws.clone()
+            }
+        );
         assert!(scope_path().exists(), "assistant_scope.json 应落盘");
         assert!(scope_path().starts_with(&dir));
 
@@ -176,7 +181,10 @@ mod tests {
             workspace: PathBuf::new(),
         })
         .unwrap_err();
-        assert!(err.contains("workspace"), "错误信息应点明缺 workspace: {err}");
+        assert!(
+            err.contains("workspace"),
+            "错误信息应点明缺 workspace: {err}"
+        );
         assert_eq!(load_state().scope(), AssistantScope::Global);
     }
 

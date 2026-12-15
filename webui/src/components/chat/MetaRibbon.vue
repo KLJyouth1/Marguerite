@@ -129,7 +129,7 @@ function onActionClick(action: string, stepId: string | null) {
 .meta-ribbon {
   width: calc(100% - 32px);
   max-width: min(760px, 100%);
-  margin: 10px auto;
+  margin: var(--sp-3) auto;
   color: var(--text);
   font-size: var(--fs-sm, 0.875rem);
   flex-shrink: 0;
@@ -152,7 +152,7 @@ function onActionClick(action: string, stepId: string | null) {
   display: grid;
   grid-template-columns: auto minmax(0, 1fr) auto auto;
   align-items: center;
-  gap: 8px;
+  gap: var(--sp-2);
   min-width: 0;
 }
 
@@ -227,7 +227,7 @@ function onActionClick(action: string, stepId: string | null) {
 .meta-ribbon-main {
   display: flex;
   align-items: baseline;
-  gap: 10px;
+  gap: var(--sp-3);
   min-width: 0;
   margin-top: 7px;
 }
@@ -269,8 +269,8 @@ function onActionClick(action: string, stepId: string | null) {
 
 .meta-ribbon-chips {
   display: flex;
-  gap: 6px;
-  margin: 10px 0 0;
+  gap: var(--sp-2);
+  margin: var(--sp-3) 0 0;
   padding: 0;
   overflow-x: auto;
   list-style: none;
@@ -329,7 +329,7 @@ function onActionClick(action: string, stepId: string | null) {
   display: inline-block;
   width: 5px;
   height: 5px;
-  margin-left: 6px;
+  margin-left: var(--sp-2);
   border-radius: var(--radius-full);
   background: currentColor;
   animation: live-pulse var(--dur-pulse) var(--ease-standard) infinite;
@@ -341,10 +341,10 @@ function onActionClick(action: string, stepId: string | null) {
 }
 
 .meta-ribbon-actions {
-  margin-top: 10px;
+  margin-top: var(--sp-3);
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: var(--sp-2);
   flex-wrap: wrap;
 }
 
@@ -354,7 +354,7 @@ function onActionClick(action: string, stepId: string | null) {
 }
 
 .meta-ribbon-actions button {
-  padding: 5px 10px;
+  padding: var(--sp-1) var(--sp-3);
   border-radius: var(--radius-md);
   border: 1px solid var(--border);
   background: var(--bg-surface);
@@ -375,7 +375,7 @@ function onActionClick(action: string, stepId: string | null) {
 @media (max-width: 640px) {
   .meta-ribbon {
     width: calc(100% - 16px);
-    margin: 8px auto;
+    margin: var(--sp-2) auto;
   }
 
   .meta-ribbon-head {

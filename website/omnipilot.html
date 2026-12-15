@@ -25,8 +25,10 @@
 <script>document.documentElement.classList.add('js');</script>
   <link rel="stylesheet" href="assets/nav/nav.css">
 <link rel="stylesheet" href="assets/atlas/atlas.css">
+<link rel="stylesheet" href="site-ds.css">
+<link rel="stylesheet" href="assets/css/site-v2.css">
 </head>
-<body>
+<body class="site v2">
 <a class="skip" href="#main">跳到正文</a>
 <header class="nav">
   <div class="notice" data-notice data-campaign-mount><p class="notice__text">OmniPilot 是本地判断模型，下载与限制都写在这一页。</p><button class="notice__close" type="button" data-notice-close aria-label="关闭公告"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true" focusable="false"><path d="M6 6 18 18M18 6 6 18"/></svg></button></div>
@@ -47,24 +49,22 @@
       <header class="sec-head">
         <h2 class="sec-title" id="lmTitle">一个 1.5B 的判断模型，专门管「下一步该用哪个工具」</h2>
         <p class="sec-dek">
-          OmniPilot 不是又一个聊天助手，而是工作台前面的判断层：六域路由、工具选择、判是非、打分、该不该弃答。
-          权重、训练代码、4,554 对数据、同口径评测与能力图全部公开；装好之后离线可跑，不产生 token 账单。
+          工作台前面的判断层：六域路由、工具选择、判是非、打分、弃答。权重、数据与评测全部公开，装好离线可跑。
         </p>
       </header>
 
       <div class="lm__grid">
         <div class="lm__body">
-          <p class="lm__lede">它只做五件事，每件都能被单独打分：</p>
+          <p class="lm__lede">只做五件事：</p>
           <ol class="lm__five">
             <li><b>选工具域</b><span>browser / code / office / media / system / blender</span></li>
             <li><b>选工具</b><span>域内 45 个真实工具里挑一个</span></li>
-            <li><b>判是非</b><span>材料到底支不支持这个结论</span></li>
-            <li><b>打分</b><span>给支持程度，而不是只回「是 / 否」</span></li>
+            <li><b>判是非</b><span>材料支不支持这个结论</span></li>
+            <li><b>打分</b><span>给支持程度，不只回是或否</span></li>
             <li><b>该不该弃答</b><span>证据不够就如实说不够</span></li>
           </ol>
           <p class="lm__note">
-            为什么停在 1.5B：训练机是一张 <b>4 GB 显存的 RTX 3050 Ti Laptop</b>，4-bit QLoRA 下本地只能训到这个量级。
-            这是被硬件钉死的边界，不是选型偏好 —— 更大的模型走「接入 + 编排」，不假装本地训得动。
+            为什么停在 1.5B：训练机是 <b>4 GB 显存的 RTX 3050 Ti Laptop</b>，4-bit QLoRA 下只能训到这个量级。
           </p>
         </div>
 
@@ -79,7 +79,7 @@
       </div>
 
       <div class="lm__eval">
-        <p class="lm__cap">同批评测集、同一次跑完的宏平均（Jev 三接口，1,460 条）。<b>16d 与 17 打平</b>——这一版不是「刷分」发布。</p>
+        <p class="lm__cap">同批评测集、同一次跑完的宏平均（Jev 三接口，1,460 条）。</p>
         <div class="lm__bars" role="img" aria-label="宏平均对比：omnipilot17 0.3936，omnipilot16d 0.3937，omnipilot16c 0.3766，未微调基座 0.3060">
           <div class="lm__bar"><span>omnipilot17 · V0.17-C</span><i class="lm__track"><b style="--w:78.7%"></b></i><em>0.3936</em></div>
           <div class="lm__bar"><span>omnipilot16d</span><i class="lm__track"><b style="--w:78.7%"></b></i><em>0.3937</em></div>
@@ -87,15 +87,13 @@
           <div class="lm__bar is-base"><span>Qwen2.5-1.5B（未微调）</span><i class="lm__track"><b style="--w:61.2%"></b></i><em>0.3060</em></div>
         </div>
         <p class="lm__note">
-          拆到任务看也一样直白：17 的 <code>intent_massive</code> 0.492、<code>emotion6</code> 0.433 高于基座；
-          但 <code>nli_score</code> 0.087、<code>nli_mnli</code> 0.143 低于基座，<code>grounded</code> 在 17 / 16c 上只有 0.100。
-          这些红条在仓库里原样列着，没有藏。
+          拆到任务看：17 的 <code>intent_massive</code> 0.492 高于基座；<code>nli_score</code> 0.087、<code>nli_mnli</code> 0.143 低于基座。红条在仓库里原样列着。
         </p>
-        <p class="lm__note"><b>身份边界：</b>这是可下载的本地开放权重实验模型，不是云端推理服务的上游实现。云端目录、<code>/v1/models</code>、响应头与错误体只呈现 Marguerite 身份；真实上游模型与供应商只留在管理员审计侧。</p>
+        <p class="lm__note"><b>身份边界：</b>这是本地开放权重实验模型；云端只呈现 Marguerite 身份。</p>
       </div>
 
       <div class="lm__dl">
-        <h3 class="lm__h">下载 · 全部在 GitHub Releases（v0.17-C，2026-10-19）</h3>
+        <h3 class="lm__h">下载 · GitHub Releases v0.17-C</h3>
         <div class="lm__cards">
           <a class="lm__dlc" href="https://github.com/KLJyouth1/KLJyouth-office-Modle/releases/download/v0.17-C/KLJyouth-office-V0.17-C-q4_K_M.gguf" rel="noopener">
             <span class="lm__dlk">直接跑 · 推荐</span>
@@ -107,18 +105,17 @@
             <span class="lm__dlk">最轻量</span>
             <b>LoRA 适配器</b>
             <span class="lm__dls">16.7 MiB</span>
-            <span class="lm__dln">配公开基座自己合并，适合复现与二次训练</span>
+            <span class="lm__dln">配公开基座自己合并，适合复现</span>
           </a>
           <a class="lm__dlc" href="https://github.com/KLJyouth1/KLJyouth-office-Modle/releases/tag/v0.17-C" rel="noopener">
             <span class="lm__dlk">全精度</span>
             <b>f16 GGUF（两卷）</b>
             <span class="lm__dls">2.9 GiB</span>
-            <span class="lm__dln">part1 + part2，GitHub 单资产上限 2 GiB；按 <code>copy /b</code> 合并</span>
+            <span class="lm__dln">part1 + part2，按 <code>copy /b</code> 合并</span>
           </a>
         </div>
         <p class="lm__note">
-          每个资产都在 <a href="https://github.com/KLJyouth1/KLJyouth-office-Modle/releases/download/v0.17-C/SHA256SUMS.txt" rel="noopener">SHA256SUMS.txt</a> 里；
-          模型卡、评测原始 JSON、能力图与训练日志在
+          校验值在 <a href="https://github.com/KLJyouth1/KLJyouth-office-Modle/releases/download/v0.17-C/SHA256SUMS.txt" rel="noopener">SHA256SUMS.txt</a>；模型卡与评测原始 JSON 在
           <a href="https://github.com/KLJyouth1/KLJyouth-office-Modle" rel="noopener">KLJyouth-office-Modle</a>。
         </p>
       </div>
@@ -127,9 +124,7 @@
         <div class="lm__use-copy">
           <h3 class="lm__h">在工作台里接上它</h3>
           <p>
-            先用 Ollama 建模型，再到 <b>设置 → 模型 → 新增本地档案</b>：<code>base_url</code> 填
-            <code>http://127.0.0.1:11434</code>，模型名填你注册的名字。想让它参与某一档回退，再把档案 id 加进
-            <code>tier_rules.json</code> 对应的档链。
+            先用 Ollama 建模型，再到 <b>设置 → 模型 → 新增本地档案</b>：<code>base_url</code> 填 <code>http://127.0.0.1:11434</code>。
           </p>
         </div>
         <pre class="code"><code>ollama create KLJyouth-office-V0.17-C -f .\Modelfile
@@ -143,25 +138,21 @@ ollama run  KLJyouth-office-V0.17-C
       <div class="lm__proto">
         <h3 class="lm__h">云端与自建端点，协议由你选</h3>
         <p>
-          模型选择器 → 自定义：填 <code>base_url</code>、模型名与密钥，再选协议——OpenAI Chat Completions、OpenAI Responses、Anthropic Messages 三选一。
-          选 Anthropic 会以 <code>custom_anthropic</code> 家族落档，请求走 <code>/messages</code> 而不是 <code>/chat/completions</code>；
-          「测试连接」按同一协议发探测，不会拿 OpenAI 的探针去测 Anthropic 端点。
+          模型选择器 → 自定义：填 <code>base_url</code>、模型名与密钥，协议三选一（OpenAI Chat Completions / Responses、Anthropic Messages）。
         </p>
         <p class="lm__note">
-          协议映射与保存前校验在 <code>core/src/gateway/llm_profile.rs</code>，界面在 <code>webui/src/components/chat/ChatModelPicker.vue</code>；
-          未知协议与不可能组合（例如 Anthropic + Responses）在落盘前就被拒绝，不会出现「选完提示成功、请求还打旧协议」。
+          协议映射在 <code>core/src/gateway/llm_profile.rs</code>；不可能的组合在落盘前就被拒绝。
         </p>
       </div>
 
       <div class="lm__limits">
         <h3 class="lm__h">这一版做不到什么</h3>
         <ul>
-          <li><b>4 GB 显存是硬边界。</b>本地只训得动 ≤1.5B；7B 及以上的本地训练在这台机器上不可行，工作台只做接入与编排。</li>
-          <li><b>定向路由只学会了 browser。</b>六域里只有 browser 召回接近 1.0，其余五域基本靠猜 —— 这也是 <code>directed_routing</code> 只有 0.178 的原因。</li>
-          <li><b>NLI 两项低于随机。</b>标签掩码起点错位一个助手头，代码已修，收益要等 V0.18 重训验证；本版适配器仍是修复前训练的。</li>
-          <li><b>它不是聊天模型。</b>不该拿来写文章或陪聊；它的价值是判断快、离线、零 token 账单。</li>
+          <li><b>4 GB 显存是硬边界。</b>本地只训得动 ≤1.5B。</li>
+          <li><b>定向路由只学会了 browser</b>，其余五域靠猜。</li>
+          <li><b>NLI 两项低于随机。</b>代码已修，收益要等 V0.18 重训验证。</li>
+          <li><b>它不是聊天模型：</b>判断快、离线、零 token 账单。</li>
         </ul>
-        <p class="lm__note">以上不是免责声明，是模型卡里本来就写着的「已知缺陷与限制」；官网只是把它搬到台面上。</p>
       </div>
     </div>
   </section>

@@ -1,0 +1,25 @@
+schema_version: 1
+module_path: core_engine/orchestra_core/agent_runtime_persona/team_contract_wiring
+title: 专家团队编排与交付契约、角色上下文桥
+scope:
+    - core/src/agent/team.rs
+    - core/src/agent/team_contract.rs
+    - core/src/agent/role_context.rs
+source_files: []
+depends_on: []
+related_to: []
+kk_module_id: d77d105c-c12d-4d8b-871f-0ed48156ed89
+kk_ordinal: 5
+kk_cards:
+    architecture_design:
+        id: 7175bb98-858e-4872-8d20-2e3e4dd71345
+        title: 专家团队编排与交付契约、角色上下文桥
+    coding_conventions:
+        id: dd9a6db9-d6a7-462d-894f-85756bf03ef0
+        title: 专家团队编排与交付契约、角色上下文桥
+    overview:
+        id: c8151d4a-0f11-40fa-8568-dc380b935cc7
+        title: 专家团队编排与交付契约、角色上下文桥
+    tech_stack:
+        id: 631aee31-1f8e-46fe-851a-6635a0daf2ee
+        title: 专家团队编排与交付契约、角色上下文桥

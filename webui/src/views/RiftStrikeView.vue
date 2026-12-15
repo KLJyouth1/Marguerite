@@ -187,14 +187,14 @@ onMounted(async () => {
 .rift-embed__bar {
   display: flex;
   flex-wrap: wrap;
-  gap: 12px;
+  gap: var(--sp-3);
   align-items: center;
   justify-content: space-between;
-  padding: 10px 16px;
+  padding: var(--sp-3) var(--sp-4);
   border-bottom: 1px solid var(--hairline);
   background: var(--card);
 }
-.rift-embed__identity { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.rift-embed__identity { display: flex; align-items: center; gap: var(--sp-3); min-width: 0; }
 .rift-embed__identity h1 { margin: 0; font-size: var(--fs-md); line-height: 1.2; }
 .rift-embed__identity p { margin: 2px 0 0; font-size: var(--fs-2xs); color: var(--text-dim); }
 .rift-embed__mark {
@@ -208,12 +208,12 @@ onMounted(async () => {
   background: linear-gradient(135deg, var(--accent), color-mix(in srgb, var(--accent) 55%, var(--bg)));
   box-shadow: 0 0 18px color-mix(in srgb, var(--accent) 35%, transparent);
 }
-.rift-embed__actions { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.rift-embed__actions { display: flex; flex-wrap: wrap; gap: var(--sp-2); align-items: center; }
 .rift-embed__stage {
   position: relative;
   flex: 1;
   min-height: 420px;
-  margin: 10px;
+  margin: var(--sp-3);
   overflow: hidden;
   border: 1px solid var(--hairline);
   border-radius: var(--radius-card);
@@ -228,8 +228,8 @@ onMounted(async () => {
   display: grid;
   place-content: center;
   justify-items: center;
-  gap: 12px;
-  padding: 24px;
+  gap: var(--sp-3);
+  padding: var(--sp-5);
   text-align: center;
   color: var(--text-muted);
   background: color-mix(in srgb, var(--bg) 82%, transparent);
@@ -247,7 +247,7 @@ onMounted(async () => {
 .rift-embed__foot {
   display: flex;
   flex-wrap: wrap;
-  gap: 8px;
+  gap: var(--sp-2);
   justify-content: space-between;
   padding: 0 18px 10px;
   font-size: var(--fs-2xs);
@@ -256,7 +256,7 @@ onMounted(async () => {
 .rift-embed__path { font-family: var(--font-mono); opacity: 0.72; }
 @keyframes rift-spin { to { transform: rotate(360deg); } }
 @media (max-width: 768px) {
-  .rift-embed__stage { margin: 6px; min-height: 360px; }
+  .rift-embed__stage { margin: var(--sp-2); min-height: 360px; }
   .rift-embed__foot { display: none; }
 }
 </style>

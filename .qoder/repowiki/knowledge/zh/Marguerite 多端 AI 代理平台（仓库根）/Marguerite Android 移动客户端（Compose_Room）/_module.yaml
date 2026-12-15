@@ -1,0 +1,26 @@
+schema_version: 1
+module_path: android_mobile
+title: Marguerite Android 移动客户端（Compose/Room）
+scope:
+    - mobile/
+source_files: []
+depends_on: []
+related_to: []
+kk_module_id: c2d21da5-e92e-442d-af2c-c0b0beec91be
+kk_ordinal: 8
+kk_cards:
+    architecture_design:
+        id: 0d3995e8-b539-4d1b-ad46-5958a4041a75
+        title: Marguerite Android 移动客户端（Compose/Room）
+    coding_conventions:
+        id: 7858a8ac-cbf5-465a-91de-af8fde4062c4
+        title: Marguerite Android 移动客户端（Compose/Room）
+    overview:
+        id: 9feeac95-c6e5-4c0a-b1f4-f554db368886
+        title: Marguerite Android 移动客户端（Compose/Room）
+    tech_stack:
+        id: 606df82c-28a9-4737-a979-f976d3b4a20e
+        title: Marguerite Android 移动客户端（Compose/Room）
+    unique_setup_and_commands:
+        id: f6f8fccb-979f-4317-a3c3-24700c82879a
+        title: Marguerite Android 移动客户端（Compose/Room）

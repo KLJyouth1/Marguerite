@@ -261,9 +261,7 @@ pub fn set_source_override(source: Option<Arc<dyn FrameSource>>) {
 
 /// 注册进程级真实后端（生产接线；见模块头「生产接线」）。
 pub fn set_global_source(source: Arc<dyn FrameSource>) {
-    let mut guard = global_slot()
-        .lock()
-        .unwrap_or_else(|e| e.into_inner());
+    let mut guard = global_slot().lock().unwrap_or_else(|e| e.into_inner());
     *guard = Some(source);
 }
 
@@ -422,11 +420,7 @@ impl PixelEvidence {
             let expect = (b.width as usize)
                 .saturating_mul(b.height as usize)
                 .saturating_mul(4);
-            if b.width == 0
-                || b.height == 0
-                || b.rgba.len() != expect
-                || a.rgba.len() != expect
-            {
+            if b.width == 0 || b.height == 0 || b.rgba.len() != expect || a.rgba.len() != expect {
                 return PixelEvidence {
                     status: PixelStatus::CaptureFailed,
                     attempted: true,
@@ -678,7 +672,10 @@ mod tests {
 
     #[test]
     fn two_different_frames_yield_region_and_non_empty_hashes() {
-        let ev = PixelEvidence::from_captures(ok(Frame::solid(W, H, [10, 20, 30, 255])), ok(bumped(W, H, 3, 0)));
+        let ev = PixelEvidence::from_captures(
+            ok(Frame::solid(W, H, [10, 20, 30, 255])),
+            ok(bumped(W, H, 3, 0)),
+        );
         assert_eq!(ev.status, PixelStatus::Changed);
         assert!(ev.status.pixels_verified());
         assert!(ev.attempted);
@@ -755,7 +752,10 @@ mod tests {
         assert_eq!(ev.code, Some("frame_geometry_changed"));
         assert!(!ev.status.pixels_verified());
         assert!(ev.regions.is_empty(), "不可比较时不得凭空造区域");
-        assert!(ev.before.is_some() && ev.after.is_some(), "两帧哈希都要留着");
+        assert!(
+            ev.before.is_some() && ev.after.is_some(),
+            "两帧哈希都要留着"
+        );
         assert_eq!(ev.to_json()["status"], "incomparable");
         // 与「采到了但没变」严格区分：状态、码、reason 三处都不同。
         let unchanged = PixelEvidence::from_captures(
@@ -785,7 +785,10 @@ mod tests {
         let before_snap = ev.frame_json(FrameSlot::Before);
         assert_eq!(before_snap["captured"], false);
         assert_eq!(before_snap["code"], "permission_denied");
-        assert!(before_snap["reason"].as_str().unwrap().contains("屏幕录制权限未授予"));
+        assert!(before_snap["reason"]
+            .as_str()
+            .unwrap()
+            .contains("屏幕录制权限未授予"));
         assert!(!before_snap.is_null(), "失败绝不能写成 null");
         // 成功的那一帧仍带哈希。
         assert_eq!(ev.frame_json(FrameSlot::After)["captured"], true);
@@ -805,7 +808,10 @@ mod tests {
         );
         assert_eq!(ev.code, Some("platform_unsupported"), "以前一帧为准");
         let reason = ev.reason.unwrap();
-        assert!(reason.contains("动作前帧") && reason.contains("动作后帧"), "实际: {reason}");
+        assert!(
+            reason.contains("动作前帧") && reason.contains("动作后帧"),
+            "实际: {reason}"
+        );
         assert!(ev.before.is_none() && ev.after.is_none());
     }
 
@@ -852,7 +858,11 @@ mod tests {
         );
         assert_eq!(ev.status, PixelStatus::CaptureFailed);
         assert_eq!(ev.code, Some("capture_failed"));
-        assert_ne!(ev.status, PixelStatus::Unchanged, "零面积帧不得冒充「画面无变化」");
+        assert_ne!(
+            ev.status,
+            PixelStatus::Unchanged,
+            "零面积帧不得冒充「画面无变化」"
+        );
     }
 
     #[test]
@@ -903,7 +913,10 @@ mod tests {
         let ev = evidence_from_source(&src);
         assert_eq!(ev.status, PixelStatus::Changed);
         assert_eq!(ev.regions.len(), 1);
-        assert!((ev.max_changed_ratio() - 1.0).abs() < 1e-9, "全图翻转应占比 1.0");
+        assert!(
+            (ev.max_changed_ratio() - 1.0).abs() < 1e-9,
+            "全图翻转应占比 1.0"
+        );
     }
 
     /// 向后兼容：`pixel_evidence` 是**新增键**，旧读端按「未知键忽略」处理即可；
@@ -930,7 +943,15 @@ mod tests {
             assert!(j.get(key).is_some(), "缺键 {key}: {j}");
         }
         let snap = ev.frame_json(FrameSlot::After);
-        for key in ["captured", "kind", "slot", "frame_hash", "width", "height", "bytes"] {
+        for key in [
+            "captured",
+            "kind",
+            "slot",
+            "frame_hash",
+            "width",
+            "height",
+            "bytes",
+        ] {
             assert!(snap.get(key).is_some(), "快照载荷缺键 {key}: {snap}");
         }
         assert_eq!(snap["path"], Value::Null, "刻意不落盘，但键必须在");

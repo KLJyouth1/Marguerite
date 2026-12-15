@@ -13,7 +13,11 @@ from .jobs import (
     execute_with_timeout,
     notify_terminal_result,
 )
-from .persistence import JobStore
+from .persistence import (
+    DEFAULT_MAX_RUNS_PER_JOB,
+    DEFAULT_RUN_RETENTION_DAYS,
+    JobStore,
+)
 from .stagger import spread_jobs
 from .types import (
     CronJob,
@@ -38,6 +42,7 @@ class SchedulerTimer:
 
     MAX_TIMER_DELAY = 60.0
     CATCHUP_STAGGER_SECONDS = 10.0
+    RUN_PRUNE_INTERVAL_SECONDS = 6 * 60 * 60
 
     def __init__(
         self,
@@ -46,16 +51,51 @@ class SchedulerTimer:
         max_concurrent: int = 3,
         max_catchup: int = 5,
         reaper: object | None = None,
+        run_retention_days: int = DEFAULT_RUN_RETENTION_DAYS,
+        max_runs_per_job: int = DEFAULT_MAX_RUNS_PER_JOB,
+        run_prune_interval_seconds: float = RUN_PRUNE_INTERVAL_SECONDS,
     ) -> None:
         self._store = store
         self._handlers = handlers
         self._max_concurrent = max_concurrent
         self._max_catchup = max_catchup
         self._reaper = reaper
+        self._run_retention_days = max(0, int(run_retention_days))
+        self._max_runs_per_job = max(1, int(max_runs_per_job))
+        self._run_prune_interval_seconds = max(0.0, float(run_prune_interval_seconds))
+        self._last_run_prune: datetime | None = None
         self._running: dict[str, asyncio.Task] = {}
         self._loop_task: asyncio.Task | None = None
         self._started = False
         self._nudge_event = asyncio.Event()
+
+    async def _maybe_prune_runs(self, *, now: datetime | None = None) -> None:
+        """Run bounded execution-history maintenance on the timer cadence.
+
+        A prune failure is logged and retried after the normal maintenance
+        interval; it must not cancel active work. No scheduler job is deleted
+        by this maintenance path.
+        """
+
+        current = datetime.now(UTC) if now is None else now
+        if current.tzinfo is None:
+            current = current.replace(tzinfo=UTC)
+        else:
+            current = current.astimezone(UTC)
+        if self._last_run_prune is not None:
+            elapsed = (current - self._last_run_prune).total_seconds()
+            if elapsed < self._run_prune_interval_seconds:
+                return
+        self._last_run_prune = current
+        try:
+            deleted = await self._store.prune_runs(
+                max_age_days=self._run_retention_days,
+                max_per_job=self._max_runs_per_job,
+            )
+            if deleted:
+                logger.info("scheduler_run_history_pruned deleted=%d", deleted)
+        except Exception:
+            logger.exception("scheduler_run_history_prune_failed")
 
     # ------------------------------------------------------------------
     # Handler registry
@@ -312,6 +352,10 @@ class SchedulerTimer:
                     pass
 
                 await self._tick()
+
+                # Maintenance runs after due-job dispatch. It shares the
+                # existing loop instead of spawning a parallel background task.
+                await self._maybe_prune_runs()
 
                 # Reap if reaper exists
                 if self._reaper is not None and hasattr(self._reaper, "maybe_reap"):

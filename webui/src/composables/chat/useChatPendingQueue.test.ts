@@ -40,6 +40,24 @@ function makeQueue(
   return { inputText, queue, sendCurrentInput, sessionKey }
 }
 
+describe('useChatPendingQueue session refs', () => {
+  it('freezes exact sessionRefs on the queued item without aliasing later edits', () => {
+    const { queue } = makeQueue()
+    const refs = [{
+      packageId: 'pkg-a', variant: 'redacted' as const, revision: 4,
+      packageSha256: 'hash-a', grantId: 'grant-a',
+    }]
+    queue.enqueuePendingPayload({ text: 'continue', sessionRefs: refs })
+    refs[0]!.revision = 99
+
+    expect(queue.pendingQueue.value[0]?.sessionRefs).toEqual([{
+      packageId: 'pkg-a', variant: 'redacted', revision: 4,
+      packageSha256: 'hash-a', grantId: 'grant-a',
+    }])
+    queue.cleanup()
+  })
+})
+
 describe('useChatPendingQueue delivery state', () => {
   it('restores a durable draft without overwriting the active composer', () => {
     const { inputText, queue } = makeQueue()

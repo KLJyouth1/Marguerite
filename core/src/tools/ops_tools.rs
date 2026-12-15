@@ -68,8 +68,9 @@ async fn run(config: Arc<Config>, method: &'static str, params: Value) -> Result
     })
     .await;
     match joined {
-        Ok(Some(Ok(value))) => ok(serde_json::to_string_pretty(&value)
-            .unwrap_or_else(|_| value.to_string())),
+        Ok(Some(Ok(value))) => {
+            ok(serde_json::to_string_pretty(&value).unwrap_or_else(|_| value.to_string()))
+        }
         Ok(Some(Err(error))) => err(format!("{}：{}", error.code, error.message), &error.code),
         Ok(None) => err(
             "ops 动作未被网关识别（内部接线错误）".to_string(),

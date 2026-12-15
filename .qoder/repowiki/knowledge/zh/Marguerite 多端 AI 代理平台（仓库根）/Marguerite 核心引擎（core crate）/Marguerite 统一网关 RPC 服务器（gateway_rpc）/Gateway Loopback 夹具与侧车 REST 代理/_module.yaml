@@ -1,0 +1,26 @@
+schema_version: 1
+module_path: core_engine/gateway_rpc/gateway_sidecar_loopback
+title: Gateway Loopback 夹具与侧车 REST 代理
+scope:
+    - core/src/gateway/loopback.rs
+    - core/src/gateway/loopback_event_tests.rs
+    - core/src/gateway/loopback_tests.rs
+    - core/src/gateway/sidecar_proxy.rs
+source_files: []
+depends_on: []
+related_to: []
+kk_module_id: e201a931-83c1-4e49-92ab-f85583863c41
+kk_ordinal: 6
+kk_cards:
+    architecture_design:
+        id: a1c63f89-e613-44e6-9aad-df485307edb0
+        title: Gateway Loopback 夹具与侧车 REST 代理
+    coding_conventions:
+        id: 701842f0-2e42-4966-a50a-8585213a7f9b
+        title: Gateway Loopback 夹具与侧车 REST 代理
+    overview:
+        id: 29ea6d7c-3f2c-46bc-8bc3-df4de09bbe62
+        title: Gateway Loopback 夹具与侧车 REST 代理
+    tech_stack:
+        id: 4e52cf87-f126-45d2-8e3b-19b7169a6fcc
+        title: Gateway Loopback 夹具与侧车 REST 代理

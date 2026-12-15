@@ -261,9 +261,14 @@ impl EnergyLimits {
     }
 
     fn base_eu(&self) -> f64 {
-        self.conversions
-            .energy_of(0, 0, 0, self.tool_call_cap, self.step_cap, self.wall_secs_cap)
-            + self.token_cap as f64
+        self.conversions.energy_of(
+            0,
+            0,
+            0,
+            self.tool_call_cap,
+            self.step_cap,
+            self.wall_secs_cap,
+        ) + self.token_cap as f64
     }
 
     pub fn to_json(self) -> Value {
@@ -285,8 +290,14 @@ impl EnergyLimits {
 #[derive(Debug, Clone, PartialEq)]
 pub enum EnergyDecision {
     Continue,
-    Expanded { eu_cap: f64, expansions: u32 },
-    Stop { reason: &'static str, detail: String },
+    Expanded {
+        eu_cap: f64,
+        expansions: u32,
+    },
+    Stop {
+        reason: &'static str,
+        detail: String,
+    },
 }
 
 /// 一次降级/恢复事件（可逆性证据）。
@@ -492,8 +503,7 @@ impl TurnState {
         }
         if self.limits.wall_secs_cap > 0 {
             ratio = ratio.min(
-                1.0 - self.started_at.elapsed().as_secs() as f64
-                    / self.limits.wall_secs_cap as f64,
+                1.0 - self.started_at.elapsed().as_secs() as f64 / self.limits.wall_secs_cap as f64,
             );
         }
         if self.limits.eu_cap > 0.0 {
@@ -533,9 +543,7 @@ impl TurnState {
     ) {
         self.requests = self.requests.saturating_add(1);
         self.fixed_request_tokens = self.fixed_request_tokens.saturating_add(fixed_tokens);
-        self.dynamic_request_tokens = self
-            .dynamic_request_tokens
-            .saturating_add(dynamic_tokens);
+        self.dynamic_request_tokens = self.dynamic_request_tokens.saturating_add(dynamic_tokens);
         self.history_tokens = self.history_tokens.saturating_add(history_tokens);
         self.user_input_tokens = self.user_input_tokens.saturating_add(user_input_tokens);
         self.last_fixed_tokens = fixed_tokens;
@@ -657,7 +665,8 @@ impl TurnState {
     }
 
     fn over_cap(&self) -> bool {
-        (self.limits.token_cap > 0 && self.prompt_tokens + self.completion_tokens >= self.limits.token_cap)
+        (self.limits.token_cap > 0
+            && self.prompt_tokens + self.completion_tokens >= self.limits.token_cap)
             || (self.limits.tool_call_cap > 0 && self.tool_calls >= self.limits.tool_call_cap)
             || (self.limits.step_cap > 0 && self.steps >= self.limits.step_cap)
             || (self.limits.wall_secs_cap > 0
@@ -668,7 +677,9 @@ impl TurnState {
     fn utilization(&self) -> f64 {
         let mut u = 0.0f64;
         if self.limits.token_cap > 0 {
-            u = u.max((self.prompt_tokens + self.completion_tokens) as f64 / self.limits.token_cap as f64);
+            u = u.max(
+                (self.prompt_tokens + self.completion_tokens) as f64 / self.limits.token_cap as f64,
+            );
         }
         if self.limits.tool_call_cap > 0 {
             u = u.max(self.tool_calls as f64 / self.limits.tool_call_cap as f64);
@@ -677,7 +688,8 @@ impl TurnState {
             u = u.max(self.steps as f64 / self.limits.step_cap as f64);
         }
         if self.limits.wall_secs_cap > 0 {
-            u = u.max(self.started_at.elapsed().as_secs() as f64 / self.limits.wall_secs_cap as f64);
+            u = u
+                .max(self.started_at.elapsed().as_secs() as f64 / self.limits.wall_secs_cap as f64);
         }
         if self.limits.eu_cap > 0.0 {
             u = u.max(self.energy_used / self.limits.eu_cap);
@@ -832,8 +844,7 @@ impl TurnState {
     fn record_background(&mut self, kind: &str, tokens: u64) -> bool {
         // 后台配额随当前档位收缩（Full 15% / Lean 10% / Minimal 5%），
         // 与回合预算分开计算，绝不从回合额度里扣。
-        self.background.cap =
-            (self.limits.token_cap as f64 * self.tier.background_ratio()) as u64;
+        self.background.cap = (self.limits.token_cap as f64 * self.tier.background_ratio()) as u64;
         if self.background.cap > 0
             && self.background.tokens.saturating_add(tokens) > self.background.cap
         {
@@ -918,7 +929,12 @@ pub fn record_prompt_composition(
     };
     let mut map = registry().lock().unwrap_or_else(|e| e.into_inner());
     if let Some(state) = map.get_mut(session) {
-        state.record_prompt(fixed_tokens, dynamic_tokens, history_tokens, user_input_tokens);
+        state.record_prompt(
+            fixed_tokens,
+            dynamic_tokens,
+            history_tokens,
+            user_input_tokens,
+        );
     }
 }
 
@@ -1092,7 +1108,9 @@ pub fn report(params: &Value) -> Value {
 }
 
 fn env_u64(key: &str) -> Option<u64> {
-    std::env::var(key).ok().and_then(|v| v.trim().parse::<u64>().ok())
+    std::env::var(key)
+        .ok()
+        .and_then(|v| v.trim().parse::<u64>().ok())
 }
 
 fn env_f64(key: &str) -> Option<f64> {
@@ -1101,7 +1119,6 @@ fn env_f64(key: &str) -> Option<f64> {
         .and_then(|v| v.trim().parse::<f64>().ok())
         .filter(|value| value.is_finite())
 }
-
 
 // MAGIC-NUMBERS: 以下常量替代原先散落在调用点的裸数字。
 /// 百分比换算：内部用 0..1 的比例，展示层才乘 100。
@@ -1142,8 +1159,10 @@ mod tests {
         let eu = c.energy_of(1_000, 500, 200, 2, 1, 10);
         let expected = 500.0 + 50.0 + 200.0 + 1_600.0 + 3_000.0 + 400.0;
         assert!((eu - expected).abs() < 1e-9, "{eu} != {expected}");
-        assert!(c.energy_of(2_000, 0, 0, 0, 0, 0) > c.energy_of(1_000, 0, 0, 0, 0, 0),
-            "能量必须随 token 单调");
+        assert!(
+            c.energy_of(2_000, 0, 0, 0, 0, 0) > c.energy_of(1_000, 0, 0, 0, 0, 0),
+            "能量必须随 token 单调"
+        );
     }
 
     #[test]
@@ -1159,12 +1178,14 @@ mod tests {
         let cap_after = report["energy"]["cap"].as_f64().unwrap();
         println!(
             "BUDGET_EXPANSION cap_after={cap_after} ceiling={} caps={}",
-            report["energy"]["ceiling"],
-            report["caps"]
+            report["energy"]["ceiling"], report["caps"]
         );
         assert!(cap_after > 0.0);
         let ceiling = report["energy"]["ceiling"].as_f64().unwrap();
-        assert!(cap_after <= ceiling + 1e-6, "扩容不得突破 ceiling: {report}");
+        assert!(
+            cap_after <= ceiling + 1e-6,
+            "扩容不得突破 ceiling: {report}"
+        );
         assert_eq!(report["energy"]["expansions"].as_u64(), Some(1));
         finish_turn(&session, Some(100.0));
     }
@@ -1179,7 +1200,10 @@ mod tests {
         let decision = decide_for(&session).expect("无进展到硬顶必须止损");
         assert_eq!(decision["reason"], "hard_cap");
         let detail = decision["detail"].as_str().unwrap_or("");
-        assert!(detail.contains("tokens"), "detail 必须点名触顶维度: {detail}");
+        assert!(
+            detail.contains("tokens"),
+            "detail 必须点名触顶维度: {detail}"
+        );
         let report = report(&json!({ "sessionKey": &session }));
         assert_eq!(report["energy"]["binding"]["dimension"], "tokens");
         assert_eq!(report["energy"]["binding"]["used"].as_f64(), Some(1000.0));
@@ -1225,7 +1249,10 @@ mod tests {
             "预算紧张必须降档，实际 {tier_after:?}"
         );
         let tight_budget = prompt_token_budget(&session, 10_000);
-        assert!(tight_budget < 10_000, "降档必须真实缩小切片预算: {tight_budget}");
+        assert!(
+            tight_budget < 10_000,
+            "降档必须真实缩小切片预算: {tight_budget}"
+        );
         finish_turn(&session, Some(40.0));
         let body = report(&json!({ "sessionKey": &session }));
         let events = body["degradations"].as_array().expect("降级事件");
@@ -1256,7 +1283,11 @@ mod tests {
         assert_eq!(before, after, "后台开销绝不能计入回合能量");
         let body = report(&json!({ "sessionKey": &session }));
         assert_eq!(body["background"]["used"].as_u64(), Some(1_000));
-        assert_eq!(body["background"]["cap"].as_u64(), Some(3_000), "15% 后台配额");
+        assert_eq!(
+            body["background"]["cap"].as_u64(),
+            Some(3_000),
+            "15% 后台配额"
+        );
         // 超配额 → 推迟，而不是偷偷吃回合预算。
         assert!(!record_background(&session, "experience_distill", 2_500));
         let body = report(&json!({ "sessionKey": &session }));
@@ -1292,7 +1323,8 @@ mod tests {
 
     #[test]
     fn quality_probe_is_deterministic_and_checks_delivery_rules() {
-        let good = "## 结论\n已修复并复验：命令退出码 0，测试通过 12/12。\n未核验：无。\n下一步：可发布。";
+        let good =
+            "## 结论\n已修复并复验：命令退出码 0，测试通过 12/12。\n未核验：无。\n下一步：可发布。";
         let q = quality_probe(good);
         assert_eq!(q.score, 100.0);
         assert!(q.checks.contains(&"conclusion".to_string()));

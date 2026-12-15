@@ -98,6 +98,48 @@ describe('KnowledgeBasePanel', () => {
     expect(call).toHaveBeenCalledWith('kb.search', { query: '三缓冲', topK: 8 })
   })
 
+  it('opens a citation through kb.evidence.get and shows the original evidence', async () => {
+    const call = vi.fn(async (method: string) => {
+      if (method === 'kb.status') return statusResult()
+      if (method === 'kb.search') {
+        return { items: [{ doc_id: 'doc_1', title: 'evidence-doc', chunk: '可回读证据', score: 0.9, citation: 'kb://doc_1/chunk/1', evidence: { page: 2, locator: 'page=2' } }] }
+      }
+      if (method === 'kb.evidence.get') {
+        return { ok: true, evidence: { text: '可回读证据', locator: 'page=2', content_sha256: 'a'.repeat(64) } }
+      }
+      return {}
+    })
+    const { el } = await mountPanel({ call, methods: ['kb.status', 'kb.search', 'kb.evidence.get'] })
+    await typeAndSearch(el, '证据')
+    el.querySelector<HTMLButtonElement>('[data-testid="kb-open-evidence"]')!.click()
+    await settle()
+
+    expect(call).toHaveBeenCalledWith('kb.evidence.get', { citation: 'kb://doc_1/chunk/1' })
+    expect(el.querySelector('[data-testid="kb-evidence-detail"]')?.textContent).toContain('page=2')
+    expect(el.querySelector('[data-testid="kb-evidence-detail"]')?.textContent).toContain('可回读证据')
+  })
+
+  it('requires explicit cloud consent before compiling a card', async () => {
+    const call = vi.fn(async (method: string) => {
+      if (method === 'kb.status') return statusResult()
+      if (method === 'kb.list') return { documents: [{ doc_id: 'doc_1', title: 'private-notes', chunks: 2 }] }
+      return {}
+    })
+    const { el } = await mountPanel({ call, methods: ['kb.status', 'kb.list', 'kb.cards.compile'] })
+    await waitForText(el, 'private-notes')
+    el.querySelector<HTMLButtonElement>('[data-testid="kb-compile-cloud"]')!.click()
+    await settle()
+    expect(call.mock.calls.some(([method]) => method === 'kb.cards.compile')).toBe(false)
+    expect(el.querySelector('[data-testid="kb-cloud-consent"]')).not.toBeNull()
+
+    const consent = el.querySelector<HTMLInputElement>('[data-testid="kb-cloud-consent"] input')!
+    consent.checked = true
+    consent.dispatchEvent(new Event('change'))
+    el.querySelector<HTMLButtonElement>('[data-testid="kb-compile-cloud"]')!.click()
+    await settle()
+    expect(call).toHaveBeenCalledWith('kb.cards.compile', { doc_id: 'doc_1', mode: 'cloud_model', cloud_consent: true })
+  })
+
   it('renders an empty state for searches without hits', async () => {
     const call = vi.fn(async (method: string) => {
       if (method === 'kb.status') return statusResult()

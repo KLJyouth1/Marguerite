@@ -30,6 +30,7 @@ use crate::gateway::fleet;
 use crate::gateway::harness_rpc;
 use crate::gateway::kb;
 use crate::gateway::line as line_rpc;
+use crate::gateway::liveness_rpc;
 use crate::gateway::llm_profile;
 use crate::gateway::local_models;
 use crate::gateway::long_running;
@@ -125,6 +126,10 @@ static PY_ENGINE_PREFIXES: &[&str] = &[
     "models.",
     "approvals.",
     "exec.approval.",
+    // 复数族只有 pyengine 处理器、没有前缀（单数/复数差一个 s 就是死路）。
+    // Rust 侧 `plugin.approval.status` 在 dispatch_rust 内优先命中，不受影响。
+    "exec.approvals.",
+    "plugin.approval.",
     "proposals.",
     "uploads.",
     "diagnostics.",
@@ -348,6 +353,8 @@ pub(crate) const ASYNC_ONLY_METHODS: &[&str] = &[
     // 重试执行体需要后台任务 + 事件流（与 chat.send 同源），只能走异步分派。
     "chat.retry",
     "chat.abort",
+    // 知识卡云端编译要等待模型响应；同步路径明确返回 ASYNC_ONLY。
+    "kb.cards.compile",
     "skills.install",
     "sandbox.policy.update",
     "context.compact",
@@ -366,6 +373,12 @@ pub(crate) const ASYNC_ONLY_METHODS: &[&str] = &[
     "formation.run",
     // 编队编译与 run 共用同一组参数解析（且不做同步 dispatch 的重复实现）。
     "formation.compile",
+    // 群聊四方法只由异步 dispatch 提供一份实现（确定性调度，无模型往返），
+    // 同步路径诚实回 ASYNC_ONLY，避免两处实现漂移。
+    "group.create",
+    "group.list",
+    "group.turn",
+    "group.close",
     "mode.switch",
     // 引导服务商连通性探测：真实 HTTP 请求（onboarding_provider_probe，
     // 带 15s 超时），只能由异步 dispatch 提供；dispatch_sync 无网络 I/O 能力，
@@ -469,6 +482,19 @@ pub(crate) const ASYNC_ONLY_METHODS: &[&str] = &[
     // 只能由异步 dispatch 提供；sync 路径明确回 ASYNC_ONLY。
     "market.install",
     "market.install.batch",
+    // 任务简报（#19）：distill 要跑一次模型往返、confirmRun 要派生计划链长任务，
+    // 同步路径没有这个能力；同族七个方法统一 async-only 单实现（见 gateway/brief_rpc），
+    // 同步路径诚实回 ASYNC_ONLY，不留第二份实现制造漂移。
+    "brief.distill",
+    "brief.get",
+    "brief.update",
+    "brief.confirmRun",
+    "briefProfile.list",
+    "briefProfile.save",
+    "briefProfile.remove",
+    // 记忆生命周期维护：`run_once` 打开 memory.db 并扫全表，是阻塞 IO，必须
+    // spawn_blocking 离开 tokio worker；同步 dispatch 无阻塞线程池，故只在异步分支实现。
+    "memory.lifecycle.maintain",
 ];
 
 /// Rust 实现优先的方法：即使命中 Python 前缀，也先走 Rust 实现。
@@ -485,6 +511,20 @@ static RUST_FIRST_METHODS: &[&str] = &[
     "rules.delete",
     // 引用候选依赖会话绑定的项目根与本地 sessions.db，侧车无此语义。
     "context.references",
+    // 外部会话引用包与 raw/redacted 授权只由 Rust 内容寻址存储裁决。
+    "session_refs.import",
+    "session_refs.get",
+    "session_refs.list",
+    "session_refs.update",
+    "session_refs.redact",
+    "session_refs.authorize",
+    "session_refs.materialize",
+    "session_refs.parse",
+    "session_refs.importContent",
+    "session_refs.formats",
+    "session_refs.validate",
+    "session_refs.scan",
+    "session_refs.render",
     // 计划执行配置（写 `~/.marguerite/config.yaml`）：必须 Rust-first —— 否则侧车在线时
     // 设置页的「计划审批」开关会写进 Python 的 config.toml，而 Rust 计划执行器读的是
     // config.yaml，用户看到「已开启」但执行时根本没有闸门（静默失效）。
@@ -661,6 +701,10 @@ static RUST_FIRST_METHODS: &[&str] = &[
     "governance.events",
     // 交付回执：跨 sessions.db / 文件改动台账 / 产物台账 / harness 台账聚合，侧车无实现
     "task.receipt",
+    // P0-5 项目现状总览：Rust 原生实现（文件层），侧车无实现
+    "bigPicture.get",
+    "bigPicture.apply",
+    "bigPicture.ensure",
     // v3：设置页服务商档案保存/激活/移除（缺实现会让
     // webui「无法保存模型及路由配置」）
     "onboarding.llmProfile.upsert",
@@ -699,6 +743,11 @@ static RUST_FIRST_METHODS: &[&str] = &[
     "kb.search.hybrid",
     // Repo Wiki 生成（纯 Rust：codeintel + PageStore；侧车无对应语义，必须 Rust-first）
     "kb.wiki.generate",
+    // 证据回读与 L1 编译卡：与 BM25 索引同一份 Rust 存储，禁止侧车另建第二真相源。
+    "kb.evidence.get",
+    "kb.cards.list",
+    "kb.cards.lint",
+    "kb.cards.compile",
     // 专家团队一键启动（Team::run 真实并行 spawn）+ 蜂群后台化 + 团队持久化组合
     "team.run",
     "team.run.background",
@@ -757,6 +806,16 @@ static RUST_FIRST_METHODS: &[&str] = &[
     "market.harness",
     "market.categories",
     "cache.status",
+    // #27d 新增 RPC 面：对账台账 / 冻结前缀检查器 / KB 漂移重建 / run 活性监督
+    // （全部是 Rust 原生实现，侧车没有同源数据，登记在此防止任何前缀规则把它们抢走）
+    "cache.stats",
+    "context.inspect",
+    "kb.rebuild",
+    "kb.rebuild.status",
+    "run.liveness.list",
+    "run.liveness.get",
+    "run.control",
+    "run.selfcheck",
     // P0 契约补齐：cron.* / sessions.* 扩展 / providers.status
     // `sandbox.resume` / `skills.deps.install` **不在此列**：它们是 Python 侧车的能力
     // （denial-pause 清除 / 真实依赖安装），Rust 不得原生冒充 —— 只返回 {ok:true} 是假成功。
@@ -799,6 +858,11 @@ static RUST_FIRST_METHODS: &[&str] = &[
     "session.thinking.get",
     "session.thinking.set",
     "session.thinking.clear",
+    // 会话级动态人格覆盖（按 sessionKey 持久化，Rust 原生）
+    "session.persona.get",
+    "session.persona.set",
+    "session.persona.clear",
+    // 人格覆盖必须 Rust-first，不能被 `session.` 前缀代理到 Python 侧车。
     // 人工「接受（未验证）」（Q2）：会话终态字段 + 动作，Rust 原生落盘。
     // 读路径已并入 `task.receipt`（内嵌 acceptance 字段），独立读方法于 2026-11-10 摘除。
     "session.acceptance.set",
@@ -837,7 +901,18 @@ pub(crate) fn session_key_param(params: &Value) -> Result<String, RpcError> {
 /// 白名单而非黑名单：`dispatch` 末尾会代理任何 Rust 未实现的方法，未来新增写方法
 /// 的名字不可能提前枚举。黑名单漏一个 = 一次重复创建/重复提交；白名单漏一个 =
 /// 少一次自动重试。代价不对称，故**未知方法默认不可重试**。
+///
+/// 2026-12-16（CRT-05）：`render` / `export` / `load` / `preview` / `probe` /
+/// `subscribe` / `unsubscribe` 已从动词表移除——它们可能对应 >60s 的重活
+/// （`ffmpeg.render`、`sessions.export`、`models.access.probe` 等）或订阅副作用，
+/// 超时后自动重放会重复消耗/重复订阅。`sessions.messages.hydrate` 是明确的
+/// 只读水合（有正控测试），按**方法名**单独保留，不再按 `hydrate` 动词放行。
+/// 少一次自动重试是可接受代价（白名单设计原则）。
 fn is_read_only_method(method: &str) -> bool {
+    // 只读水合：方法级白名单，不按 `hydrate` 动词泛化。
+    if method == "sessions.messages.hydrate" {
+        return true;
+    }
     const READ_VERBS: &[&str] = &[
         "get",
         "list",
@@ -849,17 +924,13 @@ fn is_read_only_method(method: &str) -> bool {
         "search",
         "query",
         "check",
-        "preview",
-        "probe",
         "stats",
         "statistics",
         "history",
         "logs",
         "tail",
-        "export",
         "diff",
         "explain",
-        "render",
         "health",
         "ping",
         "version",
@@ -869,15 +940,11 @@ fn is_read_only_method(method: &str) -> bool {
         "estimate",
         "count",
         "find",
-        "load",
         "peek",
         "inspect",
         "show",
         "report",
         "validate",
-        "hydrate",
-        "subscribe",
-        "unsubscribe",
         "runs",
         "daily",
         "cost",
@@ -925,6 +992,29 @@ async fn dispatch_inner(
     method: &str,
     params: Value,
 ) -> Result<Value, RpcError> {
+    // SessionRefPackage：同步文件 IO，但有严格体积上限；直接在异步入口返回结构化 RPC 错误。
+    if method.starts_with("session_refs.") {
+        return crate::gateway::session_refs::dispatch(method, &params);
+    }
+    // 记忆生命周期维护（CST-02）：`run_once` 打开 memory.db 并扫全表，是阻塞 IO，
+    // 必须离开 tokio worker（与 sandbox.path.search / desktop.* 同一范式）。
+    // 库不存在时如实回 `skipped`：既不报错，也不让维护动作成为「凭空建出空记忆库」的副作用。
+    if method == "memory.lifecycle.maintain" {
+        let path = crate::memory::memstore::default_db_path();
+        let outcome =
+            tokio::task::spawn_blocking(move || crate::memory::maintenance::run_once(&path))
+                .await
+                .map_err(|e| RpcError::new("INTERNAL_ERROR", format!("记忆维护任务异常：{e}")))?;
+        return match outcome {
+            Ok(Some(report)) => Ok(serde_json::json!({
+                "skipped": false,
+                "capacity": report.capacity,
+                "sweep": report.sweep,
+            })),
+            Ok(None) => Ok(serde_json::json!({ "skipped": true })),
+            Err(e) => Err(RpcError::new("MEMORY_MAINTENANCE_FAILED", e)),
+        };
+    }
     // 运维只读 ops.*：经 transport-neutral adapter 注入 executor，不执行命令。
     if let Some(result) =
         crate::gateway::ops_dispatch::dispatch_with_config(method, &params, &ctx.config)
@@ -994,6 +1084,9 @@ async fn dispatch_inner(
         "session.thinking.get" => return crate::gateway::sessions::thinking_get(&params),
         "session.thinking.set" => return crate::gateway::sessions::thinking_set(&params),
         "session.thinking.clear" => return crate::gateway::sessions::thinking_clear(&params),
+        "session.persona.get" => return crate::gateway::persona_rpc::get(&params),
+        "session.persona.set" => return crate::gateway::persona_rpc::set(&params),
+        "session.persona.clear" => return crate::gateway::persona_rpc::clear(&params),
         // 人工接受「未验证」：与回执同一回合键（since/until 经 parse_bound 归一化），
         // 故与 thinking 一样必须 Rust-first + 显式分派。
         "session.acceptance.set" => return crate::gateway::sessions::acceptance_set(&params),
@@ -1114,8 +1207,22 @@ async fn dispatch_inner(
             _ => Err(RpcError::not_implemented(method)),
         };
     }
+    // 手机配对台账桌面侧（node.*）：签发/查看/撤销配对设备。纯本地文件操作，无网络。
+    // 手机端自身走 REST 面 `/api/phone/*`（见 `gateway/phone.rs` 模块头）；这里是
+    // **桌面端**产生配对码的唯一 RPC 入口——没有它，`/api/phone/redeem` 永远无码可兑。
+    if method.starts_with("node.") {
+        return match method {
+            "node.pairing.issue" => crate::gateway::phone::rpc_issue_pairing(&params),
+            "node.devices.list" => Ok(crate::gateway::phone::rpc_devices_list()),
+            "node.device.revoke" => crate::gateway::phone::rpc_revoke_device(&params),
+            "node.device.upgrade" => crate::gateway::phone::rpc_upgrade_device(&params),
+            _ => Err(RpcError::not_implemented(method)),
+        };
+    }
     // 异步方法族：需后台任务 / 网络，直接在异步上下文实现
     match method {
+        // 云端整理可能等待模型；deterministic 模式也走同一入口，保持 RPC 契约一致。
+        "kb.cards.compile" => return Ok(crate::kb::gateway::cards_compile(&params).await),
         "chat.send" => {
             mark_agent_active();
             return chat::send(ctx, &params).await;
@@ -1366,6 +1473,20 @@ async fn dispatch_inner(
         "formation.compile" => {
             return crate::gateway::formation::compile(&params);
         }
+        // 多 Agent 群聊（星型 + 中心 manager）：建群先确定性匹配，仅低置信度且
+        // 模型已配置时做一次 LLM 复核；逐轮走确定性调度，本层不代打模型。
+        "group.create" => {
+            return crate::gateway::group::create_with_llm(&params, &ctx.config).await;
+        }
+        "group.list" => {
+            return crate::gateway::group::list(&params);
+        }
+        "group.turn" => {
+            return crate::gateway::group::turn(&params);
+        }
+        "group.close" => {
+            return crate::gateway::group::close(&params);
+        }
         // 蜂群后台化：注册 long_running 台账后异步执行
         "team.run.background" => {
             return Ok(team::team_run_background_with(&params, Some(ctx.bus.clone())).await);
@@ -1393,6 +1514,15 @@ async fn dispatch_inner(
         "chat.clarify_submit" => {
             return crate::gateway::clarify::dispatch(ctx, method, &params).await;
         }
+        // 任务简报（#19）：显式 match 臂（臂扫描守卫只认这种写法），业务在
+        // `crate::brief`，这里是薄接线。全部列入 ASYNC_ONLY_METHODS（见其定义处）。
+        "brief.distill" => return crate::gateway::brief_rpc::distill(ctx, &params).await,
+        "brief.get" => return crate::gateway::brief_rpc::get(&params),
+        "brief.update" => return crate::gateway::brief_rpc::update(ctx, &params).await,
+        "brief.confirmRun" => return crate::gateway::brief_rpc::confirm_run(ctx, &params).await,
+        "briefProfile.list" => return crate::gateway::brief_rpc::profile_list(),
+        "briefProfile.save" => return crate::gateway::brief_rpc::profile_save(&params),
+        "briefProfile.remove" => return crate::gateway::brief_rpc::profile_remove(&params),
         _ => {}
     }
     // 审批状态查询：`exec.approval.` 在 PY_ENGINE_PREFIXES 里，但两侧是**两套队列**
@@ -1935,9 +2065,7 @@ async fn plans_parallel_run_dispatch(
             {
                 let code = parallel_run_error_code(&e);
                 if plan::fail_run_after_runner_error(&rid, &code).is_some() {
-                    if let Some(run) =
-                        plan::plans_checklist(&json!({ "runId": rid })).get("run")
-                    {
+                    if let Some(run) = plan::plans_checklist(&json!({ "runId": rid })).get("run") {
                         crate::plan::runner::publish_plan(
                             &bus,
                             &sk,
@@ -2061,9 +2189,7 @@ mod plan_parallel_terminal_tests {
                     "PLAN_STEP_NOT_FOUND"
                 );
             }
-            if env.r#type == EventType::Error
-                && env.payload["code"] == "PLAN_STEP_NOT_FOUND"
-            {
+            if env.r#type == EventType::Error && env.payload["code"] == "PLAN_STEP_NOT_FOUND" {
                 saw_error = true;
             }
         }
@@ -2094,9 +2220,9 @@ mod plan_parallel_terminal_tests {
         let view = plan::plans_checklist(&json!({"runId": run_id}));
         assert_eq!(view["run"]["terminalReason"], "PLAN_STEP_NOT_FOUND");
         assert!(view["run"]["steps"].as_array().is_some_and(|steps| {
-            steps.iter().all(|step| {
-                !matches!(step["status"].as_str(), Some("pending" | "in_progress"))
-            })
+            steps
+                .iter()
+                .all(|step| !matches!(step["status"].as_str(), Some("pending" | "in_progress")))
         }));
         assert_terminal_event(&mut rx, &run_id, "failed");
     }
@@ -2128,9 +2254,9 @@ mod plan_parallel_terminal_tests {
             "已有真实完成步骤时不得一律写成 failed"
         );
         let view = plan::plans_checklist(&json!({"runId": run_id}));
-        assert!(view["run"]["steps"].as_array().is_some_and(|steps| {
-            steps.iter().any(|step| step["status"] == "completed")
-        }));
+        assert!(view["run"]["steps"]
+            .as_array()
+            .is_some_and(|steps| { steps.iter().any(|step| step["status"] == "completed") }));
         assert_terminal_event(&mut rx, &run_id, "partial");
     }
 
@@ -2405,20 +2531,55 @@ fn mirror_onboarding_configure(
     Ok(py)
 }
 
-/// Python 侧车代理调用（带超时）：侧车慢/挂起时快速失败，避免阻塞 WS 事件循环
-/// 导致 tick 停发（webui 检测到心跳超时即断连降级「实时更新暂不可用」）。
+/// Python 侧车代理调用（带分档超时）：侧车慢/挂起时快速失败，避免长时间占用
+/// 资源。审计 CRT-05：3s 曾是**所有**代理调用的预算，任何 >3s 的侧车方法
+/// （大库检索、日志 tail、迁移预览、模型发现、Playwright 验收）都会假超时，
+/// 而超时错误又带 `retryable` → 前端自动重放同一份重活。现在只有显式探测 /
+/// 状态类方法用 3s，其余用默认预算；非探测超时不再宣称可重试（上游可能仍在跑）。
 async fn py_call_timeout(
     c: &'static Arc<PyGatewayClient>,
     method: String,
     params: Value,
 ) -> Result<Value, RpcError> {
     use std::time::Duration;
-    match tokio::time::timeout(Duration::from_secs(PROBE_TIMEOUT_SECS), c.call(&method, params)).await {
+    let timeout_secs = py_proxy_timeout_secs(&method);
+    match tokio::time::timeout(Duration::from_secs(timeout_secs), c.call(&method, params)).await {
         Ok(res) => res,
-        Err(_) => Err(
-            RpcError::internal(&format!("Python 侧车响应超时（{method}）"))
-                .with_retryable(true, Some(RETRY_AFTER_MS)),
-        ),
+        Err(_) => {
+            let probe = timeout_secs == PY_PROXY_PROBE_BUDGET_SECS;
+            let message = if probe {
+                format!("Python 侧车响应超时（{method}，{timeout_secs}s 探测预算）")
+            } else {
+                format!(
+                    "Python 侧车响应超时（{method}，{timeout_secs}s）；上游可能仍在执行，\
+                     请先确认结果再决定是否重试"
+                )
+            };
+            let err = RpcError::internal(&message);
+            Err(if probe {
+                err.with_retryable(true, Some(RETRY_AFTER_MS))
+            } else {
+                err.with_retryable(false, None)
+            })
+        }
+    }
+}
+
+/// 代理超时按方法族分档（审计 CRT-05）。
+///
+/// 末段是探测 / 状态类动词才用 3s，外加唯一精确放行的 `config.get`；其余一律给
+/// 默认预算。判定不做「前缀白名单」——前缀白名单正是把
+/// `render/export/load/preview` 误判成只读的根因。
+fn py_proxy_timeout_secs(method: &str) -> u64 {
+    let verb = method.rsplit('.').next().unwrap_or(method);
+    // `config.get` 在上游是同步读内存配置字典（rpc/registry.py `_config_get`），
+    // 但末段 `get` 也可能属于重方法，故只对这一个已核实的轻量方法精确放行。
+    let fast_read =
+        matches!(verb, "ping" | "probe" | "status" | "health" | "whoami") || method == "config.get";
+    if fast_read {
+        PY_PROXY_PROBE_BUDGET_SECS
+    } else {
+        PY_PROXY_DEFAULT_BUDGET_SECS
     }
 }
 
@@ -2672,18 +2833,21 @@ fn cron_owner(params: &Value, session: &str) -> Result<Option<String>, (String, 
         .filter(|s| !s.is_empty())
         .map(str::to_string);
     let explicit_owner = explicit.is_some();
-    let Some(owner) = explicit.or_else(|| {
-        crate::bot::agent_id_from_session_key(session).map(str::to_string)
-    }) else {
+    let Some(owner) =
+        explicit.or_else(|| crate::bot::agent_id_from_session_key(session).map(str::to_string))
+    else {
         return Ok(None);
     };
     crate::bot::workspace::validate_bot_id(&owner)
         .map_err(|e| ("cron.invalid_agent".to_string(), e))?;
     let db_path = crate::persistence::config::Config::config_dir().join("sessions.db");
     let mut manager = crate::persistence::session::SessionManager::new(&db_path);
-    manager
-        .init()
-        .map_err(|e| ("cron.db_error".to_string(), format!("sessions.db 初始化失败: {e}")))?;
+    manager.init().map_err(|e| {
+        (
+            "cron.db_error".to_string(),
+            format!("sessions.db 初始化失败: {e}"),
+        )
+    })?;
     match manager.agent_id_of(session) {
         Ok(Some(existing)) if existing != owner => Err((
             "cron.agent_scope_conflict".to_string(),
@@ -2697,12 +2861,18 @@ fn cron_owner(params: &Value, session: &str) -> Result<Option<String>, (String, 
                 explicit_owner || manager.get_session(session).ok().flatten().is_none();
             if should_bind {
                 manager.bind_agent(session, &owner).map_err(|e| {
-                    ("cron.db_error".to_string(), format!("绑定 routine 目标会话失败: {e}"))
+                    (
+                        "cron.db_error".to_string(),
+                        format!("绑定 routine 目标会话失败: {e}"),
+                    )
                 })?;
             }
             Ok(Some(owner))
         }
-        Err(e) => Err(("cron.db_error".to_string(), format!("读取会话归属失败: {e}"))),
+        Err(e) => Err((
+            "cron.db_error".to_string(),
+            format!("读取会话归属失败: {e}"),
+        )),
     }
 }
 
@@ -2782,14 +2952,40 @@ fn cron_set_enabled(params: &Value, id: &str, enabled: bool) -> Value {
                 "next_fire_ms": re.next_fire_ms,
             }
         }),
-        Err(e) => json!({ "ok": false, "error": { "code": "cron.invalid_rule", "message": e.to_string() } }),
+        Err(e) => {
+            json!({ "ok": false, "error": { "code": "cron.invalid_rule", "message": e.to_string() } })
+        }
     }
+}
+
+/// `events.health`（台账 LS-01，审计 R16/R1 量具）：事件总线 + 网关响应回流的只读健康快照。
+///
+/// 回答的是「丢帧到底发生了没有、界面为什么停在流式中」：
+/// - 总线侧字段逐字取自 [`crate::events::bus::EventBus::observability_snapshot`]
+///   （丢帧 / 终态丢失 / 待补送队列 / 订阅者与回放缓冲水位）；
+/// - `respChannel` 取自 [`crate::gateway::server::resp_overflow_snapshot`]
+///   （LS-02 有界通道容量与累计溢出计数）。
+///
+/// 全部是进程内原子读，不落盘、不联网、无副作用；刻意**不**新造指标——
+/// 读数源与 `doctor.status` 内嵌的 `event_bus` 段是同一函数，两处永不漂移。
+fn events_health(ctx: &GatewayContext) -> Value {
+    let mut v = ctx.bus.observability_snapshot();
+    if let Some(obj) = v.as_object_mut() {
+        obj.insert("ok".to_string(), Value::Bool(true));
+        obj.insert(
+            "respChannel".to_string(),
+            crate::gateway::server::resp_overflow_snapshot(),
+        );
+    }
+    v
 }
 
 fn dispatch_rust(ctx: &GatewayContext, method: &str, params: &Value) -> Value {
     match method {
         "health" => system::health(ctx),
         "status" => system::system_status(ctx),
+        // 台账 LS-01：长稳量具轨的读数口。见 `events_health` 的语义说明。
+        "events.health" => events_health(ctx),
         // S5：宿主（Python 侧车）退出证据。刻意放在 `dispatch_rust` 的最前面，
         // 因为它的语义要求是「**永不**代理到侧车」——侧车本身就是可能已经死掉的那个，
         // 把它代理过去等于向尸体问遗言。
@@ -2878,9 +3074,7 @@ fn dispatch_rust(ctx: &GatewayContext, method: &str, params: &Value) -> Value {
         // 文件改动：把台账正文算成 unified diff（前端做增绿/删红/改黄渲染）
         "sessions.fileChanges" => crate::gateway::session_changes::file_changes(params),
         // 会话执行时间轴：真实来源聚合 + 后端按时间窗裁剪（范围不是前端过滤）。
-        "sessions.timeline" => {
-            crate::gateway::session_timeline::timeline(params, &ctx.bus)
-        }
+        "sessions.timeline" => crate::gateway::session_timeline::timeline(params, &ctx.bus),
         // 范围回退：只回退时间窗内的文件改动，窗外的改动不进入执行集合。
         "sessions.timeline.revert" => crate::gateway::session_timeline::revert_range(params),
         // 团队成员动向：ProgressReporter 进度帧的内存投影
@@ -2900,7 +3094,10 @@ fn dispatch_rust(ctx: &GatewayContext, method: &str, params: &Value) -> Value {
                     .collect(),
                 _ => Vec::new(),
             };
-            let limit = params.get("limit").and_then(Value::as_u64).unwrap_or(DEFAULT_LIMIT) as usize;
+            let limit = params
+                .get("limit")
+                .and_then(Value::as_u64)
+                .unwrap_or(DEFAULT_LIMIT) as usize;
             crate::governance::settlement::query(
                 params.get("session").and_then(Value::as_str),
                 &kinds,
@@ -2909,6 +3106,10 @@ fn dispatch_rust(ctx: &GatewayContext, method: &str, params: &Value) -> Value {
         }
         // 交付回执：一回合的改动 / 产物 / 验证 / 用量（只读既有台账）
         "task.receipt" => crate::gateway::task_receipt::task_receipt(params),
+        // P0-5 项目现状总览：get 只读；apply 是正式文件唯一写入口；ensure 只建骨架
+        "bigPicture.get" => crate::gateway::big_picture_rpc::big_picture_get(params),
+        "bigPicture.apply" => crate::gateway::big_picture_rpc::big_picture_apply(params),
+        "bigPicture.ensure" => crate::gateway::big_picture_rpc::big_picture_ensure(params),
         // ── 线 A · 代码审查报告 ────────────────────────────────────────────
         // 数据源唯一：`sessions.fileChanges`（`core/src/review/mod.rs` 内部复用同一
         // 函数，绝不另读一遍 git）。`fix_patch` 已在此处先验过 `git apply --check`。
@@ -2959,6 +3160,14 @@ fn dispatch_rust(ctx: &GatewayContext, method: &str, params: &Value) -> Value {
         "taskBall.createTask" => crate::gateway::task_ball::create_task(ctx, params),
         // 直达回执页：把该会话的未读提醒标记已读，再次 status 不再返回。
         "taskBall.openResult" => crate::gateway::task_ball::open_result(params),
+        // ── 桌面窗口编排（多屏 / 多窗口）───────────────────────────────────
+        // 宿主由桌面壳注入（`window_host::install_host`）；CLI / TUI / 纯网关下
+        // 五个方法一律如实回 UNAVAILABLE + reason:"HOST_UNAVAILABLE"。
+        "window.monitors" => crate::gateway::window_host::monitors(params),
+        "window.list" => crate::gateway::window_host::list(params),
+        "window.open" => crate::gateway::window_host::open_view(params),
+        "window.place" => crate::gateway::window_host::place(params),
+        "window.close" => crate::gateway::window_host::close(params),
         // 用户规则：本地 Markdown 读写（Python 侧车无实现）
         "rules.list" => crate::rules::rules_list(params),
         "rules.get" => crate::rules::rules_get(params),
@@ -2966,6 +3175,19 @@ fn dispatch_rust(ctx: &GatewayContext, method: &str, params: &Value) -> Value {
         "rules.delete" => crate::rules::rules_delete(params),
         // `@` 上下文引用：候选搜索（文件/目录/规则/历史会话），渲染在 user 消息尾部
         "context.references" => crate::gateway::context_refs::references(params),
+        method if method.starts_with("session_refs.") => {
+            match crate::gateway::session_refs::dispatch(method, params) {
+                Ok(value) => value,
+                Err(error) => json!({
+                    "ok": false,
+                    "error": {
+                        "code": error.code,
+                        "message": error.message,
+                        "details": error.details,
+                    }
+                }),
+            }
+        }
         // P1 补齐：会话增删查 Rust 回退（侧车离线时前端无法建删会话）
         "sessions.create" => sessions::sessions_create(ctx, params),
         "sessions.delete" => sessions::sessions_delete(ctx, params),
@@ -3299,9 +3521,7 @@ fn dispatch_rust(ctx: &GatewayContext, method: &str, params: &Value) -> Value {
                                     }),
                                     Ok(()) => {
                                         if crate::schedule::runner::publish_delivery(
-                                            &ctx.bus,
-                                            &sessions,
-                                            &delivery,
+                                            &ctx.bus, &sessions, &delivery,
                                         ) {
                                             json!({
                                                 "ok": true,
@@ -3423,6 +3643,10 @@ fn dispatch_rust(ctx: &GatewayContext, method: &str, params: &Value) -> Value {
         "usage.cost" => crate::usage::cost(params),
         // ── 前缀缓存状态（命中率/复用率，供对话页计量条）──
         "cache.status" => cache::cache_status(),
+        // 对账台账（§⑤.3：未命中三桶归因 + 能力行 + 冻结前缀读数）
+        "cache.stats" => cache::cache_stats(),
+        // 冻结前缀计划检查器（请求侧 plan/observe；无参时回 tracker 实测读数）
+        "context.inspect" => cache::context_inspect(params),
         "usage.query" => crate::usage::query(params),
         "usage.daily" => {
             crate::usage::daily(params.get("days").and_then(Value::as_u64).unwrap_or(28) as u32)
@@ -3548,7 +3772,10 @@ fn dispatch_rust(ctx: &GatewayContext, method: &str, params: &Value) -> Value {
         }
         // ── M3-D1 行为事件：最近活动时间线（审计日志同源，WebUI 时间线视图数据源）──
         "activity.recent" => crate::events::product::recent(
-            params.get("limit").and_then(Value::as_u64).unwrap_or(DEFAULT_SEARCH_LIMIT) as usize,
+            params
+                .get("limit")
+                .and_then(Value::as_u64)
+                .unwrap_or(DEFAULT_SEARCH_LIMIT) as usize,
         ),
         // ── 知识图谱（kb.graph.*，全局图单例：实体-关系可视化）──
         "kb.graph.view" => kb::kb_graph_view(),
@@ -3685,6 +3912,12 @@ fn dispatch_rust(ctx: &GatewayContext, method: &str, params: &Value) -> Value {
         "harness.working_ledger" => harness_rpc::harness_working_ledger(params),
         // 机制档位（认知控制面 P0）：按任务/档位解析实际开启的机制，供 A/B 记录分组键
         "harness.profile" => harness_rpc::harness_profile(params),
+        // ── 子代理/后台任务活性（产品硬要求：状态卡 / 卡住判定 / 恢复动作 / 自检）──
+        // 数据源是 harness run 台账 + 进程内探针表；台账不可用时如实回 LEDGER_UNAVAILABLE。
+        "run.liveness.list" => liveness_rpc::run_liveness_list(params),
+        "run.liveness.get" => liveness_rpc::run_liveness_get(params),
+        "run.control" => liveness_rpc::run_control(ctx, params),
+        "run.selfcheck" => liveness_rpc::run_selfcheck(),
         // ── 战术推演（协作战术的确定性蒙特卡洛 + 可推翻的裁决）──
         // `tactics.` 是新前缀，必须走 Rust 分支，绝不代理到 Python 侧车。
         "tactics.catalog" => tactics_rpc::tactics_catalog(),
@@ -3963,11 +4196,17 @@ fn dispatch_rust(ctx: &GatewayContext, method: &str, params: &Value) -> Value {
         "kb.status" => crate::kb::gateway::status(),
         "kb.search" => crate::kb::gateway::search(params),
         "kb.search.hybrid" => crate::kb::gateway::search_hybrid(params),
+        "kb.evidence.get" => crate::kb::gateway::get_evidence(params),
         "kb.ingest" => crate::kb::gateway::ingest(params),
         "kb.list" => crate::kb::gateway::list(),
         "kb.delete" => crate::kb::gateway::delete(params),
         "kb.ingest_file" => crate::kb::gateway::ingest_file(params),
+        // 漂移重建（设计册 ⑩ / #27d）：消费标记 → apply_changes → 持久化 → 重对账 → 落报告
+        "kb.rebuild" => crate::kb::gateway::rebuild(params),
+        "kb.rebuild.status" => crate::kb::gateway::rebuild_status(),
         "kb.wiki.generate" => crate::kb::gateway::wiki_generate(params),
+        "kb.cards.list" => crate::kb::gateway::cards_list(params),
+        "kb.cards.lint" => crate::kb::gateway::cards_lint(params),
         // ── 代码智能（CodeIntel：项目索引 + 符号/文本混合检索）──
         "codeintel.status" => crate::codeintel::gateway::status(params),
         "codeintel.index" => crate::codeintel::gateway::index(params),
@@ -4034,6 +4273,9 @@ fn dispatch_sync_inner(
     method: &str,
     params: &Value,
 ) -> Result<Value, RpcError> {
+    if method.starts_with("session_refs.") {
+        return crate::gateway::session_refs::dispatch(method, params);
+    }
     // 运维只读 ops.*：同步路径同样经 transport-neutral adapter。
     if let Some(result) =
         crate::gateway::ops_dispatch::dispatch_with_config(method, params, &ctx.config)
@@ -4083,6 +4325,9 @@ fn dispatch_sync_inner(
         "session.thinking.get" => return crate::gateway::sessions::thinking_get(params),
         "session.thinking.set" => return crate::gateway::sessions::thinking_set(params),
         "session.thinking.clear" => return crate::gateway::sessions::thinking_clear(params),
+        "session.persona.get" => return crate::gateway::persona_rpc::get(params),
+        "session.persona.set" => return crate::gateway::persona_rpc::set(params),
+        "session.persona.clear" => return crate::gateway::persona_rpc::clear(params),
         "session.acceptance.set" => return crate::gateway::sessions::acceptance_set(params),
         "session.acceptance.clear" => return crate::gateway::sessions::acceptance_clear(params),
         "session.acceptance.stats" => return crate::gateway::sessions::acceptance_stats(params),
@@ -4265,8 +4510,7 @@ mod local_hub_contract_tests {
                 .expect("register reminder")
         };
 
-        let value =
-            dispatch_sync(&c, "cron.run", &json!({ "id": reminder.id })).expect("cron.run");
+        let value = dispatch_sync(&c, "cron.run", &json!({ "id": reminder.id })).expect("cron.run");
         assert_eq!(value["ok"], true, "手动触发应成功: {value}");
         let run_id = value["runId"]
             .as_str()
@@ -4320,8 +4564,12 @@ mod local_hub_contract_tests {
     #[test]
     fn checkpoint_replay_reports_unsupported_instead_of_marking_a_dead_status() {
         let c = ctx();
-        let value = dispatch_sync(&c, "tasks.checkpoint.replay", &json!({ "taskId": "task-1" }))
-            .expect("tasks.checkpoint.replay");
+        let value = dispatch_sync(
+            &c,
+            "tasks.checkpoint.replay",
+            &json!({ "taskId": "task-1" }),
+        )
+        .expect("tasks.checkpoint.replay");
         assert_eq!(value["ok"], false, "没有真实重放入口就不能回 ok: {value}");
         assert_eq!(value["error"]["code"], "TASK_REPLAY_UNSUPPORTED", "{value}");
         assert!(
@@ -4502,7 +4750,10 @@ mod local_hub_contract_tests {
         let all = store.all();
         assert_eq!(all.len(), 1, "重新武装后应只有一条提醒: {all:?}");
         assert!(!all[0].fired, "重新武装后必须回到未触发状态: {all:?}");
-        assert!(all[0].next_fire_ms > now_ms_i64(), "必须真的排进未来: {all:?}");
+        assert!(
+            all[0].next_fire_ms > now_ms_i64(),
+            "必须真的排进未来: {all:?}"
+        );
     }
 
     /// 归属校验必须覆盖「按 id 删除」：旧实现只调 `store.cancel(id)`，
@@ -4635,7 +4886,9 @@ mod local_hub_contract_tests {
         );
         sessions.init().expect("init sessions db");
         assert_eq!(
-            sessions.agent_id_of("agent:bot-b:main").expect("agent_id_of"),
+            sessions
+                .agent_id_of("agent:bot-b:main")
+                .expect("agent_id_of"),
             None,
             "被拒的更新不得把目标会话绑定给请求方 bot"
         );
@@ -4984,8 +5237,20 @@ mod local_hub_contract_tests {
             "onboarding.router.configure",
             "chat.clarify_submit",
             "sessions.steer.v2",
+            // CRT-05：从只读动词表移除的动词不得再保留 retryable
+            "sessions.export",
+            "screenplay.export",
+            "ffmpeg.render",
+            "exec.render",
+            "sessions.preview",
+            "graph.project.load",
+            "channels.probe",
+            "models.access.probe",
+            "sessions.subscribe",
+            "sessions.messages.subscribe",
         ] {
-            let err = RpcError::internal("Python 侧车响应超时").with_retryable(true, Some(RETRY_AFTER_MS));
+            let err = RpcError::internal("Python 侧车响应超时")
+                .with_retryable(true, Some(RETRY_AFTER_MS));
             let out = guard_retryable(method, Err(err)).expect_err(method);
             assert_eq!(out.retryable, Some(false), "{method} 不得带可重试");
             assert_eq!(out.retry_after_ms, None, "{method} 不得带退避建议");
@@ -5002,10 +5267,15 @@ mod local_hub_contract_tests {
             "chat.history",
             "config.get",
         ] {
-            let err = RpcError::internal("Python 侧车响应超时").with_retryable(true, Some(RETRY_AFTER_MS));
+            let err = RpcError::internal("Python 侧车响应超时")
+                .with_retryable(true, Some(RETRY_AFTER_MS));
             let out = guard_retryable(method, Err(err)).expect_err(method);
             assert_eq!(out.retryable, Some(true), "{method} 应保留可重试");
-            assert_eq!(out.retry_after_ms, Some(RETRY_AFTER_MS), "{method} 应保留退避建议");
+            assert_eq!(
+                out.retry_after_ms,
+                Some(RETRY_AFTER_MS),
+                "{method} 应保留退避建议"
+            );
         }
     }
 
@@ -5146,6 +5416,10 @@ mod r5_ledger_guard_tests {
         "plugins.mcp.call",
         // 交付回执：声明 / Rust 优先 / dispatch 臂三处必须同时存在
         "task.receipt",
+        // P0-5 项目现状总览：同样三处必须同时存在
+        "bigPicture.get",
+        "bigPicture.apply",
+        "bigPicture.ensure",
     ];
 
     /// R5 三同步守卫：① `SUPPORTED_METHODS`（前端可见）② `RUST_FIRST_METHODS`
@@ -5172,10 +5446,13 @@ mod r5_ledger_guard_tests {
         }
     }
 
-    /// 守卫自身不得退化成空集
+    /// 守卫自身不得退化成空集。
+    ///
+    /// 计数随「新增方法并登记进 R5 守卫清单」而变（2026-12-10 P0-5 加入
+    /// bigPicture.get / apply / ensure 三个方法，12 → 15）。
     #[test]
     fn r5_guard_covers_all_new_methods() {
-        assert_eq!(R5_METHODS.len(), 12);
+        assert_eq!(R5_METHODS.len(), 15);
         assert!(RUST_FIRST_METHODS.len() > R5_METHODS.len());
     }
 }
@@ -5540,6 +5817,73 @@ mod review_taskball_contract_tests {
     }
 }
 
+/// 桌面窗口编排（`window.*`）的 RPC 双写守护：`SUPPORTED_METHODS` 声明 +
+/// `dispatch_rust` 显式 match 臂 + 不命中 Python 侧车前缀 + `dispatch_sync` 可达。
+///
+/// 可达性用例刻意在**无宿主**下跑：桌面壳没注入 `WindowHost` 时五个方法必须如实回
+/// `UNAVAILABLE` + `reason:"HOST_UNAVAILABLE"`。声明与可达是两件事，而「没宿主也回
+/// ok:true」正是多屏面板会画出一块假第二屏的那类假成功。
+#[cfg(test)]
+mod window_rpc_contract_tests {
+    use super::*;
+    use crate::gateway::protocol::SUPPORTED_METHODS;
+
+    const WINDOW_METHODS: &[&str] = &[
+        "window.monitors",
+        "window.list",
+        "window.open",
+        "window.place",
+        "window.close",
+    ];
+
+    #[test]
+    fn window_methods_are_declared_reachable_and_rust_only() {
+        let src = include_str!("methods.rs");
+        assert_eq!(WINDOW_METHODS.len(), 5, "窗口编排方法面 = 5 条");
+        for m in WINDOW_METHODS {
+            assert!(
+                SUPPORTED_METHODS.contains(m),
+                "{m} 未在 SUPPORTED_METHODS 声明（前端 supportsMethod 判 false）"
+            );
+            let arm = format!("\"{m}\" =>");
+            assert!(
+                src.contains(&arm),
+                "{m} 在 dispatch_rust 缺少显式 match 臂（宣称≠可达）"
+            );
+            assert!(
+                !is_python_method(m),
+                "{m} 的宿主在桌面壳，不得命中 Python 侧车前缀"
+            );
+        }
+    }
+
+    #[test]
+    fn window_methods_are_reachable_and_honest_without_a_desktop_host() {
+        // 宿主槽是进程级单例：与 window_host 自己的用例共用同一把串行闸。
+        let _g = crate::tests::test_serialization::lock_blocking();
+        let c = GatewayContext {
+            config: Config::default(),
+            token: "t".into(),
+            started_at: Instant::now(),
+            bus: Arc::new(EventBus::default()),
+        };
+        crate::gateway::window_host::clear_host();
+        for (method, params) in [
+            ("window.monitors", json!({})),
+            ("window.list", json!({})),
+            ("window.open", json!({ "view": "/deck" })),
+            ("window.place", json!({ "label": "main", "monitor": 0 })),
+            ("window.close", json!({ "label": "view-deck" })),
+        ] {
+            let v = dispatch_sync(&c, method, &params)
+                .unwrap_or_else(|e| panic!("{method} 经 dispatch_sync 不可达: {e:?}"));
+            assert_eq!(v["ok"], false, "{method} 无宿主时不得假成功: {v}");
+            assert_eq!(v["code"], "UNAVAILABLE", "{method}: {v}");
+            assert_eq!(v["reason"], "HOST_UNAVAILABLE", "{method}: {v}");
+        }
+    }
+}
+
 /// 线 B（小程序工程生成器）的 RPC 双写守护 —— 与
 /// [`review_taskball_contract_tests`] 同款写法，但**只管自己那 3 条**：
 /// `SUPPORTED_METHODS` 声明 + `dispatch_rust` 显式 match 臂 + `dispatch_sync` 可达。
@@ -5770,9 +6114,121 @@ mod channels_routing_contract_tests {
 }
 
 // MAGIC-NUMBERS: 以下常量替代原先散落在调用点的裸数字。
-/// 长任务的空闲上限、短探测超时、可重试等待与默认返回条数。
+/// 长任务的空闲上限、探测超时、代理默认预算、可重试等待与默认返回条数。
 const IDLE_TIMEOUT_SECS: u64 = 900;
-const PROBE_TIMEOUT_SECS: u64 = 3;
+/// 仅探测 / 状态类代理方法使用的短预算（审计 CRT-05：不得套到全部代理调用）。
+const PY_PROXY_PROBE_BUDGET_SECS: u64 = 3;
+/// 其余 Python 代理调用的默认预算：覆盖大库检索 / 日志 tail / 迁移预览等。
+const PY_PROXY_DEFAULT_BUDGET_SECS: u64 = 120;
 const RETRY_AFTER_MS: u64 = 800;
 const DEFAULT_LIMIT: u64 = 100;
 const DEFAULT_SEARCH_LIMIT: u64 = 50;
+
+/// 台账 LS-01 `events.health` 契约守卫：声明 + dispatch 臂 + 运行期可达读数。
+///
+/// 为什么单列：LS-01 是后续长稳调参（LS-03~LS-05）的量具，「protocol.rs 声明 /
+/// methods.rs 臂 / bus.rs 读数源」三处齐全才不构成幽灵声明。静态断言只证明「写了」，
+/// 这里再走 `dispatch_sync` 证明「真可达」，且断言读数来自总线与 server 计数器
+/// 本身（与 `doctor.status` 内嵌段同一函数，两处永不漂移）。
+#[cfg(test)]
+mod events_health_contract_tests {
+    use super::*;
+    use crate::gateway::protocol::SUPPORTED_METHODS;
+
+    fn ctx() -> GatewayContext {
+        GatewayContext {
+            config: Config::default(),
+            token: "t".into(),
+            started_at: Instant::now(),
+            bus: Arc::new(EventBus::default()),
+        }
+    }
+
+    #[test]
+    fn events_health_is_declared_and_has_an_explicit_arm() {
+        assert!(
+            SUPPORTED_METHODS.contains(&"events.health"),
+            "events.health 未在 SUPPORTED_METHODS 声明（前端 supportsMethod 判 false）"
+        );
+        let src = include_str!("methods.rs");
+        assert!(
+            src.contains("\"events.health\" => events_health(ctx)"),
+            "events.health 缺少显式 dispatch 臂（声明≠可达，正是幽灵声明的形态）"
+        );
+    }
+
+    #[test]
+    fn events_health_reports_bus_and_resp_channel_readings() {
+        let c = ctx();
+        // 发布一帧，让 historyLen 是动态读数而非默认常量，证明读数源是真实总线。
+        c.bus.publish(crate::events::Envelope::new(
+            EventType::Status,
+            json!({}),
+            "events-health-contract",
+        ));
+        let v = dispatch_sync(&c, "events.health", &json!({}))
+            .unwrap_or_else(|e| panic!("events.health 经 dispatch_sync 不可达: {e:?}"));
+        assert_eq!(v["ok"], true, "{v}");
+        // 字段以审计底稿 R16（observability_snapshot）为准，一个不能少。
+        for key in [
+            "droppedEvents",
+            "terminalLostEvents",
+            "pendingTerminalResends",
+            "subscribers",
+            "historyLen",
+            "historyCapacity",
+            "subscriberBufferCapacity",
+            "maxTerminalResendsInFlight",
+        ] {
+            assert!(
+                v[key].is_number(),
+                "R16 字段 {key} 必须出现在 events.health 应答: {v}"
+            );
+        }
+        assert_eq!(v["historyLen"], 1, "回放缓冲水位应反映刚发布的那一帧");
+        // LS-02 溢出计数读取点：必须与 server::resp_overflow_snapshot 逐字一致。
+        let snap = server::resp_overflow_snapshot();
+        assert_eq!(v["respChannel"]["capacity"], snap["capacity"], "{v}");
+        assert_eq!(
+            v["respChannel"]["overflowDropped"], snap["overflowDropped"],
+            "{v}"
+        );
+    }
+}
+
+#[cfg(test)]
+mod proxy_timeout_tests {
+    use super::*;
+
+    /// 审计 CRT-05：3s 只用于探测/状态类；读、写、长任务不得共用短预算。
+    #[test]
+    fn proxy_timeout_is_tiered_by_verb() {
+        for method in [
+            "onboarding.status",
+            "config.get",
+            "channels.status",
+            "onboarding.provider.probe",
+            "health",
+        ] {
+            assert_eq!(
+                py_proxy_timeout_secs(method),
+                PY_PROXY_PROBE_BUDGET_SECS,
+                "{method} 属于探测/状态类，应使用短预算"
+            );
+        }
+        for method in [
+            "sessions.search",
+            "logs.tail",
+            "migration.sources.preview",
+            "onboarding.router.configure",
+            "skills.deps.install",
+            "cron.run",
+        ] {
+            assert_eq!(
+                py_proxy_timeout_secs(method),
+                PY_PROXY_DEFAULT_BUDGET_SECS,
+                "{method} 不是探测类，3s 会把它误判成超时"
+            );
+        }
+    }
+}

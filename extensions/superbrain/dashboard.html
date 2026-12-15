@@ -1,0 +1,112 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Marguerite 超脑 · 值班大屏</title>
+    <link rel="stylesheet" href="lib/ui.css" />
+  </head>
+  <body class="dash">
+    <header class="dash__head">
+      <span class="mq-mark" aria-hidden="true"><i class="mq-core"></i></span>
+      <h1 class="dash__title" id="dashTitle" data-i18n="dash.title">值班大屏</h1>
+      <span class="dash__contract" id="contractBadge">—</span>
+      <span class="dash__version" id="versionLine">—</span>
+      <button type="button" class="icon-btn" id="refreshBtn"
+              title="刷新" aria-label="刷新"
+              data-i18n-title="common.refresh" data-i18n-aria-label="common.refresh"
+              data-i18n="common.refresh">刷新</button>
+      <button type="button" class="icon-btn" id="openHub"
+              title="打开操控台" aria-label="打开操控台"
+              data-i18n-title="head.openHub" data-i18n-aria-label="head.openHub"
+              data-i18n="head.openHub">操控台</button>
+      <button type="button" class="icon-btn" id="langBtn"
+              title="切换语言" aria-label="切换语言"
+              data-i18n-title="lang.toggle" data-i18n-aria-label="lang.toggle"
+              data-i18n="lang.switchTo">EN</button>
+    </header>
+
+    <main class="dash__body" id="dashBody">
+      <div class="err-card" id="errBox" hidden></div>
+
+      <section class="tiles" id="kpiTiles" aria-labelledby="dashTitle"></section>
+
+      <details class="block" id="blockProbes">
+        <summary>
+          <span data-i18n="dash.block.probes">探针在线率热力条</span>
+          <span class="block__flag" id="flagProbes"></span>
+        </summary>
+        <div class="block__body" id="bodyProbes"></div>
+      </details>
+
+      <details class="block" id="blockAlerts">
+        <summary>
+          <span data-i18n="dash.block.alerts">告警创建 vs 已确认</span>
+          <span class="block__flag" id="flagAlerts"></span>
+        </summary>
+        <div class="block__body" id="bodyAlerts"></div>
+      </details>
+
+      <details class="block" id="blockDue">
+        <summary>
+          <span data-i18n="dash.block.due">待升级积压</span>
+          <span class="block__flag" id="flagDue"></span>
+        </summary>
+        <div class="block__body" id="bodyDue"></div>
+      </details>
+
+      <details class="block" id="blockTopology">
+        <summary>
+          <span data-i18n="dash.block.topology">服务 ↔ 探针拓扑</span>
+          <span class="block__flag" id="flagTopology"></span>
+        </summary>
+        <div class="block__body" id="bodyTopology"></div>
+      </details>
+
+      <details class="block" id="blockDefense">
+        <summary>
+          <span data-i18n="dash.block.defense">防御快照</span>
+          <span class="block__flag" id="flagDefense"></span>
+        </summary>
+        <div class="block__body" id="bodyDefense"></div>
+      </details>
+
+      <details class="block" id="blockEvidence">
+        <summary>
+          <span data-i18n="dash.block.evidence">审计证据链</span>
+          <span class="block__flag" id="flagEvidence"></span>
+        </summary>
+        <div class="block__body" id="bodyEvidence"></div>
+      </details>
+
+      <details class="block" id="blockModels">
+        <summary>
+          <span data-i18n="dash.block.models">模型与预算</span>
+          <span class="block__flag" id="flagModels"></span>
+        </summary>
+        <div class="block__body" id="bodyModels"></div>
+      </details>
+
+      <details class="block" id="blockTimeline">
+        <summary>
+          <span data-i18n="dash.block.timeline">异常时间线</span>
+          <span class="block__flag" id="flagTimeline"></span>
+        </summary>
+        <div class="block__body" id="bodyTimeline"></div>
+      </details>
+
+      <details class="block" id="blockReceipts">
+        <summary>
+          <span data-i18n="dash.block.receipts">最近回执</span>
+          <span class="block__flag" id="flagReceipts"></span>
+        </summary>
+        <div class="block__body" id="bodyReceipts"></div>
+      </details>
+    </main>
+
+    <footer class="dash__foot"><span id="footNote">—</span></footer>
+
+    <script src="i18n.js"></script>
+    <script type="module" src="dashboard.js"></script>
+  </body>
+</html>

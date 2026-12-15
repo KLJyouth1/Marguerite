@@ -1,0 +1,87 @@
+{
+  "record_type": "episode",
+  "schema_version": "harnessmm-real-task-episode/v1",
+  "run_id": "real-deepseek-full",
+  "episode_id": "real-deepseek-full-BASELINE-REPORT-006",
+  "task_id": "BASELINE-REPORT-006",
+  "demo": false,
+  "status": "completed",
+  "started_at": "2026-12-04T04:51:01.701021Z",
+  "terminal_at": "2026-12-04T04:51:14.228537Z",
+  "duration_ms": 12527.518,
+  "judgment": {
+    "status": "passed",
+    "method": "baseline_schema_and_denominator_reconciliation",
+    "reason": "PROVIDER_MODE=live\nREQUESTS=6\nMODEL_OUTPUT_CONSUMED=True\nTTFT_MS=[3059.249]\nTOKEN_USAGE_TOTAL=87146（live 真实 usage）\nJUDGMENT=模型输出被工具链消费，产物与校验均通过。"
+  },
+  "tool_calls": [
+    {
+      "key": "write_report",
+      "tool": "write_file",
+      "expected": {
+        "path": "baseline-report.md"
+      },
+      "actual": {
+        "path": "TASK_INSTRUCTION.txt"
+      },
+      "match": "wrong",
+      "execution_status": "succeeded",
+      "duration_ms": 43,
+      "output_excerpt": "报告包含逐任务状态、五指标分子分母、判定覆盖率、输出片段和 Bad Case。\n预期工具步骤：\n- write_file: {\"path\": \"baseline-report.md\"}\n- shell_exec: {\"command\": \"python verify_baseline.py\", \"expected_exit_code\": 0}",
+      "exit_code": null
+    },
+    {
+      "key": "verify",
+      "tool": "shell_exec",
+      "expected": {
+        "command": "python verify_baseline.py",
+        "expected_exit_code": 0
+      },
+      "actual": {
+        "path": "."
+      },
+      "match": "wrong",
+      "execution_status": "succeeded",
+      "duration_ms": 10,
+      "output_excerpt": "dir \t         0\t.versions\nfile\t       247\tTASK_INSTRUCTION.txt\nfile\t       285\tverify_baseline.py",
+      "exit_code": null
+    }
+  ],
+  "missing_required_calls": [],
+  "unjudged_calls": 0,
+  "model": {
+    "call_count": 6,
+    "usage_complete": true,
+    "ttft_ms": [
+      3059.249
+    ]
+  },
+  "token": {
+    "prompt": 85397,
+    "completion": 1749,
+    "total": 87146,
+    "usage_complete": true
+  },
+  "output_excerpt": "PROVIDER_MODE=live\nREQUESTS=6\nMODEL_OUTPUT_CONSUMED=True\nTTFT_MS=[3059.249]\nTOKEN_USAGE_TOTAL=87146（live 真实 usage）\nJUDGMENT=模型输出被工具链消费，产物与校验均通过。",
+  "artifacts": [
+    {
+      "path": "adapter-evidence.json",
+      "sha256": "f6bd3b6e179e93c99b12c20c68b2d284bc05896738e77738eb5dba3b281b1692"
+    },
+    {
+      "path": "workspace/baseline-report.md",
+      "sha256": "4004754e04807f18533837730cb6dc916281e75bf332ae23d4af71007c5301d2"
+    }
+  ],
+  "bad_case": {
+    "is_bad_case": false,
+    "category": null,
+    "reason": ""
+  },
+  "measurement": {
+    "provider_kind": "live",
+    "values_synthetic": false,
+    "metrics_eligible_for_baseline": true,
+    "note": "live provider：Token 来自产品 usage.db 的真实 usage_events 行；TTFT 为客户端首个 text_delta 实测。"
+  }
+}

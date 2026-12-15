@@ -343,12 +343,12 @@ Activepieces 的提示框 + 建议 chips、ComfyUI 模板 + 模型检查、Swarm
 **已经做对，而且是当前最有价值的基础：**
 
 - 全局审批会在重连时从 `/api/approvals` 重新 seed，并订阅 exec/plugin 的 requested/resolved；还能进入被阻断会话。[App.vue](file:///d:/Downloads/Marguerite/webui/src/App.vue#L2274-L2283)、[App.vue](file:///d:/Downloads/Marguerite/webui/src/App.vue#L2329-L2386)
-- 审批卡展示对象、命令、结构化意图、范围、副作用、不可逆与备份状态，支持允许一次、同类允许、拒绝和倒计时。[ApprovalCard.vue](file:///d:/Downloads/Marguerite/webui/src/components/chat/ApprovalCard.vue#L45-L160)、[ApprovalCard.vue](file:///d:/Downloads/Marguerite/webui/src/components/chat/ApprovalCard.vue#L282-L346)
-- 交付回执不依赖模型自述：展示验证命令、文件 diff、产物存在性与哈希对账状态、预算和未证实项；证据不齐会显示“未交付”。[DeliveryReceiptCard.vue](file:///d:/Downloads/Marguerite/webui/src/components/chat/DeliveryReceiptCard.vue#L1-L13)、[DeliveryReceiptCard.vue](file:///d:/Downloads/Marguerite/webui/src/components/chat/DeliveryReceiptCard.vue#L35-L123)
+- 审批卡展示对象、命令、结构化意图、范围、副作用、不可逆与备份状态，支持允许一次、同类允许、拒绝和倒计时。[ApprovalCard.vue](file:///d:/Downloads/Marguerite/webui/src/components/chat/turn/interrupt/ApprovalCard.vue#L45-L160)、[ApprovalCard.vue](file:///d:/Downloads/Marguerite/webui/src/components/chat/turn/interrupt/ApprovalCard.vue#L282-L346)
+- 交付回执不依赖模型自述：展示验证命令、文件 diff、产物存在性与哈希对账状态、预算和未证实项；证据不齐会显示“未交付”。[DeliveryReceiptCard.vue](file:///d:/Downloads/Marguerite/webui/src/components/chat/turn/receipt/DeliveryReceiptCard.vue#L1-L13)、[DeliveryReceiptCard.vue](file:///d:/Downloads/Marguerite/webui/src/components/chat/turn/receipt/DeliveryReceiptCard.vue#L35-L123)
 
 **明显短板：**
 
-- 审批结果行表达 approved/denied/expired/unavailable，交付回执则表达整个回合的交付事实；从代码看，两者不是一张“这次批准造成了什么实际副作用”的因果卡。[ApprovalCard.vue](file:///d:/Downloads/Marguerite/webui/src/components/chat/ApprovalCard.vue#L348-L374)
+- 审批结果行表达 approved/denied/expired/unavailable，交付回执则表达整个回合的交付事实；从代码看，两者不是一张“这次批准造成了什么实际副作用”的因果卡。[ApprovalCard.vue](file:///d:/Downloads/Marguerite/webui/src/components/chat/turn/interrupt/ApprovalCard.vue#L348-L374)
 - 任务页人工审查明确只是台账、不阻断流水线。界面已有 hint 诚实说明，这是好事；但若“质量门”被理解成硬门，仍需持续避免过度承诺。[TaskWorkspaceView.vue](file:///d:/Downloads/Marguerite/webui/src/views/TaskWorkspaceView.vue#L1-L7)
 
 ### 8.4 参数收敛

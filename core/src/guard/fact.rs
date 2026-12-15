@@ -261,7 +261,11 @@ mod tests {
         let checker = FactChecker::new();
         let code = "try { JSON.parse(s) } catch (e) {}\n\n\n\n\nconst other = JSON.parse(s2);";
         let issues = checker.check(code, Language::JavaScript);
-        assert_eq!(issues.len(), 1, "远处的坏 JSON.parse 不得被前一段 try/catch 豁免");
+        assert_eq!(
+            issues.len(),
+            1,
+            "远处的坏 JSON.parse 不得被前一段 try/catch 豁免"
+        );
     }
 
     #[test]

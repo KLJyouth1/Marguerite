@@ -24,6 +24,7 @@
 <link rel="stylesheet" href="styles.css">
 <script>document.documentElement.classList.add('js');</script>
   <link rel="stylesheet" href="assets/nav/nav.css">
+<link rel="stylesheet" href="site-ds.css">
 <style>
   /* 2026-12-02 快速开始五步法（Trae Top 5 通用模式，自研表达）：每步一件事、一个入口、
      一个可验证结果；限制前置；界面路径文字化（A → B → C）。样式复用 styles.css 令牌。 */
@@ -48,8 +49,9 @@
   @media(max-width:640px){.qs-step{grid-template-columns:1fr;padding:1.1rem 1.1rem 1rem;}
     .qs-step::before{font-size:1.2rem;margin-bottom:.3rem;}}
 </style>
+<link rel="stylesheet" href="assets/css/site-v2.css">
 </head>
-<body>
+<body class="site v2">
 <a class="skip" href="#main">跳到正文</a>
 <header class="nav">
   <div class="notice" data-notice data-campaign-mount><p class="notice__text">技术规格、能力边界与证据都在这一页，全部可以离线读完。</p><button class="notice__close" type="button" data-notice-close aria-label="关闭公告"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true" focusable="false"><path d="M6 6 18 18M18 6 6 18"/></svg></button></div>
@@ -65,6 +67,34 @@
 </header>
 <main id="main">
   <h1 class="sr-only">技术规格与可验证证据</h1>
+  <section class="band band--alt" id="toc" aria-labelledby="tocTitle">
+    <div class="wrap">
+      <header class="sec-head">
+        <h2 class="sec-title" id="tocTitle">本页目录</h2>
+        <p class="sec-dek">十六节，按「先看什么」排序；每一节都可以单独收藏。</p>
+      </header>
+      <nav aria-label="本页目录">
+        <ul class="tick-list">
+          <li><a href="#film">宣传片 · 85 秒卡点版</a></li>
+          <li><a href="#pitch">主张 · 本地优先与数据边界</a></li>
+          <li><a href="#onepager">交付物 · 一页纸</a></li>
+          <li><a href="#entries">一个引擎，四个入口</a></li>
+          <li><a href="#quickstart">五步跑起来</a></li>
+          <li><a href="#shots">实机界面</a></li>
+          <li><a href="#demo">可交互演示</a></li>
+          <li><a href="#compare">三种形态对比</a></li>
+          <li><a href="#capabilities">九项能力与仓库位置</a></li>
+          <li><a href="#tactics">战术推演</a></li>
+          <li><a href="#discipline">纪律与棘轮</a></li>
+          <li><a href="#trust">三条可当场验证的边界</a></li>
+          <li><a href="#evidence">证据与复测记录</a></li>
+          <li><a href="#reference">命令、配置与架构速查</a></li>
+          <li><a href="#faq">FAQ</a></li>
+          <li><a href="#brand">品牌场景</a></li>
+        </ul>
+      </nav>
+    </div>
+  </section>
   <section class="band band--film" id="film" aria-labelledby="filmTitle">
     <div class="wrap">
       <header class="sec-head">
@@ -280,7 +310,7 @@
 
       <div class="pitch__stats">
         <div class="pstat"><b>免费</b><span>MIT 协议 · 本地功能不收费</span></div>
-        <div class="pstat"><b>17.6<small> MB</small></b><span>专用下载器（MargueriteDownloader.exe）</span></div>
+        <div class="pstat"><b>500<small> MB</small></b><span>Windows 安装程序（含离线 WebView2）</span></div>
         <div class="pstat"><b>0<small> 个</small></b><span>对外开放的端口</span></div>
         <div class="pstat"><b>6<small> 种</small></b><span>界面语言</span></div>
       </div>
@@ -487,7 +517,7 @@
         <h3>开始之前，先知道边界</h3>
         <ul>
           <li><b>平台</b>：目前提供 Windows x64 桌面安装包；其他平台以发布仓库实际产物为准，不做预告。</li>
-          <li><b>体积</b>：安装包约 421 MB，内含离线 WebView2 与 Python 3.12。</li>
+          <li><b>体积</b>：安装程序约 500 MB（523,799,843 字节）、MSI 约 589 MB，内含离线 WebView2 与 Python 3.12。</li>
           <li><b>网络</b>：安装不需要联网；运行是否联网取决于你配置的模型——接本地模型可以完全离线。</li>
           <li><b>边界</b>：内嵌网关只监听 <code>127.0.0.1:18790</code>，同一局域网里的其他机器访问不到。</li>
           <li><b>验证范围</b>：更新日志记录的运行证据仅覆盖 Windows x64，其他平台没有运行证据。</li>
@@ -688,7 +718,7 @@
             <div class="why__body">
               <p class="why__q"><b>为什么</b>要靠机制而不是承诺？</p>
               <p class="why__a">因为承诺不可执行，机制会拦人。门禁红了就不许说完成；契约里声明了但没实现的方法，构建直接失败；被跳过的检查永远不算通过。</p>
-              <p class="why__e"><span class="why__tag">机制</span>61 项全量门禁 · RPC 契约守卫 · RPC 方法 557 条 · 幽灵声明 0 条</p>
+              <p class="why__e"><span class="why__tag">机制</span>68 项全量门禁 · RPC 契约守卫 · RPC 方法 607 条（2026-12-12 实测） · 幽灵声明 0 条</p>
               <p class="why__f">可伪证：摘掉脚本，任意一项红都不会再有人知道。</p>
             </div>
           </li>
@@ -740,7 +770,7 @@
           </span>
           <h3 class="card__title">本地优先网关</h3>
           <p class="card__body">内嵌网关默认只监听 <code>127.0.0.1:18790</code>。局域网内其他机器扫不到，你的代码不为了「检索」离开这台机器。</p>
-          <p class="card__where"><code>core/src/gateway/</code> · 557 条 RPC 方法声明</p>
+          <p class="card__where"><code>core/src/gateway/</code> · 607 条 RPC 方法声明（2026-12-12 实测）</p>
         </article>
 
         <article class="card">
@@ -879,10 +909,10 @@
       </header>
 
       <div class="stats">
-        <div class="stat" data-proof="views"><b class="stat__n"><span data-count="55">55</span></b><span class="stat__l">控制台视图（webui/src/views）</span><code class="stat__c">ls webui/src/views/*.vue</code></div>
-        <div class="stat" data-proof="core-modules"><b class="stat__n"><span data-count="72">72</span></b><span class="stat__l">内核子系统模块（core/src）</span><code class="stat__c">ls -d core/src/*/</code></div>
+        <div class="stat" data-proof="views"><b class="stat__n"><span data-count="56">56</span></b><span class="stat__l">控制台视图（webui/src/views）</span><code class="stat__c">ls webui/src/views/*.vue</code></div>
+        <div class="stat" data-proof="core-modules"><b class="stat__n"><span data-count="74">74</span></b><span class="stat__l">内核子系统模块（core/src）</span><code class="stat__c">ls -d core/src/*/</code></div>
         <div class="stat" data-proof="tools"><b class="stat__n"><span data-count="76">76</span></b><span class="stat__l">内置工具（含终端/沙箱/工作台）</span><code class="stat__c">agent.selfcheck · tools.count</code></div>
-        <div class="stat" data-proof="rpc"><b class="stat__n"><span data-count="557">557</span></b><span class="stat__l">RPC 方法声明 · 幽灵声明 0 条</span><code class="stat__c">npm run typecheck</code></div>
+        <div class="stat" data-proof="rpc"><b class="stat__n"><span data-count="607">607</span></b><span class="stat__l">RPC 方法声明 · 幽灵声明 0 条</span><code class="stat__c">npm run typecheck</code></div>
       </div>
 
       <div class="guards" role="list" aria-label="十六道架构守卫">
@@ -973,7 +1003,7 @@
         <article class="trust__card">
           <p class="trust__k">03 · 可复核</p>
           <h3 class="trust__t">每个数字都对应一条命令</h3>
-          <p class="trust__d">版本号 15 处同步、安装包 SHA256、61 项发版门禁——下面证据区的每个数字，都能在仓库里跑同一条命令复核。</p>
+          <p class="trust__d">版本号 15 处同步、安装包 SHA256、68 项发版门禁——下面证据区的每个数字，都能在仓库里跑同一条命令复核。</p>
           <p class="trust__how">验证：<code>bash scripts/verify.sh --clean --all</code>，全绿才算数；<br>本页的测试基线（通过数与失败数）和门禁项数另有 <code>python scripts/check-website-claims.py</code> 对 README 的质量闸门表逐条重测，漂一处就红；本页其余数字不在这条对账里，各自标自己的来源；本地模型那一节的数字对的是 v0.17-C 发布物与模型仓库 README。</p>
         </article>
       </div>
@@ -990,8 +1020,8 @@
 
       <div class="stats">
         <div class="stat" data-proof="core-tests"><b class="stat__n"><span data-count="5594">5594</span></b><span class="stat__l">核心测试通过 · 7 失败 · 34 忽略</span><code class="stat__c">cargo test -p marguerite-core --lib</code></div>
-        <div class="stat" data-proof="webui-tests"><b class="stat__n"><span data-count="7080">7080</span></b><span class="stat__l">控制台单测通过 · 0 失败 · 2 跳过</span><code class="stat__c">npm run test:unit</code></div>
-        <div class="stat" data-proof="gate"><b class="stat__n"><span data-count="61">61</span></b><span class="stat__l">全量门禁检查项（当前调度）</span><code class="stat__c">scripts/verify.sh --all</code></div>
+        <div class="stat" data-proof="webui-tests"><b class="stat__n"><span data-count="7354">7354</span></b><span class="stat__l">控制台单测通过 · 0 失败 · 2 跳过</span><code class="stat__c">npm run test:unit</code></div>
+        <div class="stat" data-proof="gate"><b class="stat__n"><span data-count="68">68</span></b><span class="stat__l">全量门禁检查项（当前调度）</span><code class="stat__c">scripts/verify.sh --all</code></div>
         <div class="stat" data-proof="cli-routes"><b class="stat__n"><span data-count="22">22</span></b><span class="stat__l">CLI 路由 · 三处同步</span><code class="stat__c">core/src/cli/program.rs</code></div>
       </div>
 
@@ -999,20 +1029,83 @@
         <div class="term term--gate" data-proof="gate">
           <p class="term__line"><span class="term__ps1">$</span> 2026-12-02 官网数字复测（core/pyengine 沿用 2026-11-06 基线，本轮只复跑控制台单测与静态计数；未运行 verify.sh --clean --all）</p>
           <p class="term__line">[FAIL] core tests · 5594 passed / 7 failed / 34 ignored（2026-11-06 基线，本轮未复跑）</p>
-          <p class="term__line">[PASS] webui tests · 7080 passed / 0 failed / 2 skipped（2026-12-02，exit 0）</p>
+          <p class="term__line">[PASS] webui tests · 7354 passed / 0 failed / 2 skipped（2026-12-07，exit 0）</p>
           <p class="term__line">[INFO] clippy --workspace · 本轮未复跑，当前结果无法证实</p>
           <p class="term__line">[FAIL] pyengine unit · 834 passed / 1 failed / 7 skipped（2026-11-06）</p>
           <p class="term__line">[INFO] pyengine gateway · 55% 后无 pytest 汇总，无法证实</p>
           <p class="term__line">[FAIL] pyengine 契约族 · 4445 passed / 12 failed / 391 skipped（2026-11-06）</p>
           <p class="term__line">[FAIL] pyengine collect · 20609 collected / 1 error（2026-11-06）</p>
           <p class="term__line term__ok">[PASS] workbench · 73 passed（2026-11-06，exit 0）</p>
-          <p class="term__line">[INFO] 当前 61 项完整干净门禁未运行，不宣称全绿</p>
+          <p class="term__line">[INFO] 当前 68 项完整干净门禁未运行，不宣称全绿</p>
         </div>
         <p class="gate__note">
-          2026-12-02 本轮只复跑控制台单测与静态计数（代码行数、RPC 声明、门禁调度项数），未运行 <code>verify.sh --clean --all</code>，因此不对当前 61 项作全绿断言。core 沿用 2026-11-06 基线：5594 通过 / 7 失败 / 34 忽略；webui 本轮实测 7080 通过 / 0 失败 / 2 跳过。2026-11-06 的接线审计曾记下 9 个无发货消费端方法与 1 个孤儿模块，仍为红。
+          2026-12-11 本轮只复跑控制台单测与静态计数（代码行数、RPC 声明、门禁调度项数），未运行 <code>verify.sh --clean --all</code>，因此不对当前 68 项作全绿断言。core 沿用 2026-11-06 基线：5594 通过 / 7 失败 / 34 忽略；webui 本轮实测 7354 通过 / 0 失败 / 2 跳过。2026-11-06 的接线审计曾记下 9 个无发货消费端方法与 1 个孤儿模块，仍为红。
           「跳过 ≠ 通过」：被跳过的检查在汇总里单独列出，永远不计入通过。源码树在发布之后持续演进，收口口径始终是同一句话：<code>verify.sh</code> 全绿才算数。
         </p>
       </div>
+    </div>
+  </section>
+
+  <section class="band" id="reference" aria-labelledby="refTitle">
+    <div class="wrap">
+      <header class="sec-head">
+        <h2 class="sec-title" id="refTitle">命令、配置与架构速查</h2>
+        <p class="sec-dek">这一节只放能直接复制执行的东西：命令、配置片段、目录结构与证据入口。</p>
+      </header>
+
+      <div class="entries__panels">
+        <div class="entries__panel is-active" id="ref-commands">
+          <div class="entries__copy">
+            <h3>验证与自检命令</h3>
+            <p>全部在仓库根目录执行；退出码必须直接读，不要经管道取。</p>
+            <div class="term">
+              <p class="term__line"><span class="term__ps1">$</span> bash scripts/verify.sh --clean --all</p>
+              <p class="term__line"><span class="term__ps1">$</span> cargo test -p marguerite-core --lib</p>
+              <p class="term__line"><span class="term__ps1">$</span> cd webui &amp;&amp; npm run test:unit</p>
+              <p class="term__line"><span class="term__ps1">$</span> python scripts/check-website-claims.py</p>
+              <p class="term__line"><span class="term__ps1">$</span> python scripts/check-website-authority.py --require-evidence</p>
+              <p class="term__line"><span class="term__ps1">$</span> marguerite-core doctor</p>
+              <p class="term__line"><span class="term__ps1">$</span> marguerite-core capabilities --json</p>
+            </div>
+            <p class="entries__note">门禁分层与每档范围写在仓库 <code>AGENTS.md</code>；被跳过的检查永远不算通过。</p>
+          </div>
+          <div class="entries__aside">
+            <h3>配置片段</h3>
+            <pre class="code"><code># 内嵌网关端口（单一事实源）
+core/src/gateway/mod.rs
+pub const DEFAULT_PORT: u16 = 18790;
+
+# 本地模型档案：设置 → 模型 → 新增本地档案
+base_url = "http://127.0.0.1:11434"
+model    = "KLJyouth-office-V0.17-C"
+
+# 档位回退链：把档案 id 加进对应档
+tier_rules.json
+{ "pro": ["&lt;profile-id&gt;"] }</code></pre>
+            <p class="entries__note">协议三选一：OpenAI Chat Completions / Responses、Anthropic Messages；不可能的组合在落盘前被拒。</p>
+          </div>
+        </div>
+      </div>
+
+      <h3>架构与目录</h3>
+      <pre class="code"><code>core/            Rust 内核：网关、记忆、治理、工具与 CLI（marguerite-core）
+core/serve/acp/  ACP 薄壳
+tui/             ratatui 终端工作台 bin
+gui/src-tauri/   Tauri 2 桌面壳：只开窗并加载回环网关
+webui/           Vue3 控制台（唯一前端，由网关在 /control/ 回环托管）
+pyengine/        Python 侧车，经网关代理方法组
+scripts/         门禁与对账脚本
+website/         本页所在站点</code></pre>
+      <p class="entries__note">四入口共用同一个 Rust 核心；桌面端不另起后端进程，前端只在 <code>webui/</code> 一处维护。</p>
+
+      <h3>证据入口</h3>
+      <ul class="tick-list">
+        <li><a href="#evidence">本页证据区：测试基线、门禁调度与复测日期</a></li>
+        <li><a href="download.html#download">安装包与 SHA256SUMS 校验步骤</a></li>
+        <li><a href="field-notes.html#cases">六个真实问题的排查复盘与复现命令</a></li>
+        <li><a href="pro.html#case">一次真实任务的任务实录与作品</a></li>
+        <li><a href="changelog.html">版本变化与已知问题</a></li>
+      </ul>
     </div>
   </section>
 
@@ -1041,8 +1134,8 @@
         </details>
 
         <details class="faq__item">
-          <summary>为什么下载前要先播一段片头？<span class="faq__mark" aria-hidden="true"></span></summary>
-          <div class="faq__body"><p>下载器把「下载 → 校验 → 安装」串成一段能看懂的流程：专用更专业，避免安装包没下完就启动安装。安装包约 421 MB，内含离线 WebView2 与 Python 3.12。</p></div>
+          <summary>安装包为什么这么大？<span class="faq__mark" aria-hidden="true"></span></summary>
+          <div class="faq__body"><p>安装程序约 500 MB、MSI 约 589 MB，里面装了离线 WebView2 与 Python 3.12 运行时，所以断网也能装、装完不依赖系统环境。</p></div>
         </details>
 
         <details class="faq__item">
@@ -1096,10 +1189,10 @@
             <stop offset="0" stop-color="#0C1620"/><stop offset="1" stop-color="#060B10"/>
           </linearGradient>
           <linearGradient id="glowWindow" x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0" stop-color="#FF8A3D"/><stop offset="1" stop-color="#D9A45B"/>
+            <stop offset="0" stop-color="#F56600"/><stop offset="1" stop-color="#D9A45B"/>
           </linearGradient>
           <radialGradient id="lanternGlow" cx="50%" cy="50%" r="50%">
-            <stop offset="0" stop-color="#FF8A3D" stop-opacity=".85"/>
+            <stop offset="0" stop-color="#F56600" stop-opacity=".85"/>
             <stop offset="1" stop-color="#D9A45B" stop-opacity="0"/>
           </radialGradient>
           <radialGradient id="flowerGlow" cx="50%" cy="50%" r="50%">
@@ -1143,7 +1236,7 @@
           <path d="M0 22 V64 M-26 43 H26" stroke="#0A1118" stroke-width="2.4" opacity=".8"/>
           <rect x="-26" y="22" width="52" height="42" rx="3" fill="url(#glowWindow)" opacity=".22" filter="url(#soft)"/>
           <rect x="46" y="-2" width="6" height="56" fill="#04070B"/>
-          <circle cx="49" cy="-10" r="4" fill="#FF8A3D"/>
+          <circle cx="49" cy="-10" r="4" fill="#F56600"/>
           <circle cx="49" cy="-10" r="15" fill="url(#lanternGlow)" opacity=".5"/>
           <ellipse cx="0" cy="78" rx="120" ry="16" fill="url(#lanternGlow)" opacity=".22"/>
         </g>
@@ -1170,7 +1263,7 @@
           <!-- lantern -->
           <line x1="23" y1="-72" x2="23" y2="-64" stroke="#020407" stroke-width="1.3"/>
           <rect x="18" y="-64" width="10" height="13" rx="2" fill="#0B0F15" stroke="#020407" stroke-width="1.2"/>
-          <rect x="19.5" y="-62" width="7" height="9" rx="1" fill="#FF8A3D"/>
+          <rect x="19.5" y="-62" width="7" height="9" rx="1" fill="#F56600"/>
           <circle cx="23" cy="-58" r="22" fill="url(#lanternGlow)" opacity=".6"/>
         </g>
 

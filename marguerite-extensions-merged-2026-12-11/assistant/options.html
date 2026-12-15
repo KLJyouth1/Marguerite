@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Marguerite 助手 · 设置</title>
+    <link rel="stylesheet" href="assistant.css" />
+    <style>
+      body { padding: 0; }
+      .page { max-width: 620px; margin: 0 auto; padding: 24px 18px 44px; }
+      .page .head { border: 1px solid var(--line); border-radius: 14px; padding: 14px; margin-bottom: 12px; }
+      .card { border: 1px solid var(--line); border-radius: 14px; background: var(--card); padding: 14px; margin-bottom: 10px; }
+      .card h2 { font-size: 13px; margin: 0 0 8px; color: var(--gold); }
+      .card p, .card li { color: var(--ink-2); font-size: 12.5px; line-height: 1.7; }
+      .card ul { margin: 0; padding-left: 18px; }
+      .row { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 10px; }
+    </style>
+  </head>
+  <body>
+    <div class="page">
+      <div class="head">
+        <div class="orb" data-state="ok">
+          <img class="orb-img" src="media/mallow-idle.png" alt="助手形象" />
+        </div>
+        <div class="ident">
+          <h1 style="font-size:16px;margin:0 0 4px">Marguerite 助手</h1>
+          <div class="sub" id="verLine" style="color:var(--muted);font-size:12px">扩展 0.1.0</div>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2>怎么用</h2>
+        <p>先在浏览器打开 <b>marguerite.gxggm.com</b> 的任意页面并登录账户，再点工具栏图标打开侧栏。助手直接使用你在该站点的登录会话，不需要额外填 token。</p>
+        <div class="row">
+          <button class="btn primary" id="openAccount">登录个人中心</button>
+          <button class="btn" id="openDownload">下载桌面端</button>
+          <button class="btn" id="openDocs">技术文档</button>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2>边界与隐私</h2>
+        <ul>
+          <li>只调用 <code>/api/superbrain/user/*</code>：普通账号的问答与本人对话历史。</li>
+          <li>不读取管理端数据、告警、探针、财务或其他用户信息。</li>
+          <li>对话按账号服务端隔离；扩展本身不把你的聊天写进浏览器存储。</li>
+          <li>回答仅作产品使用帮助，不构成投资建议，也不承诺收益。</li>
+        </ul>
+      </div>
+
+      <div class="card">
+        <h2>常见问题</h2>
+        <ul>
+          <li><b>侧栏显示未接入？</b>确认当前标签页是 marguerite.gxggm.com，并刷新一次页面让页面桥注入。</li>
+          <li><b>显示未登录？</b>点上方「登录个人中心」完成登录后重新打开侧栏。</li>
+          <li><b>问得太快？</b>每个账号每分钟有提问上限，歇一分钟即可。</li>
+        </ul>
+      </div>
+    </div>
+    <script src="options.js"></script>
+  </body>
+</html>

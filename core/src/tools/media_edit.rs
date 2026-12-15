@@ -39,8 +39,8 @@ use crate::agent::tool_cycle::ToolResult;
 use crate::tools::file_change::{record_artifact, sha256_of, GENERATED_KIND};
 use crate::tools::fs_path::RootSet;
 use crate::tools::media::{
-    concat_manifest, list_material_files, map_runner_err, manifest_path_text, ManifestEntry,
-    MediaOutput, MediaRunner, MATERIAL_VIDEO_EXTS, MediaTool,
+    concat_manifest, list_material_files, manifest_path_text, map_runner_err, ManifestEntry,
+    MediaOutput, MediaRunner, MediaTool, MATERIAL_VIDEO_EXTS,
 };
 
 /// 对话式剪辑的动作白名单（由 `media` 工具分派，见 `MediaTool::execute`）。
@@ -299,7 +299,10 @@ pub fn dispatch(
         "state" => state_action(args, workspace),
         other => fail(
             "EDIT_UNSUPPORTED_ACTION",
-            format!("不支持的对话式剪辑动作「{other}」；可用：{}", EDIT_ACTIONS.join(" / ")),
+            format!(
+                "不支持的对话式剪辑动作「{other}」；可用：{}",
+                EDIT_ACTIONS.join(" / ")
+            ),
         ),
     };
     match result {
@@ -348,7 +351,11 @@ fn materials_summary(materials: &[MaterialInfo]) -> String {
     let mut lines = Vec::new();
     for (i, m) in materials.iter().enumerate() {
         let audio = if m.has_audio {
-            format!("有音轨（{} 路，{}）", m.audio_streams, m.audio_codec.as_deref().unwrap_or("未知编码"))
+            format!(
+                "有音轨（{} 路，{}）",
+                m.audio_streams,
+                m.audio_codec.as_deref().unwrap_or("未知编码")
+            )
         } else {
             "无音轨".to_string()
         };
@@ -434,7 +441,10 @@ fn analyze_material(
         .ok_or_else(|| {
             EditError::new(
                 "EDIT_PROBE_NO_DURATION",
-                format!("ffprobe 读不到时长：{}（无法做剪辑计划，不猜时长）", path.display()),
+                format!(
+                    "ffprobe 读不到时长：{}（无法做剪辑计划，不猜时长）",
+                    path.display()
+                ),
             )
         })?;
     let width = video
@@ -573,7 +583,10 @@ fn detect_shots(
             ShotAnalysis {
                 state: "detected".into(),
                 shot_count: cuts.len() + 1,
-                cuts_s: cuts.into_iter().map(|v| (v * 1000.0).round() / 1000.0).collect(),
+                cuts_s: cuts
+                    .into_iter()
+                    .map(|v| (v * 1000.0).round() / 1000.0)
+                    .collect(),
                 method: format!("ffmpeg scene>{threshold}"),
                 note: "镜头切点由 ffmpeg 场景分数真实解码计算。".into(),
             }
@@ -600,13 +613,9 @@ fn detect_shots(
 }
 
 /// 素材路径收口：`inputs`（JSON 数组/多行）优先，否则 `input`（文件或目录）。
-fn collect_paths(
-    args: &HashMap<String, String>,
-    workspace: &RootSet,
-) -> EditResult<Vec<PathBuf>> {
-    let listed = MediaTool::parse_inputs(
-        args.get("inputs").map(String::as_str).unwrap_or_default(),
-    );
+fn collect_paths(args: &HashMap<String, String>, workspace: &RootSet) -> EditResult<Vec<PathBuf>> {
+    let listed =
+        MediaTool::parse_inputs(args.get("inputs").map(String::as_str).unwrap_or_default());
     let mut paths = Vec::new();
     if !listed.is_empty() {
         for raw in listed {
@@ -657,7 +666,11 @@ fn collect_paths(
         let ext_ok = p
             .extension()
             .and_then(|e| e.to_str())
-            .map(|e| MATERIAL_VIDEO_EXTS.iter().any(|x| x.eq_ignore_ascii_case(e)))
+            .map(|e| {
+                MATERIAL_VIDEO_EXTS
+                    .iter()
+                    .any(|x| x.eq_ignore_ascii_case(e))
+            })
             .unwrap_or(false);
         if !ext_ok {
             return fail(
@@ -711,8 +724,12 @@ fn plan_action(
         .or_else(|| parse_target_from_intent(&intent))
         .unwrap_or(60.0);
     let canvas = canvas_arg(args)?;
-    let fps = number_arg(args, "fps")?.unwrap_or(DEFAULT_FPS).clamp(12.0, 60.0);
-    let crf = number_arg(args, "crf")?.unwrap_or(DEFAULT_CRF as f64).clamp(0.0, 51.0) as u32;
+    let fps = number_arg(args, "fps")?
+        .unwrap_or(DEFAULT_FPS)
+        .clamp(12.0, 60.0);
+    let crf = number_arg(args, "crf")?
+        .unwrap_or(DEFAULT_CRF as f64)
+        .clamp(0.0, 51.0) as u32;
 
     let subtitles = subtitle_source(args, workspace)?;
     let music = music_source(args, workspace)?;
@@ -721,7 +738,10 @@ fn plan_action(
         &materials,
         &intent,
         target,
-        Canvas { width: canvas.0, height: canvas.1 },
+        Canvas {
+            width: canvas.0,
+            height: canvas.1,
+        },
         fps,
         crf,
         OverlayOptions {
@@ -800,9 +820,7 @@ fn canvas_arg(args: &HashMap<String, String>) -> EditResult<(u32, u32)> {
     let h = number_arg(args, "height")?;
     match (w, h) {
         (None, None) => Ok(DEFAULT_CANVAS),
-        (Some(w), Some(h)) if w >= 2.0 && h >= 2.0 => {
-            Ok((w as u32, h as u32))
-        }
+        (Some(w), Some(h)) if w >= 2.0 && h >= 2.0 => Ok((w as u32, h as u32)),
         _ => fail(
             "EDIT_INVALID_PARAMS",
             "width 与 height 必须同时给出且为正整数（缺省 1280×720）",
@@ -810,7 +828,10 @@ fn canvas_arg(args: &HashMap<String, String>) -> EditResult<(u32, u32)> {
     }
 }
 
-fn subtitle_source(args: &HashMap<String, String>, workspace: &RootSet) -> EditResult<OverlaySource> {
+fn subtitle_source(
+    args: &HashMap<String, String>,
+    workspace: &RootSet,
+) -> EditResult<OverlaySource> {
     let raw = args
         .get("subtitles")
         .map(|s| s.trim().to_string())
@@ -821,7 +842,9 @@ fn subtitle_source(args: &HashMap<String, String>, workspace: &RootSet) -> EditR
             path: None,
             volume: None,
             looped: None,
-            note: "未提供字幕源：本地没有可用的语音识别（ASR），因此不生成字幕。可提供 SRT 后重渲染。".into(),
+            note:
+                "未提供字幕源：本地没有可用的语音识别（ASR），因此不生成字幕。可提供 SRT 后重渲染。"
+                    .into(),
         });
     }
     let p = workspace
@@ -890,7 +913,11 @@ fn music_source(args: &HashMap<String, String>, workspace: &RootSet) -> EditResu
     if !ext_ok {
         return fail(
             "EDIT_MUSIC_INVALID",
-            format!("配乐只支持 {}（当前：{}）", MUSIC_EXTS.join(" / "), p.display()),
+            format!(
+                "配乐只支持 {}（当前：{}）",
+                MUSIC_EXTS.join(" / "),
+                p.display()
+            ),
         );
     }
     let volume = number_arg(args, "music_volume")?.unwrap_or(DEFAULT_MUSIC_VOLUME);
@@ -1095,7 +1122,11 @@ fn build_plan(
         segments: Vec::new(),
         subtitles,
         music,
-        original_audio: if mute_original { "mute".into() } else { "keep".into() },
+        original_audio: if mute_original {
+            "mute".into()
+        } else {
+            "keep".into()
+        },
         degradations: default_degradations(),
         notes: notes.clone(),
         created_at: now,
@@ -1103,30 +1134,26 @@ fn build_plan(
     plan.segments = ordered_segments
         .into_iter()
         .enumerate()
-        .map(|(i, (material_index, in_s, out_s, rationale))| PlanSegment {
-            id: format!("seg-{:02}", i + 1),
-            order: i + 1,
-            material_index,
-            source: materials[material_index].path.clone(),
-            source_in_s: in_s,
-            source_out_s: out_s,
-            duration_s: ((out_s - in_s) * 1000.0).round() / 1000.0,
-            speed: 1.0,
-            volume: 1.0,
-            timeline_start_s: 0.0,
-            timeline_end_s: 0.0,
-            rationale,
-        })
+        .map(
+            |(i, (material_index, in_s, out_s, rationale))| PlanSegment {
+                id: format!("seg-{:02}", i + 1),
+                order: i + 1,
+                material_index,
+                source: materials[material_index].path.clone(),
+                source_in_s: in_s,
+                source_out_s: out_s,
+                duration_s: ((out_s - in_s) * 1000.0).round() / 1000.0,
+                speed: 1.0,
+                volume: 1.0,
+                timeline_start_s: 0.0,
+                timeline_end_s: 0.0,
+                rationale,
+            },
+        )
         .collect();
     recompute_timeline(&mut plan);
-    plan.actual_duration_s = ((plan
-        .segments
-        .iter()
-        .map(|s| s.duration_s)
-        .sum::<f64>())
-        * 1000.0)
-        .round()
-        / 1000.0;
+    plan.actual_duration_s =
+        ((plan.segments.iter().map(|s| s.duration_s).sum::<f64>()) * 1000.0).round() / 1000.0;
     if plan.actual_duration_s < target - 0.05 {
         plan.notes.push(format!(
             "成片实际 {:.2}s，比目标 {:.2}s 短：按真实镜头边界取用，不拉伸素材凑数。",
@@ -1195,9 +1222,21 @@ fn plan_summary(plan: &EditPlan) -> String {
     }
     lines.push(format!(
         "字幕：{}；配乐：{}；原音轨：{}。",
-        if plan.subtitles.mode == "srt" { "用户 SRT" } else { "未生成（无 ASR）" },
-        if plan.music.mode == "user" { "用户指定曲目" } else { "不动音轨" },
-        if plan.original_audio == "mute" { "静音" } else { "保留" }
+        if plan.subtitles.mode == "srt" {
+            "用户 SRT"
+        } else {
+            "未生成（无 ASR）"
+        },
+        if plan.music.mode == "user" {
+            "用户指定曲目"
+        } else {
+            "不动音轨"
+        },
+        if plan.original_audio == "mute" {
+            "静音"
+        } else {
+            "保留"
+        }
     ));
     if !plan.notes.is_empty() {
         lines.push(format!("说明：{}", plan.notes.join("；")));
@@ -1219,8 +1258,10 @@ fn recompute_timeline(plan: &mut EditPlan) {
 fn parse_target_from_intent(intent: &str) -> Option<f64> {
     static NUM_UNIT: OnceLock<Regex> = OnceLock::new();
     let re = NUM_UNIT.get_or_init(|| {
-        Regex::new(r"(\d+(?:\.\d+)?)\s*(秒|s|sec|secs|second|seconds|分钟|分|min|mins|minute|minutes)")
-            .expect("时长正则")
+        Regex::new(
+            r"(\d+(?:\.\d+)?)\s*(秒|s|sec|secs|second|seconds|分钟|分|min|mins|minute|minutes)",
+        )
+        .expect("时长正则")
     });
     let lower = intent.to_ascii_lowercase();
     if let Some(caps) = re.captures(&lower) {
@@ -1330,12 +1371,24 @@ fn render_new_version(
         let material = materials.get(seg.material_index).ok_or_else(|| {
             EditError::new(
                 "EDIT_MATERIAL_MISSING",
-                format!("段 {} 引用了不存在的素材 #{}", seg.id, seg.material_index + 1),
+                format!(
+                    "段 {} 引用了不存在的素材 #{}",
+                    seg.id,
+                    seg.material_index + 1
+                ),
             )
         })?;
         let (local_srt, srt_content) = ensure_local_srt(project_dir, &plan, seg)?;
-        let spec_hash = segment_spec_hash(&plan, seg, material, srt_content.as_deref(), music_bed.as_deref());
-        let cache = project_dir.join("segments").join(format!("{}.mp4", &spec_hash[..16]));
+        let spec_hash = segment_spec_hash(
+            &plan,
+            seg,
+            material,
+            srt_content.as_deref(),
+            music_bed.as_deref(),
+        );
+        let cache = project_dir
+            .join("segments")
+            .join(format!("{}.mp4", &spec_hash[..16]));
         let reused = cache.is_file() && std::fs::metadata(&cache).map(|m| m.len()).unwrap_or(0) > 0;
         let rendered_ms = if reused {
             0
@@ -1380,10 +1433,15 @@ fn render_new_version(
     }
 
     let version_no = project.versions.len() as u32 + 1;
-    let output = project_dir.join("out").join(format!("cut-v{version_no}.mp4"));
+    let output = project_dir
+        .join("out")
+        .join(format!("cut-v{version_no}.mp4"));
     let concat_ms = concat_segments(
         runner,
-        &renders.iter().map(|r| PathBuf::from(&r.file)).collect::<Vec<_>>(),
+        &renders
+            .iter()
+            .map(|r| PathBuf::from(&r.file))
+            .collect::<Vec<_>>(),
         &output,
     )?;
     let output_meta = probe_output(&output, runner)?;
@@ -1433,7 +1491,12 @@ fn render_new_version(
 
     let changed_segments: Vec<String> = renders
         .iter()
-        .filter(|r| previous.get(&r.id).map(|h| h != &r.spec_hash).unwrap_or(true))
+        .filter(|r| {
+            previous
+                .get(&r.id)
+                .map(|h| h != &r.spec_hash)
+                .unwrap_or(true)
+        })
         .map(|r| r.id.clone())
         .collect();
     let reused_segments: Vec<String> = renders
@@ -1506,7 +1569,11 @@ fn measure_full_render(
         let material = materials.get(seg.material_index).ok_or_else(|| {
             EditError::new(
                 "EDIT_MATERIAL_MISSING",
-                format!("段 {} 引用了不存在的素材 #{}", seg.id, seg.material_index + 1),
+                format!(
+                    "段 {} 引用了不存在的素材 #{}",
+                    seg.id,
+                    seg.material_index + 1
+                ),
             )
         })?;
         let (local_srt, _) = ensure_local_srt(project_dir, plan, seg)?;
@@ -1619,7 +1686,10 @@ fn render_segment(
         video.push_str(&format!(",setpts=PTS/{speed:.4}"));
     }
     if let Some(srt) = local_srt {
-        video.push_str(&format!(",subtitles=filename='{}'", escape_filter_path(srt)));
+        video.push_str(&format!(
+            ",subtitles=filename='{}'",
+            escape_filter_path(srt)
+        ));
     }
     video.push_str(",format=yuv420p[sv]");
 
@@ -1633,9 +1703,7 @@ fn render_segment(
         if (speed - 1.0).abs() > 0.001 {
             chain.push_str(&format!(",atempo={speed:.4}"));
         }
-        chain.push_str(
-            ",aformat=sample_fmts=fltp:sample_rates=48000:channel_layouts=stereo[sa]",
-        );
+        chain.push_str(",aformat=sample_fmts=fltp:sample_rates=48000:channel_layouts=stereo[sa]");
         chains.push(chain);
     } else {
         chains.push(format!(
@@ -1687,7 +1755,13 @@ fn render_segment(
     args.push(format!("{dur:.3}"));
     args.push(output.to_string_lossy().into_owned());
     let _ = project_dir;
-    let out = run_command(runner, "ffmpeg", &args, SEGMENT_TIMEOUT, "EDIT_SEGMENT_RENDER_FAILED")?;
+    let out = run_command(
+        runner,
+        "ffmpeg",
+        &args,
+        SEGMENT_TIMEOUT,
+        "EDIT_SEGMENT_RENDER_FAILED",
+    )?;
     if out.exit_code != 0 {
         return fail(
             "EDIT_SEGMENT_RENDER_FAILED",
@@ -1703,7 +1777,11 @@ fn render_segment(
     if size == 0 {
         return fail(
             "EDIT_OUTPUT_EMPTY",
-            format!("段 {} 渲染命令 exit 0，但产物为空：{}", seg.id, output.display()),
+            format!(
+                "段 {} 渲染命令 exit 0，但产物为空：{}",
+                seg.id,
+                output.display()
+            ),
         );
     }
     Ok(())
@@ -1738,7 +1816,9 @@ fn ensure_music_bed(
         plan.music.looped.unwrap_or(true),
         total
     ));
-    let bed = project_dir.join("music").join(format!("bed-{}.wav", &key[..12]));
+    let bed = project_dir
+        .join("music")
+        .join(format!("bed-{}.wav", &key[..12]));
     if bed.is_file() && std::fs::metadata(&bed).map(|m| m.len()).unwrap_or(0) > 0 {
         return Ok((Some(bed), 0));
     }
@@ -1768,21 +1848,27 @@ fn ensure_music_bed(
     args.push("2".into());
     args.push(bed.to_string_lossy().into_owned());
     let t0 = Instant::now();
-    let out = run_command(runner, "ffmpeg", &args, MUSIC_BED_TIMEOUT, "EDIT_MUSIC_BED_FAILED")?;
+    let out = run_command(
+        runner,
+        "ffmpeg",
+        &args,
+        MUSIC_BED_TIMEOUT,
+        "EDIT_MUSIC_BED_FAILED",
+    )?;
     if out.exit_code != 0 {
         return fail(
             "EDIT_MUSIC_BED_FAILED",
-            format!("配乐铺底失败（exit {}）：{}", out.exit_code, tail(&out.stderr, 600)),
+            format!(
+                "配乐铺底失败（exit {}）：{}",
+                out.exit_code,
+                tail(&out.stderr, 600)
+            ),
         );
     }
     Ok((Some(bed), t0.elapsed().as_millis() as u64))
 }
 
-fn concat_segments(
-    runner: &dyn MediaRunner,
-    files: &[PathBuf],
-    output: &Path,
-) -> EditResult<u64> {
+fn concat_segments(runner: &dyn MediaRunner, files: &[PathBuf], output: &Path) -> EditResult<u64> {
     if files.is_empty() {
         return fail("EDIT_PLAN_EMPTY", "没有可拼接的分段。");
     }
@@ -1833,11 +1919,21 @@ fn concat_segments(
         output.to_string_lossy().into_owned(),
     ];
     let t0 = Instant::now();
-    let out = run_command(runner, "ffmpeg", &args, CONCAT_TIMEOUT, "EDIT_CONCAT_FAILED")?;
+    let out = run_command(
+        runner,
+        "ffmpeg",
+        &args,
+        CONCAT_TIMEOUT,
+        "EDIT_CONCAT_FAILED",
+    )?;
     if out.exit_code != 0 {
         return fail(
             "EDIT_CONCAT_FAILED",
-            format!("拼接失败（exit {}）：{}", out.exit_code, tail(&out.stderr, 900)),
+            format!(
+                "拼接失败（exit {}）：{}",
+                out.exit_code,
+                tail(&out.stderr, 900)
+            ),
         );
     }
     let size = std::fs::metadata(output).map(|m| m.len()).unwrap_or(0);
@@ -1869,7 +1965,10 @@ fn run_command(
     runner.run(program, args, timeout).map_err(|e| {
         let mapped = map_runner_err(e);
         match mapped {
-            ToolResult::Error { message, code: mapped_code } => {
+            ToolResult::Error {
+                message,
+                code: mapped_code,
+            } => {
                 // 二进制缺失是环境问题，保留 MEDIA_BINARY_MISSING 让上层能区分；
                 // 其余按本动作的 code 归一。
                 if mapped_code == "MEDIA_BINARY_MISSING" || mapped_code == "MEDIA_TIMEOUT" {
@@ -2047,7 +2146,10 @@ fn apply_patch(
         Some(v) => {
             return fail(
                 "EDIT_INVALID_PARAMS",
-                format!("material_index 越界：{v}；共有 {} 份素材。", materials.len()),
+                format!(
+                    "material_index 越界：{v}；共有 {} 份素材。",
+                    materials.len()
+                ),
             )
         }
         None => seg.material_index,
@@ -2167,7 +2269,10 @@ fn locate_segment(plan: &EditPlan, raw: &str) -> EditResult<usize> {
         }
         return fail(
             "EDIT_SEGMENT_NOT_FOUND",
-            format!("时间码 {seconds:.2}s 不在任何段内（成片总长 {:.2}s）", plan.actual_duration_s),
+            format!(
+                "时间码 {seconds:.2}s 不在任何段内（成片总长 {:.2}s）",
+                plan.actual_duration_s
+            ),
         );
     }
     fail(
@@ -2210,10 +2315,12 @@ fn rollback_action(
     runner: &dyn MediaRunner,
 ) -> EditResult<Value> {
     let project_id = required_project(args)?;
-    let version = number_arg(args, "version")?
-        .ok_or_else(|| {
-            EditError::new("EDIT_INVALID_PARAMS", "rollback 需要 `version`（要回退到哪一版）。")
-        })?;
+    let version = number_arg(args, "version")?.ok_or_else(|| {
+        EditError::new(
+            "EDIT_INVALID_PARAMS",
+            "rollback 需要 `version`（要回退到哪一版）。",
+        )
+    })?;
     let target = version.round() as u32;
     let project_dir = edit_root(workspace).join(&project_id);
     let mut project = load_project(&project_dir)?;
@@ -2285,7 +2392,11 @@ fn state_action(args: &HashMap<String, String>, workspace: &RootSet) -> EditResu
 }
 
 /// RPC 入口：按 projectId 或 sessionKey 返回项目状态。
-pub fn rpc_state(project_id: Option<&str>, session_key: Option<&str>, workspace: &RootSet) -> Value {
+pub fn rpc_state(
+    project_id: Option<&str>,
+    session_key: Option<&str>,
+    workspace: &RootSet,
+) -> Value {
     match find_project(workspace, project_id, session_key) {
         Ok(project) => json!({
             "ok": true,
@@ -2328,11 +2439,17 @@ fn rollback_to(
         .ok_or_else(|| {
             EditError::new(
                 "EDIT_VERSION_NOT_FOUND",
-                format!("版本 v{target} 不存在；当前有 v1–v{}。", project.current_version),
+                format!(
+                    "版本 v{target} 不存在；当前有 v1–v{}。",
+                    project.current_version
+                ),
             )
         })?;
     if target == project.current_version {
-        return fail("EDIT_VERSION_CURRENT", format!("v{target} 就是当前版本，无需回退。"));
+        return fail(
+            "EDIT_VERSION_CURRENT",
+            format!("v{target} 就是当前版本，无需回退。"),
+        );
     }
     project.plan = target_version.plan.clone();
     recompute_timeline(&mut project.plan);
@@ -2570,24 +2687,30 @@ fn parse_srt(raw: &str) -> EditResult<Vec<Cue>> {
                     format!("SRT 第 {} 块没有时间行（-->）", block_index + 1),
                 )
             })?;
-        let (start_raw, end_raw) = lines[time_line]
-            .split_once("-->")
-            .ok_or_else(|| {
-                EditError::new(
-                    "EDIT_SUBTITLE_INVALID",
-                    format!("SRT 第 {} 块时间行格式错误", block_index + 1),
-                )
-            })?;
+        let (start_raw, end_raw) = lines[time_line].split_once("-->").ok_or_else(|| {
+            EditError::new(
+                "EDIT_SUBTITLE_INVALID",
+                format!("SRT 第 {} 块时间行格式错误", block_index + 1),
+            )
+        })?;
         let start = parse_srt_time(start_raw.trim()).ok_or_else(|| {
             EditError::new(
                 "EDIT_SUBTITLE_INVALID",
-                format!("SRT 第 {} 块开始时间无法解析：{}", block_index + 1, start_raw.trim()),
+                format!(
+                    "SRT 第 {} 块开始时间无法解析：{}",
+                    block_index + 1,
+                    start_raw.trim()
+                ),
             )
         })?;
         let end = parse_srt_time(end_raw.trim()).ok_or_else(|| {
             EditError::new(
                 "EDIT_SUBTITLE_INVALID",
-                format!("SRT 第 {} 块结束时间无法解析：{}", block_index + 1, end_raw.trim()),
+                format!(
+                    "SRT 第 {} 块结束时间无法解析：{}",
+                    block_index + 1,
+                    end_raw.trim()
+                ),
             )
         })?;
         if end <= start {
@@ -2765,7 +2888,10 @@ mod tests {
 
     #[test]
     fn intent_duration_parsing_is_deterministic() {
-        assert_eq!(parse_target_from_intent("把这段口播剪成 60 秒精华"), Some(60.0));
+        assert_eq!(
+            parse_target_from_intent("把这段口播剪成 60 秒精华"),
+            Some(60.0)
+        );
         assert_eq!(parse_target_from_intent("剪成 90s"), Some(90.0));
         assert_eq!(parse_target_from_intent("做成两分钟"), Some(120.0));
         assert_eq!(parse_target_from_intent("压缩到 1.5 分钟"), Some(90.0));
@@ -2783,7 +2909,10 @@ mod tests {
             &materials,
             "剪成 60 秒精华",
             60.0,
-            Canvas { width: 640, height: 360 },
+            Canvas {
+                width: 640,
+                height: 360,
+            },
             24.0,
             23,
             OverlayOptions {
@@ -2812,25 +2941,50 @@ mod tests {
             plan.actual_duration_s
         );
         // 轮转编排：前三段的素材索引应各不相同。
-        let first_three: Vec<usize> = plan.segments.iter().take(3).map(|s| s.material_index).collect();
-        assert_eq!(first_three, vec![0, 1, 2], "应按素材轮转编排：{first_three:?}");
+        let first_three: Vec<usize> = plan
+            .segments
+            .iter()
+            .take(3)
+            .map(|s| s.material_index)
+            .collect();
+        assert_eq!(
+            first_three,
+            vec![0, 1, 2],
+            "应按素材轮转编排：{first_three:?}"
+        );
         // 每段都应落在某个镜头边界内，而不是凭空生成。
         for seg in &plan.segments {
             let m = &materials[seg.material_index];
             let shots = shots_of(m);
-            let inside = shots.iter().any(|(a, b)| {
-                seg.source_in_s >= *a - 0.01 && seg.source_out_s <= *b + 0.01
-            });
-            assert!(inside, "段 {} 不在镜头边界内：{}–{}", seg.id, seg.source_in_s, seg.source_out_s);
+            let inside = shots
+                .iter()
+                .any(|(a, b)| seg.source_in_s >= *a - 0.01 && seg.source_out_s <= *b + 0.01);
+            assert!(
+                inside,
+                "段 {} 不在镜头边界内：{}–{}",
+                seg.id, seg.source_in_s, seg.source_out_s
+            );
         }
     }
 
     #[test]
     fn local_srt_clips_and_shifts_cues() {
         let cues = vec![
-            Cue { start: 0.0, end: 2.0, text: "one".into() },
-            Cue { start: 2.0, end: 5.0, text: "two".into() },
-            Cue { start: 9.0, end: 11.0, text: "three".into() },
+            Cue {
+                start: 0.0,
+                end: 2.0,
+                text: "one".into(),
+            },
+            Cue {
+                start: 2.0,
+                end: 5.0,
+                text: "two".into(),
+            },
+            Cue {
+                start: 9.0,
+                end: 11.0,
+                text: "three".into(),
+            },
         ];
         let out = local_srt(&cues, 2.0, 3.0).expect("应有段内字幕");
         assert_eq!(out, "1\n00:00:00,000 --> 00:00:03,000\ntwo\n\n");
@@ -2846,7 +3000,10 @@ mod tests {
             &materials,
             "剪 5 秒",
             5.0,
-            Canvas { width: 640, height: 360 },
+            Canvas {
+                width: 640,
+                height: 360,
+            },
             24.0,
             23,
             OverlayOptions {
@@ -2868,8 +3025,19 @@ mod tests {
             },
         )
         .unwrap();
-        let error = apply_patch(&mut plan, &materials, 0, Some(9.0), None, None, None, None, None, None)
-            .expect_err("超出素材时长必须拒绝");
+        let error = apply_patch(
+            &mut plan,
+            &materials,
+            0,
+            Some(9.0),
+            None,
+            None,
+            None,
+            None,
+            None,
+            None,
+        )
+        .expect_err("超出素材时长必须拒绝");
         assert_eq!(error.code, "EDIT_PATCH_OUT_OF_RANGE", "{error:?}");
     }
 
@@ -2993,7 +3161,10 @@ mod tests {
             "48000",
             "-ac",
             "2",
-            workspace_dir.join("audio/music.wav").to_string_lossy().as_ref(),
+            workspace_dir
+                .join("audio/music.wav")
+                .to_string_lossy()
+                .as_ref(),
         ]);
 
         let tool = MediaTool::with_system_runner(workspace_dir.clone());
@@ -3017,7 +3188,10 @@ mod tests {
             .unwrap();
         let cut_data = cut.data().unwrap_or_else(|| panic!("cut 失败：{cut:?}"));
         let cut_json: Value = serde_json::from_str(cut_data).expect("cut 返回 JSON");
-        println!("CUT_OK {}", serde_json::to_string_pretty(&cut_json).unwrap());
+        println!(
+            "CUT_OK {}",
+            serde_json::to_string_pretty(&cut_json).unwrap()
+        );
         let project_id = cut_json["projectId"].as_str().unwrap().to_string();
         let plan = cut_json["plan"].clone();
         let segments = plan["segments"].as_array().unwrap();
@@ -3034,7 +3208,10 @@ mod tests {
 
         // 段级修改：第 2 段源内起点后移 1s，时长不变（因此后续段的时间线不变，
         // 字幕/配乐切片也不需要重算 —— 这是「只重渲受影响区间」的最干净形态）。
-        let seg2 = segments.iter().find(|s| s["id"] == "seg-02").expect("应有 seg-02");
+        let seg2 = segments
+            .iter()
+            .find(|s| s["id"] == "seg-02")
+            .expect("应有 seg-02");
         let old_in = seg2["sourceInS"].as_f64().unwrap();
         let new_start = old_in + 1.0;
         let revise = tool
@@ -3048,9 +3225,14 @@ mod tests {
             ]))
             .await
             .unwrap();
-        let revise_data = revise.data().unwrap_or_else(|| panic!("revise 失败：{revise:?}"));
+        let revise_data = revise
+            .data()
+            .unwrap_or_else(|| panic!("revise 失败：{revise:?}"));
         let revise_json: Value = serde_json::from_str(revise_data).expect("revise 返回 JSON");
-        println!("REVISE_OK {}", serde_json::to_string_pretty(&revise_json).unwrap());
+        println!(
+            "REVISE_OK {}",
+            serde_json::to_string_pretty(&revise_json).unwrap()
+        );
         let v2 = revise_json["version"].clone();
         assert_eq!(v2["action"], "revise");
         assert_eq!(
@@ -3082,7 +3264,10 @@ mod tests {
             .data()
             .unwrap_or_else(|| panic!("rollback 失败：{rollback:?}"));
         let rollback_json: Value = serde_json::from_str(rollback_data).expect("rollback 返回 JSON");
-        println!("ROLLBACK_OK {}", serde_json::to_string_pretty(&rollback_json).unwrap());
+        println!(
+            "ROLLBACK_OK {}",
+            serde_json::to_string_pretty(&rollback_json).unwrap()
+        );
         let v3 = rollback_json["version"].clone();
         assert_eq!(v3["version"], 3);
         assert_eq!(v3["action"], "rollback");
@@ -3090,7 +3275,12 @@ mod tests {
         assert!(Path::new(out3).is_file(), "回退版成片应真实落盘：{out3}");
 
         println!("DEMO_ROOT={}", demo_root.display());
-        println!("PROJECT_JSON={}", demo_root.join("workspace/.marguerite/media-edit/demo-cut/project.json").display());
+        println!(
+            "PROJECT_JSON={}",
+            demo_root
+                .join("workspace/.marguerite/media-edit/demo-cut/project.json")
+                .display()
+        );
         println!("V1={out1}");
         println!("V2={out2}");
         println!("V3={out3}");

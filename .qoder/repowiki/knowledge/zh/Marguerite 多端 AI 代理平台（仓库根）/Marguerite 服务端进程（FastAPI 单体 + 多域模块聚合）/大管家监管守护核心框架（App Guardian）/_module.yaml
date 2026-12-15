@@ -1,0 +1,23 @@
+schema_version: 1
+module_path: backend_server/app_guardian
+title: 大管家监管守护核心框架（App Guardian）
+scope:
+    - server/app/guardian/
+source_files: []
+depends_on: []
+related_to: []
+kk_module_id: 64d4bdce-b805-4b8a-b2d1-7308e1cb01c3
+kk_ordinal: 5
+kk_cards:
+    architecture_design:
+        id: 58c4c81a-1e27-4374-ab05-ee8055c9eb6c
+        title: 大管家监管守护核心框架（App Guardian）
+    coding_conventions:
+        id: c27e150d-c910-4ca6-ac38-5d51dc69ef92
+        title: 大管家监管守护核心框架（App Guardian）
+    overview:
+        id: 38a6bc29-1619-4165-b938-63fdafdd4c04
+        title: 大管家监管守护核心框架（App Guardian）
+    tech_stack:
+        id: f588840a-5b90-416f-9c0e-6a5e0857cc74
+        title: 大管家监管守护核心框架（App Guardian）

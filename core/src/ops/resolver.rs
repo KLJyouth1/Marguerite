@@ -9,16 +9,12 @@ use crate::deploy::ssh::transport::SystemSshTransport;
 use crate::ops::OpsError;
 
 /// Characters that must never appear in a host address.
-const UNSAFE_CHARS: &[char] = &[
-    ';', '&', '|', '$', '`', '>', '<', '\n', '\r', ' ', '\t',
-];
+const UNSAFE_CHARS: &[char] = &[';', '&', '|', '$', '`', '>', '<', '\n', '\r', ' ', '\t'];
 
 /// True if the address contains a character that could escape a quoted shell
 /// argument and inject a command.
 pub fn reject_shell_metachar(address: &str) -> bool {
-    address
-        .chars()
-        .any(|c| UNSAFE_CHARS.contains(&c))
+    address.chars().any(|c| UNSAFE_CHARS.contains(&c))
 }
 
 /// Resolve a `HostRef.address` (`[user@]host[:port]`) into an [`SshTarget`].
@@ -69,13 +65,21 @@ mod tests {
 
     #[test]
     fn rejects_semicolon_injection() {
-        assert_eq!(resolve_address("host; rm -rf /").unwrap_err().code(), "OPS_UNSAFE_PATH");
+        assert_eq!(
+            resolve_address("host; rm -rf /").unwrap_err().code(),
+            "OPS_UNSAFE_PATH"
+        );
     }
 
     #[test]
     fn rejects_shell_metacharacters() {
         for addr in [
-            "host | id", "host$(whoami)", "host`id`", "host>out", "host&echo", "host pwd",
+            "host | id",
+            "host$(whoami)",
+            "host`id`",
+            "host>out",
+            "host&echo",
+            "host pwd",
         ] {
             assert_eq!(
                 resolve_address(addr).unwrap_err().code(),
@@ -88,12 +92,23 @@ mod tests {
     #[test]
     fn rejects_empty_address() {
         assert_eq!(resolve_address("").unwrap_err().code(), "OPS_UNSAFE_PATH");
-        assert_eq!(resolve_address("   ").unwrap_err().code(), "OPS_UNSAFE_PATH");
+        assert_eq!(
+            resolve_address("   ").unwrap_err().code(),
+            "OPS_UNSAFE_PATH"
+        );
     }
 
     #[test]
     fn rejects_malformed_shapes() {
-        for addr in ["user@", "@host", "host:", ":22", "a@b@c", "host:0", "host:99999"] {
+        for addr in [
+            "user@",
+            "@host",
+            "host:",
+            ":22",
+            "a@b@c",
+            "host:0",
+            "host:99999",
+        ] {
             assert_eq!(
                 resolve_address(addr).unwrap_err().code(),
                 "OPS_UNSAFE_PATH",

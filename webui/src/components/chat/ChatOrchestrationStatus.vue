@@ -84,8 +84,8 @@ const shown = computed(() => props.items.slice(0, 4))
   flex-direction: column;
   gap: 3px;
   width: min(100%, var(--composer-col, 820px));
-  margin: 0 auto 6px;
-  padding: 6px 10px;
+  margin: 0 auto var(--sp-2);
+  padding: var(--sp-2) var(--sp-3);
   border: 1px solid color-mix(in srgb, var(--accent) 30%, var(--border));
   border-radius: var(--radius-md);
   background: color-mix(in srgb, var(--accent) 7%, var(--bg-surface));
@@ -94,7 +94,7 @@ const shown = computed(() => props.items.slice(0, 4))
 .orch-status__item {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: var(--sp-2);
   font-size: var(--fs-xs);
   color: var(--text-muted);
   line-height: 1.4;

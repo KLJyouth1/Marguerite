@@ -1,10 +1,10 @@
 import type { Component } from 'vue'
 import type { Part } from '@/types/parts'
-import TextPart from '@/components/chat/parts/TextPart.vue'
-import ReasoningPart from '@/components/chat/parts/ReasoningPart.vue'
-import InterruptPart from '@/components/chat/parts/InterruptPart.vue'
-import PlanCard from '@/components/chat/PlanCard.vue'
-import ToolCallTimeline from '@/components/chat/ToolCallTimeline.vue'
+import TextPart from '@/components/chat/turn/answer/TextPart.vue'
+import ReasoningPart from '@/components/chat/turn/spine/ReasoningPart.vue'
+import InterruptPart from '@/components/chat/turn/interrupt/InterruptPart.vue'
+import PlanCard from '@/components/chat/turn/spine/PlanCard.vue'
+import ToolCallTimeline from '@/components/chat/turn/spine/ToolCallTimeline.vue'
 
 /**
  * Tier 1: structural registry — one renderer per discriminated part type.

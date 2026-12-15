@@ -18,6 +18,7 @@ from unittest.mock import Mock
 
 import structlog
 
+from opensquilla.observability.decision_log import _prune_daily_logs_once
 from opensquilla.paths import default_opensquilla_home
 
 SCHEMA_VERSION = 1
@@ -157,6 +158,7 @@ class TurnCallLogger:
             }
             with path.open("a", encoding="utf-8") as fh:
                 fh.write(json.dumps(record, ensure_ascii=False, default=_json_default) + "\n")
+            _prune_daily_logs_once(self.log_dir, day, "turn-calls", protect_path=path)
             return path
         except Exception as exc:  # pragma: no cover - observability must not break turns
             log.debug("turn_call_log.write_failed", kind=kind, error=str(exc))

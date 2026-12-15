@@ -252,14 +252,12 @@ impl Classifier {
                 //    正则加成是**定额** `weight * 0.3`、不参与稀释，所以扩正则既补上英文、又不回退中文。
                 //    英文句因此停在 0.27、`needs_llm=true` —— 这与上面「领域名词只给低分、
                 //    交给 LLM 消歧、比落进 Unknown 更诚实」是同一套设计，不是妥协。
-                patterns: vec![
-                    Regex::new(concat!(
-                        r"(游戏|做一个|写一个|写个|开发一个|实现一个",
-                        r"|build a|create a|implement a",
-                        r"|build me|create me|make me|write me)",
-                    ))
-                    .unwrap(),
-                ],
+                patterns: vec![Regex::new(concat!(
+                    r"(游戏|做一个|写一个|写个|开发一个|实现一个",
+                    r"|build a|create a|implement a",
+                    r"|build me|create me|make me|write me)",
+                ))
+                .unwrap()],
                 weight: 0.9,
             },
             ClassificationRule {

@@ -1,0 +1,27 @@
+schema_version: 1
+module_path: skills_library
+title: Skills 技能库与插件清单
+scope:
+    - skills/
+    - plugins/
+source_files: []
+depends_on: []
+related_to: []
+kk_module_id: 53af64d9-9ac7-42f5-96a4-24b5402a0f62
+kk_ordinal: 4
+kk_cards:
+    architecture_design:
+        id: 855be9ae-3d9b-472c-b720-8bed25e25ed9
+        title: Skills 技能库与插件清单
+    coding_conventions:
+        id: c02a6cb5-7d26-40a4-9782-d1fd7a66de6f
+        title: Skills 技能库与插件清单
+    overview:
+        id: 8ba23b3d-32f7-4b7c-9c9d-08d7b0e325d4
+        title: Skills 技能库与插件清单
+    tech_stack:
+        id: f51b8855-d4b5-4344-bc9c-34b697a34ee3
+        title: Skills 技能库与插件清单
+    unique_setup_and_commands:
+        id: 298f4565-49cb-4003-af05-4e0ecf6e8d00
+        title: Skills 技能库与插件清单

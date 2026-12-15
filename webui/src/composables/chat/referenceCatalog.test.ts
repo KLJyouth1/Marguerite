@@ -69,6 +69,68 @@ describe('referenceCatalog', () => {
     ])
   })
 
+  it('re-reads restored session_ref cards and fails closed when read-back fails', async () => {
+    const stored = {
+      sessionKey: 'session-1',
+      packageId: 'pkg-a', variant: 'raw' as const, revision: 3,
+      packageSha256: 'hash-b', grantId: 'grant-a', rawRevision: 3,
+      rawPackageSha256: 'hash-b', title: 'Old import', product: 'codex',
+      messageCount: 1, selectedMessageCount: 1, artifactCount: 0,
+      selectedArtifactCount: 0, findingCount: 0, secretFindingCount: 0,
+      findings: [], redactionStatus: 'none', redactionRules: [],
+      selection: {}, contextScopes: ['context:use'],
+      contextExpiresAt: '2026-12-31T00:00:00Z',
+      variantHasReadScope: true,
+    }
+    const call = vi.fn(async (method: string) => {
+      if (method === 'session_refs.get') {
+        return {
+          ok: true, packageId: 'pkg-a', revision: 3, variant: 'raw',
+          packageSha256: 'hash-b', grantId: 'grant-a',
+          rawSha256: 'a'.repeat(64), findingCount: 0, secretFindingCount: 0,
+          selectedMessageCount: 1, selectedArtifactCount: 0,
+          permission: {
+            owner: 'local-owner', scopes: ['context:use'], sessionKey: 'session-1',
+            workspaceId: 'ws-1', expiresAt: '2026-12-31T00:00:00Z', grantId: 'grant-a',
+            raw: { scopes: ['raw:read'], expiresAt: '2026-12-31T00:00:00Z' },
+          },
+          package: {
+            schema: 'SessionRefPackage/v1', schemaVersion: 1,
+            packageId: 'pkg-a', revision: 3, variant: 'raw',
+            rawSha256: 'a'.repeat(64), packageSha256: 'hash-b',
+            source: { product: 'codex' }, session: { title: 'Old import' },
+            messages: [{ id: 'm1', role: 'user', text: 'hello' }], artifacts: [],
+            selection: {}, redaction: { status: 'none', findings: [] },
+            permission: {
+              owner: 'local-owner', scopes: ['context:use'], sessionKey: 'session-1',
+              workspaceId: 'ws-1', expiresAt: '2026-12-31T00:00:00Z', grantId: 'grant-a',
+            },
+          },
+        }
+      }
+      throw Object.assign(new Error('expired'), { code: 'SESSION_REF_GRANT_EXPIRED' })
+    })
+    const rpc = { call, isConnected: true, waitForConnection: vi.fn() } as unknown as ReferenceRpc
+    const refs: ContextRefItem[] = [{
+      kind: 'session_ref', id: 'pkg-a', label: 'Old import', sessionRef: stored,
+    }]
+    const [restored] = await validateReferencesWithRpc(rpc, refs, {
+      sessionKey: 'session-1', workspaceId: 'ws-1',
+    })
+    expect(call).toHaveBeenCalledWith('session_refs.get', expect.objectContaining({
+      packageId: 'pkg-a', variant: 'raw', sessionKey: 'session-1',
+    }))
+    expect(restored?.unavailable).toBe(false)
+
+    const failing = { ...rpc, call: vi.fn(async () => { throw new Error('offline') }) } as unknown as ReferenceRpc
+    const [blocked] = await validateReferencesWithRpc(failing, refs, {
+      sessionKey: 'session-1', workspaceId: 'ws-1',
+    })
+    expect(blocked).toMatchObject({
+      unavailable: true, unavailableCode: 'session_ref_read_failed',
+    })
+  })
+
   it('keeps deleted restored entities visible with an explicit unavailable reason', async () => {
     const refs: ContextRefItem[] = [
       { kind: 'skill', id: 'deleted-skill', label: 'deleted-skill' },

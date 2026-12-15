@@ -17,7 +17,13 @@
 //!
 //! 边界：画布是编排层不是第五个执行引擎（F1 规则 6）——节点动作调用既有工具面
 //! （screenplay_tool / video_gen / ffmpeg / realesrgan / asset_index / psd_layerize），
-//! 本模块只做契约、校验、调度序与证据台账，不实现任何媒体处理本身。
+//! 本模块只做契约、校验、**调度序与执行计划**、证据台账，不实现任何媒体处理本身。
+//!
+//! 工单 #38（T4 轨）补的是「图只是可视化，不是执行体」这一条：`next_plan` /
+//! `take_failure_action` / `resume_actions` 把边变成真实的执行序、把
+//! `FailurePolicy.maxRetries` 变成真消费的停止条件、把 `upstreamTaskId` 变成可续跑的
+//! 恢复动作。Python 侧镜像在 `pyengine/src/opensquilla/gateway/studio_workflow.py`，
+//! 两端对同一份九节点图必须给出同样的拓扑序（各自的单测钉住）。
 use std::collections::{BTreeMap, BTreeSet, VecDeque};
 
 use serde::{Deserialize, Serialize};
@@ -88,7 +94,11 @@ impl FailurePolicy {
 
     /// 只保留人工接管的最小失败分支（其余出口待补）。
     pub fn manual_only() -> Self {
-        Self { max_retries: 0, fallback_class_type: None, manual_takeover: true }
+        Self {
+            max_retries: 0,
+            fallback_class_type: None,
+            manual_takeover: true,
+        }
     }
 }
 
@@ -173,8 +183,11 @@ pub fn validate_graph(
 
 /// 拓扑执行序（Kahn）；有环时报出环内一个节点。
 pub fn execution_order(nodes: &[NodeContract], edges: &[Edge]) -> Result<Vec<String>, GraphError> {
-    let index: BTreeMap<&str, usize> =
-        nodes.iter().enumerate().map(|(idx, node)| (node.id.as_str(), idx)).collect();
+    let index: BTreeMap<&str, usize> = nodes
+        .iter()
+        .enumerate()
+        .map(|(idx, node)| (node.id.as_str(), idx))
+        .collect();
     let mut indegree = vec![0usize; nodes.len()];
     let mut adjacency: Vec<Vec<usize>> = vec![Vec::new(); nodes.len()];
     for edge in edges {
@@ -183,8 +196,7 @@ pub fn execution_order(nodes: &[NodeContract], edges: &[Edge]) -> Result<Vec<Str
         adjacency[from].push(to);
         indegree[to] += 1;
     }
-    let mut ready: VecDeque<usize> =
-        (0..nodes.len()).filter(|&idx| indegree[idx] == 0).collect();
+    let mut ready: VecDeque<usize> = (0..nodes.len()).filter(|&idx| indegree[idx] == 0).collect();
     let mut order = Vec::with_capacity(nodes.len());
     while let Some(idx) = ready.pop_front() {
         order.push(idx);
@@ -218,9 +230,13 @@ pub enum NodeStatus {
         artifact_sha256: Option<String>,
     },
     /// 失败于第 N 次尝试（含重试计数）。
-    Failed { attempt: u32 },
+    Failed {
+        attempt: u32,
+    },
     /// 降级完成：记录实际走的降级通道。
-    Degraded { via_class_type: String },
+    Degraded {
+        via_class_type: String,
+    },
     /// 人工接管队列。
     ManualTakeover,
 }
@@ -231,13 +247,39 @@ pub struct WorkflowRun {
     pub run_id: String,
     pub nodes: Vec<NodeContract>,
     pub states: BTreeMap<String, NodeStatus>,
+    /// 节点 → 上游任务 id（studio 的 `job.upstreamTaskId`）。断点续跑靠它做
+    /// 「先复查再重提」，而不是把已在上游跑完的任务再抽一次卡（AC-04 幂等）。
+    #[serde(default)]
+    pub external_tasks: BTreeMap<String, String>,
+    /// 节点 → 已发生的重排队次数（运行级预算，区别于节点内 `max_retries`）。
+    #[serde(default)]
+    pub requeues: BTreeMap<String, u32>,
 }
 
 impl WorkflowRun {
     pub fn new(run_id: impl Into<String>, nodes: Vec<NodeContract>) -> Self {
-        let states =
-            nodes.iter().map(|node| (node.id.clone(), NodeStatus::Pending)).collect();
-        Self { run_id: run_id.into(), nodes, states }
+        let states = nodes
+            .iter()
+            .map(|node| (node.id.clone(), NodeStatus::Pending))
+            .collect();
+        Self {
+            run_id: run_id.into(),
+            nodes,
+            states,
+            external_tasks: BTreeMap::new(),
+            requeues: BTreeMap::new(),
+        }
+    }
+
+    /// 记录上游任务 id（提交成功后立刻落盘：进程重启才还有得续跑）。
+    pub fn record_external_task(&mut self, node_id: &str, task_id: impl Into<String>) {
+        self.external_tasks
+            .insert(node_id.to_owned(), task_id.into());
+    }
+
+    /// 节点对应的契约（找不到返回 None，调用方据此拒绝调度而不是瞎猜）。
+    pub fn contract(&self, node_id: &str) -> Option<&NodeContract> {
+        self.nodes.iter().find(|node| node.id == node_id)
     }
 
     /// 断点续跑（AC-04）：按拓扑序返回仍需执行的节点；已成功节点不重跑（重跑数 = 0）。
@@ -249,6 +291,23 @@ impl WorkflowRun {
             .collect()
     }
 
+    /// 恢复动作（工单 #38）：断点节点若带着上游任务 id，先复查那个任务，
+    /// 而不是重新提交一个同样的生成请求。没落上游 id 的才回退到「重跑」。
+    pub fn resume_actions(&self, order: &[String]) -> Vec<(String, ResumeAction)> {
+        self.resume_plan(order)
+            .into_iter()
+            .map(|id| {
+                let action = match self.external_tasks.get(&id) {
+                    Some(task) if !task.is_empty() => ResumeAction::PollExternal {
+                        task_id: task.clone(),
+                    },
+                    _ => ResumeAction::Resubmit,
+                };
+                (id, action)
+            })
+            .collect()
+    }
+
     pub fn record_success(
         &mut self,
         node_id: &str,
@@ -257,12 +316,16 @@ impl WorkflowRun {
     ) {
         self.states.insert(
             node_id.to_owned(),
-            NodeStatus::Succeeded { evidence_token, artifact_sha256 },
+            NodeStatus::Succeeded {
+                evidence_token,
+                artifact_sha256,
+            },
         );
     }
 
     pub fn record_failure(&mut self, node_id: &str, attempt: u32) {
-        self.states.insert(node_id.to_owned(), NodeStatus::Failed { attempt });
+        self.states
+            .insert(node_id.to_owned(), NodeStatus::Failed { attempt });
     }
 
     pub fn record_degraded(&mut self, node_id: &str, via_class_type: String) {
@@ -271,7 +334,8 @@ impl WorkflowRun {
     }
 
     pub fn record_manual_takeover(&mut self, node_id: &str) {
-        self.states.insert(node_id.to_owned(), NodeStatus::ManualTakeover);
+        self.states
+            .insert(node_id.to_owned(), NodeStatus::ManualTakeover);
     }
 }
 
@@ -307,12 +371,16 @@ impl RunReport {
             .nodes
             .iter()
             .map(|node| {
-                let status =
-                    run.states.get(&node.id).cloned().unwrap_or(NodeStatus::Pending);
+                let status = run
+                    .states
+                    .get(&node.id)
+                    .cloned()
+                    .unwrap_or(NodeStatus::Pending);
                 let (evidence_token, artifact_sha256) = match &status {
-                    NodeStatus::Succeeded { evidence_token, artifact_sha256 } => {
-                        (evidence_token.clone(), artifact_sha256.clone())
-                    }
+                    NodeStatus::Succeeded {
+                        evidence_token,
+                        artifact_sha256,
+                    } => (evidence_token.clone(), artifact_sha256.clone()),
                     _ => (None, None),
                 };
                 ReportRow {
@@ -325,7 +393,10 @@ impl RunReport {
                 }
             })
             .collect();
-        Self { run_id: run.run_id.clone(), rows }
+        Self {
+            run_id: run.run_id.clone(),
+            rows,
+        }
     }
 
     /// 运行报告门禁：动作类节点成功路径必须带外部副作用证据 token。
@@ -339,6 +410,233 @@ impl RunReport {
             }
         }
         Ok(())
+    }
+}
+
+// --------------------------------------------------------------------------- //
+// DAG 执行计划（工单 #38 · T4 轨）：把「边」变成调度，把 maxRetries 变成停止条件
+// --------------------------------------------------------------------------- //
+
+/// 一次调度的动作建议（纯决策，不触碰网络/进程——副作用由调用方执行后回报）。
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum NodeAction {
+    /// 可以提交执行（前驱已成功/已降级，自身待执行）。
+    Submit,
+    /// 失败后仍有一级重试预算：第 `attempt` 次（从 1 计）重提。
+    Retry { attempt: u32 },
+    /// 重试耗尽 → 二级降级通道。
+    Degrade { via_class_type: String },
+    /// 重试耗尽且无降级通道 → 三级人工接管。
+    ManualTakeover,
+    /// 运行级重排队预算耗尽：不再自动动上游，等人工。
+    Blocked { reason: String },
+}
+
+/// 恢复动作（AC-04 幂等续跑的分支）。
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum ResumeAction {
+    /// 有上游任务 id：先复查那个任务，别重新抽卡。
+    PollExternal { task_id: String },
+    /// 没留下上游 id：只能按原计划重跑。
+    Resubmit,
+}
+
+/// 为什么停下（PRD F1 规则 4 的「停止条件」——没有这条就会无限重试）。
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum StopReason {
+    /// 每个节点都到了终态（成功 / 降级 / 人工接管）。
+    AllTerminal,
+    /// 就绪集为空但仍有非终态节点：前驱全失败，图走不通了。
+    NoProgress,
+    /// 预算耗尽：`node_id` + 口径说明。
+    BudgetExhausted { node_id: String, detail: String },
+}
+
+/// 调度器输出：要么给出下一步做什么，要么给出为什么停。
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum PlanDecision {
+    Run { node_id: String, action: NodeAction },
+    Stop { reason: StopReason },
+}
+
+/// 就绪节点（拓扑序 + 前驱满足）；不改动任何状态。
+///
+/// 「可跑」的判定：自身是 `Pending` 或 `Failed`，且每条入边的来源都处于成功或降级态
+/// （降级视为通过，但下游要在报告里看到它是降级来的）。入度这里数的是**尚未满足的
+/// 前驱数**，不是静态边数——断点续跑时已成功的前驱不能把节点永久挡在门外。
+pub fn next_runnable(run: &WorkflowRun, edges: &[Edge], order: &[String]) -> Vec<String> {
+    let satisfied = |status: Option<&NodeStatus>| {
+        matches!(
+            status,
+            Some(NodeStatus::Succeeded { .. }) | Some(NodeStatus::Degraded { .. })
+        )
+    };
+    order
+        .iter()
+        .filter(|id| {
+            matches!(
+                run.states.get(*id),
+                Some(NodeStatus::Pending) | Some(NodeStatus::Failed { .. })
+            )
+        })
+        .filter(|id| {
+            edges
+                .iter()
+                .all(|edge| edge.to != **id || satisfied(run.states.get(&edge.from)))
+        })
+        .cloned()
+        .collect()
+}
+
+/// 失败后怎么办：**这里才是 `FailurePolicy.maxRetries` 被真消费的地方**。
+///
+/// 判定顺序（两层预算，缺一不可）：
+/// 1. **运行级重排队预算**（`max_requeues`）是硬闸门，跑在整条阶梯前面：
+///    耗尽即 `Blocked` 且**不改节点状态**。理由是「预算耗尽」的含义就是这条 run
+///    不再有权对该节点做任何自动处置——自动降级会在预算外悄悄换掉交付通道、
+///    人工接管会把节点写成终态，两者都算「动上游」，只能停下等人。
+/// 2. 预算内才看节点级 `max_retries`：一级重试（每给一次重提消耗一格运行级预算）
+///    → 二级降级 → 三级人工接管。
+///
+/// 返回 None 表示契约里找不到该节点（调用方应拒绝执行而不是默认重试）。
+pub fn take_failure_action(
+    run: &mut WorkflowRun,
+    node_id: &str,
+    max_requeues: u32,
+) -> Option<NodeAction> {
+    let contract = run.contract(node_id)?.clone();
+    let attempts = match run.states.get(node_id) {
+        Some(NodeStatus::Failed { attempt }) => *attempt,
+        _ => 0,
+    };
+    let requeued = run.requeues.get(node_id).copied().unwrap_or(0);
+    if requeued >= max_requeues {
+        return Some(NodeAction::Blocked {
+            reason: block_reason(node_id, requeued, max_requeues),
+        });
+    }
+    if attempts < contract.failure.max_retries {
+        run.requeues.insert(node_id.to_owned(), requeued + 1);
+        return Some(NodeAction::Retry {
+            attempt: attempts + 1,
+        });
+    }
+    escape_action(run, node_id, &contract.failure)
+}
+
+/// `Blocked` 的判定依据（写进事件与台账，必须带真实计数）。
+fn block_reason(node_id: &str, requeued: u32, max_requeues: u32) -> String {
+    format!("节点 {node_id} 运行级重排队预算耗尽（{requeued}/{max_requeues}），转人工")
+}
+
+/// 重试耗尽后的出路（二级降级 → 三级人工接管）；会写回状态。
+fn escape_action(
+    run: &mut WorkflowRun,
+    node_id: &str,
+    failure: &FailurePolicy,
+) -> Option<NodeAction> {
+    if let Some(fallback) = &failure.fallback_class_type {
+        // 降级不是「当没事发生」：下游照常跑，但运行报告里状态是 Degraded。
+        run.record_degraded(node_id, fallback.clone());
+        return Some(NodeAction::Degrade {
+            via_class_type: fallback.clone(),
+        });
+    }
+    run.record_manual_takeover(node_id);
+    Some(NodeAction::ManualTakeover)
+}
+
+/// 只读地算出失败后的动作（与 [`take_failure_action`] **同一套判定**，不改状态、不扣预算）。
+///
+/// 两处判定必须同序：调度器用本函数挑下一步，执行体用 `take_failure_action` 落账，
+/// 一旦顺序不同就会出现「计划说能跑、执行说预算耗尽」的自相矛盾。
+fn failure_action_view(run: &WorkflowRun, node_id: &str, max_requeues: u32) -> NodeAction {
+    let contract = run.contract(node_id);
+    let attempts = match run.states.get(node_id) {
+        Some(NodeStatus::Failed { attempt }) => *attempt,
+        _ => 0,
+    };
+    let max_retries = contract.map(|node| node.failure.max_retries).unwrap_or(0);
+    let requeued = run.requeues.get(node_id).copied().unwrap_or(0);
+    if requeued >= max_requeues {
+        return NodeAction::Blocked {
+            reason: block_reason(node_id, requeued, max_requeues),
+        };
+    }
+    if attempts < max_retries {
+        return NodeAction::Retry {
+            attempt: attempts + 1,
+        };
+    }
+    match contract.and_then(|node| node.failure.fallback_class_type.clone()) {
+        Some(fallback) => NodeAction::Degrade {
+            via_class_type: fallback,
+        },
+        None => NodeAction::ManualTakeover,
+    }
+}
+
+/// 取下一步（单步调度循环的入口）。预算耗尽直接判停——**不靠调用方自觉**。
+///
+/// 就绪集里逐节点算动作：`Blocked`（运行级预算耗尽）的节点**不会**被派下去，
+/// 也不会把整张图钉死——同批里别的分支照常跑。只有「就绪集全被预算挡下」才判停，
+/// 停因带真实计数回给调用方（这是 [`StopReason::BudgetExhausted`] 唯一的产生点，
+/// 不是装饰性枚举：少了它，调度循环会对同一批 Blocked 节点无限重入）。
+pub fn next_plan(
+    run: &WorkflowRun,
+    edges: &[Edge],
+    order: &[String],
+    max_requeues: u32,
+) -> PlanDecision {
+    let ready = next_runnable(run, edges, order);
+    let mut first_block: Option<(String, String)> = None;
+    for id in &ready {
+        let action = match run.states.get(id.as_str()) {
+            Some(NodeStatus::Failed { .. }) => failure_action_view(run, id, max_requeues),
+            _ => NodeAction::Submit,
+        };
+        match action {
+            NodeAction::Blocked { reason } => {
+                if first_block.is_none() {
+                    first_block = Some((id.clone(), reason));
+                }
+            }
+            other => {
+                return PlanDecision::Run {
+                    node_id: id.clone(),
+                    action: other,
+                }
+            }
+        }
+    }
+    if let Some((node_id, detail)) = first_block {
+        return PlanDecision::Stop {
+            reason: StopReason::BudgetExhausted { node_id, detail },
+        };
+    }
+    let terminal = |status: &NodeStatus| {
+        matches!(
+            status,
+            NodeStatus::Succeeded { .. } | NodeStatus::Degraded { .. } | NodeStatus::ManualTakeover
+        )
+    };
+    let pending: Vec<&String> = run
+        .nodes
+        .iter()
+        .map(|node| &node.id)
+        .filter(|id| !run.states.get(*id).map(terminal).unwrap_or(false))
+        .collect();
+    if pending.is_empty() {
+        return PlanDecision::Stop {
+            reason: StopReason::AllTerminal,
+        };
+    }
+    PlanDecision::Stop {
+        reason: StopReason::NoProgress,
     }
 }
 
@@ -388,7 +686,9 @@ impl UpscaleChannel {
 /// 超分验收失败原因（AC-08/AC-09 口径，逐项核对，任何一项不符即失败）。
 #[derive(Debug, Error, PartialEq)]
 pub enum UpscaleDefect {
-    #[error("分辨率不符：期望 {expected_width}x{expected_height}，实测 {actual_width}x{actual_height}")]
+    #[error(
+        "分辨率不符：期望 {expected_width}x{expected_height}，实测 {actual_width}x{actual_height}"
+    )]
     ResolutionMismatch {
         expected_width: u32,
         expected_height: u32,
@@ -480,7 +780,12 @@ impl UpscaleAcceptance {
 mod tests {
     use super::*;
 
-    fn contract(id: &str, class_type: &str, inputs: &[(&str, bool)], outputs: &[&str]) -> NodeContract {
+    fn contract(
+        id: &str,
+        class_type: &str,
+        inputs: &[(&str, bool)],
+        outputs: &[&str],
+    ) -> NodeContract {
         NodeContract {
             id: id.to_owned(),
             class_type: class_type.to_owned(),
@@ -514,8 +819,14 @@ mod tests {
             contract("c", "ffmpeg.render", &[("prompt", true)], &["clip"]),
         ];
         let edges = vec![
-            Edge { from: "a".into(), to: "b".into() },
-            Edge { from: "b".into(), to: "c".into() },
+            Edge {
+                from: "a".into(),
+                to: "b".into(),
+            },
+            Edge {
+                from: "b".into(),
+                to: "c".into(),
+            },
         ];
         let known_types = known(&["screenplay.export", "prompt.build", "ffmpeg.render"]);
         assert_eq!(
@@ -531,8 +842,14 @@ mod tests {
             contract("b", "run.model", &[("x", true)], &["y"]),
         ];
         let edges = vec![
-            Edge { from: "a".into(), to: "b".into() },
-            Edge { from: "b".into(), to: "a".into() },
+            Edge {
+                from: "a".into(),
+                to: "b".into(),
+            },
+            Edge {
+                from: "b".into(),
+                to: "a".into(),
+            },
         ];
         let known_types = known(&["exec.render", "run.model"]);
         assert!(matches!(
@@ -548,7 +865,10 @@ mod tests {
             contract("a", "screenplay.export", &[], &["beats"]),
             contract("b", "prompt.build", &[("script", true)], &[]),
         ];
-        let edges = vec![Edge { from: "a".into(), to: "b".into() }];
+        let edges = vec![Edge {
+            from: "a".into(),
+            to: "b".into(),
+        }];
         let known_types = known(&["screenplay.export", "prompt.build"]);
         assert_eq!(
             validate_graph(&nodes, &edges, &known_types),
@@ -561,7 +881,11 @@ mod tests {
 
         // 无降级也无人工接管 = 缺失败分支。
         let mut bare = contract("solo", "ffmpeg.render", &[], &[]);
-        bare.failure = FailurePolicy { max_retries: 2, fallback_class_type: None, manual_takeover: false };
+        bare.failure = FailurePolicy {
+            max_retries: 2,
+            fallback_class_type: None,
+            manual_takeover: false,
+        };
         assert_eq!(
             validate_graph(&[bare], &[], &known(&["ffmpeg.render"])),
             Err(GraphError::MissingFailureBranch("solo".to_owned()))
@@ -594,7 +918,10 @@ mod tests {
     fn report_gate_requires_action_evidence() {
         let mut run = WorkflowRun::new(
             "run-2",
-            vec![contract("gen", "run.model", &[], &["clip"]), contract("cut", "ffmpeg.render", &[("clip", true)], &[])],
+            vec![
+                contract("gen", "run.model", &[], &["clip"]),
+                contract("cut", "ffmpeg.render", &[("clip", true)], &[]),
+            ],
         );
         run.record_success("gen", None, Some("aa".to_owned()));
         run.record_success("cut", Some("evidence-1".to_owned()), Some("bb".to_owned()));
@@ -696,5 +1023,284 @@ mod tests {
         );
         assert!(UpscaleChannel::LanczosInterpolation.is_interpolation());
         assert!(!UpscaleChannel::RealEsrganNcnnVulkan.is_interpolation());
+    }
+
+    // ------------------------------------------------------------------ #
+    // DAG 执行计划（工单 #38 · T4 轨）
+    // ------------------------------------------------------------------ #
+
+    /// 九节点工作流图（与 `pyengine/src/opensquilla/gateway/studio_workflow.py` 的
+    /// `STUDIO_WORKFLOW_NODES` 同一份契约：同节点、同 class_type、同序）。
+    fn nine_stage_nodes() -> Vec<NodeContract> {
+        let mut nodes = vec![
+            contract("script", "screenplay.export", &[], &["script"]),
+            contract(
+                "shot",
+                "storyboard.breakdown",
+                &[("script", true)],
+                &["shots"],
+            ),
+            contract("prompt", "prompt.build", &[("shots", true)], &["prompt"]),
+            contract(
+                "continuity",
+                "continuity.check",
+                &[("prompt", true)],
+                &["continuity"],
+            ),
+            contract("sound", "audio.plan", &[("continuity", true)], &["audio"]),
+            contract("generate", "run.video_gen", &[("audio", true)], &["clip"]),
+            contract("asset", "asset.index", &[("clip", true)], &["asset"]),
+            contract("review", "exec.review", &[("asset", true)], &["review"]),
+            contract(
+                "canvas",
+                "ffmpeg.render",
+                &[("review", true)],
+                &["timeline"],
+            ),
+        ];
+        // 生成节点：重试 2 次后转人工（无降级通道）；审片节点：重试 1 次后降到规则评分。
+        nodes[5].failure = FailurePolicy {
+            max_retries: 2,
+            fallback_class_type: None,
+            manual_takeover: true,
+        };
+        nodes[7].failure = FailurePolicy {
+            max_retries: 1,
+            fallback_class_type: Some("review.rules".to_owned()),
+            manual_takeover: true,
+        };
+        nodes
+    }
+
+    fn nine_stage_edges() -> Vec<Edge> {
+        [
+            ("script", "shot"),
+            ("shot", "prompt"),
+            ("prompt", "continuity"),
+            ("continuity", "sound"),
+            ("sound", "generate"),
+            ("generate", "asset"),
+            ("asset", "review"),
+            ("review", "canvas"),
+        ]
+        .into_iter()
+        .map(|(from, to)| Edge {
+            from: from.into(),
+            to: to.into(),
+        })
+        .collect()
+    }
+
+    #[test]
+    fn nine_stage_graph_yields_declaration_order() {
+        let nodes = nine_stage_nodes();
+        let edges = nine_stage_edges();
+        let known_types = known(&[
+            "screenplay.export",
+            "storyboard.breakdown",
+            "prompt.build",
+            "continuity.check",
+            "audio.plan",
+            "run.video_gen",
+            "asset.index",
+            "exec.review",
+            "review.rules",
+            "ffmpeg.render",
+        ]);
+        assert_eq!(
+            validate_graph(&nodes, &edges, &known_types),
+            Ok([
+                "script",
+                "shot",
+                "prompt",
+                "continuity",
+                "sound",
+                "generate",
+                "asset",
+                "review",
+                "canvas"
+            ]
+            .iter()
+            .map(|id| (*id).to_owned())
+            .collect::<Vec<String>>())
+        );
+    }
+
+    #[test]
+    fn plan_runs_one_node_at_a_time_and_stops_when_terminal() {
+        let nodes = nine_stage_nodes();
+        let edges = nine_stage_edges();
+        let order: Vec<String> = nodes.iter().map(|node| node.id.clone()).collect();
+        let mut run = WorkflowRun::new("run-dag", nodes);
+        // 起步只有 script 就绪（其余节点前驱未成功）。
+        assert_eq!(
+            next_runnable(&run, &edges, &order),
+            vec!["script".to_owned()]
+        );
+        let PlanDecision::Run { node_id, action } = next_plan(&run, &edges, &order, 4) else {
+            panic!("空运行应给出可执行节点");
+        };
+        assert_eq!(node_id, "script");
+        assert_eq!(action, NodeAction::Submit);
+        // 按拓扑序逐个跑完后应判停为 AllTerminal，不再给出节点。
+        for id in &order {
+            run.record_success(id, Some(format!("evidence-{id}")), Some("sha".to_owned()));
+        }
+        assert_eq!(next_runnable(&run, &edges, &order), Vec::<String>::new());
+        assert_eq!(
+            next_plan(&run, &edges, &order, 4),
+            PlanDecision::Stop {
+                reason: StopReason::AllTerminal
+            }
+        );
+    }
+
+    #[test]
+    fn failure_policy_max_retries_is_actually_consumed() {
+        let nodes = nine_stage_nodes();
+        let mut run = WorkflowRun::new("run-retry", nodes);
+        // generate 的契约是 max_retries=2：第 1 次失败 → 重试 2；第 2 次失败 → 转人工。
+        run.record_failure("generate", 1);
+        assert_eq!(
+            take_failure_action(&mut run, "generate", 8),
+            Some(NodeAction::Retry { attempt: 2 })
+        );
+        run.record_failure("generate", 2);
+        assert_eq!(
+            take_failure_action(&mut run, "generate", 8),
+            Some(NodeAction::ManualTakeover)
+        );
+        assert_eq!(
+            run.states.get("generate"),
+            Some(&NodeStatus::ManualTakeover)
+        );
+        // 降级通道存在时：重试耗尽落 Degraded，并被报告如实标出。
+        run.record_failure("review", 1);
+        assert_eq!(
+            take_failure_action(&mut run, "review", 8),
+            Some(NodeAction::Degrade {
+                via_class_type: "review.rules".to_owned()
+            })
+        );
+        assert_eq!(
+            run.states.get("review"),
+            Some(&NodeStatus::Degraded {
+                via_class_type: "review.rules".to_owned()
+            })
+        );
+    }
+
+    #[test]
+    fn run_level_requeue_budget_blocks_infinite_retry() {
+        let nodes = nine_stage_nodes();
+        let mut run = WorkflowRun::new("run-budget", nodes);
+        run.record_failure("generate", 1);
+        // max_requeues=1：第一次给重试，第二次预算耗尽判 Blocked（不再动上游）。
+        assert_eq!(
+            take_failure_action(&mut run, "generate", 1),
+            Some(NodeAction::Retry { attempt: 2 })
+        );
+        run.record_failure("generate", 2);
+        assert!(matches!(
+            take_failure_action(&mut run, "generate", 1),
+            Some(NodeAction::Blocked { .. })
+        ));
+        // 状态没被偷偷改成终态——Blocked 是「等人工」，不是「已成功/已降级」。
+        assert_eq!(
+            run.states.get("generate"),
+            Some(&NodeStatus::Failed { attempt: 2 })
+        );
+    }
+
+    #[test]
+    fn degraded_upstream_unblocks_downstream() {
+        let nodes = nine_stage_nodes();
+        let edges = nine_stage_edges();
+        let order: Vec<String> = nodes.iter().map(|node| node.id.clone()).collect();
+        let mut run = WorkflowRun::new("run-degraded", nodes);
+        for id in [
+            "script",
+            "shot",
+            "prompt",
+            "continuity",
+            "sound",
+            "generate",
+            "asset",
+        ] {
+            run.record_success(id, Some("token".to_owned()), Some("sha".to_owned()));
+        }
+        // review 失败且重试耗尽 → 降级；此时 canvas 必须能接着跑（否则降级等于死锁）。
+        run.record_failure("review", 1);
+        take_failure_action(&mut run, "review", 4);
+        assert_eq!(
+            next_runnable(&run, &edges, &order),
+            vec!["canvas".to_owned()]
+        );
+        let report = RunReport::collect(&run, &BTreeMap::new());
+        assert_eq!(report.is_acceptable(), Ok(()));
+    }
+
+    #[test]
+    fn resume_actions_poll_upstream_task_id() {
+        let nodes = nine_stage_nodes();
+        let order: Vec<String> = nodes.iter().map(|node| node.id.clone()).collect();
+        let mut run = WorkflowRun::new("run-resume", nodes);
+        run.record_success("script", Some("t0".to_owned()), Some("sha".to_owned()));
+        run.record_external_task("generate", "task-42");
+        run.record_failure("generate", 1);
+        let actions = run.resume_actions(&order);
+        // 已成功节点不在恢复计划里（重跑数 = 0）。
+        assert!(!actions.iter().any(|(id, _)| id == "script"));
+        let generate = actions
+            .iter()
+            .find(|(id, _)| id == "generate")
+            .map(|(_, act)| act);
+        assert_eq!(
+            generate,
+            Some(&ResumeAction::PollExternal {
+                task_id: "task-42".to_owned()
+            })
+        );
+        // 没留下游 id 的节点回退为 Resubmit。
+        assert_eq!(
+            actions
+                .iter()
+                .find(|(id, _)| id == "asset")
+                .map(|(_, act)| act),
+            Some(&ResumeAction::Resubmit)
+        );
+    }
+
+    #[test]
+    fn plan_stops_when_failed_upstream_has_no_ready_downstream() {
+        let nodes = nine_stage_nodes();
+        let edges = nine_stage_edges();
+        let order: Vec<String> = nodes.iter().map(|node| node.id.clone()).collect();
+        let mut run = WorkflowRun::new("run-stuck", nodes);
+        // 全部节点标人工接管（终态）→ AllTerminal；只把 script 标 Failed 且下游不可跑 → NoProgress。
+        assert_eq!(
+            next_plan(&run, &edges, &order, 4),
+            PlanDecision::Run {
+                node_id: "script".to_owned(),
+                action: NodeAction::Submit
+            }
+        );
+        for id in &order {
+            run.record_manual_takeover(id);
+        }
+        assert_eq!(
+            next_plan(&run, &edges, &order, 4),
+            PlanDecision::Stop {
+                reason: StopReason::AllTerminal
+            }
+        );
+        let mut run2 = WorkflowRun::new("run-stuck-2", nine_stage_nodes());
+        run2.record_manual_takeover("script");
+        assert_eq!(
+            next_plan(&run2, &edges, &order, 4),
+            PlanDecision::Stop {
+                reason: StopReason::NoProgress
+            }
+        );
     }
 }

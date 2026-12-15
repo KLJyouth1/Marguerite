@@ -189,15 +189,15 @@ const pendingCount = computed(() => filtered.value.filter((i) => i.status === 'p
 
 <style scoped>
 .mcp-catalog { font-family: inherit; }
-.mcp-catalog__filters { display: flex; flex-wrap: wrap; gap: 8px; margin: 12px 0; }
-.mcp-catalog__filters button { padding: 6px 12px; border: 1px solid var(--mcp-line-soft); border-radius: 999px; background: transparent; cursor: pointer; }
+.mcp-catalog__filters { display: flex; flex-wrap: wrap; gap: var(--sp-2); margin: var(--sp-3) 0; }
+.mcp-catalog__filters button { padding: var(--sp-2) var(--sp-3); border: 1px solid var(--mcp-line-soft); border-radius: 999px; background: transparent; cursor: pointer; }
 .mcp-catalog__filters button.is-active { background: var(--mcp-ink); color: var(--pet-white); border-color: var(--mcp-ink); }
-.mcp-catalog__list { list-style: none; padding: 0; display: grid; gap: 12px; }
-.mcp-card { border: 1px solid var(--mcp-line); border-radius: var(--radius-md); padding: 14px; }
-.mcp-card__top { display: flex; justify-content: space-between; gap: 8px; }
+.mcp-catalog__list { list-style: none; padding: 0; display: grid; gap: var(--sp-3); }
+.mcp-card { border: 1px solid var(--mcp-line); border-radius: var(--radius-md); padding: var(--sp-4); }
+.mcp-card__top { display: flex; justify-content: space-between; gap: var(--sp-2); }
 .mcp-card__badge[data-status='verified'] { color: var(--mcp-ok); }
 .mcp-card__badge[data-status='guide'] { color: var(--mcp-guide); }
 .mcp-card__badge[data-status='pending'] { color: var(--mcp-idle); }
-.mcp-card__actions { display: flex; gap: 12px; align-items: center; }
+.mcp-card__actions { display: flex; gap: var(--sp-3); align-items: center; }
 .mcp-card__actions button:disabled { opacity: 0.5; cursor: not-allowed; }
 </style>

@@ -75,7 +75,7 @@ function openAgents() {
 .agent-persona-badge {
   display: inline-flex;
   align-items: center;
-  gap: 5px;
+  gap: var(--sp-1);
   flex: none;
   max-width: 220px;
   padding: 2px 8px;

@@ -902,7 +902,7 @@ function escRegex(s: string): string {
 
 .lg-levels__row {
   display: flex;
-  gap: 6px;
+  gap: var(--sp-2);
 }
 
 .lg-level-btn {
@@ -915,9 +915,9 @@ function escRegex(s: string): string {
   display: inline-flex;
   font-size: var(--fs-2xs);
   font-weight: 600;
-  gap: 5px;
+  gap: var(--sp-1);
   letter-spacing: 0.04em;
-  padding: 4px 10px;
+  padding: var(--sp-1) var(--sp-3);
   text-transform: uppercase;
   transition: background var(--dur-fast) var(--ease-standard), border-color var(--dur-fast) var(--ease-standard), color var(--dur-fast) var(--ease-standard);
 }
@@ -972,7 +972,7 @@ function escRegex(s: string): string {
   border-radius: var(--radius-md);
   display: flex;
   flex: 1;
-  gap: 8px;
+  gap: var(--sp-2);
   min-width: 200px;
   padding: 0 var(--sp-3);
 }
@@ -989,7 +989,7 @@ function escRegex(s: string): string {
   color: var(--text);
   font-size: var(--fs-sm);
   outline: none;
-  padding: 8px 0;
+  padding: var(--sp-2) 0;
   width: 100%;
 }
 
@@ -1001,7 +1001,7 @@ function escRegex(s: string): string {
   align-items: center;
   cursor: pointer;
   display: inline-flex;
-  gap: 8px;
+  gap: var(--sp-2);
   user-select: none;
 }
 
@@ -1062,7 +1062,7 @@ function escRegex(s: string): string {
   display: flex;
   font-size: var(--fs-xs);
   font-weight: 650;
-  gap: 6px;
+  gap: var(--sp-2);
   letter-spacing: 0;
   line-height: 1.4;
 }
@@ -1124,7 +1124,7 @@ function escRegex(s: string): string {
   align-items: baseline;
   border-radius: var(--radius-sm);
   display: flex;
-  gap: 10px;
+  gap: var(--sp-3);
   padding: 2px 6px;
   white-space: pre-wrap;
   word-break: break-word;
@@ -1315,7 +1315,7 @@ function escRegex(s: string): string {
   .lg-line {
     flex-direction: column;
     gap: 2px;
-    padding: 6px;
+    padding: var(--sp-2);
   }
 
   .lg-line__ts,

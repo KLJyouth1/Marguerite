@@ -1,0 +1,37 @@
+schema_version: 1
+module_path: core_engine/gateway_rpc/gateway_session_endpoints
+title: 会话与记忆层 RPC 方法族
+scope:
+    - core/src/gateway/sessions.rs
+    - core/src/gateway/sessions_insights.rs
+    - core/src/gateway/sessions_portability.rs
+    - core/src/gateway/session_load_bench.rs
+    - core/src/gateway/session_read.rs
+    - core/src/gateway/session_search.rs
+    - core/src/gateway/session_changes.rs
+    - core/src/gateway/memory.rs
+source_files: []
+depends_on: []
+related_to:
+    - path: android_mobile
+      reason: Android 移动端以 WebSocket/HTTP 形式订阅会话事件、发送聊天消息并消费 Gateway 的会话广播接口
+    - path: core_engine/cli_and_tui
+      reason: CLI/TUI 命令行界面对 Gateway RPC 会话端点发起 HTTP/WebSocket 调用以完成聊天、记忆读取等用户操作
+kk_module_id: 3725b9a0-6421-4a1b-94db-0204731e6b8b
+kk_ordinal: 2
+kk_cards:
+    architecture_design:
+        id: 5dfd3d74-e3ef-45db-a01d-d28f3fb976c1
+        title: 会话与记忆层 RPC 方法族
+    coding_conventions:
+        id: df017189-7b10-483c-a5dd-82d56624fa0f
+        title: 会话与记忆层 RPC 方法族
+    overview:
+        id: a1f0545d-9bc1-4e1c-afbd-c023c6203419
+        title: 会话与记忆层 RPC 方法族
+    tech_stack:
+        id: 0e4230f4-8211-48ef-ac94-2481dcfc8cb5
+        title: 会话与记忆层 RPC 方法族
+    unique_setup_and_commands:
+        id: bc16110b-ed63-4863-953d-99b3dae8c422
+        title: 会话与记忆层 RPC 方法族

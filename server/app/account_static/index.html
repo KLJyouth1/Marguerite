@@ -18,14 +18,39 @@
   <link rel="icon" type="image/svg+xml" href="/account/brand/favicon.svg">
   <link rel="apple-touch-icon" href="/account/brand/icon-192.png">
   <meta name="theme-color" content="#0B0E14">
+  <link rel="stylesheet" href="/admin/ds.css">
   <link rel="stylesheet" href="./account.css">
   <link rel="stylesheet" href="/admin/console-nav.css">
 <link rel="stylesheet" href="/admin/console-atlas.css">
+  <link rel="stylesheet" href="./account-ds.css">
+  <style>
+    /* 工单卡片：沿用个人中心的 surface / line / gold 变量，不自造配色 */
+    .eco-ticket-list{display:flex;flex-direction:column;gap:var(--sp-3,12px);margin-bottom:var(--sp-4,16px)}
+    .eco-ticket{border:1px solid var(--line);border-radius:var(--r,14px);background:var(--surface);padding:var(--sp-4,16px)}
+    .eco-ticket[data-status="OPEN"]{border-color:color-mix(in srgb,var(--warn,#f5b942) 45%,transparent)}
+    .eco-ticket[data-status="RESOLVED"]{border-color:color-mix(in srgb,var(--sage,#7fae8f) 45%,transparent)}
+    .eco-ticket__head{display:flex;justify-content:space-between;gap:var(--sp-3,12px);flex-wrap:wrap;align-items:center}
+    .eco-ticket__id{font-family:var(--mono);font-size:13px;color:var(--ink)}
+    .eco-ticket .chip{font-size:11px;border:1px solid var(--line);border-radius:999px;padding:3px 9px;color:var(--ink-3)}
+    .eco-ticket .chip--open{color:var(--warn,#f5b942);border-color:color-mix(in srgb,var(--warn,#f5b942) 45%,transparent)}
+    .eco-ticket .chip--done{color:var(--sage);border-color:color-mix(in srgb,var(--sage) 45%,transparent)}
+    .eco-ticket__meta{font-size:12px;color:var(--ink-3);margin-top:6px;line-height:1.7}
+    .eco-ticket__body{font-size:13px;color:var(--ink-2);margin-top:8px;white-space:pre-wrap;line-height:1.7}
+    .eco-ticket__msgs{margin-top:10px;display:flex;flex-direction:column;gap:6px}
+    .eco-ticket__msg{font-size:12px;line-height:1.7;padding:8px 11px;border-radius:10px;background:var(--surface-2);border:1px solid var(--line);color:var(--ink-2)}
+    .eco-ticket__msg.is-admin{border-color:color-mix(in srgb,var(--gold) 40%,transparent);background:color-mix(in srgb,var(--gold) 10%,transparent);color:var(--ink)}
+    .eco-ticket__msg small{display:block;color:var(--ink-3);font-size:11px;margin-bottom:2px}
+    .eco-ticket__reply{display:flex;gap:8px;margin-top:10px;flex-wrap:wrap}
+    .eco-ticket__reply input{flex:1;min-width:180px;background:var(--surface-2);border:1px solid var(--line);border-radius:10px;padding:9px 11px;color:var(--ink);font:inherit}
+  </style>
 </head>
-<body class="acct">
+<body class="acct ds">
   <a class="skip" href="#account-view">跳到内容</a>
 
   <header class="acct-nav">
+    <button id="side-nav-toggle" class="icon-btn acct-nav__menu" type="button" aria-controls="account-sidebar" aria-expanded="false" aria-label="打开账户导航" hidden>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
+    </button>
     <a class="brand" href="/" aria-label="Marguerite 首页">
       <img class="brand__lockup brand__lockup--on-dark" src="/account/brand/marguerite-logo-horizontal-dark.svg" alt="Marguerite" width="184" height="43" decoding="async">
       <img class="brand__lockup brand__lockup--on-light" src="/account/brand/marguerite-logo-horizontal-light.svg" alt="" width="184" height="43" decoding="async">
@@ -35,13 +60,11 @@
     </a>
     <nav id="acct-links" class="acct-links" aria-label="个人中心导航" hidden>
       <a href="#overview">概览</a>
-      <a href="#eco-account">积分</a>
       <a href="#usage">用量</a>
-      <a href="#recharge">充值</a>
-      <a href="#referral">邀请</a>
-      <a href="#entitlements">权益</a>
+      <a href="#plan">权益</a>
       <a href="#orders">订单</a>
-      <a href="#sessions">设备</a>
+      <a href="#devices">设备</a>
+      <a href="#developer">MCP</a>
       <a href="#profile">资料</a>
     </nav>
     <div class="acct-nav__actions">
@@ -49,7 +72,7 @@
         <svg class="theme-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2M5 5l1.5 1.5M17.5 17.5 19 19M19 5l-1.5 1.5M6.5 17.5 5 19"/></svg>
         <svg class="theme-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M20 15.5A8.5 8.5 0 0 1 8.5 4 8.5 8.5 0 1 0 20 15.5Z"/></svg>
       </button>
-      <a id="admin-entry" class="quiet-link" href="/admin/login" hidden>运营后台</a>
+      <a id="admin-entry" class="quiet-link" href="/admin/login" hidden>控制台</a>
       <a class="quiet-link" href="/">返回官网</a>
       <button id="logout" class="quiet-link" type="button" hidden>退出登录</button>
     </div>
@@ -73,28 +96,26 @@
       <div class="auth-brand">
         <img class="auth-brand__lockup brand__lockup--on-dark" src="/account/brand/marguerite-logo-horizontal-dark.svg" alt="Marguerite" width="220" height="51" decoding="async">
         <img class="auth-brand__lockup brand__lockup--on-light" src="/account/brand/marguerite-logo-horizontal-light.svg" alt="" width="220" height="51" decoding="async">
-        <span class="auth-brand__sub">ACCOUNT OBSERVATORY</span>
+        <span class="auth-brand__sub">ACCOUNT</span>
       </div>
 
       <div class="auth-copy">
-        <p class="eyebrow">IDENTITY / QUOTA / DEVICE</p>
-        <h1>账户不是一张收据，<br><em>是一条可回读的轨迹。</em></h1>
-        <p>档位、余额、当期用量与登录设备，共用同一条账本。这里显示接口实际返回的值；不可用的数据留空，不补零。</p>
+        <p class="eyebrow">IDENTITY · QUOTA · DEVICE</p>
+        <h1>你的账户，<br><em>清晰可见。</em></h1>
+        <p>额度、权益、订单与设备集中在一个工作台。</p>
         <ul class="auth-points">
-          <li><b>01</b><span>权益边界<small>RPM、并发、模型白名单与资产可见性</small></span></li>
-          <li><b>02</b><span>用量与余额<small>当期额度、已用、可用与人民币余额</small></span></li>
-          <li><b>03</b><span>设备会话<small>最近活动时间、来源地址与单设备吊销</small></span></li>
+          <li><b>01</b><span>用量与余额<small>实时额度、消耗与账期</small></span></li>
+          <li><b>02</b><span>套餐与权益<small>模型、设备与能力边界</small></span></li>
+          <li><b>03</b><span>订单与设备<small>购买记录、授权与登录会话</small></span></li>
         </ul>
       </div>
-
-      <p class="auth-source"><span class="live-dot" aria-hidden="true"></span>数据源：<code>/api/v1/me/overview</code></p>
     </section>
 
     <section class="auth-panel">
       <div class="auth-card">
         <p class="eyebrow">SECURE SESSION</p>
         <h2>进入个人中心</h2>
-        <p class="auth-card__lede">使用 Marguerite 账户登录。会话 cookie 为 HttpOnly；写操作需要 CSRF 令牌。</p>
+        <p class="auth-card__lede">登录后管理额度、订单、设备与资料。登录状态由浏览器安全保存，页面本身不记录你的口令。</p>
 
         <div class="auth-tabs" role="tablist" aria-label="登录或创建账户">
           <button id="tab-login" type="button" role="tab" aria-selected="true" class="active" data-auth-tab="login">登录</button>
@@ -108,10 +129,30 @@
         </form>
 
         <form id="register-form" class="auth-form" novalidate hidden>
+          <fieldset class="account-type" id="register-kind">
+            <legend>账户类型</legend>
+            <label class="account-type__option">
+              <input type="radio" name="kind" value="personal" checked>
+              <span class="account-type__icon" aria-hidden="true">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><circle cx="12" cy="8" r="3.5"/><path d="M5 20a7 7 0 0 1 14 0"/></svg>
+              </span>
+              <span><b>个人使用</b><small>我的额度、订单与设备</small></span>
+            </label>
+            <label class="account-type__option">
+              <input type="radio" name="kind" value="organization">
+              <span class="account-type__icon" aria-hidden="true">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M4 20V6l8-3 8 3v14"/><path d="M8 9h2M14 9h2M8 13h2M14 13h2M9 20v-4h6v4"/></svg>
+              </span>
+              <span><b>组织 / 团队</b><small>组织名称与成员管理</small></span>
+            </label>
+          </fieldset>
+          <p class="kind-hint kind-hint--personal">个人账户：额度、订单与设备都归你本人；之后仍可在账户中心创建或加入组织。</p>
+          <p class="kind-hint kind-hint--org">组织账户：你是 owner，可邀请成员并共用组织额度与账本；组织邀请码在「邀请与奖励」里查看。</p>
           <label class="field"><span>邮箱</span><input name="email" type="email" autocomplete="email" placeholder="name@example.com" required></label>
-          <label class="field"><span>组织名称</span><input name="org_name" type="text" autocomplete="organization" placeholder="个人工作室 / 团队名称" required maxlength="200"></label>
+          <label class="field" id="register-display-name"><span>怎么称呼你</span><input name="display_name" type="text" autocomplete="nickname" placeholder="你的昵称" maxlength="40"></label>
+          <label class="field" id="register-org-field" hidden><span>组织名称</span><input name="org_name" type="text" autocomplete="organization" placeholder="公司或团队名称" maxlength="200"></label>
           <label class="field"><span>口令</span><input name="password" type="password" autocomplete="new-password" placeholder="至少 12 位" required minlength="12"></label>
-          <p class="field-note">口令至少 12 位；服务端只保存 scrypt 哈希，不保存明文。</p>
+          <p class="field-note">至少 12 位；服务端只保存 scrypt 哈希。</p>
           <label class="consent"><input name="agreements_accepted" type="checkbox" required><span>我已阅读并同意 <a href="/legal.html#agreement-user" target="_blank" rel="noopener">《账户与平台使用协议》</a> 与 <a href="/legal.html#agreement-privacy" target="_blank" rel="noopener">《个人信息保护说明》</a>；并知悉购买数字商品还需同意买家、许可、退款与知识产权协议。</span></label>
           <button class="btn btn--primary" type="submit">创建账户并进入<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button>
         </form>
@@ -135,17 +176,66 @@
         </form>
 
         <p id="auth-error" class="auth-error" role="alert"></p>
-        <p class="auth-card__foot">登录即表示你使用自己的账户凭据；本页不会把口令写入 localStorage。</p>
+        <p class="auth-card__foot">登录即表示你使用自己的账户凭据；口令只用于验证，不会保存在这台设备上。</p>
       </div>
     </section>
   </main>
 
   <main id="account-view" class="account" hidden>
+    <div class="account-drawer-backdrop" id="side-nav-backdrop" hidden></div>
+    <div class="account-shell">
+      <aside class="account-sidebar" id="account-sidebar" aria-label="账户导航">
+        <div class="account-sidebar__person">
+          <span class="account-avatar" id="sidebar-avatar" aria-hidden="true">M</span>
+          <span class="account-sidebar__who"><b id="sidebar-name">我的账户</b><small id="sidebar-plan">读取套餐…</small></span>
+          <button id="side-nav-close" class="icon-btn account-sidebar__close" type="button" aria-label="收起账户导航">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>
+          </button>
+        </div>
+        <nav class="side-nav" aria-label="账户分区">
+          <div class="side-nav__group">
+            <button class="side-nav__label" type="button" aria-expanded="true" aria-controls="side-nav-group-overview">
+              <span>总览</span>
+              <svg class="side-nav__chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+            </button>
+            <div class="side-nav__items" id="side-nav-group-overview">
+              <a href="#overview" class="is-active" data-account-nav="overview"><span class="side-nav__icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><rect x="3" y="3" width="7" height="7" rx="2"/><rect x="14" y="3" width="7" height="7" rx="2"/><rect x="3" y="14" width="7" height="7" rx="2"/><rect x="14" y="14" width="7" height="7" rx="2"/></svg></span><span>账户概览</span></a>
+              <a href="#usage" data-account-nav="usage"><span class="side-nav__icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M4 19V9M10 19V5M16 19v-7M22 19H2"/></svg></span><span>用量与账单</span></a>
+              <a href="#plan" data-account-nav="plan"><span class="side-nav__icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M12 3 4 7v5c0 4.5 3.3 7.5 8 9 4.7-1.5 8-4.5 8-9V7z"/><path d="m8.5 12 2.3 2.3 4.7-5"/></svg></span><span>套餐与权益</span></a>
+              <a href="#orders" data-account-nav="orders"><span class="side-nav__icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M6 3h12v18l-3-2-3 2-3-2-3 2z"/><path d="M9 8h6M9 12h6"/></svg></span><span>订单记录</span></a>
+              <a href="#tickets" data-account-nav="tickets"><span class="side-nav__icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M4 7a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v3a2 2 0 0 0 0 4v3a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2v-3a2 2 0 0 0 0-4z"/><path d="M12 8v8" stroke-dasharray="2 3"/></svg></span><span>我的工单</span></a>
+            </div>
+          </div>
+          <div class="side-nav__group">
+            <button class="side-nav__label" type="button" aria-expanded="true" aria-controls="side-nav-group-assets">
+              <span>资产与设备</span>
+              <svg class="side-nav__chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+            </button>
+            <div class="side-nav__items" id="side-nav-group-assets">
+              <a href="#eco-account" data-account-nav="eco-account"><span class="side-nav__icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="m12 3 2.6 5.3 5.9.9-4.3 4.1 1 5.9-5.2-2.8-5.2 2.8 1-5.9L3.5 9.2l5.9-.9z"/></svg></span><span>积分与作品</span></a>
+              <a href="#devices" data-account-nav="devices"><span class="side-nav__icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><rect x="5" y="2" width="14" height="20" rx="3"/><path d="M10 18h4"/></svg></span><span>授权设备</span></a>
+              <a href="#sessions" data-account-nav="sessions"><span class="side-nav__icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><rect x="3" y="5" width="18" height="12" rx="2"/><path d="M8 21h8M12 17v4"/></svg></span><span>登录会话</span></a>
+            </div>
+          </div>
+          <div class="side-nav__group">
+            <button class="side-nav__label" type="button" aria-expanded="true" aria-controls="side-nav-group-settings">
+              <span>账户设置</span>
+              <svg class="side-nav__chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+            </button>
+            <div class="side-nav__items" id="side-nav-group-settings">
+              <a href="#profile" data-account-nav="profile"><span class="side-nav__icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><circle cx="12" cy="8" r="3.5"/><path d="M5 20a7 7 0 0 1 14 0"/></svg></span><span>个人资料</span></a>
+              <a href="#referral" data-account-nav="referral"><span class="side-nav__icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><circle cx="9" cy="8" r="3"/><path d="M3 20a6 6 0 0 1 12 0M17 8h4M19 6v4"/></svg></span><span>邀请与奖励</span></a>
+            </div>
+          </div>
+        </nav>
+        <a class="account-sidebar__back" href="/">← 返回官网</a>
+      </aside>
+      <div class="account-content">
     <section class="account-hero" id="overview">
       <div class="account-hero__copy">
-        <p class="eyebrow">ACCOUNT / OBSERVATORY</p>
+        <p class="eyebrow">ACCOUNT OVERVIEW</p>
         <h1><span id="greeting">你好</span>，<em id="display-email">—</em></h1>
-        <p>这里是你与 Marguerite 之间的账本：权益边界、余额、当期用量、订单与登录设备。</p>
+        <p>你的额度、权益、订单与设备状态。</p>
         <div class="account-hero__actions">
           <button id="refresh" class="btn btn--quiet" type="button">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M20 11a8 8 0 1 0-2.3 5.7"/><path d="M20 4v7h-7"/></svg>
@@ -156,7 +246,7 @@
       </div>
       <div class="account-hero__identity">
         <div class="identity-row"><span>账户</span><b id="identity-status">—</b></div>
-        <div class="identity-row"><span>当前组织</span><b id="identity-org">—</b></div>
+        <div class="identity-row"><span>当前空间</span><b id="identity-org">—</b></div>
         <div class="identity-row"><span>档位</span><b id="identity-tier">—</b></div>
         <label id="org-picker-wrap" class="identity-select" hidden>切换组织<select id="org-picker"></select></label>
       </div>
@@ -164,10 +254,35 @@
 
     <p id="account-banner" class="account-banner" role="status" hidden></p>
 
-    <section class="eco-account" id="eco-account" hidden>
+    <section class="eco-account" id="tickets" hidden>
       <header class="eco-account__head">
         <div>
-          <p class="eco-account__eyebrow">ECOSYSTEM WALLET · 生态钱包</p>
+          <p class="eyebrow">SUPPORT · 工单</p>
+          <h2>我的工单</h2>
+          <p>付款页判「小票已用过」或「小票存疑」时，点「有疑虑，申请人工核查」就会在这里生成工单。运营回复后进度实时同步；没登录时在这台设备上提交的工单也会显示，换设备就用下面的工单号查。</p>
+        </div>
+        <nav class="eco-account__links" aria-label="相关入口">
+          <a href="/pro.html#plans">套餐与购买</a>
+          <a href="/account/#orders" data-account-nav="orders">订单记录</a>
+        </nav>
+      </header>
+      <div class="eco-account__body">
+        <div id="eco-ticket-list" class="eco-ticket-list" aria-live="polite">
+          <p class="empty">读取中…</p>
+        </div>
+        <form id="eco-ticket-lookup" class="eco-topup" novalidate>
+          <div class="eco-topup__row">
+            <label class="field"><span>按工单号查（未登录时提交的工单也能查）</span><input id="eco-ticket-code" placeholder="TKXXXXXXXXXXXX" autocomplete="off"></label>
+            <button class="btn btn--primary" type="submit">查询</button>
+          </div>
+          <p class="field-note" id="eco-ticket-message" role="status"></p>
+        </form>
+      </div>
+    </section>
+
+    <section class="eco-account" id="eco-account" hidden>      <header class="eco-account__head">
+        <div>
+          <p class="eyebrow">WALLET · 积分</p>
           <h2>积分、余额与作品库</h2>
           <p>余额或第三方直接支付可以买入积分；积分不能兑换余额、现金或外部资产。所有变动来自服务端账本。</p>
         </div>
@@ -182,7 +297,7 @@
         <div class="eco-account__metrics" id="eco-account-metrics" aria-live="polite"></div>
         <form id="eco-topup-form" class="eco-topup" novalidate>
           <div class="eco-topup__row">
-            <label class="field"><span>支付方式</span><select id="eco-topup-method"><option value="balance">账户余额</option><option value="third_party" disabled>第三方直付（通道未配置）</option></select></label>
+            <label class="field"><span>支付方式</span><select id="eco-topup-method"><option value="balance">账户余额</option><option value="receipt">微信扫码 · 收款小票核验</option><option value="third_party" disabled>第三方直付（暂未开放）</option></select></label>
             <label class="field"><span>购买金额（元）</span><input id="eco-topup-amount" type="number" min="1" step="0.01" inputmode="decimal" placeholder="1.00" required></label>
             <button class="btn btn--primary" type="submit" id="eco-topup-submit">购买积分</button>
           </div>
@@ -276,12 +391,14 @@
         <div><p class="eyebrow">QUOTA / METERING</p><h2>配额余额与计量明细</h2></div>
         <div class="card-head__tools">
           <span id="usage-state" class="badge">读取中</span>
-          <label class="unit-select">计费单元
-            <select id="usage-unit">
-              <option value="token">Token</option>
-              <option value="edg_cache">EDG 缓存</option>
-            </select>
-          </label>
+          <div class="segmented" role="radiogroup" aria-label="计费单元">
+            <label class="segmented__option"><input type="radio" name="usage-unit-choice" value="token" checked><span>Token</span></label>
+            <label class="segmented__option"><input type="radio" name="usage-unit-choice" value="edg_cache"><span>EDG 缓存</span></label>
+          </div>
+          <select id="usage-unit" class="visually-hidden" tabindex="-1" aria-hidden="true">
+            <option value="token">Token</option>
+            <option value="edg_cache">EDG 缓存</option>
+          </select>
           <button id="usage-refresh" class="btn btn--quiet" type="button">重新读取</button>
         </div>
       </header>
@@ -368,7 +485,7 @@
 
     <div class="account-columns">
       <div class="account-column">
-        <article class="account-card" id="entitlements">
+        <article class="account-card" id="plan">
           <header class="card-head">
             <div><p class="eyebrow">ENTITLEMENT</p><h2>套餐与边界</h2></div>
             <a class="btn btn--ghost" href="/pro.html#plans" target="_blank" rel="noopener">升级 / 续费</a>
@@ -392,6 +509,10 @@
             <div class="wide"><dt>模型白名单</dt><dd id="spec-models">—</dd></div>
             <div class="wide"><dt>资产可见性</dt><dd id="spec-assets">—</dd></div>
           </dl>
+          <div class="feature-block">
+            <p class="mini-label">试用 / 管理员赠送（逐笔到期）</p>
+            <div id="grant-list" class="reward-list"><span class="chip muted">读取中</span></div>
+          </div>
           <div class="quota-bars" id="quota-bars"></div>
           <div class="feature-block">
             <p class="mini-label">生效能力</p>
@@ -432,7 +553,7 @@
           <p id="verification-note" class="verify-note" hidden></p>
         </article>
 
-        <article class="account-card" id="desktop-license">
+        <article class="account-card" id="devices">
           <header class="card-head">
             <div><p class="eyebrow">DESKTOP / LICENSE</p><h2>授权桌面端</h2></div>
             <span id="desktop-badge" class="badge">未连接</span>
@@ -458,13 +579,37 @@
           <p class="card-foot">设备列表来自桌面登录记录；桌面端运行期间每 2 分钟上报一次心跳，5 分钟无心跳显示为最近活动。吊销后对应许可证令牌立即失效。</p>
         </article>
 
+        <article class="account-card" id="developer">
+          <header class="card-head">
+            <div><p class="eyebrow">DEVELOPER / OFFICIAL MCP</p><h2>开发者接入与 Key</h2></div>
+            <span id="mcp-app-state" class="badge">读取中</span>
+          </header>
+          <p class="card-lede">用于行情研究、可复核回测与模拟盘。Key 只在签发/轮换时显示一次，服务端仅保存哈希；默认仅开放行情与账号读取，回测/模拟盘需授权。</p>
+          <p id="mcp-application" class="field-note" role="status">申请状态读取中…</p>
+          <div id="mcp-secret-panel" class="copy-row" hidden>
+            <code id="mcp-secret-value"></code>
+            <button id="mcp-copy-secret" class="btn btn--ghost" type="button">复制 Key</button>
+          </div>
+          <p id="mcp-secret-note" class="field-note" hidden>请立即复制并保存。关闭或刷新页面后无法再次查看；如已丢失，请吊销后重新签发。</p>
+          <div id="mcp-key-list" class="session-list"><p class="empty">读取中…</p></div>
+          <div class="actions" style="display:flex;gap:10px;flex-wrap:wrap;margin-top:16px">
+            <a class="btn btn--primary" href="/mcp-apply.html">申请 / 查看接入</a>
+            <button id="mcp-refresh-keys" class="btn btn--ghost" type="button">刷新 Key 列表</button>
+          </div>
+          <p id="mcp-message" class="field-note" role="status"></p>
+          <p class="card-foot">Endpoint：<code>/api/mcp/v1</code>。泄露后请立即吊销；吊销后下一次调用即返回 401。不要把 Key 放进公开仓库、网页前端或截图。</p>
+        </article>
+
         <article class="account-card" id="sessions">
           <header class="card-head">
             <div><p class="eyebrow">DEVICES / SESSIONS</p><h2>登录设备</h2></div>
             <span id="session-count" class="badge">—</span>
           </header>
           <div id="session-list" class="session-list"><p class="empty">读取中…</p></div>
-          <button id="session-toggle" class="session-toggle" type="button" hidden></button>
+          <div class="switch-row" id="session-toggle-row" hidden>
+            <span class="switch-row__label" id="session-toggle-label">显示全部设备</span>
+            <button id="session-toggle" class="switch" type="button" role="switch" aria-checked="false" aria-labelledby="session-toggle-label"><span class="switch__thumb" aria-hidden="true"></span></button>
+          </div>
           <p class="card-foot">只显示未吊销且未过期的会话。吊销会立即失效该设备的刷新令牌。</p>
         </article>
       </div>
@@ -472,12 +617,35 @@
 
     <footer class="account-foot">
       <span>Marguerite · Account</span>
-      <span>数据源 <code>/api/v1/me/overview</code> · 不可用值显示为 —</span>
+      <span>数据实时回读 · 不可用值显示为 —</span>
     </footer>
+      </div><!-- /account-content -->
+    </div><!-- /account-shell -->
   </main>
 
+  <nav class="acct-tabbar" aria-label="移动端快捷导航">
+    <a href="#overview" class="is-active" data-account-nav="overview">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="2"/><rect x="14" y="3" width="7" height="7" rx="2"/><rect x="3" y="14" width="7" height="7" rx="2"/><rect x="14" y="14" width="7" height="7" rx="2"/></svg>
+      概览
+    </a>
+    <a href="#usage" data-account-nav="usage">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M4 19V9M10 19V5M16 19v-7M22 19H2"/></svg>
+      用量
+    </a>
+    <a href="#orders" data-account-nav="orders">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M6 3h12v18l-3-2-3 2-3-2-3 2z"/><path d="M9 8h6M9 12h6"/></svg>
+      订单
+    </a>
+    <a href="#profile" data-account-nav="profile">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><circle cx="12" cy="8" r="3.5"/><path d="M5 20a7 7 0 0 1 14 0"/></svg>
+      我的
+    </a>
+  </nav>
+
   <div id="toast" role="status" aria-live="polite"></div>
-  <script src="./account.js"></script>
+  <script src="/receipt/pay-widget.js"></script>
+  <script src="./account.js?v=202612101815"></script>
   <script src="/admin/console-nav.js"></script>
 </body>
 </html>
+

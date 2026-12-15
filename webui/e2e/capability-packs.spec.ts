@@ -154,7 +154,8 @@ test.describe('capability packs inside the conversation', () => {
 
     await page.goto(CONTROL_URL + 'chat?session=' + encodeURIComponent(SESSION_KEY))
     await expect(page.locator('.chat-textarea')).toBeVisible({ timeout: 20_000 })
-    await expect(page.locator('.sidebar-core .sidebar-fn-item')).toHaveCount(3)
+    await expect(page.locator('.workspace-rail__nav').first().getByRole('button')).toHaveCount(3)
+    await expect(page.locator('.sidebar-core')).toHaveCount(0)
 
     const before = page.url()
     await page.locator('.chat-textarea').fill('把这段音频剪成 30 秒')

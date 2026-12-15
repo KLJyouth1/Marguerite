@@ -92,7 +92,11 @@ pub fn publish_delivery(
         "schedule.due"
     };
     let late_ms = d.fired_at_ms.saturating_sub(d.due_at_ms);
-    let label = if d.missed { "补发定时提醒" } else { "定时提醒" };
+    let label = if d.missed {
+        "补发定时提醒"
+    } else {
+        "定时提醒"
+    };
     let content = format!(
         "[{label}] {}\n预定时间：{}\n触发时间：{}",
         d.reminder.message,
@@ -297,7 +301,6 @@ pub async fn spawn_default(bus: EventBus) {
     }
 }
 
-
 // MAGIC-NUMBERS: 以下常量替代原先散落在调用点的裸数字。
 /// 调度轮询：最小粒度 50ms，扫表间隔 5s。
 const MIN_TICK_MS: u64 = 50;
@@ -380,7 +383,9 @@ mod tests {
         handle.await.unwrap();
         // 幂等：同一到期点再次扫描/重开台账都不得重复投递
         let mut store = ScheduleStore::open(Some(db)).unwrap();
-        assert!(store.claim_due(crate::agent::task_checkpoint::now_ms() as i64).is_empty());
+        assert!(store
+            .claim_due(crate::agent::task_checkpoint::now_ms() as i64)
+            .is_empty());
     }
 
     /// 重启补跑：停机期间错过的项按「补一次」补发，不补全部。
@@ -404,7 +409,9 @@ mod tests {
             .register(
                 "s-missed",
                 "开会",
-                ReminderTrigger::At { ts_ms: NOW + 60_000 },
+                ReminderTrigger::At {
+                    ts_ms: NOW + 60_000,
+                },
                 NOW,
             )
             .unwrap();
@@ -446,7 +453,12 @@ mod tests {
         let db = isolated_db();
         let mut store = ScheduleStore::open(Some(db.clone())).unwrap();
         store
-            .register("s-dup", "只一次", ReminderTrigger::After { seconds: 60 }, NOW)
+            .register(
+                "s-dup",
+                "只一次",
+                ReminderTrigger::After { seconds: 60 },
+                NOW,
+            )
             .unwrap();
         let first = store.claim_due(NOW + 60_000);
         assert_eq!(first.len(), 1);
@@ -457,7 +469,10 @@ mod tests {
         let mut store = ScheduleStore::open(Some(db.clone())).unwrap();
         assert!(store.claim_due(NOW + 60_000).is_empty());
         assert_eq!(store.delivered_count("s-dup"), 1);
-        assert_eq!(first[0].delivery_key, format!("{}@{}", first[0].reminder.id, NOW + 60_000));
+        assert_eq!(
+            first[0].delivery_key,
+            format!("{}@{}", first[0].reminder.id, NOW + 60_000)
+        );
 
         // 同一逻辑在第二个独立库从头运行：既不继承首个库的投递记录，
         // 自己的幂等记录也不回写首个库。
@@ -466,7 +481,12 @@ mod tests {
         let mut second_run = ScheduleStore::open(Some(second_db)).unwrap();
         assert_eq!(second_run.delivered_count("s-dup"), 0);
         second_run
-            .register("s-dup", "只一次", ReminderTrigger::After { seconds: 60 }, NOW)
+            .register(
+                "s-dup",
+                "只一次",
+                ReminderTrigger::After { seconds: 60 },
+                NOW,
+            )
             .unwrap();
         assert_eq!(second_run.claim_due(NOW + 60_000).len(), 1);
         assert!(second_run.claim_due(NOW + 60_000).is_empty());
@@ -483,7 +503,12 @@ mod tests {
         sessions.init().unwrap();
         let mut store = ScheduleStore::open(Some(db.clone())).unwrap();
         store
-            .register("s-visible", "喝水", ReminderTrigger::After { seconds: 60 }, NOW)
+            .register(
+                "s-visible",
+                "喝水",
+                ReminderTrigger::After { seconds: 60 },
+                NOW,
+            )
             .unwrap();
         let due = store.claim_due(NOW + 60_000);
         assert_eq!(due.len(), 1);

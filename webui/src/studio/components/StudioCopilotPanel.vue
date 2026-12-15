@@ -625,17 +625,17 @@ onBeforeUnmount(() => {
   flex: 1;
   min-height: 0;
   overflow-y: auto;
-  padding: 14px 14px 8px;
+  padding: var(--sp-4) var(--sp-4) var(--sp-2);
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  gap: var(--sp-3);
 }
 
 .copilot__empty {
   margin: auto 0;
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: var(--sp-2);
 }
 
 .copilot__empty-title {
@@ -644,7 +644,7 @@ onBeforeUnmount(() => {
 }
 
 .copilot__empty-hint {
-  margin: 0 0 6px;
+  margin: 0 0 var(--sp-2);
   color: var(--text-muted);
   font-size: var(--fs-2xs);
   line-height: 1.55;
@@ -668,7 +668,7 @@ onBeforeUnmount(() => {
 .copilot__message {
   display: flex;
   flex-direction: column;
-  gap: 5px;
+  gap: var(--sp-1);
   max-width: 100%;
 }
 
@@ -679,7 +679,7 @@ onBeforeUnmount(() => {
 .copilot__meta {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: var(--sp-2);
   color: var(--text-muted);
   font-size: var(--fs-2xs);
 }
@@ -688,13 +688,13 @@ onBeforeUnmount(() => {
   border: 1px solid color-mix(in srgb, var(--accent) 45%, transparent);
   color: var(--accent);
   border-radius: 999px;
-  padding: 0 6px;
+  padding: 0 var(--sp-2);
   font-size: var(--fs-2xs);
 }
 
 .copilot__text {
   margin: 0;
-  padding: 8px 10px;
+  padding: var(--sp-2) var(--sp-3);
   border-radius: var(--radius-md);
   background: var(--bg-surface);
   border: 1px solid var(--border);
@@ -712,7 +712,7 @@ onBeforeUnmount(() => {
 .copilot__chips {
   display: flex;
   flex-wrap: wrap;
-  gap: 5px;
+  gap: var(--sp-1);
 }
 
 .copilot__chip {
@@ -741,7 +741,7 @@ onBeforeUnmount(() => {
 }
 
 .copilot__retry {
-  margin-left: 6px;
+  margin-left: var(--sp-2);
   padding: 0;
   border: 0;
   background: transparent;
@@ -753,8 +753,8 @@ onBeforeUnmount(() => {
 .copilot__skills {
   display: flex;
   flex-direction: column;
-  gap: 6px;
-  padding-bottom: 10px;
+  gap: var(--sp-2);
+  padding-bottom: var(--sp-3);
   border-bottom: 1px solid var(--border);
 }
 .copilot__skills-toggle {
@@ -776,7 +776,7 @@ onBeforeUnmount(() => {
 .copilot__skills-content {
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: var(--sp-2);
 }
 .copilot__skill-search {
   width: 100%;
@@ -785,14 +785,14 @@ onBeforeUnmount(() => {
   border-radius: var(--radius-sm);
   background: var(--bg-surface);
   color: var(--text);
-  padding: 6px 8px;
+  padding: var(--sp-2) var(--sp-2);
   font: inherit;
   font-size: var(--fs-2xs);
 }
 .copilot__skill-list {
   display: flex;
   flex-wrap: wrap;
-  gap: 5px;
+  gap: var(--sp-1);
 }
 .copilot__skill {
   max-width: 100%;
@@ -814,7 +814,7 @@ onBeforeUnmount(() => {
 
 .copilot__composer {
   border-top: 1px solid var(--border);
-  padding: 10px 12px 12px;
+  padding: var(--sp-3) var(--sp-3) var(--sp-3);
   display: flex;
   flex-direction: column;
   gap: 7px;
@@ -823,11 +823,11 @@ onBeforeUnmount(() => {
 .copilot__input {
   resize: none;
   width: 100%;
-  border: 1px solid var(--border);
+  border: 1px solid var(--border-strong);
   background: var(--bg-surface);
   color: var(--text);
   border-radius: var(--radius-sm);
-  padding: 8px 10px;
+  padding: var(--sp-2) var(--sp-3);
   font: inherit;
   font-size: var(--fs-2xs);
   line-height: 1.5;
@@ -842,7 +842,7 @@ onBeforeUnmount(() => {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 8px;
+  gap: var(--sp-2);
 }
 
 .copilot__hint {
@@ -857,7 +857,7 @@ onBeforeUnmount(() => {
   color: var(--text);
   font-weight: 700;
   font-size: var(--fs-2xs);
-  padding: 6px 12px;
+  padding: var(--sp-2) var(--sp-3);
   cursor: pointer;
 }
 

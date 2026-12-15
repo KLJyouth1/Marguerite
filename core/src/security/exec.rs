@@ -139,6 +139,7 @@ pub async fn sandboxed_exec(
 /// 这是**旧路径**。`exec_with_scoped(None)` 与它逐字节一致；provider 打开时
 /// `exec_with_scoped(Some(scope))` 才改走 `sandbox::SandboxProvider`。
 pub async fn exec_with(req: &ExecRequest<'_>, guard: &CommandGuard) -> Result<ExecOutput> {
+    super::exec_policy::check(req.cmd).map_err(|e| anyhow!("{e}"))?;
     guard.check(req.cmd)?;
     exec_direct(req).await
 }
@@ -152,6 +153,9 @@ pub async fn exec_with_scoped(
     guard: &CommandGuard,
     scope: Option<&crate::sandbox::SandboxScope>,
 ) -> Result<ExecOutput> {
+    // 沙箱策略闸门必须在 provider 分支**之前**：provider 后端自己也调 `exec_direct`，
+    // 放在这里才能让 `Off` 与 `Local` 两条路都被同一道闸覆盖。
+    super::exec_policy::check(req.cmd).map_err(|e| anyhow!("{e}"))?;
     if let Some(scope) = scope {
         let sandbox_req = crate::sandbox::SandboxExecRequest {
             command: req.cmd.to_string(),
@@ -289,10 +293,15 @@ pub(crate) async fn exec_direct_with_mode(
         // 白名单含 COMSPEC 而父环境缺失时补同一合成值：否则两条 spawner 的子 cmd
         // 各用自身映像路径合成，解析路径大小写可能不同，同一请求两条路径的 `set`
         // 输出不再逐字节一致（env_clear 会先清掉 ensure_cmd_environment 的补值）。
-        let has_comspec = values.iter().any(|(k, _)| k.eq_ignore_ascii_case("COMSPEC"));
+        let has_comspec = values
+            .iter()
+            .any(|(k, _)| k.eq_ignore_ascii_case("COMSPEC"));
         if !has_comspec && names.iter().any(|n| n.eq_ignore_ascii_case("COMSPEC")) {
             let system_root = std::env::var("SystemRoot").unwrap_or_else(|_| r"C:\Windows".into());
-            values.push(("COMSPEC".to_string(), format!("{system_root}\\System32\\cmd.exe")));
+            values.push((
+                "COMSPEC".to_string(),
+                format!("{system_root}\\System32\\cmd.exe"),
+            ));
         }
         command.env_clear();
         command.envs(values);
@@ -350,26 +359,65 @@ pub(crate) async fn exec_direct_with_mode(
     // 杀树优先用作业对象（`exec_job` 声明更早、drop 更晚，借用合法且句柄届时仍有效）。
     let mut tree = ProcessTreeGuard::new(pid).with_job(exec_job.as_ref());
 
-    let out_task = tokio::spawn(read_capped(spawned.take_stdout(), req.max_output_bytes));
-    let err_task = tokio::spawn(read_capped(spawned.take_stderr(), req.max_output_bytes));
+    let mut out_task = tokio::spawn(read_capped(spawned.take_stdout(), req.max_output_bytes));
+    let mut err_task = tokio::spawn(read_capped(spawned.take_stderr(), req.max_output_bytes));
     let started = Instant::now();
 
     match tokio::time::timeout(req.timeout, spawned.wait()).await {
         Ok(Ok(exit_code)) => {
-            tree.disarm();
-            let (stdout, out_trunc) = out_task
-                .await
-                .map_err(|error| anyhow!("stdout read task failed: {error}"))??;
-            let (stderr, err_trunc) = err_task
-                .await
-                .map_err(|error| anyhow!("stderr read task failed: {error}"))??;
-            Ok(ExecOutput {
-                stdout: decode_console(&stdout),
-                stderr: decode_console(&stderr),
-                exit_code,
-                truncated: out_trunc || err_trunc,
-                duration_ms: started.elapsed().as_millis() as u64,
-            })
+            // 审计 CTL-04：子进程退出不等于管道关闭 —— 孙进程可能继承了
+            // stdout/stderr 的写端，读取任务会在 EOF 前一直阻塞。原实现先
+            // `disarm()` 再无限等读取，外层 timeout 到点只会 drop future，
+            // 守卫已解除武装 → 进程树再也不被杀。
+            // 现在：先给读取一个有界排空窗口；超时则终止进程树关闭管道，
+            // 并显式 abort 读取任务，成功路径同样不再无界等待。
+            let drain = async {
+                let (stdout, out_trunc) = (&mut out_task)
+                    .await
+                    .map_err(|error| anyhow!("stdout read task failed: {error}"))??;
+                let (stderr, err_trunc) = (&mut err_task)
+                    .await
+                    .map_err(|error| anyhow!("stderr read task failed: {error}"))??;
+                Ok::<_, anyhow::Error>((stdout, out_trunc, stderr, err_trunc))
+            };
+            match tokio::time::timeout(Duration::from_secs(PIPE_DRAIN_TIMEOUT_SECS), drain).await {
+                Ok(Ok((stdout, out_trunc, stderr, err_trunc))) => {
+                    tree.disarm();
+                    Ok(ExecOutput {
+                        stdout: decode_console(&stdout),
+                        stderr: decode_console(&stderr),
+                        exit_code,
+                        truncated: out_trunc || err_trunc,
+                        duration_ms: started.elapsed().as_millis() as u64,
+                    })
+                }
+                Ok(Err(e)) => {
+                    tree.disarm();
+                    Err(e)
+                }
+                Err(_) => {
+                    // 孙进程仍在写管道：终止整棵进程树，让读取任务拿到 EOF/错误。
+                    let killed = if exec_job.as_ref().is_some_and(|job| job.is_bound()) {
+                        exec_job.as_ref().is_some_and(|job| job.terminate())
+                    } else {
+                        kill_process_tree(pid).await
+                    };
+                    tree.disarm();
+                    out_task.abort();
+                    err_task.abort();
+                    let _ = out_task.await;
+                    let _ = err_task.await;
+                    Err(anyhow!(
+                        "command exited but stdout/stderr pipes stayed open for {}s ({}); output drain aborted",
+                        PIPE_DRAIN_TIMEOUT_SECS,
+                        if killed {
+                            "process tree terminated"
+                        } else {
+                            "process tree termination unverified"
+                        }
+                    ))
+                }
+            }
         }
         Ok(Err(e)) => Err(anyhow!("command execution error: {}", e)),
         Err(_) => {
@@ -437,7 +485,10 @@ fn direct_powershell_call(cmd: &str) -> Option<Command> {
     }
     let has_script_arg = argv.iter().any(|t| {
         let low = t.to_ascii_lowercase();
-        matches!(low.as_str(), "-file" | "-f" | "-command" | "-c" | "-encodedcommand")
+        matches!(
+            low.as_str(),
+            "-file" | "-f" | "-command" | "-c" | "-encodedcommand"
+        )
     });
     if !has_script_arg {
         return None;
@@ -547,6 +598,16 @@ fn build_shell_command(req: &ExecRequest<'_>) -> Result<Command> {
             c
         }
     };
+    // Python 子命令统一 UTF-8（与 `tools/code.rs`、`tools/cli_anything.rs` 同口径）。
+    // 现场（2026-12-11 复查 `D:/Downloads/聊天/gen/dl_turbo.err`）：脚本把 stderr 重定向到
+    // 文件时，控制台代码页（简中 CP936）把 tqdm 进度条写成 GBK，事后读日志就是乱码。
+    // 只补缺省值：用户显式设置的 PYTHONIOENCODING / PYTHONUTF8 一律不动。
+    if std::env::var_os("PYTHONIOENCODING").is_none() {
+        command.env("PYTHONIOENCODING", "utf-8");
+    }
+    if std::env::var_os("PYTHONUTF8").is_none() {
+        command.env("PYTHONUTF8", "1");
+    }
     #[cfg(unix)]
     {
         // 独立进程组：shell 被终止时不会把宿主一起带走（超时按组发信号）。
@@ -595,10 +656,11 @@ fn ensure_cmd_environment(command: &mut Command) {
         command.env("COMSPEC", format!("{system32}\\cmd.exe"));
     }
     let path = std::env::var("PATH").unwrap_or_default();
-    if !path
-        .split(';')
-        .any(|p| p.trim().trim_end_matches('\\').eq_ignore_ascii_case(&system32))
-    {
+    if !path.split(';').any(|p| {
+        p.trim()
+            .trim_end_matches('\\')
+            .eq_ignore_ascii_case(&system32)
+    }) {
         let merged = if path.is_empty() {
             system32.clone()
         } else {
@@ -638,32 +700,21 @@ fn decode_console(bytes: &[u8]) -> String {
 /// 按 OEM 代码页把字节串转成 UTF-8（Windows 专属；解码失败返回 `None`）。
 #[cfg(windows)]
 fn decode_oem_codepage(bytes: &[u8]) -> Option<String> {
-    use windows::Win32::Globalization::{GetOEMCP, MultiByteToWideChar, MULTI_BYTE_TO_WIDE_CHAR_FLAGS};
+    use windows::Win32::Globalization::{
+        GetOEMCP, MultiByteToWideChar, MULTI_BYTE_TO_WIDE_CHAR_FLAGS,
+    };
     if bytes.is_empty() {
         return Some(String::new());
     }
     let cp = unsafe { GetOEMCP() };
     // 先问所需宽度，再按该宽度解码；两次调用之间不改变源缓冲区。
-    let len = unsafe {
-        MultiByteToWideChar(
-            cp,
-            MULTI_BYTE_TO_WIDE_CHAR_FLAGS(0),
-            bytes,
-            None,
-        )
-    };
+    let len = unsafe { MultiByteToWideChar(cp, MULTI_BYTE_TO_WIDE_CHAR_FLAGS(0), bytes, None) };
     if len <= 0 {
         return None;
     }
     let mut buf = vec![0u16; len as usize];
-    let written = unsafe {
-        MultiByteToWideChar(
-            cp,
-            MULTI_BYTE_TO_WIDE_CHAR_FLAGS(0),
-            bytes,
-            Some(&mut buf),
-        )
-    };
+    let written =
+        unsafe { MultiByteToWideChar(cp, MULTI_BYTE_TO_WIDE_CHAR_FLAGS(0), bytes, Some(&mut buf)) };
     if written <= 0 {
         return None;
     }
@@ -810,10 +861,11 @@ async fn kill_process_tree(pid: Option<u32>) -> bool {
     killed
 }
 
-
 // MAGIC-NUMBERS: 以下常量替代原先散落在调用点的裸数字。
 /// 受限执行的等待上限（秒）。
 const EXEC_TIMEOUT_SECS: u64 = 3;
+/// 子进程退出后，等待 stdout/stderr 管道排空的上限（孙进程继承写端时可能不 EOF）。
+const PIPE_DRAIN_TIMEOUT_SECS: u64 = 5;
 
 #[cfg(test)]
 mod tests {
@@ -886,8 +938,11 @@ mod tests {
         #[cfg(unix)]
         {
             let writer = dir.join("writer.sh");
-            std::fs::write(&writer, format!("#!/bin/sh\nsleep 3\ntouch '{marker_name}'\n"))
-                .expect("写孙进程脚本");
+            std::fs::write(
+                &writer,
+                format!("#!/bin/sh\nsleep 3\ntouch '{marker_name}'\n"),
+            )
+            .expect("写孙进程脚本");
             let main = dir.join("late_writer.sh");
             std::fs::write(&main, "#!/bin/sh\nsh writer.sh &\nsleep 10\n").expect("写父进程脚本");
             "sh late_writer.sh".to_string()
@@ -970,7 +1025,7 @@ mod tests {
         let dir = ws();
         std::fs::create_dir_all(&dir).unwrap();
         let script = dir.join("probe script.ps1"); // 故意带空格
-        // 额外输出子进程自己的命令行：用它逐字节比对 std 与新 spawner 的 quoting。
+                                                   // 额外输出子进程自己的命令行：用它逐字节比对 std 与新 spawner 的 quoting。
         std::fs::write(
             &script,
             "Write-Output 'argv-ok'\r\nWrite-Output ([Environment]::CommandLine)\r\n",
@@ -984,12 +1039,8 @@ mod tests {
         assert!(direct_powershell_call(&cmd).is_some());
         let guard = Arc::new(CommandGuard::new());
         let req = ExecRequest::new(&cmd, &dir);
-        let std_out = exec_direct_with_mode(&req, SpawnMode::Std)
-            .await
-            .unwrap();
-        let win_out = exec_direct_with_mode(&req, SpawnMode::Win32)
-            .await
-            .unwrap();
+        let std_out = exec_direct_with_mode(&req, SpawnMode::Std).await.unwrap();
+        let win_out = exec_direct_with_mode(&req, SpawnMode::Win32).await.unwrap();
         assert!(
             std_out.stdout.contains("argv-ok"),
             "stdout={:?} stderr={:?}",
@@ -1016,11 +1067,15 @@ mod tests {
     #[cfg(windows)]
     #[test]
     fn compound_commands_stay_on_cmd() {
-        assert!(direct_powershell_call("powershell -File \"C:\\x y\\a.ps1\" && echo done").is_none());
+        assert!(
+            direct_powershell_call("powershell -File \"C:\\x y\\a.ps1\" && echo done").is_none()
+        );
         assert!(direct_powershell_call("echo hi").is_none());
         assert!(direct_powershell_call("dir > out.txt").is_none());
         // 引号内的管道属于脚本内容，不是 shell 管道
-        assert!(direct_powershell_call("powershell -c \"Get-Process | Select -First 2\"").is_some());
+        assert!(
+            direct_powershell_call("powershell -c \"Get-Process | Select -First 2\"").is_some()
+        );
         assert_eq!(
             split_windows_argv("powershell -File \"C:\\a b\\x.ps1\""),
             vec!["powershell", "-File", "C:\\a b\\x.ps1"]
@@ -1057,12 +1112,9 @@ mod tests {
         } else {
             "yes 0123456789012345678901234567890123456789 | head -n 2000"
         };
-        let out = exec_with(
-            &ExecRequest::new(cmd, &dir).with_max_output(4096),
-            &guard,
-        )
-        .await
-        .unwrap();
+        let out = exec_with(&ExecRequest::new(cmd, &dir).with_max_output(4096), &guard)
+            .await
+            .unwrap();
         assert!(out.truncated, "超限必须标记 truncated");
         assert!(out.stdout.len() <= 4096, "stdout 不得超过上限");
         assert_eq!(out.exit_code, 0);
@@ -1111,7 +1163,10 @@ mod tests {
     #[test]
     fn shell_ids_parse_strictly() {
         assert_eq!(ExecShell::from_id("pwsh"), Some(ExecShell::Pwsh));
-        assert_eq!(ExecShell::from_id("PowerShell"), Some(ExecShell::PowerShell));
+        assert_eq!(
+            ExecShell::from_id("PowerShell"),
+            Some(ExecShell::PowerShell)
+        );
         assert_eq!(ExecShell::from_id(""), Some(ExecShell::Default));
         assert_eq!(ExecShell::from_id("klingon"), None);
     }
@@ -1138,13 +1193,9 @@ mod tests {
         let legacy = sandboxed_exec("echo hello", &sub, DEFAULT_TIMEOUT, &guard)
             .await
             .unwrap();
-        let off = exec_with_scoped(
-            &ExecRequest::new("echo hello", &sub),
-            &guard,
-            None,
-        )
-        .await
-        .unwrap();
+        let off = exec_with_scoped(&ExecRequest::new("echo hello", &sub), &guard, None)
+            .await
+            .unwrap();
         assert_eq!(legacy.stdout, off.stdout);
         assert_eq!(legacy.exit_code, off.exit_code);
         assert_eq!(legacy.truncated, off.truncated);
@@ -1208,13 +1259,9 @@ mod tests {
         let old_env = sandboxed_exec("set", &sub, DEFAULT_TIMEOUT, &guard)
             .await
             .unwrap();
-        let new_env = exec_with_scoped(
-            &ExecRequest::new("set", &sub),
-            &guard,
-            Some(&scope),
-        )
-        .await
-        .unwrap();
+        let new_env = exec_with_scoped(&ExecRequest::new("set", &sub), &guard, Some(&scope))
+            .await
+            .unwrap();
         assert!(
             old_env.stdout.to_ascii_lowercase().contains("username="),
             "旧路径应继承 USERNAME"
@@ -1251,7 +1298,11 @@ mod tests {
         )
         .await
         .unwrap();
-        assert!(out.stdout.contains("marguerite-powershell"), "实际: {:?}", out.stdout);
+        assert!(
+            out.stdout.contains("marguerite-powershell"),
+            "实际: {:?}",
+            out.stdout
+        );
         let _ = std::fs::remove_dir_all(&dir);
     }
 
@@ -1564,11 +1615,13 @@ mod tests {
     #[tokio::test]
     #[ignore = "人工取证：需要 MARGUERITE_EXEC_BASELINE_OUT 绝对路径"]
     async fn baseline_snapshot() {
-        let out_path = std::env::var("MARGUERITE_EXEC_BASELINE_OUT").expect(
-            "必须设置 MARGUERITE_EXEC_BASELINE_OUT（绝对路径），不允许写到临时目录里丢失",
-        );
+        let out_path = std::env::var("MARGUERITE_EXEC_BASELINE_OUT")
+            .expect("必须设置 MARGUERITE_EXEC_BASELINE_OUT（绝对路径），不允许写到临时目录里丢失");
         let out_path = std::path::PathBuf::from(out_path);
-        assert!(out_path.is_absolute(), "MARGUERITE_EXEC_BASELINE_OUT 必须是绝对路径");
+        assert!(
+            out_path.is_absolute(),
+            "MARGUERITE_EXEC_BASELINE_OUT 必须是绝对路径"
+        );
         let dir = ws();
         std::fs::create_dir_all(&dir).unwrap();
         let mut value = capture_baseline(&dir).await;
@@ -1617,11 +1670,7 @@ mod tests {
 
     /// 用指定 spawn 方式启动一条**原始 argv**（不经 shell），返回原始输出与退出码。
     #[cfg(windows)]
-    async fn run_argv_raw(
-        mode: SpawnMode,
-        args: &[String],
-        cwd: &Path,
-    ) -> (Vec<u8>, Vec<u8>, i32) {
+    async fn run_argv_raw(mode: SpawnMode, args: &[String], cwd: &Path) -> (Vec<u8>, Vec<u8>, i32) {
         let mut command = Command::new("powershell");
         command
             .args(args)
@@ -1681,103 +1730,103 @@ mod tests {
         std::fs::create_dir_all(&dir).unwrap();
         // 新 spawner（无令牌）与受限令牌两种模式都必须与 std 等价。
         for mode in [SpawnMode::Win32, SpawnMode::Win32Restricted] {
-        for case in baseline_cases(&dir) {
-            let req = case.request();
-            let std_result = exec_direct_with_mode(&req, SpawnMode::Std).await;
-            let std_marker = if let Some(marker) = &case.marker {
-                tokio::time::sleep(Duration::from_millis(case.wait_after_ms)).await;
-                let exists = marker.exists();
-                let _ = std::fs::remove_file(marker);
-                Some(exists)
-            } else {
-                None
-            };
+            for case in baseline_cases(&dir) {
+                let req = case.request();
+                let std_result = exec_direct_with_mode(&req, SpawnMode::Std).await;
+                let std_marker = if let Some(marker) = &case.marker {
+                    tokio::time::sleep(Duration::from_millis(case.wait_after_ms)).await;
+                    let exists = marker.exists();
+                    let _ = std::fs::remove_file(marker);
+                    Some(exists)
+                } else {
+                    None
+                };
 
-            let win_result = exec_direct_with_mode(&req, mode).await;
-            let win_marker = if let Some(marker) = &case.marker {
-                tokio::time::sleep(Duration::from_millis(case.wait_after_ms)).await;
-                let exists = marker.exists();
-                let _ = std::fs::remove_file(marker);
-                Some(exists)
-            } else {
-                None
-            };
+                let win_result = exec_direct_with_mode(&req, mode).await;
+                let win_marker = if let Some(marker) = &case.marker {
+                    tokio::time::sleep(Duration::from_millis(case.wait_after_ms)).await;
+                    let exists = marker.exists();
+                    let _ = std::fs::remove_file(marker);
+                    Some(exists)
+                } else {
+                    None
+                };
 
-            assert_eq!(
-                std_marker, win_marker,
-                "{}: 进程树终止结果必须一致",
-                case.id
-            );
-            match (std_result, win_result) {
-                (Ok(std_out), Ok(win_out)) => {
-                    assert_eq!(
-                        std_out.exit_code, win_out.exit_code,
-                        "{}: 退出码必须一致",
-                        case.id
-                    );
-                    assert_eq!(
-                        std_out.truncated, win_out.truncated,
-                        "{}: 截断标志必须一致",
-                        case.id
-                    );
-                    if case.id == "env-allowlist-set" {
-                        let mut a: Vec<&str> = std_out.stdout.lines().collect();
-                        let mut b: Vec<&str> = win_out.stdout.lines().collect();
-                        a.sort();
-                        b.sort();
-                        if a != b {
-                            // 同 provider_switch：只报变量名，取值可能是密钥。
-                            let names = |lines: &[&str]| {
-                                lines
-                                    .iter()
-                                    .map(|line| {
-                                        line.split('=').next().unwrap_or_default().to_string()
-                                    })
-                                    .collect::<Vec<_>>()
-                            };
-                            panic!(
+                assert_eq!(
+                    std_marker, win_marker,
+                    "{}: 进程树终止结果必须一致",
+                    case.id
+                );
+                match (std_result, win_result) {
+                    (Ok(std_out), Ok(win_out)) => {
+                        assert_eq!(
+                            std_out.exit_code, win_out.exit_code,
+                            "{}: 退出码必须一致",
+                            case.id
+                        );
+                        assert_eq!(
+                            std_out.truncated, win_out.truncated,
+                            "{}: 截断标志必须一致",
+                            case.id
+                        );
+                        if case.id == "env-allowlist-set" {
+                            let mut a: Vec<&str> = std_out.stdout.lines().collect();
+                            let mut b: Vec<&str> = win_out.stdout.lines().collect();
+                            a.sort();
+                            b.sort();
+                            if a != b {
+                                // 同 provider_switch：只报变量名，取值可能是密钥。
+                                let names = |lines: &[&str]| {
+                                    lines
+                                        .iter()
+                                        .map(|line| {
+                                            line.split('=').next().unwrap_or_default().to_string()
+                                        })
+                                        .collect::<Vec<_>>()
+                                };
+                                panic!(
                                 "{}: 环境变量集合必须一致（std={:?} win={:?}；只列变量名，不打印取值）",
                                 case.id,
                                 names(&a),
                                 names(&b)
                             );
+                            }
+                            assert!(
+                                !win_out.stdout.to_ascii_lowercase().contains("username="),
+                                "{}: 未列名的 USERNAME 不得传给子进程",
+                                case.id
+                            );
+                        } else {
+                            assert_eq!(
+                                std_out.stdout.as_bytes(),
+                                win_out.stdout.as_bytes(),
+                                "{}: stdout 必须逐字节一致",
+                                case.id
+                            );
+                            assert_eq!(
+                                std_out.stderr.as_bytes(),
+                                win_out.stderr.as_bytes(),
+                                "{}: stderr 必须逐字节一致",
+                                case.id
+                            );
                         }
-                        assert!(
-                            !win_out.stdout.to_ascii_lowercase().contains("username="),
-                            "{}: 未列名的 USERNAME 不得传给子进程",
-                            case.id
-                        );
-                    } else {
+                    }
+                    (Err(std_err), Err(win_err)) => {
                         assert_eq!(
-                            std_out.stdout.as_bytes(),
-                            win_out.stdout.as_bytes(),
-                            "{}: stdout 必须逐字节一致",
-                            case.id
-                        );
-                        assert_eq!(
-                            std_out.stderr.as_bytes(),
-                            win_out.stderr.as_bytes(),
-                            "{}: stderr 必须逐字节一致",
+                            std_err.to_string(),
+                            win_err.to_string(),
+                            "{}: 错误文本必须一致（含超时与进程树终止确认）",
                             case.id
                         );
                     }
+                    (std_out, win_out) => panic!(
+                        "{} ({mode:?}): 结果类型不一致 std_ok={} win_ok={}",
+                        case.id,
+                        std_out.is_ok(),
+                        win_out.is_ok()
+                    ),
                 }
-                (Err(std_err), Err(win_err)) => {
-                    assert_eq!(
-                        std_err.to_string(),
-                        win_err.to_string(),
-                        "{}: 错误文本必须一致（含超时与进程树终止确认）",
-                        case.id
-                    );
-                }
-                (std_out, win_out) => panic!(
-                    "{} ({mode:?}): 结果类型不一致 std_ok={} win_ok={}",
-                    case.id,
-                    std_out.is_ok(),
-                    win_out.is_ok()
-                ),
             }
-        }
         }
         let _ = std::fs::remove_dir_all(&dir);
     }
@@ -1817,20 +1866,21 @@ mod tests {
             args.push(extra.to_string());
             let (std_out, std_err, std_code) = run_argv_raw(SpawnMode::Std, &args, &dir).await;
             for mode in [SpawnMode::Win32, SpawnMode::Win32Restricted] {
-            let (win_out, win_err, win_code) = run_argv_raw(mode, &args, &dir).await;
-            assert!(
-                !std_out.is_empty(),
-                "夹具失效：CommandLine 输出为空 args={args:?} stderr={:?}",
-                String::from_utf8_lossy(&std_err)
-            );
-            assert_eq!(
-                std_out, win_out,
-                "命令行必须逐字节相等 args={args:?}\nstd={:?}\nwin={:?}",
-                String::from_utf8_lossy(&std_out),
-                String::from_utf8_lossy(&win_out)
-            );
-            assert_eq!(std_code, win_code, "退出码必须一致 args={args:?}");
-            assert_eq!(std_err, win_err, "stderr 必须逐字节一致 args={args:?}");
+                let (win_out, win_err, win_code) = run_argv_raw(mode, &args, &dir).await;
+                assert!(
+                    !std_out.is_empty(),
+                    "夹具失效：CommandLine 输出为空 args={args:?} stderr={:?}",
+                    String::from_utf8_lossy(&std_err)
+                );
+                assert_eq!(
+                    std_out,
+                    win_out,
+                    "命令行必须逐字节相等 args={args:?}\nstd={:?}\nwin={:?}",
+                    String::from_utf8_lossy(&std_out),
+                    String::from_utf8_lossy(&win_out)
+                );
+                assert_eq!(std_code, win_code, "退出码必须一致 args={args:?}");
+                assert_eq!(std_err, win_err, "stderr 必须逐字节一致 args={args:?}");
             }
         }
         let _ = std::fs::remove_dir_all(&dir);
@@ -1865,10 +1915,12 @@ mod tests {
         // 量具遂把「新建对象的权限」测成了「既有对象的所有权」。此前 off/on 共用同一
         // 命令串、off 先跑，等于管理员替受限探针把目标先建好，正是这一陷阱。
         // 修法：off 打基线对象，on 打一个 off 从未碰过的新对象，才测得出「新建被拒」。
-        let windows_probe_off =
-            format!(r"echo x>%SystemRoot%\marguerite-token-probe-off-{probe_id}.txt && echo WROTE || echo DENIED");
-        let windows_probe_on =
-            format!(r"echo x>%SystemRoot%\marguerite-token-probe-on-{probe_id}.txt && echo WROTE || echo DENIED");
+        let windows_probe_off = format!(
+            r"echo x>%SystemRoot%\marguerite-token-probe-off-{probe_id}.txt && echo WROTE || echo DENIED"
+        );
+        let windows_probe_on = format!(
+            r"echo x>%SystemRoot%\marguerite-token-probe-on-{probe_id}.txt && echo WROTE || echo DENIED"
+        );
         let hklm_probe_off =
             r"%SystemRoot%\System32\reg.exe add HKLM\Software\MargueriteTokenProbeOff /v P /d 1 /f >nul && echo WROTE || echo DENIED".to_string();
         let hklm_probe_on =
@@ -1960,12 +2012,20 @@ mod tests {
         let get = |id: &str| readings.get(id).expect("probe 缺失");
         // 1) 进程能起
         assert!(get("start").0.contains("TOKEN-START"));
-        assert!(get("start").1.contains("TOKEN-START"), "受限令牌下进程起不来");
+        assert!(
+            get("start").1.contains("TOKEN-START"),
+            "受限令牌下进程起不来"
+        );
         // 2) 文件写：用户目录成功；Windows 目录被拒
         assert_eq!(get("write-temp").1, "WROTE", "受限令牌不应阻止用户目录写入");
-        assert_eq!(get("write-windows").0, "WROTE", "开关关时管理员本应能写 Windows 目录");
         assert_eq!(
-            get("write-windows-restricted").1, "DENIED",
+            get("write-windows").0,
+            "WROTE",
+            "开关关时管理员本应能写 Windows 目录"
+        );
+        assert_eq!(
+            get("write-windows-restricted").1,
+            "DENIED",
             "受限令牌未拦住 Windows 目录新建文件"
         );
         // 3) 注册表：HKCU 成功；HKLM 被拒

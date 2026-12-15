@@ -117,6 +117,19 @@ export type RpcCallObserver = (
   params: Readonly<Record<string, unknown>>,
 ) => void;
 
+/**
+ * 心跳阈值的单一常量源：与 `core/src/gateway/server.rs` 共用同一份 JSON，
+ * 任一侧都不得再写死字面量（服务端读 idle_timeout_ms，前端读 ping/pong/tick 三项）。
+ */
+import heartbeatConfig from '../../../core/src/gateway/heartbeat-config.json';
+
+const HEARTBEAT = heartbeatConfig as {
+  ping_interval_ms: number;
+  pong_timeout_ms: number;
+  tick_timeout_ms: number;
+  idle_timeout_ms: number;
+};
+
 const rpcCallObservers = new Set<RpcCallObserver>();
 
 export function observeRpcCalls(observer: RpcCallObserver): () => void {
@@ -221,7 +234,7 @@ export class RpcClient {
   private _reconnectFactor = 1.7;
   private _autoReconnect = true;
   private _pingTimer: ReturnType<typeof setInterval> | null = null;
-  private _pingInterval = 55000;
+  private _pingInterval = HEARTBEAT.ping_interval_ms;
   private _policy: Record<string, unknown> | null = null;
   private _lastSeq = 0;
   private _lastFrameAt = 0;
@@ -229,9 +242,9 @@ export class RpcClient {
   private _lastPongAt = 0;
   private _pongWatchTimer: ReturnType<typeof setInterval> | null = null;
   /** 心跳超时阈值：发出 ping 后若既无 pong 也无任何帧，判为连接失效并触发重连。 */
-  private _pongTimeoutMs = 20000;
+  private _pongTimeoutMs = HEARTBEAT.pong_timeout_ms;
   private _tickWatchTimer: ReturnType<typeof setInterval> | null = null;
-  private _tickTimeoutMs = 60000;
+  private _tickTimeoutMs = HEARTBEAT.tick_timeout_ms;
   private _outbox: OutboxEntry[] = [];
   private static readonly _MAX_OUTBOX = 200;
   /**
@@ -496,7 +509,14 @@ export class RpcClient {
   on(event: string, handler: RpcEventHandler): () => void {
     if (!this._listeners.has(event)) this._listeners.set(event, new Set());
     this._listeners.get(event)!.add(handler);
-    return () => this._listeners.get(event)?.delete(handler);
+    return () => {
+      const handlers = this._listeners.get(event);
+      if (!handlers) return;
+      handlers.delete(handler);
+      // 空集合连同 key 一起回收：只 delete handler 会留下空 Set，
+      // event 名若由会话/任务 id 动态拼出，Map 就会按 key 数无限增长。
+      if (handlers.size === 0) this._listeners.delete(event);
+    };
   }
 
   get state(): ConnectionState {

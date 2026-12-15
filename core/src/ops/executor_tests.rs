@@ -24,10 +24,16 @@ struct StubTransport {
 
 impl StubTransport {
     fn ok(output: &str) -> Self {
-        Self { output: output.to_string(), fail: None }
+        Self {
+            output: output.to_string(),
+            fail: None,
+        }
     }
     fn fail(error: &str) -> Self {
-        Self { output: String::new(), fail: Some(error.to_string()) }
+        Self {
+            output: String::new(),
+            fail: Some(error.to_string()),
+        }
     }
 }
 
@@ -65,11 +71,21 @@ fn test_resolve_address_valid() {
 #[test]
 fn test_resolve_address_rejects_shell_metachar() {
     for bad in [
-        "user@host;id", "user@$(id)", "user@host|id", "host`id`",
-        "host>out", "host<in", "user@host run", "user@host\nwhoami",
+        "user@host;id",
+        "user@$(id)",
+        "user@host|id",
+        "host`id`",
+        "host>out",
+        "host<in",
+        "user@host run",
+        "user@host\nwhoami",
     ] {
         let err = resolve_address(bad).unwrap_err();
-        assert_eq!(err.code(), "OPS_UNSAFE_PATH", "address {bad:?} must be rejected");
+        assert_eq!(
+            err.code(),
+            "OPS_UNSAFE_PATH",
+            "address {bad:?} must be rejected"
+        );
     }
 }
 
@@ -83,7 +99,10 @@ fn test_executor_status_online() {
         OpsResponse::Status(s) => {
             assert!(s.online);
             assert_eq!(s.host_id, "h1");
-            assert!(!s.detail.contains("cred-ref"), "detail must not leak credential_ref");
+            assert!(
+                !s.detail.contains("cred-ref"),
+                "detail must not leak credential_ref"
+            );
         }
         other => panic!("expected Status, got {other:?}"),
     }
@@ -131,7 +150,11 @@ fn test_executor_tail_logs_rejects_unsafe_path() {
             .with_host(host("h1", "node-1", "c"))
             .with_path(bad);
         let err = exec.execute(&req).unwrap_err();
-        assert_eq!(err.code(), "OPS_UNSAFE_PATH", "path {bad:?} must be rejected");
+        assert_eq!(
+            err.code(),
+            "OPS_UNSAFE_PATH",
+            "path {bad:?} must be rejected"
+        );
     }
 }
 
@@ -140,10 +163,20 @@ fn test_executor_tail_logs_rejects_unsafe_path() {
 #[test]
 fn test_executor_forbids_write_ops() {
     let exec = SshOpsExecutor::new(RecordingTransport::new().with_echo());
-    for op in ["delete_file", "write_file", "execute", "restart", "shutdown"] {
+    for op in [
+        "delete_file",
+        "write_file",
+        "execute",
+        "restart",
+        "shutdown",
+    ] {
         let req = ReadOnlyRequest::new(op).with_host(host("h1", "node-1", "c"));
         let err = exec.execute(&req).unwrap_err();
-        assert_eq!(err.code(), "OPS_FORBIDDEN_WRITE", "op {op} must be forbidden");
+        assert_eq!(
+            err.code(),
+            "OPS_FORBIDDEN_WRITE",
+            "op {op} must be forbidden"
+        );
     }
 }
 
@@ -172,7 +205,11 @@ fn test_executor_error_redacts_credentials() {
         "error message must not leak credential_ref value: {}",
         err.message
     );
-    assert!(!err.message.contains("abc123secret"), "token value must be redacted: {}", err.message);
+    assert!(
+        !err.message.contains("abc123secret"),
+        "token value must be redacted: {}",
+        err.message
+    );
 }
 
 // ---- command builder: injection defense & mapping ---------------------------
@@ -206,7 +243,10 @@ fn test_command_for_list_hosts_is_local_only() {
     let req = ReadOnlyRequest::new("list_hosts");
     let shell = command_for(&req).unwrap();
     assert_eq!(shell.op, OpKind::ListHosts);
-    assert!(shell.cmd.is_empty(), "list_hosts must not build a remote command");
+    assert!(
+        shell.cmd.is_empty(),
+        "list_hosts must not build a remote command"
+    );
 }
 
 #[test]

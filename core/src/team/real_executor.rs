@@ -113,10 +113,7 @@ impl SubAgentNodeExecutor {
     }
 
     /// 注入节点内工具的审批门；节点级审批仍沿用原进程级门。
-    pub fn with_approval_gate(
-        mut self,
-        gate: Arc<crate::guard::gateway::ApprovalGate>,
-    ) -> Self {
+    pub fn with_approval_gate(mut self, gate: Arc<crate::guard::gateway::ApprovalGate>) -> Self {
         self.tool_approval_gate = Some(gate);
         self
     }
@@ -204,7 +201,9 @@ impl SubAgentNodeExecutor {
                     "source": "team.node",
                     "deadline": deadline_secs,
                 }),
-                self.session.clone().unwrap_or_else(|| "formation".to_string()),
+                self.session
+                    .clone()
+                    .unwrap_or_else(|| "formation".to_string()),
             ));
         }
         // 等待裁决：订阅审批门的 record() 唤醒，不轮询（第四个入口已与
@@ -245,7 +244,8 @@ impl SubAgentNodeExecutor {
             policy,
             self.workspace.clone(),
         ));
-        let mut manager = SubAgentManager::new(SubAgentConfig::default(), scoped, self.router.clone());
+        let mut manager =
+            SubAgentManager::new(SubAgentConfig::default(), scoped, self.router.clone());
         // 生产编队 run 一定带 run id：从这里开始，节点内工具按无人值守层判定。
         // 只读白名单不打断，写类与跨领地操作仍走审批。
         manager.set_unattended(!self.run_id.is_empty());
@@ -265,12 +265,7 @@ impl SubAgentNodeExecutor {
 
 #[async_trait]
 impl AsyncNodeExecutor for SubAgentNodeExecutor {
-    async fn execute(
-        &self,
-        node: &DagNode,
-        role: &RolePlan,
-        relayed: &[String],
-    ) -> NodeExecution {
+    async fn execute(&self, node: &DagNode, role: &RolePlan, relayed: &[String]) -> NodeExecution {
         let policy = Arc::new(super::isolation::policy_for(role, node, &self.workspace));
         self.policies
             .lock()
@@ -331,8 +326,7 @@ impl AsyncNodeExecutor for SubAgentNodeExecutor {
         let agent_id = match spawned {
             Ok(id) => id,
             Err(err) => {
-                let mut execution =
-                    NodeExecution::failed(format!("[成员启动失败] {err}"));
+                let mut execution = NodeExecution::failed(format!("[成员启动失败] {err}"));
                 execution.denials = policy.denials();
                 execution.approval_id = approval_id;
                 execution.approval_status = approval_status;
@@ -428,22 +422,16 @@ fn collect_file_evidence(
                 // 执行器自证：保留原始哈希，但**不得**标 `Passed`——它只证明
                 // 「产物存在且哈希可复算」，不证明「任务语义已完成」。终态要靠
                 // 异体复核者（governance::independent_review）给出 `Passed`。
-                item = item.with_origin(EvidenceOrigin::executor_self_check(
-                    executor,
-                    "stat+sha256",
-                ));
+                item =
+                    item.with_origin(EvidenceOrigin::executor_self_check(executor, "stat+sha256"));
                 verified_artifacts.push(path.display().to_string());
                 evidence.push(item);
             }
             Err(err) => {
                 // 工具声称写入成功但磁盘上没有：留一条**核验失败**的证据，
                 // 让缺口显式存在，而不是省略成"没有证据"。
-                let mut item = EvidenceRecord::hash(
-                    TURN_ARTIFACT_CRITERION,
-                    "sha256",
-                    "missing-file",
-                    None,
-                );
+                let mut item =
+                    EvidenceRecord::hash(TURN_ARTIFACT_CRITERION, "sha256", "missing-file", None);
                 item.reference = format!("{}:sha256", path.display());
                 item.observed = format!("read_failed: {err}");
                 item = item
@@ -458,7 +446,11 @@ fn collect_file_evidence(
 fn hex_sha256(bytes: &[u8]) -> String {
     let mut hasher = Sha256::new();
     hasher.update(bytes);
-    hasher.finalize().iter().map(|b| format!("{b:02x}")).collect()
+    hasher
+        .finalize()
+        .iter()
+        .map(|b| format!("{b:02x}"))
+        .collect()
 }
 
 #[cfg(test)]
@@ -503,8 +495,7 @@ mod tests {
             "执行器自产哈希不得标成已核验（Passed）"
         );
         assert_eq!(
-            evidence[0].verification,
-            None,
+            evidence[0].verification, None,
             "自产证据保持 Unverified（verification=None）"
         );
         let origin = evidence[0].origin.as_ref().expect("自产证据必须带来源");

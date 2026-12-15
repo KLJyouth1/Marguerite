@@ -1,0 +1,26 @@
+schema_version: 1
+module_path: backend_server/app_script_batch
+title: 脚本批处理执行器（Tool-Script Batch Runner）
+scope:
+    - server/app/script_batch/
+source_files: []
+depends_on: []
+related_to: []
+kk_module_id: 15a2fed7-2e6f-4af9-a841-be196a79b545
+kk_ordinal: 12
+kk_cards:
+    architecture_design:
+        id: 01e97df4-6b2d-4a55-9573-da35f243662e
+        title: 脚本批处理执行器（Tool-Script Batch Runner）
+    coding_conventions:
+        id: 4a4c44c3-d8b4-4d90-a7a2-dc63a63aff8f
+        title: 脚本批处理执行器（Tool-Script Batch Runner）
+    overview:
+        id: 8f6cc4ab-e5fc-446c-906d-eec9b5d7119c
+        title: 脚本批处理执行器（Tool-Script Batch Runner）
+    tech_stack:
+        id: baf7db29-87fb-40db-a630-abfccc6f9bc2
+        title: 脚本批处理执行器（Tool-Script Batch Runner）
+    unique_setup_and_commands:
+        id: a161213c-1581-4c64-bb2e-33eeba765893
+        title: 脚本批处理执行器（Tool-Script Batch Runner）

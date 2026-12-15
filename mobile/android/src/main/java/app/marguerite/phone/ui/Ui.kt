@@ -40,59 +40,57 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import app.marguerite.phone.R
 import app.marguerite.phone.Status
 import app.marguerite.phone.Trust
 import kotlin.math.cos
 import kotlin.math.min
 import kotlin.math.sin
 
-/** Brand mark: six petals + rounded hexagon core (LOGO.md). Flat colours only, breathing motion optional. */
+/** RowAction 左侧图标盒边长（几何尺寸，非节奏间距）。 */
+private val RowActionIconSize = 40.dp
+
+/**
+ * RowAction 行内标题列相对卡片内容原点的水平缩进：行内边距 [SpaceLg]（16dp）+ 图标盒
+ * [RowActionIconSize]（40dp）+ 图标与文案间距 [SpaceMd]（12dp）= 68dp。
+ * 分隔线 `Modifier.padding(start = RowActionTextInset)` 靠它与标题列对齐 —— 几何派生量，
+ * 不是节奏间距，不进 Space* 令牌刻度（2026-12-15 S5 不同值裸 dp 视觉迁移，原裸值 70dp）。
+ */
+val RowActionTextInset = SpaceLg + RowActionIconSize + SpaceMd
+
+/**
+ * 官方 Marguerite mark（LOGO.md / brand/logo/png）。
+ * 只整体缩放，不重绘、不改色、不旋转；深浅底分别使用母版。
+ */
 @Composable
-fun DaisyMark(markSize: Dp, modifier: Modifier = Modifier, breathe: Boolean = true, petals: Color? = null, core: Color? = null) {
+fun DaisyMark(markSize: Dp, modifier: Modifier = Modifier, breathe: Boolean = true) {
     val mq = LocalMq.current
-    val petalColor = petals ?: mq.petal
-    val coreColor = core ?: mq.strike
-    val transition = rememberInfiniteTransition(label = "daisy")
-    val phase by transition.animateFloat(0f, 1f, infiniteRepeatable(tween(2800, easing = FastOutSlowInEasing), RepeatMode.Reverse), label = "phase")
-    Canvas(modifier.size(markSize).semantics { contentDescription = "Marguerite" }) {
-        val s = min(this.size.width, this.size.height)
-        val c = Offset(s / 2f, s / 2f)
-        val reach = if (breathe) 1f + 0.05f * phase else 1f
-        val petalW = s * 0.205f
-        val petalH = s * 0.40f
-        repeat(6) { i ->
-            rotate(60f * i, pivot = c) {
-                val left = c.x - petalW / 2f
-                val top = c.y - s * 0.47f * reach
-                drawRoundRect(petalColor, topLeft = Offset(left, top), size = Size(petalW, petalH), cornerRadius = CornerRadius(petalW / 2f))
-            }
-        }
-        fun hex(r: Float): Path {
-            val p = Path()
-            repeat(6) { i ->
-                val a = Math.toRadians((60.0 * i - 90.0))
-                val x = c.x + r * cos(a).toFloat(); val y = c.y + r * sin(a).toFloat()
-                if (i == 0) p.moveTo(x, y) else p.lineTo(x, y)
-            }
-            p.close(); return p
-        }
-        drawPath(hex(s * 0.145f), mq.surface)
-        drawPath(hex(s * 0.105f), coreColor)
-    }
+    val painter = androidx.compose.ui.res.painterResource(
+        if (mq.dark) R.drawable.brand_mark_dark else R.drawable.brand_mark_light,
+    )
+    androidx.compose.foundation.Image(
+        painter = painter,
+        contentDescription = "Marguerite",
+        modifier = modifier.size(markSize).semantics { contentDescription = "Marguerite" },
+        contentScale = ContentScale.Fit,
+    )
 }
 
 fun DrawScope.hexPath(c: Offset, r: Float): Path {
@@ -109,7 +107,7 @@ fun statusColor(status: String): Color = when (status) {
     Status.DOING -> BlueBright
     Status.BLOCKED -> Red
     Status.DONE -> Green
-    else -> Color(0xFF8A94AB)
+    else -> PaperTextFaint
 }
 fun trustColor(trust: String): Color = when (trust) {
     Trust.HIGH -> Green
@@ -127,6 +125,17 @@ fun SectionLabel(text: String, modifier: Modifier = Modifier, trailing: @Composa
     }
 }
 
+/**
+ * 「浮起白面」的统一处理（2026-12-02 参照 muse 手机端截图）：浅色模式靠雾蓝投影分层、不描边；
+ * 深色模式保留 1dp 描边、不加投影。须放在 clip / background 之前，投影才会按形状绘制。
+ */
+@Composable
+fun Modifier.lifted(shape: Shape, elevation: Dp = 10.dp): Modifier {
+    val mq = LocalMq.current
+    return if (mq.dark) border(1.dp, mq.line, shape)
+    else shadow(elevation, shape, clip = false, ambientColor = CardShadow, spotColor = CardShadow)
+}
+
 @Composable
 fun MqCard(
     modifier: Modifier = Modifier,
@@ -136,8 +145,11 @@ fun MqCard(
     content: @Composable ColumnScope.() -> Unit
 ) {
     val mq = LocalMq.current
-    val shape = RoundedCornerShape(24.dp)
-    val base = modifier.fillMaxWidth().clip(shape).background(tone ?: mq.surface).border(1.dp, mq.line, shape)
+    val shape = RoundedCornerShape(CornerSheet)
+    // 浅色：白卡浮在雾蓝底色上，靠柔和投影分层（不着色块的无投影）；深色：保留描边。
+    val lift = if (!mq.dark && tone == null) Modifier.shadow(10.dp, shape, clip = false, ambientColor = CardShadow, spotColor = CardShadow) else Modifier
+    val edge = if (mq.dark) Modifier.border(1.dp, mq.line, shape) else Modifier
+    val base = modifier.fillMaxWidth().then(lift).clip(shape).background(tone ?: mq.surface).then(edge)
     Column(
         modifier = (if (onClick != null) base.clickable(onClick = onClick) else base).padding(padding),
         content = content
@@ -148,10 +160,10 @@ fun MqCard(
 fun StatusChip(text: String, color: Color, modifier: Modifier = Modifier) {
     val mq = LocalMq.current
     Row(
-        modifier.clip(RoundedCornerShape(50)).background(color.copy(alpha = if (mq.dark) 0.16f else 0.12f)).padding(horizontal = 10.dp, vertical = 5.dp),
+        modifier.clip(RoundedCornerShape(50)).background(color.copy(alpha = if (mq.dark) 0.16f else 0.12f)).padding(horizontal = SpaceSmPlus, vertical = SpaceXsPlus),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Box(Modifier.size(6.dp).background(color, CircleShape)); Spacer(Modifier.width(6.dp))
+        Box(Modifier.size(6.dp).background(color, CircleShape)); Spacer(Modifier.width(SpaceXsPlus))
         Text(text, style = MaterialTheme.typography.labelSmall, color = color)
     }
 }
@@ -161,7 +173,7 @@ fun Tag(text: String, modifier: Modifier = Modifier, color: Color? = null) {
     val mq = LocalMq.current
     Text(
         text, style = MaterialTheme.typography.labelSmall, color = color ?: mq.textSoft,
-        modifier = modifier.clip(RoundedCornerShape(8.dp)).background(mq.surfaceAlt).padding(horizontal = 8.dp, vertical = 4.dp)
+        modifier = modifier.clip(RoundedCornerShape(CornerChip)).background(mq.surfaceAlt).padding(horizontal = SpaceSm, vertical = SpaceXs)
     )
 }
 
@@ -182,22 +194,26 @@ fun ProgressRing(percent: Float, size: Dp = 54.dp, stroke: Dp = 5.dp, color: Col
 fun PrimaryButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true, icon: ImageVector? = null) {
     val mq = LocalMq.current
     Button(
-        onClick = onClick, enabled = enabled, modifier = modifier.fillMaxWidth().height(54.dp), shape = RoundedCornerShape(18.dp),
+        onClick = onClick, enabled = enabled, modifier = modifier.fillMaxWidth().height(54.dp), shape = RoundedCornerShape(CornerBubble),
         colors = ButtonDefaults.buttonColors(containerColor = mq.accent, contentColor = mq.onAccent, disabledContainerColor = mq.line, disabledContentColor = mq.textFaint)
     ) {
-        if (icon != null) { Icon(icon, null, Modifier.size(20.dp)); Spacer(Modifier.width(8.dp)) }
+        if (icon != null) { Icon(icon, null, Modifier.size(20.dp)); Spacer(Modifier.width(SpaceSm)) }
         Text(text, style = MaterialTheme.typography.titleMedium)
     }
 }
 
 @Composable
-fun GhostButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier, icon: ImageVector? = null, color: Color? = null) {
+fun GhostButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier, icon: ImageVector? = null, color: Color? = null, enabled: Boolean = true) {
     val mq = LocalMq.current
     OutlinedButton(
-        onClick = onClick, modifier = modifier.height(48.dp), shape = RoundedCornerShape(16.dp),
-        colors = ButtonDefaults.outlinedButtonColors(contentColor = color ?: mq.text), border = BorderStroke(1.dp, mq.line)
+        onClick = onClick, enabled = enabled, modifier = modifier.height(48.dp), shape = RoundedCornerShape(CornerControl),
+        colors = ButtonDefaults.outlinedButtonColors(
+            contentColor = color ?: mq.text,
+            disabledContentColor = mq.textFaint,
+        ),
+        border = BorderStroke(1.dp, if (enabled) mq.line else mq.line.copy(alpha = 0.55f)),
     ) {
-        if (icon != null) { Icon(icon, null, Modifier.size(18.dp)); Spacer(Modifier.width(6.dp)) }
+        if (icon != null) { Icon(icon, null, Modifier.size(18.dp)); Spacer(Modifier.width(SpaceXsPlus)) }
         Text(text)
     }
 }
@@ -208,7 +224,7 @@ fun MqField(value: String, onValueChange: (String) -> Unit, modifier: Modifier =
     OutlinedTextField(
         value = value, onValueChange = onValueChange, modifier = modifier.fillMaxWidth(), label = if (label != null) ({ Text(label) }) else null, placeholder = if (placeholder != null) ({ Text(placeholder, color = mq.textFaint) }) else null,
         singleLine = singleLine, minLines = minLines, maxLines = maxLines, enabled = enabled,
-        shape = RoundedCornerShape(16.dp),
+        shape = RoundedCornerShape(CornerControl),
         colors = OutlinedTextFieldDefaults.colors(
             focusedContainerColor = mq.surfaceAlt, unfocusedContainerColor = mq.surfaceAlt, disabledContainerColor = mq.surfaceAlt,
             focusedBorderColor = mq.accent, unfocusedBorderColor = mq.line, focusedLabelColor = mq.accent, unfocusedLabelColor = mq.textSoft,
@@ -221,13 +237,13 @@ fun MqField(value: String, onValueChange: (String) -> Unit, modifier: Modifier =
 fun RowAction(icon: ImageVector, title: String, subtitle: String? = null, onClick: () -> Unit, tint: Color? = null, destructive: Boolean = false, trailing: @Composable () -> Unit = {}) {
     val mq = LocalMq.current
     Row(
-        Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).clickable(onClick = onClick).padding(horizontal = 16.dp, vertical = 14.dp),
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(CornerBubble)).clickable(onClick = onClick).padding(horizontal = SpaceLg, vertical = SpaceLg),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Box(Modifier.size(40.dp).clip(RoundedCornerShape(12.dp)).background((tint ?: if (destructive) Red else mq.accent).copy(alpha = if (mq.dark) 0.16f else 0.12f)), contentAlignment = Alignment.Center) {
+        Box(Modifier.size(RowActionIconSize).clip(RoundedCornerShape(CornerTile)).background((tint ?: if (destructive) Red else mq.accent).copy(alpha = if (mq.dark) 0.16f else 0.12f)), contentAlignment = Alignment.Center) {
             Icon(icon, null, Modifier.size(20.dp), tint = tint ?: if (destructive) Red else mq.accent)
         }
-        Spacer(Modifier.width(14.dp))
+        Spacer(Modifier.width(SpaceMd))
         Column(Modifier.weight(1f)) {
             Text(title, style = MaterialTheme.typography.titleSmall, color = if (destructive) Red else mq.text)
             if (subtitle != null) Text(subtitle, style = MaterialTheme.typography.bodySmall, color = mq.textSoft, maxLines = 2, overflow = TextOverflow.Ellipsis)
@@ -239,22 +255,22 @@ fun RowAction(icon: ImageVector, title: String, subtitle: String? = null, onClic
 @Composable
 fun EmptyState(icon: ImageVector, title: String, body: String, modifier: Modifier = Modifier, action: (@Composable () -> Unit)? = null) {
     val mq = LocalMq.current
-    Column(modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 28.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+    Column(modifier.fillMaxWidth().padding(horizontal = SpaceXl, vertical = SpaceXl), horizontalAlignment = Alignment.CenterHorizontally) {
         Box(Modifier.size(64.dp).clip(CircleShape).background(mq.surfaceAlt), contentAlignment = Alignment.Center) { Icon(icon, null, Modifier.size(28.dp), tint = mq.accent) }
-        Spacer(Modifier.height(14.dp))
+        Spacer(Modifier.height(SpaceMd))
         Text(title, style = MaterialTheme.typography.titleMedium, color = mq.text)
-        Spacer(Modifier.height(6.dp))
+        Spacer(Modifier.height(SpaceXsPlus))
         Text(body, style = MaterialTheme.typography.bodySmall, color = mq.textSoft, modifier = Modifier.fillMaxWidth(), textAlign = androidx.compose.ui.text.style.TextAlign.Center)
-        if (action != null) { Spacer(Modifier.height(16.dp)); action() }
+        if (action != null) { Spacer(Modifier.height(SpaceLg)); action() }
     }
 }
 
 @Composable
 fun KeyValueRow(key: String, value: String) {
     val mq = LocalMq.current
-    Row(Modifier.fillMaxWidth().padding(vertical = 6.dp), horizontalArrangement = Arrangement.SpaceBetween) {
+    Row(Modifier.fillMaxWidth().padding(vertical = SpaceXsPlus), horizontalArrangement = Arrangement.SpaceBetween) {
         Text(key, style = MaterialTheme.typography.bodySmall, color = mq.textSoft)
-        Text(value, style = MaterialTheme.typography.bodySmall, color = mq.text, textAlign = androidx.compose.ui.text.style.TextAlign.End, modifier = Modifier.weight(1f).padding(start = 16.dp))
+        Text(value, style = MaterialTheme.typography.bodySmall, color = mq.text, textAlign = androidx.compose.ui.text.style.TextAlign.End, modifier = Modifier.weight(1f).padding(start = SpaceLg))
     }
 }
 

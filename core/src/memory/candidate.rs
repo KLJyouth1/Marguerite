@@ -97,10 +97,7 @@ impl MemoryCandidate {
                     id: line_id(layer, text),
                     token_estimate: crate::model::llm::token_estimate(text, 1.0),
                     text: text.clone(),
-                    sources: vec![MemorySource {
-                        layer,
-                        rank,
-                    }],
+                    sources: vec![MemorySource { layer, rank }],
                 });
             }
         }
@@ -128,10 +125,7 @@ impl MemoryCandidate {
                 let key = canonical_memory_text(text);
                 if let Some(index) = seen.get(&key).copied() {
                     let representative = &mut merged.candidates[index];
-                    representative.sources.push(MemorySource {
-                        layer,
-                        rank,
-                    });
+                    representative.sources.push(MemorySource { layer, rank });
                     merged.duplicates.push(DuplicateCandidate {
                         layer,
                         rank,
@@ -148,10 +142,7 @@ impl MemoryCandidate {
                     id: line_id(layer, text),
                     token_estimate: crate::model::llm::token_estimate(text, 1.0),
                     text: text.clone(),
-                    sources: vec![MemorySource {
-                        layer,
-                        rank,
-                    }],
+                    sources: vec![MemorySource { layer, rank }],
                 };
                 seen.insert(key, merged.candidates.len());
                 merged.candidates.push(candidate);
@@ -178,9 +169,7 @@ pub fn canonical_memory_text(line: &str) -> String {
     // Markdown 列表/引用前缀可能叠两层（`- >`），逐层剥掉。
     loop {
         let before = text;
-        text = text
-            .trim_start_matches(['-', '*', '•', '·'])
-            .trim_start();
+        text = text.trim_start_matches(['-', '*', '•', '·']).trim_start();
         text = text.trim_start_matches('>').trim_start();
         if text == before {
             break;
@@ -557,10 +546,22 @@ mod tests {
 
     #[test]
     fn canonicalization_strips_render_prefixes_but_keeps_negation() {
-        assert_eq!(canonical_memory_text("- [经验] 编译时用  --release"), "编译时用 --release");
-        assert_eq!(canonical_memory_text("1. 编译时用  --release"), "编译时用 --release");
-        assert_eq!(canonical_memory_text("> [偏好] 编译时用 --release"), "编译时用 --release");
-        assert_ne!(canonical_memory_text("不要使用全局锁"), canonical_memory_text("使用全局锁"));
+        assert_eq!(
+            canonical_memory_text("- [经验] 编译时用  --release"),
+            "编译时用 --release"
+        );
+        assert_eq!(
+            canonical_memory_text("1. 编译时用  --release"),
+            "编译时用 --release"
+        );
+        assert_eq!(
+            canonical_memory_text("> [偏好] 编译时用 --release"),
+            "编译时用 --release"
+        );
+        assert_ne!(
+            canonical_memory_text("不要使用全局锁"),
+            canonical_memory_text("使用全局锁")
+        );
     }
 
     #[test]
@@ -582,10 +583,19 @@ mod tests {
         assert_eq!(merged.layers.len(), 2, "两层都还有代表，不能被删掉");
         let rep = &merged.candidates[0];
         assert_eq!(rep.layer, "knowledge", "层序即优先级，代表必须来自高优先层");
-        assert_eq!(rep.sources, vec![
-            MemorySource { layer: "knowledge", rank: 0 },
-            MemorySource { layer: "long_short", rank: 0 },
-        ]);
+        assert_eq!(
+            rep.sources,
+            vec![
+                MemorySource {
+                    layer: "knowledge",
+                    rank: 0
+                },
+                MemorySource {
+                    layer: "long_short",
+                    rank: 0
+                },
+            ]
+        );
         assert_eq!(merged.duplicates[0].layer, "long_short");
         assert_eq!(merged.duplicates[0].merged_into, rep.id);
     }
@@ -612,7 +622,10 @@ mod tests {
         assert_eq!(snap["droppedDuplicate"], 1);
         assert_eq!(snap["droppedBudget"], 0);
         assert_eq!(snap["duplicates"][0]["outcome"], "dropped_duplicate");
-        assert_eq!(snap["candidates"][0]["sources"].as_array().unwrap().len(), 2);
+        assert_eq!(
+            snap["candidates"][0]["sources"].as_array().unwrap().len(),
+            2
+        );
     }
 
     #[test]
@@ -653,10 +666,7 @@ mod tests {
 
     #[test]
     fn report_mismatch_fails_closed_as_dropped_not_kept() {
-        let candidates = vec![
-            candidate("a", 0, "x"),
-            candidate("b", 0, "y"),
-        ];
+        let candidates = vec![candidate("a", 0, "x"), candidate("b", 0, "y")];
         // report 只覆盖 a；b 不能被静默算作已保留。
         let report = [("a", 1, 1, 0)];
         let ledger = MemoryRecallLedger::record("s", "q", candidates, &report, 1, 10);
@@ -678,6 +688,9 @@ mod tests {
             .iter()
             .filter_map(|e| e["recallId"].as_u64())
             .collect();
-        assert!(ids.windows(2).all(|w| w[0] < w[1]), "台账必须单调递增: {ids:?}");
+        assert!(
+            ids.windows(2).all(|w| w[0] < w[1]),
+            "台账必须单调递增: {ids:?}"
+        );
     }
 }

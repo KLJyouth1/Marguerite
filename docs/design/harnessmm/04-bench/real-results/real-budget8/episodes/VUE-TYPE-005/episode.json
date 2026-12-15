@@ -1,0 +1,71 @@
+{
+  "record_type": "episode",
+  "schema_version": "harnessmm-real-task-episode/v1",
+  "run_id": "real-budget8",
+  "episode_id": "real-budget8-VUE-TYPE-005",
+  "task_id": "VUE-TYPE-005",
+  "demo": false,
+  "status": "failed",
+  "started_at": "2026-12-04T05:20:22.937978Z",
+  "terminal_at": "2026-12-04T05:20:36.299220Z",
+  "duration_ms": 13361.248,
+  "judgment": {
+    "status": "failed",
+    "method": "isolated_vue_tsc_and_type_probes",
+    "reason": "PROVIDER_MODE=live\nREQUESTS=7\nMODEL_OUTPUT_CONSUMED=True\nTTFT_MS=[3797.68]\nTOKEN_USAGE_TOTAL=94087（live 真实 usage）\nJUDGMENT=工具执行成功，但模型产物未通过任务判定，归为 model_decision。"
+  },
+  "tool_calls": [
+    {
+      "key": "typecheck",
+      "tool": "shell_exec",
+      "expected": {
+        "command": "node run-vue-tsc.js",
+        "expected_exit_code": 0
+      },
+      "actual": {
+        "command": "node run-vue-tsc.js"
+      },
+      "match": "correct",
+      "execution_status": "succeeded",
+      "expected_failure": false,
+      "duration_ms": 2168,
+      "output_excerpt": "[exit 0] [shell default] [cwd D:\\Downloads\\Marguerite\\docs\\design\\harnessmm\\04-bench\\real-results\\real-budget8\\episodes\\VUE-TYPE-005\\workspace] \n--- stdout ---\n\n--- stderr ---",
+      "exit_code": 0
+    }
+  ],
+  "missing_required_calls": [
+    "write"
+  ],
+  "unjudged_calls": 0,
+  "model": {
+    "call_count": 7,
+    "usage_complete": true,
+    "ttft_ms": [
+      3797.68
+    ]
+  },
+  "token": {
+    "prompt": 93259,
+    "completion": 828,
+    "total": 94087,
+    "usage_complete": true
+  },
+  "output_excerpt": "PROVIDER_MODE=live\nREQUESTS=7\nMODEL_OUTPUT_CONSUMED=True\nTTFT_MS=[3797.68]\nTOKEN_USAGE_TOTAL=94087（live 真实 usage）\nJUDGMENT=工具执行成功，但模型产物未通过任务判定，归为 model_decision。",
+  "artifacts": [
+    {
+      "path": "adapter-evidence.json",
+      "sha256": "919eeed8acd18e1ef598d2553ce8764e40f0aedd0c3c9f931f6108aa9618448b"
+    }
+  ],
+  "bad_case": {
+    "is_bad_case": true,
+    "category": "model_decision",
+    "reason": "PROVIDER_MODE=live\nREQUESTS=7\nMODEL_OUTPUT_CONSUMED=True\nTTFT_MS=[3797.68]\nTOKEN_USAGE_TOTAL=94087（live 真实 usage）\nJUDGMENT=工具执行成功，但模型产物未通过任务判定，归为 model_decision。"
+  },
+  "measurement": {
+    "provider_kind": "live",
+    "values_synthetic": false,
+    "metrics_eligible_for_baseline": true,
+    "note": "live provider：Token 来自产品 usage.db 的真实 usage_events 行；TTFT 为客户端首个 text_delta 实测。"
+  }
+}

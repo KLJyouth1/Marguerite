@@ -6,7 +6,7 @@
 * 只允许合法边（FORWARD_EDGES / REVERSAL_EDGES），非法迁移 422 并提示合法边；
 * 迁移留痕 erp_order_transitions（append-only）；
 * 确认后可出库量 = 订单量 − 已出库量（行级 moved_milli）；
-* 行级金额分级精度（整数毫分四舍五入，确定性），合计 = Σ行；
+* 行级金额整数分四舍五入（中间量毫分精度，确定性），合计 = Σ行；
 * 商品/客户/供应商快照固化在行上，主数据改名不改历史单据。
 """
 
@@ -19,7 +19,7 @@ from app.errors import ApiError
 
 from ..multitenant.audit import write_audit
 from ..multitenant.util import new_id, now_ms
-from . import inventory
+from . import inventory, ledger_order
 from .permissions import require_erp_role
 
 SALES_STATUSES: tuple[str, ...] = (
@@ -75,12 +75,14 @@ def _movement_done_status(kind: str) -> str:
 
 
 def line_total_minor(qty_milli: int, price_minor: int, tax_rate_bp: int) -> int:
-    """行级含税总额：qty(milli) × price(minor) × (1 + tax_bp/10000)，毫分级四舍五入。
+    """行级含税总额（分/minor）：qty(milli) × price(minor) × (1 + tax_bp/10000)。
 
-    全程整数运算、方向确定（+5000/10000 即五入），保证合计 = Σ行 且对平差恒 0.00。
+    金额一律 minor（012_erp_mvp.sql 设计边界）：中间量 raw 的单位是 1e-7 分，
+    整数分四舍五入（+5_000_000 / 10_000_000 即五入），全程整数运算、方向确定，
+    保证合计 = Σ行 且对平差恒 0.00。
     """
     raw = qty_milli * price_minor * (10_000 + tax_rate_bp)
-    return (raw + 5_000) // 10_000
+    return (raw + 5_000_000) // 10_000_000
 
 
 def _order_row(row: Any) -> dict:
@@ -116,8 +118,8 @@ def get_order(connection, *, org_id: str, user_id: str, order_id: str) -> dict:
         "SELECT * FROM erp_order_items WHERE org_id=? AND order_id=? ORDER BY id", (org_id, order_id)
     ).fetchall()
     transitions = connection.execute(
-        """SELECT * FROM erp_order_transitions WHERE org_id=? AND order_id=?
-        ORDER BY created_at_ms, id""",
+        "SELECT * FROM erp_order_transitions WHERE org_id=? AND order_id=?"
+        + ledger_order(connection),
         (org_id, order_id),
     ).fetchall()
     return {

@@ -65,14 +65,58 @@ pub struct KnowledgeCard {
     pub superseded_by: Option<String>,
     pub updated_at: u64,
     pub confidence: f64,
+    /// `deterministic`（原文摘录）或 `cloud_model:<model>`（模型综合）。
+    #[serde(default = "default_compiled_by")]
+    pub compiled_by: String,
+    /// `structural_only`：只验证了 citation 存在与归属，尚未做语义蕴含/人工核验。
+    #[serde(default = "default_verification")]
+    pub verification: String,
+    /// K1 证据锚点：每条 claim 可点回原文的稳定地址，约定形如
+    /// `kb://<doc_id>/chunk/<index>`（由 `kb::store::chunk_citation` 生成）。
+    ///
+    /// 与 `evidence` 的分工：`evidence` 是作者写的 `path#locator` 引用（给人看、可读），
+    /// `anchors` 是编译期从知识库取回的**可寻址**地址（给程序用、可回查）。
+    /// 旧卡没有这个字段，反序列化时默认为空——空不报错，但 lint 会标为未锚定。
+    #[serde(default)]
+    pub anchors: Vec<String>,
+    /// 本卡已知的、与其他卡的显式矛盾记录。lint 的 `ContradictoryClaims`
+    /// 只能发现同 scope 下 `key = value` 形式的冲突；跨 scope 或语义层面的矛盾
+    /// 由编译期写进这里，供召回时如实告知「这两条互相打架」。
+    #[serde(default)]
+    pub contradictions: Vec<Contradiction>,
+}
+
+/// 一条显式矛盾记录：本卡与 `card_id` 在 `key` 上给出不同理解。
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Contradiction {
+    /// 与本卡冲突的另一张卡的 id。
+    pub card_id: String,
+    /// 冲突键（与 `conflict_key()` 的 `key = value` 约定同口径）。
+    pub key: String,
+    /// 本卡的值。
+    pub our_value: String,
+    /// 对方的值（缺失表示只知道「不一致」，不知道对方具体说了什么）。
+    #[serde(default)]
+    pub their_value: Option<String>,
+    /// 为什么判为矛盾 / 怎么处置（面向作者，可直接贴回编译回路）。
+    #[serde(default)]
+    pub note: String,
+}
+
+fn default_compiled_by() -> String {
+    "unknown_legacy".to_string()
+}
+
+/// K1 锚点的地址前缀。与 `kb::store::chunk_citation` 的 `kb://{doc_id}/chunk/{index}`
+/// 同口径；这里只做格式校验，不解析 doc_id / index（那是 store 的职责）。
+const KB_ANCHOR_PREFIX: &str = "kb://";
+
+fn default_verification() -> String {
+    "structural_only".to_string()
 }
 
 impl KnowledgeCard {
-    pub fn new(
-        id: impl Into<String>,
-        title: impl Into<String>,
-        scope: impl Into<String>,
-    ) -> Self {
+    pub fn new(id: impl Into<String>, title: impl Into<String>, scope: impl Into<String>) -> Self {
         Self {
             id: id.into(),
             title: title.into(),
@@ -83,7 +127,16 @@ impl KnowledgeCard {
             superseded_by: None,
             updated_at: 0,
             confidence: 0.5,
+            compiled_by: default_compiled_by(),
+            verification: default_verification(),
+            anchors: Vec::new(),
+            contradictions: Vec::new(),
         }
+    }
+
+    /// K1 锚点是否齐备：有 claims 却没有一条可寻址锚点时，召回结果无法点回原文。
+    pub fn has_anchors(&self) -> bool {
+        !self.anchors.is_empty()
     }
 
     pub fn is_active(&self) -> bool {
@@ -154,8 +207,7 @@ pub struct LintIssue {
 /// （同输入同 `now_ms` 逐字节一致，与 repo wiki 的时钟纪律一致）。
 /// 边界说明：这是**结构层**检查 —— 语义正确性（claim 是否为真）不属于 lint 能力。
 pub fn lint_cards(cards: &[KnowledgeCard], now_ms: u64, stale_after_ms: u64) -> Vec<LintIssue> {
-    let by_id: HashMap<&str, &KnowledgeCard> =
-        cards.iter().map(|c| (c.id.as_str(), c)).collect();
+    let by_id: HashMap<&str, &KnowledgeCard> = cards.iter().map(|c| (c.id.as_str(), c)).collect();
     let mut issues: Vec<LintIssue> = Vec::new();
 
     // 断链 + 未引用产物 + 无证据断言：单卡即可判定。
@@ -176,10 +228,7 @@ pub fn lint_cards(cards: &[KnowledgeCard], now_ms: u64, stale_after_ms: u64) -> 
             issues.push(LintIssue {
                 card_id: card.id.clone(),
                 kind: LintKind::ClaimWithoutEvidence,
-                detail: format!(
-                    "{} 条 claim 没有任何 evidence 支撑",
-                    card.claims.len()
-                ),
+                detail: format!("{} 条 claim 没有任何 evidence 支撑", card.claims.len()),
             });
         }
         for ref_ in &card.evidence {
@@ -188,6 +237,31 @@ pub fn lint_cards(cards: &[KnowledgeCard], now_ms: u64, stale_after_ms: u64) -> 
                     card_id: card.id.clone(),
                     kind: LintKind::UnanchoredEvidence,
                     detail: format!("证据引用「{ref_}」缺 #locator，取回时无法定位"),
+                });
+            }
+        }
+        // K1 锚点：不是 `kb://` 形式的地址取回时无从回查，按未引用产物处理。
+        for anchor in &card.anchors {
+            if !anchor.starts_with(KB_ANCHOR_PREFIX) {
+                issues.push(LintIssue {
+                    card_id: card.id.clone(),
+                    kind: LintKind::UnanchoredEvidence,
+                    detail: format!(
+                        "锚点「{anchor}」不是 {KB_ANCHOR_PREFIX} 形式，取回时无法点回原文"
+                    ),
+                });
+            }
+        }
+        // 显式矛盾记录指向的卡必须在本批里，否则读者会追一条不存在的冲突。
+        for contradiction in &card.contradictions {
+            if !by_id.contains_key(contradiction.card_id.as_str()) {
+                issues.push(LintIssue {
+                    card_id: card.id.clone(),
+                    kind: LintKind::BrokenLink,
+                    detail: format!(
+                        "矛盾记录指向的卡「{}」不存在于本批卡中",
+                        contradiction.card_id
+                    ),
                 });
             }
         }
@@ -213,8 +287,9 @@ pub fn lint_cards(cards: &[KnowledgeCard], now_ms: u64, stale_after_ms: u64) -> 
 
     // 过期页：活跃卡超过 stale_after_ms 未更新。
     for card in cards.iter().filter(|c| c.is_active()) {
-        if stale_after_ms > 0 && card.updated_at > 0 && now_ms.saturating_sub(card.updated_at)
-            > stale_after_ms
+        if stale_after_ms > 0
+            && card.updated_at > 0
+            && now_ms.saturating_sub(card.updated_at) > stale_after_ms
         {
             issues.push(LintIssue {
                 card_id: card.id.clone(),
@@ -262,9 +337,7 @@ pub fn lint_cards(cards: &[KnowledgeCard], now_ms: u64, stale_after_ms: u64) -> 
     let shared_scopes: HashSet<String> = cards
         .iter()
         .map(|c| c.scope.trim().to_string())
-        .filter(|s| {
-            cards.iter().filter(|c| c.scope.trim() == *s).count() > 1
-        })
+        .filter(|s| cards.iter().filter(|c| c.scope.trim() == *s).count() > 1)
         .collect();
     for card in cards.iter().filter(|c| c.is_active()) {
         let linked = card.supersedes.is_some()
@@ -284,7 +357,11 @@ pub fn lint_cards(cards: &[KnowledgeCard], now_ms: u64, stale_after_ms: u64) -> 
         }
     }
 
-    issues.sort_by(|a, b| a.card_id.cmp(&b.card_id).then_with(|| a.detail.cmp(&b.detail)));
+    issues.sort_by(|a, b| {
+        a.card_id
+            .cmp(&b.card_id)
+            .then_with(|| a.detail.cmp(&b.detail))
+    });
     issues
 }
 
@@ -355,6 +432,31 @@ pub fn render_markdown(card: &KnowledgeCard) -> String {
             out.push_str(&format!("- {ev}\n"));
         }
     }
+    // 下面两个小节追加在末尾：webui 端解析只依赖 `## Claims` / `## Evidence` 与
+    // `supersedes:` 行，追加不破坏既有解析约定。
+    out.push_str("\n## Anchors\n\n");
+    if card.anchors.is_empty() {
+        out.push_str("（暂无锚点）\n");
+    } else {
+        for anchor in &card.anchors {
+            out.push_str(&format!("- {anchor}\n"));
+        }
+    }
+    out.push_str("\n## Contradictions\n\n");
+    if card.contradictions.is_empty() {
+        out.push_str("（暂无显式矛盾）\n");
+    } else {
+        for c in &card.contradictions {
+            out.push_str(&format!(
+                "- 与卡「{}」在 key「{}」上冲突：本卡「{}」，对方「{}」。{}\n",
+                c.card_id,
+                c.key,
+                c.our_value,
+                c.their_value.as_deref().unwrap_or("未记录"),
+                c.note
+            ));
+        }
+    }
     out
 }
 
@@ -366,6 +468,92 @@ mod tests {
         let mut c = KnowledgeCard::new(id, title, scope);
         c.updated_at = 1_000;
         c
+    }
+
+    #[test]
+    fn anchors_must_be_kb_addresses_and_contradictions_must_point_at_real_cards() {
+        let mut k1 = card("k1", "部署", "deploy");
+        k1.claims = vec!["deploy_target = windows".to_string()];
+        k1.evidence = vec!["docs/runbook.md#§2".to_string()];
+        k1.anchors = vec!["kb://doc-a/chunk/3".to_string()];
+        k1.contradictions = vec![Contradiction {
+            card_id: "k2".to_string(),
+            key: "deploy_target".to_string(),
+            our_value: "windows".to_string(),
+            their_value: Some("linux".to_string()),
+            note: "跨 scope 冲突".to_string(),
+        }];
+        let k2 = card("k2", "发布", "release");
+        let issues = lint_cards(&[k1.clone(), k2], 2_000, 0);
+        assert!(
+            !issues.iter().any(|i| i.kind == LintKind::BrokenLink),
+            "k2 存在时矛盾记录不应报断链：{issues:?}"
+        );
+        assert!(
+            !issues
+                .iter()
+                .any(|i| i.kind == LintKind::UnanchoredEvidence),
+            "合法 kb:// 锚点不应报未引用产物：{issues:?}"
+        );
+        assert!(k1.has_anchors());
+
+        // 锚点写成裸路径 → 取回时无法点回原文。
+        let mut bad_anchor = k1.clone();
+        bad_anchor.anchors = vec!["docs/runbook.md".to_string()];
+        let issues = lint_cards(&[bad_anchor, card("k2", "发布", "release")], 2_000, 0);
+        assert!(
+            issues
+                .iter()
+                .any(|i| i.kind == LintKind::UnanchoredEvidence),
+            "非 kb:// 锚点必须被标为未引用产物：{issues:?}"
+        );
+
+        // 矛盾记录指向不存在的卡 → 读者会追一条不存在的冲突。
+        let mut dangling = k1.clone();
+        dangling.contradictions[0].card_id = "ghost".to_string();
+        let issues = lint_cards(&[dangling, card("k2", "发布", "release")], 2_000, 0);
+        assert!(
+            issues.iter().any(|i| i.kind == LintKind::BrokenLink),
+            "指向不存在卡的矛盾记录必须报断链：{issues:?}"
+        );
+    }
+
+    #[test]
+    fn legacy_cards_without_the_new_fields_still_deserialize() {
+        // 落盘的旧卡没有 anchors / contradictions；缺字段不能反序列化失败。
+        let legacy = serde_json::json!({
+            "id": "old",
+            "title": "旧卡",
+            "scope": "deploy",
+            "claims": ["deploy_target = windows"],
+            "evidence": ["docs/runbook.md#§2"],
+            "supersedes": null,
+            "superseded_by": null,
+            "updated_at": 1_000u64,
+            "confidence": 0.5,
+        });
+        let parsed: KnowledgeCard = serde_json::from_value(legacy).expect("旧卡必须能反序列化");
+        assert!(parsed.anchors.is_empty());
+        assert!(parsed.contradictions.is_empty());
+        assert!(!parsed.has_anchors());
+    }
+
+    #[test]
+    fn markdown_renders_anchor_and_contradiction_sections() {
+        let mut k = card("k1", "部署", "deploy");
+        k.anchors = vec!["kb://doc-a/chunk/3".to_string()];
+        k.contradictions = vec![Contradiction {
+            card_id: "k2".to_string(),
+            key: "deploy_target".to_string(),
+            our_value: "windows".to_string(),
+            their_value: None,
+            note: "待裁决".to_string(),
+        }];
+        let md = render_markdown(&k);
+        assert!(md.contains("## Anchors"), "{md}");
+        assert!(md.contains("kb://doc-a/chunk/3"), "{md}");
+        assert!(md.contains("## Contradictions"), "{md}");
+        assert!(md.contains("未记录"), "缺失的对方值必须如实标出：{md}");
     }
 
     #[test]
@@ -389,8 +577,7 @@ mod tests {
         let new = card("k2", "第二代", "deploy");
         supersede(&mut cards, "k1", new, 2_000).expect("第一次取代");
         let third = card("k3", "第三代", "deploy");
-        let error = supersede(&mut cards, "k1", third, 3_000)
-            .expect_err("历史卡不能再被取代");
+        let error = supersede(&mut cards, "k1", third, 3_000).expect_err("历史卡不能再被取代");
         assert!(error.to_string().contains("现役卡"), "{error}");
     }
 
@@ -423,7 +610,7 @@ mod tests {
         k4.claims = vec!["note without equals sign".to_string()];
         k4.evidence = vec!["a.md#x".to_string()];
         k4.updated_at = 1_000; // 新鲜，不撞过期
-        // 无 supersede、scope 无人共享 → 孤立页
+                               // 无 supersede、scope 无人共享 → 孤立页
 
         let cards = vec![k1, k2, k3, k4];
         let issues = lint_cards(&cards, 100_000, 10_000);
@@ -437,7 +624,11 @@ mod tests {
             LintKind::OrphanPage,
             LintKind::UnanchoredEvidence,
         ] {
-            assert!(kinds.contains(&expected), "缺 {}：{issues:?}", expected.label());
+            assert!(
+                kinds.contains(&expected),
+                "缺 {}：{issues:?}",
+                expected.label()
+            );
         }
         // 断言报告里矛盾双方都被点名（同 scope 两张卡）
         let contradictory: Vec<&str> = issues
@@ -471,9 +662,10 @@ mod tests {
         k2.evidence = vec!["docs/x.md#1".to_string()];
         let issues = lint_cards(&[k1, k2], 2_000, 10_000);
         assert!(
-            !issues
-                .iter()
-                .any(|i| matches!(i.kind, LintKind::DuplicateTitle | LintKind::ContradictoryClaims)),
+            !issues.iter().any(|i| matches!(
+                i.kind,
+                LintKind::DuplicateTitle | LintKind::ContradictoryClaims
+            )),
             "被取代卡不参与重复/矛盾判定：{issues:?}"
         );
     }

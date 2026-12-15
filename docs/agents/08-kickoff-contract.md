@@ -71,7 +71,7 @@
 ### R4 判据集合 = 全量调度项
 
 - **触发**：新增/修改任何门禁脚本；调整 `--all` 组合；声明「全量门禁通过」。
-- **违反判据**：脚本写好了但没被 `verify.sh` 调度（审计实测：**6 个较新门禁脚本未接线**，`check-commit-consistency.py` 零接线，见 [已知缺陷 backlog](../audit/2026-11-09-known-defects-backlog.md)）；`--all` 的条目数与 `scripts/gate-facts.json` 台账不一致（2026-11-17 实测 **61 项**，由 `scripts/check-gate-facts.py` 每次从 `verify.sh` 重算并比对六处文档断言；改脚本、改台账、改文档任一侧单独漂移都判红，把那句断言删掉也判红）；具名守卫从 `--all` dispatch 摘除而覆盖审计仍绿。
+- **违反判据**：脚本写好了但没被 `verify.sh` 调度（审计实测：**6 个较新门禁脚本未接线**，`check-commit-consistency.py` 零接线，见 [已知缺陷 backlog](../audit/2026-11-09-known-defects-backlog.md)）；`--all` 的条目数与 `scripts/gate-facts.json` 台账不一致（2026-12-14 实测 **73 项**，由 `scripts/check-gate-facts.py` 每次从 `verify.sh` 重算并比对六处文档断言；改脚本、改台账、改文档任一侧单独漂移都判红，把那句断言删掉也判红）；具名守卫从 `--all` dispatch 摘除而覆盖审计仍绿。
 - **载体与复核**：`scripts/verify.sh`；`scripts/gate-guard-manifest.json`；`scripts/check-gate-coverage.py`；`scripts/check-readme-claims.py`；`scripts/gate-facts.json`；`scripts/check-gate-facts.py`。
 
 ### R5 半修禁令
@@ -217,11 +217,11 @@
 
 | 代理量 | 真值 | 失真条件 | 后果 | 复核坐标（本树已实测） |
 |---|---|---|---|---|
-| 帧数 | 持续时长 | fps 是入参（`MIN_FPS=6` / `MAX_FPS=60`） | 同一帧数在 60 fps 是 X 秒、10 fps 是 6X 秒，同一判据差 6 倍 | [web_video.rs](file:///d:/Downloads/Marguerite/core/src/tools/web_video.rs#L182)（`frame_count(duration, fps)` 按 fps 换算）、[:73](file:///d:/Downloads/Marguerite/core/src/tools/web_video.rs#L73) |
-| 硬盘上文件存在 | 克隆后仍存在 | git 跟踪状态 | 未跟踪的守卫文件本机全绿、克隆上「文件不存在」直接炸（`check-gate-facts.py` / `check-drive-policy.py` / `gate-facts.json` 都这样炸过一次）；`artifacts/` 整目录忽略同理 | 反例 [check-gate-coverage.py:192](file:///d:/Downloads/Marguerite/scripts/check-gate-coverage.py#L192)（`.is_file()`）；直接观测量 [:197](file:///d:/Downloads/Marguerite/scripts/check-gate-coverage.py#L197)（`guard_files_tracked()`，`git ls-files --error-unmatch`）、[check-commit-consistency.py:346](file:///d:/Downloads/Marguerite/scripts/check-commit-consistency.py#L346)（`git ls-tree HEAD`）、[:363](file:///d:/Downloads/Marguerite/scripts/check-commit-consistency.py#L363)（空 blob 即 `git add -N` 的假跟踪）；`git ls-files artifacts` = 0 |
+| 帧数 | 持续时长 | fps 是入参（`MIN_FPS=6` / `MAX_FPS=60`） | 同一帧数在 60 fps 是 X 秒、10 fps 是 6X 秒，同一判据差 6 倍 | [web_video.rs](../../core/src/tools/web_video.rs#L182)（`frame_count(duration, fps)` 按 fps 换算）、[:73](../../core/src/tools/web_video.rs#L73) |
+| 硬盘上文件存在 | 克隆后仍存在 | git 跟踪状态 | 未跟踪的守卫文件本机全绿、克隆上「文件不存在」直接炸（`check-gate-facts.py` / `check-drive-policy.py` / `gate-facts.json` 都这样炸过一次）；`artifacts/` 整目录忽略同理 | 反例 [check-gate-coverage.py:192](../../scripts/check-gate-coverage.py#L192)（`.is_file()`）；直接观测量 [:197](../../scripts/check-gate-coverage.py#L197)（`guard_files_tracked()`，`git ls-files --error-unmatch`）、[check-commit-consistency.py:346](../../scripts/check-commit-consistency.py#L346)（`git ls-tree HEAD`）、[:363](../../scripts/check-commit-consistency.py#L363)（空 blob 即 `git add -N` 的假跟踪）；`git ls-files artifacts` = 0 |
 | 命令输出行数 | 条目数 | 表头 / 分隔行被算进去 | 同一份清单多报 2 条 | 泛化判据：解析前先按格式剔除表头，或直接用 `--format` 类机读输出 |
 
-**注：同一个 `.exists()`，一处为正一处为反，不要混。** 本规则**不否定** `.exists()` / `.is_file()` 本身 —— [check-doc-links.py:184](file:///d:/Downloads/Marguerite/scripts/check-doc-links.py#L184) 用它是对的，它问的是「文档里写的路径此刻能不能打开」，生成物、外部资源、gitignored 路径本来就该放行；本规则否定的是**拿它替代版本库状态**。当结论是「克隆后还在吗」时，`exists()` 在本机为真、在克隆上为假（除非该文件恰好已被跟踪），这不是偶发偏差而是系统性反相关：本机越绿，克隆上越可能红。
+**注：同一个 `.exists()`，一处为正一处为反，不要混。** 本规则**不否定** `.exists()` / `.is_file()` 本身 —— [check-doc-links.py:184](../../scripts/check-doc-links.py#L184) 用它是对的，它问的是「文档里写的路径此刻能不能打开」，生成物、外部资源、gitignored 路径本来就该放行；本规则否定的是**拿它替代版本库状态**。当结论是「克隆后还在吗」时，`exists()` 在本机为真、在克隆上为假（除非该文件恰好已被跟踪），这不是偶发偏差而是系统性反相关：本机越绿，克隆上越可能红。
 
 - **载体与复核**：R21（读数可不可信）与本条（测的量对不对）是两条线，不要混：R21 问「这个 0 是从哪来的、仪器开没开够」，R27 问「这个数是不是你要的那个性质」。复发检查挂 R23：改了代理量判据，就要有一条能让「旧代理量」失败的用例。上表坐标本树逐行实测过；原始审计里「浏览器截图字节数 vs 画面空白」「`pip list` 行数 vs 包数量」两行对应的实现不在本树（`core/src/browser/mod.rs` / `core/src/tools/manim_video.rs` 无对应代码），故不搬入，避免留下点不开的坐标。
 

@@ -1,0 +1,29 @@
+schema_version: 1
+module_path: core_engine/harness_and_ops
+title: 编排驱动与外部可观测能力集
+scope:
+    - core/src/harness/
+    - core/src/ops/
+    - core/src/usage/
+    - core/src/research/
+source_files: []
+depends_on: []
+related_to: []
+kk_module_id: 491ba607-aef2-4dfa-ba4f-549a121f9752
+kk_ordinal: 12
+kk_cards:
+    architecture_design:
+        id: 70a110f5-856d-4e20-a98c-ca875a1a9402
+        title: 编排驱动与外部可观测能力集
+    coding_conventions:
+        id: ad846743-52e8-4729-a6f1-8ec026f46518
+        title: 编排驱动与外部可观测能力集
+    overview:
+        id: 1ff49dae-3dec-4584-880b-3b0bd184e770
+        title: 编排驱动与外部可观测能力集
+    tech_stack:
+        id: 834c6c47-254b-4065-828d-c5573ddfa267
+        title: 编排驱动与外部可观测能力集
+    unique_setup_and_commands:
+        id: 6bf88e4f-9c89-453d-b71d-974663e9e9a9
+        title: 编排驱动与外部可观测能力集

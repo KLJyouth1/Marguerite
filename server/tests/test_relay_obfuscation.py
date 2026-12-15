@@ -327,6 +327,14 @@ def test_scrub_device_fields_unit(relay):
 def test_invalid_obfuscation_config_falls_back_to_l1(
         client, monkeypatch, relay, extra, reason_part):
     _enable(monkeypatch, MARGUERITE_RELAY_OBFUSCATION_ENABLED="true", **extra)
+    if extra.get("MARGUERITE_RELAY_HTTP2") == "true":
+        # 该参数固定验证「缺少 h2 时回退」；开发机安装 h2 后不能让环境
+        # 把用例变成合法 HTTP/2 配置。只模拟依赖缺失，不改变其他配置分支。
+        original_find_spec = relay.importlib.util.find_spec
+        monkeypatch.setattr(
+            relay.importlib.util, "find_spec",
+            lambda name: None if name == "h2" else original_find_spec(name),
+        )
     seen = _mock_upstream(relay)
     response = _post(client)
     # 回退：请求不被拒绝，仍以 L1 成功转发。

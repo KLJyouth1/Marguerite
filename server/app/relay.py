@@ -106,6 +106,8 @@
 
 from __future__ import annotations
 
+import hashlib
+import hmac
 import importlib.util
 import itertools
 import json
@@ -510,7 +512,8 @@ class _LiveMetering:
             ).fetchone()
         return row is not None
 
-    def consume(self, org_id: str, amount_tokens: int, usage_id: str) -> dict:
+    def consume(self, org_id: str, amount_tokens: int, usage_id: str,
+                event: dict | None = None) -> dict:
         from app.multitenant.quota import QuotaService
 
         service = QuotaService(self._db)
@@ -518,6 +521,7 @@ class _LiveMetering:
             self._user_id,
             org_id, "token", int(amount_tokens), usage_id,
             metering_state="METERED", traffic_class="production",
+            event=event,
         )
 
     def grace_used(self, org_id: str, period_start_ms: int) -> bool:
@@ -684,13 +688,36 @@ def _error(status_code: int, code: str, message: str) -> JSONResponse:
     )
 
 
+def _standalone_fallback(request: Request, exc: Exception) -> Exception | None:
+    """仓库 ApiError 在当前应用没有处理器时，转换成等价 HTTPException。
+
+    完整应用（create_app）注册了 ApiError 处理器 → 返回 None，调用方原样
+    重抛，保持 ``{"ok": false, "code", "error"}`` 信封不变；独立应用（本模块
+    契约：可独立测试，只依赖 fastapi / httpx / 标准库）没有该处理器，ApiError
+    穿透会变成未处理异常而不是 401/403 → 按原状态码与原 code 转成
+    HTTPException，由 FastAPI 默认处理器给出正确状态码。
+    """
+    if type(exc) in getattr(request.app, "exception_handlers", {}):
+        return None
+    from fastapi import HTTPException
+
+    return HTTPException(status_code=exc.status_code, detail=exc.code)
+
+
 def require_relay_identity(request: Request) -> dict:
     """读操作鉴权：与 account_api 相同的 current_identity（cookie 或 Bearer）。"""
     try:
         from app.multitenant.api import current_identity
+        from app.errors import ApiError
     except Exception as exc:  # 独立测试环境没有仓库包：按未登录处理。
         raise _unauthorized() from exc
-    return current_identity(request)
+    try:
+        return current_identity(request)
+    except ApiError as exc:
+        fallback = _standalone_fallback(request, exc)
+        if fallback is None:
+            raise
+        raise fallback from exc
 
 
 def require_relay_writer(request: Request) -> dict:
@@ -701,9 +728,16 @@ def require_relay_writer(request: Request) -> dict:
     """
     try:
         from app.multitenant.api import writable_identity
+        from app.errors import ApiError
     except Exception as exc:  # 独立测试环境没有仓库包：按未登录处理。
         raise _unauthorized() from exc
-    return writable_identity(request)
+    try:
+        return writable_identity(request)
+    except ApiError as exc:
+        fallback = _standalone_fallback(request, exc)
+        if fallback is None:
+            raise
+        raise fallback from exc
 
 
 def _unauthorized() -> Exception:
@@ -751,10 +785,221 @@ def _audit_log(*, user_id: str, model: str, status_code: int, elapsed_ms: int,
     )
 
 
+USAGE_CONTEXT_HEADER = "X-Marguerite-Usage-Context"
+USAGE_CONTEXT_VERSION = 1
+_USAGE_CONTEXT_MAX_CHARS = 8192
+_USAGE_CONTEXT_REQUEST_ID_MAX = 128
+_USAGE_CONTEXT_ID_MAX = 191
+_USAGE_CONTEXT_FIELDS = frozenset({
+    "request_id", "session_id", "conversation_id", "task_id", "run_id",
+    "tool_name", "mcp_server", "context_source", "category", "provider",
+})
+_USAGE_CONTEXT_CATEGORIES = frozenset({
+    "conversation", "task", "mcp", "other", "unclassified",
+})
+
+
+class UsageContextError(ValueError):
+    """受信用量上下文缺失、被篡改或证据不足。"""
+
+    def __init__(self, code: str, message: str) -> None:
+        super().__init__(message)
+        self.code = code
+
+
+def _usage_context_secret() -> str:
+    # 专用密钥优先；回退 SESSION_SECRET 只是复用部署已有的服务端秘密，
+    # 签名消息仍有独立的 v1 格式，不能把会话 token 当成上下文签名。
+    return (
+        os.environ.get("MARGUERITE_RELAY_USAGE_CONTEXT_SECRET", "").strip()
+        or os.environ.get("SESSION_SECRET", "").strip()
+    )
+
+
+# base64url 以 4 字符为一组补齐；命名常量避免出现裸魔法数。
+B64URL_GROUP = 4
+
+
+def _b64url_decode(segment: str) -> bytes:
+    import base64
+
+    padding = "=" * (-len(segment) % B64URL_GROUP)
+    return base64.urlsafe_b64decode(segment + padding)
+
+
+def _clean_context_field(name: str, value) -> str | None:
+    if value is None:
+        return None
+    if not isinstance(value, str):
+        raise UsageContextError(
+            "RELAY_USAGE_CONTEXT_INVALID", f"用量上下文 {name} 必须是字符串"
+        )
+    text = value.strip()
+    if not text:
+        return None
+    limit = _USAGE_CONTEXT_REQUEST_ID_MAX if name == "request_id" else _USAGE_CONTEXT_ID_MAX
+    if len(text) > limit:
+        raise UsageContextError(
+            "RELAY_USAGE_CONTEXT_INVALID", f"用量上下文 {name} 过长"
+        )
+    return text
+
+
+def verify_usage_context(
+    token: str,
+    *,
+    user_id: str,
+    raw_body: bytes,
+    secret: str | None = None,
+) -> dict:
+    """验证 Rust/pyengine 等受信执行端生成的用量上下文。
+
+    线上格式是一个紧凑 token：``v1.<payload_b64url>.<signature_b64url>``。
+    payload 为 UTF-8 JSON::
+
+        {"v":1,"user_id":"...","body_sha256":"<64 hex>","context":{...}}
+
+    signature = HMAC-SHA256(secret, ASCII("v1." + payload_b64url)) 的
+    base64url（无填充）。签名同时绑定用户和原始请求体，因此不能把一个
+    task/MCP 标记复制到另一段对话请求上。token 不是登录凭据，也不授予
+    任何模型或配额权限；它只决定已经发生的真实 usage 如何归类。
+
+    这里不接受 model、provider、prompt/completion/total、credits、amount
+    或 currency：这些只能由服务端根据请求模型、上游 usage 与实际定价
+    来源写入。请求体重哈希必须在 L3 scrub 之前计算/验证。
+    """
+    secret = secret if secret is not None else _usage_context_secret()
+    if not secret:
+        raise UsageContextError(
+            "RELAY_USAGE_CONTEXT_TRUST_NOT_CONFIGURED",
+            "服务端未配置用量上下文信任密钥",
+        )
+    if not token or len(token) > _USAGE_CONTEXT_MAX_CHARS:
+        raise UsageContextError("RELAY_USAGE_CONTEXT_INVALID", "用量上下文无效")
+    version, payload_segment, signature_segment = token.split(".", 2) if token.count(".") == 2 else ("", "", "")
+    if version != "v1" or not payload_segment or not signature_segment:
+        raise UsageContextError("RELAY_USAGE_CONTEXT_INVALID", "用量上下文格式无效")
+    try:
+        signing_input = f"v1.{payload_segment}".encode("ascii")
+    except UnicodeEncodeError as exc:
+        raise UsageContextError("RELAY_USAGE_CONTEXT_INVALID", "用量上下文编码无效") from exc
+    expected = hmac.new(
+        secret.encode("utf-8"), signing_input, hashlib.sha256
+    ).digest()
+    try:
+        supplied = _b64url_decode(signature_segment)
+    except Exception as exc:
+        raise UsageContextError("RELAY_USAGE_CONTEXT_INVALID", "用量上下文签名无效") from exc
+    if not hmac.compare_digest(expected, supplied):
+        raise UsageContextError("RELAY_USAGE_CONTEXT_SIGNATURE_INVALID", "用量上下文签名无效")
+    try:
+        payload = json.loads(_b64url_decode(payload_segment).decode("utf-8"))
+    except Exception as exc:
+        raise UsageContextError("RELAY_USAGE_CONTEXT_INVALID", "用量上下文 JSON 无效") from exc
+    if not isinstance(payload, dict) or payload.get("v") != USAGE_CONTEXT_VERSION:
+        raise UsageContextError("RELAY_USAGE_CONTEXT_INVALID", "用量上下文版本无效")
+    if not user_id or not hmac.compare_digest(
+        str(payload.get("user_id") or ""), str(user_id)
+    ):
+        raise UsageContextError("RELAY_USAGE_CONTEXT_USER_MISMATCH", "用量上下文不属于当前用户")
+    body_hash = hashlib.sha256(raw_body).hexdigest()
+    if not hmac.compare_digest(str(payload.get("body_sha256") or ""), body_hash):
+        raise UsageContextError("RELAY_USAGE_CONTEXT_BODY_MISMATCH", "用量上下文与请求体不匹配")
+    context = payload.get("context")
+    if not isinstance(context, dict):
+        raise UsageContextError("RELAY_USAGE_CONTEXT_INVALID", "用量上下文必须是对象")
+    unknown = set(context) - _USAGE_CONTEXT_FIELDS
+    if unknown:
+        raise UsageContextError("RELAY_USAGE_CONTEXT_FIELD_FORBIDDEN", "用量上下文包含不接受的字段")
+    cleaned = {
+        name: _clean_context_field(name, value)
+        for name, value in context.items()
+    }
+    category = cleaned.get("category")
+    if category is not None and category not in _USAGE_CONTEXT_CATEGORIES:
+        raise UsageContextError("RELAY_USAGE_CATEGORY_INVALID", "未知用量分类")
+    task_evidence = bool(
+        cleaned.get("task_id") or cleaned.get("run_id")
+        or category == "task" or cleaned.get("context_source") == "task"
+    )
+    mcp_evidence = bool(
+        cleaned.get("mcp_server")
+        or (cleaned.get("tool_name") and category == "mcp")
+        or category == "mcp" or cleaned.get("context_source") == "mcp"
+    )
+    if task_evidence and not (cleaned.get("task_id") or cleaned.get("run_id")):
+        raise UsageContextError(
+            "RELAY_USAGE_CONTEXT_EVIDENCE_REQUIRED", "task 分类必须带 task_id 或 run_id"
+        )
+    if mcp_evidence and not (cleaned.get("mcp_server") or cleaned.get("tool_name")):
+        raise UsageContextError(
+            "RELAY_USAGE_CONTEXT_EVIDENCE_REQUIRED", "mcp 分类必须带 mcp_server 或 tool_name"
+        )
+    if (task_evidence or mcp_evidence) and not cleaned.get("request_id"):
+        raise UsageContextError(
+            "RELAY_USAGE_CONTEXT_REQUEST_ID_REQUIRED", "task/mcp 上下文必须带稳定 request_id"
+        )
+    return {key: value for key, value in cleaned.items() if value is not None}
+
+
+def _request_usage_context(request: Request, *, user_id: str, raw_body: bytes) -> dict | None:
+    """None 表示普通 relay 请求；dict（可为空）表示已验证的执行端上下文。"""
+    token = request.headers.get(USAGE_CONTEXT_HEADER)
+    if not token:
+        return None
+    return verify_usage_context(token, user_id=user_id, raw_body=raw_body)
+
+
+def _reported_token(usage: dict | None, field: str) -> int | None:
+    if not isinstance(usage, dict) or field not in usage or usage[field] is None:
+        return None
+    value = usage[field]
+    if isinstance(value, bool) or (isinstance(value, float) and not value.is_integer()):
+        raise ValueError(f"{field} must be an integer")
+    number = int(value)
+    if number < 0:
+        raise ValueError(f"{field} must be non-negative")
+    return number
+
+
+def _reported_cached_tokens(usage: dict | None) -> int | None:
+    if not isinstance(usage, dict):
+        return None
+    value = usage.get("prompt_cache_hit_tokens")
+    if value is None:
+        details = usage.get("prompt_tokens_details")
+        if isinstance(details, dict):
+            value = details.get("cached_tokens")
+    if value is not None:
+        # 保留上游实际报数，不因缓存数与 prompt 的异常关系而改写审计值；
+        # 计费换算仍沿用 split_usage 的截断保护。
+        return _reported_token({"cached_tokens": value}, "cached_tokens")
+    miss = usage.get("prompt_cache_miss_tokens")
+    if miss is None:
+        return None
+    prompt = _reported_token(usage, "prompt_tokens")
+    miss_tokens = _reported_token(usage, "prompt_cache_miss_tokens")
+    if prompt is None or miss_tokens is None:
+        return None
+    return max(0, prompt - miss_tokens)
+
+
+def _consume_with_event(metering, org_id: str, total_tokens: int,
+                        usage_id: str, event: dict | None = None) -> dict:
+    """调用支持 Task4 明细的计量器。
+
+    生产 ``_LiveMetering``、QuotaService 与测试替身均接受 ``event``。
+    不做“不支持就丢弃明细”的静默降级：旧适配器会明确进入
+    ``consume-failed``，而不是扣账后让用量事件消失。
+    """
+    return metering.consume(org_id, total_tokens, usage_id, event=event)
+
+
 def record_usage_hook(*, user_id: str, model: str, usage: dict | None,
                       request_id: str | None = None, metering=None,
                       estimated_credits: int | None = None,
-                      grace_authorized: bool = False) -> dict:
+                      grace_authorized: bool = False,
+                      event: dict | None = None) -> dict:
     """用量记账钩子（P3：真接线，调 QuotaService.consume）。
 
     结算规则（定价文档 §3.3 / §8）：
@@ -777,14 +1022,42 @@ def record_usage_hook(*, user_id: str, model: str, usage: dict | None,
       调用方仍把上游响应原样返回用户。
     """
     credits_module = _credits_module()
-    in_miss, in_hit, out_tokens = credits_module.split_usage(usage)
-    total_tokens = in_miss + in_hit + out_tokens
+    try:
+        in_miss, in_hit, out_tokens = credits_module.split_usage(usage)
+        total_tokens = in_miss + in_hit + out_tokens
+        prompt_tokens = _reported_token(usage, "prompt_tokens")
+        completion_tokens = _reported_token(usage, "completion_tokens")
+        reported_total = _reported_token(usage, "total_tokens")
+        cached_tokens = _reported_cached_tokens(usage)
+    except (TypeError, ValueError, OverflowError):
+        correlation_id = str((event or {}).get("request_id") or request_id or uuid.uuid4().hex)
+        record = {
+            "user_id": user_id, "model": model, "recorded": False,
+            "reason": "usage-invalid", "billed": False, "credits": None,
+            "charged_tokens": 0, "charged_credits": 0, "deferred_credits": 0,
+            "duplicate": False, "usage_id": f"relay:{correlation_id}",
+            "org_id": None, "effect": None,
+        }
+        return record
+    correlation_id = str((event or {}).get("request_id") or request_id or uuid.uuid4().hex)
+    event_payload = dict(event or {})
+    # 这些字段只可能来自服务端已验证上下文与真实上游 usage；即使内部
+    # 调用方误传，也以实际 model/usage 覆盖，不接受客户端报数。
+    event_payload.update({
+        "request_id": correlation_id,
+        "provider": event_payload.get("provider"),
+        "model": model,
+        "prompt_tokens": prompt_tokens,
+        "cached_tokens": cached_tokens,
+        "completion_tokens": completion_tokens,
+        "total_tokens": reported_total,
+    })
     record = {
         "user_id": user_id,
         "model": model,
-        "prompt_tokens": (usage or {}).get("prompt_tokens"),
-        "completion_tokens": (usage or {}).get("completion_tokens"),
-        "total_tokens": (usage or {}).get("total_tokens"),
+        "prompt_tokens": prompt_tokens,
+        "completion_tokens": completion_tokens,
+        "total_tokens": reported_total,
         "recorded": False,
         "reason": None,
         "billed": False,
@@ -794,12 +1067,13 @@ def record_usage_hook(*, user_id: str, model: str, usage: dict | None,
         "deferred_credits": 0,
         "debt_recorded": False,
         "duplicate": False,
-        "usage_id": f"relay:{request_id or uuid.uuid4().hex}",
+        "usage_id": f"relay:{correlation_id}",
         "org_id": None,
         "effect": None,
     }
     if usage is None or total_tokens <= 0:
         # 无 usage 可结算：上游未报告用量，或上游报错无 usage——0 扣。
+        # 同时不写 METERED 事件，绝不把缺失用量折算成 0 或估算 token。
         record["reason"] = "usage-not-reported"
         return record
     if metering is None or not getattr(metering, "available", True):
@@ -824,16 +1098,23 @@ def record_usage_hook(*, user_id: str, model: str, usage: dict | None,
         #（计量当时不可用），仍不扣费、不伪造费率。
         record["reason"] = "model-not-priced"
         return record
+    # 积分是本站实际定价换算出的结算单位，不是上游金额；只有通过定价
+    # 表成功算出后才写入。上游未以独立字段上报法币金额时 amount_minor
+    # 保持 None，绝不把积分/估算成本伪装成实际上游金额。
     record["credits"] = credits
+    event_payload["credits"] = credits
     usage_id = record["usage_id"]
     try:
-        result = metering.consume(org_id, total_tokens, usage_id)
+        result = _consume_with_event(
+            metering, org_id=org_id, total_tokens=total_tokens,
+            usage_id=usage_id, event=event_payload,
+        )
     except Exception as exc:  # noqa: BLE001 - 计费失败绝不能掐断用户响应
         code = getattr(exc, "code", None) or getattr(exc, "args", [None])[0]
         if code == "QUOTA_NOT_CONFIGURED":
             record["reason"] = "quota-not-configured"
             return record
-        if code == "IDEMPOTENCY_CONFLICT":
+        if code in {"IDEMPOTENCY_CONFLICT", "REQUEST_ID_REPLAY_CONFLICT"}:
             record["reason"] = "idempotency-conflict"
             return record
         if code != "QUOTA_EXCEEDED":
@@ -844,7 +1125,7 @@ def record_usage_hook(*, user_id: str, model: str, usage: dict | None,
         return _settle_overdraft(
             record, metering=metering, org_id=org_id, usage_id=usage_id,
             total_tokens=total_tokens, credits=credits,
-            grace_authorized=grace_authorized,
+            grace_authorized=grace_authorized, event=event_payload,
         )
     record["recorded"] = True
     record["billed"] = bool(result.get("billed", True))
@@ -865,7 +1146,7 @@ def record_usage_hook(*, user_id: str, model: str, usage: dict | None,
 
 def _settle_overdraft(record: dict, *, metering, org_id: str, usage_id: str,
                       total_tokens: int, credits: int,
-                      grace_authorized: bool) -> dict:
+                      grace_authorized: bool, event: dict | None = None) -> dict:
     """结算超支：按账面剩余封顶扣一次，缺口记递延，并写宽限标记。
 
     余额内部分的积分按输出口径折算（``ceil(剩余 token / 2000)``，
@@ -885,7 +1166,10 @@ def _settle_overdraft(record: dict, *, metering, org_id: str, usage_id: str,
     charged_tokens = 0
     if remaining_tokens > 0:
         try:
-            capped = metering.consume(org_id, remaining_tokens, usage_id)
+            capped = _consume_with_event(
+                metering, org_id=org_id, total_tokens=remaining_tokens,
+                usage_id=usage_id, event=event,
+            )
             if capped.get("billed"):
                 charged_tokens = remaining_tokens
         except Exception:
@@ -1188,6 +1472,31 @@ async def relay_chat_completions(
     if payload.get("stream") is True:
         return _error(400, "RELAY_STREAM_UNSUPPORTED", "本批转发只支持非流式调用")
 
+    # 业务归因：无签名上下文的普通 /relay/chat/completions 默认是对话；
+    # 任何客户端自报的 category/task/run/mcp 字段都不读取。受信执行端
+    # （Rust/pyengine/MCP runner）必须签名并绑定用户与原始请求体。
+    try:
+        usage_context = _request_usage_context(
+            request, user_id=user_id, raw_body=raw_body
+        )
+    except UsageContextError as exc:
+        status_code = 403 if exc.code.endswith(("_INVALID", "_MISMATCH")) else 422
+        if exc.code == "RELAY_USAGE_CONTEXT_TRUST_NOT_CONFIGURED":
+            status_code = 503
+        return _error(status_code, exc.code, str(exc))
+    if usage_context is None:
+        usage_event: dict = {
+            "category": "conversation",
+            "context_source": "relay_conversation",
+        }
+    else:
+        # 已验证的内部执行上下文即使缺 category，也保持 unclassified；
+        # 不把“来自某个 runner”臆测成 task 或 mcp。
+        usage_event = usage_context
+    # 受信执行端可提供跨重试稳定的内部 request_id；普通客户端不能指定。
+    request_id = uuid.uuid4().hex
+    correlation_request_id = usage_event.get("request_id") or request_id
+
     # ── P3 积分计费：定价校验 → 熔断 → 余额预检 ──
     # 顺序（定价文档 §10）：白名单校验之后、发请求之前。预检只读账面，
     # 不写账、不预扣 token；真正的扣费在响应后按上游 usage 结算。
@@ -1196,7 +1505,6 @@ async def relay_chat_completions(
     # 决定 2：未配置配额的组织默认拦截（ORG_QUOTA_NOT_CONFIGURED）；
     # 决定 3：单用户未结欠账达 500 积分上限时拦截新任务并提示充值。
     credits_module = _credits_module()
-    request_id = uuid.uuid4().hex
     metering = _resolve_metering(request, user_id)
     estimated_credits: int | None = None
     grace_authorized = False
@@ -1393,10 +1701,21 @@ async def relay_chat_completions(
         _circuit_breaker(settings).record_failure(time.monotonic())
 
     usage = None
+    upstream_request_id = None
+    for header_name in ("x-request-id", "x-marguerite-request-id"):
+        candidate_id = (upstream.headers.get(header_name) or "").strip()
+        if 0 < len(candidate_id) <= _USAGE_CONTEXT_REQUEST_ID_MAX:
+            upstream_request_id = candidate_id
+            break
     try:
         upstream_json = upstream.json()
-        if isinstance(upstream_json, dict) and isinstance(upstream_json.get("usage"), dict):
-            usage = upstream_json["usage"]
+        if isinstance(upstream_json, dict):
+            if upstream_request_id is None and isinstance(upstream_json.get("id"), str):
+                candidate_id = upstream_json["id"].strip()
+                if 0 < len(candidate_id) <= _USAGE_CONTEXT_REQUEST_ID_MAX:
+                    upstream_request_id = candidate_id
+            if isinstance(upstream_json.get("usage"), dict):
+                usage = upstream_json["usage"]
     except ValueError:
         usage = None
     # ── P3 结算：响应后按上游 usage 实际结算 ──
@@ -1407,10 +1726,16 @@ async def relay_chat_completions(
     billing: dict | None = None
     record = None
     if metering is not None:
+        if not usage_event.get("request_id") and upstream_request_id:
+            # 没有受信内部关联时，上游响应 id 也可作为重放键；但上游重试
+            # 可能换 id，跨重试稳定的 request/run 关联仍须由执行端签名提供。
+            usage_event["request_id"] = upstream_request_id
+            correlation_request_id = upstream_request_id
         record = record_usage_hook(
-            user_id=user_id, model=model, usage=usage, request_id=request_id,
+            user_id=user_id, model=model, usage=usage,
+            request_id=correlation_request_id,
             metering=metering, estimated_credits=estimated_credits,
-            grace_authorized=grace_authorized,
+            grace_authorized=grace_authorized, event=usage_event,
         )
         billing = {
             "billed": record["billed"],

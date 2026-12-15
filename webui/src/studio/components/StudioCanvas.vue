@@ -4,14 +4,17 @@
  *
  * Two honest modes:
  *  - `flow`: the shot chain is computed from project.shots and drawn with real
- *    SVG connectors; each card owns its preview, script annotation, nine stage
- *    modules and asset strip. This is the default because a storyboard is a
- *    graph, not a pile of loose cards.
+ *    SVG connectors; each card is a storyboard frame — mono shot id + timecode,
+ *    a 16:9 thumbnail (broken images always fall back to a film-grain plate),
+ *    a 2-line annotation, the clip chips, and a footer with the three stage
+ *    states, the asset count and a per-shot regenerate. This is the default
+ *    because a storyboard is a graph, not a pile of loose cards.
  *  - `free`: the persisted `canvas.nodes` arrangement (drag / pan / zoom).
  *
- * The assembly drawer plays the selected clips in order, exports a manifest,
- * and can ask the gateway to concatenate them into a real MP4. The UI only
- * reports success after the backend asset exists.
+ * Below the canvas sit the storyboard strip (LibTV-style persistent index) and
+ * one production bar: the assembly plays the selected clips in order, exports a
+ * manifest, and can ask the gateway to concatenate them into a real MP4. The UI
+ * only reports success after the backend asset exists.
  */
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
@@ -20,7 +23,6 @@ import type { ContentType } from '@/api/contentSearch'
 import { useStudioStore } from '../store'
 import {
   QUALITY_CHECKS,
-  WORKFLOW_KINDS,
   activePrompt,
   assetUrl,
   formatBytes,
@@ -32,19 +34,34 @@ import {
   type WorkflowKind,
 } from '../model'
 import { canWire, firstFrameLinks, wireSourceOf, type WireSource } from '../wiring'
+import StudioTimeline from './StudioTimeline.vue'
+import StudioStoryboardStrip from './StudioStoryboardStrip.vue'
 
 const { t } = useI18n()
 const store = useStudioStore()
+/** 起手引导第 4 步之外，前三步都落到 StudioView 的既有工具位（互斥面板 / 参数面板）。 */
+type CanvasGuideStep = 'script' | 'workflow' | 'prompt' | 'assemble'
 const emit = defineEmits<{
   module: [payload: { shotId: string; kind: WorkflowKind }]
+  guide: [step: CanvasGuideStep]
 }>()
 
 type CanvasMode = 'flow' | 'free'
 const MODE_KEY = 'marguerite.studio.canvasMode'
-/** 首屏取景：细节优先，Fit 可看全卡。y 留出浮动工具条的高度，第一排卡片不会被压住。 */
-const FLOW_VIEW = { x: 20, y: 56, zoom: 0.85 }
-/** 画布顶部浮动工具条（标签 / 模式 / 缩放）占用的高度；Fit 与首屏都从这里往下排。 */
-const TOP_INSET = 52
+/** 空画布起手取景：引导卡靠左上，不被顶部悬浮岛压住。 */
+const IDLE_VIEW = { x: 28, y: 72, zoom: 1 }
+/** 起手四步（写剧本→拆镜头→生成→拼接）：全部复用现有 i18n key，不新增文案。 */
+const guideSteps = [
+  { step: 'script', label: 'studio.view.toolScript' },
+  { step: 'workflow', label: 'studio.view.toolWorkflow' },
+  { step: 'prompt', label: 'studio.view.tabPrompt' },
+  { step: 'assemble', label: 'studio.canvas.assembly' },
+] as const
+/** 画布上方悬浮分段岛占用的高度；Fit 与首屏取景都从这里往下排。 */
+const TOP_INSET = 64
+/** 首屏取景的缩放区间：卡面文字必须可读，也不把整条镜头链缩成一团。 */
+const FRAME_MIN_ZOOM = 0.7
+const FRAME_MAX_ZOOM = 1
 const mode = ref<CanvasMode>('flow')
 try {
   const saved = localStorage.getItem(MODE_KEY)
@@ -59,12 +76,15 @@ const dragging = ref<{ id: string; dx: number; dy: number } | null>(null)
 const panning = ref<{ x: number; y: number; vx: number; vy: number } | null>(null)
 const preview = ref<{ url: string; title: string } | null>(null)
 const searchOpen = ref(false)
-// The script rail is a summary by default. Keeping it expanded ate ~40px of a
-// 1080p viewport and clipped the bottom of the first node row (modules/assets).
-const scriptOpen = ref(false)
 const canvasPreset = ['canvas', 'media'] as ContentType[]
 const editingNote = ref('')
 const noteDraft = ref('')
+/** 展开长注释的镜头 id（默认两行裁切，避免卡片高度随文案浮动）。 */
+const openNote = ref('')
+/** 卡片悬停菜单（删除镜头 / 移出画布）—— 常驻按钮把卡头挤成三行，收进这里。 */
+const cardMenu = ref('')
+/** 加载失败的媒体 URL：裂图（before 截图里的 S1）一律回落为胶片底板。 */
+const failedMedia = ref<string[]>([])
 
 const project = computed(() => store.project)
 const zoom = computed(() => project.value?.canvas.viewport.zoom || 1)
@@ -89,13 +109,17 @@ function setMode(next: CanvasMode) {
 }
 
 // ---- flow layout --------------------------------------------------------- //
-const FLOW_W = 318
-const FLOW_H = 262
-const FLOW_GAP_X = 72
-const FLOW_GAP_Y = 92
+// 卡片高度是给定的（卡头 + 16:9 画面 + 两行注释 + 资产条 + 状态脚），
+// 连线与端口都沿卡头那条基线走，所以 FLOW_H 改动时要同步核对 CARD_SPINE。
+const FLOW_W = 340
+const FLOW_H = 332
+const FLOW_GAP_X = 64
+const FLOW_GAP_Y = 88
 const FLOW_X = 40
-const FLOW_Y = 32
+const FLOW_Y = 40
 const FLOW_COLS = 3
+/** 卡头基线（内边距 + 半行卡头）：连线、箭头、首帧端口共用这一条线。 */
+const CARD_SPINE = 17
 
 const flowPositions = computed(() => {
   const map = new Map<string, { x: number; y: number }>()
@@ -180,18 +204,6 @@ function posterForShot(shot: Shot): string {
   return still ? assetUrl(project.value!.id, still.id) : ''
 }
 
-function assetsForShot(shotId: string): Asset[] {
-  const all = (project.value?.assets || []).filter(asset => asset.lineage.shotId === shotId)
-  return all
-    .slice()
-    .sort((a, b) => {
-      if (a.kind === 'video' && b.kind !== 'video') return -1
-      if (a.kind !== 'video' && b.kind === 'video') return 1
-      return b.createdAt.localeCompare(a.createdAt)
-    })
-    .slice(0, 5)
-}
-
 // ---- edges --------------------------------------------------------------- //
 interface CanvasEdge {
   id: string
@@ -231,8 +243,10 @@ const baseEdges = computed<CanvasEdge[]>(() => {
       const to = flowPositions.value.get(shots.value[i + 1].id)
       if (!from || !to) continue
       const sameRow = Math.abs(from.y - to.y) < 10
+      // 同行：沿卡头基线水平走，箭头正对下一张卡的左缘中点（= 端口高度）。
+      // 换行：从上一张底边中点绕到下一张顶边中点，避免出现斜穿画面的长线。
       const d = sameRow
-        ? curveBetween(from.x + FLOW_W, from.y + FLOW_H / 2, to.x, to.y + FLOW_H / 2, true)
+        ? curveBetween(from.x + FLOW_W, from.y + CARD_SPINE, to.x, to.y + CARD_SPINE, true)
         : curveBetween(from.x + FLOW_W / 2, from.y + FLOW_H, to.x + FLOW_W / 2, to.y, false)
       list.push({
         id: `shot-${i}`,
@@ -273,9 +287,9 @@ const baseEdges = computed<CanvasEdge[]>(() => {
 })
 
 // ---- wiring：首帧接线 ---------------------------------------------------- //
-// 端口贴在卡片标题行的高度上（卡片内边距 + 标题行一半）；卡片本身 overflow:hidden，
+// 端口贴在卡片标题行的高度上（见 CARD_SPINE）；卡片本身 overflow:hidden，
 // 所以端口作为舞台里的独立元素渲染，不挂在卡片内部。
-const PORT_Y = 17
+const PORT_Y = CARD_SPINE
 
 interface PortSpot {
   nodeId: string
@@ -388,6 +402,12 @@ const MODULE_LABEL: Record<WorkflowKind, string> = {
   canvas: 'studio.workflow.nodeCanvas',
 }
 
+/**
+ * 卡脚只留三个真正决定「下一步做什么」的阶段状态（其余阶段在 Inspector /
+ * 工作流面板里）：9 枚等大 pill 没有层级，读不出进度，也压不出工业台的密度。
+ */
+const CARD_STAGES: WorkflowKind[] = ['script', 'prompt', 'generate']
+
 function modulesFor(shot: Shot) {
   return workflowNodesFor(project.value!, shot.id)
 }
@@ -401,6 +421,73 @@ function qualityIssues(shot: Shot): number {
     item => shot.quality?.checks?.[item.id]?.status === 'fail',
   ).length
 }
+
+// ---- card chrome --------------------------------------------------------- //
+function markMediaFailed(url: string) {
+  if (url && !failedMedia.value.includes(url)) failedMedia.value = [...failedMedia.value, url]
+}
+function mediaOk(url: string | null): boolean {
+  return Boolean(url) && !failedMedia.value.includes(url || '')
+}
+/** 缩略图可用 = 有地址且没被 @error 判死；否则一律走胶片底板（根治裂图）。 */
+function thumbSrc(shot: Shot): string {
+  const url = thumbForShot(shot)
+  return mediaOk(url) ? url || '' : ''
+}
+/** 卡脚「资产 N」用全量计数；逐条预览留在 production bar 与资产库。 */
+function assetCount(shotId: string): number {
+  return (project.value?.assets || []).filter(asset => asset.lineage.shotId === shotId).length
+}
+function noteLong(shot: Shot): boolean {
+  return (shot.note || shot.intent || '').trim().length > 78
+}
+/** 状态点只给一个 tooltip（沿用现有 workflow.status 词条，不新增 i18n key）。 */
+const SHOT_STATUS_LABEL: Record<Shot['status'], string> = {
+  draft: 'studio.workflow.status.idle',
+  prompted: 'studio.workflow.status.ready',
+  generating: 'studio.workflow.status.running',
+  generated: 'studio.workflow.status.done',
+  failed: 'studio.workflow.status.failed',
+}
+function shotStatusText(shot: Shot): string {
+  return t(SHOT_STATUS_LABEL[shot.status] || 'studio.workflow.status.idle')
+}
+function toggleNote(shot: Shot) {
+  openNote.value = openNote.value === shot.id ? '' : shot.id
+}
+/**
+ * 单镜头重生成（OiiOii 借鉴）：只给这一镜的当前提示词版本起一个新 job，
+ * 其余镜头的产物与作业不受影响 —— 复用 store.generate(shotId)，无新 RPC。
+ */
+function regenerateShot(shot: Shot) {
+  store.selectedShotId = shot.id
+  void store.generate(shot.id)
+}
+function shotGenerating(shot: Shot): boolean {
+  const job = project.value ? latestJob(project.value, shot.id) : null
+  return shot.status === 'generating' || job?.status === 'queued' || job?.status === 'running'
+}
+function canRegenerate(shot: Shot): boolean {
+  return Boolean(project.value)
+    && store.capabilities?.available === true
+    && !shotGenerating(shot)
+    && Boolean(activePrompt(shot))
+}
+
+/** 分镜时长缺省值：stage 与 shot 都未给出时长时记 0 秒（未知时长）。 */
+const DEFAULT_SHOT_DURATION_SEC = 0
+
+/** 分镜带（画布下方常驻索引）。 */
+const storyboardRows = computed(() =>
+  shots.value.map(shot => ({
+    id: shot.id,
+    index: shot.index,
+    title: shot.title || t('studio.canvas.shotFallback'),
+    thumb: thumbSrc(shot),
+    durationSec: shot.stage.durationSec || shot.durationSec || DEFAULT_SHOT_DURATION_SEC,
+    status: shot.status,
+  })),
+)
 
 // ---- interaction --------------------------------------------------------- //
 function nodeStyle(node: CanvasNode) {
@@ -477,6 +564,7 @@ function onPointerUp() {
 function onCanvasPointerDown(event: PointerEvent) {
   if (event.button !== 0) return
   linkMenu.value = null
+  cardMenu.value = ''
   panning.value = {
     x: event.clientX,
     y: event.clientY,
@@ -621,6 +709,46 @@ function fitView() {
   })
 }
 
+/** 首屏取景：把整条镜头链居中在可视区里，缩放锁在「文字读得清」的区间。 */
+function frameFlowView() {
+  const rect = viewportEl.value?.getBoundingClientRect()
+  const list = displayNodes.value
+  if (!rect || !list.length) {
+    store.setViewport(IDLE_VIEW, { markDirty: false })
+    return
+  }
+  const minX = Math.min(...list.map(node => node.x))
+  const minY = Math.min(...list.map(node => node.y))
+  const maxX = Math.max(...list.map(node => node.x + node.w))
+  const maxY = Math.max(...list.map(node => node.y + node.h))
+  const width = Math.max(1, maxX - minX)
+  const height = Math.max(1, maxY - minY)
+  const usableHeight = Math.max(240, rect.height - TOP_INSET)
+  const next = Math.min(
+    FRAME_MAX_ZOOM,
+    Math.max(FRAME_MIN_ZOOM, Math.min((rect.width - 56) / width, (usableHeight - 32) / height)),
+  )
+  store.setViewport({
+    x: Math.round((rect.width - width * next) / 2 - minX * next),
+    y: Math.round(TOP_INSET + (usableHeight - height * next) / 2 - minY * next),
+    zoom: Number(next.toFixed(3)),
+  }, { markDirty: false })
+}
+
+/** 分镜带点击 = 选中该镜头并把它的节点摆到可视区正中。 */
+function focusShot(shotId: string) {
+  store.selectedShotId = shotId
+  const rect = viewportEl.value?.getBoundingClientRect()
+  const node = displayNodes.value.find(item => item.kind === 'shot' && item.refId === shotId)
+  if (!rect || !node) return
+  const next = Math.min(1.1, Math.max(FRAME_MIN_ZOOM, zoom.value))
+  store.setViewport({
+    x: Math.round(rect.width / 2 - (node.x + node.w / 2) * next),
+    y: Math.round(TOP_INSET + (rect.height - TOP_INSET) / 2 - (node.y + node.h / 2) * next),
+    zoom: Number(next.toFixed(3)),
+  })
+}
+
 function selectNode(node: CanvasNode) {
   if (node.kind === 'shot') {
     store.selectedShotId = node.refId
@@ -683,111 +811,35 @@ function commitNote(shot: Shot) {
 // ---- assembly ------------------------------------------------------------ //
 // Keep the assembly as a dock: expanded by default it would eat the whole
 // viewport on a 1920x1080 desktop and hide the actual node cards.
-const assemblyOpen = ref(false)
-const assemblyOrder = ref<string[]>([])
-const excludedIds = ref<string[]>([])
-const assemblyPlaying = ref(false)
-const assemblyIndex = ref(0)
-const assembling = ref(false)
-
-function syncAssemblyOrder() {
-  const ids = shots.value.map(shot => shot.id)
-  assemblyOrder.value = [
-    ...assemblyOrder.value.filter(id => ids.includes(id)),
-    ...ids.filter(id => !assemblyOrder.value.includes(id)),
-  ]
-  excludedIds.value = excludedIds.value.filter(id => ids.includes(id))
-}
-
-watch(() => shots.value.map(shot => shot.id).join('|'), syncAssemblyOrder, { immediate: true })
-
-interface AssemblyItem {
-  shot: Shot
-  asset: Asset
-  included: boolean
-}
-
-const assemblyItems = computed<AssemblyItem[]>(() =>
-  assemblyOrder.value
-    .map((id) => {
-      const shot = shotById(id)
-      const asset = shot ? selectedClip(shot) : null
-      return shot && asset ? { shot, asset, included: !excludedIds.value.includes(id) } : null
-    })
-    .filter((item): item is AssemblyItem => item !== null),
-)
-
-const includedItems = computed(() => assemblyItems.value.filter(item => item.included))
-const assemblyDuration = computed(() =>
-  includedItems.value.reduce((sum, item) => sum + (item.shot.stage.durationSec || item.shot.durationSec || 0), 0),
-)
-
-function toggleIncluded(shotId: string) {
-  excludedIds.value = excludedIds.value.includes(shotId)
-    ? excludedIds.value.filter(id => id !== shotId)
-    : [...excludedIds.value, shotId]
-}
-
-function moveAssembly(shotId: string, delta: number) {
-  const index = assemblyOrder.value.indexOf(shotId)
-  const target = index + delta
-  if (index < 0 || target < 0 || target >= assemblyOrder.value.length) return
-  const next = [...assemblyOrder.value]
-  ;[next[index], next[target]] = [next[target], next[index]]
-  assemblyOrder.value = next
-}
-
-function currentAssemblyItem(): AssemblyItem | null {
-  return includedItems.value[assemblyIndex.value] || null
-}
-
-function startAssemblyPreview() {
-  if (!includedItems.value.length) return
-  assemblyIndex.value = 0
-  assemblyPlaying.value = true
-}
-
-function nextAssembly() {
-  if (assemblyIndex.value + 1 >= includedItems.value.length) {
-    assemblyPlaying.value = false
-    return
-  }
-  assemblyIndex.value += 1
-}
-
-async function exportAssemblyMp4() {
-  const data = project.value
-  if (!data || !includedItems.value.length || assembling.value) return
-  assembling.value = true
-  try {
-    const created = await store.renderAssembly(
-      includedItems.value.map(item => ({ shotId: item.shot.id, assetId: item.asset.id })),
-    )
-    if (created) {
-      preview.value = { url: assetUrl(data.id, created.id), title: created.name }
-    }
-  } finally {
-    assembling.value = false
-  }
-}
+/** 起手引导只要求展开底部序列；时间线常驻后该动作保留为聚焦选中片段。 */
+const assemblyOpen = ref(true)
 
 function exportAssemblyManifest() {
   const data = project.value
   if (!data) return
+  const clips = store.enabledSequenceClips()
   const payload = {
-    schema: 'marguerite.studio.assembly/v1',
+    schema: 'marguerite.studio.edl-manifest/v2',
     projectId: data.id,
     title: data.title,
+    revision: data.revision,
+    sequenceVersion: data.sequence.version,
     exportedAt: new Date().toISOString(),
-    durationSec: assemblyDuration.value,
-    segments: includedItems.value.map((item, index) => ({
+    durationSec: store.timelineDuration,
+    sequence: data.sequence,
+    segments: clips.map((clip, index) => ({
       index: index + 1,
-      shotId: item.shot.id,
-      shotIndex: item.shot.index,
-      title: item.shot.title,
-      assetId: item.asset.id,
-      durationSec: item.shot.stage.durationSec || item.shot.durationSec,
-      note: item.shot.note || '',
+      clipId: clip.id,
+      shotId: clip.shotId || '',
+      assetId: clip.assetId,
+      track: clip.track,
+      timelineStart: clip.timelineStart,
+      sourceIn: clip.sourceIn,
+      sourceOut: clip.sourceOut,
+      duration: clip.duration,
+      enabled: clip.enabled,
+      muted: clip.muted,
+      volume: clip.volume,
     })),
   }
   const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' })
@@ -804,19 +856,32 @@ watch(
   async id => {
     if (!id) return
     await nextTick()
-    // Flow mode gets a readable first view (detail first, Fit shows all cards).
-    if (mode.value === 'flow') store.setViewport(FLOW_VIEW)
+    // Flow mode gets a readable first view: the whole chain centred, never
+    // pinned to the top-left corner with dead space below it.
+    if (mode.value === 'flow') frameFlowView()
   },
   { immediate: true },
 )
 
+// 拆完镜头（0 → N）时重新取景一次，否则新链会画在当前视口之外。
+watch(
+  () => shots.value.length,
+  async (count, prev) => {
+    if (mode.value !== 'flow' || !count || prev) return
+    await nextTick()
+    frameFlowView()
+  },
+)
+
 function onGlobalKeydown(event: KeyboardEvent) {
+  // 时间线在 bubbling 阶段已处理 Delete/空格/方向键；不要把删除片段升级成删除整镜。
+  if (event.defaultPrevented) return
   if (event.key === 'Delete') {
     // A-06 同款：选中镜头后按 Delete 删除该镜头。输入框 / 文本域 /
     // 预览 / 搜索 / 播放 / 接线进行中时不触发，避免误触。
     const target = event.target as HTMLElement | null
     if (target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.isContentEditable)) return
-    if (preview.value || searchOpen.value || assemblyPlaying.value || wiring.value) return
+    if (preview.value || searchOpen.value || wiring.value) return
     if (store.selectedShotId) deleteShot(store.selectedShotId)
     return
   }
@@ -827,12 +892,25 @@ function onGlobalKeydown(event: KeyboardEvent) {
     wireTarget.value = null
   }
   linkMenu.value = null
+  cardMenu.value = ''
+  openNote.value = ''
   if (preview.value) preview.value = null
-  if (assemblyPlaying.value) assemblyPlaying.value = false
   if (searchOpen.value) searchOpen.value = false
 }
 
-onMounted(() => window.addEventListener('keydown', onGlobalKeydown))
+onMounted(async () => {
+  window.addEventListener('keydown', onGlobalKeydown)
+  await nextTick()
+  // immediate watch 跑在挂载前，量不到视口尺寸；这里补一次真实取景。
+  if (mode.value === 'flow' && project.value) frameFlowView()
+})
+
+/** 起手引导第 4 步（拼接）由 StudioView 触发：展开 production bar 的片段清单。 */
+function openAssembly() {
+  assemblyOpen.value = true
+}
+
+defineExpose({ openAssembly })
 
 onBeforeUnmount(() => {
   window.removeEventListener('keydown', onGlobalKeydown)
@@ -844,48 +922,6 @@ onBeforeUnmount(() => {
 
 <template>
   <section class="studio-canvas" data-testid="studio-canvas">
-    <header class="studio-canvas__bar">
-      <span class="studio-canvas__label">{{ t('studio.canvas.title') }}</span>
-      <div class="mode-switch" role="group" :aria-label="t('studio.canvas.mode')">
-        <button
-          type="button"
-          class="mode-switch__btn"
-          :class="{ 'is-on': mode === 'flow' }"
-          @click="setMode('flow')"
-        >
-          {{ t('studio.canvas.modeFlow') }}
-        </button>
-        <button
-          type="button"
-          class="mode-switch__btn"
-          :class="{ 'is-on': mode === 'free' }"
-          @click="setMode('free')"
-        >
-          {{ t('studio.canvas.modeFree') }}
-        </button>
-      </div>
-      <span class="studio-canvas__hint" :class="{ 'is-wiring': wiring }" data-testid="canvas-hint">
-        <template v-if="wiring">
-          {{ wireTarget && canWire(wireSource, wireTarget) ? t('studio.canvas.wirePickTarget') : t('studio.canvas.wireHint') }}
-        </template>
-        <template v-else>
-          {{ mode === 'flow' ? t('studio.canvas.hintFlow') : t('studio.canvas.hint') }} · {{ t('studio.canvas.wireHintShort') }}
-        </template>
-      </span>
-      <div class="studio-canvas__tools">
-        <button class="mini" type="button" @click="zoomBy(0.9)">−</button>
-        <span class="mini-num">{{ Math.round(zoom * 100) }}%</span>
-        <button class="mini" type="button" @click="zoomBy(1.1)">＋</button>
-        <button class="mini" type="button" @click="fitView">{{ t('studio.canvas.fit') }}</button>
-        <button v-if="mode === 'free'" class="mini" type="button" @click="store.resetCanvas()">
-          {{ t('studio.canvas.relayout') }}
-        </button>
-        <button class="mini" type="button" data-testid="canvas-content-search" @click="searchOpen = true">
-          {{ t('contentSearch.openShort') }}
-        </button>
-      </div>
-    </header>
-
     <ContentSearchPanel
       v-if="searchOpen"
       :open="searchOpen"
@@ -893,43 +929,6 @@ onBeforeUnmount(() => {
       :preset-project="project?.id || ''"
       @close="searchOpen = false"
     />
-
-    <div v-if="mode === 'flow' && project" class="script-rail" :class="{ 'is-open': scriptOpen }">
-      <div class="script-rail__head">
-        <button
-          type="button"
-          class="script-rail__toggle"
-          :aria-expanded="scriptOpen"
-          @click="scriptOpen = !scriptOpen"
-        >
-          <span class="script-rail__chev">{{ scriptOpen ? '▾' : '▸' }}</span>
-          <span class="script-rail__title">{{ t('studio.canvas.scriptTitle') }}</span>
-        </button>
-        <span class="script-rail__meta">
-          {{ t('studio.canvas.scriptMeta', { scenes: project.scenes.length, shots: shots.length }) }}
-        </span>
-        <span v-if="!scriptOpen" class="script-rail__inline">
-          {{ project.brief.logline || project.brief.style || t('studio.canvas.scriptEmpty') }}
-        </span>
-      </div>
-      <p v-if="scriptOpen" class="script-rail__logline">
-        {{ project.brief.logline || project.brief.style || t('studio.canvas.scriptEmpty') }}
-      </p>
-      <div v-if="scriptOpen" class="script-rail__beats">
-        <button
-          v-for="shot in shots"
-          :key="shot.id"
-          type="button"
-          class="beat"
-          :class="{ 'is-active': shot.id === store.selectedShotId }"
-          :title="shot.action || shot.title"
-          @click="store.selectedShotId = shot.id"
-        >
-          <b>S{{ shot.index }}</b>
-          <span>{{ shot.action || shot.title || t('studio.canvas.shotFallback') }}</span>
-        </button>
-      </div>
-    </div>
 
     <div
       ref="viewportEl"
@@ -951,11 +950,31 @@ onBeforeUnmount(() => {
       >
         <svg class="edges" :width="stageExtent.width" :height="stageExtent.height" aria-hidden="true">
           <defs>
-            <marker id="studio-arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
-              <path d="M 0 0 L 10 5 L 0 10 z" fill="currentColor" />
+            <!-- markerUnits=userSpaceOnUse：箭头大小不随 stroke-width 抖动，
+                 refX 落在尖端，箭头正好停在节点边缘而不是扎进卡里。 -->
+            <marker
+              id="studio-arrow"
+              viewBox="0 0 10 10"
+              refX="9.5"
+              refY="5"
+              markerWidth="9"
+              markerHeight="9"
+              markerUnits="userSpaceOnUse"
+              orient="auto-start-reverse"
+            >
+              <path d="M 0 0.6 L 9.5 5 L 0 9.4 Z" fill="currentColor" />
             </marker>
-            <marker id="studio-arrow-link" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
-              <path d="M 0 0 L 10 5 L 0 10 z" style="fill: var(--accent)" />
+            <marker
+              id="studio-arrow-link"
+              viewBox="0 0 10 10"
+              refX="9.5"
+              refY="5"
+              markerWidth="9"
+              markerHeight="9"
+              markerUnits="userSpaceOnUse"
+              orient="auto-start-reverse"
+            >
+              <path d="M 0 0.6 L 9.5 5 L 0 9.4 Z" style="fill: var(--accent)" />
             </marker>
           </defs>
           <path
@@ -1051,122 +1070,160 @@ onBeforeUnmount(() => {
           @click.stop="selectNode(node)"
         >
           <template v-if="node.kind === 'shot' && shotById(node.refId)">
+            <!-- 卡头：等宽镜号 + 标题 + 等宽 timecode + 状态点。删除类动作收进 ⋯ 菜单，
+                 不再让两颗常驻按钮把卡头挤成三行。 -->
             <div class="card__head">
               <span class="card__index">S{{ shotById(node.refId)!.index }}</span>
               <span class="card__title">{{ shotById(node.refId)!.title || t('studio.canvas.shotFallback') }}</span>
-              <span class="dot" :class="`dot--${shotById(node.refId)!.status}`" />
+              <span class="card__time">
+                {{ shotById(node.refId)!.stage.durationSec || shotById(node.refId)!.durationSec || 0 }}s
+                · {{ Math.round(shotById(node.refId)!.stage.focalLengthMm || 0) }}mm
+              </span>
+              <span
+                class="dot"
+                :class="`dot--${shotById(node.refId)!.status}`"
+                :title="shotStatusText(shotById(node.refId)!)"
+              />
+              <button
+                type="button"
+                class="card__more"
+                :class="{ 'is-on': cardMenu === node.id }"
+                :aria-expanded="cardMenu === node.id"
+                :aria-label="t('studio.canvas.deleteShot')"
+                :data-testid="`studio-shot-menu-${shotById(node.refId)!.id}`"
+                @click.stop="cardMenu = cardMenu === node.id ? '' : node.id"
+              >⋯</button>
               <!-- 删除镜头（A-06 同类）：级联删镜头、分场引用、画布节点与工作流
-                   节点/连线；已生成的视频文件不删。文案暂用中文原文，待补
-                   studio.canvas.deleteShot / removeFromCanvas i18n 键。 -->
-              <button
-                type="button"
-                class="mini card__delete"
-                :data-testid="`studio-shot-delete-${shotById(node.refId)!.id}`"
-                :title="t('studio.canvas.deleteShotTitle')"
-                @click.stop="deleteShot(shotById(node.refId)!.id)"
-              >{{ t('studio.canvas.deleteShot') }}</button>
-              <button
-                v-if="mode === 'free'"
-                type="button"
-                class="mini card__delete"
-                :data-testid="`studio-node-remove-${node.id}`"
-                :title="t('studio.canvas.removeShotNodeTitle')"
-                @click.stop="removeNode(node.id)"
-              >{{ t('studio.canvas.removeFromCanvas') }}</button>
+                   节点/连线；已生成的视频文件不删；沿用既有防抖保存，无撤销。 -->
+              <div v-if="cardMenu === node.id" class="card__menu" @pointerdown.stop>
+                <button
+                  type="button"
+                  class="card__menu-item"
+                  :data-testid="`studio-shot-delete-${shotById(node.refId)!.id}`"
+                  :title="t('studio.canvas.deleteShotTitle')"
+                  @click.stop="deleteShot(shotById(node.refId)!.id); cardMenu = ''"
+                >{{ t('studio.canvas.deleteShot') }}</button>
+                <button
+                  v-if="mode === 'free'"
+                  type="button"
+                  class="card__menu-item"
+                  :data-testid="`studio-node-remove-${node.id}`"
+                  :title="t('studio.canvas.removeShotNodeTitle')"
+                  @click.stop="removeNode(node.id); cardMenu = ''"
+                >{{ t('studio.canvas.removeFromCanvas') }}</button>
+              </div>
             </div>
+
+            <!-- 16:9 画面：加载失败一律回落成带镜号的胶片底板（before 截图的 S1 裂图）。 -->
             <div
               class="shot-media"
+              :class="{ 'is-live': Boolean(thumbSrc(shotById(node.refId)!)) }"
               @click.stop="openShotPreview(shotById(node.refId)!)"
               @mouseenter="hoverVideo($event, true)"
               @mouseleave="hoverVideo($event, false)"
             >
               <video
-                v-if="thumbForShot(shotById(node.refId)!)"
-                :src="thumbForShot(shotById(node.refId)!) || ''"
+                v-if="thumbSrc(shotById(node.refId)!)"
+                :src="thumbSrc(shotById(node.refId)!)"
                 :poster="posterForShot(shotById(node.refId)!) || undefined"
                 :preload="posterForShot(shotById(node.refId)!) ? 'none' : 'metadata'"
                 muted
                 loop
                 playsinline
                 @loadedmetadata="primeVideo"
+                @error="markMediaFailed(thumbSrc(shotById(node.refId)!))"
               />
-              <div v-else class="card__empty">
-                {{ activePrompt(shotById(node.refId)!) ? t('studio.canvas.toGenerate') : t('studio.canvas.noPrompt') }}
+              <div v-else class="shot-media__plate">
+                <span class="plate__id">S{{ shotById(node.refId)!.index }}</span>
+                <span class="plate__hint">
+                  {{ activePrompt(shotById(node.refId)!) ? t('studio.canvas.toGenerate') : t('studio.canvas.noPrompt') }}
+                </span>
               </div>
-              <span v-if="thumbForShot(shotById(node.refId)!)" class="shot-media__badge">
+              <span v-if="thumbSrc(shotById(node.refId)!)" class="shot-media__badge">
                 {{ t('studio.canvas.preview') }}
+              </span>
+              <span v-if="shotGenerating(shotById(node.refId)!)" class="shot-media__progress">
+                {{ t('studio.canvas.generating', { progress: latestJob(project!, shotById(node.refId)!.id)?.progress || 0 }) }}
               </span>
             </div>
 
-            <div class="shot-note" @click.stop>
+            <!-- 注释：主文本色 + 两行裁切，展开时在卡内浮层里读全文，编辑仍走 textarea。 -->
+            <div
+              class="shot-note"
+              :class="{ 'is-open': openNote === shotById(node.refId)!.id }"
+              @click.stop
+            >
+              <div class="shot-note__head">
+                <span class="shot-note__label">{{ t('studio.canvas.annotation') }}</span>
+                <span class="shot-note__ops">
+                  <button
+                    v-if="noteLong(shotById(node.refId)!)"
+                    type="button"
+                    class="note-op"
+                    :aria-expanded="openNote === shotById(node.refId)!.id"
+                    :aria-label="t('common.edit')"
+                    :data-testid="`studio-shot-note-toggle-${shotById(node.refId)!.id}`"
+                    @click="toggleNote(shotById(node.refId)!)"
+                  >{{ openNote === shotById(node.refId)!.id ? '▴' : '▾' }}</button>
+                  <button
+                    v-if="openNote === shotById(node.refId)!.id || editingNote !== shotById(node.refId)!.id"
+                    type="button"
+                    class="note-op note-op--text"
+                    :data-testid="`studio-shot-note-edit-${shotById(node.refId)!.id}`"
+                    @click="startNote(shotById(node.refId)!)"
+                  >{{ t('common.edit') }}</button>
+                </span>
+              </div>
               <textarea
                 v-if="editingNote === shotById(node.refId)!.id"
                 v-model="noteDraft"
                 class="shot-note__input"
-                rows="2"
+                rows="4"
                 :placeholder="t('studio.canvas.notePlaceholder')"
                 @blur="commitNote(shotById(node.refId)!)"
                 @keydown.enter.exact.prevent="commitNote(shotById(node.refId)!)"
                 @keydown.esc="editingNote = ''"
               />
-              <button v-else type="button" class="shot-note__button" @click="startNote(shotById(node.refId)!)">
-                <span class="shot-note__label">{{ t('studio.canvas.annotation') }}</span>
-                <span class="shot-note__text">
-                  {{ shotById(node.refId)!.note || shotById(node.refId)!.intent || t('studio.canvas.noteEmpty') }}
+              <div v-else class="shot-note__text" :class="{ 'is-clamped': openNote !== shotById(node.refId)!.id }">
+                {{ shotById(node.refId)!.note || shotById(node.refId)!.intent || t('studio.canvas.noteEmpty') }}
+              </div>
+            </div>
+
+            <!-- 卡脚：三段阶段状态（其余阶段在 Inspector / 流程面板）+ 资产数 + 单镜头重生成。 -->
+            <div class="card__foot" @click.stop>
+              <span class="stage-dots">
+                <button
+                  v-for="kind in CARD_STAGES"
+                  :key="kind"
+                  type="button"
+                  class="stage-dot"
+                  :class="`is-${moduleStatus(shotById(node.refId)!, kind)}`"
+                  :title="`${t(MODULE_LABEL[kind])} · ${t(`studio.workflow.status.${moduleStatus(shotById(node.refId)!, kind)}`)}`"
+                  :data-testid="`studio-shot-${kind}-${shotById(node.refId)!.id}`"
+                  @click="openModule(shotById(node.refId)!, kind)"
+                >
+                  <span class="stage-dot__bul" />
+                  <span class="stage-dot__label">{{ t(MODULE_LABEL[kind]) }}</span>
+                </button>
+              </span>
+              <span class="card__foot-tail">
+                <span v-if="qualityIssues(shotById(node.refId)!)" class="quality-badge">
+                  QA {{ qualityIssues(shotById(node.refId)!) }}
                 </span>
-              </button>
-            </div>
-
-            <div class="modules" @click.stop>
-              <button
-                v-for="kind in WORKFLOW_KINDS"
-                :key="kind"
-                type="button"
-                class="module"
-                :class="`s--${moduleStatus(shotById(node.refId)!, kind)}`"
-                :title="`${t(MODULE_LABEL[kind])} · ${t(`studio.workflow.status.${moduleStatus(shotById(node.refId)!, kind)}`)}`"
-                @click="openModule(shotById(node.refId)!, kind)"
-              >
-                <span class="module__dot" />
-                <span class="module__label">{{ t(MODULE_LABEL[kind]) }}</span>
-              </button>
-            </div>
-
-            <div class="asset-strip" @click.stop>
-              <button
-                v-for="asset in assetsForShot(shotById(node.refId)!.id)"
-                :key="asset.id"
-                type="button"
-                class="asset-thumb"
-                :class="{ 'is-selected': asset.id === shotById(node.refId)!.selectedClipAssetId }"
-                :data-kind="asset.kind"
-                :title="`${asset.name} · ${formatBytes(asset.bytes)}`"
-                @click="openAsset(asset.id)"
-              >
-                <!-- 卡片资产条只做“有/无”提示，预加载 28 条视频元数据会触发网关限流。 -->
-                <video v-if="asset.kind === 'video'" :src="assetUrl(project!.id, asset.id)" muted preload="none" />
-                <img
-                  v-else-if="asset.kind === 'image'"
-                  :src="assetUrl(project!.id, asset.id)"
-                  :alt="asset.name"
-                  loading="lazy"
-                  decoding="async"
-                />
-                <span>{{ asset.kind === 'video' ? 'V' : asset.kind === 'image' ? 'I' : 'A' }}</span>
-              </button>
-              <span v-if="!assetsForShot(shotById(node.refId)!.id).length" class="asset-strip__empty">
-                {{ t('studio.canvas.assetsEmpty') }}
-              </span>
-            </div>
-
-            <div class="card__meta">
-              <span>{{ shotById(node.refId)!.stage.durationSec || 0 }}s</span>
-              <span>{{ Math.round(shotById(node.refId)!.stage.focalLengthMm || 0) }}mm</span>
-              <span v-if="qualityIssues(shotById(node.refId)!)" class="quality-badge">
-                QA {{ qualityIssues(shotById(node.refId)!) }}
-              </span>
-              <span v-if="latestJob(project!, shotById(node.refId)!.id)?.status === 'running'" class="card__running">
-                {{ t('studio.canvas.generating', { progress: latestJob(project!, shotById(node.refId)!.id)?.progress || 0 }) }}
+                <button
+                  type="button"
+                  class="foot-count"
+                  :data-testid="`studio-shot-assets-${shotById(node.refId)!.id}`"
+                  @click="openModule(shotById(node.refId)!, 'asset')"
+                >{{ assetCount(shotById(node.refId)!.id) }} {{ t('studio.canvas.assetLabel') }}</button>
+                <button
+                  type="button"
+                  class="regen"
+                  :disabled="!canRegenerate(shotById(node.refId)!)"
+                  :title="t('studio.prompt.retry')"
+                  :data-testid="`studio-shot-regenerate-${shotById(node.refId)!.id}`"
+                  @click="regenerateShot(shotById(node.refId)!)"
+                >{{ t('studio.prompt.generateVideo') }}</button>
               </span>
             </div>
           </template>
@@ -1178,7 +1235,7 @@ onBeforeUnmount(() => {
               <button
                 v-if="mode === 'free'"
                 type="button"
-                class="mini card__delete"
+                class="card__kill"
                 :data-testid="`studio-node-remove-${node.id}`"
                 :title="t('studio.canvas.removeAssetNodeTitle')"
                 @click.stop="removeNode(node.id)"
@@ -1186,19 +1243,21 @@ onBeforeUnmount(() => {
             </div>
             <div class="card__media">
               <video
-                v-if="assetById(node.refId)!.kind === 'video'"
+                v-if="assetById(node.refId)!.kind === 'video' && mediaOk(assetUrl(project!.id, node.refId))"
                 :src="assetUrl(project!.id, node.refId)"
                 muted
                 playsinline
                 preload="metadata"
                 @loadedmetadata="primeVideo"
+                @error="markMediaFailed(assetUrl(project!.id, node.refId))"
               />
               <img
-                v-else-if="assetById(node.refId)!.kind === 'image'"
+                v-else-if="assetById(node.refId)!.kind === 'image' && mediaOk(assetUrl(project!.id, node.refId))"
                 :src="assetUrl(project!.id, node.refId)"
                 :alt="assetById(node.refId)!.name"
                 loading="lazy"
                 decoding="async"
+                @error="markMediaFailed(assetUrl(project!.id, node.refId))"
               />
               <div v-else class="card__empty">{{ t('studio.canvas.assetEmpty') }}</div>
             </div>
@@ -1214,7 +1273,7 @@ onBeforeUnmount(() => {
               <button
                 v-if="mode === 'free'"
                 type="button"
-                class="mini card__delete"
+                class="card__kill"
                 :data-testid="`studio-node-remove-${node.id}`"
                 :title="t('studio.canvas.removeNodeTitle')"
                 @click.stop="removeNode(node.id)"
@@ -1223,87 +1282,87 @@ onBeforeUnmount(() => {
             <div class="card__note">{{ t('studio.canvas.noteBody') }}</div>
           </template>
         </article>
-
-        <p v-if="!displayNodes.length" class="studio-canvas__empty">{{ t('studio.canvas.empty') }}</p>
       </div>
-    </div>
 
-    <section class="assembly" :class="{ 'is-collapsed': !assemblyOpen }">
-      <header class="assembly__bar">
-        <button type="button" class="assembly__toggle" @click="assemblyOpen = !assemblyOpen">
-          <span class="assembly__title">{{ t('studio.canvas.assembly') }}</span>
-          <span class="assembly__meta">
-            {{ t('studio.canvas.assemblyMeta', { included: includedItems.length, total: assemblyItems.length, seconds: assemblyDuration }) }}
-          </span>
-        </button>
-        <div class="assembly__actions">
-          <button type="button" class="mini" :disabled="!includedItems.length" @click="startAssemblyPreview">
-            {{ t('studio.canvas.assemblyPreview') }}
-          </button>
-          <button type="button" class="mini" :disabled="!includedItems.length" @click="exportAssemblyManifest">
-            {{ t('studio.canvas.assemblyExport') }}
-          </button>
-          <button
-            type="button"
-            class="mini assembly__render"
-            :disabled="!includedItems.length || assembling"
-            @click="exportAssemblyMp4"
-          >
-            {{ assembling ? t('studio.canvas.assemblyRendering') : t('studio.canvas.assemblyRender') }}
-          </button>
-        </div>
-      </header>
-      <div v-if="assemblyOpen" class="assembly__strip">
-        <div v-for="(item, index) in assemblyItems" :key="item.shot.id" class="assembly__item" :class="{ 'is-off': !item.included }">
-          <button
-            type="button"
-            class="assembly__thumb"
-            :title="item.asset.name"
-            @click="openAsset(item.asset.id)"
-          >
-            <video
-              :src="assetUrl(project!.id, item.asset.id)"
-              :poster="posterForShot(item.shot) || undefined"
-              muted
-              preload="none"
-            />
-            <span>▶ S{{ item.shot.index }}</span>
-          </button>
-          <div class="assembly__body">
-            <span class="assembly__name">{{ item.shot.title || item.asset.name }}</span>
-            <span class="assembly__time">
-              {{ index + 1 }} · {{ item.shot.stage.durationSec || item.shot.durationSec }}s
-            </span>
+      <!-- 空画布起手引导（B-7）：写剧本→拆镜头→生成→拼接，点击直达对应工具。
+           文字走 --text/--text-muted 主层级，不再用暗琥珀小字（B-8）。 -->
+      <div v-if="!displayNodes.length" class="canvas-guide" data-testid="studio-canvas-guide">
+        <span class="canvas-guide__eyebrow">{{ t('studio.view.title') }}</span>
+        <p class="canvas-guide__desc">{{ t('studio.view.subtitle') }}</p>
+        <ol class="canvas-guide__steps">
+          <template v-for="(step, index) in guideSteps" :key="step.step">
+            <li>
+              <button
+                type="button"
+                class="canvas-guide__btn"
+                :data-testid="`studio-guide-${step.step}`"
+                @click.stop="emit('guide', step.step)"
+              >
+                <span class="canvas-guide__num">{{ index + 1 }}</span>
+                <span class="canvas-guide__label">{{ t(step.label) }}</span>
+              </button>
+            </li>
+            <li v-if="index < guideSteps.length - 1" class="canvas-guide__arrow" aria-hidden="true">→</li>
+          </template>
+        </ol>
+      </div>
+
+      <!-- 取景器收到画布右下角：原来这里是第三条横带（标签 / 模式 / 缩放），
+           现在只保留模式、缩放、适配、检索，浮在画布上不再占一行。 -->
+      <div class="canvas-vitals">
+        <span class="canvas-vitals__hint" :class="{ 'is-wiring': wiring }" data-testid="canvas-hint">
+          <template v-if="wiring">
+            {{ wireTarget && canWire(wireSource, wireTarget) ? t('studio.canvas.wirePickTarget') : t('studio.canvas.wireHint') }}
+          </template>
+          <template v-else>
+            {{ mode === 'flow' ? t('studio.canvas.hintFlow') : t('studio.canvas.hint') }} · {{ t('studio.canvas.wireHintShort') }}
+          </template>
+        </span>
+        <div class="canvas-vitals__row">
+          <div class="mode-switch" role="group" :aria-label="t('studio.canvas.mode')">
+            <button
+              type="button"
+              class="mode-switch__btn"
+              :class="{ 'is-on': mode === 'flow' }"
+              @click="setMode('flow')"
+            >
+              {{ t('studio.canvas.modeFlow') }}
+            </button>
+            <button
+              type="button"
+              class="mode-switch__btn"
+              :class="{ 'is-on': mode === 'free' }"
+              @click="setMode('free')"
+            >
+              {{ t('studio.canvas.modeFree') }}
+            </button>
           </div>
-          <div class="assembly__item-actions">
-            <button type="button" class="mini" :title="t('studio.canvas.moveUp')" @click="moveAssembly(item.shot.id, -1)">↑</button>
-            <button type="button" class="mini" :title="t('studio.canvas.moveDown')" @click="moveAssembly(item.shot.id, 1)">↓</button>
-            <button type="button" class="mini" @click="toggleIncluded(item.shot.id)">
-              {{ item.included ? t('studio.canvas.exclude') : t('studio.canvas.include') }}
+          <div class="canvas-vitals__zoom">
+            <button class="vital" type="button" :aria-label="t('studio.canvas.mode')" @click="zoomBy(0.9)">−</button>
+            <span class="vital-num">{{ Math.round(zoom * 100) }}%</span>
+            <button class="vital" type="button" @click="zoomBy(1.1)">＋</button>
+            <button class="vital vital--wide" type="button" @click="fitView">{{ t('studio.canvas.fit') }}</button>
+            <button v-if="mode === 'free'" class="vital vital--wide" type="button" @click="store.resetCanvas()">
+              {{ t('studio.canvas.relayout') }}
+            </button>
+            <button class="vital vital--wide" type="button" data-testid="canvas-content-search" @click="searchOpen = true">
+              {{ t('contentSearch.openShort') }}
             </button>
           </div>
         </div>
-        <p v-if="!assemblyItems.length" class="assembly__empty">{{ t('studio.canvas.assemblyEmpty') }}</p>
-      </div>
-    </section>
-
-    <div v-if="assemblyPlaying && currentAssemblyItem()" class="studio-canvas__preview" @click.self="assemblyPlaying = false">
-      <div class="preview-box">
-        <div class="preview-box__head">
-          <span>S{{ currentAssemblyItem()!.shot.index }} · {{ currentAssemblyItem()!.shot.title }}</span>
-          <span>{{ assemblyIndex + 1 }} / {{ includedItems.length }}</span>
-        </div>
-        <video
-          :key="currentAssemblyItem()!.asset.id"
-          :src="assetUrl(project!.id, currentAssemblyItem()!.asset.id)"
-          controls
-          autoplay
-          playsinline
-          @ended="nextAssembly"
-        />
-        <button class="mini" type="button" @click="assemblyPlaying = false">{{ t('studio.canvas.close') }}</button>
       </div>
     </div>
+
+    <StudioStoryboardStrip
+      :rows="storyboardRows"
+      :selected-id="store.selectedShotId"
+      @select="focusShot"
+    />
+
+    <StudioTimeline
+      @export-manifest="exportAssemblyManifest"
+      @preview-asset="openAsset($event.id)"
+    />
 
     <div v-if="preview" class="studio-canvas__preview" @click.self="preview = null">
       <div class="preview-box">
@@ -1325,169 +1384,218 @@ onBeforeUnmount(() => {
 .studio-canvas {
   display: flex;
   flex-direction: column;
-  min-height: 350px;
+  flex: 1;
+  min-height: 0;
   border: 1px solid var(--border);
-  border-radius: var(--radius-lg);
-  background: var(--bg-surface);
+  border-radius: var(--radius-md);
+  /* 台面本身用最深的一档：分镜带与 production bar 才读得出「压在画布下面」。 */
+  background: var(--bg);
   overflow: hidden;
 }
-.studio-canvas__bar {
+/* ---- 空画布起手引导卡：靠左上，灵动岛（top 8 + ~40px）之下 ---- */
+.canvas-guide {
+  position: absolute;
+  top: 56px; /* 悬浮岛占位 ~48px + 8px 间隙；与 IDLE_VIEW 起手取景同一坐标系 */
+  left: var(--sp-4);
+  z-index: 3;
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-2);
+  width: min(430px, calc(100% - 2 * var(--sp-4)));
+  padding: var(--sp-3);
+  border: 1px dashed color-mix(in srgb, var(--border-strong) 70%, transparent);
+  border-radius: var(--radius-md);
+  background: color-mix(in srgb, var(--bg-elevated) 74%, transparent);
+  backdrop-filter: blur(10px);
+}
+.canvas-guide__eyebrow {
+  color: var(--text-muted);
+  font-family: var(--font-mono);
+  font-size: var(--fs-2xs);
+  font-weight: 600;
+  letter-spacing: var(--eyebrow-track);
+  text-transform: uppercase;
+}
+/* 描述与步骤标签都是主文本级对比度（B-8：禁止暗琥珀小字）。 */
+.canvas-guide__desc {
+  color: var(--text);
+  font-size: var(--fs-xs);
+  line-height: 1.55;
+}
+.canvas-guide__steps {
   display: flex;
   align-items: center;
-  gap: 10px;
-  padding: var(--sp-2) var(--sp-3);
-  border-bottom: 1px solid var(--border);
-  font-size: 12px;
-  flex: 0 0 auto;
+  flex-wrap: wrap;
+  gap: var(--sp-1);
+  list-style: none;
 }
-.studio-canvas__label {
-  font-weight: 600;
-  letter-spacing: 0.04em;
+.canvas-guide__btn {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-2);
+  padding: var(--sp-1) var(--sp-3) var(--sp-1) var(--sp-1);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-pill);
+  background: var(--bg-surface);
   color: var(--text);
+  font: inherit;
+  font-size: var(--fs-xs);
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: border-color var(--dur-fast) var(--ease-standard),
+    background var(--dur-fast) var(--ease-standard);
 }
-.studio-canvas__hint {
-  color: var(--text-dim);
-  font-size: 11px;
+.canvas-guide__btn:hover {
+  border-color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 10%, var(--bg-surface));
+}
+.canvas-guide__num {
+  display: grid;
+  place-items: center;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--accent) 18%, transparent);
+  color: var(--text);
+  font-family: var(--font-mono);
+  font-size: var(--fs-2xs);
+  font-variant-numeric: tabular-nums;
+}
+.canvas-guide__arrow {
+  color: var(--text-muted);
+  font-size: var(--fs-xs);
+}
+/* ---- 取景器：浮在画布右下角，不再占一条横带 ---- */
+.canvas-vitals {
+  position: absolute;
+  right: var(--sp-3);
+  bottom: var(--sp-3);
+  z-index: 8;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: var(--sp-2);
+  pointer-events: none;
+}
+.canvas-vitals__hint {
+  max-width: 340px;
+  padding: 2px 8px;
+  border-radius: var(--radius-pill);
+  background: color-mix(in srgb, var(--bg) 78%, transparent);
+  color: var(--text-muted);
+  font-size: var(--fs-2xs);
+  line-height: 1.6;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+  backdrop-filter: blur(8px);
+  pointer-events: auto;
 }
-.studio-canvas__tools {
-  margin-left: auto;
+.canvas-vitals__hint.is-wiring {
+  color: var(--accent);
+  white-space: normal;
+}
+.canvas-vitals__row {
   display: flex;
   align-items: center;
-  gap: 6px;
-  flex: 0 0 auto;
-}
-.mode-switch {
-  display: inline-flex;
+  gap: var(--sp-2);
+  padding: 3px;
   border: 1px solid var(--border);
   border-radius: var(--radius-pill);
+  background: color-mix(in srgb, var(--bg-surface) 92%, transparent);
+  box-shadow: var(--shadow-md);
+  backdrop-filter: blur(10px);
+  pointer-events: auto;
+}
+.canvas-vitals__zoom {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-1);
+  padding-right: 3px;
+}
+/* 模式分段控件住进右下角取景胶囊：外壳由 canvas-vitals__row 提供，
+   分段自身扁平，只留一条 hairline 与缩放簇分隔。 */
+.mode-switch {
+  display: inline-flex;
+  align-items: center;
+  padding-right: var(--sp-1);
+  border: 0;
+  border-right: 1px solid var(--hairline);
+  border-radius: 0;
+  background: transparent;
   overflow: hidden;
 }
 .mode-switch__btn {
-  padding: 3px 9px;
+  padding: 3px 10px;
   border: 0;
+  border-radius: var(--radius-pill);
   background: transparent;
-  color: var(--text-dim);
-  font-size: 11px;
+  color: var(--text-muted);
+  font: inherit;
+  font-size: var(--fs-2xs);
+  letter-spacing: var(--eyebrow-track);
+  text-transform: uppercase;
   cursor: pointer;
+  transition: color var(--dur-fast) var(--ease-standard),
+    background var(--dur-fast) var(--ease-standard);
 }
 .mode-switch__btn.is-on {
   color: var(--text);
-  background: var(--bg-elevated);
+  background: color-mix(in srgb, var(--accent) 16%, var(--bg-elevated));
 }
+.vital {
+  display: grid;
+  place-items: center;
+  min-width: 24px;
+  height: 24px;
+  padding: 0 var(--sp-2);
+  border: 0;
+  border-radius: var(--radius-pill);
+  background: transparent;
+  color: var(--text-muted);
+  font: inherit;
+  font-size: var(--fs-2xs);
+  cursor: pointer;
+  transition: color var(--dur-fast) var(--ease-standard),
+    background var(--dur-fast) var(--ease-standard);
+}
+.vital:hover {
+  color: var(--text);
+  background: var(--bg-hover);
+}
+.vital--wide {
+  font-family: var(--font-mono);
+  letter-spacing: var(--eyebrow-track);
+  text-transform: uppercase;
+}
+.vital-num {
+  min-width: 42px;
+  color: var(--text);
+  font-family: var(--font-mono);
+  font-size: var(--fs-2xs);
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+}
+/* 预览浮层里的小按钮（关闭 / 下载）沿用同一套皮肤。 */
 .mini {
-  padding: 3px 8px;
-  font-size: 11px;
+  padding: var(--sp-1) var(--sp-3);
   color: var(--text-muted);
   background: var(--bg-elevated);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-md);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-control);
+  font-size: var(--fs-xs);
   cursor: pointer;
+  transition: color var(--dur-fast) var(--ease-standard),
+    border-color var(--dur-fast) var(--ease-standard);
 }
 .mini:hover:not(:disabled) {
   color: var(--text);
-  background: var(--bg-hover);
+  border-color: color-mix(in srgb, var(--accent) 60%, var(--border-strong));
 }
 .mini:disabled {
   opacity: 0.45;
   cursor: default;
-}
-.mini-num {
-  font-variant-numeric: tabular-nums;
-  color: var(--text-dim);
-  min-width: 40px;
-  text-align: center;
-}
-
-.script-rail {
-  flex: 0 0 auto;
-  border-bottom: 1px solid var(--border);
-  padding: 8px 12px 7px;
-  background: color-mix(in srgb, var(--accent) 4%, var(--bg-surface));
-}
-.script-rail__head {
-  display: flex;
-  align-items: center;
-  gap: var(--sp-2);
-}
-.script-rail__toggle {
-  display: inline-flex;
-  align-items: center;
-  gap: 3px;
-  padding: 0;
-  border: 0;
-  background: transparent;
-  color: inherit;
-  cursor: pointer;
-}
-.script-rail__chev {
-  font-size: 11px;
-  color: var(--text-dim);
-}
-.script-rail__inline {
-  flex: 1;
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  font-size: 11px;
-  color: var(--text-muted);
-}
-.script-rail__title {
-  font-size: 12px;
-  font-weight: 700;
-  color: var(--text);
-}
-.script-rail__meta {
-  font-size: 11px;
-  color: var(--text-dim);
-}
-.script-rail__logline {
-  margin: 2px 0 6px;
-  font-size: 11px;
-  color: var(--text-muted);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-.script-rail__beats {
-  display: flex;
-  gap: 5px;
-  overflow-x: auto;
-  padding-bottom: 2px;
-}
-.beat {
-  flex: 0 0 auto;
-  max-width: 230px;
-  display: flex;
-  align-items: baseline;
-  gap: 5px;
-  padding: 3px 7px;
-  border: 1px solid var(--border);
-  border-radius: var(--radius-pill);
-  background: var(--bg-elevated);
-  color: var(--text-dim);
-  font-size: 11px;
-  cursor: pointer;
-}
-.beat:hover,
-.beat.is-active {
-  color: var(--text);
-  border-color: color-mix(in srgb, var(--accent) 55%, var(--border));
-}
-.beat.is-active {
-  background: color-mix(in srgb, var(--accent) 12%, var(--bg-elevated));
-}
-.beat b {
-  color: var(--accent);
-  font-variant-numeric: tabular-nums;
-}
-.beat span {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 
 .studio-canvas__viewport {
@@ -1495,9 +1603,11 @@ onBeforeUnmount(() => {
   flex: 1;
   min-height: 0;
   overflow: hidden;
+  /* dark studio 底：顶部一层极淡的琥珀舞台光，加同一种点阵网格。 */
   background-image:
-    radial-gradient(circle at 1px 1px, color-mix(in srgb, var(--text) 9%, transparent) 1px, transparent 0);
-  background-size: 24px 24px;
+    radial-gradient(120% 80% at 50% -10%, color-mix(in srgb, var(--accent) 7%, transparent), transparent 62%),
+    radial-gradient(circle at 1px 1px, color-mix(in srgb, var(--text) 10%, transparent) 1px, transparent 0);
+  background-size: 100% 100%, 22px 22px;
   cursor: grab;
   touch-action: none;
 }
@@ -1514,23 +1624,26 @@ onBeforeUnmount(() => {
   left: 0;
   top: 0;
   pointer-events: none;
-  color: color-mix(in srgb, var(--accent) 50%, transparent);
+  color: color-mix(in srgb, var(--accent) 62%, transparent);
   overflow: visible;
 }
 .edge {
   fill: none;
   stroke: color-mix(in srgb, var(--text) 22%, transparent);
-  stroke-width: 1.4;
+  stroke-width: 1.2;
   stroke-dasharray: 5 5;
   opacity: 0.72;
 }
+/* 镜头链：琥珀发丝线 + 落点在卡片右缘基线上的箭头，线不再断在半空。 */
 .edge--shot {
-  stroke: color-mix(in srgb, var(--accent) 55%, transparent);
+  stroke: color-mix(in srgb, var(--accent) 62%, transparent);
+  stroke-width: 1.25;
   stroke-dasharray: none;
+  opacity: 0.9;
 }
 .edge.is-active {
   stroke: var(--accent);
-  stroke-width: 2;
+  stroke-width: 1.75;
   opacity: 1;
 }
 /* 首帧接线：实线、全强调色，和「顺序衔接」的虚线箭头一眼分得开；橡皮筋是同色的短虚线。 */
@@ -1613,15 +1726,12 @@ onBeforeUnmount(() => {
   border-color: var(--accent);
   box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 45%, transparent), var(--shadow-md);
 }
-.studio-canvas__hint.is-wiring {
-  color: var(--accent);
-}
 .wire-chip {
   position: absolute;
   z-index: 6;
   display: flex;
   align-items: center;
-  gap: 4px;
+  gap: var(--sp-1);
   transform: translate(-50%, -50%);
   white-space: nowrap;
 }
@@ -1658,21 +1768,26 @@ onBeforeUnmount(() => {
 .wire-chip__unlink:hover {
   border-color: var(--danger);
 }
+/* ---- 节点卡：制片台的最小可读单元 ---- */
 .card {
   position: absolute;
   display: flex;
   flex-direction: column;
-  gap: 5px;
-  padding: var(--sp-2);
+  gap: var(--sp-2);
+  padding: 11px;
   box-sizing: border-box;
   border: 1px solid var(--border);
-  border-radius: var(--radius-lg);
+  border-radius: var(--radius-md);
   background: var(--bg-elevated);
-  box-shadow: var(--shadow-md);
+  box-shadow: var(--shadow-md), inset 0 1px 0 color-mix(in srgb, var(--text) 7%, transparent);
   cursor: pointer;
   user-select: none;
   overflow: hidden;
-  transition: opacity var(--dur-fast) var(--ease-standard);
+  transition: opacity var(--dur-fast) var(--ease-standard),
+    border-color var(--dur-fast) var(--ease-standard);
+}
+.card:hover {
+  border-color: color-mix(in srgb, var(--accent) 45%, var(--border));
 }
 .card.is-active {
   border-color: var(--accent);
@@ -1684,49 +1799,142 @@ onBeforeUnmount(() => {
 .card__head {
   display: flex;
   align-items: center;
-  gap: 6px;
-  font-size: 11px;
-  flex: 0 0 auto;
-}
-/* 卡片删除按钮：贴到 head 右端；危险操作只用文字按钮，不做红色强调
-   （与画布其余 mini 按钮同一视觉层级，避免误点时的视觉惊吓）。 */
-.card__delete {
-  margin-left: auto;
+  gap: var(--sp-2);
+  height: 26px;
   flex: 0 0 auto;
 }
 .card__index {
-  font-variant-numeric: tabular-nums;
-  font-weight: 700;
+  flex: 0 0 auto;
   color: var(--accent);
+  font-family: var(--font-mono);
+  font-size: var(--fs-xs);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: var(--eyebrow-track);
 }
 .card__index--asset {
-  color: var(--text-dim);
-  letter-spacing: 0.08em;
+  color: var(--text-muted);
+  letter-spacing: var(--eyebrow-track);
+  text-transform: uppercase;
 }
 .card__title {
   flex: 1;
+  min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
   color: var(--text);
+  font-size: var(--fs-sm);
+  font-weight: 600;
+  line-height: 1.3;
+}
+/* 等宽 timecode：主文本级对比度，不再是暗琥珀小字。 */
+.card__time {
+  flex: 0 0 auto;
+  color: var(--text-muted);
+  font-family: var(--font-mono);
+  font-size: var(--fs-xs);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
 }
 .dot {
-  width: 7px;
-  height: 7px;
+  flex: 0 0 auto;
+  width: 8px;
+  height: 8px;
   border-radius: 50%;
   background: var(--text-dim);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--bg-elevated) 70%, transparent);
 }
 .dot--prompted { background: var(--warn); }
-.dot--generating { background: var(--accent); }
+.dot--generating { background: var(--accent); box-shadow: 0 0 8px var(--accent); }
 .dot--generated { background: var(--ok); }
 .dot--failed { background: var(--danger); }
+.card__more {
+  position: relative;
+  flex: 0 0 auto;
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: var(--radius-xs);
+  background: transparent;
+  color: var(--text-muted);
+  font: inherit;
+  font-size: var(--fs-sm);
+  line-height: 1;
+  cursor: pointer;
+  opacity: 0;
+  transition: opacity var(--dur-fast) var(--ease-standard),
+    color var(--dur-fast) var(--ease-standard),
+    border-color var(--dur-fast) var(--ease-standard);
+}
+.card:hover .card__more,
+.card__more.is-on,
+.card__more:focus-visible {
+  opacity: 1;
+}
+.card__more:hover,
+.card__more.is-on {
+  color: var(--text);
+  border-color: var(--border-strong);
+  background: var(--bg-hover);
+}
+.card__menu {
+  position: absolute;
+  top: 34px;
+  right: 11px;
+  z-index: 9;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 168px;
+  padding: var(--sp-1);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-sm);
+  background: var(--bg-elevated);
+  box-shadow: var(--shadow-lg);
+}
+.card__menu-item {
+  padding: var(--sp-1) var(--sp-2);
+  border: 0;
+  border-radius: var(--radius-xs);
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  font-size: var(--fs-xs);
+  text-align: left;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.card__menu-item:hover {
+  background: var(--bg-hover);
+  color: var(--danger);
+}
+.card__kill {
+  flex: 0 0 auto;
+  padding: 3px 7px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-xs);
+  background: var(--bg-surface);
+  color: var(--text-muted);
+  font: inherit;
+  font-size: var(--fs-2xs);
+  cursor: pointer;
+  white-space: nowrap;
+}
+.card__kill:hover {
+  color: var(--danger);
+  border-color: color-mix(in srgb, var(--danger) 55%, var(--border));
+}
+
 .shot-media {
   position: relative;
-  height: 86px;
-  flex: 0 0 86px;
+  flex: 0 0 auto;
+  width: 100%;
+  aspect-ratio: 16 / 9;
   border-radius: var(--radius-sm);
   overflow: hidden;
-  background: color-mix(in srgb, var(--text) 7%, transparent);
+  background: color-mix(in srgb, var(--text) 7%, var(--bg-surface));
   display: grid;
   place-items: center;
 }
@@ -1737,180 +1945,308 @@ onBeforeUnmount(() => {
   object-fit: cover;
   display: block;
 }
+/* 无资产 / 加载失败：齿孔胶片底板 + 大号等宽镜号（不是裂图图标）。 */
+.shot-media__plate {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--sp-1);
+  background:
+    linear-gradient(
+      180deg,
+      color-mix(in srgb, var(--text) 9%, transparent) 0 7px,
+      transparent 7px calc(100% - 7px),
+      color-mix(in srgb, var(--text) 9%, transparent) calc(100% - 7px) 100%
+    ),
+    repeating-linear-gradient(
+      90deg,
+      color-mix(in srgb, var(--text) 12%, transparent) 0 6px,
+      transparent 6px 16px
+    );
+}
+.plate__id {
+  color: var(--text-muted);
+  font-family: var(--font-mono);
+  font-size: var(--fs-lg);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.06em;
+}
+.plate__hint {
+  padding: 1px 7px;
+  border-radius: var(--radius-pill);
+  background: color-mix(in srgb, var(--bg) 66%, transparent);
+  color: var(--text-muted);
+  font-size: var(--fs-2xs);
+}
 .shot-media__badge {
   position: absolute;
-  right: 5px;
-  bottom: 5px;
-  padding: 1px 5px;
-  border-radius: var(--radius-sm);
-  background: color-mix(in srgb, var(--bg) 72%, transparent);
+  right: 6px;
+  bottom: 6px;
+  padding: 1px 6px;
+  border-radius: var(--radius-pill);
+  background: color-mix(in srgb, var(--bg) 76%, transparent);
   color: var(--text);
-  font-size: 11px;
+  font-size: var(--fs-2xs);
+  letter-spacing: var(--eyebrow-track);
+  text-transform: uppercase;
   opacity: 0;
   transition: opacity var(--dur-fast) linear;
 }
 .shot-media:hover .shot-media__badge {
   opacity: 1;
 }
-.card__empty {
-  font-size: 11px;
-  color: var(--text-dim);
-  text-align: center;
-  padding: 6px;
+/* 生成态只在画面条上标一次（真源仍是 toolbar，这里只是就地反馈）。 */
+.shot-media__progress {
+  position: absolute;
+  left: 6px;
+  top: 6px;
+  padding: 1px 6px;
+  border-radius: var(--radius-pill);
+  background: color-mix(in srgb, var(--bg) 76%, transparent);
+  color: var(--accent);
+  font-family: var(--font-mono);
+  font-size: var(--fs-2xs);
+  font-variant-numeric: tabular-nums;
 }
 .shot-note {
-  flex: 0 0 auto;
-  min-height: 25px;
-}
-.shot-note__button {
+  position: relative;
   display: flex;
-  width: 100%;
-  align-items: baseline;
-  gap: 5px;
-  padding: 2px 4px;
-  border: 1px solid transparent;
-  border-radius: var(--radius-sm);
-  background: transparent;
-  color: var(--text-muted);
-  font-size: 11px;
-  text-align: left;
-  cursor: text;
+  flex-direction: column;
+  gap: 3px;
+  /* 2026-12-03 截图实测：这里原是 `flex: 1 1 auto; min-height: 0`，与 .card__media
+     的 `flex: 1` 同向抢高——332px 定高卡里画面区把注释压到不足一行，
+     两行裁切的文字被父级 overflow 拦腰裁字。注释区改为按内容占高
+     （head + 两行 clamp 的固定预算），剩余高度全给画面；展开态是
+     卡内绝对浮层（is-open），不再回流撑卡。 */
+  flex: 0 0 auto;
+  min-height: 0;
 }
-.shot-note__button:hover {
-  border-color: var(--border);
-  background: var(--bg-hover);
+.shot-note__head {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-1);
 }
 .shot-note__label {
-  flex: 0 0 auto;
-  color: var(--accent);
+  flex: 1;
+  min-width: 0;
+  color: var(--text-muted);
+  font-family: var(--font-mono);
+  font-size: var(--fs-2xs);
   font-weight: 600;
-}
-.shot-note__text {
+  letter-spacing: var(--eyebrow-track);
+  text-transform: uppercase;
   overflow: hidden;
-  white-space: nowrap;
   text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.shot-note__ops {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  flex: 0 0 auto;
+}
+.note-op {
+  min-width: 20px;
+  padding: 1px 5px;
+  border: 1px solid transparent;
+  border-radius: var(--radius-xs);
+  background: transparent;
+  color: var(--text-muted);
+  font: inherit;
+  font-size: var(--fs-2xs);
+  line-height: 1.4;
+  cursor: pointer;
+}
+.note-op:hover {
+  color: var(--text);
+  border-color: var(--border-strong);
+  background: var(--bg-hover);
+}
+.note-op--text {
+  font-family: var(--font-mono);
+  letter-spacing: var(--eyebrow-track);
+  text-transform: uppercase;
+}
+/* 注释正文：--text 主色、两行裁切；展开时改为卡内浮层，不再挤卡高。 */
+.shot-note__text {
+  color: var(--text);
+  font-size: var(--fs-xs);
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+.shot-note__text.is-clamped {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  overflow: hidden;
+}
+.shot-note.is-open {
+  position: absolute;
+  inset: 42px 0 44px;
+  z-index: 6;
+  gap: var(--sp-1);
+  padding: var(--sp-2);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-sm);
+  background: var(--bg-elevated);
+  box-shadow: var(--shadow-md);
+}
+.shot-note.is-open .shot-note__text {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  font-size: var(--fs-sm);
 }
 .shot-note__input {
   width: 100%;
   box-sizing: border-box;
-  min-height: 34px;
+  min-height: 54px;
   resize: vertical;
   background: var(--bg-surface);
   border: 1px solid var(--accent);
-  border-radius: var(--radius-sm);
+  border-radius: var(--radius-xs);
   color: var(--text);
-  font-size: 11px;
-  padding: 3px 5px;
+  font: inherit;
+  font-size: var(--fs-xs);
+  line-height: 1.5;
+  padding: var(--sp-1) var(--sp-2);
 }
-.modules {
+.shot-note__input:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 1px;
+}
+.card__foot {
   display: flex;
-  flex-wrap: wrap;
-  gap: 3px;
+  align-items: center;
+  gap: var(--sp-2);
+  height: 30px;
   flex: 0 0 auto;
+  border-top: 1px solid var(--hairline);
+  padding-top: var(--sp-2);
 }
-.module {
+.stage-dots {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  flex: 1;
+  min-width: 0;
+}
+.stage-dot {
   display: inline-flex;
   align-items: center;
-  gap: 3px;
-  padding: 1px 4px;
-  border: 1px solid var(--border);
-  border-radius: var(--radius-pill);
+  gap: var(--sp-1);
+  padding: 0;
+  border: 0;
   background: transparent;
-  color: var(--text-dim);
-  font-size: 11px;
+  color: var(--text-muted);
+  font: inherit;
+  font-size: var(--fs-2xs);
   cursor: pointer;
+  white-space: nowrap;
 }
-.module:hover {
-  color: var(--text);
-  border-color: color-mix(in srgb, var(--accent) 45%, var(--border));
-}
-.module__dot {
-  width: 5px;
-  height: 5px;
+.stage-dot__bul {
+  width: 7px;
+  height: 7px;
+  flex: 0 0 auto;
   border-radius: 50%;
   background: var(--text-dim);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--bg) 40%, transparent);
 }
-.module.s--done .module__dot { background: var(--ok); }
-.module.s--ready .module__dot { background: var(--warn); }
-.module.s--running .module__dot { background: var(--accent); box-shadow: 0 0 5px var(--accent); }
-.module.s--failed .module__dot { background: var(--danger); }
-.module.s--done .module__label { color: var(--ok); }
-.module.s--running .module__label { color: var(--accent); }
-.module.s--failed .module__label { color: var(--danger); }
-.asset-strip {
+.stage-dot__label {
+  font-family: var(--font-mono);
+  letter-spacing: var(--eyebrow-track);
+  text-transform: uppercase;
+}
+.stage-dot:hover .stage-dot__label {
+  color: var(--text);
+}
+.stage-dot.is-ready .stage-dot__bul { background: var(--warn); }
+.stage-dot.is-running .stage-dot__bul { background: var(--accent); box-shadow: 0 0 6px var(--accent); }
+.stage-dot.is-done .stage-dot__bul { background: var(--ok); }
+.stage-dot.is-failed .stage-dot__bul { background: var(--danger); }
+.stage-dot.is-done .stage-dot__label { color: var(--text); }
+.stage-dot.is-running .stage-dot__label { color: var(--accent); }
+.stage-dot.is-failed .stage-dot__label { color: var(--danger); }
+.card__foot-tail {
   display: flex;
-  gap: var(--sp-1);
   align-items: center;
-  min-height: 34px;
-  flex: 0 0 34px;
-  overflow: hidden;
+  gap: var(--sp-2);
+  flex: 0 0 auto;
 }
-.asset-thumb {
-  position: relative;
-  width: 48px;
-  height: 32px;
-  flex: 0 0 48px;
+.foot-count {
   padding: 0;
-  border: 1px solid var(--border);
-  border-radius: var(--radius-sm);
-  background: var(--bg-surface);
-  overflow: hidden;
+  border: 0;
+  background: transparent;
+  color: var(--text-muted);
+  font: inherit;
+  font-family: var(--font-mono);
+  font-size: var(--fs-2xs);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: var(--eyebrow-track);
+  text-transform: uppercase;
   cursor: pointer;
 }
-.asset-thumb.is-selected {
-  border-color: var(--accent);
-  box-shadow: 0 0 0 1px var(--accent);
-}
-.asset-thumb video,
-.asset-thumb img {
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-  display: block;
-}
-/* preload="none" 的视频格不拉流；用播放符号明确“这是视频”而不是空白块。 */
-.asset-thumb[data-kind='video']::before {
-  content: '▶';
-  position: absolute;
-  inset: 0;
-  display: grid;
-  place-items: center;
-  font-size: 11px;
-  color: var(--text-muted);
-  background: color-mix(in srgb, var(--bg) 70%, transparent);
-  pointer-events: none;
-}
-.asset-thumb span {
-  position: absolute;
-  right: 2px;
-  bottom: 1px;
-  font-size: 11px;
+.foot-count:hover {
   color: var(--text);
-  text-shadow: 0 1px 2px var(--bg);
-}
-.asset-strip__empty {
-  color: var(--text-dim);
-  font-size: 11px;
-}
-.card__meta {
-  display: flex;
-  gap: var(--sp-2);
-  font-size: 11px;
-  color: var(--text-dim);
-  font-variant-numeric: tabular-nums;
-  flex: 0 0 auto;
-  margin-top: auto;
-}
-.card__running {
-  margin-left: auto;
-  color: var(--accent);
 }
 .quality-badge {
-  margin-left: auto;
   padding: 0 var(--sp-1);
   border-radius: var(--radius-pill);
   color: var(--danger);
   background: color-mix(in srgb, var(--danger) 14%, transparent);
+  font-family: var(--font-mono);
+  font-size: var(--fs-2xs);
+  font-variant-numeric: tabular-nums;
+}
+/* 单镜头重生成：只重跑这一镜（OiiOii 借鉴），不牵动其余镜头。 */
+.regen {
+  padding: 4px 9px;
+  border: 1px solid color-mix(in srgb, var(--accent) 55%, var(--border-strong));
+  border-radius: var(--radius-control);
+  background: color-mix(in srgb, var(--accent) 12%, transparent);
+  color: var(--accent);
+  font: inherit;
+  font-size: var(--fs-2xs);
+  font-weight: 600;
+  line-height: 1.2;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background var(--dur-fast) var(--ease-standard),
+    color var(--dur-fast) var(--ease-standard);
+}
+.regen:hover:not(:disabled) {
+  background: var(--accent);
+  color: var(--accent-foreground);
+}
+.regen:disabled {
+  border-color: var(--border);
+  background: transparent;
+  color: var(--text-dim);
+  cursor: default;
+}
+.card__empty {
+  color: var(--text-muted);
+  font-family: var(--font-mono);
+  font-size: var(--fs-2xs);
+  letter-spacing: var(--eyebrow-track);
+  text-transform: uppercase;
+  text-align: center;
+  padding: var(--sp-2);
+}
+.card__meta {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  flex: 0 0 auto;
+  color: var(--text-muted);
+  font-family: var(--font-mono);
+  font-size: var(--fs-2xs);
+  font-variant-numeric: tabular-nums;
 }
 .card__media {
   flex: 1;
@@ -1929,162 +2265,30 @@ onBeforeUnmount(() => {
   display: block;
 }
 .card__note {
-  color: var(--text-muted);
-  font-size: 12px;
+  color: var(--text);
+  font-size: var(--fs-sm);
 }
+/* 自由模式的空间本来就紧，只留画面与卡头。 */
 .card.is-compact .shot-note,
-.card.is-compact .modules,
-.card.is-compact .asset-strip {
+.card.is-compact .card__foot {
   display: none;
 }
-.studio-canvas__empty {
-  position: absolute;
-  left: 24px;
-  top: 24px;
-  color: var(--text-dim);
-  font-size: 12px;
+@media (prefers-reduced-motion: reduce) {
+  .card,
+  .mode-switch__btn,
+  .vital,
+  .mini,
+  .regen,
+  .card__more,
+  .shot-media__badge {
+    transition: none;
+  }
 }
-
-.assembly {
-  position: relative;
-  z-index: 20;
-  flex: 0 0 auto;
-  border-top: 1px solid var(--border);
-  background: var(--bg-surface);
-}
-.assembly__bar {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: var(--sp-2);
-  padding: 5px 10px;
-}
-.assembly__toggle {
-  display: flex;
-  align-items: baseline;
-  gap: var(--sp-2);
-  flex: 1;
-  min-width: 0;
-  padding: 2px 0;
-  border: 0;
-  background: transparent;
-  color: var(--text);
-  text-align: left;
-  cursor: pointer;
-}
-.assembly__title {
-  font-size: 11px;
-  font-weight: 600;
-}
-.assembly__meta {
-  font-size: 11px;
-  color: var(--text-dim);
-  font-variant-numeric: tabular-nums;
-}
-.assembly__actions {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: flex-end;
-  gap: 5px;
-}
-.assembly__render {
-  border-color: color-mix(in srgb, var(--accent) 55%, var(--border));
-  color: var(--accent);
-}
-.assembly__render:hover:not(:disabled) {
-  background: color-mix(in srgb, var(--accent) 12%, transparent);
-}
-.assembly__strip {
-  position: absolute;
-  left: 6px;
-  right: 6px;
-  bottom: calc(100% + 4px);
-  z-index: 30;
-  display: flex;
-  gap: 6px;
-  max-height: 150px;
-  padding: 8px;
-  overflow-x: auto;
-  border: 1px solid var(--border);
-  border-radius: var(--radius-md);
-  background: color-mix(in srgb, var(--bg-elevated) 96%, transparent);
-  box-shadow: 0 14px 32px color-mix(in srgb, var(--bg) 55%, transparent);
-  backdrop-filter: blur(12px);
-}
-.assembly__item {
-  display: flex;
-  align-items: center;
-  gap: 5px;
-  flex: 0 0 auto;
-  padding: var(--sp-1);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-md);
-  background: var(--bg-elevated);
-}
-.assembly__item.is-off {
-  opacity: 0.45;
-}
-.assembly__thumb {
-  position: relative;
-  width: 76px;
-  height: 44px;
-  flex: 0 0 76px;
-  padding: 0;
-  border: 1px solid var(--border);
-  border-radius: var(--radius-sm);
-  overflow: hidden;
-  background: var(--bg-surface);
-  cursor: pointer;
-}
-.assembly__thumb video {
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-  display: block;
-}
-.assembly__thumb span {
-  position: absolute;
-  left: 3px;
-  bottom: 1px;
-  color: var(--text);
-  font-size: 11px;
-  text-shadow: 0 1px 2px var(--bg);
-}
-.assembly__body {
-  display: flex;
-  flex-direction: column;
-  gap: 1px;
-  max-width: 110px;
-}
-.assembly__name {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  font-size: 11px;
-  color: var(--text);
-}
-.assembly__time {
-  font-size: 11px;
-  color: var(--text-dim);
-  font-variant-numeric: tabular-nums;
-}
-.assembly__item-actions {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-}
-.assembly__item-actions .mini {
-  padding: 0 5px;
-  font-size: 11px;
-}
-.assembly__empty {
-  margin: 0;
-  padding: var(--sp-2) 0;
-  color: var(--text-dim);
-  font-size: 11px;
-}
-.assembly.is-collapsed .assembly__bar {
-  padding-bottom: 5px;
+@media (max-width: 768px) {
+  /* 窄屏：取景提示与底部浮层抢那点画布高度，只留可用的缩放行。 */
+  .canvas-vitals__hint {
+    display: none;
+  }
 }
 
 .studio-canvas__preview {
@@ -2104,14 +2308,14 @@ onBeforeUnmount(() => {
 }
 .preview-box__actions {
   display: flex;
-  gap: 6px;
+  gap: var(--sp-2);
 }
 .preview-box__actions a {
   text-decoration: none;
 }
 .preview-box__head {
   display: flex;
-  gap: 14px;
+  gap: var(--sp-4);
   justify-content: space-between;
   width: 100%;
   color: var(--text);

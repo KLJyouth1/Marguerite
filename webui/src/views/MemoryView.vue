@@ -10,6 +10,7 @@
     <!-- 设置 → 记忆 里的六块面板原样上移为独立页：它们各自是自包含的
          section（自带标题/加载态/能力降级），这里只负责成列排放与统一间距。 -->
     <div class="memory-stack">
+      <BigPicturePanel />
       <AgentMemoryPanel />
       <CrossProjectMemoryPanel />
       <KnowledgeBasePanel />
@@ -36,6 +37,7 @@
  */
 import { useI18n } from 'vue-i18n'
 import AgentMemoryPanel from '@/components/AgentMemoryPanel.vue'
+import BigPicturePanel from '@/components/settings/BigPicturePanel.vue'
 import CrossProjectMemoryPanel from '@/components/settings/CrossProjectMemoryPanel.vue'
 import KnowledgeBasePanel from '@/components/settings/KnowledgeBasePanel.vue'
 import MemoryLayersPanel from '@/components/settings/MemoryLayersPanel.vue'

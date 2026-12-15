@@ -1,0 +1,54 @@
+{
+  "record_type": "episode",
+  "schema_version": "harnessmm-real-task-episode/v1",
+  "run_id": "real-20261204-guard",
+  "episode_id": "real-20261204-guard-JSON-REPAIR-002",
+  "task_id": "JSON-REPAIR-002",
+  "demo": false,
+  "status": "failed",
+  "started_at": "2026-12-04T04:24:50.350830Z",
+  "terminal_at": "2026-12-04T04:25:05.417349Z",
+  "duration_ms": 15066.531,
+  "judgment": {
+    "status": "failed",
+    "method": "json_schema_and_hash_validation",
+    "reason": "PROVIDER_MODE=live\nREQUESTS=1\nMODEL_OUTPUT_CONSUMED=False\nTTFT_MS=[3250.306]\nTOKEN_USAGE_TOTAL=6006（live 真实 usage）\nJUDGMENT=工具执行成功，但模型产物未通过任务判定，归为 model_decision。"
+  },
+  "tool_calls": [],
+  "missing_required_calls": [
+    "write",
+    "validate"
+  ],
+  "unjudged_calls": 0,
+  "model": {
+    "call_count": 1,
+    "usage_complete": true,
+    "ttft_ms": [
+      3250.306
+    ]
+  },
+  "token": {
+    "prompt": 5421,
+    "completion": 585,
+    "total": 6006,
+    "usage_complete": true
+  },
+  "output_excerpt": "PROVIDER_MODE=live\nREQUESTS=1\nMODEL_OUTPUT_CONSUMED=False\nTTFT_MS=[3250.306]\nTOKEN_USAGE_TOTAL=6006（live 真实 usage）\nJUDGMENT=工具执行成功，但模型产物未通过任务判定，归为 model_decision。",
+  "artifacts": [
+    {
+      "path": "adapter-evidence.json",
+      "sha256": "438cd58047e33eadb517dc58539e542063b0988bcf95917cc2c098b8ff681213"
+    }
+  ],
+  "bad_case": {
+    "is_bad_case": true,
+    "category": "model_decision",
+    "reason": "PROVIDER_MODE=live\nREQUESTS=1\nMODEL_OUTPUT_CONSUMED=False\nTTFT_MS=[3250.306]\nTOKEN_USAGE_TOTAL=6006（live 真实 usage）\nJUDGMENT=工具执行成功，但模型产物未通过任务判定，归为 model_decision。"
+  },
+  "measurement": {
+    "provider_kind": "live",
+    "values_synthetic": false,
+    "metrics_eligible_for_baseline": true,
+    "note": "live provider：Token 来自产品 usage.db 的真实 usage_events 行；TTFT 为客户端首个 text_delta 实测。"
+  }
+}

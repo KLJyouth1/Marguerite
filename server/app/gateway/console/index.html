@@ -1,9 +1,20 @@
 <!DOCTYPE html>
-<html lang="zh-CN">
+<html lang="zh-CN" data-theme="light">
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
 <title>玛格丽特模型网关 · 控制台</title>
+<meta name="color-scheme" content="light dark" />
+<link rel="icon" href="/account/brand/favicon.svg" type="image/svg+xml" />
+<script>
+  (function () {
+    try {
+      var saved = localStorage.getItem('mg.site.theme');
+      var dark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
+      document.documentElement.dataset.theme = saved === 'dark' || saved === 'light' ? saved : (dark ? 'dark' : 'light');
+    } catch (_) { document.documentElement.dataset.theme = 'light'; }
+  })();
+</script>
 <link rel="stylesheet" href="/admin/shared-ui.css" />
 <link rel="stylesheet" href="./console.css" />
   <link rel="stylesheet" href="/admin/console-nav.css">
@@ -13,7 +24,8 @@
 <a class="au-skip" href="#rail">跳到功能菜单</a>
 <header class="topbar">
   <div class="brand">
-    <span class="mark"></span>
+    <img class="brand-mark brand-mark--official brand-mark--on-light" src="/account/brand/marguerite-mark.svg" alt="" aria-hidden="true">
+    <img class="brand-mark brand-mark--official brand-mark--on-dark" src="/account/brand/marguerite-mark-dark.svg" alt="" aria-hidden="true">
     <div>
       <strong>玛格丽特模型网关</strong>
       <small>Marguerite Model Gateway</small>
@@ -52,7 +64,6 @@
         <div class="nexus-grid" aria-hidden="true"></div>
         <div class="nexus-orbit" aria-hidden="true"><i></i><i></i><i></i></div>
         <div class="nexus-copy">
-          <span class="nexus-chip">NEXUS · 实时运算中枢</span>
           <strong id="overview-headline">等待连接</strong>
           <small id="overview-subline">填入管理员令牌后开始汇总真实调用数据</small>
         </div>
@@ -186,7 +197,7 @@
   <form id="channel-form" method="dialog">
     <div class="dialog-head">
       <h2 id="channel-form-title">新建渠道</h2>
-      <button type="button" class="icon" id="close-channel-form">×</button>
+      <button type="button" class="icon" id="close-channel-form" aria-label="关闭"><svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true" focusable="false"><path d="M4 4l8 8M12 4l-8 8" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" fill="none" /></svg></button>
     </div>
     <div class="grid-2">
       <label>名称<input name="name" required placeholder="主推理渠道" /></label>
@@ -220,7 +231,7 @@
   <form id="key-form" method="dialog">
     <div class="dialog-head">
       <h2>签发密钥</h2>
-      <button type="button" class="icon" id="close-key-form">×</button>
+      <button type="button" class="icon" id="close-key-form" aria-label="关闭"><svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true" focusable="false"><path d="M4 4l8 8M12 4l-8 8" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" fill="none" /></svg></button>
     </div>
     <div class="grid-2">
       <label>名称<input name="name" value="default" /></label>

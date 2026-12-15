@@ -29,7 +29,7 @@ sys.path.insert(0, str(ROOT))
 import sqlglot  # noqa: E402
 from app import sqlcompat  # noqa: E402
 from app.db import connect as app_connect  # noqa: E402
-from app.multitenant.db import Connection, Database  # noqa: E402
+from app.multitenant.db import MIGRATIONS, Connection, Database  # noqa: E402
 
 # ---------------------------------------------------------------------------
 # 工具：加载 scripts/ 下的两个脚本（不是包，用文件路径导入）
@@ -52,6 +52,9 @@ migrate_mysql = _load_script("migrate_mysql")
 
 REAL_UPSERTS = [
     # (原始 SQLite 语句, 期望的 MySQL 翻译)
+    # 「DO NOTHING」翻译出的 `ON DUPLICATE KEY UPDATE col=col` 一律带目标表名限定：
+    # 生产 MySQL 8.0.46 实测未限定写法在 SELECT 源含同名列时报 ERROR 1052
+    # （Column 'legacy_key' in field list is ambiguous），限定后同一语句正常执行。
     (
         "INSERT INTO mt_quota_balances (org_id,unit,period_start_ms,period_end_ms,granted,consumed,soft_limit,hard_limit,overage_policy,updated_at_ms) VALUES(?,?,?,?,0,0,?,?,?,?) ON CONFLICT DO NOTHING",
         "INSERT IGNORE INTO mt_quota_balances (org_id,unit,period_start_ms,period_end_ms,granted,consumed,soft_limit,hard_limit,overage_policy,updated_at_ms) VALUES(?,?,?,?,0,0,?,?,?,?)",
@@ -66,15 +69,15 @@ REAL_UPSERTS = [
     ),
     (
         "INSERT INTO mt_star_ledger (id,org_id,delta,kind,reason,source_id,actor_type,actor_id,created_at_ms) VALUES(?,?,?,?,?,?,?,?,?) ON CONFLICT(org_id,kind,source_id) DO NOTHING",
-        "INSERT INTO mt_star_ledger (id,org_id,delta,kind,reason,source_id,actor_type,actor_id,created_at_ms) VALUES(?,?,?,?,?,?,?,?,?) AS new ON DUPLICATE KEY UPDATE org_id=org_id",
+        "INSERT INTO mt_star_ledger (id,org_id,delta,kind,reason,source_id,actor_type,actor_id,created_at_ms) VALUES(?,?,?,?,?,?,?,?,?) AS new ON DUPLICATE KEY UPDATE org_id=mt_star_ledger.org_id",
     ),
     (
         "INSERT INTO mt_star_balances(org_id,balance,updated_at_ms) VALUES(?,0,?) ON CONFLICT(org_id) DO NOTHING",
-        "INSERT INTO mt_star_balances(org_id,balance,updated_at_ms) VALUES(?,0,?) AS new ON DUPLICATE KEY UPDATE org_id=org_id",
+        "INSERT INTO mt_star_balances(org_id,balance,updated_at_ms) VALUES(?,0,?) AS new ON DUPLICATE KEY UPDATE org_id=mt_star_balances.org_id",
     ),
     (
         "INSERT INTO mt_checkins(id,org_id,user_id,checkin_date,points,created_at_ms) VALUES(?,?,?,?,1,?) ON CONFLICT(org_id,user_id,checkin_date) DO NOTHING",
-        "INSERT INTO mt_checkins(id,org_id,user_id,checkin_date,points,created_at_ms) VALUES(?,?,?,?,1,?) AS new ON DUPLICATE KEY UPDATE org_id=org_id",
+        "INSERT INTO mt_checkins(id,org_id,user_id,checkin_date,points,created_at_ms) VALUES(?,?,?,?,1,?) AS new ON DUPLICATE KEY UPDATE org_id=mt_checkins.org_id",
     ),
     (
         "INSERT INTO mt_resource_shares(resource_id,org_id,created_at_ms) VALUES(?,?,?) ON CONFLICT DO NOTHING",
@@ -82,23 +85,23 @@ REAL_UPSERTS = [
     ),
     (
         "INSERT INTO mt_entitlements (id,org_id,plan_code,plan_version,source_order_id,status,starts_at_ms,ends_at_ms,revoked_at_ms,created_at_ms) VALUES(?,?,?,?,?,'active',?,NULL,NULL,?) ON CONFLICT(source_order_id) DO NOTHING",
-        "INSERT INTO mt_entitlements (id,org_id,plan_code,plan_version,source_order_id,status,starts_at_ms,ends_at_ms,revoked_at_ms,created_at_ms) VALUES(?,?,?,?,?,'active',?,NULL,NULL,?) AS new ON DUPLICATE KEY UPDATE source_order_id=source_order_id",
+        "INSERT INTO mt_entitlements (id,org_id,plan_code,plan_version,source_order_id,status,starts_at_ms,ends_at_ms,revoked_at_ms,created_at_ms) VALUES(?,?,?,?,?,'active',?,NULL,NULL,?) AS new ON DUPLICATE KEY UPDATE source_order_id=mt_entitlements.source_order_id",
     ),
     (
         "INSERT INTO mt_feature_catalog(key,name,category,description,default_enabled,created_at_ms) VALUES(?,?,?,?,?,?) ON CONFLICT(key) DO NOTHING",
-        "INSERT INTO mt_feature_catalog(`key`,name,category,description,default_enabled,created_at_ms) VALUES(?,?,?,?,?,?) AS new ON DUPLICATE KEY UPDATE `key`=`key`",
+        "INSERT INTO mt_feature_catalog(`key`,name,category,description,default_enabled,created_at_ms) VALUES(?,?,?,?,?,?) AS new ON DUPLICATE KEY UPDATE `key`=mt_feature_catalog.`key`",
     ),
     (
         "INSERT INTO license_tiers (id,name,price_cents,currency,scope,features_json,feature_keys_json,feature_denied_json,note, min_members,max_members,sort_order) VALUES(?,?,?,?,?,?,?,?,?,?,?,?) ON CONFLICT(id) DO NOTHING",
-        "INSERT INTO license_tiers (id,name,price_cents,currency,scope,features_json,feature_keys_json,feature_denied_json,note, min_members,max_members,sort_order) VALUES(?,?,?,?,?,?,?,?,?,?,?,?) AS new ON DUPLICATE KEY UPDATE id=id",
+        "INSERT INTO license_tiers (id,name,price_cents,currency,scope,features_json,feature_keys_json,feature_denied_json,note, min_members,max_members,sort_order) VALUES(?,?,?,?,?,?,?,?,?,?,?,?) AS new ON DUPLICATE KEY UPDATE id=license_tiers.id",
     ),
     (
         "INSERT INTO mt_plans (code,version,name,price_minor,currency,token_quota,edg_quota,quota_period, token_soft_limit,token_hard_limit,edg_soft_limit,edg_hard_limit, token_overage_policy,edg_overage_policy,active,updated_at_ms,tier_id) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?) ON CONFLICT(code) DO NOTHING",
-        "INSERT INTO mt_plans (code,version,name,price_minor,currency,token_quota,edg_quota,quota_period, token_soft_limit,token_hard_limit,edg_soft_limit,edg_hard_limit, token_overage_policy,edg_overage_policy,active,updated_at_ms,tier_id) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?) AS new ON DUPLICATE KEY UPDATE code=code",
+        "INSERT INTO mt_plans (code,version,name,price_minor,currency,token_quota,edg_quota,quota_period, token_soft_limit,token_hard_limit,edg_soft_limit,edg_hard_limit, token_overage_policy,edg_overage_policy,active,updated_at_ms,tier_id) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?) AS new ON DUPLICATE KEY UPDATE code=mt_plans.code",
     ),
     (
-        "INSERT INTO buyer_identity (id,email,mt_user_id,mt_org_id,license_user_id,created_at_ms,updated_at_ms) VALUES(?,?,?,?,?,?,?) ON CONFLICT(email) DO UPDATE SET mt_user_id=COALESCE(excluded.mt_user_id, buyer_identity.mt_user_id), mt_org_id=COALESCE(excluded.mt_org_id, buyer_identity.mt_org_id), license_user_id=COALESCE(excluded.license_user_id, buyer_identity.license_user_id), updated_at_ms=excluded.updated_at_ms",
-        "INSERT INTO buyer_identity (id,email,mt_user_id,mt_org_id,license_user_id,created_at_ms,updated_at_ms) VALUES(?,?,?,?,?,?,?) AS new ON DUPLICATE KEY UPDATE mt_user_id=COALESCE(new.mt_user_id, mt_user_id), mt_org_id=COALESCE(new.mt_org_id, mt_org_id), license_user_id=COALESCE(new.license_user_id, license_user_id), updated_at_ms=new.updated_at_ms",
+        "INSERT INTO buyer_identity (id,email,mt_user_id,mt_org_id,license_user_id,created_at_ms,updated_at_ms) VALUES(?,?,?,?,?,?,?) ON CONFLICT(email) DO UPDATE SET mt_user_id=COALESCE(buyer_identity.mt_user_id, excluded.mt_user_id), mt_org_id=COALESCE(buyer_identity.mt_org_id, excluded.mt_org_id), license_user_id=COALESCE(buyer_identity.license_user_id, excluded.license_user_id), updated_at_ms=excluded.updated_at_ms",
+        "INSERT INTO buyer_identity (id,email,mt_user_id,mt_org_id,license_user_id,created_at_ms,updated_at_ms) VALUES(?,?,?,?,?,?,?) AS new ON DUPLICATE KEY UPDATE mt_user_id=COALESCE(mt_user_id, new.mt_user_id), mt_org_id=COALESCE(mt_org_id, new.mt_org_id), license_user_id=COALESCE(license_user_id, new.license_user_id), updated_at_ms=new.updated_at_ms",
     ),
     (
         "INSERT INTO admin_users (id, username, password_hash, admin_role, created_at) VALUES ('owner', ?, ?, 'owner', ?) ON CONFLICT(id) DO UPDATE SET username=excluded.username, password_hash=excluded.password_hash, admin_role='owner', disabled_at=NULL",
@@ -175,6 +178,14 @@ class TestParseDatabaseUrl:
     def test_postgres_kept(self):
         assert sqlcompat.parse_database_url("postgresql://u:p@h/db")["dialect"] == "postgres"
 
+    def test_postgres_introspection_follows_search_path(self):
+        tables = sqlcompat.table_names_query("postgres")
+        columns = sqlcompat.table_columns_query("postgres", "mt_users")
+        assert "current_schemas(false)" in tables
+        assert "table_schema = 'public'" not in tables
+        assert "current_schemas(false)" in columns
+        assert "table_schema = ANY(current_schemas(false))" in columns
+
     @pytest.mark.parametrize("bad", ["", "mysql://", "mysql://user@host", "sqlite://relative.db", "oracle://u:p@h/db"])
     def test_rejects_unknown(self, bad):
         with pytest.raises(ValueError):
@@ -219,7 +230,7 @@ class TestUpsertTranslation:
         translated = sqlcompat.translate_sql(sqlite_sql, "mysql")
         assert translated == [
             "INSERT INTO mt_feature_catalog (`key`,name,category,description,default_enabled,created_at_ms) "
-            "SELECT 'x','X','c','d',1,123 AS new ON DUPLICATE KEY UPDATE legacy_key=legacy_key"
+            "SELECT 'x','X','c','d',1,123 AS new ON DUPLICATE KEY UPDATE legacy_key=mt_feature_catalog.legacy_key"
         ]
         parse_mysql_or_known(translated[0])
 
@@ -301,6 +312,31 @@ class TestDDLTranslation:
     def test_all_translated_statements_parse_as_mysql(self):
         for path, original, translated in translated_statements():
             parse_mysql_or_known(translated)
+
+    def test_market_order_token_and_payment_defaults_are_not_text(self):
+        paths = [
+            ROOT / "app" / "marketplace" / "migrations" / "001_marketplace.sql",
+            ROOT / "app" / "marketplace" / "migrations" / "002_buyer_identity_payment.sql",
+            ROOT / "app" / "marketplace" / "service.py",
+            ROOT / "app" / "marketplace" / "db.py",
+        ]
+        offenders = []
+        for path in paths:
+            in_scope = path.suffix == ".py"
+            for number, line in enumerate(path.read_text(encoding="utf-8").splitlines(), 1):
+                if path.suffix == ".sql":
+                    if re.match(r"CREATE TABLE IF NOT EXISTS (market_orders|market_buyer_tokens)\b", line):
+                        in_scope = True
+                    elif re.match(r"CREATE TABLE IF NOT EXISTS \w+", line):
+                        in_scope = "market_payment_events" in line or "market_settings_events" in line
+                    elif in_scope and line.strip().startswith(");"):
+                        in_scope = False
+                    if line.startswith("ALTER TABLE market_buyer_tokens"):
+                        in_scope = True
+                if in_scope and re.search(r"\bTEXT\s+NOT\s+NULL\s+DEFAULT\b", line, re.IGNORECASE):
+                    offenders.append(f"{path.relative_to(ROOT)}:{number}: {line.strip()}")
+        assert offenders == [], "MySQL 8 不允许 TEXT 列非空默认值:\n" + "\n".join(offenders)
+        assert "VARCHAR(191) NOT NULL DEFAULT ''" in paths[1].read_text(encoding="utf-8")
 
     def test_key_byte_lengths(self):
         """每张表、每个主键/唯一键的字节长 ≤ 3072（utf8mb4 每字符 4 字节）。"""
@@ -710,12 +746,34 @@ class FakeMysqlCursor:
         return rows[0] if rows else None
 
     def fetchall(self):
-        match = re.match(r"SELECT \* FROM ([A-Za-z_][\w]*)", self.sql, re.IGNORECASE)
+        pragma = re.match(
+            r"PRAGMA\s+table_info\(\s*([A-Za-z_][\w]*)\s*\)", self.sql, re.IGNORECASE)
+        if pragma:
+            # 目标库的列清单：真 MySQL 由 sqlcompat 把 PRAGMA 翻译成 information_schema
+            # 查询并对齐成 (cid, name, type, notnull, dflt_value, pk) 六列，这里同形返回。
+            names = self.target.schema.get(pragma.group(1), [])
+            return [(index, name, "TEXT", 0, None, 0) for index, name in enumerate(names)]
+        match = re.match(
+            r"SELECT\s+(.+?)\s+FROM\s+([A-Za-z_][\w]*)", self.sql, re.IGNORECASE | re.DOTALL)
         if match:
-            table = match.group(1)
-            columns, rows = self.target.tables.get(table, ([], []))
-            self.description = [(c,) for c in columns]
-            return [sqlcompat.CompatRow(row, columns) for row in rows]
+            wanted, table = match.group(1), match.group(2)
+            # 列清单以目标库 schema 为准（真库由 PRAGMA/information_schema 给出），
+            # 空表没有 INSERT 记录，不能因此判定「无此列」。
+            stored_columns, rows = self.target.tables.get(table, ([], []))
+            columns = self.target.schema.get(table) or stored_columns
+            if wanted.strip() == "*":
+                selected = list(columns)
+            else:
+                # table_checksum 按列名显式取数（不依赖列序），假库必须真的投影，
+                # 否则两边校验和必然不符。
+                selected = [c.strip() for c in wanted.split(",")]
+                unknown = [c for c in selected if c not in columns]
+                if unknown:
+                    raise sqlite3.OperationalError(f"no such column: {unknown[0]}")
+            index = {name: i for i, name in enumerate(columns)}
+            projected = [tuple(row[index[c]] for c in selected) for row in rows]
+            self.description = [(c,) for c in selected]
+            return [sqlcompat.CompatRow(row, selected) for row in projected]
         return []
 
     def fetchmany(self, size=None):
@@ -731,6 +789,9 @@ class FakeMysqlConnection:
 
     def __init__(self):
         self.tables: dict[str, tuple[list[str], list[tuple]]] = {}
+        # 目标库已有的列清单：生产里由 run_schema 建表产生，copy_table 会拿它
+        # 核对「源列是否都在目标表里」，缺列必须报错而不是静默错位。
+        self.schema: dict[str, list[str]] = {}
         self.statements: list[tuple[str, tuple]] = []
         self.dialect = "mysql"
 
@@ -789,10 +850,17 @@ class TestEndToEndWithFakeMysql:
         assert "TEXT PRIMARY KEY" in row[0]
         # 种子数据在。
         assert connection.execute("SELECT COUNT(*) FROM license_tiers").fetchone()[0] >= 1
-        # 多租户版本门：001-012 全在（011_finance_ledger / 012_erp_mvp 已随 ERP MVP 批次入库）。
+        # 多租户版本门：与 app/multitenant/db.py::MIGRATIONS 的完整集合逐一对账。
+        # 注册表含纯 Python 迁移、跨目录迁移及并行批次的同号不同键版本；
+        # 未注册的预置 SQL（如 014_payouts.sql）不属于本集合。
+        expected_versions = {version for version, _path in MIGRATIONS}
+        assert len(expected_versions) == len(MIGRATIONS), "MIGRATIONS 版本键不得重复"
         versions = {row[0] for row in connection.execute(
             "SELECT version FROM mt_schema_migrations").fetchall()}
-        assert len(versions) == 12, f"多租户版本门缺失: {sorted(versions)}"
+        assert versions == expected_versions, (
+            f"多租户版本门缺失/多余: actual={sorted(versions)} "
+            f"expected={sorted(expected_versions)}"
+        )
         connection.close()
 
     def test_copy_verify_and_tamper(self, tmp_path):
@@ -812,6 +880,10 @@ class TestEndToEndWithFakeMysql:
                     if parent in position and parent != table:
                         assert position[parent] < position[table], f"{parent} 应在 {table} 之前"
             target = FakeMysqlConnection()
+            # 生产链路里 run_schema 已先在目标库建好表；假库不会执行 DDL，
+            # 这里按源列清单播种，等价于「目标 schema 已对齐」。
+            for table in order:
+                target.schema[table] = [c["name"] for c in migrate_mysql.table_columns(source, table)]
             total = 0
             for table in order:
                 total += migrate_mysql.copy_table(source, target, table)
@@ -821,6 +893,23 @@ class TestEndToEndWithFakeMysql:
             some_table = next(t for t in tables if target.tables.get(t, ([], []))[1])
             target.tables[some_table][1].pop()
             assert migrate_mysql.cmd_verify(source, target, tables) == 1
+        finally:
+            source.close()
+
+    def test_copy_table_rejects_target_missing_columns(self, tmp_path):
+        """目标表缺源列时必须大声报错，不能按位置静默错位写入。"""
+        url = build_real_sqlite_db(tmp_path)
+        source = migrate_mysql.connect_sqlite(url)
+        try:
+            table = migrate_mysql.list_tables(source)[0]
+            columns = [c["name"] for c in migrate_mysql.table_columns(source, table)]
+            target = FakeMysqlConnection()
+            target.schema[table] = columns[:-1]
+
+            with pytest.raises(RuntimeError) as excinfo:
+                migrate_mysql.copy_table(source, target, table)
+            assert columns[-1] in str(excinfo.value), str(excinfo.value)
+            assert target.tables.get(table, ([], []))[1] == []
         finally:
             source.close()
 

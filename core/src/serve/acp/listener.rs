@@ -7,6 +7,10 @@
 use std::io;
 use std::net::SocketAddr;
 use std::sync::Arc;
+use std::time::Duration;
+
+/// accept 暂时失败后的退避时长；避免坏连接在循环里空转刷日志。
+const ACCEPT_RETRY_BACKOFF: Duration = Duration::from_millis(100);
 
 use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader};
 use tokio::net::{TcpListener, TcpStream};
@@ -16,12 +20,21 @@ use super::session::AcpSession;
 
 /// 一个已启动的 listener 句柄：持有监听地址与后台 task。
 ///
-/// Drop 时后台 accept 循环随 `JoinHandle` 被 abort（Rust 的 `JoinHandle` Drop 即取消 task）。
+/// Drop 时由本类型的 `Drop` 显式 abort 后台 accept 循环（`JoinHandle` 自身 Drop 只 detach）。
 pub struct ServeHandle {
     /// 实际监听的回环地址（OS 分配随机端口时为真实端口）。
     pub addr: SocketAddr,
     /// 后台 accept 循环 task。
     pub handle: JoinHandle<()>,
+}
+
+impl Drop for ServeHandle {
+    /// 显式 abort：`tokio::spawn` 的 `JoinHandle` **drop 只 detach，不取消**。
+    /// accept 循环现在（审计 CRT-09）遇到瞬态错误会退避重试、不再自行结束，
+    /// 若这里不 abort，句柄释放后监听 task 会一直存活。
+    fn drop(&mut self) {
+        self.handle.abort();
+    }
 }
 
 /// 起一个仅回环（127.0.0.1）的 ACP TCP listener，逐行（JSON-RPC 帧）处理入站消息。
@@ -33,11 +46,22 @@ pub async fn start_listener(session: Arc<AcpSession>, port_hint: u16) -> io::Res
     let listener = TcpListener::bind(("127.0.0.1", port_hint)).await?;
     let addr = listener.local_addr()?;
     let handle = tokio::spawn(async move {
-        while let Ok((stream, _peer)) = listener.accept().await {
-            let s = Arc::clone(&session);
-            tokio::spawn(async move {
-                let _ = handle_conn(&s, stream).await;
-            });
+        // 审计 CRT-09：`while let Ok(..)` 会把任意一次 accept 错误（EMFILE、
+        // ECONNABORTED 等**瞬态**错误）当成循环结束，监听器静默退出而进程仍活着。
+        // 这里改为「记录 + 退避后继续」：只有 task 被 drop（句柄释放）才停止。
+        loop {
+            match listener.accept().await {
+                Ok((stream, _peer)) => {
+                    let s = Arc::clone(&session);
+                    tokio::spawn(async move {
+                        let _ = handle_conn(&s, stream).await;
+                    });
+                }
+                Err(err) => {
+                    tracing::warn!(error = %err, "ACP accept 失败，退避 100ms 后继续监听");
+                    tokio::time::sleep(ACCEPT_RETRY_BACKOFF).await;
+                }
+            }
         }
     });
     Ok(ServeHandle { addr, handle })

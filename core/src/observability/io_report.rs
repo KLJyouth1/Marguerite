@@ -292,11 +292,8 @@ mod tests {
     /// 写出口真的在计数：`write_json_atomic` 成功一次 ⇒ 计数 +1；失败不计数。
     #[test]
     fn atomic_json_write_is_counted_and_failures_are_not() {
-        let dir = std::env::temp_dir().join(format!(
-            "mgt_io_tally_{}_{}",
-            std::process::id(),
-            line!()
-        ));
+        let dir =
+            std::env::temp_dir().join(format!("mgt_io_tally_{}_{}", std::process::id(), line!()));
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();
         let path = dir.join("a.json");
@@ -321,11 +318,8 @@ mod tests {
     /// 三态区分（R57）：不存在 ≠ 0 字节 ≠ 读不到。
     #[test]
     fn missing_file_is_reported_as_absent_not_zero() {
-        let dir = std::env::temp_dir().join(format!(
-            "mgt_io_absent_{}_{}",
-            std::process::id(),
-            line!()
-        ));
+        let dir =
+            std::env::temp_dir().join(format!("mgt_io_absent_{}_{}", std::process::id(), line!()));
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();
         let ghost = dir.join("nope.db");
@@ -353,11 +347,8 @@ mod tests {
     /// 目录读数：只统计平铺一层，且目录缺失 ⇒ present=false。
     #[test]
     fn dir_usage_counts_only_flat_files() {
-        let dir = std::env::temp_dir().join(format!(
-            "mgt_io_dir_{}_{}",
-            std::process::id(),
-            line!()
-        ));
+        let dir =
+            std::env::temp_dir().join(format!("mgt_io_dir_{}_{}", std::process::id(), line!()));
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(dir.join("nested")).unwrap();
         std::fs::write(dir.join("a.json"), "xxxx").unwrap();
@@ -375,14 +366,15 @@ mod tests {
     /// 决策日志代计数：`.1` 存在时合计要把它算进去。
     #[test]
     fn decision_log_totals_all_generations() {
-        let dir = std::env::temp_dir().join(format!(
-            "mgt_io_dlog_{}_{}",
-            std::process::id(),
-            line!()
-        ));
+        let dir =
+            std::env::temp_dir().join(format!("mgt_io_dlog_{}_{}", std::process::id(), line!()));
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();
-        std::fs::write(dir.join(crate::router::decision_log::LOG_FILE_NAME), "0123456789").unwrap();
+        std::fs::write(
+            dir.join(crate::router::decision_log::LOG_FILE_NAME),
+            "0123456789",
+        )
+        .unwrap();
         std::fs::write(
             dir.join(format!("{}.1", crate::router::decision_log::LOG_FILE_NAME)),
             "01234",
@@ -410,16 +402,17 @@ mod tests {
     /// WAL 附属文件：`-wal` 的大小就是「还没合并下去的写入量」，必须单独上报。
     #[test]
     fn wal_sidecar_size_is_reported() {
-        let dir = std::env::temp_dir().join(format!(
-            "mgt_io_wal_{}_{}",
-            std::process::id(),
-            line!()
-        ));
+        let dir =
+            std::env::temp_dir().join(format!("mgt_io_wal_{}_{}", std::process::id(), line!()));
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();
         let db = dir.join("x.db");
         std::fs::write(&db, "head").unwrap();
-        assert_eq!(db_entry(&db)["wal_bytes"], Value::Null, "没有 -wal 时不得报 0");
+        assert_eq!(
+            db_entry(&db)["wal_bytes"],
+            Value::Null,
+            "没有 -wal 时不得报 0"
+        );
         std::fs::write(dir.join("x.db-wal"), "walswal").unwrap();
         assert_eq!(db_entry(&db)["wal_bytes"], 7, "-wal 字节必须单独可见");
         let _ = std::fs::remove_dir_all(&dir);
@@ -429,15 +422,15 @@ mod tests {
     /// 日志文件。这份是**子进程**写的，父进程计数够不到，只能靠目录读数补上。
     #[test]
     fn sidecar_log_entry_distinguishes_missing_dir_from_empty_dir() {
-        let dir = std::env::temp_dir().join(format!(
-            "mgt_io_sidelog_{}_{}",
-            std::process::id(),
-            line!()
-        ));
+        let dir =
+            std::env::temp_dir().join(format!("mgt_io_sidelog_{}_{}", std::process::id(), line!()));
         let _ = std::fs::remove_dir_all(&dir);
 
         let missing = sidecar_log_entry(&dir);
-        assert_eq!(missing["present"], false, "没起过侧车 ⇒ 目录不存在，不是 0 字节");
+        assert_eq!(
+            missing["present"], false,
+            "没起过侧车 ⇒ 目录不存在，不是 0 字节"
+        );
         assert!(
             missing["bytes"].is_null(),
             "目录不存在时字节必须为 null，补 0 就是把「未知」说成「很健康」"
@@ -465,11 +458,8 @@ mod tests {
     /// 断言会随这台机器装了什么而变 —— 那是环境探测，不是回归。
     #[test]
     fn report_has_stable_shape_on_a_fresh_dir() {
-        let dir = std::env::temp_dir().join(format!(
-            "mgt_io_shape_{}_{}",
-            std::process::id(),
-            line!()
-        ));
+        let dir =
+            std::env::temp_dir().join(format!("mgt_io_shape_{}_{}", std::process::id(), line!()));
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();
         let v = report_at(&dir, &dir);
@@ -484,7 +474,10 @@ mod tests {
         ] {
             assert!(v.get(key).is_some(), "io 段缺键 {key}：{v}");
         }
-        assert!(v["process_writes"]["count"].is_number(), "写入计数必须是数字");
+        assert!(
+            v["process_writes"]["count"].is_number(),
+            "写入计数必须是数字"
+        );
         assert_eq!(
             v["process_writes"]["scope"].as_str(),
             Some("json_append_exits"),
@@ -496,7 +489,10 @@ mod tests {
         assert!(v["databases"]["sessions"]["journal_mode"].is_null());
         assert_eq!(v["plans"]["present"], false);
         assert_eq!(v["decision_log"]["present"], false);
-        assert_eq!(v["sidecar_logs"]["present"], true, "传进去的日志目录是刚建的");
+        assert_eq!(
+            v["sidecar_logs"]["present"], true,
+            "传进去的日志目录是刚建的"
+        );
         let _ = std::fs::remove_dir_all(&dir);
     }
 }

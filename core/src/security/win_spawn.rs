@@ -1,4 +1,4 @@
-﻿//! Windows 子进程 spawn 重写（Step 1：只求**行为等价**，不打开任何隔离）。
+//! Windows 子进程 spawn 重写（Step 1：只求**行为等价**，不打开任何隔离）。
 //!
 //! # 为什么必须自己写一遍 spawn
 //!
@@ -40,16 +40,15 @@ use std::os::windows::io::{AsRawHandle, FromRawHandle, OwnedHandle};
 
 use windows::core::{PCWSTR, PWSTR};
 use windows::Win32::Foundation::{CloseHandle, HANDLE, HANDLE_FLAGS, LUID};
+use windows::Win32::Security::SECURITY_ATTRIBUTES;
 use windows::Win32::Security::{
     AdjustTokenPrivileges, CreateRestrictedToken, CreateWellKnownSid, DuplicateTokenEx,
     GetTokenInformation, LookupPrivilegeValueW, SecurityImpersonation, SetTokenInformation,
-    TokenGroups, TokenPrimary, TokenUser, WinAuthenticatedUserSid,
-    WinBuiltinUsersSid, WinWorldSid, DISABLE_MAX_PRIVILEGE, PSID, SE_PRIVILEGE_ENABLED,
-    SID_AND_ATTRIBUTES, TOKEN_ADJUST_PRIVILEGES, TOKEN_ALL_ACCESS, TOKEN_ASSIGN_PRIMARY,
-    TOKEN_DUPLICATE, TOKEN_GROUPS, TOKEN_PRIVILEGES, TOKEN_QUERY, TOKEN_USER,
-    LUID_AND_ATTRIBUTES,
+    TokenGroups, TokenPrimary, TokenUser, WinAuthenticatedUserSid, WinBuiltinUsersSid, WinWorldSid,
+    DISABLE_MAX_PRIVILEGE, LUID_AND_ATTRIBUTES, PSID, SE_PRIVILEGE_ENABLED, SID_AND_ATTRIBUTES,
+    TOKEN_ADJUST_PRIVILEGES, TOKEN_ALL_ACCESS, TOKEN_ASSIGN_PRIMARY, TOKEN_DUPLICATE, TOKEN_GROUPS,
+    TOKEN_PRIVILEGES, TOKEN_QUERY, TOKEN_USER,
 };
-use windows::Win32::Security::SECURITY_ATTRIBUTES;
 use windows::Win32::Storage::FileSystem::{
     CreateFileW, FILE_CREATION_DISPOSITION, FILE_FLAGS_AND_ATTRIBUTES, FILE_SHARE_MODE,
 };
@@ -59,9 +58,8 @@ use windows::Win32::System::Threading::{
     GetCurrentProcess, GetExitCodeProcess, InitializeProcThreadAttributeList, OpenProcessToken,
     ResumeThread, TerminateProcess, UpdateProcThreadAttribute, WaitForSingleObject,
     CREATE_NO_WINDOW, CREATE_PROCESS_LOGON_FLAGS, CREATE_SUSPENDED, CREATE_UNICODE_ENVIRONMENT,
-    EXTENDED_STARTUPINFO_PRESENT, INFINITE, LPPROC_THREAD_ATTRIBUTE_LIST,
-    PROC_THREAD_ATTRIBUTE_HANDLE_LIST, PROCESS_INFORMATION, STARTF_USESTDHANDLES, STARTUPINFOEXW,
-    STARTUPINFOW,
+    EXTENDED_STARTUPINFO_PRESENT, INFINITE, LPPROC_THREAD_ATTRIBUTE_LIST, PROCESS_INFORMATION,
+    PROC_THREAD_ATTRIBUTE_HANDLE_LIST, STARTF_USESTDHANDLES, STARTUPINFOEXW, STARTUPINFOW,
 };
 
 /// `SE_GROUP_LOGON_ID` 的标志位（0xC0000000）。windows crate 把它放在未启用的
@@ -194,11 +192,11 @@ impl RestrictedToken {
         // 取当前用户 SID（TOKEN_USER 的 SID 指针指向 buffer 内部）。
         let mut needed = 0u32;
         // SAFETY: 首次调用只查询所需大小，返回“缓冲区不足”是预期行为。
-        let _ = unsafe {
-            GetTokenInformation(token_handle, TokenUser, None, 0, &mut needed)
-        };
+        let _ = unsafe { GetTokenInformation(token_handle, TokenUser, None, 0, &mut needed) };
         if needed == 0 {
-            return Err(io::Error::other("GetTokenInformation(TokenUser) 未返回大小"));
+            return Err(io::Error::other(
+                "GetTokenInformation(TokenUser) 未返回大小",
+            ));
         }
         let mut buffer = vec![0u8; needed as usize];
         // SAFETY: buffer 按 API 返回的大小分配。
@@ -220,9 +218,12 @@ impl RestrictedToken {
         // 子进程连不上交互桌面。
         let mut groups_size = 0u32;
         // SAFETY: 首次调用只查询所需大小。
-        let _ = unsafe { GetTokenInformation(token_handle, TokenGroups, None, 0, &mut groups_size) };
+        let _ =
+            unsafe { GetTokenInformation(token_handle, TokenGroups, None, 0, &mut groups_size) };
         if groups_size == 0 {
-            return Err(io::Error::other("GetTokenInformation(TokenGroups) 未返回大小"));
+            return Err(io::Error::other(
+                "GetTokenInformation(TokenGroups) 未返回大小",
+            ));
         }
         let mut groups_buffer = vec![0u8; groups_size as usize];
         // SAFETY: buffer 按 API 返回的大小分配。
@@ -235,7 +236,9 @@ impl RestrictedToken {
                 &mut groups_size,
             )
         }
-        .map_err(|error| io::Error::other(format!("GetTokenInformation(TokenGroups) failed: {error}")))?;
+        .map_err(|error| {
+            io::Error::other(format!("GetTokenInformation(TokenGroups) failed: {error}"))
+        })?;
         // SAFETY: buffer 长度足够；Groups 指针在 buffer 生命周期内有效。
         let logon_sid = unsafe {
             let groups = &*(groups_buffer.as_ptr().cast::<TOKEN_GROUPS>());
@@ -262,9 +265,7 @@ impl RestrictedToken {
             unsafe {
                 CreateWellKnownSid(kind, None, Some(PSID(buffer.as_mut_ptr() as _)), &mut size)
             }
-            .map_err(|error| {
-                io::Error::other(format!("CreateWellKnownSid failed: {error}"))
-            })?;
+            .map_err(|error| io::Error::other(format!("CreateWellKnownSid failed: {error}")))?;
         }
         let mut restrict: Vec<SID_AND_ATTRIBUTES> = vec![
             SID_AND_ATTRIBUTES {
@@ -345,11 +346,10 @@ fn set_default_dacl(token: HANDLE, sids: &[SID_AND_ATTRIBUTES]) -> io::Result<()
     };
 
     // ACL 头部 8 字节 + 每个 ACE 8 字节 + SID（4 字节对齐）。
-    let acl_size: u32 = 8
-        + sids
-            .iter()
-            .map(|entry| 8 + ((unsafe { GetLengthSid(entry.Sid) } + 3) & !3))
-            .sum::<u32>();
+    let acl_size: u32 = 8 + sids
+        .iter()
+        .map(|entry| 8 + ((unsafe { GetLengthSid(entry.Sid) } + 3) & !3))
+        .sum::<u32>();
     let mut buffer = vec![0u8; acl_size as usize];
     let acl = buffer.as_mut_ptr().cast::<ACL>();
     // SAFETY: buffer 按 ACL 结构要求分配，SID 在调用期内有效。
@@ -357,8 +357,9 @@ fn set_default_dacl(token: HANDLE, sids: &[SID_AND_ATTRIBUTES]) -> io::Result<()
         InitializeAcl(acl, acl_size, ACL_REVISION)
             .map_err(|error| io::Error::other(format!("InitializeAcl failed: {error}")))?;
         for entry in sids {
-            AddAccessAllowedAce(acl, ACL_REVISION, 0x1000_0000, entry.Sid)
-                .map_err(|error| io::Error::other(format!("AddAccessAllowedAce failed: {error}")))?;
+            AddAccessAllowedAce(acl, ACL_REVISION, 0x1000_0000, entry.Sid).map_err(|error| {
+                io::Error::other(format!("AddAccessAllowedAce failed: {error}"))
+            })?;
         }
     }
     let info = TOKEN_DEFAULT_DACL { DefaultDacl: acl };
@@ -371,7 +372,11 @@ fn set_default_dacl(token: HANDLE, sids: &[SID_AND_ATTRIBUTES]) -> io::Result<()
             std::mem::size_of::<TOKEN_DEFAULT_DACL>() as u32,
         )
     }
-    .map_err(|error| io::Error::other(format!("SetTokenInformation(TokenDefaultDacl) failed: {error}")))
+    .map_err(|error| {
+        io::Error::other(format!(
+            "SetTokenInformation(TokenDefaultDacl) failed: {error}"
+        ))
+    })
 }
 
 /// 尽力启用一个令牌特权；失败静默（调用方据此决定是否回退）。
@@ -379,8 +384,7 @@ fn enable_privilege(token: HANDLE, name: &str) {
     let wide: Vec<u16> = name.encode_utf16().chain(std::iter::once(0)).collect();
     let mut luid = LUID::default();
     // SAFETY: 名称缓冲区以 NUL 结尾且在调用期内有效。
-    if unsafe { LookupPrivilegeValueW(PCWSTR::null(), PCWSTR(wide.as_ptr()), &mut luid) }.is_err()
-    {
+    if unsafe { LookupPrivilegeValueW(PCWSTR::null(), PCWSTR(wide.as_ptr()), &mut luid) }.is_err() {
         return;
     }
     let state = TOKEN_PRIVILEGES {
@@ -465,11 +469,7 @@ fn spawn_impl(
         ..Default::default()
     };
     // 属性列表只允许这 3 个句柄被继承（与 std 的 HANDLE_LIST 一致）。
-    let inherited: [HANDLE; 3] = [
-        startup.hStdInput,
-        startup.hStdOutput,
-        startup.hStdError,
-    ];
+    let inherited: [HANDLE; 3] = [startup.hStdInput, startup.hStdOutput, startup.hStdError];
 
     let mut startup_ex = STARTUPINFOEXW::default();
     // 受限令牌显式指定桌面：令牌的登录 SID 已经放进限制 SID 与默认 DACL，
@@ -483,8 +483,7 @@ fn spawn_impl(
     // 属性列表缓冲区必须活到 CreateProcessW 返回。
     let mut attribute_buffer: Vec<u8> = Vec::new();
     let mut attribute_list = LPPROC_THREAD_ATTRIBUTE_LIST(std::ptr::null_mut());
-    let mut creation_flags =
-        CREATE_SUSPENDED | CREATE_NO_WINDOW | CREATE_UNICODE_ENVIRONMENT;
+    let mut creation_flags = CREATE_SUSPENDED | CREATE_NO_WINDOW | CREATE_UNICODE_ENVIRONMENT;
     if restrict_handles {
         startup_ex.StartupInfo = startup;
         // 用 EX 结构时 cb 必须是 STARTUPINFOEXW 的大小。
@@ -509,8 +508,8 @@ fn spawn_impl(
         unsafe {
             InitializeProcThreadAttributeList(Some(attribute_list), 1, None, &mut attribute_size)
                 .map_err(|error| {
-                    io::Error::other(format!("InitializeProcThreadAttributeList failed: {error}"))
-                })?;
+                io::Error::other(format!("InitializeProcThreadAttributeList failed: {error}"))
+            })?;
             UpdateProcThreadAttribute(
                 attribute_list,
                 0,
@@ -521,7 +520,9 @@ fn spawn_impl(
                 None,
             )
             .map_err(|error| {
-                io::Error::other(format!("UpdateProcThreadAttribute(HANDLE_LIST) failed: {error}"))
+                io::Error::other(format!(
+                    "UpdateProcThreadAttribute(HANDLE_LIST) failed: {error}"
+                ))
             })?;
         }
         startup_ex.lpAttributeList = attribute_list;
@@ -758,9 +759,8 @@ fn append_arg(line: &mut Vec<u16>, arg: &OsStr, force_quotes: bool) {
     let wide: Vec<u16> = arg.encode_wide().collect();
     // 引号本身**不**触发外层引号（std 只对空串/空格/制表符/程序名加引号），
     // 但引号字符永远要写成 `\"`，且它前面的反斜杠要翻倍。
-    let needs_quotes = force_quotes
-        || wide.is_empty()
-        || wide.iter().any(|&c| c == SPACE || c == TAB);
+    let needs_quotes =
+        force_quotes || wide.is_empty() || wide.iter().any(|&c| c == SPACE || c == TAB);
     if needs_quotes {
         line.push(QUOTE);
     }
@@ -820,7 +820,10 @@ mod tests {
     #[test]
     fn quoting_matches_msvc_rules() {
         // 程序名恒加引号（std 的 force_quotes）。
-        assert_eq!(argv_line(&["powershell", "-NoProfile"]), "\"powershell\" -NoProfile");
+        assert_eq!(
+            argv_line(&["powershell", "-NoProfile"]),
+            "\"powershell\" -NoProfile"
+        );
         assert_eq!(argv_line(&["plain"]), "\"plain\"");
         assert_eq!(argv_line(&["a b"]), "\"a b\"");
         assert_eq!(argv_line(&[""]), "\"\"");
@@ -828,7 +831,10 @@ mod tests {
         // 普通参数里的引号不触发外层引号，只写成 `\"`（与 std 一致）。
         assert_eq!(argv_line(&["prog", "a\"b"]), "\"prog\" a\\\"b");
         // 结尾反斜杠：2n 个反斜杠 + 收尾引号
-        assert_eq!(argv_line(&[r"C:\dir with space\"]), "\"C:\\dir with space\\\\\"");
+        assert_eq!(
+            argv_line(&[r"C:\dir with space\"]),
+            "\"C:\\dir with space\\\\\""
+        );
         assert_eq!(argv_line(&["中文 参数"]), "\"中文 参数\"");
     }
 
@@ -1074,8 +1080,9 @@ try {
                 let _ = InitializeProcThreadAttributeList(None, 1, None, &mut size);
             }
             attribute_buffer = vec![0u8; size];
-            attribute_list =
-                LPPROC_THREAD_ATTRIBUTE_LIST(attribute_buffer.as_mut_ptr() as *mut core::ffi::c_void);
+            attribute_list = LPPROC_THREAD_ATTRIBUTE_LIST(
+                attribute_buffer.as_mut_ptr() as *mut core::ffi::c_void
+            );
             unsafe {
                 InitializeProcThreadAttributeList(Some(attribute_list), 1, None, &mut size)
                     .expect("InitializeProcThreadAttributeList");
@@ -1191,8 +1198,7 @@ try {
             HANDLE(err_write.as_raw_handle()),
         ];
 
-        let attribute_count =
-            u32::from(give_std_handles) + u32::from(caps_ref.is_some());
+        let attribute_count = u32::from(give_std_handles) + u32::from(caps_ref.is_some());
         let mut attribute_buffer: Vec<u8> = Vec::new();
         let mut attribute_list = LPPROC_THREAD_ATTRIBUTE_LIST::default();
         if attribute_count > 0 {
@@ -1203,7 +1209,7 @@ try {
             assert!(size > 0, "InitializeProcThreadAttributeList 未返回大小");
             attribute_buffer = vec![0u8; size];
             attribute_list = LPPROC_THREAD_ATTRIBUTE_LIST(
-                attribute_buffer.as_mut_ptr() as *mut core::ffi::c_void,
+                attribute_buffer.as_mut_ptr() as *mut core::ffi::c_void
             );
             unsafe {
                 InitializeProcThreadAttributeList(
@@ -1374,8 +1380,22 @@ try {
         // `type` 读一个不存在的文件：只读操作，必然失败且错误走 stderr。
         let tail = r"echo AC-STDOUT & type C:\Windows\System32\marguerite-no-such-file.txt";
 
-        let before = ac_spawn_capture("stdio/before-no-std-handles", Some(primary), None, tail, false, None);
-        let after = ac_spawn_capture("stdio/after-std-handles", Some(primary), None, tail, true, None);
+        let before = ac_spawn_capture(
+            "stdio/before-no-std-handles",
+            Some(primary),
+            None,
+            tail,
+            false,
+            None,
+        );
+        let after = ac_spawn_capture(
+            "stdio/after-std-handles",
+            Some(primary),
+            None,
+            tail,
+            true,
+            None,
+        );
         unsafe {
             let _ = CloseHandle(primary);
         }
@@ -1430,12 +1450,16 @@ try {
     /// （都是 `E_INVALIDARG`），所以非管理员化只靠 `LUA_TOKEN`（管理员组变 deny-only）。
     fn ac_low_token(package_sid: PSID) -> HANDLE {
         use windows::Win32::Security::{
-            TOKEN_MANDATORY_LABEL, TokenIntegrityLevel, WinLowLabelSid, LUA_TOKEN,
-            SECURITY_CAPABILITIES,
+            TokenIntegrityLevel, WinLowLabelSid, LUA_TOKEN, SECURITY_CAPABILITIES,
+            TOKEN_MANDATORY_LABEL,
         };
         let mut process_token = HANDLE::default();
         unsafe {
-            OpenProcessToken(GetCurrentProcess(), TOKEN_QUERY | TOKEN_DUPLICATE, &mut process_token)
+            OpenProcessToken(
+                GetCurrentProcess(),
+                TOKEN_QUERY | TOKEN_DUPLICATE,
+                &mut process_token,
+            )
         }
         .expect("OpenProcessToken");
         let mut restricted = HANDLE::default();
@@ -1466,8 +1490,9 @@ try {
         // 完整性级别 Low：TOKEN_MANDATORY_LABEL 后面紧跟 SID。
         let mut buffer = vec![0u8; std::mem::size_of::<TOKEN_MANDATORY_LABEL>() + 16];
         let sid_ptr = unsafe {
-            buffer.as_mut_ptr().add(std::mem::size_of::<TOKEN_MANDATORY_LABEL>()
-                as usize)
+            buffer
+                .as_mut_ptr()
+                .add(std::mem::size_of::<TOKEN_MANDATORY_LABEL>() as usize)
         };
         let mut sid_size = 16u32;
         unsafe {
@@ -1507,8 +1532,8 @@ try {
     fn appcontainer_token_identity_readback() {
         use windows::Win32::Security::{
             GetLengthSid, GetTokenInformation, TokenAppContainerSid, TokenCapabilities,
-            TokenIsAppContainer, TokenIsLessPrivilegedAppContainer,
-            TOKEN_APPCONTAINER_INFORMATION, TOKEN_GROUPS, TOKEN_INFORMATION_CLASS,
+            TokenIsAppContainer, TokenIsLessPrivilegedAppContainer, TOKEN_APPCONTAINER_INFORMATION,
+            TOKEN_GROUPS, TOKEN_INFORMATION_CLASS,
         };
 
         let _serial = ac_serial();
@@ -1543,7 +1568,8 @@ try {
         };
         let sid_of = |token: HANDLE| -> String {
             let mut needed = 0u32;
-            let _ = unsafe { GetTokenInformation(token, TokenAppContainerSid, None, 0, &mut needed) };
+            let _ =
+                unsafe { GetTokenInformation(token, TokenAppContainerSid, None, 0, &mut needed) };
             if needed == 0 {
                 return "unsupported(size=0)".to_string();
             }
@@ -1727,7 +1753,12 @@ try {
         let sid = ac_derive_sid();
         // 同上：真正的 AppContainer 主令牌；不要再塞 SECURITY_CAPABILITIES 属性。
         let primary = ac_low_token(sid);
-        let outcome = ac_spawn_once("appcontainer/positive-control", Some(primary), None, "echo AC");
+        let outcome = ac_spawn_once(
+            "appcontainer/positive-control",
+            Some(primary),
+            None,
+            "echo AC",
+        );
         unsafe {
             let _ = CloseHandle(primary);
         }
@@ -1859,20 +1890,21 @@ try {
             .status();
 
         assert_eq!(start, "code=0", "叠加受限令牌后进程起不来：{start}");
-        assert_ne!(write_windows, "code=0", "叠加后仍能写 %SystemRoot%：{write_windows}");
+        assert_ne!(
+            write_windows, "code=0",
+            "叠加后仍能写 %SystemRoot%：{write_windows}"
+        );
         assert!(
             !std::path::Path::new(&probe_file).exists(),
             "探针文件真的被写出来了：{probe_file}"
         );
         assert_ne!(reg_hklm, "code=0", "叠加后仍能写 HKLM：{reg_hklm}");
         assert!(
-            observed.iter().any(|name| name == "SeChangeNotifyPrivilege"),
+            observed
+                .iter()
+                .any(|name| name == "SeChangeNotifyPrivilege"),
             "叠加后连 SeChangeNotifyPrivilege 都没了：{observed:?}"
         );
-        assert_eq!(
-            observed.len(),
-            1,
-            "叠加后仍持有额外特权：{observed:?}"
-        );
+        assert_eq!(observed.len(), 1, "叠加后仍持有额外特权：{observed:?}");
     }
 }

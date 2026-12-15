@@ -1,11 +1,21 @@
 <!DOCTYPE html>
-<html lang="zh-CN">
+<html lang="zh-CN" data-theme="light">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>生态运营台 — Marguerite</title>
 <meta name="robots" content="noindex,nofollow">
-<link rel="icon" href="/assets/brand/logo-mark.svg" type="image/svg+xml">
+<meta name="color-scheme" content="light dark">
+<link rel="icon" href="/account/brand/favicon.svg" type="image/svg+xml">
+<script>
+  (function () {
+    try {
+      var saved = localStorage.getItem('mg.site.theme');
+      var dark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
+      document.documentElement.dataset.theme = saved === 'dark' || saved === 'light' ? saved : (dark ? 'dark' : 'light');
+    } catch (_) { document.documentElement.dataset.theme = 'light'; }
+  })();
+</script>
 <link rel="stylesheet" href="console.css">
   <link rel="stylesheet" href="/admin/console-nav.css">
 <link rel="stylesheet" href="/admin/console-atlas.css">
@@ -15,7 +25,7 @@
 
 <div class="app" id="app">
   <aside class="rail">
-    <div class="brand"><span class="brand__mark">M</span><span>OPS</span></div>
+    <div class="brand"><img class="brand__mark brand__mark--on-light" src="/account/brand/marguerite-mark.svg" alt="" aria-hidden="true"><img class="brand__mark brand__mark--on-dark" src="/account/brand/marguerite-mark-dark.svg" alt="" aria-hidden="true"><span>OPS</span></div>
     <nav class="rail__nav" aria-label="运营台导航">
       <button class="rail__item is-on" type="button" data-tab="overview">概览</button>
       <button class="rail__item" type="button" data-tab="queue">审核队列</button>

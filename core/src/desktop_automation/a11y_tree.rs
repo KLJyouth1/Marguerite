@@ -73,9 +73,15 @@ pub enum PatternOp {
     Focus,
     SetValue(String),
     /// `clear=true` 表示替换整段文本，否则在现有值后追加。
-    TypeText { text: String, clear: bool },
+    TypeText {
+        text: String,
+        clear: bool,
+    },
     /// `horizontal` / `vertical` 是滚动格数（正数向前，负数向后）。
-    Scroll { horizontal: i32, vertical: i32 },
+    Scroll {
+        horizontal: i32,
+        vertical: i32,
+    },
 }
 
 impl PatternOp {
@@ -581,7 +587,10 @@ mod tests {
     fn stub_unavailable_soft_fails_on_every_entry_point() {
         let stub = StubA11ySource::demo().with_unavailable("real UIA not wired");
         assert!(matches!(stub.snapshot(), Err(A11yError::Unavailable(_))));
-        assert!(matches!(stub.click("btn-ok"), Err(A11yError::Unavailable(_))));
+        assert!(matches!(
+            stub.click("btn-ok"),
+            Err(A11yError::Unavailable(_))
+        ));
         assert!(matches!(
             stub.node_state("btn-ok"),
             Err(A11yError::Unavailable(_))

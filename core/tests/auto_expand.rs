@@ -67,8 +67,17 @@ fn conservative_factor_only_exists_for_families_with_official_evidence() {
     assert!(conservative_estimate_factor("claude").is_some());
 
     // 没有「同文本 token 更多」官方证据的家族不得瞎加系数。
-    for model in ["gpt-5", "kimi-k2-0905-preview", "gemini-2.5-pro", "vendor-neutral-model"] {
-        assert_eq!(conservative_estimate_factor(model), None, "{model} 不应有保守系数");
+    for model in [
+        "gpt-5",
+        "kimi-k2-0905-preview",
+        "gemini-2.5-pro",
+        "vendor-neutral-model",
+    ] {
+        assert_eq!(
+            conservative_estimate_factor(model),
+            None,
+            "{model} 不应有保守系数"
+        );
     }
 }
 
@@ -90,7 +99,10 @@ fn conservative_factor_advances_activation_but_keeps_raw_estimate_visible() {
     assert!((611_000..=611_001).contains(&conservative.judged_tokens));
     assert_eq!(conservative.estimate_multiplier, 1.3);
     assert!(conservative.conservative_estimate);
-    assert_eq!(conservative.estimate_multiplier_evidence.as_deref(), Some(evidence));
+    assert_eq!(
+        conservative.estimate_multiplier_evidence.as_deref(),
+        Some(evidence)
+    );
 }
 
 #[test]
@@ -108,8 +120,8 @@ fn conservative_factor_never_makes_the_judgement_optimistic() {
 
 #[test]
 fn provider_usage_calibration_drops_the_conservative_multiplier() {
-    let decision = decide_with_factor(input(470_000), 1.3, Some("evidence".into()))
-        .calibrate(650_000);
+    let decision =
+        decide_with_factor(input(470_000), 1.3, Some("evidence".into())).calibrate(650_000);
     assert_eq!(decision.token_basis, TokenBasis::ProviderUsage);
     assert_eq!(decision.provider_tokens, Some(650_000));
     assert_eq!(decision.judged_tokens, 650_000);

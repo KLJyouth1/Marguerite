@@ -1,0 +1,24 @@
+schema_version: 1
+module_path: core_engine/orchestra_core/agent_runtime_persona/persona_profile_config
+title: Agent 人设画像与自适应预算策略
+scope:
+    - core/src/agent/personas/
+    - core/src/agent/profile.rs
+    - core/src/agent/budget_policy.rs
+source_files: []
+depends_on: []
+related_to: []
+kk_module_id: 4e7826df-7d8a-4aa4-b765-9e8e4351735d
+kk_cards:
+    architecture_design:
+        id: 4a686161-9e11-4203-b5f7-e74362bf6acf
+        title: Agent 人设画像与自适应预算策略
+    coding_conventions:
+        id: 7b0ae62f-44c9-4971-9252-703f8fd942bf
+        title: Agent 人设画像与自适应预算策略
+    overview:
+        id: 2486fc03-c108-4055-b0d9-4dc79731f88e
+        title: Agent 人设画像与自适应预算策略
+    tech_stack:
+        id: 4784d210-1a1d-42b8-8957-606726061881
+        title: Agent 人设画像与自适应预算策略

@@ -146,6 +146,9 @@ mod tests {
         assert!(job.is_bound());
         assert!(job.terminate(), "TerminateJobObject 应成功");
         let status = child.wait().expect("wait");
-        assert!(!status.success(), "被终止的子进程不应以成功码退出: {status:?}");
+        assert!(
+            !status.success(),
+            "被终止的子进程不应以成功码退出: {status:?}"
+        );
     }
 }

@@ -27,6 +27,14 @@ use crate::gateway::protocol::{RpcError, PROTOCOL_VERSION};
 /// 方法分派响应：对应 Rust 网关的 `dispatch` 返回形态
 pub type PyDispatchResult = std::result::Result<Value, RpcError>;
 
+/// 本地 WS 传输失败：只表示侧车连接当前不可用，不表示 Python 处理器内部错误，
+/// 更不表示方法未实现。是否可安全重试仍由 `guard_retryable` 按方法读写性收口。
+fn sidecar_transport_error(reason: &str, message: &str) -> RpcError {
+    RpcError::new("SIDECAR_UNAVAILABLE", message.to_string())
+        .with_details(json!({ "reason": reason }))
+        .with_retryable(true, Some(2_000))
+}
+
 /// Python WS 客户端（1:N 调用：一个 client 一个长连接；方法调用串行）
 pub struct PyGatewayClient {
     tx: Arc<Mutex<mpsc::Sender<ClientCmd>>>,
@@ -44,9 +52,8 @@ enum ClientCmd {
 }
 
 /// WS 半部的具体类型（`connect_async` 的产物，与 `browser/mod.rs` 同形）。
-type WsStream = tokio_tungstenite::WebSocketStream<
-    tokio_tungstenite::MaybeTlsStream<tokio::net::TcpStream>,
->;
+type WsStream =
+    tokio_tungstenite::WebSocketStream<tokio_tungstenite::MaybeTlsStream<tokio::net::TcpStream>>;
 type WsWriter = futures_util::stream::SplitSink<WsStream, Message>;
 type WsReader = futures_util::stream::SplitStream<WsStream>;
 
@@ -87,13 +94,13 @@ impl PyGatewayClient {
 
     /// 建连 + 完成 challenge→connect 握手，返回拆分的读写半部。
     async fn open_session(ws_url: &str) -> Result<(WsWriter, WsReader)> {
-    let req = ws_url
-        .into_client_request()
-        .with_context(|| format!("构造 WS 请求失败: {ws_url}"))?;
-    let (ws, _resp) = connect_async(req)
-        .await
-        .with_context(|| format!("连接 Python 网关 WS 失败: {ws_url}"))?;
-    let (mut writer, mut reader) = ws.split();
+        let req = ws_url
+            .into_client_request()
+            .with_context(|| format!("构造 WS 请求失败: {ws_url}"))?;
+        let (ws, _resp) = connect_async(req)
+            .await
+            .with_context(|| format!("连接 Python 网关 WS 失败: {ws_url}"))?;
+        let (mut writer, mut reader) = ws.split();
 
         // 1) 等待 challenge
         let challenge_msg: String = timeout(Duration::from_secs(10), async {
@@ -175,7 +182,7 @@ impl PyGatewayClient {
         let _ = PROTOCOL_VERSION;
 
         Ok((writer, reader))
-}
+    }
 
     /// 连接监督：断开后按退避重连，直到命令信道关闭。
     ///
@@ -200,84 +207,93 @@ impl PyGatewayClient {
         mut cmd_rx: mpsc::Receiver<ClientCmd>,
         last_seq: Arc<std::sync::atomic::AtomicU64>,
     ) {
-    const INITIAL_BACKOFF: Duration = Duration::from_millis(500);
-    const MAX_BACKOFF: Duration = Duration::from_secs(30);
+        const INITIAL_BACKOFF: Duration = Duration::from_millis(500);
+        const MAX_BACKOFF: Duration = Duration::from_secs(30);
 
-    let mut backoff = INITIAL_BACKOFF;
-    loop {
-        drive_ws_loop(writer, reader, event_tx.clone(), &mut cmd_rx, last_seq.clone()).await;
-
-        // 断连 → 重连，直到成功。期间保持对 cmd_rx 的服务（fail-fast）。
+        let mut backoff = INITIAL_BACKOFF;
         loop {
-            tokio::select! {
-                cmd = cmd_rx.recv() => {
-                    match cmd {
-                        // 断连窗口内到达的调用：立即回错，别让调用方等满超时
-                        Some(ClientCmd::Call { reply, .. }) => {
-                            let _ = reply.send(Err(RpcError::internal(
-                                "Python 侧车连接已断开，正在重连；请稍后重试",
-                            )));
+            drive_ws_loop(
+                writer,
+                reader,
+                event_tx.clone(),
+                &mut cmd_rx,
+                last_seq.clone(),
+            )
+            .await;
+
+            // 断连 → 重连，直到成功。期间保持对 cmd_rx 的服务（fail-fast）。
+            loop {
+                tokio::select! {
+                    cmd = cmd_rx.recv() => {
+                        match cmd {
+                            // 断连窗口内到达的调用：立即回错，别让调用方等满超时
+                            Some(ClientCmd::Call { reply, .. }) => {
+                                let _ = reply.send(Err(sidecar_transport_error(
+                                    "sidecar_reconnecting",
+                                    "Python 侧车连接已断开，正在重连；请稍后重试",
+                                )));
+                            }
+                            Some(ClientCmd::Cancel { .. }) => {}
+                            // 所有发送端已释放 → 外层句柄被丢弃，监督结束
+                            None => return,
                         }
-                        Some(ClientCmd::Cancel { .. }) => {}
-                        // 所有发送端已释放 → 外层句柄被丢弃，监督结束
-                        None => return,
                     }
-                }
-                res = Self::open_session(&ws_url) => {
-                    match res {
-                        Ok((w, r)) => {
-                            writer = w;
-                            reader = r;
-                            backoff = INITIAL_BACKOFF;
-                            // P2-10：重连成功后、进入驱动循环前，按 last_seq 对账：
-                            // 向新会话发 events.resync 补回断线期间的事件缺口（去重），
-                            // 杜绝重复执行与丢事件。失败（侧车不支持/超时）则安全跳过，
-                            // 后续 live 事件照常处理。
-                            resync_after_reconnect(
-                                &mut writer,
-                                &mut reader,
-                                &event_tx,
-                                &last_seq,
-                            )
-                            .await;
-                            // info 而非 debug：重连成功是**生命周期事件**，
-                            // 默认 `warn` 过滤下若不可见，运维就无法区分
-                            // 「已自愈」与「一直没连上」。
-                            tracing::info!("Python WS 已重连，侧车方法代理恢复");
-                            break;
-                        }
-                        Err(e) => {
-                            warn!(
-                                err = %e,
-                                backoff_ms = backoff.as_millis(),
-                                "Python WS 重连失败，退避后重试"
-                            );
-                            // 退避期间仍然 fail-fast 服务 cmd_rx
-                            let deadline = Instant::now() + backoff;
-                            loop {
-                                tokio::select! {
-                                    _ = tokio::time::sleep_until(deadline) => break,
-                                    cmd = cmd_rx.recv() => {
-                                        match cmd {
-                                            Some(ClientCmd::Call { reply, .. }) => {
-                                                let _ = reply.send(Err(RpcError::internal(
-                                                    "Python 侧车未就绪（重连中）；请稍后重试",
-                                                )));
+                    res = Self::open_session(&ws_url) => {
+                        match res {
+                            Ok((w, r)) => {
+                                writer = w;
+                                reader = r;
+                                backoff = INITIAL_BACKOFF;
+                                // P2-10：重连成功后、进入驱动循环前，按 last_seq 对账：
+                                // 向新会话发 events.resync 补回断线期间的事件缺口（去重），
+                                // 杜绝重复执行与丢事件。失败（侧车不支持/超时）则安全跳过，
+                                // 后续 live 事件照常处理。
+                                resync_after_reconnect(
+                                    &mut writer,
+                                    &mut reader,
+                                    &event_tx,
+                                    &last_seq,
+                                )
+                                .await;
+                                // info 而非 debug：重连成功是**生命周期事件**，
+                                // 默认 `warn` 过滤下若不可见，运维就无法区分
+                                // 「已自愈」与「一直没连上」。
+                                tracing::info!("Python WS 已重连，侧车方法代理恢复");
+                                break;
+                            }
+                            Err(e) => {
+                                warn!(
+                                    err = %e,
+                                    backoff_ms = backoff.as_millis(),
+                                    "Python WS 重连失败，退避后重试"
+                                );
+                                // 退避期间仍然 fail-fast 服务 cmd_rx
+                                let deadline = Instant::now() + backoff;
+                                loop {
+                                    tokio::select! {
+                                        _ = tokio::time::sleep_until(deadline) => break,
+                                        cmd = cmd_rx.recv() => {
+                                            match cmd {
+                                                Some(ClientCmd::Call { reply, .. }) => {
+                                                    let _ = reply.send(Err(sidecar_transport_error(
+                                                        "sidecar_reconnecting",
+                                                        "Python 侧车未就绪（重连中）；请稍后重试",
+                                                    )));
+                                                }
+                                                Some(ClientCmd::Cancel { .. }) => {}
+                                                None => return,
                                             }
-                                            Some(ClientCmd::Cancel { .. }) => {}
-                                            None => return,
                                         }
                                     }
                                 }
+                                backoff = (backoff * 2).min(MAX_BACKOFF);
                             }
-                            backoff = (backoff * 2).min(MAX_BACKOFF);
                         }
                     }
                 }
             }
         }
     }
-}
 
     /// 同步调用：发送 req{id,method,params}，等待对应 res。
     /// 调用方等待包在超时内（默认 60s，可由 `MARGUERITE_PYENGINE_CALL_TIMEOUT_MS` 覆盖）：
@@ -295,12 +311,17 @@ impl PyGatewayClient {
                     reply: tx,
                 })
                 .await
-                .map_err(|_| RpcError::internal("Python 侧车命令信道已关闭"))?;
+                .map_err(|_| {
+                    sidecar_transport_error("sidecar_transport_closed", "Python 侧车命令信道已关闭")
+                })?;
         }
         let dur = call_timeout();
         match timeout(dur, rx).await {
             Ok(Ok(v)) => v,
-            Ok(Err(_)) => Err(RpcError::internal("Python 侧车调用响应通道关闭")),
+            Ok(Err(_)) => Err(sidecar_transport_error(
+                "sidecar_transport_closed",
+                "Python 侧车调用响应通道关闭",
+            )),
             Err(_) => {
                 // 超时：best-effort 通知驱动循环取消该 pending（发失败不影响返回）
                 let waited_ms = dur.as_millis() as u64;
@@ -433,9 +454,10 @@ async fn drive_ws_loop<S, R>(
                                 pending.insert(id, PendingCall { reply, inserted_at: Instant::now() });
                             }
                             Err(e) => {
-                                let _ = reply.send(Err(RpcError::internal(&format!(
-                                    "写入 Python WS 失败: {e}"
-                                ))));
+                                let _ = reply.send(Err(sidecar_transport_error(
+                                    "sidecar_transport_closed",
+                                    &format!("写入 Python WS 失败: {e}"),
+                                )));
                                 break;
                             }
                         }
@@ -460,9 +482,10 @@ async fn drive_ws_loop<S, R>(
     }
     // 清理：把所有 pending 标失败（调用方能感知断连）
     for (_, pc) in pending {
-        let _ = pc
-            .reply
-            .send(Err(RpcError::internal("Python WS 已断开，调用未完成")));
+        let _ = pc.reply.send(Err(sidecar_transport_error(
+            "sidecar_reconnecting",
+            "Python WS 已断开，调用未完成",
+        )));
     }
 }
 
@@ -516,7 +539,9 @@ async fn resync_after_reconnect(
                         forward_event_dedup(frame, event_tx, last_seq);
                     }
                     Some("ping") => {
-                        let _ = writer.send(Message::Text(r#"{"type":"pong"}"#.into())).await;
+                        let _ = writer
+                            .send(Message::Text(r#"{"type":"pong"}"#.into()))
+                            .await;
                     }
                     _ => {}
                 }
@@ -652,6 +677,24 @@ mod tests {
     }
 
     #[test]
+    fn local_transport_failures_are_sidecar_unavailable_not_internal_errors() {
+        for reason in ["sidecar_reconnecting", "sidecar_transport_closed"] {
+            let err = sidecar_transport_error(reason, "connection interrupted");
+            assert_eq!(err.code, "SIDECAR_UNAVAILABLE");
+            assert_eq!(err.retryable, Some(true));
+            assert_eq!(err.retry_after_ms, Some(2_000));
+            let details = err.details.expect("structured reason");
+            assert_eq!(details["reason"], reason);
+            assert_ne!(err.code, "INTERNAL_ERROR");
+        }
+
+        // 上游 Python 处理器的内部错误不走本地传输构造函数，不能被改判成断连。
+        let upstream = RpcError::internal("python handler failed");
+        assert_eq!(upstream.code, "INTERNAL_ERROR");
+        assert!(upstream.details.is_none());
+    }
+
+    #[test]
     fn test_call_timeout_from_env_default_and_override() {
         assert_eq!(call_timeout_from_env(None), Duration::from_secs(60));
         assert_eq!(
@@ -733,7 +776,10 @@ mod tests {
         // 洪峰：连续 send 必须全部同步返回（不 await、不阻塞驱动循环）。
         let started = Instant::now();
         for i in 2..=200 {
-            assert!(tx.send(json!({"seq": i})).is_ok(), "有接收者时 send 不应失败");
+            assert!(
+                tx.send(json!({"seq": i})).is_ok(),
+                "有接收者时 send 不应失败"
+            );
         }
         assert!(
             started.elapsed() < Duration::from_millis(500),
@@ -748,7 +794,10 @@ mod tests {
         );
         let next = rx.recv().await.expect("恢复后应能继续收到新帧");
         let seq = next["seq"].as_u64().unwrap();
-        assert!(seq > 100, "丢的是最旧，应拿到洪峰尾部的新帧，实际 seq={seq}");
+        assert!(
+            seq > 100,
+            "丢的是最旧，应拿到洪峰尾部的新帧，实际 seq={seq}"
+        );
     }
 
     // ----- P2-10：seq 去重纯函数 -----
@@ -790,7 +839,9 @@ mod tests {
             "水位应推进到 8"
         );
         // 无更多事件
-        assert!(timeout(Duration::from_millis(100), rx.recv()).await.is_err());
+        assert!(timeout(Duration::from_millis(100), rx.recv())
+            .await
+            .is_err());
     }
 
     // ----- P2-10：forward_resync_payload 重放 + to_seq 推进 -----

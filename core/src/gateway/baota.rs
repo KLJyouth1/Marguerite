@@ -65,8 +65,7 @@ pub fn baota_credentials_set(params: &Value) -> Value {
 }
 
 fn parse_credentials_status(raw: &str) -> Result<(String, String), String> {
-    let value: Value =
-        serde_json::from_str(raw).map_err(|e| format!("凭据 JSON 解析失败: {e}"))?;
+    let value: Value = serde_json::from_str(raw).map_err(|e| format!("凭据 JSON 解析失败: {e}"))?;
     let base_url = value
         .get("base_url")
         .and_then(Value::as_str)
@@ -77,10 +76,7 @@ fn parse_credentials_status(raw: &str) -> Result<(String, String), String> {
         .and_then(Value::as_str)
         .unwrap_or("")
         .trim();
-    let password = value
-        .get("password")
-        .and_then(Value::as_str)
-        .unwrap_or("");
+    let password = value.get("password").and_then(Value::as_str).unwrap_or("");
     if base_url.is_empty() || username.is_empty() || password.is_empty() {
         return Err("凭据文件缺少有效的 base_url、username 或 password".to_string());
     }

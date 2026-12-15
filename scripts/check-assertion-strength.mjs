@@ -35,14 +35,16 @@
 //
 // 已知边界（诚实声明，不假装能判断）：
 //   · 只比较「相对 base 变更过的测试文件」；未变更文件不可能下降，故不逐字节重算。
-//   · 跨文件搬迁（测试从 A 移到 B）按「A 减少 + B 新增」计；新增文件不追溯，
-//     所以表现为 A 的存量下降，需人工确认不是真删除。
+//   · 跨文件搬迁（测试从 A 移到 B）：被 git 识别为 R 时按旧内容 vs 新内容比较；
+//     **未暂存的搬迁**（A 记 D + B 未跟踪）在 git 眼里就是「删除 + 新增」，旧实现
+//     一律按「A 断言归零」判红。现按行多重集 Dice 相似度 ≥ 0.8（或同名且 ≥ 0.5，
+//     覆盖「工作树版本相对 HEAD 已分叉」的情况）把 D 与未跟踪文件配回重命名，
+//     配对之后**仍然走同一套 diffViolations**：纯搬迁放行，搬迁的同时
+//     删断言 / 加 skip / 改弱断言照旧判红；配不上的一律按删除处理。
 //   · stock 桶只做归属隔离，不做豁免：它不读 allowlist 之外的任何放行机制。
 //   · Rust 测试与生产代码常在同一文件，生产代码里的 assert! 也会被计入；
 //     文件级计数下降仍会被抓，但无法区分「删了生产断言」与「删了测试断言」。
 //   · it.each / test.each 的数据驱动用例不展开，按 1 个模板调用计。
-//   · 文件重命名若被 git 识别为 R，会按旧内容 vs 新内容比较；识别失败的
-//     D + A 会按删除处理（可被 allowlist 豁免，但豁免必须写理由与批准人）。
 //   · 不做语义判断：把 expect(a).toBe(b) 改成 expect(a).toEqual(b) 不算弱化。
 //
 // 用法：
@@ -511,6 +513,105 @@ function diffViolations({ rel, before, after, isNewFile, allow, deleted = false 
   return violations
 }
 
+// ---------------------------------------------------------------------------
+// 未暂存搬迁的归因（2026-12-13）。
+//
+// git 只有在重命名被暂存后才认得出来；「旧路径记 D + 新路径未跟踪」在 `git diff`
+// 里就是「删除 + 新增」，旧实现因此把搬迁判成「断言归零」，逼着人要么暂存、要么
+// 给每个被搬的文件写一条永久豁免。这里把 D 与未跟踪文件按内容相似度配回重命名，
+// 配对之后**仍然走同一套 diffViolations** —— 搬迁本身不掩盖任何弱化。
+// ---------------------------------------------------------------------------
+
+/** 行多重集的 Dice 系数：去首尾空白后逐行比对，重复行按多重集计。 */
+function lineSimilarity(a, b) {
+  const left = a.split('\n').map((line) => line.trim()).filter(Boolean)
+  const right = b.split('\n').map((line) => line.trim()).filter(Boolean)
+  if (left.length === 0 && right.length === 0) return 1
+  if (left.length === 0 || right.length === 0) return 0
+  const pool = new Map()
+  for (const line of left) pool.set(line, (pool.get(line) ?? 0) + 1)
+  let common = 0
+  for (const line of right) {
+    const left = pool.get(line) ?? 0
+    if (left > 0) {
+      common++
+      pool.set(line, left - 1)
+    }
+  }
+  return (2 * common) / (left.length + right.length)
+}
+
+/**
+ * 配对阈值：git 的重命名检测默认 50%，这里取更严的 0.8 ——
+ * 宁可把「删了又另写一个相似文件」判成删除（可被豁免），也不把无关文件错配成搬迁。
+ *
+ * 第二条判据：同名 + 相似度 ≥ 0.5（git 的默认值）。它覆盖「工作树里的文件相对 HEAD
+ * 已经分叉很多、但确实是原样搬走」的情况 —— 搬迁前的内容只存在于工作树，删除后
+ * 守卫拿不到，只能拿 HEAD 版本比，纯内容阈值会误判成删除。同名是强信号，
+ * 且配对之后照样逐项比较断言/用例/跳过数，所以不会掩盖弱化。
+ */
+const RENAME_SIMILARITY_THRESHOLD = 0.8
+const RENAME_BASENAME_THRESHOLD = 0.5
+
+/** 贪心配对：每个被删文件取相似度最高的合格未跟踪文件，一个未跟踪文件只被用一次。 */
+function pairUnstagedRenames({
+  deleted,
+  untracked,
+  threshold = RENAME_SIMILARITY_THRESHOLD,
+  basenameThreshold = RENAME_BASENAME_THRESHOLD,
+}) {
+  const pairs = []
+  const taken = new Set()
+  for (const d of deleted) {
+    let best = null
+    for (const u of untracked) {
+      if (taken.has(u.path)) continue
+      const score = lineSimilarity(d.text, u.text)
+      const sameBasename = path.basename(d.path) === path.basename(u.path)
+      if (score < threshold && !(sameBasename && score >= basenameThreshold)) continue
+      if (!best || score > best.score) best = { path: u.path, text: u.text, score }
+    }
+    if (best) {
+      taken.add(best.path)
+      pairs.push({ from: d.path, to: best.path, text: best.text, score: best.score })
+    }
+  }
+  return pairs
+}
+
+/**
+ * 纯函数：给定「被删的受跟踪测试文件」与「未跟踪文件」，产出这一批的违规与计数。
+ * 自检与正式路径共用，保证判据只有一套。
+ */
+function unstagedMoveOutcome({ deleted, untracked, allow, threshold = RENAME_SIMILARITY_THRESHOLD }) {
+  const pairs = pairUnstagedRenames({ deleted, untracked, threshold })
+  const byFrom = new Map(pairs.map((pair) => [pair.from, pair]))
+  const violations = []
+  const moves = []
+  const unpaired = []
+  let compared = 0
+  let removed = 0
+  for (const d of deleted) {
+    const pair = byFrom.get(d.path)
+    const lang = isTestFile(d.path, d.text) || (pair ? isTestFile(pair.to, pair.text) : null)
+    if (!lang) continue
+    compared++
+    if (pair) {
+      const before = analyzeText(lang, d.text)
+      const after = analyzeText(lang, pair.text)
+      violations.push(...diffViolations({ rel: pair.to, before, after, isNewFile: false, allow, deleted: false }))
+      moves.push({ from: d.path, to: pair.to, score: pair.score })
+    } else {
+      const before = analyzeText(lang, d.text)
+      const after = analyzeText(lang, '')
+      violations.push(...diffViolations({ rel: d.path, before, after, isNewFile: false, allow, deleted: true }))
+      unpaired.push(d.path)
+      removed++
+    }
+  }
+  return { violations, moves, unpaired, compared, removed, pairedPaths: new Set(pairs.map((pair) => pair.to)) }
+}
+
 function compareCounts({ rel, lang, baseText, workText, isNewFile, allow }) {
   const before = analyzeText(lang, baseText)
   const after = analyzeText(lang, workText)
@@ -641,6 +742,23 @@ function runCheck(opts) {
       .split('\n').filter(Boolean)
   } catch { /* 未跟踪清单拿不到不影响 tracked 比较 */ }
 
+  const debt = loadDebt(DEBT_BASELINE)
+  const results = []
+  for (const scope of scopes) {
+    const r = compareScope({ root, fromRef: scope.fromRef, toRef: scope.toRef, allow, untrackedPaths: untracked })
+    if (r.error) return 2
+    results.push({ ...scope, ...r })
+  }
+
+  // 配成「未暂存搬迁」的未跟踪文件有基线可对比，不再按「新文件」只报 INFO。
+  const pairedNewPaths = new Set()
+  for (const res of results) {
+    for (const p of res.pairedNewPaths ?? []) pairedNewPaths.add(p)
+    for (const m of res.moves ?? []) {
+      console.log(`[rename] ${m.from} → ${m.to}（未暂存搬迁，相似度 ${m.score.toFixed(2)}；按旧内容 vs 新内容比较）`)
+    }
+  }
+
   // 未跟踪的新测试文件：没有 base 可对比，因此断言数「下降」不成立，
   // #[ignore]/skip 只作 [INFO] 报告（新文件的忽略不算「把测试改弱」）。
   // 依据：把新文件里的 ignore 判成 FAIL 会误伤全新子系统，且它相比「不存在」
@@ -648,7 +766,7 @@ function runCheck(opts) {
   const newFileNotes = []
   let newFiles = 0
   for (const rel of untracked) {
-    if (!langs.has(rel)) continue
+    if (!langs.has(rel) || pairedNewPaths.has(rel)) continue
     const { lang, text } = langs.get(rel)
     newFiles++
     const a = analyzeText(lang, text)
@@ -659,18 +777,10 @@ function runCheck(opts) {
     }
   }
 
-  const debt = loadDebt(DEBT_BASELINE)
-  const results = []
-  for (const scope of scopes) {
-    const r = compareScope({ root, fromRef: scope.fromRef, toRef: scope.toRef, allow })
-    if (r.error) return 2
-    results.push({ ...scope, ...r })
-  }
-
   console.log(`[change] 未跟踪新测试文件 ${newFiles} 个`)
   for (const n of newFileNotes) console.log(`[INFO] ${n.path}: ${n.detail}（新文件无基线，仅报告）`)
   for (const res of results) {
-    console.log(`[${res.blocking ? 'blocking' : 'stock'}] ${res.fromRef} → ${res.toRef || '工作树'}：比较 ${res.compared} 个测试文件（删除 ${res.removed}）`)
+    console.log(`[${res.blocking ? 'blocking' : 'stock'}] ${res.fromRef} → ${res.toRef || '工作树'}：比较 ${res.compared} 个测试文件（删除 ${res.removed}，未暂存搬迁 ${res.moves?.length ?? 0}）`)
   }
 
   // 谁能用存量债务基线抵消：
@@ -791,7 +901,7 @@ function mergeBaseOf(root, a, b) {
 
 // 对一对比较对象（fromRef → toRef，toRef 为 null 表示工作树）统计测试文件指标变化。
 // 两条路径共用 diffViolations，判据完全一致，不会出现「工作树一套、提交对另一套」。
-function compareScope({ root, fromRef, toRef, allow }) {
+function compareScope({ root, fromRef, toRef, allow, untrackedPaths = [] }) {
   let rows
   try {
     const args = ['-c', 'core.quotepath=false', 'diff', '--name-status', '-M', '--no-ext-diff', fromRef]
@@ -814,9 +924,31 @@ function compareScope({ root, fromRef, toRef, allow }) {
   const violations = []
   let compared = 0
   let removed = 0
+  const moves = []
+  const pairedNewPaths = new Set()
+
+  // 工作树比较：被删的受跟踪测试文件先尝试与未跟踪文件配成「未暂存搬迁」，
+  // 配对后按旧内容 vs 新内容比较（判据与 git 识别出的 R 完全一致）。
+  const deletedHandledOutsideLoop = !toRef
+  if (deletedHandledOutsideLoop) {
+    const deletedRows = rows.filter((r) => r.status === 'D')
+    if (deletedRows.length > 0) {
+      const deleted = deletedRows.map((r) => ({ path: r.path, text: fromContents.get(r.path) || '' }))
+      const untracked = untrackedPaths.map((p) => ({ path: p, text: readText(path.join(root, p)) }))
+      const outcome = unstagedMoveOutcome({ deleted, untracked, allow })
+      violations.push(...outcome.violations)
+      compared += outcome.compared
+      removed += outcome.removed
+      for (const move of outcome.moves) {
+        moves.push(move)
+        pairedNewPaths.add(move.to)
+      }
+    }
+  }
 
   for (const row of rows) {
     if (row.status === 'A') continue // 新增文件无基线可退，不追溯
+    if (row.status === 'D' && deletedHandledOutsideLoop) continue // 已由搬迁归因处理
     const rel = row.path
     const oldRel = row.oldPath || rel
     const fromText = fromContents.get(oldRel) || ''
@@ -833,7 +965,7 @@ function compareScope({ root, fromRef, toRef, allow }) {
     const after = analyzeText(lang, toText)
     violations.push(...diffViolations({ rel, before, after, isNewFile: false, allow, deleted: row.status === 'D' }))
   }
-  return { violations, compared, removed, error: false }
+  return { violations, compared, removed, error: false, moves, pairedNewPaths }
 }
 
 function loadBaseContents(root, base, relPaths) {
@@ -953,6 +1085,92 @@ function selfCheck() {
     name: '只增加断言（合规）',
     got: compareCounts({ rel: 'sample.test.ts', lang: 'ts', baseText: tsBase, workText: `${tsBase}it('extra', () => { expect(1).toBe(1) })\n`, isNewFile: false, allow: allowEmpty }).violations.length,
     wantFail: false,
+  })
+
+  // 未暂存搬迁归因（2026-12-13）：纯搬迁放行；搬迁的同时删断言照旧判红；
+  // 配不上相似未跟踪文件的删除照旧按删除判红。
+  const tsMoveBase = [
+    "import { it, expect } from 'vitest'",
+    "import Thing from './Thing.vue'",
+    "it('renders', () => {",
+    '  expect(a).toBe(1)',
+    '  expect(b).toBe(2)',
+    '  expect(c).toBe(3)',
+    '})',
+  ].join('\n')
+  const tsMoveClean = tsMoveBase.replace("from './Thing.vue'", "from '../turn/Thing.vue'")
+  const tsMoveWeakened = tsMoveBase.replace('  expect(c).toBe(3)\n', '')
+  const moveClean = unstagedMoveOutcome({
+    deleted: [{ path: 'src/a/old.test.ts', text: tsMoveBase }],
+    untracked: [{ path: 'src/b/new.test.ts', text: tsMoveClean }],
+    allow: allowEmpty,
+  })
+  cases.push({
+    name: '未暂存搬迁（只改 import 行）放行',
+    got: moveClean.violations.length + (moveClean.moves.length === 1 ? 0 : 1),
+    detail: `配对 ${moveClean.moves.length} 个，相似度 ${moveClean.moves[0]?.score.toFixed(2)}`,
+    wantFail: false,
+  })
+  const moveWeakened = unstagedMoveOutcome({
+    deleted: [{ path: 'src/a/old.test.ts', text: tsMoveBase }],
+    untracked: [{ path: 'src/b/new.test.ts', text: tsMoveWeakened }],
+    allow: allowEmpty,
+  })
+  cases.push({
+    name: '搬迁的同时删断言仍判红',
+    got: moveWeakened.violations.length + (moveWeakened.moves.length === 1 ? 0 : 1),
+    detail: `配对 ${moveWeakened.moves.length} 个，违规 ${moveWeakened.violations.length} 条`,
+    wantFail: true,
+  })
+  const orphanDelete = unstagedMoveOutcome({
+    deleted: [{ path: 'src/a/old.test.ts', text: tsMoveBase }],
+    untracked: [{ path: 'src/b/unrelated.test.ts', text: "it('x', () => { expect(1).toBe(1) })\n" }],
+    allow: allowEmpty,
+  })
+  cases.push({
+    name: '删除且没有相似未跟踪文件仍判红',
+    got: orphanDelete.violations.length + (orphanDelete.unpaired.length === 1 ? 0 : 1),
+    detail: `未配对 ${orphanDelete.unpaired.length} 个`,
+    wantFail: true,
+  })
+
+  // 第二条配对判据：同名 + 相似度 0.5–0.8（工作树版本相对 HEAD 已分叉）。
+  const sharedFiller = Array.from({ length: 10 }, (_, i) => `// 共享行 ${i}`).join('\n')
+  const addedFiller = Array.from({ length: 10 }, (_, i) => `// 搬迁后新增行 ${i}`).join('\n')
+  const tsDivergedBase = `${tsMoveBase}\n${sharedFiller}\n`
+  const tsDivergedMoved = `${tsMoveBase.replace("from './Thing.vue'", "from '../turn/Thing.vue'")}\n${sharedFiller}\n${addedFiller}\n`
+  const divergedClean = unstagedMoveOutcome({
+    deleted: [{ path: 'src/a/old.test.ts', text: tsDivergedBase }],
+    untracked: [{ path: 'src/b/old.test.ts', text: tsDivergedMoved }],
+    allow: allowEmpty,
+  })
+  cases.push({
+    name: '同名且内容已分叉（相似度 0.5–0.8）按搬迁归因',
+    got: divergedClean.violations.length + (divergedClean.moves.length === 1 ? 0 : 1),
+    detail: `配对 ${divergedClean.moves.length} 个，相似度 ${divergedClean.moves[0]?.score.toFixed(2)}`,
+    wantFail: false,
+  })
+  const divergedWeakened = unstagedMoveOutcome({
+    deleted: [{ path: 'src/a/old.test.ts', text: tsDivergedBase }],
+    untracked: [{ path: 'src/b/old.test.ts', text: tsDivergedMoved.replace('  expect(c).toBe(3)\n', '') }],
+    allow: allowEmpty,
+  })
+  cases.push({
+    name: '同名分叉搬迁同时删断言仍判红',
+    got: divergedWeakened.violations.length + (divergedWeakened.moves.length === 1 ? 0 : 1),
+    detail: `配对 ${divergedWeakened.moves.length} 个，违规 ${divergedWeakened.violations.length} 条`,
+    wantFail: true,
+  })
+  const divergedRenamed = unstagedMoveOutcome({
+    deleted: [{ path: 'src/a/old.test.ts', text: tsDivergedBase }],
+    untracked: [{ path: 'src/b/renamed.test.ts', text: tsDivergedMoved }],
+    allow: allowEmpty,
+  })
+  cases.push({
+    name: '不同名且相似度不足不配对，仍按删除判红',
+    got: divergedRenamed.violations.length + (divergedRenamed.unpaired.length === 1 ? 0 : 1),
+    detail: `未配对 ${divergedRenamed.unpaired.length} 个`,
+    wantFail: true,
   })
 
   let bad = 0

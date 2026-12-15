@@ -432,9 +432,9 @@ defineExpose({
   align-items: center;
   display: flex;
   flex: 0 0 auto;
-  gap: 10px;
+  gap: var(--sp-3);
   min-height: 54px;
-  padding: 8px 12px;
+  padding: var(--sp-2) var(--sp-3);
   border-bottom: 1px solid var(--border);
 }
 
@@ -473,7 +473,7 @@ defineExpose({
 .artifact-preview__status-actions {
   align-items: center;
   display: inline-flex;
-  gap: 4px;
+  gap: var(--sp-1);
 }
 
 .artifact-preview__action {
@@ -485,7 +485,7 @@ defineExpose({
   align-items: flex-start;
   display: flex;
   flex: 0 0 auto;
-  gap: 8px;
+  gap: var(--sp-2);
   margin: 0;
   padding: 9px 14px;
   background: color-mix(in srgb, var(--warn) 9%, var(--bg-surface));
@@ -513,11 +513,11 @@ defineExpose({
   color: var(--text-dim);
   display: flex;
   flex-wrap: wrap;
-  gap: 8px;
+  gap: var(--sp-2);
   justify-content: center;
   margin: auto;
   max-width: 360px;
-  padding: 24px;
+  padding: var(--sp-5);
   text-align: center;
 }
 
@@ -532,7 +532,7 @@ defineExpose({
 
 .artifact-preview__status-actions {
   justify-content: center;
-  margin-top: 6px;
+  margin-top: var(--sp-2);
 }
 
 .artifact-preview__loading-line {
@@ -560,7 +560,7 @@ defineExpose({
   max-height: 100%;
   max-width: 100%;
   object-fit: contain;
-  padding: 16px;
+  padding: var(--sp-4);
 }
 
 .artifact-preview__frame,
@@ -610,7 +610,7 @@ defineExpose({
   border: 1px solid transparent;
   clip-path: none;
   inline-size: auto;
-  margin: 8px 12px;
+  margin: var(--sp-2) var(--sp-3);
   opacity: 1;
   overflow: visible;
   padding: 7px 14px;

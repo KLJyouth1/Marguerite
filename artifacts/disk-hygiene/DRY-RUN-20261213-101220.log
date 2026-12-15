@@ -1,0 +1,65 @@
+== disk-hygiene DRY-RUN == 2026-12-13 10:12:20
+drives=C:\, D:\ temp_keep_days=7 log_keep_days=30 idle_minutes=30 temp_access_grace_days=1
+[ENGINE] C:\ NTFS-MFT（390.22 GB vs 已用 420.70 GB）
+[SCAN] C:\ 390.22 GB / 3395031 files / 613886 dirs / 42.7s
+[ENGINE] D:\ NTFS-MFT（391.94 GB vs 已用 423.29 GB）
+[SCAN] D:\ 391.94 GB / 1734457 files / 260194 dirs / 5.8s
+[PHASE] 丢弃同路径重复上报 172 行
+[PHASE] dedupe 16932 -> 11259 candidates in 1.1s
+[TEMP] D:\temp 命中 26833 个文件
+[TEMP] C:\windows\Temp 命中 2 个文件
+[TEMP] 受保护路径下剔除 16532 个候选文件（.git / third_party\external / 证据链 / 敏感目录等）
+[PHASE] temp scan 10300 files in 9.1s
+
+== TOP 50 占用（路径 | 大小 | 占用 | 归属 | 判定）==
+[ 1]   166.17 GB | C:\Users | 占用=否（子目录被 node.exe#16168 使用） | 未知 / 用户数据 | 保留：未命中白名单（不认识不删）
+[ 2]   166.09 GB | C:\Users\Administrator | 占用=否（子目录被 node.exe#16168 使用） | 未知 / 用户数据 | 保留：未命中白名单（不认识不删）
+[ 3]   101.63 GB | C:\Users\Administrator\AppData | 占用=否（子目录被 node.exe#16168 使用） | 未知 / 用户数据 | 保留：未命中白名单（不认识不删）
+[ 4]    94.73 GB | D:\SteamLibrary | 占用=否 | 未知 / 用户数据 | 保留：未命中白名单（不认识不删）
+[ 5]    94.73 GB | D:\SteamLibrary\steamapps | 占用=否 | 未知 / 用户数据 | 保留：未命中白名单（不认识不删）
+[ 6]    93.33 GB | D:\SteamLibrary\steamapps\downloading | 占用=否 | 未知 / 用户数据 | 保留：未命中白名单（不认识不删）
+[ 7]    93.33 GB | D:\SteamLibrary\steamapps\downloading\3240220 | 占用=否 | 未知 / 用户数据 | 保留：未命中白名单（不认识不删）
+[ 8]    63.01 GB | C:\Users\Administrator\AppData\Local | 占用=近 30 分钟内有写入 | 未知 / 用户数据 | 保留：未命中白名单（不认识不删）
+[ 9]    44.65 GB | D:\Downloads | 占用=近 30 分钟内有写入 | 未知 / 用户数据 | 保留：未命中白名单（不认识不删）
+[10]    42.84 GB | D:\Program Files | 占用=近 30 分钟内有写入 | 未知 / 用户数据 | 保留：未命中白名单（不认识不删）
+[11]    38.57 GB | C:\Users\Administrator\AppData\Roaming | 占用=否（子目录被 node.exe#16168 使用） | 未知 / 用户数据 | 保留：未命中白名单（不认识不删）
+[12]    32.33 GB | D:\Program Files\Tencent | 占用=近 30 分钟内有写入 | 未知 / 用户数据 | 保留：未命中白名单（不认识不删）
+[13]    31.37 GB | D:\Downloads\Marguerite | 占用=近 30 分钟内有写入 | 未知 / 用户数据 | 保留：未命中白名单（不认识不删）
+[14]    30.42 GB | D:\cargo-target | 占用=否 | cargo 构建产物 | KEEP：名字含 target 但不具 cargo 构建产物结构（无 .rustc_info.json / debug|release\deps / 同级 Cargo.toml），归属不明不删
+[15]    30.09 GB | C:\Program Files | 占用=否（子目录被 node.exe#16168 使用） | 未知 / 用户数据 | 保留：未命中白名单（不认识不删）
+[16]    25.06 GB | D:\桌面 | 占用=否 | 未知 / 用户数据 | 保留：未命中白名单（不认识不删）
+[17]    23.98 GB | D:\桌面\Wechat | 占用=否 | 未知 / 用户数据 | 保留：未命中白名单（不认识不删）
+[18]    23.98 GB | D:\桌面\Wechat\WeChat Files | 占用=否 | 未知 / 用户数据 | 保留：未命中白名单（不认识不删）
+[19]    23.32 GB | C:\Windows | 占用=近 30 分钟内有写入 | 未知 / 用户数据 | 保留：未命中白名单（不认识不删）
+[20]    19.96 GB | C:\Program Files (x86) | 占用=近 30 分钟内有写入 | 未知 / 用户数据 | 保留：未命中白名单（不认识不删）
+[21]    19.71 GB | D:\桌面\Wechat\WeChat Files\wxid_usfth3sq6h0622 | 占用=否 | 未知 / 用户数据 | 保留：未命中白名单（不认识不删）
+[22]    17.88 GB | D:\Program Files\Tencent\MarvisData | 占用=否 | 未知 / 用户数据 | 保留：未命中白名单（不认识不删）
+[23]    14.25 GB | D:\Program Files\Tencent\MarvisData\knowledgebase | 占用=否 | 未知 / 用户数据 | 保留：未命中白名单（不认识不删）
+[24]    13.05 GB | D:\Downloads\Marguerite\third_party | 占用=否 | 未知 / 用户数据 | 保留：未命中白名单（不认识不删）
+[25]    11.96 GB | D:\temp | 占用=近 30 分钟内有写入 | 缓存/临时 | 保留：未命中白名单（不认识不删）
+[26]    10.49 GB | D:\Downloads\Marguerite\third_party\external | 占用=否 | 未知 / 用户数据 | 保留：未命中白名单（不认识不删）
+[27]    10.40 GB | D:\Documents | 占用=否 | 未知 / 用户数据 | 保留：未命中白名单（不认识不删）
+[28]    10.34 GB | D:\Program Files\Microsoft Visual Studio\2022\Community | 占用=否 | 未知 / 用户数据 | 保留：未命中白名单（不认识不删）
+[29]    10.34 GB | D:\Program Files\Microsoft Visual Studio | 占用=否 | 未知 / 用户数据 | 保留：未命中白名单（不认识不删）
+[30]    10.34 GB | D:\Program Files\Microsoft Visual Studio\2022 | 占用=否 | 未知 / 用户数据 | 保留：未命中白名单（不认识不删）
+[31]     9.46 GB | D:\cargo-target\s1-tauri112 | 占用=否 | cargo 构建产物 | 保留：未命中白名单（不认识不删）
+[32]     9.46 GB | D:\cargo-target\s1-tauri112\debug | 占用=否 | cargo 构建产物 | 保留：未命中白名单（不认识不删）
+[33]     8.85 GB | C:\Python314 | 占用=否 | 未知 / 用户数据 | 保留：未命中白名单（不认识不删）
+[34]     8.70 GB | C:\Python314\Lib | 占用=否 | 未知 / 用户数据 | 保留：未命中白名单（不认识不删）
+[35]     8.64 GB | C:\Python314\Lib\site-packages | 占用=否 | 未知 / 用户数据 | 保留：未命中白名单（不认识不删）
+[36]     8.61 GB | D:\Documents\xwechat_files | 占用=否 | 未知 / 用户数据 | 保留：未命中白名单（不认识不删）
+[37]     8.23 GB | C:\Users\Administrator\Doubao | 占用=近 30 分钟内有写入 | 未知 / 用户数据 | 保留：未命中白名单（不认识不删）
+[38]     8.20 GB | C:\Users\Administrator\Doubao\chats | 占用=近 30 分钟内有写入 | 未知 / 用户数据 | 保留：未命中白名单（不认识不删）
+[39]     8.07 GB | C:\Windows\System32 | 占用=近 30 分钟内有写入 | 未知 / 用户数据 | 保留：未命中白名单（不认识不删）
+[40]     8.02 GB | C:\Users\Administrator\.rustup | 占用=否 | 未知 / 用户数据 | 保留：未命中白名单（不认识不删）
+[41]     8.02 GB | C:\Users\Administrator\.rustup\toolchains | 占用=否 | 未知 / 用户数据 | 保留：未命中白名单（不认识不删）
+[42]     7.97 GB | D:\Documents\xwechat_files\wxid_usfth3sq6h0622_6590 | 占用=否 | 未知 / 用户数据 | 保留：未命中白名单（不认识不删）
+[43]     7.77 GB | C:\Temp | 占用=否 | 缓存/临时 | 保留：未命中白名单（不认识不删）
+[44]     7.77 GB | C:\Temp\target-unbounded | 占用=否 | cargo 构建产物 | DELETE：未被任何进程占用、最近无写入的 cargo 构建产物，可由 cargo build 重建
+[45]     7.77 GB | C:\Temp\target-unbounded\debug | 占用=否 | cargo 构建产物 | 保留：未命中白名单（不认识不删）
+[46]     7.77 GB | D:\Documents\xwechat_files\wxid_usfth3sq6h0622_6590\msg | 占用=否 | 未知 / 用户数据 | 保留：未命中白名单（不认识不删）
+[47]     6.66 GB | D:\cargo-target\s073-redaction | 占用=否 | cargo 构建产物 | 保留：未命中白名单（不认识不删）
+[48]     6.66 GB | D:\cargo-target\s073-redaction\debug | 占用=否 | cargo 构建产物 | 保留：未命中白名单（不认识不删）
+[49]     6.34 GB | D:\d | 占用=否 | 未知 / 用户数据 | 保留：未命中白名单（不认识不删）
+[50]     5.78 GB | C:\Users\Administrator\WPSDrive | 占用=否 | 未知 / 用户数据 | 保留：未命中白名单（不认识不删）
+report=C:\Users\Administrator\AppData\Local\Marguerite\disk-hygiene\latest.json

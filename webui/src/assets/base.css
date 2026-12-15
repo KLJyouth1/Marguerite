@@ -8,7 +8,8 @@
    src/themes/tokens.ts (import.meta.glob) so every theme folder loads
    automatically — see main.ts. */
 
-.hidden { display: none !important; }
+[hidden],
+.hidden { display: none; }
 
 html, body {
   height: 100%;
@@ -63,7 +64,9 @@ a:hover { color: var(--accent-hover); text-decoration: underline; }
 
 input:not([type="radio"]):not([type="checkbox"]), textarea, select {
   background: var(--bg);
-  border: 1px solid var(--border);
+  /* 控件边界是 WCAG 1.4.11 的「用户界面组件」：边界与自身底色需 ≥3:1。
+     --border 是发丝线档（1.2–2.1:1），只配做分隔线；控件描边走 --border-strong。 */
+  border: 1px solid var(--border-strong);
   border-radius: var(--radius-md);
   color: var(--text);
   padding: var(--sp-2) var(--sp-3);
@@ -137,7 +140,7 @@ pre {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 6px;
+  gap: var(--sp-2);
   padding: 7px 14px;
   font-family: var(--font-sans);
   font-size: var(--fs-sm);
@@ -312,11 +315,13 @@ pre {
   bottom: 0;
   z-index: var(--layer-drawer);
   width: var(--sidebar-width);
-  background: var(--sidebar-bg);
+  background: var(--shell-bg, var(--sidebar-bg));
+  backdrop-filter: var(--shell-backdrop, none);
+  -webkit-backdrop-filter: var(--shell-backdrop, none);
   border-right: 0;
   display: flex;
   flex-direction: column;
-  padding: 8px 0 10px;
+  padding: var(--sp-2) 0 var(--sp-3);
   /* Scroll, don't hide — retained as a safety net. The nav index is bounded by
      its own `.sidebar-nav` scroll region, so with the default groups expanded
      the column now fits a 900px viewport and this rule never has to fire. It
@@ -338,17 +343,17 @@ pre {
    「全部工具」. This class is intentionally presentational only; route
    registration and permissions are unchanged. */
 .sidebar--libtv {
-  padding-top: 10px;
+  padding-top: var(--sp-3);
 }
 .sidebar--libtv .sidebar-brand {
-  padding: 8px 14px 10px;
+  padding: var(--sp-2) var(--sp-4) var(--sp-3);
 }
 .sidebar--libtv .workspace-rail {
-  padding-left: 12px;
-  padding-right: 12px;
+  padding-left: var(--sp-3);
+  padding-right: var(--sp-3);
 }
 .sidebar--libtv .sidebar-foot {
-  padding-top: 6px;
+  padding-top: var(--sp-2);
 }
 
 /* Docked: fixed in place, pushes main content */
@@ -383,7 +388,7 @@ pre {
   width: 64px;
 }
 .sidebar--icons .sidebar-brand {
-  padding: 6px 6px 8px;
+  padding: var(--sp-2) var(--sp-2) var(--sp-2);
   gap: var(--sp-1);
 }
 .sidebar--icons .sidebar-brand-lockup {
@@ -502,7 +507,7 @@ pre {
   gap: var(--sp-2);
   width: max-content;
   max-width: min(220px, calc(100vw - 24px));
-  padding: 6px 8px;
+  padding: var(--sp-2) var(--sp-2);
   border: 1px solid var(--border);
   border-radius: var(--radius-md);
   background: var(--bg-elevated);
@@ -564,7 +569,7 @@ pre {
   display: flex;
   align-items: center;
   gap: var(--sp-2);
-  padding: 6px 12px 8px;
+  padding: var(--sp-2) var(--sp-3) var(--sp-2);
 }
 
 .sidebar-brand-lockup {
@@ -626,7 +631,7 @@ pre {
 }
 
 .sidebar-section {
-  padding: 4px 0;
+  padding: var(--sp-1) 0;
 }
 
 /* Bounded scroll region for the whole nav index — the primary rail below plus
@@ -842,7 +847,7 @@ pre {
 .sidebar-core .sidebar-new-session {
   min-height: 32px;
   margin: 0;
-  padding: 5px var(--sp-2);
+  padding: var(--sp-1) var(--sp-2);
 }
 
 .sidebar-fn-label {
@@ -887,7 +892,7 @@ pre {
   align-items: center;
   gap: var(--sp-1);
   min-height: 40px;
-  padding: 4px 10px;
+  padding: var(--sp-1) var(--sp-3);
   flex-shrink: 0;
 }
 
@@ -930,7 +935,7 @@ pre {
   display: block;
   width: calc(100% - 16px);
   margin: 2px 8px 6px;
-  padding: 6px 8px;
+  padding: var(--sp-2) var(--sp-2);
   border: 1px solid color-mix(in srgb, var(--sidebar-text-soft) 22%, transparent);
   border-radius: var(--radius-sm);
   background: transparent;
@@ -991,7 +996,7 @@ pre {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  padding: 0 5px;
+  padding: 0 var(--sp-1);
   border: 0;
   border-radius: var(--radius-sm);
   background: transparent;
@@ -1026,7 +1031,7 @@ pre {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  padding: 0 5px;
+  padding: 0 var(--sp-1);
   border: 0;
   border-radius: var(--radius-sm);
   background: transparent;
@@ -1091,7 +1096,7 @@ pre {
      在列表层裁掉横向溢出即可（clip 不生成滚动容器，不影响纵向滚动）。 */
   overflow-x: clip;
   overflow-y: auto;
-  padding: 4px 8px 8px;
+  padding: var(--sp-1) var(--sp-2) var(--sp-2);
 }
 
 /* Active agent-filter chip, dismissible, shown at the top of Recents */
@@ -1133,7 +1138,7 @@ pre {
   align-items: center;
   gap: var(--sp-2);
   min-height: 38px;
-  padding: 8px 10px;
+  padding: var(--sp-2) var(--sp-3);
   margin: 1px var(--sp-1);
   border-radius: var(--radius-md);
   background: transparent;
@@ -1192,9 +1197,9 @@ pre {
 .sidebar-run-indicator {
   display: inline-flex;
   align-items: center;
-  gap: 4px;
+  gap: var(--sp-1);
   flex: 0 0 auto;
-  margin-left: 6px;
+  margin-left: var(--sp-2);
   color: var(--ok);
   font-size: var(--fs-2xs);
   font-weight: 600;
@@ -1215,7 +1220,7 @@ pre {
 
 .sidebar-idle-time {
   flex: 0 0 auto;
-  margin-left: 6px;
+  margin-left: var(--sp-2);
   color: var(--text-dim);
   font-size: var(--fs-2xs);
   white-space: nowrap;
@@ -1336,14 +1341,14 @@ pre {
 
 .sidebar-zone-empty {
   margin-top: 13px;
-  padding: 0 4px 8px;
+  padding: 0 var(--sp-1) var(--sp-2);
 }
 
 .sidebar-zone-empty__label {
   display: flex;
   align-items: center;
   min-height: 28px;
-  padding: 0 6px;
+  padding: 0 var(--sp-2);
   color: var(--sidebar-text-soft);
   font-size: var(--fs-sm);
   font-weight: 400;
@@ -1351,7 +1356,7 @@ pre {
 }
 
 .sidebar-zone-empty__body {
-  padding: 6px 10px;
+  padding: var(--sp-2) var(--sp-3);
   color: var(--sidebar-text-soft);
   font-size: var(--fs-xs);
 }
@@ -1497,7 +1502,7 @@ pre {
 .sidebar-workspace-empty {
   flex: 1;
   min-width: 0;
-  padding: 5px 8px;
+  padding: var(--sp-1) var(--sp-2);
   color: var(--sidebar-text-soft);
   font-size: var(--fs-xs);
   font-style: italic;
@@ -1509,7 +1514,7 @@ pre {
 
 .sidebar-row-menu.sidebar-project-menu {
   min-width: 152px;
-  padding: 5px;
+  padding: var(--sp-1);
   border-radius: var(--radius-lg);
   box-shadow: var(--shadow-md);
 }
@@ -1517,7 +1522,7 @@ pre {
 .sidebar-project-menu .sidebar-row-menu__item {
   min-height: 30px;
   gap: 7px;
-  padding: 5px 8px;
+  padding: var(--sp-1) var(--sp-2);
   font-size: var(--fs-xs);
   font-weight: 500;
   line-height: 1.35;
@@ -1672,7 +1677,7 @@ pre {
      consume the sidebar's remaining space. Empty profiles do not render that
      region, but Settings must stay in the footer position. */
   margin-top: auto;
-  padding: 8px 8px 0;
+  padding: var(--sp-2) var(--sp-2) 0;
   border-top: 1px solid var(--sidebar-border);
   flex-shrink: 0;
   position: relative;
@@ -1696,7 +1701,7 @@ pre {
   background: color-mix(in srgb, var(--warn) 12%, var(--sidebar-control-bg));
   display: flex;
   flex-direction: column;
-  gap: 4px;
+  gap: var(--sp-1);
 }
 .sidebar-setup-banner__row {
   display: flex;
@@ -1736,7 +1741,7 @@ pre {
 .sidebar-setup-banner__actions { display: flex; gap: var(--sp-2); margin-top: 2px; }
 .sidebar-setup-banner__cta {
   flex: 1;
-  padding: 5px var(--sp-2);
+  padding: var(--sp-1) var(--sp-2);
   border: 1px solid var(--accent);
   border-radius: var(--radius-sm);
   background: var(--accent);
@@ -1748,7 +1753,7 @@ pre {
 }
 .sidebar-setup-banner__cta:hover { background: var(--accent-hover); border-color: var(--accent-hover); }
 .sidebar-setup-banner__link {
-  padding: 5px var(--sp-2);
+  padding: var(--sp-1) var(--sp-2);
   border: 1px solid var(--sidebar-border);
   border-radius: var(--radius-sm);
   background: transparent;
@@ -2094,6 +2099,15 @@ pre {
   overflow: hidden;
 }
 
+/* CH-1（2026-12-03）：同伴面板打开且容器够宽（≥1020px ≈ 面板 460 + 聊天最小 560）
+   时聊天列向右让位，避免固定浮层遮死 composer 的模型胶囊/发送钮；窄容器退化为
+   覆盖抽屉（面板头部已让出顶栏、关闭钮可达，关掉即可发送）。 */
+@media (min-width: 1100px) {
+  .app--companion-open .content--chat {
+    margin-right: min(460px, 92vw);
+  }
+}
+
 /* 满幅工作区（`.content--stage`，见 `router/chatRoute.ts` 的 `isStageRouteLocation`）：
    画布类页面的内容就是工作区，阅读页那圈「宽边距 + 居中限宽」只会把画布挤窄
    （1440×900 下左右各约 65px、底部约 60px）。这里只保留顶栏让位，其余边距交给
@@ -2132,35 +2146,39 @@ html[data-wallpaper='1'] .content--chat {
    （真机截图：娃娃身上压着「标准·方案 / 就绪」和四个 tab）。
    `data-surface` 由 App.vue 按路由 meta.viewKey 单一开关写入，避免在十几处外壳
    节点逐个加 v-if。 */
-html:is([data-surface='mallow-pet'], [data-surface='task-overlay'], [data-surface='conversation-float']) .sidebar,
-html:is([data-surface='mallow-pet'], [data-surface='task-overlay'], [data-surface='conversation-float']) .topbar,
-html:is([data-surface='mallow-pet'], [data-surface='task-overlay'], [data-surface='conversation-float']) .mobile-tabbar,
-html:is([data-surface='mallow-pet'], [data-surface='task-overlay'], [data-surface='conversation-float']) .desktop-pet,
-html:is([data-surface='mallow-pet'], [data-surface='task-overlay'], [data-surface='conversation-float']) .app-host-exit,
-html:is([data-surface='mallow-pet'], [data-surface='task-overlay'], [data-surface='conversation-float']) .app-status-bar,
-html:is([data-surface='mallow-pet'], [data-surface='task-overlay'], [data-surface='conversation-float']) .toast-host,
-html:is([data-surface='mallow-pet'], [data-surface='task-overlay'], [data-surface='conversation-float']) .command-palette {
-  display: none !important;
+html:is([data-surface='mallow-pet'], [data-surface='task-overlay'], [data-surface='conversation-float'])[data-surface] .sidebar,
+html:is([data-surface='mallow-pet'], [data-surface='task-overlay'], [data-surface='conversation-float'])[data-surface] .topbar,
+html:is([data-surface='mallow-pet'], [data-surface='task-overlay'], [data-surface='conversation-float'])[data-surface] .mobile-tabbar,
+html:is([data-surface='mallow-pet'], [data-surface='task-overlay'], [data-surface='conversation-float'])[data-surface] .desktop-pet,
+html:is([data-surface='mallow-pet'], [data-surface='task-overlay'], [data-surface='conversation-float'])[data-surface] .app-host-exit,
+html:is([data-surface='mallow-pet'], [data-surface='task-overlay'], [data-surface='conversation-float'])[data-surface] .app-status-bar,
+html:is([data-surface='mallow-pet'], [data-surface='task-overlay'], [data-surface='conversation-float'])[data-surface] .toast-host,
+html:is([data-surface='mallow-pet'], [data-surface='task-overlay'], [data-surface='conversation-float'])[data-surface] .command-palette {
+  display: none;
 }
 
 /* 透明浮窗（桌宠 / 任务球）：整页透明 + 去内边距。 */
-html:is([data-surface='mallow-pet'], [data-surface='task-overlay']) body,
-html:is([data-surface='mallow-pet'], [data-surface='task-overlay']) #app,
-html:is([data-surface='mallow-pet'], [data-surface='task-overlay']) .main,
-html:is([data-surface='mallow-pet'], [data-surface='task-overlay']) .content {
-  padding: 0 !important;
-  margin: 0 !important;
-  background: transparent !important;
+html:is([data-surface='mallow-pet'], [data-surface='task-overlay'])[data-surface] body,
+html:is([data-surface='mallow-pet'], [data-surface='task-overlay'])[data-surface] #app,
+html:is([data-surface='mallow-pet'], [data-surface='task-overlay'])[data-surface] .main,
+html:is([data-surface='mallow-pet'], [data-surface='task-overlay'])[data-surface] .content,
+html:is([data-surface='mallow-pet'], [data-surface='task-overlay'])[data-surface] #app .main,
+html:is([data-surface='mallow-pet'], [data-surface='task-overlay'])[data-surface] #app .content {
+  padding: 0;
+  margin: 0;
+  background: transparent;
 }
 
 /* 居中对话浮窗：不透明（Windows 上它是带边框的正常窗口，透明底会漏出 webview 底色），
    但仍要去外壳内边距，让视图自己铺满整个窗口。 */
-html[data-surface='conversation-float'] body,
-html[data-surface='conversation-float'] #app,
-html[data-surface='conversation-float'] .main,
-html[data-surface='conversation-float'] .content {
-  padding: 0 !important;
-  margin: 0 !important;
+html[data-surface='conversation-float'][data-surface] body,
+html[data-surface='conversation-float'][data-surface] #app,
+html[data-surface='conversation-float'][data-surface] .main,
+html[data-surface='conversation-float'][data-surface] .content,
+html[data-surface='conversation-float'][data-surface] #app .main,
+html[data-surface='conversation-float'][data-surface] #app .content {
+  padding: 0;
+  margin: 0;
   height: 100%;
 }
 
@@ -2196,7 +2214,12 @@ html[data-surface='conversation-float'] .content {
 
 /* ── Mobile overrides (<=768px) ──────────────────────────────────────── */
 @media (max-width: 480px) {
-  input, textarea, select { font-size: var(--fs-md) !important; }
+  html:has(#app) #app input:not([type="radio"]):not([type="checkbox"]),
+  html:has(#app) #app textarea,
+  html:has(#app) #app select,
+  html:has(#app) body:has(#app) > [class][class] input:not([type="radio"]):not([type="checkbox"]),
+  html:has(#app) body:has(#app) > [class][class] textarea,
+  html:has(#app) body:has(#app) > [class][class] select { font-size: var(--fs-md); }
   .btn { min-height: 44px; min-width: 44px; }
   .btn--icon { min-width: 44px; min-height: 44px; }
 
@@ -2317,7 +2340,7 @@ html[data-surface='conversation-float'] .content {
 
   .sidebar-agent-chip {
     min-height: 36px;
-    padding: 6px 12px;
+    padding: var(--sp-2) var(--sp-3);
   }
 
   .sidebar-agent-badge {
@@ -2412,7 +2435,7 @@ html[data-surface='conversation-float'] .content {
     top: var(--sp-1);
     left: calc(50% + 6px);
     min-width: 16px;
-    padding: 0 4px;
+    padding: 0 var(--sp-1);
     border-radius: 999px;
     background: var(--danger);
     color: var(--accent-foreground);
@@ -2425,12 +2448,12 @@ html[data-surface='conversation-float'] .content {
 
 @media (max-height: 760px) {
   .sidebar {
-    padding-top: 6px;
-    padding-bottom: 8px;
+    padding-top: var(--sp-2);
+    padding-bottom: var(--sp-2);
   }
 
   .sidebar-brand {
-    padding-bottom: 5px;
+    padding-bottom: var(--sp-1);
   }
 
   .sidebar-new-session {
@@ -2440,7 +2463,7 @@ html[data-surface='conversation-float'] .content {
 
   .sidebar-core {
     gap: 3px;
-    padding-bottom: 6px;
+    padding-bottom: var(--sp-2);
   }
 
   .sidebar-core .sidebar-fn-item {
@@ -2454,7 +2477,7 @@ html[data-surface='conversation-float'] .content {
   }
 
   .sidebar-foot {
-    padding-top: 6px;
+    padding-top: var(--sp-2);
   }
 
   .sidebar-foot .sidebar-fn-item {
@@ -2476,11 +2499,15 @@ html[data-surface='conversation-float'] .content {
    也断言它在 1024 可见并可打开。此前把 .rs-toggle 一起隐藏，三条契约同时失效
    （2026-11-14 审计：1024×550 右槽入口消失，shell-viewport 3 项红）。 */
 @media (max-width: 1100px) {
-  .main--chat .wam--rail {
-    display: none !important;
+  #app .main--chat .wam--rail {
+    display: none;
   }
+}
 
-  /* 顶栏溢出菜单：工作台 / 语言 / 主题 / 音乐从横条收进这里，避免被挤出屏幕。 */
+/* 顶栏溢出菜单（**所有档位常驻**）：工作台 / 语言 / 主题 / 音乐统一收进这里，
+   顶栏横条只留状态带与通知 —— 九枚操作胶囊同排被判过密（2026-12-12 视觉评审）。
+   整块原先只在 ≤1100px 生效；触发器现在在 full 档也渲染，样式必须跟着出媒体
+   查询，否则菜单会以 in-flow 形式把 `.topbar-right` 撑成两行。 */
   .topbar-overflow {
     position: relative;
     display: inline-flex;
@@ -2497,9 +2524,9 @@ html[data-surface='conversation-float'] .content {
     z-index: var(--layer-aux);
     display: flex;
     flex-direction: column;
-    gap: 4px;
+    gap: var(--sp-1);
     min-width: 480px;
-    padding: 6px;
+    padding: var(--sp-2);
     border: 1px solid var(--border);
     border-radius: var(--radius-md);
     background: var(--bg-elevated);
@@ -2512,9 +2539,9 @@ html[data-surface='conversation-float'] .content {
     width: 100%;
     min-height: 36px;
     align-items: center;
-    gap: 8px;
+    gap: var(--sp-2);
     margin-bottom: 2px;
-    padding: 6px 10px 8px;
+    padding: var(--sp-2) var(--sp-3) var(--sp-2);
     border: 0;
     border-bottom: 1px solid var(--border);
     border-radius: var(--radius-sm);
@@ -2535,12 +2562,12 @@ html[data-surface='conversation-float'] .content {
   .topbar-overflow__row {
     display: flex;
     align-items: center;
-    gap: 6px;
+    gap: var(--sp-2);
   }
 
   .topbar-overflow__row-label {
     flex: 1 1 auto;
-    padding-left: 10px;
+    padding-left: var(--sp-3);
     color: var(--text-muted);
     font-size: var(--fs-sm);
   }
@@ -2562,31 +2589,37 @@ html[data-surface='conversation-float'] .content {
     width: 100%;
     justify-content: flex-start;
     padding-inline: 10px;
-    gap: 8px;
+    gap: var(--sp-2);
   }
-}
 
 /* ── 手机（<480px）───────────────────────────────────────────────────── */
 @media (max-width: 480px) {
-  .main--chat .desktop-pet {
-    display: none !important;
+  #app .main--chat .desktop-pet {
+    display: none;
   }
 
-  /* 顶栏压成一行：ModeBadge 已收进溢出菜单，第 4 个子项消失后 3 列即可。
-     此前 `.topbar-right` 被强制 `grid-column: 1 / -1`，才形成 44+44 的两行 96px。 */
+  /* 390 实测：聊天顶栏一行放不下七枚 44px 控件（侧栏开关 / 禅模式 / 同伴 / 状态带 /
+     编队 / 通知 / 更多），右簇被挤出视口 43px，「更多」触发器整颗落在视口外，
+     路由区（模型指示）被压成 0 宽。右簇独占第二行，左簇与路由区拿第一行。 */
   .topbar.topbar--chat {
-    grid-template-columns: auto minmax(0, 1fr) auto;
-    height: calc(var(--shell-topbar-h, 56px) + env(safe-area-inset-top, 0px));
+    grid-template-columns: auto minmax(0, 1fr);
+    height: auto;
     min-height: calc(var(--shell-topbar-h, 56px) + env(safe-area-inset-top, 0px));
     align-items: center;
-    row-gap: 0;
+    row-gap: var(--sp-1);
   }
 
   .topbar--chat .topbar-right {
-    grid-column: 3;
-    grid-row: 1;
+    grid-column: 1 / -1;
+    grid-row: 2;
     justify-content: flex-end;
     min-width: 0;
+  }
+
+  /* 390 实测：开关自带的 margin-right 在 flex gap 之外是纯死空间，左簇两枚开关
+     加右簇四枚控件因此超出顶栏 35px，「更多」触发器右缘落在视口外 15px。这一档收掉。 */
+  .topbar .topbar-toggle {
+    margin-right: 0;
   }
 
   /* 模型指示保留（关键状态）；空间不足时只收 provider 这一层非关键信息，
@@ -2640,13 +2673,58 @@ html[data-surface='conversation-float'] .content {
 
 /* ── Reduced Motion ──────────────────────────────────────────────────── */
 @media (prefers-reduced-motion: reduce) {
-  *, *::before, *::after {
-    animation-duration: 0.01ms !important; /* motion-allow: reduced-motion kill-switch, not a token */
+  html,
+  html body,
+  html body::before,
+  html body::after,
+  html #app#app,
+  html #app#app::before,
+  html #app#app::after,
+  html #app#app *,
+  html #app#app *::before,
+  html #app#app *::after,
+  html:has(#app) body:has(#app) > [class][class],
+  html:has(#app) body:has(#app) > [class][class]::before,
+  html:has(#app) body:has(#app) > [class][class]::after,
+  html:has(#app) body:has(#app) > [class][class] *,
+  html:has(#app) body:has(#app) > [class][class] *::before,
+  html:has(#app) body:has(#app) > [class][class] *::after {
+    animation-duration: 0.01ms; /* motion-allow: reduced-motion kill-switch, not a token */
     /* Stop infinite loops from ticking forever — one iteration then rest. */
-    animation-iteration-count: 1 !important;
-    transition-duration: 0.01ms !important; /* motion-allow: reduced-motion kill-switch, not a token */
-    scroll-behavior: auto !important;
+    animation-iteration-count: 1;
+    transition-duration: 0.01ms; /* motion-allow: reduced-motion kill-switch, not a token */
+    scroll-behavior: auto;
   }
+}
+
+/* ── Forced reduced motion（Task 1.4 · 低性能模式钩子）──────────────────────
+   与上面 OS 偏好**同一套**判定与同一条纪律，只是触发源换成 `html[data-motion="reduced"]`：
+   低性能模式、桌面壳或自动化可以在不动 OS 设置的情况下一次性把 CSS 侧的漂移 / 缩放 /
+   视差 / 自动播放全部停掉。刻意镜像上面的选择器形状（含 `#app#app` 双 ID 提权），
+   否则组件里两条类选择器就能把 kill-switch 压过去。
+   边界（不要读成「已全覆盖」）：JS 驱动的 canvas（星空、粒子、量子标、桌宠）各自读
+   `matchMedia('(prefers-reduced-motion: reduce)')`，**不读这个属性** —— 它们只跟随 OS
+   偏好；低性能模式要连 JS 一起停，需要先有一个产品级开关（见 Task 1.4 交接）。 */
+html[data-motion='reduced'],
+html[data-motion='reduced'] body,
+html[data-motion='reduced'] body::before,
+html[data-motion='reduced'] body::after,
+html[data-motion='reduced'] #app#app,
+html[data-motion='reduced'] #app#app::before,
+html[data-motion='reduced'] #app#app::after,
+html[data-motion='reduced'] #app#app *,
+html[data-motion='reduced'] #app#app *::before,
+html[data-motion='reduced'] #app#app *::after,
+html[data-motion='reduced'] body:has(#app) > [class][class],
+html[data-motion='reduced'] body:has(#app) > [class][class]::before,
+html[data-motion='reduced'] body:has(#app) > [class][class]::after,
+html[data-motion='reduced'] body:has(#app) > [class][class] *,
+html[data-motion='reduced'] body:has(#app) > [class][class] *::before,
+html[data-motion='reduced'] body:has(#app) > [class][class] *::after {
+  animation-duration: 0.01ms; /* motion-allow: reduced-motion kill-switch, not a token */
+  animation-iteration-count: 1;
+  transition-duration: 0.01ms; /* motion-allow: reduced-motion kill-switch, not a token */
+  scroll-behavior: auto;
 }
 
 /* ── Forced colors (Windows High Contrast) ───────────────────────────────
@@ -2655,20 +2733,25 @@ html[data-surface='conversation-float'] .content {
    and any future control) vanishes, leaving keyboard focus with no cue. Force a
    real outline on ANY keyboard-focused element — the UA recolours it to a system
    colour — so focus stays visible (WCAG 2.4.7). Enumerating each control rots and
-   inevitably misses some, so use the universal :focus-visible with !important: the
-   idiomatic forced-colors escape hatch, which must beat each control's
-   `outline: none` regardless of selector specificity. Form fields also show focus
-   on click (via :focus), so cover those too. Inert outside High Contrast, and
-   inherited by every theme/world. */
+   inevitably misses some, so the focus-visible rules below use app/teleport
+   qualification to beat each control's `outline: none` without an important
+   declaration. Form fields also show focus on click (via :focus), so cover those
+   too. Inert outside High Contrast, and inherited by every theme/world. */
 @media (forced-colors: active) {
-  :focus-visible {
-    outline: 2px solid CanvasText !important;
+  html #app#app:focus-visible,
+  html #app#app :focus-visible,
+  html:has(#app) body:has(#app) > [class][class]:focus-visible,
+  html:has(#app) body:has(#app) > [class][class] :focus-visible {
+    outline: 2px solid CanvasText;
     outline-offset: 2px;
   }
-  input:not([type="radio"]):not([type="checkbox"]):focus,
-  textarea:focus,
-  select:focus {
-    outline: 2px solid CanvasText !important;
+  html #app#app input:not([type="radio"]):not([type="checkbox"]):focus,
+  html #app#app textarea:focus,
+  html #app#app select:focus,
+  html:has(#app) body:has(#app) > [class][class] input:not([type="radio"]):not([type="checkbox"]):focus,
+  html:has(#app) body:has(#app) > [class][class] textarea:focus,
+  html:has(#app) body:has(#app) > [class][class] select:focus {
+    outline: 2px solid CanvasText;
     outline-offset: 2px;
   }
 }
@@ -2703,12 +2786,16 @@ html[data-surface='conversation-float'] .content {
   --ink: #26221c;
   --ink-soft: #6b6257;
   --line: #e8dfd0;
+  /* Control boundary >= 3:1 on --paper-2/--paper (WCAG 1.4.11): 3.84/3.72 */
+  --line-strong: #8a8172;
   --office-accent: #1e4fa3;
   /* ---- VideoCanvas ---- */
   --vc-bg: #0e0d0b;
   --vc-panel: #171410;
   --vc-panel-2: #1e1a15;
   --vc-line: #2e2820;
+  /* Control boundary >= 3:1 on --vc-panel-2/--vc-panel/--vc-bg: 3.55/3.77/3.99 */
+  --vc-line-strong: #7a7060;
   --vc-text: #ece5d8;
   --vc-muted: #a89e8a;
   --vc-amber: #f0a832;

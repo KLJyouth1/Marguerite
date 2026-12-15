@@ -12,6 +12,9 @@
   "derivedOptional": [
     "elev-highlight", "elev-1", "elev-1-hover", "elev-2", "elev-3",
     "ok-fill", "warn-fill", "danger-fill", "info-fill", "queued-fill",
+    "accent-soft", "ok-surface", "warn-surface", "danger-surface", "info-surface",
+    "field-border", "shell-glass-bg", "shell-meta-bg", "shell-solid-bg",
+    "shell-bg", "shell-backdrop",
     "chart-2",
     "shadow", "shadow-color", "scrim", "grain-opacity",
     "msg-bubble", "msg-obj-border",

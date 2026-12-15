@@ -479,7 +479,7 @@ watch([() => rpc.state, () => rpc.methods?.length ?? 0], syncSupport, { immediat
 
 .cross-memory__input {
   background: var(--bg);
-  border: 1px solid var(--border);
+  border: 1px solid var(--border-strong);
   border-radius: var(--radius-md);
   color: var(--text);
   flex: 1 1 auto;

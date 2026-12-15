@@ -8,8 +8,10 @@ use std::time::{Duration, Instant};
 use anyhow::Result;
 use serde_json::{json, Value};
 
+use crate::credentials::CredentialKey;
 use crate::gateway::_helpers::param_str;
 use crate::gateway::protocol::RpcError;
+use crate::mcp::client::McpClient;
 use crate::persistence::config::Config;
 
 /// 单服务器探测超时。
@@ -32,11 +34,16 @@ const MCP_TOOLS_TTL_SECS: u64 = 60;
 /// `countBasis = unmeasured`，前端不得自行填数。
 pub fn mcp_servers_list() -> Value {
     match Config::load() {
-        Ok(cfg) => json!({
-            "ok": true,
-            "servers": cfg.mcp.servers.iter().map(server_list_row).collect::<Vec<_>>(),
-            "catalog": catalog_json(),
-        }),
+        Ok(cfg) => {
+            let credentials = super::chat::gateway_credentials();
+            json!({
+                "ok": true,
+                "servers": cfg.mcp.servers.iter().map(|srv| {
+                    server_list_row_with_credentials(srv, Some(&credentials))
+                }).collect::<Vec<_>>(),
+                "catalog": catalog_json(),
+            })
+        }
         Err(e) => json!({ "ok": false, "error": e.to_string() }),
     }
 }
@@ -63,8 +70,28 @@ fn dsn_configured(srv: &crate::persistence::config::McpServerConfig) -> bool {
         .is_some_and(|d| !d.is_empty())
 }
 
-/// 一套 server 的静态配置行（`mcp.servers.list` 的单行；纯函数便于确定性测试）。
+/// 一套 server 的静态配置行（不读取凭证台账，因此只报告引用，不报告是否存在）。
 pub fn server_list_row(srv: &crate::persistence::config::McpServerConfig) -> Value {
+    server_list_row_with_credentials(srv, None)
+}
+
+/// 带凭证存在性的列表行；任何分支都不返回 Token 明文。
+pub fn server_list_row_with_credentials(
+    srv: &crate::persistence::config::McpServerConfig,
+    credentials: Option<&crate::credentials::CredentialsStore>,
+) -> Value {
+    let bearer_token_configured = if srv.bearer_token_env.is_some() {
+        srv.bearer_token_env
+            .as_deref()
+            .map(str::trim)
+            .filter(|name| !name.is_empty())
+            .and_then(|name| std::env::var(name).ok())
+            .is_some_and(|token| !token.trim().is_empty())
+    } else if srv.bearer_token_ref.is_some() {
+        McpClient::resolve_bearer_token(srv, credentials).is_ok()
+    } else {
+        false
+    };
     json!({
         "name": srv.name,
         "command": srv.command,
@@ -75,6 +102,9 @@ pub fn server_list_row(srv: &crate::persistence::config::McpServerConfig) -> Val
         "dsnRequired": dsn_required(srv),
         "dsnConfigured": dsn_configured(srv),
         "secretEnv": srv.secret_env,
+        "bearerTokenConfigured": bearer_token_configured,
+        "bearerTokenEnv": srv.bearer_token_env,
+        "bearerTokenRef": srv.bearer_token_ref,
     })
 }
 
@@ -209,9 +239,9 @@ fn catalog_json() -> Value {
         crate::mcp::catalog::catalog()
             .iter()
             .map(|entry| {
-                serde_json::to_value(entry).unwrap_or_else(|err| {
-                    json!({ "id": entry.id, "serializeError": err.to_string() })
-                })
+                serde_json::to_value(entry).unwrap_or_else(
+                    |err| json!({ "id": entry.id, "serializeError": err.to_string() }),
+                )
             })
             .collect(),
     )
@@ -327,9 +357,11 @@ fn save_server(params: &Value, must_exist: bool) -> Value {
             enabled: true,
             dsn: None,
             secret_env: Vec::new(),
+            bearer_token_env: None,
+            bearer_token_ref: None,
         },
     };
-    srv.name = name;
+    srv.name = name.clone();
     if let Some(dsn) = optional_str(params, "dsn", "dsn") {
         let dsn = dsn.trim();
         // 空串 = 清除；值只落盘，任何 RPC 都不回显。
@@ -366,6 +398,57 @@ fn save_server(params: &Value, must_exist: bool) -> Value {
     if let Some(env) = env {
         srv.env = env;
     }
+
+    let credentials = super::chat::gateway_credentials();
+    let credential_key = crate::credentials::CredentialKey::new("mcp", &name);
+    let bearer_token = match optional_str(params, "bearerToken", "bearer_token") {
+        Some(token) if !token.trim().is_empty() => Some(token.trim().to_string()),
+        Some(_) => None,
+        None => None,
+    };
+    let clear_bearer = params
+        .get("clearBearerToken")
+        .or_else(|| params.get("clear_bearer_token"))
+        .and_then(Value::as_bool)
+        .unwrap_or(false)
+        || matches!(optional_str(params, "bearerToken", "bearer_token"), Some(value) if value.trim().is_empty());
+
+    if let Some(token) = bearer_token {
+        if let Err(error) = credentials.set_record(
+            &credential_key,
+            crate::credentials::CredentialRecord::api_key(token),
+        ) {
+            return json!({ "ok": false, "error": format!("Bearer Token 保存失败: {error}") });
+        }
+        srv.bearer_token_ref = Some(credential_key.to_string());
+        // 显式台账引用优先于旧环境变量名，避免两个来源互相覆盖。
+        srv.bearer_token_env = None;
+    } else if clear_bearer {
+        if let Err(error) = credentials.delete_record(&credential_key) {
+            return json!({ "ok": false, "error": format!("Bearer Token 清除失败: {error}") });
+        }
+        srv.bearer_token_ref = None;
+        srv.bearer_token_env = None;
+    }
+
+    // 可选环境变量名：只接受变量名，不接受 Token 值。
+    if let Some(value) = optional_str(params, "bearerTokenEnv", "bearer_token_env") {
+        let name = value.trim();
+        srv.bearer_token_env = if name.is_empty() {
+            None
+        } else {
+            Some(name.to_string())
+        };
+    }
+    if let Some(value) = optional_str(params, "bearerTokenRef", "bearer_token_ref") {
+        let reference = value.trim();
+        srv.bearer_token_ref = if reference.is_empty() {
+            None
+        } else {
+            Some(reference.to_string())
+        };
+    }
+
     let has_url = srv
         .url
         .as_deref()
@@ -418,6 +501,10 @@ pub fn mcp_servers_remove(params: &Value) -> Value {
         });
     }
     cfg.mcp.servers.retain(|s| s.name != name);
+    let credentials = super::chat::gateway_credentials();
+    if let Err(error) = credentials.delete_record(&CredentialKey::new("mcp", name)) {
+        return json!({ "ok": false, "error": format!("Bearer Token 删除失败: {error}") });
+    }
     match cfg.save() {
         Ok(()) => mcp_servers_list(),
         Err(e) => json!({ "ok": false, "error": e.to_string() }),
@@ -430,19 +517,17 @@ pub fn mcp_servers_remove(params: &Value) -> Value {
 /// 而慢慢漂移（本项目已多次被「同一件事两处实现」咬到）。
 async fn connect_and_list_tools(
     srv: &crate::persistence::config::McpServerConfig,
-) -> std::result::Result<(crate::mcp::client::McpClient, Vec<crate::mcp::client::McpTool>, String), String>
-{
-    let url = srv.url.clone().unwrap_or_default();
-    let command = srv.command.trim().to_string();
-    let client = if !url.is_empty() {
-        crate::mcp::client::McpClient::new(&url)
-    } else if !command.is_empty() {
-        // 带配置名：探测与真实回合共用同一个宿主进程，否则探测会另起一份
-        // 同命令行的影子进程（旧身份口径的遗留坑）。
-        crate::mcp::client::McpClient::new_stdio_scoped(&srv.name, &command, &srv.args, srv.env.clone())
-    } else {
-        return Err("服务器未配置 url 或 command".to_string());
-    };
+) -> std::result::Result<
+    (
+        crate::mcp::client::McpClient,
+        Vec<crate::mcp::client::McpTool>,
+        String,
+    ),
+    String,
+> {
+    let credentials = super::chat::gateway_credentials();
+    let client = crate::mcp::client_from_config(srv, Some(&credentials))
+        .map_err(|error| error.to_string())?;
     let endpoint = client.endpoint_identity();
     let budget = Duration::from_secs(MCP_PROBE_TIMEOUT_SECS);
     let fut = async {
@@ -633,8 +718,7 @@ pub async fn mcp_servers_set_enabled(params: &Value) -> Value {
     }
 
     // 停用：把「已经存在的运行体」真正收掉。
-    let (plugin_was_running, host_closed) =
-        stop_runtime_for(name, &command, &args, env).await;
+    let (plugin_was_running, host_closed) = stop_runtime_for(name, &command, &args, env).await;
     obj.insert(
         "runtimeEffect".to_string(),
         json!(if plugin_was_running || host_closed {
@@ -666,9 +750,8 @@ async fn stop_runtime_for(
     let host_closed = if command.is_empty() {
         false
     } else {
-        let endpoint =
-            crate::mcp::client::McpClient::new_stdio_scoped(name, command, args, env)
-                .endpoint_identity();
+        let endpoint = crate::mcp::client::McpClient::new_stdio_scoped(name, command, args, env)
+            .endpoint_identity();
         crate::mcp::host::HostManager::global().shutdown(&endpoint)
     };
     (plugin_was_running, host_closed)
@@ -763,17 +846,11 @@ pub struct TrimmedTools<'a> {
 }
 
 /// 按单台展示预算裁剪，并把「裁掉了谁」如实记账。
-pub fn trim_tools_for_display(
-    tools: &[crate::mcp::client::McpTool],
-) -> TrimmedTools<'_> {
+pub fn trim_tools_for_display(tools: &[crate::mcp::client::McpTool]) -> TrimmedTools<'_> {
     let budget = crate::mcp::activation::MAX_TOOLS_PER_SERVER;
     let total = tools.len();
     let shown_tools: Vec<_> = tools.iter().take(budget).collect();
-    let trimmed_tools: Vec<String> = tools
-        .iter()
-        .skip(budget)
-        .map(|t| t.name.clone())
-        .collect();
+    let trimmed_tools: Vec<String> = tools.iter().skip(budget).map(|t| t.name.clone()).collect();
     TrimmedTools {
         shown: shown_tools.len(),
         shown_tools,
@@ -1048,6 +1125,8 @@ mod status_tests {
             enabled: true,
             dsn: None,
             secret_env: Vec::new(),
+            bearer_token_env: None,
+            bearer_token_ref: None,
         }
     }
 
@@ -1177,6 +1256,8 @@ mod contract_tests {
             enabled: true,
             dsn: None,
             secret_env: Vec::new(),
+            bearer_token_env: None,
+            bearer_token_ref: None,
         }
     }
 
@@ -1299,7 +1380,10 @@ mod contract_tests {
         assert!(probe_dsn_precheck(&srv).is_ok(), "配置后应放行");
 
         let other = cfg("fetch");
-        assert!(probe_dsn_precheck(&other).is_ok(), "非数据库 server 不受影响");
+        assert!(
+            probe_dsn_precheck(&other).is_ok(),
+            "非数据库 server 不受影响"
+        );
     }
 }
 

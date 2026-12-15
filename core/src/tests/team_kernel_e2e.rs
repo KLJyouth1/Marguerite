@@ -79,12 +79,7 @@ impl FakeAsync {
 
 #[async_trait]
 impl AsyncNodeExecutor for FakeAsync {
-    async fn execute(
-        &self,
-        node: &DagNode,
-        _role: &RolePlan,
-        relayed: &[String],
-    ) -> NodeExecution {
+    async fn execute(&self, node: &DagNode, _role: &RolePlan, relayed: &[String]) -> NodeExecution {
         self.calls.lock().unwrap().push(node.id.clone());
         self.relays
             .lock()
@@ -132,11 +127,13 @@ fn verified_hash(label: &str) -> EvidenceRecord {
     record.reference = format!("{label}:sha256");
     // 场景测试模拟「异体复核者已经重放过该工件」；执行器自证不会被算作已核验。
     record
-        .with_origin(crate::governance::task_contract::EvidenceOrigin::independent_replay(
-            "verifier:scenario",
-            "worker-1",
-            "scenario_replay",
-        ))
+        .with_origin(
+            crate::governance::task_contract::EvidenceOrigin::independent_replay(
+                "verifier:scenario",
+                "worker-1",
+                "scenario_replay",
+            ),
+        )
         .with_verification(VerificationStatus::Passed)
 }
 
@@ -157,7 +154,11 @@ async fn run_fake(plan: TeamPlan, fake: &FakeAsync) -> RunReport {
 }
 
 fn kinds(report: &RunReport) -> Vec<&'static str> {
-    report.events.iter().map(|event| event.kind.as_str()).collect()
+    report
+        .events
+        .iter()
+        .map(|event| event.kind.as_str())
+        .collect()
 }
 
 fn state(report: &RunReport, id: &str) -> NodeState {
@@ -184,7 +185,8 @@ async fn scenario_simple_qa_events_and_no_evidence_terminal() {
         tasks: Vec::new(),
     };
     let plan = bridge::plan(&request, Path::new(".")).expect("Solo 应可编译");
-    let fake = FakeAsync::new(Duration::ZERO).script("answer", done("闭包是捕获环境的匿名函数", vec![]));
+    let fake =
+        FakeAsync::new(Duration::ZERO).script("answer", done("闭包是捕获环境的匿名函数", vec![]));
     let report = run_fake(plan, &fake).await;
     let sequence = kinds(&report);
     println!("[scenario-1 简单问答] events={sequence:?}");
@@ -231,7 +233,10 @@ async fn scenario_single_file_fix_uses_relay_and_verified_evidence() {
     let plan = bridge::plan(&request, Path::new(".")).expect("专家团队应可编译");
     let fake = FakeAsync::new(Duration::ZERO)
         .script("t1", done("现状：空指针出现在第 12 行", vec![]))
-        .script("t2", done("已修复并写入", vec![verified_hash("src/lib.rs")]))
+        .script(
+            "t2",
+            done("已修复并写入", vec![verified_hash("src/lib.rs")]),
+        )
         .script("t3", done("验证通过", vec![]));
     let report = run_fake(plan, &fake).await;
     println!("[scenario-2 单文件修复] events={:?}", kinds(&report));
@@ -244,10 +249,7 @@ async fn scenario_single_file_fix_uses_relay_and_verified_evidence() {
         vec!["现状：空指针出现在第 12 行".to_string()],
         "下游只能拿到主控转述的上游产出"
     );
-    assert_eq!(
-        fake.relayed("t3"),
-        vec!["已修复并写入".to_string()]
-    );
+    assert_eq!(fake.relayed("t3"), vec!["已修复并写入".to_string()]);
     let settlement = settle_turn(
         "s2",
         &report.evidence,
@@ -280,8 +282,14 @@ async fn scenario_cross_module_parallel_is_really_parallel() {
     };
     let plan = bridge::plan(&request, Path::new(".")).expect("应可编译");
     let fake = FakeAsync::new(Duration::from_millis(40))
-        .script("t1", done("a done", vec![verified_hash("src/module_a/lib.rs")]))
-        .script("t2", done("b done", vec![verified_hash("src/module_b/lib.rs")]));
+        .script(
+            "t1",
+            done("a done", vec![verified_hash("src/module_a/lib.rs")]),
+        )
+        .script(
+            "t2",
+            done("b done", vec![verified_hash("src/module_b/lib.rs")]),
+        );
     let report = run_fake(plan, &fake).await;
     println!("[scenario-3 跨模块并行] events={:?}", kinds(&report));
     assert_eq!(report.batches[0].dispatched, vec!["t1", "t2"]);
@@ -334,12 +342,19 @@ async fn scenario_swarm_enumeration_is_read_only() {
         .script("t3", done("docs: 2 files", vec![]));
     let report = run_fake(plan, &fake).await;
     println!("[scenario-4 蜂群只读枚举] events={:?}", kinds(&report));
-    assert!(report.nodes.iter().all(|node| !node.write), "蜂群节点必须全部只读");
+    assert!(
+        report.nodes.iter().all(|node| !node.write),
+        "蜂群节点必须全部只读"
+    );
     assert!(report.nodes.iter().all(|node| node.territory.is_none()));
     assert_eq!(report.nodes.len(), 3);
     let settlement =
         settle_turn("s4", &report.evidence, 1, 0, 0, CostMetrics::default()).expect("应可结算");
-    assert_eq!(settlement.status, TaskStatus::Blocked, "只读枚举没有产物证据");
+    assert_eq!(
+        settlement.status,
+        TaskStatus::Blocked,
+        "只读枚举没有产物证据"
+    );
     println!(
         "[scenario-4 终态] batches={} dispatched={:?} status={}",
         report.batches.len(),
@@ -400,9 +415,7 @@ async fn mock_provider(responses: Vec<String>) -> String {
 }
 
 /// 在真实模型 HTTP 请求里保留工具结果回灌，避免把模型最后的 `done` 误当成工具成功。
-async fn mock_provider_capturing(
-    responses: Vec<String>,
-) -> (String, Arc<Mutex<Vec<String>>>) {
+async fn mock_provider_capturing(responses: Vec<String>) -> (String, Arc<Mutex<Vec<String>>>) {
     use tokio::io::AsyncWriteExt;
 
     let requests = Arc::new(Mutex::new(Vec::new()));
@@ -459,9 +472,7 @@ fn run_with_agent_mode<F: std::future::Future>(future: F) -> F::Output {
 
 /// 辩论感知的 provider：看到「编队决策辩论」标记时返回带证据强度的主张，
 /// 否则按普通节点调用返回最终文本。返回 (url, 请求计数)。
-async fn debate_provider(
-    winner_marker: &str,
-) -> (String, Arc<AtomicUsize>, Arc<AtomicUsize>) {
+async fn debate_provider(winner_marker: &str) -> (String, Arc<AtomicUsize>, Arc<AtomicUsize>) {
     use tokio::io::AsyncWriteExt;
 
     let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
@@ -554,9 +565,7 @@ fn read_call(path: &str) -> String {
 }
 
 fn final_answer(text: &str) -> String {
-    format!(
-        r#"{{"choices":[{{"message":{{"content":"{text}"}},"finish_reason":"stop"}}]}}"#
-    )
+    format!(r#"{{"choices":[{{"message":{{"content":"{text}"}},"finish_reason":"stop"}}]}}"#)
 }
 
 /// 关闭态 / 开启态的**步骤数对照**：同一请求在 flag 关时走原编排（N 个子体 +
@@ -564,9 +573,8 @@ fn final_answer(text: &str) -> String {
 #[test]
 fn closed_vs_open_step_counts_for_the_same_request() {
     let text = "实现登录功能并编写单元测试";
-    let orchestrator = crate::orchestration::Orchestrator::new(
-        crate::persistence::config::Config::default(),
-    );
+    let orchestrator =
+        crate::orchestration::Orchestrator::new(crate::persistence::config::Config::default());
     let analysis = orchestrator.analyze(text);
     let legacy_calls = match analysis.strategy {
         AgentMode::Solo => 1usize,
@@ -625,10 +633,7 @@ fn mock_bodies_are_valid_json() {
 }
 
 fn temp_workspace(tag: &str) -> std::path::PathBuf {
-    let dir = std::env::temp_dir().join(format!(
-        "marg-team-{tag}-{}",
-        uuid::Uuid::new_v4()
-    ));
+    let dir = std::env::temp_dir().join(format!("marg-team-{tag}-{}", uuid::Uuid::new_v4()));
     std::fs::create_dir_all(dir.join("src")).unwrap();
     dir
 }
@@ -636,106 +641,106 @@ fn temp_workspace(tag: &str) -> std::path::PathBuf {
 #[test]
 fn real_execution_writes_file_and_hashes_it() {
     run_with_agent_mode(async {
-    let dir = temp_workspace("real");
-    let url = mock_provider(vec![
-        write_call("src/lib.rs", "fixed"),
-        final_answer("已修复"),
-    ])
-    .await;
-    // 重新构造路由器：mock_provider 必须先拿到 URL，再建 Config/Registry；
-    // 这里直接用手工装配的执行器以复用同一个 URL。
-    let request = BridgeRequest {
-        goal: "修复 src/lib.rs".to_string(),
-        strategy: AgentMode::ExpertTeam,
-        tasks: vec![task("t1", "编码实现", "修复 src/lib.rs 并写入文件", &[])],
-    };
-    let plan = bridge::plan(&request, &dir).expect("应可编译");
-    let mut registry = ToolRegistry::new();
-    crate::tools::builtin::register_builtin_tools(&mut registry, &dir, None, None, None).unwrap();
-    let registry = Arc::new(registry);
-    let config = mock_config(&url);
-    let executor = SubAgentNodeExecutor::new(
-        registry,
-        isolated_router(&config),
-        dir.clone(),
-        Some(format!("team-real-{}", uuid::Uuid::new_v4())),
-        plan.prompts.clone(),
-    );
-    let TeamPlan {
-        formation,
-        spec,
-        mut ledger,
-        width,
-        prompts: _,
-        node_roles: _,
-    } = plan;
-    let report = TeamRunner::new(&width)
-        .with_session("team-real")
-        .run_async(&formation, spec, &executor, &mut ledger)
-        .await
-        .expect("真实执行应跑通");
-    println!("[real] events={:?}", kinds(&report));
-    assert_eq!(
-        std::fs::read_to_string(dir.join("src/lib.rs")).unwrap(),
-        "fixed",
-        "模型经真实工具回路写入了文件"
-    );
-    assert_eq!(report.evidence.len(), 1, "写成功后应重新哈希产物");
-    assert!(
-        !report.evidence[0].is_verified(),
-        "执行器自证的哈希绝不能算已核验：{:?}",
-        report.evidence[0].origin
-    );
-    assert_eq!(
-        report.evidence[0].verification,
-        None,
-        "执行器自产证据保持 Unverified（verification=None）"
-    );
-    // 同一任务、同一份自证证据：直接结算只能是 done_unverified。
-    let self_settlement = settle_turn(
-        "real-self",
-        &report.evidence,
-        report.tool_calls,
-        0,
-        0,
-        CostMetrics::default(),
-    )
-    .expect("自证证据应可结算（但不是成功）");
-    assert_eq!(self_settlement.status, TaskStatus::DoneUnverified);
-    assert!(!self_settlement.is_success());
+        let dir = temp_workspace("real");
+        let url = mock_provider(vec![
+            write_call("src/lib.rs", "fixed"),
+            final_answer("已修复"),
+        ])
+        .await;
+        // 重新构造路由器：mock_provider 必须先拿到 URL，再建 Config/Registry；
+        // 这里直接用手工装配的执行器以复用同一个 URL。
+        let request = BridgeRequest {
+            goal: "修复 src/lib.rs".to_string(),
+            strategy: AgentMode::ExpertTeam,
+            tasks: vec![task("t1", "编码实现", "修复 src/lib.rs 并写入文件", &[])],
+        };
+        let plan = bridge::plan(&request, &dir).expect("应可编译");
+        let mut registry = ToolRegistry::new();
+        crate::tools::builtin::register_builtin_tools(&mut registry, &dir, None, None, None)
+            .unwrap();
+        let registry = Arc::new(registry);
+        let config = mock_config(&url);
+        let executor = SubAgentNodeExecutor::new(
+            registry,
+            isolated_router(&config),
+            dir.clone(),
+            Some(format!("team-real-{}", uuid::Uuid::new_v4())),
+            plan.prompts.clone(),
+        );
+        let TeamPlan {
+            formation,
+            spec,
+            mut ledger,
+            width,
+            prompts: _,
+            node_roles: _,
+        } = plan;
+        let report = TeamRunner::new(&width)
+            .with_session("team-real")
+            .run_async(&formation, spec, &executor, &mut ledger)
+            .await
+            .expect("真实执行应跑通");
+        println!("[real] events={:?}", kinds(&report));
+        assert_eq!(
+            std::fs::read_to_string(dir.join("src/lib.rs")).unwrap(),
+            "fixed",
+            "模型经真实工具回路写入了文件"
+        );
+        assert_eq!(report.evidence.len(), 1, "写成功后应重新哈希产物");
+        assert!(
+            !report.evidence[0].is_verified(),
+            "执行器自证的哈希绝不能算已核验：{:?}",
+            report.evidence[0].origin
+        );
+        assert_eq!(
+            report.evidence[0].verification, None,
+            "执行器自产证据保持 Unverified（verification=None）"
+        );
+        // 同一任务、同一份自证证据：直接结算只能是 done_unverified。
+        let self_settlement = settle_turn(
+            "real-self",
+            &report.evidence,
+            report.tool_calls,
+            0,
+            0,
+            CostMetrics::default(),
+        )
+        .expect("自证证据应可结算（但不是成功）");
+        assert_eq!(self_settlement.status, TaskStatus::DoneUnverified);
+        assert!(!self_settlement.is_success());
 
-    // 异体复核：只拿工件路径 + 期望哈希重放，不看执行者自述。
-    let packet = ReviewPacket::from_evidence("real-1", &report.evidence);
-    let review_evidence =
-        replay_artifacts(&packet, &dir, "verifier:replay", "worker-1").expect("应能重放");
-    let review = ReviewOutcome::Verified {
-        verifier: "verifier:replay".to_string(),
-        evidence: review_evidence,
-        elapsed_ms: 0,
-    };
-    let reviewed = settle_with_review(
-        "real-1",
-        &report.evidence,
-        &review,
-        report.tool_calls,
-        0,
-        0,
-        CostMetrics::default(),
-    )
-    .expect("异体复核应可结算");
-    assert_eq!(
-        reviewed.status,
-        TaskStatus::DoneVerified,
-        "异体复核通过后才允许 done_verified"
-    );
-    println!(
-        "[real] self={} reviewed={} evidence={} tools={}",
-        self_settlement.status.as_str(),
-        reviewed.status.as_str(),
-        report.evidence.len(),
-        report.tool_calls
-    );
-    let _ = std::fs::remove_dir_all(&dir);
+        // 异体复核：只拿工件路径 + 期望哈希重放，不看执行者自述。
+        let packet = ReviewPacket::from_evidence("real-1", &report.evidence);
+        let review_evidence =
+            replay_artifacts(&packet, &dir, "verifier:replay", "worker-1").expect("应能重放");
+        let review = ReviewOutcome::Verified {
+            verifier: "verifier:replay".to_string(),
+            evidence: review_evidence,
+            elapsed_ms: 0,
+        };
+        let reviewed = settle_with_review(
+            "real-1",
+            &report.evidence,
+            &review,
+            report.tool_calls,
+            0,
+            0,
+            CostMetrics::default(),
+        )
+        .expect("异体复核应可结算");
+        assert_eq!(
+            reviewed.status,
+            TaskStatus::DoneVerified,
+            "异体复核通过后才允许 done_verified"
+        );
+        println!(
+            "[real] self={} reviewed={} evidence={} tools={}",
+            self_settlement.status.as_str(),
+            reviewed.status.as_str(),
+            report.evidence.len(),
+            report.tool_calls
+        );
+        let _ = std::fs::remove_dir_all(&dir);
     });
 }
 
@@ -763,17 +768,27 @@ fn real_team_run_requires_independent_review_for_done_verified() {
         // 生产 run_id 会触发无人值守写审批；本用例要建立真实宿主并批准本会话，
         // 才能走到“真实写入 → 文件哈希证据 → 异体复核”的后续断言。
         crate::events::set_global_bus(bus.clone());
-        let judge = tokio::spawn(async {
+        let judge_seen = Arc::new(Mutex::new(Vec::new()));
+        let judge_seen_task = judge_seen.clone();
+        let judge = tokio::spawn(async move {
             for _ in 0..500 {
-                let pending = crate::guard::approval_registry::global_registry()
-                    .pending_snapshots()
-                    .into_iter()
-                    .find(|p| {
-                        p.tool == "write_file" && p.session.as_deref() == Some("team-review-e2e")
-                    });
+                let snapshots =
+                    crate::guard::approval_registry::global_registry().pending_snapshots();
+                if std::env::var_os("MARGUERITE_TEST_DEBUG").is_some() {
+                    let mut seen = judge_seen_task.lock().unwrap();
+                    for snapshot in &snapshots {
+                        let entry = format!("{}:{:?}", snapshot.tool, snapshot.session);
+                        if !seen.contains(&entry) {
+                            seen.push(entry);
+                        }
+                    }
+                }
+                let pending = snapshots.into_iter().find(|p| {
+                    p.tool == "write_file" && p.session.as_deref() == Some("team-review-e2e")
+                });
                 if let Some(p) = pending {
-                    let result = crate::guard::approval_registry::global_registry()
-                        .decide(&p.id, true);
+                    let result =
+                        crate::guard::approval_registry::global_registry().decide(&p.id, true);
                     if matches!(
                         result,
                         crate::guard::approval_registry::DecisionResult::Decided(
@@ -809,10 +824,19 @@ fn real_team_run_requires_independent_review_for_done_verified() {
             run.report.outputs,
             run.report.nodes,
         );
-        assert!(
-            judge.await.expect("审批宿主任务不得 panic"),
-            "真实 write_file 审批必须被宿主批准"
-        );
+        let approved = judge.await.expect("审批宿主任务不得 panic");
+        if !approved && std::env::var_os("MARGUERITE_TEST_DEBUG").is_some() {
+            let captured = requests.lock().unwrap();
+            for (index, request) in captured.iter().enumerate() {
+                println!("[debug] request {index}: {request}");
+            }
+            println!(
+                "[debug] pending={:?}",
+                crate::guard::approval_registry::global_registry().pending_snapshots()
+            );
+            println!("[debug] judge_seen={:?}", judge_seen.lock().unwrap());
+        }
+        assert!(approved, "真实 write_file 审批必须被宿主批准");
         assert_eq!(
             std::fs::read_to_string(dir.join("src/lib.rs")).unwrap(),
             "fixed",
@@ -882,7 +906,14 @@ fn unattended_production_run_allows_readonly_and_interrupts_write() {
             plan.prompts.clone(),
         )
         .with_run_id("run-unattended-read");
-        let TeamPlan { formation, spec, mut ledger, width, prompts: _, node_roles: _ } = plan;
+        let TeamPlan {
+            formation,
+            spec,
+            mut ledger,
+            width,
+            prompts: _,
+            node_roles: _,
+        } = plan;
         let report = TeamRunner::new(&width)
             .with_session("team-unattended-read")
             .run_async(&formation, spec, &executor, &mut ledger)
@@ -895,15 +926,19 @@ fn unattended_production_run_allows_readonly_and_interrupts_write() {
         );
         {
             let requests = read_requests.lock().unwrap();
-            let readback = requests.iter().skip(1).find(|request| {
-                request.contains("\"role\":\"tool\"") && request.contains("seed")
-            });
+            let readback = requests
+                .iter()
+                .skip(1)
+                .find(|request| request.contains("\"role\":\"tool\"") && request.contains("seed"));
             assert!(
                 readback.is_some(),
                 "白名单放行必须把真实 read_file 的 seed 内容回灌给模型（{} 次请求）",
                 requests.len()
             );
-            println!("[unattended-read] tool_result=seed outputs={:?}", report.outputs);
+            println!(
+                "[unattended-read] tool_result=seed outputs={:?}",
+                report.outputs
+            );
         }
 
         // 写节点：同一生产触发点下，write_file 不在只读白名单内，必须 fail-closed。
@@ -931,9 +966,9 @@ fn unattended_production_run_allows_readonly_and_interrupts_write() {
             plan.prompts.clone(),
         )
         .with_run_id("run-unattended-write")
-        .with_approval_gate(Arc::new(
-            crate::guard::gateway::ApprovalGate::new(Duration::from_secs(60)),
-        ));
+        .with_approval_gate(Arc::new(crate::guard::gateway::ApprovalGate::new(
+            Duration::from_secs(60),
+        )));
         // exact 运行时无宿主会立即 Denied；模块运行时前序用例可能已注册宿主。
         // 后一种情况由真实裁决器拒绝本会话，避免 10ms 测试门把结果变成 Timeout。
         let host_present = crate::guard::gateway::agent_approval_host_present();
@@ -947,8 +982,8 @@ fn unattended_production_run_allows_readonly_and_interrupts_write() {
                             && p.session.as_deref() == Some("team-unattended-write")
                     });
                 if let Some(p) = pending {
-                    let result = crate::guard::approval_registry::global_registry()
-                        .decide(&p.id, false);
+                    let result =
+                        crate::guard::approval_registry::global_registry().decide(&p.id, false);
                     if matches!(
                         result,
                         crate::guard::approval_registry::DecisionResult::Decided(
@@ -962,7 +997,14 @@ fn unattended_production_run_allows_readonly_and_interrupts_write() {
             }
             false
         });
-        let TeamPlan { formation, spec, mut ledger, width, prompts: _, node_roles: _ } = plan;
+        let TeamPlan {
+            formation,
+            spec,
+            mut ledger,
+            width,
+            prompts: _,
+            node_roles: _,
+        } = plan;
         let report = TeamRunner::new(&width)
             .with_session("team-unattended-write")
             .run_async(&formation, spec, &executor, &mut ledger)
@@ -999,145 +1041,146 @@ fn unattended_production_run_allows_readonly_and_interrupts_write() {
 #[test]
 fn real_execution_denies_cross_territory_write_before_side_effect() {
     run_with_agent_mode(async {
-    let dir = temp_workspace("territory");
-    let url = mock_provider(vec![
-        write_call("src/module_b/x.txt", "escape"),
-        final_answer("完成"),
-    ])
-    .await;
-    let request = BridgeRequest {
-        goal: "只允许改 module_a".to_string(),
-        strategy: AgentMode::ExpertTeam,
-        tasks: vec![task("t1", "编码实现", "修复 src/module_a/lib.rs", &[])],
-    };
-    let plan = bridge::plan(&request, &dir).expect("应可编译");
-    let mut registry = ToolRegistry::new();
-    crate::tools::builtin::register_builtin_tools(&mut registry, &dir, None, None, None).unwrap();
-    let registry = Arc::new(registry);
-    let config = mock_config(&url);
-    let executor = SubAgentNodeExecutor::new(
-        registry,
-        isolated_router(&config),
-        dir.clone(),
-        Some(format!("team-real-{}", uuid::Uuid::new_v4())),
-        plan.prompts.clone(),
-    );
-    let TeamPlan {
-        formation,
-        spec,
-        mut ledger,
-        width,
-        prompts: _,
-        node_roles: _,
-    } = plan;
-    let report = TeamRunner::new(&width)
-        .with_session("team-real")
-        .run_async(&formation, spec, &executor, &mut ledger)
-        .await
-        .expect("真实执行应跑通");
-    println!("[real-territory] events={:?}", kinds(&report));
-    assert!(
-        report.denials >= 1,
-        "跨领地写必须在注册表层被拒并计数，实际 {}",
-        report.denials
-    );
-    assert!(
-        !dir.join("src/module_b/x.txt").exists(),
-        "被拒绝的写绝不能产生副作用"
-    );
-    assert!(
-        kinds(&report).contains(&"team.scope.denied"),
-        "越权拒绝必须留下审计事件"
-    );
-    let _ = std::fs::remove_dir_all(&dir);
+        let dir = temp_workspace("territory");
+        let url = mock_provider(vec![
+            write_call("src/module_b/x.txt", "escape"),
+            final_answer("完成"),
+        ])
+        .await;
+        let request = BridgeRequest {
+            goal: "只允许改 module_a".to_string(),
+            strategy: AgentMode::ExpertTeam,
+            tasks: vec![task("t1", "编码实现", "修复 src/module_a/lib.rs", &[])],
+        };
+        let plan = bridge::plan(&request, &dir).expect("应可编译");
+        let mut registry = ToolRegistry::new();
+        crate::tools::builtin::register_builtin_tools(&mut registry, &dir, None, None, None)
+            .unwrap();
+        let registry = Arc::new(registry);
+        let config = mock_config(&url);
+        let executor = SubAgentNodeExecutor::new(
+            registry,
+            isolated_router(&config),
+            dir.clone(),
+            Some(format!("team-real-{}", uuid::Uuid::new_v4())),
+            plan.prompts.clone(),
+        );
+        let TeamPlan {
+            formation,
+            spec,
+            mut ledger,
+            width,
+            prompts: _,
+            node_roles: _,
+        } = plan;
+        let report = TeamRunner::new(&width)
+            .with_session("team-real")
+            .run_async(&formation, spec, &executor, &mut ledger)
+            .await
+            .expect("真实执行应跑通");
+        println!("[real-territory] events={:?}", kinds(&report));
+        assert!(
+            report.denials >= 1,
+            "跨领地写必须在注册表层被拒并计数，实际 {}",
+            report.denials
+        );
+        assert!(
+            !dir.join("src/module_b/x.txt").exists(),
+            "被拒绝的写绝不能产生副作用"
+        );
+        assert!(
+            kinds(&report).contains(&"team.scope.denied"),
+            "越权拒绝必须留下审计事件"
+        );
+        let _ = std::fs::remove_dir_all(&dir);
     });
 }
 
 #[test]
 fn repeated_scope_denials_trigger_automatic_fallback() {
     run_with_agent_mode(async {
-    let dir = temp_workspace("fallback");
-    let (url, requests) = mock_provider_capturing(vec![
-        write_call("src/module_b/x.txt", "escape-1"),
-        write_call("src/module_b/x.txt", "escape-2"),
-        write_call("src/module_b/x.txt", "escape-3"),
-        write_call("src/module_b/x.txt", "escape-4"),
-        final_answer("完成"),
-    ])
-    .await;
-    let tag = uuid::Uuid::new_v4();
-    let request = BridgeRequest {
-        goal: "只允许改 module_a".to_string(),
-        strategy: AgentMode::ExpertTeam,
-        tasks: vec![BridgeTask::new(
-            "t1",
-            format!("编码实现-{tag}"),
-            format!("修复 src/module_a/lib.rs（隔离批次 {tag}）"),
-            format!("你是编码实现-{tag}。"),
-        )],
-    };
-    let plan = bridge::plan(&request, &dir).expect("应可编译");
-    let mut registry = ToolRegistry::new();
-    crate::tools::builtin::register_builtin_tools(&mut registry, &dir, None, None, None).unwrap();
-    let registry = Arc::new(registry);
-    let config = mock_config(&url);
-    let bus = Arc::new(crate::events::EventBus::default());
-    let ctx = bridge::TeamRunContext {
-        parent: registry,
-        router: isolated_router(&config),
-        workspace: dir.clone(),
-        session: "team-fallback".to_string(),
-        bus: Some(bus),
-        denial_limit: 1,
-        turn_timeout_secs: 30,
-        cancel: Arc::new(crate::orchestration::cancel::CancelSignal::default()),
-        debate: crate::team::DebateConfig::default(),
-        node_approval: false,
-    };
-    let error = bridge::execute(&ctx, plan)
-        .await
-        .expect_err("越权次数超过阈值必须回退");
-    assert_eq!(error.code, "scope_denied_limit");
-    let requests = requests.lock().unwrap();
-    let scope_results = requests
-        .iter()
-        .filter(|request| {
-            request.contains("\"role\":\"tool\"")
-                && request.contains("SCOPE_TERRITORY_VIOLATION")
-        })
-        .count();
-    assert_eq!(
-        scope_results, 4,
-        "四次越界写都必须以 SCOPE_TERRITORY_VIOLATION 回灌，才能触发 fallback"
-    );
-    assert!(
-        !requests.iter().any(|request| request.contains("APPROVAL_DENIED")),
-        "无条件越权必须先走 scope 预检，不得被通用审批抢先吞掉"
-    );
-    println!(
-        "[fallback] code={} scope_results={} approval_results=0 detail={}",
-        error.code, scope_results, error.detail
-    );
-    // 回退事件由编排器发布；这里直接验证同一台账入口能查到。
-    bridge::publish_fallback(&ctx, &error);
-    let events = crate::governance::settlement::query(
-        Some("team-fallback"),
-        &["team.".to_string()],
-        50,
-    );
-    assert!(
-        events["events"]
-            .as_array()
-            .unwrap()
+        let dir = temp_workspace("fallback");
+        let (url, requests) = mock_provider_capturing(vec![
+            write_call("src/module_b/x.txt", "escape-1"),
+            write_call("src/module_b/x.txt", "escape-2"),
+            write_call("src/module_b/x.txt", "escape-3"),
+            write_call("src/module_b/x.txt", "escape-4"),
+            final_answer("完成"),
+        ])
+        .await;
+        let tag = uuid::Uuid::new_v4();
+        let request = BridgeRequest {
+            goal: "只允许改 module_a".to_string(),
+            strategy: AgentMode::ExpertTeam,
+            tasks: vec![BridgeTask::new(
+                "t1",
+                format!("编码实现-{tag}"),
+                format!("修复 src/module_a/lib.rs（隔离批次 {tag}）"),
+                format!("你是编码实现-{tag}。"),
+            )],
+        };
+        let plan = bridge::plan(&request, &dir).expect("应可编译");
+        let mut registry = ToolRegistry::new();
+        crate::tools::builtin::register_builtin_tools(&mut registry, &dir, None, None, None)
+            .unwrap();
+        let registry = Arc::new(registry);
+        let config = mock_config(&url);
+        let bus = Arc::new(crate::events::EventBus::default());
+        let ctx = bridge::TeamRunContext {
+            parent: registry,
+            router: isolated_router(&config),
+            workspace: dir.clone(),
+            session: "team-fallback".to_string(),
+            bus: Some(bus),
+            denial_limit: 1,
+            turn_timeout_secs: 30,
+            cancel: Arc::new(crate::orchestration::cancel::CancelSignal::default()),
+            debate: crate::team::DebateConfig::default(),
+            node_approval: false,
+        };
+        let error = bridge::execute(&ctx, plan)
+            .await
+            .expect_err("越权次数超过阈值必须回退");
+        assert_eq!(error.code, "scope_denied_limit");
+        let requests = requests.lock().unwrap();
+        let scope_results = requests
             .iter()
-            .any(|event| event["kind"] == "team.dispatch.fallback"),
-        "回退必须留下可查询的审计事件：{events}"
-    );
-    assert!(
-        !dir.join("src/module_b/x.txt").exists(),
-        "被拒绝的写不得产生副作用"
-    );
-    let _ = std::fs::remove_dir_all(&dir);
+            .filter(|request| {
+                request.contains("\"role\":\"tool\"")
+                    && request.contains("SCOPE_TERRITORY_VIOLATION")
+            })
+            .count();
+        assert_eq!(
+            scope_results, 4,
+            "四次越界写都必须以 SCOPE_TERRITORY_VIOLATION 回灌，才能触发 fallback"
+        );
+        assert!(
+            !requests
+                .iter()
+                .any(|request| request.contains("APPROVAL_DENIED")),
+            "无条件越权必须先走 scope 预检，不得被通用审批抢先吞掉"
+        );
+        println!(
+            "[fallback] code={} scope_results={} approval_results=0 detail={}",
+            error.code, scope_results, error.detail
+        );
+        // 回退事件由编排器发布；这里直接验证同一台账入口能查到。
+        bridge::publish_fallback(&ctx, &error);
+        let events =
+            crate::governance::settlement::query(Some("team-fallback"), &["team.".to_string()], 50);
+        assert!(
+            events["events"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .any(|event| event["kind"] == "team.dispatch.fallback"),
+            "回退必须留下可查询的审计事件：{events}"
+        );
+        assert!(
+            !dir.join("src/module_b/x.txt").exists(),
+            "被拒绝的写不得产生副作用"
+        );
+        let _ = std::fs::remove_dir_all(&dir);
     });
 }
 
@@ -1314,7 +1357,7 @@ fn debate_off_makes_no_extra_model_calls_and_keeps_default_role() {
             turn_timeout_secs: 30,
             cancel: Arc::new(crate::orchestration::cancel::CancelSignal::default()),
             debate: crate::team::DebateConfig::default(),
-        node_approval: false,
+            node_approval: false,
         };
         let run = bridge::execute(&ctx, plan).await.expect("真实执行应跑通");
         assert!(run.debate.is_none(), "关闭态不得产生辩论裁决");
@@ -1343,7 +1386,11 @@ fn debate_off_makes_no_extra_model_calls_and_keeps_default_role() {
             "[debate-off] model_calls={node_calls} debate_calls={} node_role={dispatched_role:?} debate_events=0",
             debate_calls.load(Ordering::SeqCst)
         );
-        assert_eq!(debate_calls.load(Ordering::SeqCst), 0, "关闭态不得发起辩论模型调用");
+        assert_eq!(
+            debate_calls.load(Ordering::SeqCst),
+            0,
+            "关闭态不得发起辩论模型调用"
+        );
         assert_eq!(node_calls, 2, "关闭态只有两个节点各 1 次模型调用");
         let _ = std::fs::remove_dir_all(&dir);
     });
@@ -1352,49 +1399,53 @@ fn debate_off_makes_no_extra_model_calls_and_keeps_default_role() {
 #[test]
 fn real_execution_read_only_swarm_cannot_write_anything() {
     run_with_agent_mode(async {
-    let dir = temp_workspace("swarm");
-    let url = mock_provider(vec![
-        write_call("leak.txt", "should-not-exist"),
-        final_answer("枚举完成"),
-    ])
-    .await;
-    let request = BridgeRequest {
-        goal: "只读枚举".to_string(),
-        strategy: AgentMode::Cluster,
-        tasks: vec![task("t1", "枚举1", "列出 src 下的模块", &[])],
-    };
-    let plan = bridge::plan(&request, &dir).expect("应可编译");
-    let mut registry = ToolRegistry::new();
-    crate::tools::builtin::register_builtin_tools(&mut registry, &dir, None, None, None).unwrap();
-    let registry = Arc::new(registry);
-    let config = mock_config(&url);
-    let executor = SubAgentNodeExecutor::new(
-        registry,
-        isolated_router(&config),
-        dir.clone(),
-        Some(format!("team-real-{}", uuid::Uuid::new_v4())),
-        plan.prompts.clone(),
-    );
-    let TeamPlan {
-        formation,
-        spec,
-        mut ledger,
-        width,
-        prompts: _,
-        node_roles: _,
-    } = plan;
-    let report = TeamRunner::new(&width)
-        .with_session("team-real")
-        .run_async(&formation, spec, &executor, &mut ledger)
-        .await
-        .expect("真实执行应跑通");
-    assert!(!dir.join("leak.txt").exists(), "只读子体不得产生任何写副作用");
-    assert!(!report.nodes[0].write);
-    println!(
-        "[real-swarm] denials={} file_exists={}",
-        report.denials,
-        dir.join("leak.txt").exists()
-    );
-    let _ = std::fs::remove_dir_all(&dir);
+        let dir = temp_workspace("swarm");
+        let url = mock_provider(vec![
+            write_call("leak.txt", "should-not-exist"),
+            final_answer("枚举完成"),
+        ])
+        .await;
+        let request = BridgeRequest {
+            goal: "只读枚举".to_string(),
+            strategy: AgentMode::Cluster,
+            tasks: vec![task("t1", "枚举1", "列出 src 下的模块", &[])],
+        };
+        let plan = bridge::plan(&request, &dir).expect("应可编译");
+        let mut registry = ToolRegistry::new();
+        crate::tools::builtin::register_builtin_tools(&mut registry, &dir, None, None, None)
+            .unwrap();
+        let registry = Arc::new(registry);
+        let config = mock_config(&url);
+        let executor = SubAgentNodeExecutor::new(
+            registry,
+            isolated_router(&config),
+            dir.clone(),
+            Some(format!("team-real-{}", uuid::Uuid::new_v4())),
+            plan.prompts.clone(),
+        );
+        let TeamPlan {
+            formation,
+            spec,
+            mut ledger,
+            width,
+            prompts: _,
+            node_roles: _,
+        } = plan;
+        let report = TeamRunner::new(&width)
+            .with_session("team-real")
+            .run_async(&formation, spec, &executor, &mut ledger)
+            .await
+            .expect("真实执行应跑通");
+        assert!(
+            !dir.join("leak.txt").exists(),
+            "只读子体不得产生任何写副作用"
+        );
+        assert!(!report.nodes[0].write);
+        println!(
+            "[real-swarm] denials={} file_exists={}",
+            report.denials,
+            dir.join("leak.txt").exists()
+        );
+        let _ = std::fs::remove_dir_all(&dir);
     });
 }

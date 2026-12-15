@@ -30,8 +30,8 @@ use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 use tokio::sync::Notify;
 
-use crate::gateway::protocol::RpcError;
 use crate::gateway::_helpers::DEFAULT_HTTP_TIMEOUT_SECS;
+use crate::gateway::protocol::RpcError;
 use crate::persistence::config::Config;
 
 const STORE_VERSION: u32 = 1;
@@ -166,8 +166,7 @@ fn save_store_to(path: &Path, store: &CustomProviderStore) -> Result<(), String>
             std::fs::remove_file(&backup)
                 .map_err(|e| format!("自定义服务商旧备份清理失败: {e}"))?;
         }
-        std::fs::rename(path, &backup)
-            .map_err(|e| format!("自定义服务商原文件备份失败: {e}"))?;
+        std::fs::rename(path, &backup).map_err(|e| format!("自定义服务商原文件备份失败: {e}"))?;
     }
     if let Err(error) = std::fs::rename(&tmp, path) {
         let rollback = if backup.exists() {
@@ -176,9 +175,9 @@ fn save_store_to(path: &Path, store: &CustomProviderStore) -> Result<(), String>
             None
         };
         return Err(match rollback {
-            Some(rollback) => format!(
-                "自定义服务商替换失败: {error}；恢复原文件也失败: {rollback}"
-            ),
+            Some(rollback) => {
+                format!("自定义服务商替换失败: {error}；恢复原文件也失败: {rollback}")
+            }
             None => format!("自定义服务商替换失败: {error}"),
         });
     }
@@ -411,7 +410,12 @@ fn allocate_id(store: &CustomProviderStore, requested: &str, label: &str) -> Str
     candidate
 }
 
-fn unique_profile_id(reg: &crate::model::registry::ModelRegistry, prefix: &str, model: &str, index: usize) -> String {
+fn unique_profile_id(
+    reg: &crate::model::registry::ModelRegistry,
+    prefix: &str,
+    model: &str,
+    index: usize,
+) -> String {
     let model_slug = slugify(model);
     let model_slug = if model_slug.is_empty() {
         format!("model-{}", index + 1)
@@ -448,10 +452,8 @@ fn is_redacted_key(value: &str) -> bool {
 ///
 /// 先移除该 provider 的旧档案，再按当前模型清单重建；活动档案若属于它，
 /// 由调用方负责重新激活，避免「编辑后主模型指向不存在的档案」。
-fn materialize_profiles(
-    provider: &CustomProvider,
-) -> Result<Vec<String>, String> {
-    use crate::model::registry::{ModelProfile, ModelCapabilities, ProfileKind};
+fn materialize_profiles(provider: &CustomProvider) -> Result<Vec<String>, String> {
+    use crate::model::registry::{ModelCapabilities, ModelProfile, ProfileKind};
     use crate::model::selector::ModelSelector;
 
     let mut selector = ModelSelector::load().map_err(|e| format!("模型档案加载失败: {e}"))?;
@@ -459,7 +461,10 @@ fn materialize_profiles(
     // 重建会先删旧档案：若当前生效档案正属于这家服务商，删完必须**原地接回**
     // （同一模型名优先），否则用户只是改了个模型清单，主模型就漂到别的服务商。
     let previous_active = selector.registry().active.clone();
-    let previous_active_model = selector.registry().get(&previous_active).map(|p| p.model.clone());
+    let previous_active_model = selector
+        .registry()
+        .get(&previous_active)
+        .map(|p| p.model.clone());
     let active_belongs_here = selector
         .registry()
         .get(&previous_active)
@@ -574,7 +579,9 @@ fn remove_profiles(provider_id: &str) -> Result<Vec<String>, String> {
 }
 
 /// 当活动档案属于即将停用/删除的自定义服务商时，回退到内置档案。
-fn fallback_active_profile(ctx: &crate::gateway::methods::GatewayContext) -> Result<String, String> {
+fn fallback_active_profile(
+    ctx: &crate::gateway::methods::GatewayContext,
+) -> Result<String, String> {
     use crate::model::selector::ModelSelector;
     let mut selector = ModelSelector::load().map_err(|e| format!("模型档案加载失败: {e}"))?;
     let candidate = selector
@@ -619,8 +626,7 @@ fn provider_row(provider: &CustomProvider) -> Value {
     let provider_id = provider.provider_id();
     let profile_ids = profile_ids_for(&provider_id);
     let active_profile = active_profile_id();
-    let active = !active_profile.is_empty()
-        && profile_ids.iter().any(|id| id == &active_profile);
+    let active = !active_profile.is_empty() && profile_ids.iter().any(|id| id == &active_profile);
     json!({
         "id": provider.id,
         "label": provider.label,
@@ -674,8 +680,10 @@ fn validate_upsert_payload(params: &Value) -> Result<UpsertPayload, RpcError> {
         .get("protocol")
         .and_then(Value::as_str)
         .unwrap_or("openai");
-    let protocol = normalize_protocol(protocol_raw)
-        .map_err(|e| RpcError::new("CUSTOM_PROVIDER_INVALID", e).with_details(json!({ "field": "protocol", "layer": "validation" })))?;
+    let protocol = normalize_protocol(protocol_raw).map_err(|e| {
+        RpcError::new("CUSTOM_PROVIDER_INVALID", e)
+            .with_details(json!({ "field": "protocol", "layer": "validation" }))
+    })?;
     let base_url = normalize_base_url(
         params
             .get("baseUrl")
@@ -683,11 +691,18 @@ fn validate_upsert_payload(params: &Value) -> Result<UpsertPayload, RpcError> {
             .and_then(Value::as_str)
             .unwrap_or(""),
     )
-    .map_err(|e| RpcError::new("CUSTOM_PROVIDER_INVALID", e).with_details(json!({ "field": "baseUrl", "layer": "validation" })))?;
-    let models = parse_models(params.get("models"))
-        .map_err(|e| RpcError::new("CUSTOM_PROVIDER_INVALID", e).with_details(json!({ "field": "models", "layer": "validation" })))?;
-    let headers = parse_headers(params.get("headers"))
-        .map_err(|e| RpcError::new("CUSTOM_PROVIDER_INVALID", e).with_details(json!({ "field": "headers", "layer": "validation" })))?;
+    .map_err(|e| {
+        RpcError::new("CUSTOM_PROVIDER_INVALID", e)
+            .with_details(json!({ "field": "baseUrl", "layer": "validation" }))
+    })?;
+    let models = parse_models(params.get("models")).map_err(|e| {
+        RpcError::new("CUSTOM_PROVIDER_INVALID", e)
+            .with_details(json!({ "field": "models", "layer": "validation" }))
+    })?;
+    let headers = parse_headers(params.get("headers")).map_err(|e| {
+        RpcError::new("CUSTOM_PROVIDER_INVALID", e)
+            .with_details(json!({ "field": "headers", "layer": "validation" }))
+    })?;
     let proxy = params
         .get("proxy")
         .and_then(Value::as_str)
@@ -695,16 +710,23 @@ fn validate_upsert_payload(params: &Value) -> Result<UpsertPayload, RpcError> {
         .trim()
         .to_string();
     if !proxy.is_empty() {
-        let parsed = reqwest::Url::parse(&proxy)
-            .map_err(|_| RpcError::new("CUSTOM_PROVIDER_INVALID", "代理不是合法 URL").with_details(json!({ "field": "proxy", "layer": "validation" })))?;
+        let parsed = reqwest::Url::parse(&proxy).map_err(|_| {
+            RpcError::new("CUSTOM_PROVIDER_INVALID", "代理不是合法 URL")
+                .with_details(json!({ "field": "proxy", "layer": "validation" }))
+        })?;
         // reqwest 未启用 socks feature：只声明真正可用的 http(s) 代理，
         // 免得「保存成功、运行时建连失败」。
         if !matches!(parsed.scheme(), "http" | "https") {
-            return Err(RpcError::new("CUSTOM_PROVIDER_INVALID", "代理必须是 http(s) 地址").with_details(json!({ "field": "proxy", "layer": "validation" })));
+            return Err(
+                RpcError::new("CUSTOM_PROVIDER_INVALID", "代理必须是 http(s) 地址")
+                    .with_details(json!({ "field": "proxy", "layer": "validation" })),
+            );
         }
     }
-    let timeout_secs = parse_timeout(params)
-        .map_err(|e| RpcError::new("CUSTOM_PROVIDER_INVALID", e).with_details(json!({ "field": "timeoutSecs", "layer": "validation" })))?;
+    let timeout_secs = parse_timeout(params).map_err(|e| {
+        RpcError::new("CUSTOM_PROVIDER_INVALID", e)
+            .with_details(json!({ "field": "timeoutSecs", "layer": "validation" }))
+    })?;
     let requested_id = params
         .get("id")
         .and_then(Value::as_str)
@@ -722,7 +744,21 @@ fn validate_upsert_payload(params: &Value) -> Result<UpsertPayload, RpcError> {
         .get("enabled")
         .and_then(Value::as_bool)
         .unwrap_or(true);
-    Ok((protocol, if requested_id.is_empty() { None } else { Some(requested_id) }, base_url, label, models, headers, proxy, timeout_secs, enabled))
+    Ok((
+        protocol,
+        if requested_id.is_empty() {
+            None
+        } else {
+            Some(requested_id)
+        },
+        base_url,
+        label,
+        models,
+        headers,
+        proxy,
+        timeout_secs,
+        enabled,
+    ))
 }
 
 /// `providers.custom.upsert`：新增 / 编辑一条自定义服务商。
@@ -733,11 +769,15 @@ pub(crate) fn custom_upsert(
     let (protocol, requested_id, base_url, label, models, headers, proxy, timeout_secs, enabled) =
         validate_upsert_payload(params)?;
 
-    let mut store = load_store()
-        .map_err(|e| RpcError::new("CUSTOM_STORE_LOAD_FAILED", e).with_details(json!({ "layer": "store" })))?;
-    let editing = requested_id
-        .as_ref()
-        .and_then(|id| store.providers.iter().position(|p| p.id.eq_ignore_ascii_case(id)));
+    let mut store = load_store().map_err(|e| {
+        RpcError::new("CUSTOM_STORE_LOAD_FAILED", e).with_details(json!({ "layer": "store" }))
+    })?;
+    let editing = requested_id.as_ref().and_then(|id| {
+        store
+            .providers
+            .iter()
+            .position(|p| p.id.eq_ignore_ascii_case(id))
+    });
     let previous_provider = editing.map(|index| store.providers[index].clone());
     let id = match (requested_id.as_ref(), editing) {
         (Some(_), Some(index)) => store.providers[index].id.clone(),
@@ -804,7 +844,10 @@ pub(crate) fn custom_upsert(
         .unwrap_or(false);
     if !key_param.is_empty() && !is_redacted_key(key_param) {
         if key_param.contains('\n') || key_param.contains('\r') {
-            return Err(RpcError::new("CUSTOM_PROVIDER_INVALID", "API Key 不能包含换行").with_details(json!({ "field": "apiKey", "layer": "validation" })));
+            return Err(
+                RpcError::new("CUSTOM_PROVIDER_INVALID", "API Key 不能包含换行")
+                    .with_details(json!({ "field": "apiKey", "layer": "validation" })),
+            );
         }
         Config::write_env_key_slot(&slot_owner, key_param).ok_or_else(|| {
             RpcError::new("CUSTOM_KEY_WRITE_FAILED", "API Key 写入 .env 失败")
@@ -826,10 +869,7 @@ pub(crate) fn custom_upsert(
     // 分槽名也随之变化。未重新输入密钥时必须把旧槽迁到新槽，否则「只改协议」
     // 会让原本可用的服务商突然变成无密钥。
     if let Some(previous) = &previous_provider {
-        if !previous
-            .provider_id()
-            .eq_ignore_ascii_case(&slot_owner)
-        {
+        if !previous.provider_id().eq_ignore_ascii_case(&slot_owner) {
             let previous_slot = previous.env_slot();
             let previous_value = Config::read_env_vars()
                 .get(&previous_slot)
@@ -838,8 +878,11 @@ pub(crate) fn custom_upsert(
             if (key_param.is_empty() || is_redacted_key(key_param)) && !clear_api_key {
                 if let Some(value) = &previous_value {
                     Config::write_env_key_slot(&slot_owner, value).ok_or_else(|| {
-                        RpcError::new("CUSTOM_KEY_WRITE_FAILED", "协议切换时 API Key 迁移失败，旧密钥已保留")
-                            .with_details(json!({ "layer": "store" }))
+                        RpcError::new(
+                            "CUSTOM_KEY_WRITE_FAILED",
+                            "协议切换时 API Key 迁移失败，旧密钥已保留",
+                        )
+                        .with_details(json!({ "layer": "store" }))
                     })?;
                 }
             }
@@ -876,22 +919,20 @@ pub(crate) fn custom_upsert(
         store.providers.push(provider.clone());
     }
     store.version = STORE_VERSION;
-    save_store_to(&store_path(), &store)
-        .map_err(|e| RpcError::new("CUSTOM_STORE_SAVE_FAILED", e).with_details(json!({ "layer": "store" })))?;
+    save_store_to(&store_path(), &store).map_err(|e| {
+        RpcError::new("CUSTOM_STORE_SAVE_FAILED", e).with_details(json!({ "layer": "store" }))
+    })?;
 
     // 停用：移除该 provider 的档案；若它是当前主模型，先回退内置档案再删。
     // 活动判定必须在删除旧档案**之前**做，否则协议切换后查不到旧档案。
     let active_profile = active_profile_id();
-    let was_active = previous_provider
-        .as_ref()
-        .is_some_and(|previous| {
-            profile_ids_for(&previous.provider_id())
-                .iter()
-                .any(|id| id == &active_profile)
-        })
-        || profile_ids_for(&provider.provider_id())
+    let was_active = previous_provider.as_ref().is_some_and(|previous| {
+        profile_ids_for(&previous.provider_id())
             .iter()
-            .any(|id| id == &active_profile);
+            .any(|id| id == &active_profile)
+    }) || profile_ids_for(&provider.provider_id())
+        .iter()
+        .any(|id| id == &active_profile);
 
     // 协议切换后旧 provider id 的档案必须一并删除，否则 models.json 会留下
     // 一批永远无法再被本面板管理的孤儿档案。
@@ -908,14 +949,20 @@ pub(crate) fn custom_upsert(
     }
     if !provider.enabled {
         if was_active {
-            fallback_active_profile(ctx)
-                .map_err(|e| RpcError::new("CUSTOM_PROVIDER_FALLBACK_FAILED", e).with_details(json!({ "layer": "activation" })))?;
+            fallback_active_profile(ctx).map_err(|e| {
+                RpcError::new("CUSTOM_PROVIDER_FALLBACK_FAILED", e)
+                    .with_details(json!({ "layer": "activation" }))
+            })?;
         }
-        remove_profiles(&provider.provider_id())
-            .map_err(|e| RpcError::new("CUSTOM_PROFILES_SAVE_FAILED", e).with_details(json!({ "layer": "profiles" })))?;
+        remove_profiles(&provider.provider_id()).map_err(|e| {
+            RpcError::new("CUSTOM_PROFILES_SAVE_FAILED", e)
+                .with_details(json!({ "layer": "profiles" }))
+        })?;
     } else {
-        materialize_profiles(&provider)
-            .map_err(|e| RpcError::new("CUSTOM_PROFILES_SAVE_FAILED", e).with_details(json!({ "layer": "profiles" })))?;
+        materialize_profiles(&provider).map_err(|e| {
+            RpcError::new("CUSTOM_PROFILES_SAVE_FAILED", e)
+                .with_details(json!({ "layer": "profiles" }))
+        })?;
         let activate = params
             .get("activate")
             .and_then(Value::as_bool)
@@ -923,9 +970,7 @@ pub(crate) fn custom_upsert(
         let mut activated = false;
         let mut activation_error = String::new();
         if activate || was_active {
-            let target = profile_ids_for(&provider.provider_id())
-                .into_iter()
-                .next();
+            let target = profile_ids_for(&provider.provider_id()).into_iter().next();
             if let Some(profile_id) = target {
                 match crate::gateway::llm_profile::activate_profile_by_id(ctx, &profile_id) {
                     Ok(()) => activated = true,
@@ -1017,8 +1062,15 @@ pub(crate) fn custom_remove(
         .and_then(Value::as_bool)
         .unwrap_or(false);
     let mut store = load_store().map_err(|e| RpcError::new("CUSTOM_STORE_LOAD_FAILED", e))?;
-    let Some(index) = store.providers.iter().position(|p| p.id.eq_ignore_ascii_case(id)) else {
-        return Err(RpcError::new("CUSTOM_PROVIDER_NOT_FOUND", "自定义服务商不存在，请刷新列表"));
+    let Some(index) = store
+        .providers
+        .iter()
+        .position(|p| p.id.eq_ignore_ascii_case(id))
+    else {
+        return Err(RpcError::new(
+            "CUSTOM_PROVIDER_NOT_FOUND",
+            "自定义服务商不存在，请刷新列表",
+        ));
     };
     let provider = store.providers[index].clone();
     if dry_run {
@@ -1038,15 +1090,19 @@ pub(crate) fn custom_remove(
         .with_details(json!({ "affected": affected, "layer": "validation" })));
     }
     if affected["active"].as_bool().unwrap_or(false) {
-        fallback_active_profile(ctx)
-            .map_err(|e| RpcError::new("CUSTOM_PROVIDER_FALLBACK_FAILED", e).with_details(json!({ "layer": "activation" })))?;
+        fallback_active_profile(ctx).map_err(|e| {
+            RpcError::new("CUSTOM_PROVIDER_FALLBACK_FAILED", e)
+                .with_details(json!({ "layer": "activation" }))
+        })?;
     }
     store.providers.remove(index);
     store.version = STORE_VERSION;
-    save_store_to(&store_path(), &store)
-        .map_err(|e| RpcError::new("CUSTOM_STORE_SAVE_FAILED", e).with_details(json!({ "layer": "store" })))?;
-    let removed_profiles = remove_profiles(&provider.provider_id())
-        .map_err(|e| RpcError::new("CUSTOM_PROFILES_SAVE_FAILED", e).with_details(json!({ "layer": "profiles" })))?;
+    save_store_to(&store_path(), &store).map_err(|e| {
+        RpcError::new("CUSTOM_STORE_SAVE_FAILED", e).with_details(json!({ "layer": "store" }))
+    })?;
+    let removed_profiles = remove_profiles(&provider.provider_id()).map_err(|e| {
+        RpcError::new("CUSTOM_PROFILES_SAVE_FAILED", e).with_details(json!({ "layer": "profiles" }))
+    })?;
     let slot = provider.env_slot();
     let key_existed = Config::read_env_vars()
         .get(&slot)
@@ -1092,8 +1148,15 @@ pub(crate) fn custom_set_enabled(
         .and_then(Value::as_bool)
         .unwrap_or(false);
     let mut store = load_store().map_err(|e| RpcError::new("CUSTOM_STORE_LOAD_FAILED", e))?;
-    let Some(index) = store.providers.iter().position(|p| p.id.eq_ignore_ascii_case(id)) else {
-        return Err(RpcError::new("CUSTOM_PROVIDER_NOT_FOUND", "自定义服务商不存在，请刷新列表"));
+    let Some(index) = store
+        .providers
+        .iter()
+        .position(|p| p.id.eq_ignore_ascii_case(id))
+    else {
+        return Err(RpcError::new(
+            "CUSTOM_PROVIDER_NOT_FOUND",
+            "自定义服务商不存在，请刷新列表",
+        ));
     };
     let mut provider = store.providers[index].clone();
     let affected = affected_for(&provider);
@@ -1105,20 +1168,27 @@ pub(crate) fn custom_set_enabled(
         .with_details(json!({ "affected": affected, "layer": "validation" })));
     }
     if !enabled && affected["active"].as_bool().unwrap_or(false) {
-        fallback_active_profile(ctx)
-            .map_err(|e| RpcError::new("CUSTOM_PROVIDER_FALLBACK_FAILED", e).with_details(json!({ "layer": "activation" })))?;
+        fallback_active_profile(ctx).map_err(|e| {
+            RpcError::new("CUSTOM_PROVIDER_FALLBACK_FAILED", e)
+                .with_details(json!({ "layer": "activation" }))
+        })?;
     }
     provider.enabled = enabled;
     provider.updated_at = chrono::Utc::now().to_rfc3339();
     store.providers[index] = provider.clone();
-    save_store_to(&store_path(), &store)
-        .map_err(|e| RpcError::new("CUSTOM_STORE_SAVE_FAILED", e).with_details(json!({ "layer": "store" })))?;
+    save_store_to(&store_path(), &store).map_err(|e| {
+        RpcError::new("CUSTOM_STORE_SAVE_FAILED", e).with_details(json!({ "layer": "store" }))
+    })?;
     if enabled {
-        materialize_profiles(&provider)
-            .map_err(|e| RpcError::new("CUSTOM_PROFILES_SAVE_FAILED", e).with_details(json!({ "layer": "profiles" })))?;
+        materialize_profiles(&provider).map_err(|e| {
+            RpcError::new("CUSTOM_PROFILES_SAVE_FAILED", e)
+                .with_details(json!({ "layer": "profiles" }))
+        })?;
     } else {
-        remove_profiles(&provider.provider_id())
-            .map_err(|e| RpcError::new("CUSTOM_PROFILES_SAVE_FAILED", e).with_details(json!({ "layer": "profiles" })))?;
+        remove_profiles(&provider.provider_id()).map_err(|e| {
+            RpcError::new("CUSTOM_PROFILES_SAVE_FAILED", e)
+                .with_details(json!({ "layer": "profiles" }))
+        })?;
     }
     crate::events::product::emit(
         "models.changed",
@@ -1229,10 +1299,13 @@ fn register_validate_cancel(request_id: &str) -> (Arc<ValidateCancelSignal>, Val
         .lock()
         .unwrap_or_else(|e| e.into_inner())
         .insert(request_id.to_string(), Arc::clone(&signal));
-    (signal.clone(), ValidateCancelGuard {
-        request_id: request_id.to_string(),
-        signal,
-    })
+    (
+        signal.clone(),
+        ValidateCancelGuard {
+            request_id: request_id.to_string(),
+            signal,
+        },
+    )
 }
 
 /// `providers.validate.cancel`：命中并唤醒指定的在途验证。
@@ -1312,7 +1385,10 @@ fn classify_status(status: u16, body: &str) -> (&'static str, &'static str) {
         401 => ("auth_invalid", "check_api_key"),
         402 => ("rate_limited_or_quota", "check_quota"),
         403 => {
-            if lower.contains("quota") || lower.contains("billing") || lower.contains("insufficient") {
+            if lower.contains("quota")
+                || lower.contains("billing")
+                || lower.contains("insufficient")
+            {
                 ("rate_limited_or_quota", "check_quota")
             } else {
                 ("refused_by_policy", "check_policy")
@@ -1376,9 +1452,9 @@ fn build_validate_headers(
 
     let mut out = HeaderMap::new();
     out.insert(CONTENT_TYPE, HeaderValue::from_static("application/json"));
-    let has_auth = headers
-        .keys()
-        .any(|name| name.eq_ignore_ascii_case("authorization") || name.eq_ignore_ascii_case("x-api-key"));
+    let has_auth = headers.keys().any(|name| {
+        name.eq_ignore_ascii_case("authorization") || name.eq_ignore_ascii_case("x-api-key")
+    });
     if !api_key.trim().is_empty() && !has_auth {
         if protocol == "anthropic" {
             // 与运行时 `customcp_*_anthropic` 的协议判定保持一致：
@@ -1400,7 +1476,8 @@ fn build_validate_headers(
         out.insert("anthropic-version", HeaderValue::from_static("2023-06-01"));
     }
     for (name, value) in headers {
-        let name = HeaderName::from_bytes(name.as_bytes()).map_err(|_| format!("请求头名称非法: {name}"))?;
+        let name = HeaderName::from_bytes(name.as_bytes())
+            .map_err(|_| format!("请求头名称非法: {name}"))?;
         let value = HeaderValue::from_str(value).map_err(|_| format!("请求头 {name} 的值非法"))?;
         out.insert(name, value);
     }
@@ -1412,11 +1489,12 @@ fn validation_client(proxy: &str, timeout_secs: u64) -> Result<reqwest::Client, 
         .connect_timeout(Duration::from_secs(PROBE_CONNECT_SECS))
         .timeout(Duration::from_secs(timeout_secs));
     if !proxy.trim().is_empty() {
-        builder = builder.proxy(
-            reqwest::Proxy::all(proxy.trim()).map_err(|e| format!("代理配置无效: {e}"))?,
-        );
+        builder = builder
+            .proxy(reqwest::Proxy::all(proxy.trim()).map_err(|e| format!("代理配置无效: {e}"))?);
     }
-    builder.build().map_err(|e| format!("HTTP 客户端创建失败: {e}"))
+    builder
+        .build()
+        .map_err(|e| format!("HTTP 客户端创建失败: {e}"))
 }
 
 /// `providers.validate`：优先 `GET {base}/models`，失败再退到一次最小
@@ -1745,7 +1823,10 @@ pub(crate) async fn custom_validate(params: &Value) -> Value {
         }
         Ok(Err(error)) => {
             let (category, advice) = transport_error_category(&error);
-            let detail = truncate_chars(&redact_secret(&error.to_string(), &api_key), MAX_DETAIL_CHARS);
+            let detail = truncate_chars(
+                &redact_secret(&error.to_string(), &api_key),
+                MAX_DETAIL_CHARS,
+            );
             attempts.push(json!({
                 "step": "chat",
                 "url": target.url,
@@ -1856,7 +1937,6 @@ pub(crate) async fn custom_validate(params: &Value) -> Value {
     }
 }
 
-
 // MAGIC-NUMBERS: 以下常量替代原先散落在调用点的裸数字。
 /// 供应商探测的连接超时（秒）。
 const PROBE_CONNECT_SECS: u64 = 10;
@@ -1914,7 +1994,11 @@ mod tests {
             blocked
         );
         assert_eq!(blocked["code"], "SANDBOX_NETWORK_BLOCKED");
-        assert_eq!(server.hits(), before_blocked, "开启后 provider 探测不得发请求");
+        assert_eq!(
+            server.hits(),
+            before_blocked,
+            "开启后 provider 探测不得发请求"
+        );
     }
 
     #[tokio::test(flavor = "current_thread")]
@@ -1937,7 +2021,10 @@ mod tests {
     #[test]
     fn slug_and_provider_id_are_stable_and_protocol_aware() {
         assert_eq!(slugify("My Endpoint!!"), "my-endpoint");
-        assert_eq!(provider_id_for("my-endpoint", "openai"), "customcp_my-endpoint");
+        assert_eq!(
+            provider_id_for("my-endpoint", "openai"),
+            "customcp_my-endpoint"
+        );
         assert_eq!(
             provider_id_for("my-endpoint", "anthropic"),
             "customcp_my-endpoint_anthropic"
@@ -2011,9 +2098,18 @@ mod tests {
     fn status_classification_matches_required_categories() {
         assert_eq!(classify_status(401, "unauthorized").0, "auth_invalid");
         assert_eq!(classify_status(429, "too many").0, "rate_limited_or_quota");
-        assert_eq!(classify_status(402, "payment required").0, "rate_limited_or_quota");
-        assert_eq!(classify_status(403, "quota exceeded").0, "rate_limited_or_quota");
-        assert_eq!(classify_status(403, "blocked by policy").0, "refused_by_policy");
+        assert_eq!(
+            classify_status(402, "payment required").0,
+            "rate_limited_or_quota"
+        );
+        assert_eq!(
+            classify_status(403, "quota exceeded").0,
+            "rate_limited_or_quota"
+        );
+        assert_eq!(
+            classify_status(403, "blocked by policy").0,
+            "refused_by_policy"
+        );
         assert_eq!(
             classify_status(404, "model gpt-x does not exist").0,
             "model_not_found"
@@ -2054,7 +2150,10 @@ mod tests {
 
     #[test]
     fn store_read_errors_are_not_treated_as_an_empty_store() {
-        let dir = std::env::temp_dir().join(format!("custom-providers-read-error-{}", uuid::Uuid::new_v4()));
+        let dir = std::env::temp_dir().join(format!(
+            "custom-providers-read-error-{}",
+            uuid::Uuid::new_v4()
+        ));
         std::fs::create_dir_all(&dir).unwrap();
         let error = load_store_from(&dir).expect_err("目录不是可读配置文件，必须报错");
         assert!(error.contains("读取失败"), "{error}");

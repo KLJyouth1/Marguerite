@@ -81,24 +81,54 @@ pub struct ToolCall {
     /// 显式指定时外层兜底预算不加余量（尊重用户/模型的硬上限）；默认预算
     /// 才允许内层先触发（外层 = 内层预算 + 余量，仅作防挂起）。
     pub timeout_explicit: bool,
+    /// `timeout` 最终由哪一层决定（[`crate::agent::timeout_resolver::TimeoutSource`]）。
+    ///
+    /// 排障必需：日志里看到「900s」时，必须能一眼分辨它是模型声明的、运维用 env
+    /// 覆盖的、后端档下限、观测学出来的，还是调用方硬覆盖的 —— 否则无法判断该调哪。
+    pub timeout_source: crate::agent::timeout_resolver::TimeoutSource,
 }
 
 impl ToolCall {
-    /// 创建新的工具调用
+    /// 创建新的工具调用（后端档由工具名推断，见 [`backend_tier_for`]）。
     pub fn new(name: &str, arguments: HashMap<String, String>) -> Self {
+        Self::new_with_backend(name, arguments, backend_tier_for(name))
+    }
+
+    /// 创建新的工具调用，并**显式**给出后端档。
+    ///
+    /// [`backend_tier_for`] 只能按工具名推断后端；MCP 工具名由远端 server 决定，
+    /// 清洗后与内置工具无法区分，因此调用方若确实知道这是 MCP 工具，应走这里传
+    /// [`crate::agent::timeout_resolver::BackendTier::Mcp`]。
+    pub fn new_with_backend(
+        name: &str,
+        arguments: HashMap<String, String>,
+        backend: crate::agent::timeout_resolver::BackendTier,
+    ) -> Self {
+        // 超时预算由 `timeout_resolver` 按**显式优先级链**决定（模型 > env > 配置 >
+        // 后端档 > 观测 > 静态默认），不再由本文件里四段互不知情的代码「谁先返回用谁」。
         // 模型显式声明的 timeout_sec 必须真的生效，否则「模型说给 300s，外层 30s
-        // 就掐死」——用户看到的就是工具超时。长任务命令再按命令特征自动放宽。
+        // 就掐死」——用户看到的就是工具超时。
         let timeout_explicit = arguments
             .get("timeout_sec")
             .and_then(|value| value.trim().parse::<u64>().ok())
             .is_some_and(|secs| secs > 0);
-        let timeout = declared_or_inferred_timeout(name, &arguments)
-            .unwrap_or_else(|| learned_timeout(name, &arguments));
+        let overrides = crate::agent::timeout_resolver::TimeoutOverrides::from_env(name);
+        let resolved =
+            crate::agent::timeout_resolver::resolve(name, &arguments, backend, &overrides);
+        if resolved.clamped {
+            tracing::warn!(
+                tool = name,
+                source = resolved.source.label(),
+                budget_secs = resolved.timeout.as_secs(),
+                "工具超时预算被 MAX_STEP_SECS 钳制"
+            );
+        }
         Self {
             name: name.to_string(),
             arguments,
-            timeout,
+            timeout: resolved.timeout,
             timeout_explicit,
+            timeout_source: resolved.source,
         }
     }
 
@@ -106,34 +136,49 @@ impl ToolCall {
     pub fn with_timeout(mut self, timeout: Duration) -> Self {
         self.timeout = timeout;
         self.timeout_explicit = true;
+        self.timeout_source = crate::agent::timeout_resolver::TimeoutSource::CallerOverride;
         self
     }
 }
 
-/// 从调用参数里解析模型声明的超时，或按命令特征推断长任务预算。
+/// 模型显式声明的超时（`timeout_sec` + 收尾余量，硬上限 1800s）。
 ///
-/// - 模型写了 `timeout_sec`：以它为准，外加 30s 收尾余量（进程退出/日志读取），
-///   硬上限 1800s；
-/// - `shell_exec` 的常见长命令（构建、装依赖、跑测试、容器构建）：900s；
-/// - 其它情况返回 `None`，走 [`default_timeout_for`] 的保守默认。
-fn declared_or_inferred_timeout(
-    name: &str,
-    arguments: &HashMap<String, String>,
-) -> Option<Duration> {
+/// 余量是必需的：进程退出、日志读取、结果序列化都发生在命令「跑完」之后；
+/// 外层若按声明值掐死，用户看到的是超时，真实原因却是收尾没算进预算。
+///
+/// 返回 `None` = 模型没声明，交由 [`crate::agent::timeout_resolver`] 的下一层决定。
+pub(crate) fn model_declared_timeout(arguments: &HashMap<String, String>) -> Option<Duration> {
     const MARGIN_SECS: u64 = 30;
     const MAX_SECS: u64 = 1_800;
-    if let Some(secs) = arguments
+    arguments
         .get("timeout_sec")
         .and_then(|value| value.trim().parse::<u64>().ok())
         .filter(|secs| *secs > 0)
-    {
-        return Some(Duration::from_secs(
-            secs.saturating_add(MARGIN_SECS).min(MAX_SECS),
-        ));
-    }
+        .map(|secs| Duration::from_secs(secs.saturating_add(MARGIN_SECS).min(MAX_SECS)))
+}
+
+/// MCP 后端档的预算下限（秒）。
+///
+/// 一次 MCP 调用 = 握手 + 缓存未命中时的 `tools/list` + 远端执行；冷启动的 server
+/// 常超过默认 30s，被误杀时用户看到的是「工具超时」而非「server 慢」。
+const MCP_TIER_FLOOR_SECS: u64 = 60;
+
+/// 后端档下限：按「工具动作 / 命令特征 / 后端类型」给出**不低于多少**的预算。
+///
+/// 返回 `None` = 本层不提出下限，交由 [`default_timeout_for`] 的静态默认决定。
+/// 调用方（[`crate::agent::timeout_resolver::resolve`]）只会把它**上调**，
+/// 永远不会因此把预算改小。
+///
+/// 前两条规则按**工具名**判定，与历史 `declared_or_inferred_timeout` 逐字节一致
+/// （不因档位而失效），因此把 `ToolCall::new` 换成 resolver 不会改变既有预算。
+pub(crate) fn backend_tier_timeout(
+    name: &str,
+    arguments: &HashMap<String, String>,
+    backend: crate::agent::timeout_resolver::BackendTier,
+) -> Option<Duration> {
     // CLI-Anything 的 `app_cli` 可能执行导出/批处理（LibreOffice 转 PDF、GIMP 渲染、
     // Blender 生成脚本等），默认 30s 会误杀；内部还有 120s 兜底，外层给 300s 余量。
-    // 模型若显式给 `timeout_sec`，上面的分支已经优先返回，不会被这里覆盖。
+    // 模型若显式给 `timeout_sec`，resolver 的 ① 层已经优先返回，不会被这里覆盖。
     if name == "computer_use"
         && arguments
             .get("action")
@@ -142,34 +187,39 @@ fn declared_or_inferred_timeout(
         return Some(Duration::from_secs(300));
     }
     if name == "shell_exec" {
-        let command = arguments.get("command")?.to_ascii_lowercase();
-        const LONG_COMMANDS: &[&str] = &[
-            "cargo build",
-            "cargo test",
-            "cargo clippy",
-            "npm install",
-            "npm ci",
-            "npm run build",
-            "npm run test",
-            "pnpm install",
-            "yarn install",
-            "pip install",
-            "pytest",
-            "vitest",
-            "cmake",
-            "docker build",
-            "dotnet build",
-            "gradle",
-            "mvn ",
-            "go build",
-            "go test",
-            "playwright",
-            "cypress",
-            "make ",
-        ];
-        if LONG_COMMANDS.iter().any(|hint| command.contains(hint)) {
-            return Some(Duration::from_secs(900));
+        if let Some(command) = arguments.get("command") {
+            let command = command.to_ascii_lowercase();
+            const LONG_COMMANDS: &[&str] = &[
+                "cargo build",
+                "cargo test",
+                "cargo clippy",
+                "npm install",
+                "npm ci",
+                "npm run build",
+                "npm run test",
+                "pnpm install",
+                "yarn install",
+                "pip install",
+                "pytest",
+                "vitest",
+                "cmake",
+                "docker build",
+                "dotnet build",
+                "gradle",
+                "mvn ",
+                "go build",
+                "go test",
+                "playwright",
+                "cypress",
+                "make ",
+            ];
+            if LONG_COMMANDS.iter().any(|hint| command.contains(hint)) {
+                return Some(Duration::from_secs(900));
+            }
         }
+    }
+    if backend == crate::agent::timeout_resolver::BackendTier::Mcp {
+        return Some(Duration::from_secs(MCP_TIER_FLOOR_SECS));
     }
     None
 }
@@ -208,23 +258,22 @@ pub fn default_timeout_for(name: &str) -> Duration {
     }
 }
 
-/// 在静态默认值之上叠加**真实耗时观测**（只增不减）。
+/// 按工具名推断后端档。
 ///
-/// 静态表解决「按名字给类别预算」，本函数解决「同一类别内部量级差异」：
-/// 3 万面与 300 万面的 Blender 场景、40 秒与 11 分钟的 `cargo build`，
-/// 如果永远吃同一个常量，要么误杀要么白占 worker。
+/// 只对**名字足以判定后端**的工具给出档位，其余一律
+/// [`BackendTier::Default`]（不下调也不上调）。
 ///
-/// 约束（与 [`crate::agent::timeout_learning`] 的模块头一致）：
-/// - 没有观测 → 逐字节等同 [`default_timeout_for`]；
-/// - 有观测 → `max(静态默认, 3×P90, 2^n×静态默认)`，且不超过 `MAX_STEP_SECS`；
-/// - 观测只让预算变大，不会让本来够用的预算变小。
-fn learned_timeout(name: &str, arguments: &HashMap<String, String>) -> Duration {
-    let base = default_timeout_for(name);
-    let ceiling = Duration::from_secs(crate::agent::budget_policy::MAX_STEP_SECS);
-    let key = crate::agent::timeout_learning::observation_key(name, arguments);
-    crate::agent::timeout_learning::global()
-        .suggest(&key, base, ceiling)
-        .unwrap_or(base)
+/// MCP 工具名由远端 server 决定、经
+/// [`crate::mcp::client::sanitize_mcp_tool_name`] 清洗后与内置工具**无法区分**，
+/// 因此这里**不猜** —— 确实知道后端的调用方请用 [`ToolCall::new_with_backend`]
+/// 显式传 [`BackendTier::Mcp`]，否则 MCP 档不会被自动命中（这是已知边界，不是漏做）。
+pub(crate) fn backend_tier_for(name: &str) -> crate::agent::timeout_resolver::BackendTier {
+    use crate::agent::timeout_resolver::BackendTier;
+    match name {
+        "shell_exec" => BackendTier::Terminal,
+        "computer_use" => BackendTier::ComputerUse,
+        _ => BackendTier::Default,
+    }
 }
 
 // ---------------------------------------------------------------------------
@@ -617,6 +666,48 @@ mod timeout_policy_tests {
             Duration::from_secs(30)
         );
     }
+
+    #[test]
+    fn timeout_source_is_reported_for_diagnosis() {
+        use crate::agent::timeout_resolver::TimeoutSource;
+        // 静态默认：排障时必须能一眼看出预算不是被谁偷偷放宽的。
+        let call = ToolCall::new("media", HashMap::new());
+        assert_eq!(call.timeout_source, TimeoutSource::StaticDefault);
+        // 调用方硬覆盖必须换标签，否则日志会把「人工设定」误报成「策略推断」。
+        let call = call.with_timeout(Duration::from_secs(5));
+        assert_eq!(call.timeout_source, TimeoutSource::CallerOverride);
+        // 模型声明走 ① 层。
+        let mut args = HashMap::new();
+        args.insert("timeout_sec".to_string(), "120".to_string());
+        assert_eq!(
+            ToolCall::new("shell_exec", args).timeout_source,
+            TimeoutSource::ModelDeclared
+        );
+        // 长命令特征命中后端档（不是静态默认）。
+        let mut build = HashMap::new();
+        build.insert("command".to_string(), "cargo build".to_string());
+        assert_eq!(
+            ToolCall::new("shell_exec", build).timeout_source,
+            TimeoutSource::BackendTier
+        );
+    }
+
+    #[test]
+    fn mcp_backend_tier_raises_the_floor_but_never_lowers() {
+        use crate::agent::timeout_resolver::BackendTier;
+        // MCP 档只对显式声明生效；不声明时不得凭空抬高内置工具的预算。
+        let plain = ToolCall::new("read_file", HashMap::new());
+        let mcp = ToolCall::new_with_backend("read_file", HashMap::new(), BackendTier::Mcp);
+        assert_eq!(plain.timeout, Duration::from_secs(30));
+        assert!(
+            mcp.timeout >= Duration::from_secs(60),
+            "MCP 冷启动必须高于 30s 默认：{:?}",
+            mcp.timeout
+        );
+        // 不得把已经很高的静态默认改小。
+        let long = ToolCall::new_with_backend("blender", HashMap::new(), BackendTier::Mcp);
+        assert_eq!(long.timeout, default_timeout_for("blender"));
+    }
 }
 
 /// 工具循环默认工具缓存容量（FIFO 上限：超出仅淘汰最旧条目、不影响命中正确性）。
@@ -695,10 +786,7 @@ impl ToolCycle {
     }
 
     /// 注入审批门；不注入时保持进程级 `agent_gate()` 的原有行为。
-    pub fn with_approval_gate(
-        mut self,
-        gate: Arc<crate::guard::gateway::ApprovalGate>,
-    ) -> Self {
+    pub fn with_approval_gate(mut self, gate: Arc<crate::guard::gateway::ApprovalGate>) -> Self {
         self.approval_gate = Some(gate);
         self
     }
@@ -1261,8 +1349,9 @@ pub(crate) async fn suspend_with_risk(
     // 注意：它不进 `turn_budget::is_approval_blocked`——那是「等人」的签名，
     // 这是「规则不允许」，两者不该共用重试止损语义。
     if policy_rule.as_deref() == Some(crate::guard::approval_policy::CROSS_TERRITORY_RULE) {
-        let target = crate::guard::approval_policy::first_escaping_path(&args_json, scope.workspace)
-            .unwrap_or_else(|| "（未能解析出越界路径）".to_string());
+        let target =
+            crate::guard::approval_policy::first_escaping_path(&args_json, scope.workspace)
+                .unwrap_or_else(|| "（未能解析出越界路径）".to_string());
         let root = scope
             .workspace
             .map(|path| path.display().to_string())
@@ -1284,7 +1373,8 @@ pub(crate) async fn suspend_with_risk(
         return Some(ToolResult::Error {
             message: format!(
                 "审批策略拒绝（规则 {}）：{}。不要换命令或换工具重试。",
-                policy_rule.as_deref().unwrap_or("unknown"), policy_reason
+                policy_rule.as_deref().unwrap_or("unknown"),
+                policy_reason
             ),
             code: "APPROVAL_DENIED_BY_POLICY".to_string(),
         });
@@ -1333,8 +1423,9 @@ pub(crate) async fn suspend_with_risk(
     // 注意：即使 `host_present == false`，也必须照常创建 pending 并发出请求帧 ——
     // 「fail-closed 拒绝也要先抬审批」是既有产品约定（审计与无人值守事件都依赖它）。
     // 无宿主时 pending 会在 `wait` 里立即按非交互拒绝，最终映射成 APPROVAL_UNAVAILABLE。
-    let pending = scope.gate.request_with(
-        crate::guard::gateway::ApprovalRequest {
+    let pending = scope
+        .gate
+        .request_with(crate::guard::gateway::ApprovalRequest {
             tool: name.to_string(),
             args: args_json.to_string(),
             risk,
@@ -1348,8 +1439,7 @@ pub(crate) async fn suspend_with_risk(
             timeout: None,
             policy_rule: policy_rule.clone(),
             policy_reason: Some(policy_reason.clone()),
-        },
-    );
+        });
     // 注册进全局注册表：WebUI 每 2s 轮询 `/api/approvals` 据此渲染确认卡，
     // 裁决时经同一注册表定位到**本**门（与 chain::executor 抬升路径完全同源）。
     crate::guard::approval_registry::global_registry().register(scope.gate.clone(), &pending);
@@ -1385,10 +1475,7 @@ pub(crate) async fn suspend_with_risk(
         crate::guard::gateway::ApprovalOutcome::Denied if !scope.host_present => (
             "unavailable",
             false,
-            format!(
-                "没有可用的审批通道（无人可裁决），未执行：{}",
-                intent.scope
-            ),
+            format!("没有可用的审批通道（无人可裁决），未执行：{}", intent.scope),
         ),
         crate::guard::gateway::ApprovalOutcome::Denied => {
             ("denied", false, format!("已拒绝，未执行：{}", intent.scope))
@@ -1844,7 +1931,8 @@ mod tests {
         let mut cycle = ToolCycle::new(registry);
         cycle.set_max_concurrent(1);
 
-        let call = ToolCall::new("find_files", HashMap::new()).with_timeout(Duration::from_millis(100));
+        let call =
+            ToolCall::new("find_files", HashMap::new()).with_timeout(Duration::from_millis(100));
 
         let results = cycle.execute_sequential(vec![call]).await.unwrap();
         assert_eq!(results.len(), 1);
@@ -2952,7 +3040,11 @@ mod approval_gate_tests {
         assert_eq!(gate.outcome(&c.id), ApprovalOutcome::Pending);
         assert!(gate.deny(&a.id));
         assert_eq!(gate.outcome(&a.id), ApprovalOutcome::Denied);
-        assert_eq!(gate.outcome(&c.id), ApprovalOutcome::Pending, "第三条不受影响");
+        assert_eq!(
+            gate.outcome(&c.id),
+            ApprovalOutcome::Pending,
+            "第三条不受影响"
+        );
     }
 
     /// 规则表真的在执行前判定：deny 命中时工具**一次都不会执行**，且带解释事件。
@@ -3031,7 +3123,10 @@ mod approval_gate_tests {
             ("memory_search", args_of(&[("query", "q")])),
         ];
         let writes = [
-            ("write_file", args_of(&[("path", "src/main.rs"), ("content", "x")])),
+            (
+                "write_file",
+                args_of(&[("path", "src/main.rs"), ("content", "x")]),
+            ),
             ("edit_file", args_of(&[("path", "src/main.rs")])),
             ("delete_file", args_of(&[("path", "tmp/x.txt")])),
         ];
@@ -3143,7 +3238,10 @@ mod approval_gate_tests {
             )
             .await;
         assert!(allowed.is_success(), "根内相对路径应正常执行: {allowed:?}");
-        assert_eq!(std::fs::read_to_string(root.join("inside.txt")).unwrap(), "ok");
+        assert_eq!(
+            std::fs::read_to_string(root.join("inside.txt")).unwrap(),
+            "ok"
+        );
 
         let _ = std::fs::remove_dir_all(&root);
         let _ = std::fs::remove_file(&outside);
@@ -3177,7 +3275,13 @@ mod approval_gate_tests {
         );
         assert!(gate.pending().is_none(), "跳过后不得产生挂起项");
 
-        let scope = test_scope(gate.clone(), false, Some("agent:p2-3-unrelated"), false, None);
+        let scope = test_scope(
+            gate.clone(),
+            false,
+            Some("agent:p2-3-unrelated"),
+            false,
+            None,
+        );
         let other = suspend_with_risk(
             &scope,
             "shell_exec",

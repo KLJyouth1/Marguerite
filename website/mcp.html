@@ -1,0 +1,187 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Marguerite MCP · 股票研究与模拟盘官方接口</title>
+<meta name="description" content="Marguerite 官方 MCP：延迟公开行情、可复核回测、模拟组合与开发者接入。研究/模拟用途，不提供真实券商下单，不承诺收益。">
+<meta name="robots" content="index,follow">
+<link rel="canonical" href="mcp.html">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Marguerite">
+<meta property="og:locale" content="zh_CN">
+<meta property="og:title" content="Marguerite MCP · 股票研究与模拟盘官方接口">
+<meta property="og:description" content="Marguerite 官方 MCP：延迟公开行情、可复核回测、模拟组合与开发者接入。研究/模拟用途，不提供真实券商下单，不承诺收益。">
+<link rel="icon" href="/assets/brand/favicon.ico" sizes="any">
+<link rel="icon" type="image/svg+xml" href="/assets/brand/favicon.svg">
+<meta name="theme-color" content="#0B0E14">
+<link rel="stylesheet" href="styles.css">
+<link rel="stylesheet" href="assets/nav/nav.css">
+<link rel="stylesheet" href="site-ds.css">
+<link rel="stylesheet" href="assets/css/site-v2.css">
+<style>
+/* 本页专用：终端演示块与代码块；颜色一律走站点 token，不另立品牌色。 */
+.mcp-terminal{background:linear-gradient(180deg,var(--surface-2),var(--surface));border:1px solid var(--border);border-radius:var(--r-3);padding:var(--sp-5);box-shadow:var(--shadow)}
+.mcp-terminal__bar{display:flex;gap:var(--sp-2);margin-bottom:var(--sp-4)}
+.mcp-terminal__bar i{inline-size:9px;block-size:9px;border-radius:50%;background:var(--border-2)}
+.mcp-terminal pre{margin:0;white-space:pre-wrap;font:13px/1.8 var(--font-mono);color:var(--text-2)}
+.mcp-terminal .ok{color:var(--st-ok)}
+.mcp-code{background:var(--surface);border:1px solid var(--border);border-radius:var(--r-2);padding:var(--sp-5);overflow:auto}
+.mcp-code pre{font:12.5px/1.75 var(--font-mono);color:var(--text-2);margin:0}
+.mcp-faq details{border-bottom:1px solid var(--border);padding:var(--sp-4) 0}
+.mcp-faq summary{cursor:pointer;font-weight:600}
+.mcp-faq p{color:var(--text-2);margin:var(--sp-3) 0 0;line-height:1.7}
+.mcp-faq details:last-of-type{border-bottom:0}
+</style>
+</head>
+<body class="site v2">
+<a class="skip" href="#main">跳到正文</a>
+<header class="nav">
+  <div class="nav__inner">
+    <a class="brand" href="index.html" aria-label="Marguerite 首页"><img class="brand__lockup" src="assets/brand/svg/marguerite-logo-horizontal-dark.svg" alt="Marguerite" width="240" height="56" loading="eager" decoding="async"></a>
+    <nav class="nav__links" aria-label="主导航"><a href="index.html">首页</a><a href="ecosystem.html" title="生态市场：技能 / 游戏 / 作品">生态市场</a>
+      <a href="pro.html">产品</a><a href="license.html">服务档位</a><a href="market.html">商品市场</a><a href="assets.html">资产库</a><a href="docs.html">文档</a><a href="download.html">下载</a></nav>
+    <div class="nav__auth" id="siteAuth" data-auth="guest" aria-label="账户"></div>
+    <button class="nav__toggle" id="navToggle" aria-label="打开菜单" aria-expanded="false" aria-controls="navMenu"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true" focusable="false"><path d="M4 6h16M4 12h16M4 18h16"/></svg></button>
+  </div>
+  <nav class="nav__mobile" id="navMenu" aria-label="移动端导航" hidden><a href="index.html">首页</a><a href="ecosystem.html" title="生态市场：技能 / 游戏 / 作品">生态市场</a>
+      <a href="pro.html">产品</a><a href="license.html">服务档位</a><a href="market.html">商品市场</a><a href="assets.html">资产库</a><a href="docs.html">文档</a><a href="download.html">下载</a><div class="nav__auth-mobile" id="siteAuthMobile" aria-label="账户"></div></nav>
+</header>
+<main id="main">
+  <div class="wrap">
+    <header class="v2-head">
+      <p class="v2-head__kicker">Official MCP · Research / Paper Trading</p>
+      <h1 class="v2-head__title">把延迟公开行情与可复核的研究交给智能体。</h1>
+      <p class="v2-head__take">Marguerite 官方 MCP 把证券数据、策略回测和模拟组合带进 Claude、WorkBuddy、Marguerite APP 与桌面端。每次分析都能追溯数据来源、时间、参数与风险假设。</p>
+      <ul class="v2-facts">
+        <li><b>5</b><span>首版能力面：行情 / 回测 / 模拟 / 审计 / 客户端</span></li>
+        <li><b>4</b><span>接入步骤：登录 → 申请 → 领 Key → 连接</span></li>
+        <li><b>Bearer</b><span>标准 MCP over HTTP 鉴权方式</span></li>
+        <li><b>0</b><span>真实券商下单：不做</span></li>
+      </ul>
+      <div class="v2-card__actions" style="margin-top: var(--sp-6);">
+        <a class="btn btn--solid" href="mcp-apply.html">登录并申请 Key</a>
+        <a class="btn btn--ghost" href="#tools">查看工具</a>
+      </div>
+      <p class="v2-card__meta" style="margin-top: var(--sp-4);">研究与模拟盘用途，不接券商、不真实下单、不承诺收益。</p>
+    </header>
+
+    <div class="v2-shell">
+      <nav class="v2-index" aria-label="本页目录">
+        <p class="v2-index__title">本页目录</p>
+        <ul class="v2-index__list">
+          <li><a href="#tools"><span class="v2-index__no">01</span>工具面</a></li>
+          <li><a href="#start"><span class="v2-index__no">02</span>接入</a></li>
+          <li><a href="#limits"><span class="v2-index__no">03</span>边界</a></li>
+          <li><a href="#faq"><span class="v2-index__no">04</span>常见问题</a></li>
+        </ul>
+      </nav>
+
+      <div>
+        <section class="v2-section" id="tools" aria-labelledby="toolsTitle">
+          <div class="v2-section__head">
+            <p class="v2-section__no">01 — Tool surface</p>
+            <h2 class="v2-section__title" id="toolsTitle">不是一句「AI 预测」，而是一条可审计链路。</h2>
+            <p class="v2-section__take">首版工具围绕数据、验证与模拟执行设计；真实财务/新闻能力取决于已核实的数据源与许可，未接通前会明确显示不可用。</p>
+          </div>
+
+          <div class="v2-grid">
+            <article class="v2-card"><p class="v2-card__tag"><span>MARKET.READ</span><span class="v2-badge">数据</span></p><h3 class="v2-card__title">行情与指标</h3><p class="v2-card__body">证券归一、前复权日线（默认公开延迟源）、SMA、区间涨跌与最大回撤；返回来源、数据时间和复权口径。</p></article>
+            <article class="v2-card"><p class="v2-card__tag"><span>BACKTEST.RUN</span><span class="v2-badge">验证</span></p><h3 class="v2-card__title">策略回测</h3><p class="v2-card__body">T 日信号、T+1 开盘成交，计入手续费与滑点，对照基准，输出交易明细、权益曲线和参数快照。</p></article>
+            <article class="v2-card"><p class="v2-card__tag"><span>PAPER.TRADE</span><span class="v2-badge">模拟</span></p><h3 class="v2-card__title">模拟组合</h3><p class="v2-card__body">虚拟资金、市价/限价单、按显式价格成交、撤单、持仓与盈亏回读；幂等键防重复，不产生任何真实委托。</p></article>
+            <article class="v2-card"><p class="v2-card__tag"><span>AUDIT</span><span class="v2-badge v2-badge--ok">可追溯</span></p><h3 class="v2-card__title">调用审计</h3><p class="v2-card__body">每次 Key 调用记录工具、状态、耗时与 request_id；不记录明文 Key，不出售你的聊天或组合隐私。</p></article>
+            <article class="v2-card"><p class="v2-card__tag"><span>CLIENTS</span><span class="v2-badge">标准协议</span></p><h3 class="v2-card__title">APP / 桌面 / 第三方</h3><p class="v2-card__body">标准 MCP 协议，可接入支持 Bearer HTTP MCP 的客户端；Marguerite 端内提供预设与真实握手诊断。</p></article>
+          </div>
+
+          <div class="mcp-terminal" aria-label="MCP 调用示例" style="margin-top: var(--sp-6);">
+            <div class="mcp-terminal__bar"><i></i><i></i><i></i></div>
+<pre>{
+  <span class="ok">"tool"</span>: "market.daily_bars",
+  "arguments": {
+    "symbol": "600519.SH",
+    "start": "2025-01-01",
+    "end": "2025-12-31"
+  }
+}
+
+<span class="ok">←</span> source=tencent · adjustment=qfq
+  as_of=2025-12-31 · delayed=true
+  disclaimer=仅用于研究与模拟，不构成投资建议，不承诺收益</pre>
+          </div>
+        </section>
+
+        <section class="v2-section" id="start" aria-labelledby="startTitle">
+          <div class="v2-section__head">
+            <p class="v2-section__no">02 — Get started</p>
+            <h2 class="v2-section__title" id="startTitle">四步完成接入。</h2>
+          </div>
+
+          <div class="v2-grid">
+            <article class="v2-card"><p class="v2-card__tag"><span>01 / SIGN IN</span></p><p class="v2-card__body">登录 Marguerite 账号并验证邮箱；未验证时先完成验证邮件。</p></article>
+            <article class="v2-card"><p class="v2-card__tag"><span>02 / APPLY</span></p><p class="v2-card__body">填写用途、使用场景与协议。低风险用途自动批准，异常用途转人工。</p></article>
+            <article class="v2-card"><p class="v2-card__tag"><span>03 / RECEIVE KEY</span></p><p class="v2-card__body">通过一次性链接领取 Key。明文只显示一次，服务端只保存哈希。</p></article>
+            <article class="v2-card"><p class="v2-card__tag"><span>04 / CONNECT</span></p><p class="v2-card__body">复制 endpoint 与配置到你的 MCP 客户端，执行 initialize 与 tools/list 验证。</p></article>
+          </div>
+
+          <div class="v2-grid v2-grid--2" style="margin-top: var(--sp-6);">
+            <div>
+              <h3 class="v2-card__title" style="margin-bottom: var(--sp-3);">客户端配置（可直接复制）</h3>
+              <div class="mcp-code"><pre>{
+  "mcpServers": {
+    "marguerite": {
+      "type": "http",
+      "url": "https://marguerite.gxggm.com/api/mcp/v1",
+      "headers": {
+        "Authorization": "Bearer mgmcp_&lt;your_key&gt;"
+      }
+    }
+  }
+}</pre></div>
+              <p class="v2-card__meta" style="margin-top: var(--sp-3);">把 <code>&lt;your_key&gt;</code> 换成一次性领取到的明文 Key；明文只显示一次。</p>
+            </div>
+            <article class="v2-card v2-card--feature">
+              <p class="v2-card__tag"><span>配额与开放范围</span><span class="v2-badge v2-badge--warn">以实时页面为准</span></p>
+              <ul class="v2-card__body" style="padding-left: var(--sp-5); margin:0;">
+                <li>免费开发者额度、速率与可用工具以申请页和账户中心实时显示为准，本页不写死未经运营确认的数字。</li>
+                <li>Key 可随时吊销；轮换后旧 Key 按页面提示立即失效。</li>
+                <li>回测一次只算一个代码（单标的），并限制日期区间与超时，避免公共服务被长任务占满。</li>
+                <li>严禁用于代客理财、收费荐股、内幕信息、保证收益或真实自动下单。</li>
+              </ul>
+            </article>
+          </div>
+        </section>
+
+        <section class="v2-section" id="limits" aria-labelledby="limitsTitle">
+          <div class="v2-section__head">
+            <p class="v2-section__no">03 — Limits &amp; honesty</p>
+            <h2 class="v2-section__title" id="limitsTitle">知道什么能做，也知道什么不能做。</h2>
+          </div>
+          <div class="v2-grid v2-grid--2">
+            <article class="v2-card"><h3 class="v2-card__title">数据不是实时 Level-2</h3><p class="v2-card__body">首版以公开日线与延迟快照为主；公开接口源的再分发许可与 SLA 以运营核实为准，核实前不宣称「已授权实时行情」。第三方源可能限流、调整或停止服务；不可用时返回明确错误或带标记的缓存，绝不编造行情。</p></article>
+            <article class="v2-card"><h3 class="v2-card__title">回测不是未来收益</h3><p class="v2-card__body">历史回测受样本区间、参数过拟合、survivorship bias、流动性与涨跌停限制影响。即使计入费用，也不等于实盘可成交结果。</p></article>
+            <article class="v2-card"><h3 class="v2-card__title">模拟盘不是券商账户</h3><p class="v2-card__body">所有资金与持仓都是虚拟记账，不能提现、不能兑换真实证券，也不会向券商发送任何订单。</p></article>
+            <article class="v2-card"><h3 class="v2-card__title">模型观点需要证据</h3><p class="v2-card__body">多因子与大模型输出是研究辅助，不是买卖指令。每个结论都应回到原始数据、公告与风险承受能力。</p></article>
+          </div>
+        </section>
+
+        <section class="v2-section mcp-faq" id="faq" aria-labelledby="faqTitle">
+          <div class="v2-section__head">
+            <p class="v2-section__no">04 — FAQ</p>
+            <h2 class="v2-section__title" id="faqTitle">常见问题</h2>
+          </div>
+          <details><summary>Key 会直接出现在邮件里吗？</summary><p>默认邮件只包含一次性领取链接。你登录同一账号并完成邮箱验证后才能查看明文 Key；刷新或链接过期后不能再次领取；已批准申请可在账户中心重新签发，原权限由管理员策略决定。</p></details>
+          <details><summary>为什么需要验证邮箱？</summary><p>用于保护账号、发送接入信息与滥用追踪。未验证账号可以阅读公开文档，但不能提交开发者申请或调用写工具。</p></details>
+          <details><summary>可以自动交易吗？</summary><p>不可以。当前只有行情、回测和模拟盘。真实交易需要券商合规接口、单独风险揭示与更严格的权限/限额，不在本次开放范围。</p></details>
+          <details><summary>APP 和桌面端什么时候可用？</summary><p>官方 MCP 预设、真实握手诊断和结果卡片属于同一交付批次；实际上线版本以下载页和版本说明为准，未完成真机验证的功能会单独标注。</p></details>
+        </section>
+      </div>
+    </div>
+  </div>
+</main>
+<footer class="foot"><div class="wrap foot__grid"><div class="foot__brand"><img class="foot__lockup" src="assets/brand/svg/marguerite-logo-horizontal-dark.svg" alt="Marguerite" width="240" height="56" loading="lazy" decoding="async"><p class="foot__tag">本地优先的桌面 AI Agent 工作台。</p></div><nav class="foot__col"><h2 class="foot__h">全站入口</h2><ul><li><a href="index.html">首页</a></li><li><a href="docs.html">技术文档</a></li><li><a href="omnipilot.html">OmniPilot</a></li><li><a href="field-notes.html">案例与开发史</a></li><li><a href="changelog.html">更新日志</a></li><li><a href="download.html">下载</a></li><li><a href="license.html">服务档位</a></li><li><a href="market.html">商品市场</a></li><li><a href="control.html">控制台 / API / 权益</a></li><li><a href="assets.html">资产库</a></li></ul></nav></div><!-- 页脚小屋剪影：品牌片“山顶加冕”段黑石小屋的原创描摹；装饰性，雏菊动画不受影响 -->
+<img class="foot__cabin" src="assets/brand/svg/cabin-silhouette.svg" alt="" aria-hidden="true" loading="lazy" decoding="async">
+</footer>
+<script src="site-auth.js" defer></script>
+<script src="assets/nav/nav.js" defer></script>
+</body>
+</html>

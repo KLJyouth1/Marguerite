@@ -1268,10 +1268,7 @@ impl PlanStore {
                 run.current_step_id = first_runnable(run);
                 let awaiting_completion_gate = hold_for_completion_gate
                     && !run.steps.is_empty()
-                    && run
-                        .steps
-                        .iter()
-                        .all(|step| step["status"] == "completed");
+                    && run.steps.iter().all(|step| step["status"] == "completed");
                 if awaiting_completion_gate {
                     // 自动计划的步骤事实已齐，但完成门禁尚未裁决：事件与轮询都必须
                     // 继续看到 running，不能提前把 completed 暴露给复用/交付消费者。
@@ -3563,10 +3560,7 @@ pub(crate) fn run_awaits_completion_gate(run_id: &str) -> bool {
             && run.status == RunStatus::Running
             && run.current_step_id.is_none()
             && !run.steps.is_empty()
-            && run
-                .steps
-                .iter()
-                .all(|step| step["status"] == "completed")
+            && run.steps.iter().all(|step| step["status"] == "completed")
     })
 }
 
@@ -4628,14 +4622,12 @@ mod tests {
         let run_id = started["run"]["runId"].as_str().expect("runId").to_string();
         let mut held_revision = 0;
         for _ in 0..16 {
-            let advanced = plans_run_advance_for_verification(
-                &json!({"runId": run_id, "advance": true}),
-            );
+            let advanced =
+                plans_run_advance_for_verification(&json!({"runId": run_id, "advance": true}));
             let run = &advanced["run"];
             if run["status"] == "running"
                 && run["steps"].as_array().is_some_and(|steps| {
-                    !steps.is_empty()
-                        && steps.iter().all(|step| step["status"] == "completed")
+                    !steps.is_empty() && steps.iter().all(|step| step["status"] == "completed")
                 })
             {
                 held_revision = run["stateRevision"].as_u64().unwrap_or(0);
@@ -4649,7 +4641,8 @@ mod tests {
         );
         let listed = plans_list_for_session(&json!({"sessionKey": session}));
         assert!(listed["runs"].as_array().is_some_and(|runs| {
-            runs.iter().any(|run| run["runId"] == run_id && run["status"] == "running")
+            runs.iter()
+                .any(|run| run["runId"] == run_id && run["status"] == "running")
         }));
         let during = plans_create(&json!({"prompt": prompt, "session": session}));
         assert!(
@@ -4663,9 +4656,9 @@ mod tests {
         let final_view = plans_checklist(&json!({"runId": run_id}));
         assert_eq!(final_view["run"]["status"], "completed");
         assert!(final_view["run"]["stateRevision"].as_u64().unwrap_or(0) > held_revision);
-        assert!(final_view["run"]["steps"].as_array().is_some_and(|steps| {
-            steps.iter().all(|step| step["status"] == "completed")
-        }));
+        assert!(final_view["run"]["steps"]
+            .as_array()
+            .is_some_and(|steps| { steps.iter().all(|step| step["status"] == "completed") }));
         let after = plans_create(&json!({"prompt": prompt, "session": session}));
         assert_eq!(
             after["reuseCandidate"]["revisionId"], revision_id,

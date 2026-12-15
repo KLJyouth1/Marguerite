@@ -24,7 +24,7 @@
 //   2. `useTaskWorkspaceStore()` — the cross-chunk shared instance (Pinia, same
 //      rationale as `stores/activeMode`: route-lazy bundles duplicate module
 //      singletons) plus idempotent RPC binding.
-import { ref } from 'vue'
+import { computed, ref } from 'vue'
 import { defineStore } from 'pinia'
 import type { RpcEventHandler } from '@/lib/rpc'
 import type { DeliverableKind, TaskGate, TaskStep, TaskStepStatus } from '@/types/rpc'
@@ -136,10 +136,13 @@ function gateFromCompleteness(
   const blockedBy = asStringArray(completeness.blocked_by ?? completeness.blockedBy)
   const verdictRaw = asString(completeness.verdict).toLowerCase()
   const verdict: TaskGate['verdict'] =
-    verdictRaw === 'pass' || allowed === true
-      ? 'pass'
-      : verdictRaw === 'fail' || reason === 'failed'
-        ? 'fail'
+    // An explicit failure must win over a contradictory `allowed:true`: the
+    // backend has emitted both shapes during rolling upgrades, and honoring
+    // the optimistic field would re-label a failed verification as complete.
+    verdictRaw === 'fail' || reason === 'failed'
+      ? 'fail'
+      : verdictRaw === 'pass' || allowed === true
+        ? 'pass'
         : 'partial'
   return {
     searchValid: !blockedBy.some((b) => /search|质量|低质/i.test(b)),
@@ -151,12 +154,31 @@ function gateFromCompleteness(
   }
 }
 
+/**
+ * Narrow /task gate claim. A legacy reason-only `done` has no gate evidence,
+ * so it keeps its coarse status but cannot claim verified completion. This does
+ * NOT reconcile task.receipt, brief acceptance or external side effects.
+ */
+export function canClaimTaskComplete(input: {
+  rawStatus: TaskStatus
+  status: TaskStatus
+  gate: TaskGate | null
+}): boolean {
+  return input.rawStatus === 'completed'
+    && input.status === 'completed'
+    && input.gate?.verdict === 'pass'
+    && input.gate.artifactsComplete === true
+    && input.gate.missing.length === 0
+}
+
 /** The pure task-workspace state + event handlers (no Pinia / RPC dependency). */
 export function createTaskWorkspace() {
   const steps = ref<TaskStep[]>([])
   const artifacts = ref<TaskArtifact[]>([])
   const gate = ref<TaskGate | null>(null)
   const status = ref<TaskStatus>('idle')
+  /** Backend `done.reason` preserved separately from evidence-adjusted display status. */
+  const rawStatus = ref<TaskStatus>('idle')
   const strategy = ref<string | null>(null)
   const modeRoute = ref<string | null>(null)
   const pipeline = ref(false)
@@ -170,6 +192,7 @@ export function createTaskWorkspace() {
     artifacts.value = []
     gate.value = null
     status.value = 'idle'
+    rawStatus.value = 'idle'
     strategy.value = null
     modeRoute.value = null
     pipeline.value = false
@@ -341,7 +364,7 @@ export function createTaskWorkspace() {
     if (!claimFrame(raw, meta, false)) return
     const p = asRecord(raw)
     const reason = asString(p.reason)
-    status.value =
+    let nextStatus: TaskStatus =
       reason === 'completed'
         ? 'completed'
         : reason === 'partial'
@@ -351,17 +374,37 @@ export function createTaskWorkspace() {
             : status.value === 'idle'
               ? 'completed'
               : status.value
+    rawStatus.value = nextStatus
     const completeness = asRecord(p.completeness)
-    if (Object.keys(completeness).length > 0 || reason) {
+    // Absent evidence stays unknown (null); never synthesize a partial gate
+    // from a reason-only legacy `done` frame. If an earlier frame already
+    // carried evidence, keep applying it to a duplicate terminal event.
+    if (Object.keys(completeness).length > 0) {
       gate.value = gateFromCompleteness(reason, completeness)
     }
+    const effectiveGate = gate.value
+    if (nextStatus === 'completed' && effectiveGate) {
+      if (effectiveGate.verdict === 'fail') nextStatus = 'failed'
+      else if (effectiveGate.verdict === 'partial' || !effectiveGate.artifactsComplete) {
+        nextStatus = 'partial'
+      }
+    }
+    status.value = nextStatus
   }
+
+  const canClaimComplete = computed(() => canClaimTaskComplete({
+    rawStatus: rawStatus.value,
+    status: status.value,
+    gate: gate.value,
+  }))
 
   return {
     steps,
     artifacts,
     gate,
     status,
+    rawStatus,
+    canClaimComplete,
     strategy,
     modeRoute,
     pipeline,

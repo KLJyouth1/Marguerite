@@ -734,8 +734,21 @@ def cmd_serve(s: Session, ns: argparse.Namespace) -> None:
     import uvicorn
 
     from marguerite_workbench.api import app
+    from marguerite_workbench.auth import validate_bind_security
 
+    try:
+        validate_bind_security(ns.host)
+    except ValueError as exc:
+        # Fail before uvicorn opens the socket; the message names the exact
+        # environment variable and never contains the configured token.
+        raise CliError(str(exc), EXIT_REJECTED) from exc
+
+    # The middleware reads policy per request.  Keep it consistent with an
+    # explicit --host override even when the shell also has HOST/MARGERITE_HOST.
+    os.environ["MARGERITE_BIND_HOST"] = ns.host
     print(_marker("ok"), f"serving on http://{ns.host}:{ns.port}  (docs at /docs)")
+    if ns.host not in ("127.0.0.1", "localhost", "::1"):
+        print(_marker("ok"), "external binding requires Bearer authentication for /api")
     uvicorn.run(app, host=ns.host, port=ns.port, log_level="info")
 
 
@@ -872,6 +885,13 @@ def cmd_doctor(s: Session, ns: argparse.Namespace) -> None:
 # ---------------------------------------------------------------------------
 # Argument wiring (table-driven)
 # ---------------------------------------------------------------------------
+def _serve_default_host() -> str:
+    """CLI --host default: explicit environment config, else loopback."""
+    from marguerite_workbench.auth import configured_bind_host
+
+    return configured_bind_host()
+
+
 def _add_files(sub: argparse._SubParsersAction) -> None:
     p = sub.add_parser("files", help="load & act on workspace files")
     fsub = p.add_subparsers(dest="verb", required=True)
@@ -997,7 +1017,7 @@ def build_parser() -> argparse.ArgumentParser:
     res.set_defaults(func=cmd_research)
 
     serve = sub.add_parser("serve", help="run the FastAPI server (loopback by default)")
-    serve.add_argument("--host", default=DEFAULT_HOST)
+    serve.add_argument("--host", default=_serve_default_host())
     serve.add_argument("--port", type=int, default=DEFAULT_PORT)
     serve.set_defaults(func=cmd_serve)
 

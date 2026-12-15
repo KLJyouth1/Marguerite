@@ -1,0 +1,14 @@
+        Info Looking up installed tauri packages to check mismatched versions...
+     Running beforeBuildCommand `echo front-end is prebuilt into webui/dist by scripts/package_app.cmd`
+front-end is prebuilt into webui/dist by scripts/package_app.cmd
+   Compiling marguerite-gui v0.2.25 (D:\Downloads\Marguerite\gui\src-tauri)
+warning: marguerite-gui@0.2.25: 原生加固树已就位（env MARGUERITE_NATIVE_BUILD=1 或 resources/pyengine/NATIVE.json 存在）—— 跳过 pyengine 明文重拷：resources/pyengine 必须是 scripts/compile_pyengine_native.py 产出的原生树，且 scripts/check-shipped-resources.py 已在其后校验
+warning: marguerite-gui@0.2.25: STATIC_VCRUNTIME is deprecated; use build.windows.staticVCRuntime in tauri.conf.json or tauri_build::WindowsAttributes::static_vc_runtime instead.
+    Finished `release` profile [optimized] target(s) in 5m 26s
+       Built application at: D:\d\cargo-target\marguerite-delivery-20261210\release\marguerite-gui.exe
+        Info Patching D:\d\cargo-target\marguerite-delivery-20261210\release\marguerite-gui.exe with bundle type information: msi
+        Info Target: x64
+ Downloading https://go.microsoft.com/fwlink/?linkid=2124701
+     Running candle for "D:/d/cargo-target/marguerite-delivery-20261210\\release\\wix\\x64\\main.wxs"
+     Running candle for "D:\\Downloads\\Marguerite\\gui\\src-tauri\\wix/fragments/shortcuts.wxs"
+     Running light to produce D:\d\cargo-target\marguerite-delivery-20261210\release\bundle\msi\Marguerite_0.2.25_x64_en-US.msi

@@ -6,7 +6,8 @@ import type { FoldLiveTurnMode } from './useChatTurnLog'
 import type { Attachment, ChatMessage } from '@/types/chat'
 import type { CollaborationMode } from '@/types/plans'
 import type { BusySendMode } from '@/composables/chat/useChatPendingQueue'
-import { addContextRef, clearContextRefs } from '@/composables/chat/contextRefs'
+import { addContextRef, clearContextRefs, sessionRefCards, upsertSessionRefCard } from '@/composables/chat/contextRefs'
+import type { SessionRefEnvelope } from '@/api/sessionRefs'
 import type { EffortLevel } from '@/types/effort'
 import { isManualEffortOrigin } from './composerEffortState'
 
@@ -212,6 +213,94 @@ describe('useChatSend reasoning effort wiring', () => {
     const params = sentParams(rpc)
     expect(params.effort).toBe('max')
     expect(params.effortManual).toBe(true)
+  })
+})
+
+describe('useChatSend sessionRefs wire contract', () => {
+  const SESSION = 'agent:main:webchat:test'
+  const HASH = 'b'.repeat(64)
+
+  function seedCard() {
+    const envelope: SessionRefEnvelope = {
+      ok: true,
+      package: {
+        schema: 'SessionRefPackage/v1', schemaVersion: 1,
+        packageId: 'pkg-send', revision: 7, variant: 'redacted',
+        rawSha256: 'a'.repeat(64), packageSha256: HASH,
+        source: { product: 'trae' }, session: { title: 'Send contract' },
+        selection: { includeToolEvents: false, omittedRanges: [] },
+        messages: [], artifacts: [], redaction: { status: 'applied', findings: [] },
+        permission: {
+          owner: 'local-owner', scopes: ['context:use'], readOnly: true,
+          sessionKey: SESSION, workspaceId: 'ws-primary',
+          expiresAt: '2026-12-31T00:00:00Z', grantId: 'grant-context',
+          redacted: { scopes: ['redacted:read'], expiresAt: '2026-12-31T00:00:00Z' },
+        },
+      },
+      packageId: 'pkg-send', revision: 7, variant: 'redacted',
+      rawSha256: 'a'.repeat(64), packageSha256: HASH,
+      grantId: 'grant-context',
+      permission: {
+        owner: 'local-owner', scopes: ['context:use'], readOnly: true,
+        sessionKey: SESSION, workspaceId: 'ws-primary',
+        expiresAt: '2026-12-31T00:00:00Z', grantId: 'grant-context',
+        redacted: { scopes: ['redacted:read'], expiresAt: '2026-12-31T00:00:00Z' },
+      },
+      findingCount: 0, secretFindingCount: 0,
+      selectedMessageCount: 0, selectedArtifactCount: 0,
+    }
+    upsertSessionRefCard(envelope, { sessionKey: SESSION, workspaceId: 'ws-primary' })
+  }
+
+  it('renders first, then sends exact sessionRefs instead of ordinary contextRefs', async () => {
+    clearContextRefs()
+    seedCard()
+    const { api, rpc } = makeOptions({ boundWorkspaceId: ref('ws-primary') })
+    rpc.call.mockImplementation(async (method: string) => {
+      if (method === 'session_refs.render') {
+        return {
+          ok: true, packageId: 'pkg-send', revision: 7, packageSha256: HASH,
+          grantId: 'grant-context', rendered: 'untrusted', chars: 9,
+          selectedMessageCount: 0, omittedRanges: [], truncated: false,
+        }
+      }
+      return { sessionKey: SESSION, task_id: 'turn-1' }
+    })
+    try {
+      await api.onSend()
+      expect(rpc.call.mock.calls[0]?.[0]).toBe('session_refs.render')
+      expect(rpc.call.mock.calls[0]?.[1]).toMatchObject({
+        packageId: 'pkg-send', variant: 'redacted', expectedRevision: 7,
+        expectedPackageSha256: HASH, grantId: 'grant-context', workspaceId: 'ws-primary',
+      })
+      expect(rpc.call.mock.calls[1]?.[0]).toBe('chat.send')
+      const params = sentParams(rpc, 1)
+      expect(params.sessionRefs).toEqual([{
+        packageId: 'pkg-send', variant: 'redacted', revision: 7,
+        packageSha256: HASH, grantId: 'grant-context',
+      }])
+      expect(params).not.toHaveProperty('contextRefs')
+      expect(sessionRefCards()).toHaveLength(0)
+    } finally {
+      clearContextRefs()
+    }
+  })
+
+  it('does not call chat.send when server render rejects a tampered package', async () => {
+    clearContextRefs()
+    seedCard()
+    const { api, rpc } = makeOptions({ boundWorkspaceId: ref('ws-primary') })
+    rpc.call.mockRejectedValue(Object.assign(new Error('hash mismatch'), {
+      code: 'SESSION_REF_HASH_MISMATCH',
+    }))
+    try {
+      await api.onSend()
+      expect(rpc.call).toHaveBeenCalledTimes(1)
+      expect(rpc.call.mock.calls[0]?.[0]).toBe('session_refs.render')
+      expect(pushToast).toHaveBeenCalled()
+    } finally {
+      clearContextRefs()
+    }
   })
 })
 

@@ -1,0 +1,132 @@
+{
+  "schema": "marguerite.website-prices-allowlist/1",
+  "note": "只登记外部竞赛 / 编辑事实（奖金、推广码、参赛费用），不是商品定价。每条必须同时给出 file + match（金额字面量）+ context（同一行必须出现的锚点短语）+ reason + source；同文件同金额但缺锚点短语的行仍会被抓。登记项只对 website/*.html 顶层扫描面生效。",
+  "entries": [
+    {
+      "file": "bca.html",
+      "match": "$30,000",
+      "context": "奖金总计",
+      "reason": "Twilio Voice AI Hackathon 官方奖金总额（外部编辑事实，非商品定价）",
+      "source": "https://twilio.devpost.com/rules"
+    },
+    {
+      "file": "bca.html",
+      "match": "$7,500",
+      "context": "奖金总计",
+      "reason": "Twilio Voice AI Hackathon 各 Track 一等奖金额（外部编辑事实）",
+      "source": "https://twilio.devpost.com/rules"
+    },
+    {
+      "file": "bca.html",
+      "match": "$3,000",
+      "context": "奖金总计",
+      "reason": "Twilio Voice AI Hackathon 各 Track 二等奖金额（外部编辑事实）",
+      "source": "https://twilio.devpost.com/rules"
+    },
+    {
+      "file": "bca.html",
+      "match": "$1,500",
+      "context": "奖金总计",
+      "reason": "Twilio Voice AI Hackathon 荣誉奖金额（外部编辑事实）",
+      "source": "https://twilio.devpost.com/rules"
+    },
+    {
+      "file": "bca.html",
+      "match": "$25",
+      "context": "推广码",
+      "reason": "Twilio 官方 $25 推广码（外部编辑事实，不是售价）",
+      "source": "https://twilio.devpost.com/rules"
+    },
+    {
+      "file": "bca.html",
+      "match": "$120,000",
+      "context": "Codegeist 2026",
+      "reason": "Codegeist 2026 官方奖池（外部编辑事实）",
+      "source": "https://codegeist2026.devpost.com/"
+    },
+    {
+      "file": "bca.html",
+      "match": "$400,000",
+      "context": "Agent Harness",
+      "reason": "Kaggle Agent Harness 官方奖池（外部编辑事实）",
+      "source": "https://www.kaggle.com/competitions/physical-engineerings-last-exam"
+    },
+    {
+      "file": "bca.html",
+      "match": "$50,000",
+      "context": "Name That LLM",
+      "reason": "Kaggle Name That LLM 官方奖池（外部编辑事实）",
+      "source": "https://www.kaggle.com/competitions/name-that-llm"
+    },
+    {
+      "file": "bca.html",
+      "match": "$5,000",
+      "context": "Name That LLM",
+      "reason": "Kaggle Name That LLM 前 10 名单项奖金（外部编辑事实）",
+      "source": "https://www.kaggle.com/competitions/name-that-llm"
+    },
+    {
+      "file": "bca.html",
+      "match": "$10,000",
+      "context": "Open Agentic Web Challenge",
+      "reason": "Open Agentic Web Challenge 官方奖池（外部编辑事实）",
+      "source": "https://cognizant-agenticweb.devpost.com/"
+    },
+    {
+      "file": "bca.html",
+      "match": "$25,000",
+      "context": "Cloud9 x JetBrains",
+      "reason": "Cloud9 x JetBrains 官方奖池（外部编辑事实）",
+      "source": "https://cloud9.devpost.com/"
+    },
+    {
+      "file": "bca.html",
+      "match": "¥14,000",
+      "context": "全国大学生软件创新大赛",
+      "reason": "全国大学生软件创新大赛一等奖金额（外部编辑事实）",
+      "source": "https://www.swcontest.com.cn/"
+    },
+    {
+      "file": "bca.html",
+      "match": "¥6,000",
+      "context": "全国大学生软件创新大赛",
+      "reason": "全国大学生软件创新大赛二等奖金额（外部编辑事实）",
+      "source": "https://www.swcontest.com.cn/"
+    },
+    {
+      "file": "bca.html",
+      "match": "$40,000",
+      "context": "Smart Buildings",
+      "reason": "Kaggle Smart Buildings 官方奖池（外部编辑事实）",
+      "source": "https://www.kaggle.com/competitions/university-washington-smart-buildings"
+    },
+    {
+      "file": "bca.html",
+      "match": "$30,000",
+      "context": "Twilio Voice AI Hackathon",
+      "reason": "Twilio Voice AI Hackathon 官方奖池（竞赛路线图行，外部编辑事实）",
+      "source": "https://twilio.devpost.com/"
+    },
+    {
+      "file": "bca.html",
+      "match": "$99",
+      "context": "Apple Swift Student Challenge",
+      "reason": "Apple Swift Student Challenge 无现金奖励说明中的开发者会员年费（外部编辑事实）",
+      "source": "https://developer.apple.com/swift-student-challenge/"
+    },
+    {
+      "file": "bca.html",
+      "match": "$250,000",
+      "context": "Imagine Cup",
+      "reason": "微软 Imagine Cup 冠军奖金（外部编辑事实）",
+      "source": "https://imaginecup.microsoft.com/apply"
+    },
+    {
+      "file": "bca.html",
+      "match": "$1,000,000",
+      "context": "Imagine Cup",
+      "reason": "微软 Imagine Cup Startup Credits（外部编辑事实）",
+      "source": "https://imaginecup.microsoft.com/apply"
+    }
+  ]
+}

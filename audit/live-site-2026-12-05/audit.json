@@ -1,0 +1,2176 @@
+[
+ {
+  "path": "/",
+  "width": 1440,
+  "status": 200,
+  "errors": [],
+  "title": "Marguerite — 本地优先的桌面 AI Agent 工作台",
+  "scrollW": 1440,
+  "clientW": 1440,
+  "overflowX": false,
+  "smallText": [
+   {
+    "tag": "SPAN",
+    "cls": "mg-nav__no",
+    "fs": "8.5px",
+    "text": "01"
+   },
+   {
+    "tag": "SPAN",
+    "cls": "mg-nav__no",
+    "fs": "8.5px",
+    "text": "02"
+   },
+   {
+    "tag": "SPAN",
+    "cls": "mg-nav__no",
+    "fs": "8.5px",
+    "text": "03"
+   },
+   {
+    "tag": "SPAN",
+    "cls": "mg-nav__no",
+    "fs": "8.5px",
+    "text": "04"
+   },
+   {
+    "tag": "SPAN",
+    "cls": "mg-mobile__no",
+    "fs": "8.5px",
+    "text": "01"
+   },
+   {
+    "tag": "SPAN",
+    "cls": "mg-mobile__en",
+    "fs": "8px",
+    "text": "PRODUCT"
+   },
+   {
+    "tag": "SPAN",
+    "cls": "mg-mobile__link-note",
+    "fs": "10px",
+    "text": "核心能力与适用场景"
+   },
+   {
+    "tag": "SPAN",
+    "cls": "mg-mobile__link-arrow",
+    "fs": "10px",
+    "text": "↗"
+   },
+   {
+    "tag": "SPAN",
+    "cls": "mg-mobile__link-note",
+    "fs": "10px",
+    "text": "模型目录、Token 包与订阅"
+   },
+   {
+    "tag": "SPAN",
+    "cls": "mg-mobile__link-arrow",
+    "fs": "10px",
+    "text": "↗"
+   },
+   {
+    "tag": "SPAN",
+    "cls": "mg-mobile__link-note",
+    "fs": "10px",
+    "text": "Windows 桌面端与校验"
+   },
+   {
+    "tag": "SPAN",
+    "cls": "mg-mobile__link-arrow",
+    "fs": "10px",
+    "text": "↗"
+   },
+   {
+    "tag": "SPAN",
+    "cls": "mg-mobile__link-note",
+    "fs": "10px",
+    "text": "API、架构与部署"
+   },
+   {
+    "tag": "SPAN",
+    "cls": "mg-mobile__link-arrow",
+    "fs": "10px",
+    "text": "↗"
+   },
+   {
+    "tag": "SPAN",
+    "cls": "mg-mobile__no",
+    "fs": "8.5px",
+    "text": "02"
+   },
+   {
+    "tag": "SPAN",
+    "cls": "mg-mobile__en",
+    "fs": "8px",
+    "text": "MARKET"
+   },
+   {
+    "tag": "SPAN",
+    "cls": "mg-mobile__link-note",
+    "fs": "10px",
+    "text": "技能、插件、主题与工作流"
+   },
+   {
+    "tag": "SPAN",
+    "cls": "mg-mobile__link-arrow",
+    "fs": "10px",
+    "text": "↗"
+   },
+   {
+    "tag": "SPAN",
+    "cls": "mg-mobile__link-note",
+    "fs": "10px",
+    "text": "官方游戏与玩家作品"
+   },
+   {
+    "tag": "SPAN",
+    "cls": "mg-mobile__link-arrow",
+    "fs": "10px",
+    "text": "↗"
+   }
+  ],
+  "bodyFont": "16px",
+  "navText": "安装包内含离线 WebView2，断网也能装。 看下载与校验 01 产品 02 市场 03 控制台 04 规则 下载桌面端",
+  "shot": "home_1440.png"
+ },
+ {
+  "path": "/download.html",
+  "width": 1440,
+  "status": 200,
+  "errors": [],
+  "title": "下载与校验 — Marguerite",
+  "scrollW": 1440,
+  "clientW": 1440,
+  "overflowX": false,
+  "smallText": [
+   {
+    "tag": "SPAN",
+    "cls": "mg-nav__no",
+    "fs": "8.5px",
+    "text": "01"
+   },
+   {
+    "tag": "SPAN",
+    "cls": "mg-nav__no",
+    "fs": "8.5px",
+    "text": "02"
+   },
+   {
+    "tag": "SPAN",
+    "cls": "mg-nav__no",
+    "fs": "8.5px",
+    "text": "03"
+   },
+   {
+    "tag": "SPAN",
+    "cls": "mg-nav__no",
+    "fs": "8.5px",
+    "text": "04"
+   },
+   {
+    "tag": "SPAN",
+    "cls": "mg-mobile__no",
+    "fs": "8.5px",
+    "text": "01"
+   },
+   {
+    "tag": "SPAN",
+    "cls": "mg-mobile__en",
+    "fs": "8px",
+    "text": "PRODUCT"
+   },
+   {
+    "tag": "SPAN",
+    "cls": "mg-mobile__link-note",
+    "fs": "10px",
+    "text": "核心能力与适用场景"
+   },
+   {
+    "tag": "SPAN",
+    "cls": "mg-mobile__link-arrow",
+    "fs": "10px",
+    "text": "↗"
+   },
+   {
+    "tag": "SPAN",
+    "cls": "mg-mobile__link-note",
+    "fs": "10px",
+    "text": "模型目录、Token 包与订阅"
+   },
+   {
+    "tag": "SPAN",
+    "cls": "mg-mobile__link-arrow",
+    "fs": "10px",
+    "text": "↗"
+   },
+   {
+    "tag": "SPAN",
+    "cls": "mg-mobile__link-note",
+    "fs": "10px",
+    "text": "Windows 桌面端与校验"
+   },
+   {
+    "tag": "SPAN",
+    "cls": "mg-mobile__link-arrow",
+    "fs": "10px",
+    "text": "↗"
+   },
+   {
+    "tag": "SPAN",
+    "cls": "mg-mobile__link-note",
+    "fs": "10px",
+    "text": "API、架构与部署"
+   },
+   {
+    "tag": "SPAN",
+    "cls": "mg-mobile__link-arrow",
+    "fs": "10px",
+    "text": "↗"
+   },
+   {
+    "tag": "SPAN",
+    "cls": "mg-mobile__no",
+    "fs": "8.5px",
+    "text": "02"
+   },
+   {
+    "tag": "SPAN",
+    "cls": "mg-mobile__en",
+    "fs": "8px",
+    "text": "MARKET"
+   },
+   {
+    "tag": "SPAN",
+    "cls": "mg-mobile__link-note",
+    "fs": "10px",
+    "text": "技能、插件、主题与工作流"
+   },
+   {
+    "tag": "SPAN",
+    "cls": "mg-mobile__link-arrow",
+    "fs": "10px",
+    "text": "↗"
+   },
+   {
+    "tag": "SPAN",
+    "cls": "mg-mobile__link-note",
+    "fs": "10px",
+    "text": "官方游戏与玩家作品"
+   },
+   {
+    "tag": "SPAN",
+    "cls": "mg-mobile__link-arrow",
+    "fs": "10px",
+    "text": "↗"
+   }
+  ],
+  "bodyFont": "16px",
+  "navText": "安装包内含离线 WebView2 与 Python 运行时，断网也能装。 01 产品 02 市场 03 控制台 04 规则 登录 注册",
+  "shot": "download.html_1440.png"
+ },
+ {
+  "path": "/login.html?mode=register",
+  "width": 1440,
+  "status": 200,
+  "errors": [],
+  "title": "登录 / 注册 — Marguerite",
+  "scrollW": 1440,
+  "clientW": 1440,
+  "overflowX": false,
+  "smallText": [],
+  "bodyFont": "16px",
+  "navText": "← 返回首页",
+  "shot": "login.html_mode=register_1440.png"
+ },
+ {
+  "path": "/account/",
+  "width": 1440,
+  "status": 200,
+  "errors": [],
+  "title": "个人中心 · Marguerite",
+  "scrollW": 1440,
+  "clientW": 1440,
+  "overflowX": false,
+  "smallText": [
+   {
+    "tag": "SPAN",
+    "cls": "brand__context",
+    "fs": "10px",
+    "text": "ACCOUNT"
+   },
+   {
+    "tag": "SPAN",
+    "cls": "mgc-parent__no",
+    "fs": "8px",
+    "text": "01"
+   },
+   {
+    "tag": "SPAN",
+    "cls": "mgc-parent__no",
+    "fs": "8px",
+    "text": "02"
+   },
+   {
+    "tag": "SPAN",
+    "cls": "mgc-parent__no",
+    "fs": "8px",
+    "text": "03"
+   },
+   {
+    "tag": "SPAN",
+    "cls": "mgc-parent__no",
+    "fs": "8px",
+    "text": "04"
+   },
+   {
+    "tag": "SPAN",
+    "cls": "",
+    "fs": "11.5px",
+    "text": "目录"
+   },
+   {
+    "tag": "SPAN",
+    "cls": "auth-brand__sub",
+    "fs": "10px",
+    "text": "ACCOUNT"
+   },
+   {
+    "tag": "SMALL",
+    "cls": "",
+    "fs": "11.5px",
+    "text": "我的额度、订单与设备"
+   },
+   {
+    "tag": "SMALL",
+    "cls": "",
+    "fs": "11.5px",
+    "text": "组织名称与成员管理"
+   },
+   {
+    "tag": "SMALL",
+    "cls": "",
+    "fs": "11.5px",
+    "text": "读取套餐…"
+   },
+   {
+    "tag": "P",
+    "cls": "side-nav__label",
+    "fs": "10px",
+    "text": "总览"
+   },
+   {
+    "tag": "P",
+    "cls": "side-nav__label",
+    "fs": "10px",
+    "text": "资产与设备"
+   },
+   {
+    "tag": "P",
+    "cls": "side-nav__label",
+    "fs": "10px",
+    "text": "账户设置"
+   },
+   {
+    "tag": "SPAN",
+    "cls": "desktop-bridge__node",
+    "fs": "10px",
+    "text": "SITE"
+   },
+   {
+    "tag": "SPAN",
+    "cls": "desktop-bridge__node desktop-bridge__node--core",
+    "fs": "10px",
+    "text": "DEVICE"
+   },
+   {
+    "tag": "SPAN",
+    "cls": "desktop-bridge__node",
+    "fs": "10px",
+    "text": "LICENSE"
+   },
+   {
+    "tag": "SPAN",
+    "cls": "mgc-mega__kicker",
+    "fs": "8px",
+    "text": "MARGUERITE / FIELD ATLAS"
+   },
+   {
+    "tag": "DIV",
+    "cls": "mgc-mega__meta",
+    "fs": "8.5px",
+    "text": "账户 · 运营 · 站点 · 规则ESC"
+   },
+   {
+    "tag": "SPAN",
+    "cls": "",
+    "fs": "8.5px",
+    "text": "账户 · 运营 · 站点 · 规则"
+   },
+   {
+    "tag": "KBD",
+    "cls": "",
+    "fs": "7.5px",
+    "text": "ESC"
+   }
+  ],
+  "bodyFont": "16px",
+  "navText": "ACCOUNT 01 账户 03 站点 04 规则 返回官网",
+  "shot": "account_1440.png"
+ },
+ {
+  "path": "/mcp.html",
+  "width": 1440,
+  "status": 200,
+  "errors": [],
+  "title": "Marguerite MCP · 股票研究与模拟盘官方接口",
+  "scrollW": 1440,
+  "clientW": 1440,
+  "overflowX": false,
+  "smallText": [
+   {
+    "tag": "SPAN",
+    "cls": "tag",
+    "fs": "11px",
+    "text": "MARKET.READ"
+   },
+   {
+    "tag": "SPAN",
+    "cls": "tag",
+    "fs": "11px",
+    "text": "BACKTEST.RUN"
+   },
+   {
+    "tag": "SPAN",
+    "cls": "tag",
+    "fs": "11px",
+    "text": "PAPER.TRADE"
+   },
+   {
+    "tag": "SPAN",
+    "cls": "tag",
+    "fs": "11px",
+    "text": "RESEARCH"
+   },
+   {
+    "tag": "SPAN",
+    "cls": "tag",
+    "fs": "11px",
+    "text": "AUDIT"
+   },
+   {
+    "tag": "SPAN",
+    "cls": "tag",
+    "fs": "11px",
+    "text": "CLIENTS"
+   }
+  ],
+  "bodyFont": "16px",
+  "navText": "Marguerite 工具 接入 边界 常见问题 申请接入",
+  "shot": "mcp.html_1440.png"
+ },
+ {
+  "path": "/mcp-apply.html",
+  "width": 1440,
+  "status": 200,
+  "errors": [],
+  "title": "登录 / 注册 — Marguerite",
+  "scrollW": 1440,
+  "clientW": 1440,
+  "overflowX": false,
+  "smallText": [],
+  "bodyFont": "16px",
+  "navText": "← 返回首页",
+  "shot": "mcp-apply.html_1440.png"
+ },
+ {
+  "path": "/license.html",
+  "width": 1440,
+  "status": 200,
+  "errors": [],
+  "title": "服务档位与 MIT 边界 — Marguerite",
+  "scrollW": 1440,
+  "clientW": 1440,
+  "overflowX": false,
+  "smallText": [
+   {
+    "tag": "SPAN",
+    "cls": "mg-nav__no",
+    "fs": "8.5px",
+    "text": "01"
+   },
+   {
+    "tag": "SPAN",
+    "cls": "mg-nav__no",
+    "fs": "8.5px",
+    "text": "02"
+   },
+   {
+    "tag": "SPAN",
+    "cls": "mg-nav__no",
+    "fs": "8.5px",
+    "text": "03"
+   },
+   {
+    "tag": "SPAN",
+    "cls": "mg-nav__no",
+    "fs": "8.5px",
+    "text": "04"
+   },
+   {
+    "tag": "SPAN",
+    "cls": "mg-mobile__no",
+    "fs": "8.5px",
+    "text": "01"
+   },
+   {
+    "tag": "SPAN",
+    "cls": "mg-mobile__en",
+    "fs": "8px",
+    "text": "PRODUCT"
+   },
+   {
+    "tag": "SPAN",
+    "cls": "mg-mobile__link-note",
+    "fs": "10px",
+    "text": "核心能力与适用场景"
+   },
+   {
+    "tag": "SPAN",
+    "cls": "mg-mobile__link-arrow",
+    "fs": "10px",
+    "text": "↗"
+   },
+   {
+    "tag": "SPAN",
+    "cls": "mg-mobile__link-note",
+    "fs": "10px",
+    "text": "模型目录、Token 包与订阅"
+   },
+   {
+    "tag": "SPAN",
+    "cls": "mg-mobile__link-arrow",
+    "fs": "10px",
+    "text": "↗"
+   },
+   {
+    "tag": "SPAN",
+    "cls": "mg-mobile__link-note",
+    "fs": "10px",
+    "text": "Windows 桌面端与校验"
+   },
+   {
+    "tag": "SPAN",
+    "cls": "mg-mobile__link-arrow",
+    "fs": "10px",
+    "text": "↗"
+   },
+   {
+    "tag": "SPAN",
+    "cls": "mg-mobile__link-note",
+    "fs": "10px",
+    "text": "API、架构与部署"
+   },
+   {
+    "tag": "SPAN",
+    "cls": "mg-mobile__link-arrow",
+    "fs": "10px",
+    "text": "↗"
+   },
+   {
+    "tag": "SPAN",
+    "cls": "mg-mobile__no",
+    "fs": "8.5px",
+    "text": "02"
+   },
+   {
+    "tag": "SPAN",
+    "cls": "mg-mobile__en",
+    "fs": "8px",
+    "text": "MARKET"
+   },
+   {
+    "tag": "SPAN",
+    "cls": "mg-mobile__link-note",
+    "fs": "10px",
+    "text": "技能、插件、主题与工作流"
+   },
+   {
+    "tag": "SPAN",
+    "cls": "mg-mobile__link-arrow",
+    "fs": "10px",
+    "text": "↗"
+   },
+   {
+    "tag": "SPAN",
+    "cls": "mg-mobile__link-note",
+    "fs": "10px",
+    "text": "官方游戏与玩家作品"
+   },
+   {
+    "tag": "SPAN",
+    "cls": "mg-mobile__link-arrow",
+    "fs": "10px",
+    "text": "↗"
+   }
+  ],
+  "bodyFont": "16px",
+  "navText": "价格与权益以后台返回为准；Creator/Pro 可自助月付（账户余额或已配置的第三方通道），团队/企业仅登记候补或合同咨询。 01 产品 02 市场 03 控制台 04 规则 登录 注册",
+  "shot": "license.html_1440.png"
+ },
+ {
+  "path": "/docs.html",
+  "width": 1440,
+  "status": 200,
+  "errors": [],
+  "title": "技术规格与可验证证据 — Marguerite",
+  "scrollW": 1440,
+  "clientW": 1440,
+  "overflowX": false,
+  "smallText": [
+   {
+    "tag": "SPAN",
+    "cls": "mg-nav__no",
+    "fs": "8.5px",
+    "text": "01"
+   },
+   {
+    "tag": "SPAN",
+    "cls": "mg-nav__no",
+    "fs": "8.5px",
+    "text": "02"
+   },
+   {
+    "tag": "SPAN",
+    "cls": "mg-nav__no",
+    "fs": "8.5px",
+    "text": "03"
+   },
+   {
+    "tag": "SPAN",
+    "cls": "mg-nav__no",
+    "fs": "8.5px",
+    "text": "04"
+   },
+   {
+    "tag": "SPAN",
+    "cls": "mg-mobile__no",
+    "fs": "8.5px",
+    "text": "01"
+   },
+   {
+    "tag": "SPAN",
+    "cls": "mg-mobile__en",
+    "fs": "8px",
+    "text": "PRODUCT"
+   },
+   {
+    "tag": "SPAN",
+    "cls": "mg-mobile__link-note",
+    "fs": "10px",
+    "text": "核心能力与适用场景"
+   },
+   {
+    "tag": "SPAN",
+    "cls": "mg-mobile__link-arrow",
+    "fs": "10px",
+    "text": "↗"
+   },
+   {
+    "tag": "SPAN",
+    "cls": "mg-mobile__link-note",
+    "fs": "10px",
+    "text": "模型目录、Token 包与订阅"
+   },
+   {
+    "tag": "SPAN",
+    "cls": "mg-mobile__link-arrow",
+    "fs": "10px",
+    "text": "↗"
+   },
+   {
+    "tag": "SPAN",
+    "cls": "mg-mobile__link-note",
+    "fs": "10px",
+    "text": "Windows 桌面端与校验"
+   },
+   {
+    "tag": "SPAN",
+    "cls": "mg-mobile__link-arrow",
+    "fs": "10px",
+    "text": "↗"
+   },
+   {
+    "tag": "SPAN",
+    "cls": "mg-mobile__link-note",
+    "fs": "10px",
+    "text": "API、架构与部署"
+   },
+   {
+    "tag": "SPAN",
+    "cls": "mg-mobile__link-arrow",
+    "fs": "10px",
+    "text": "↗"
+   },
+   {
+    "tag": "SPAN",
+    "cls": "mg-mobile__no",
+    "fs": "8.5px",
+    "text": "02"
+   },
+   {
+    "tag": "SPAN",
+    "cls": "mg-mobile__en",
+    "fs": "8px",
+    "text": "MARKET"
+   },
+   {
+    "tag": "SPAN",
+    "cls": "mg-mobile__link-note",
+    "fs": "10px",
+    "text": "技能、插件、主题与工作流"
+   },
+   {
+    "tag": "SPAN",
+    "cls": "mg-mobile__link-arrow",
+    "fs": "10px",
+    "text": "↗"
+   },
+   {
+    "tag": "SPAN",
+    "cls": "mg-mobile__link-note",
+    "fs": "10px",
+    "text": "官方游戏与玩家作品"
+   },
+   {
+    "tag": "SPAN",
+    "cls": "mg-mobile__link-arrow",
+    "fs": "10px",
+    "text": "↗"
+   }
+  ],
+  "bodyFont": "16px",
+  "navText": "技术规格、能力边界与证据都在这一页，全部可以离线读完。 01 产品 02 市场 03 控制台 04 规则 登录 注册",
+  "shot": "docs.html_1440.png"
+ },
+ {
+  "path": "/ecosystem.html",
+  "width": 1440,
+  "status": 200,
+  "errors": [],
+  "title": "生态市场 — Marguerite",
+  "scrollW": 1440,
+  "clientW": 1440,
+  "overflowX": false,
+  "smallText": [
+   {
+    "tag": "SPAN",
+    "cls": "mg-nav__no",
+    "fs": "8.5px",
+    "text": "01"
+   },
+   {
+    "tag": "SPAN",
+    "cls": "mg-nav__no",
+    "fs": "8.5px",
+    "text": "02"
+   },
+   {
+    "tag": "SPAN",
+    "cls": "mg-nav__no",
+    "fs": "8.5px",
+    "text": "03"
+   },
+   {
+    "tag": "SPAN",
+    "cls": "mg-nav__no",
+    "fs": "8.5px",
+    "text": "04"
+   },
+   {
+    "tag": "SPAN",
+    "cls": "mg-mobile__no",
+    "fs": "8.5px",
+    "text": "01"
+   },
+   {
+    "tag": "SPAN",
+    "cls": "mg-mobile__en",
+    "fs": "8px",
+    "text": "PRODUCT"
+   },
+   {
+    "tag": "SPAN",
+    "cls": "mg-mobile__link-note",
+    "fs": "10px",
+    "text": "核心能力与适用场景"
+   },
+   {
+    "tag": "SPAN",
+    "cls": "mg-mobile__link-arrow",
+    "fs": "10px",
+    "text": "↗"
+   },
+   {
+    "tag": "SPAN",
+    "cls": "mg-mobile__link-note",
+    "fs": "10px",
+    "text": "模型目录、Token 包与订阅"
+   },
+   {
+    "tag": "SPAN",
+    "cls": "mg-mobile__link-arrow",
+    "fs": "10px",
+    "text": "↗"
+   },
+   {
+    "tag": "SPAN",
+    "cls": "mg-mobile__link-note",
+    "fs": "10px",
+    "text": "Windows 桌面端与校验"
+   },
+   {
+    "tag": "SPAN",
+    "cls": "mg-mobile__link-arrow",
+    "fs": "10px",
+    "text": "↗"
+   },
+   {
+    "tag": "SPAN",
+    "cls": "mg-mobile__link-note",
+    "fs": "10px",
+    "text": "API、架构与部署"
+   },
+   {
+    "tag": "SPAN",
+    "cls": "mg-mobile__link-arrow",
+    "fs": "10px",
+    "text": "↗"
+   },
+   {
+    "tag": "SPAN",
+    "cls": "mg-mobile__no",
+    "fs": "8.5px",
+    "text": "02"
+   },
+   {
+    "tag": "SPAN",
+    "cls": "mg-mobile__en",
+    "fs": "8px",
+    "text": "MARKET"
+   },
+   {
+    "tag": "SPAN",
+    "cls": "mg-mobile__link-note",
+    "fs": "10px",
+    "text": "技能、插件、主题与工作流"
+   },
+   {
+    "tag": "SPAN",
+    "cls": "mg-mobile__link-arrow",
+    "fs": "10px",
+    "text": "↗"
+   },
+   {
+    "tag": "SPAN",
+    "cls": "mg-mobile__link-note",
+    "fs": "10px",
+    "text": "官方游戏与玩家作品"
+   },
+   {
+    "tag": "SPAN",
+    "cls": "mg-mobile__link-arrow",
+    "fs": "10px",
+    "text": "↗"
+   }
+  ],
+  "bodyFont": "16px",
+  "navText": "01 产品 02 市场 03 控制台 04 规则 登录后查看钱包 登录 / 注册 成为创作者",
+  "shot": "ecosystem.html_1440.png"
+ },
+ {
+  "path": "/market.html",
+  "width": 1440,
+  "status": 200,
+  "errors": [],
+  "title": "商品市场已升级为生态市场 — Marguerite",
+  "scrollW": 1440,
+  "clientW": 1440,
+  "overflowX": false,
+  "smallText": [
+   {
+    "tag": "DIV",
+    "cls": "eco-eyebrow",
+    "fs": "11px",
+    "text": "Marketplace → Ecosystem"
+   },
+   {
+    "tag": "P",
+    "cls": "eco-hint",
+    "fs": "11px",
+    "text": "2 秒后自动跳转；如果没有跳转，请点击上面的按钮。"
+   },
+   {
+    "tag": "H4",
+    "cls": "",
+    "fs": "11px",
+    "text": "市场"
+   },
+   {
+    "tag": "H4",
+    "cls": "",
+    "fs": "11px",
+    "text": "规则"
+   },
+   {
+    "tag": "H4",
+    "cls": "",
+    "fs": "11px",
+    "text": "桌面端"
+   },
+   {
+    "tag": "DIV",
+    "cls": "eco-foot__bottom",
+    "fs": "10px",
+    "text": "© 2026 Marguerite Ecosystem外部链接交付 · 协议同意"
+   },
+   {
+    "tag": "SPAN",
+    "cls": "",
+    "fs": "10px",
+    "text": "© 2026 Marguerite Ecosystem"
+   },
+   {
+    "tag": "SPAN",
+    "cls": "",
+    "fs": "10px",
+    "text": "外部链接交付 · 协议同意留痕 · 许可与账本可审计"
+   }
+  ],
+  "bodyFont": "16px",
+  "navText": "",
+  "shot": "market.html_1440.png"
+ },
+ {
+  "path": "/pro.html",
+  "width": 1440,
+  "status": 200,
+  "errors": [],
+  "title": "模型、方案与 Token — Marguerite Inference Cloud",
+  "scrollW": 1440,
+  "clientW": 1440,
+  "overflowX": false,
+  "smallText": [
+   {
+    "tag": "SPAN",
+    "cls": "mg-nav__no",
+    "fs": "8.5px",
+    "text": "01"
+   },
+   {
+    "tag": "SPAN",
+    "cls": "mg-nav__no",
+    "fs": "8.5px",
+    "text": "02"
+   },
+   {
+    "tag": "SPAN",
+    "cls": "mg-nav__no",
+    "fs": "8.5px",
+    "text": "03"
+   },
+   {
+    "tag": "SPAN",
+    "cls": "mg-nav__no",
+    "fs": "8.5px",
+    "text": "04"
+   },
+   {
+    "tag": "SPAN",
+    "cls": "mg-mega__kicker",
+    "fs": "8.5px",
+    "text": "MARGUERITE / FIELD INDEX"
+   },
+   {
+    "tag": "DIV",
+    "cls": "mg-mega__meta",
+    "fs": "9px",
+    "text": "ESC 关闭"
+   },
+   {
+    "tag": "KBD",
+    "cls": "",
+    "fs": "8px",
+    "text": "ESC 关闭"
+   },
+   {
+    "tag": "SPAN",
+    "cls": "mg-group__en",
+    "fs": "8px",
+    "text": "PRODUCT"
+   },
+   {
+    "tag": "SPAN",
+    "cls": "mg-group__arrow",
+    "fs": "11px",
+    "text": "↗"
+   },
+   {
+    "tag": "SPAN",
+    "cls": "mg-group__arrow",
+    "fs": "11px",
+    "text": "↗"
+   },
+   {
+    "tag": "SPAN",
+    "cls": "mg-group__arrow",
+    "fs": "11px",
+    "text": "↗"
+   },
+   {
+    "tag": "SPAN",
+    "cls": "mg-group__arrow",
+    "fs": "11px",
+    "text": "↗"
+   },
+   {
+    "tag": "SPAN",
+    "cls": "mg-group__en",
+    "fs": "8px",
+    "text": "MARKET"
+   },
+   {
+    "tag": "SPAN",
+    "cls": "mg-group__arrow",
+    "fs": "11px",
+    "text": "↗"
+   },
+   {
+    "tag": "SPAN",
+    "cls": "mg-group__arrow",
+    "fs": "11px",
+    "text": "↗"
+   },
+   {
+    "tag": "SPAN",
+    "cls": "mg-group__arrow",
+    "fs": "11px",
+    "text": "↗"
+   },
+   {
+    "tag": "SPAN",
+    "cls": "mg-group__arrow",
+    "fs": "11px",
+    "text": "↗"
+   },
+   {
+    "tag": "SPAN",
+    "cls": "mg-group__en",
+    "fs": "8px",
+    "text": "CONSOLE"
+   },
+   {
+    "tag": "SPAN",
+    "cls": "mg-group__arrow",
+    "fs": "11px",
+    "text": "↗"
+   },
+   {
+    "tag": "SPAN",
+    "cls": "mg-group__arrow",
+    "fs": "11px",
+    "text": "↗"
+   }
+  ],
+  "bodyFont": "16px",
+  "navText": "01 产品 02 市场 03 控制台 04 规则 登录注册 授权档位 开始使用",
+  "shot": "pro.html_1440.png"
+ },
+ {
+  "path": "/",
+  "width": 390,
+  "status": 200,
+  "errors": [],
+  "title": "Marguerite — 本地优先的桌面 AI Agent 工作台",
+  "scrollW": 390,
+  "clientW": 390,
+  "overflowX": false,
+  "smallText": [
+   {
+    "tag": "SPAN",
+    "cls": "mg-nav__no",
+    "fs": "8.5px",
+    "text": "01"
+   },
+   {
+    "tag": "SPAN",
+    "cls": "mg-nav__no",
+    "fs": "8.5px",
+    "text": "02"
+   },
+   {
+    "tag": "SPAN",
+    "cls": "mg-nav__no",
+    "fs": "8.5px",
+    "text": "03"
+   },
+   {
+    "tag": "SPAN",
+    "cls": "mg-nav__no",
+    "fs": "8.5px",
+    "text": "04"
+   },
+   {
+    "tag": "SPAN",
+    "cls": "mg-mobile__no",
+    "fs": "8.5px",
+    "text": "01"
+   },
+   {
+    "tag": "SPAN",
+    "cls": "mg-mobile__en",
+    "fs": "8px",
+    "text": "PRODUCT"
+   },
+   {
+    "tag": "SPAN",
+    "cls": "mg-mobile__link-note",
+    "fs": "10px",
+    "text": "核心能力与适用场景"
+   },
+   {
+    "tag": "SPAN",
+    "cls": "mg-mobile__link-arrow",
+    "fs": "10px",
+    "text": "↗"
+   },
+   {
+    "tag": "SPAN",
+    "cls": "mg-mobile__link-note",
+    "fs": "10px",
+    "text": "模型目录、Token 包与订阅"
+   },
+   {
+    "tag": "SPAN",
+    "cls": "mg-mobile__link-arrow",
+    "fs": "10px",
+    "text": "↗"
+   },
+   {
+    "tag": "SPAN",
+    "cls": "mg-mobile__link-note",
+    "fs": "10px",
+    "text": "Windows 桌面端与校验"
+   },
+   {
+    "tag": "SPAN",
+    "cls": "mg-mobile__link-arrow",
+    "fs": "10px",
+    "text": "↗"
+   },
+   {
+    "tag": "SPAN",
+    "cls": "mg-mobile__link-note",
+    "fs": "10px",
+    "text": "API、架构与部署"
+   },
+   {
+    "tag": "SPAN",
+    "cls": "mg-mobile__link-arrow",
+    "fs": "10px",
+    "text": "↗"
+   },
+   {
+    "tag": "SPAN",
+    "cls": "mg-mobile__no",
+    "fs": "8.5px",
+    "text": "02"
+   },
+   {
+    "tag": "SPAN",
+    "cls": "mg-mobile__en",
+    "fs": "8px",
+    "text": "MARKET"
+   },
+   {
+    "tag": "SPAN",
+    "cls": "mg-mobile__link-note",
+    "fs": "10px",
+    "text": "技能、插件、主题与工作流"
+   },
+   {
+    "tag": "SPAN",
+    "cls": "mg-mobile__link-arrow",
+    "fs": "10px",
+    "text": "↗"
+   },
+   {
+    "tag": "SPAN",
+    "cls": "mg-mobile__link-note",
+    "fs": "10px",
+    "text": "官方游戏与玩家作品"
+   },
+   {
+    "tag": "SPAN",
+    "cls": "mg-mobile__link-arrow",
+    "fs": "10px",
+    "text": "↗"
+   }
+  ],
+  "bodyFont": "16px",
+  "navText": "安装包内含离线 WebView2，断网也能装。",
+  "shot": "home_390.png"
+ },
+ {
+  "path": "/download.html",
+  "width": 390,
+  "status": 200,
+  "errors": [],
+  "title": "下载与校验 — Marguerite",
+  "scrollW": 390,
+  "clientW": 390,
+  "overflowX": false,
+  "smallText": [
+   {
+    "tag": "SPAN",
+    "cls": "mg-nav__no",
+    "fs": "8.5px",
+    "text": "01"
+   },
+   {
+    "tag": "SPAN",
+    "cls": "mg-nav__no",
+    "fs": "8.5px",
+    "text": "02"
+   },
+   {
+    "tag": "SPAN",
+    "cls": "mg-nav__no",
+    "fs": "8.5px",
+    "text": "03"
+   },
+   {
+    "tag": "SPAN",
+    "cls": "mg-nav__no",
+    "fs": "8.5px",
+    "text": "04"
+   },
+   {
+    "tag": "SPAN",
+    "cls": "mg-mobile__no",
+    "fs": "8.5px",
+    "text": "01"
+   },
+   {
+    "tag": "SPAN",
+    "cls": "mg-mobile__en",
+    "fs": "8px",
+    "text": "PRODUCT"
+   },
+   {
+    "tag": "SPAN",
+    "cls": "mg-mobile__link-note",
+    "fs": "10px",
+    "text": "核心能力与适用场景"
+   },
+   {
+    "tag": "SPAN",
+    "cls": "mg-mobile__link-arrow",
+    "fs": "10px",
+    "text": "↗"
+   },
+   {
+    "tag": "SPAN",
+    "cls": "mg-mobile__link-note",
+    "fs": "10px",
+    "text": "模型目录、Token 包与订阅"
+   },
+   {
+    "tag": "SPAN",
+    "cls": "mg-mobile__link-arrow",
+    "fs": "10px",
+    "text": "↗"
+   },
+   {
+    "tag": "SPAN",
+    "cls": "mg-mobile__link-note",
+    "fs": "10px",
+    "text": "Windows 桌面端与校验"
+   },
+   {
+    "tag": "SPAN",
+    "cls": "mg-mobile__link-arrow",
+    "fs": "10px",
+    "text": "↗"
+   },
+   {
+    "tag": "SPAN",
+    "cls": "mg-mobile__link-note",
+    "fs": "10px",
+    "text": "API、架构与部署"
+   },
+   {
+    "tag": "SPAN",
+    "cls": "mg-mobile__link-arrow",
+    "fs": "10px",
+    "text": "↗"
+   },
+   {
+    "tag": "SPAN",
+    "cls": "mg-mobile__no",
+    "fs": "8.5px",
+    "text": "02"
+   },
+   {
+    "tag": "SPAN",
+    "cls": "mg-mobile__en",
+    "fs": "8px",
+    "text": "MARKET"
+   },
+   {
+    "tag": "SPAN",
+    "cls": "mg-mobile__link-note",
+    "fs": "10px",
+    "text": "技能、插件、主题与工作流"
+   },
+   {
+    "tag": "SPAN",
+    "cls": "mg-mobile__link-arrow",
+    "fs": "10px",
+    "text": "↗"
+   },
+   {
+    "tag": "SPAN",
+    "cls": "mg-mobile__link-note",
+    "fs": "10px",
+    "text": "官方游戏与玩家作品"
+   },
+   {
+    "tag": "SPAN",
+    "cls": "mg-mobile__link-arrow",
+    "fs": "10px",
+    "text": "↗"
+   }
+  ],
+  "bodyFont": "16px",
+  "navText": "安装包内含离线 WebView2 与 Python 运行时，断网也能装。",
+  "shot": "download.html_390.png"
+ },
+ {
+  "path": "/login.html?mode=register",
+  "width": 390,
+  "status": 200,
+  "errors": [],
+  "title": "登录 / 注册 — Marguerite",
+  "scrollW": 390,
+  "clientW": 390,
+  "overflowX": false,
+  "smallText": [],
+  "bodyFont": "16px",
+  "navText": "← 返回首页",
+  "shot": "login.html_mode=register_390.png"
+ },
+ {
+  "path": "/account/",
+  "width": 390,
+  "status": 200,
+  "errors": [],
+  "title": "个人中心 · Marguerite",
+  "scrollW": 390,
+  "clientW": 390,
+  "overflowX": false,
+  "smallText": [
+   {
+    "tag": "BUTTON",
+    "cls": "mgc-toggle",
+    "fs": "11.5px",
+    "text": "目录"
+   },
+   {
+    "tag": "SPAN",
+    "cls": "auth-brand__sub",
+    "fs": "10px",
+    "text": "ACCOUNT"
+   },
+   {
+    "tag": "SMALL",
+    "cls": "",
+    "fs": "11.5px",
+    "text": "我的额度、订单与设备"
+   },
+   {
+    "tag": "SMALL",
+    "cls": "",
+    "fs": "11.5px",
+    "text": "组织名称与成员管理"
+   },
+   {
+    "tag": "SMALL",
+    "cls": "",
+    "fs": "11.5px",
+    "text": "读取套餐…"
+   },
+   {
+    "tag": "SMALL",
+    "cls": "",
+    "fs": "11px",
+    "text": "人民币"
+   },
+   {
+    "tag": "SMALL",
+    "cls": "",
+    "fs": "11px",
+    "text": "当期额度扣减后"
+   },
+   {
+    "tag": "SMALL",
+    "cls": "",
+    "fs": "11px",
+    "text": "当前组织最近 20 笔"
+   },
+   {
+    "tag": "SMALL",
+    "cls": "",
+    "fs": "11px",
+    "text": "未吊销的账户会话"
+   },
+   {
+    "tag": "SPAN",
+    "cls": "desktop-bridge__node",
+    "fs": "10px",
+    "text": "SITE"
+   },
+   {
+    "tag": "SPAN",
+    "cls": "desktop-bridge__node desktop-bridge__node--core",
+    "fs": "10px",
+    "text": "DEVICE"
+   },
+   {
+    "tag": "SPAN",
+    "cls": "desktop-bridge__node",
+    "fs": "10px",
+    "text": "LICENSE"
+   },
+   {
+    "tag": "SPAN",
+    "cls": "mgc-mega__kicker",
+    "fs": "8px",
+    "text": "MARGUERITE / FIELD ATLAS"
+   },
+   {
+    "tag": "DIV",
+    "cls": "mgc-mega__meta",
+    "fs": "8.5px",
+    "text": "账户 · 运营 · 站点 · 规则ESC"
+   },
+   {
+    "tag": "KBD",
+    "cls": "",
+    "fs": "7.5px",
+    "text": "ESC"
+   },
+   {
+    "tag": "SPAN",
+    "cls": "mgc-group__en",
+    "fs": "7.5px",
+    "text": "ACCOUNT"
+   },
+   {
+    "tag": "P",
+    "cls": "mgc-group__desc",
+    "fs": "10.5px",
+    "text": "身份、额度、权益、订单与设备。这里是账户轨迹，不是一张收据。"
+   },
+   {
+    "tag": "SPAN",
+    "cls": "mgc-link__note",
+    "fs": "9.5px",
+    "text": "身份、额度与账户轨迹"
+   },
+   {
+    "tag": "SPAN",
+    "cls": "mgc-link__arrow",
+    "fs": "10px",
+    "text": "↗"
+   },
+   {
+    "tag": "SPAN",
+    "cls": "mgc-link__note",
+    "fs": "9.5px",
+    "text": "当前档位与账户总览"
+   }
+  ],
+  "bodyFont": "16px",
+  "navText": "退出登录",
+  "shot": "account_390.png"
+ },
+ {
+  "path": "/mcp.html",
+  "width": 390,
+  "status": 200,
+  "errors": [],
+  "title": "Marguerite MCP · 股票研究与模拟盘官方接口",
+  "scrollW": 390,
+  "clientW": 390,
+  "overflowX": false,
+  "smallText": [
+   {
+    "tag": "SPAN",
+    "cls": "tag",
+    "fs": "11px",
+    "text": "MARKET.READ"
+   },
+   {
+    "tag": "SPAN",
+    "cls": "tag",
+    "fs": "11px",
+    "text": "BACKTEST.RUN"
+   },
+   {
+    "tag": "SPAN",
+    "cls": "tag",
+    "fs": "11px",
+    "text": "PAPER.TRADE"
+   },
+   {
+    "tag": "SPAN",
+    "cls": "tag",
+    "fs": "11px",
+    "text": "RESEARCH"
+   },
+   {
+    "tag": "SPAN",
+    "cls": "tag",
+    "fs": "11px",
+    "text": "AUDIT"
+   },
+   {
+    "tag": "SPAN",
+    "cls": "tag",
+    "fs": "11px",
+    "text": "CLIENTS"
+   }
+  ],
+  "bodyFont": "16px",
+  "navText": "Marguerite 申请接入",
+  "shot": "mcp.html_390.png"
+ },
+ {
+  "path": "/mcp-apply.html",
+  "width": 390,
+  "status": 200,
+  "errors": [],
+  "title": "登录 / 注册 — Marguerite",
+  "scrollW": 390,
+  "clientW": 390,
+  "overflowX": false,
+  "smallText": [],
+  "bodyFont": "16px",
+  "navText": "← 返回首页",
+  "shot": "mcp-apply.html_390.png"
+ },
+ {
+  "path": "/license.html",
+  "width": 390,
+  "status": 200,
+  "errors": [],
+  "title": "服务档位与 MIT 边界 — Marguerite",
+  "scrollW": 390,
+  "clientW": 390,
+  "overflowX": false,
+  "smallText": [
+   {
+    "tag": "SPAN",
+    "cls": "mg-nav__no",
+    "fs": "8.5px",
+    "text": "01"
+   },
+   {
+    "tag": "SPAN",
+    "cls": "mg-nav__no",
+    "fs": "8.5px",
+    "text": "02"
+   },
+   {
+    "tag": "SPAN",
+    "cls": "mg-nav__no",
+    "fs": "8.5px",
+    "text": "03"
+   },
+   {
+    "tag": "SPAN",
+    "cls": "mg-nav__no",
+    "fs": "8.5px",
+    "text": "04"
+   },
+   {
+    "tag": "SPAN",
+    "cls": "mg-mobile__no",
+    "fs": "8.5px",
+    "text": "01"
+   },
+   {
+    "tag": "SPAN",
+    "cls": "mg-mobile__en",
+    "fs": "8px",
+    "text": "PRODUCT"
+   },
+   {
+    "tag": "SPAN",
+    "cls": "mg-mobile__link-note",
+    "fs": "10px",
+    "text": "核心能力与适用场景"
+   },
+   {
+    "tag": "SPAN",
+    "cls": "mg-mobile__link-arrow",
+    "fs": "10px",
+    "text": "↗"
+   },
+   {
+    "tag": "SPAN",
+    "cls": "mg-mobile__link-note",
+    "fs": "10px",
+    "text": "模型目录、Token 包与订阅"
+   },
+   {
+    "tag": "SPAN",
+    "cls": "mg-mobile__link-arrow",
+    "fs": "10px",
+    "text": "↗"
+   },
+   {
+    "tag": "SPAN",
+    "cls": "mg-mobile__link-note",
+    "fs": "10px",
+    "text": "Windows 桌面端与校验"
+   },
+   {
+    "tag": "SPAN",
+    "cls": "mg-mobile__link-arrow",
+    "fs": "10px",
+    "text": "↗"
+   },
+   {
+    "tag": "SPAN",
+    "cls": "mg-mobile__link-note",
+    "fs": "10px",
+    "text": "API、架构与部署"
+   },
+   {
+    "tag": "SPAN",
+    "cls": "mg-mobile__link-arrow",
+    "fs": "10px",
+    "text": "↗"
+   },
+   {
+    "tag": "SPAN",
+    "cls": "mg-mobile__no",
+    "fs": "8.5px",
+    "text": "02"
+   },
+   {
+    "tag": "SPAN",
+    "cls": "mg-mobile__en",
+    "fs": "8px",
+    "text": "MARKET"
+   },
+   {
+    "tag": "SPAN",
+    "cls": "mg-mobile__link-note",
+    "fs": "10px",
+    "text": "技能、插件、主题与工作流"
+   },
+   {
+    "tag": "SPAN",
+    "cls": "mg-mobile__link-arrow",
+    "fs": "10px",
+    "text": "↗"
+   },
+   {
+    "tag": "SPAN",
+    "cls": "mg-mobile__link-note",
+    "fs": "10px",
+    "text": "官方游戏与玩家作品"
+   },
+   {
+    "tag": "SPAN",
+    "cls": "mg-mobile__link-arrow",
+    "fs": "10px",
+    "text": "↗"
+   }
+  ],
+  "bodyFont": "16px",
+  "navText": "价格与权益以后台返回为准；Creator/Pro 可自助月付（账户余额或已配置的第三方通道），团队/企业仅登记候补或合同咨询。",
+  "shot": "license.html_390.png"
+ },
+ {
+  "path": "/docs.html",
+  "width": 390,
+  "status": 200,
+  "errors": [],
+  "title": "技术规格与可验证证据 — Marguerite",
+  "scrollW": 390,
+  "clientW": 390,
+  "overflowX": false,
+  "smallText": [
+   {
+    "tag": "SPAN",
+    "cls": "mg-nav__no",
+    "fs": "8.5px",
+    "text": "01"
+   },
+   {
+    "tag": "SPAN",
+    "cls": "mg-nav__no",
+    "fs": "8.5px",
+    "text": "02"
+   },
+   {
+    "tag": "SPAN",
+    "cls": "mg-nav__no",
+    "fs": "8.5px",
+    "text": "03"
+   },
+   {
+    "tag": "SPAN",
+    "cls": "mg-nav__no",
+    "fs": "8.5px",
+    "text": "04"
+   },
+   {
+    "tag": "SPAN",
+    "cls": "mg-mobile__no",
+    "fs": "8.5px",
+    "text": "01"
+   },
+   {
+    "tag": "SPAN",
+    "cls": "mg-mobile__en",
+    "fs": "8px",
+    "text": "PRODUCT"
+   },
+   {
+    "tag": "SPAN",
+    "cls": "mg-mobile__link-note",
+    "fs": "10px",
+    "text": "核心能力与适用场景"
+   },
+   {
+    "tag": "SPAN",
+    "cls": "mg-mobile__link-arrow",
+    "fs": "10px",
+    "text": "↗"
+   },
+   {
+    "tag": "SPAN",
+    "cls": "mg-mobile__link-note",
+    "fs": "10px",
+    "text": "模型目录、Token 包与订阅"
+   },
+   {
+    "tag": "SPAN",
+    "cls": "mg-mobile__link-arrow",
+    "fs": "10px",
+    "text": "↗"
+   },
+   {
+    "tag": "SPAN",
+    "cls": "mg-mobile__link-note",
+    "fs": "10px",
+    "text": "Windows 桌面端与校验"
+   },
+   {
+    "tag": "SPAN",
+    "cls": "mg-mobile__link-arrow",
+    "fs": "10px",
+    "text": "↗"
+   },
+   {
+    "tag": "SPAN",
+    "cls": "mg-mobile__link-note",
+    "fs": "10px",
+    "text": "API、架构与部署"
+   },
+   {
+    "tag": "SPAN",
+    "cls": "mg-mobile__link-arrow",
+    "fs": "10px",
+    "text": "↗"
+   },
+   {
+    "tag": "SPAN",
+    "cls": "mg-mobile__no",
+    "fs": "8.5px",
+    "text": "02"
+   },
+   {
+    "tag": "SPAN",
+    "cls": "mg-mobile__en",
+    "fs": "8px",
+    "text": "MARKET"
+   },
+   {
+    "tag": "SPAN",
+    "cls": "mg-mobile__link-note",
+    "fs": "10px",
+    "text": "技能、插件、主题与工作流"
+   },
+   {
+    "tag": "SPAN",
+    "cls": "mg-mobile__link-arrow",
+    "fs": "10px",
+    "text": "↗"
+   },
+   {
+    "tag": "SPAN",
+    "cls": "mg-mobile__link-note",
+    "fs": "10px",
+    "text": "官方游戏与玩家作品"
+   },
+   {
+    "tag": "SPAN",
+    "cls": "mg-mobile__link-arrow",
+    "fs": "10px",
+    "text": "↗"
+   }
+  ],
+  "bodyFont": "16px",
+  "navText": "技术规格、能力边界与证据都在这一页，全部可以离线读完。",
+  "shot": "docs.html_390.png"
+ },
+ {
+  "path": "/ecosystem.html",
+  "width": 390,
+  "status": 200,
+  "errors": [],
+  "title": "生态市场 — Marguerite",
+  "scrollW": 390,
+  "clientW": 390,
+  "overflowX": false,
+  "smallText": [
+   {
+    "tag": "SPAN",
+    "cls": "mg-nav__no",
+    "fs": "8.5px",
+    "text": "01"
+   },
+   {
+    "tag": "SPAN",
+    "cls": "mg-nav__no",
+    "fs": "8.5px",
+    "text": "02"
+   },
+   {
+    "tag": "SPAN",
+    "cls": "mg-nav__no",
+    "fs": "8.5px",
+    "text": "03"
+   },
+   {
+    "tag": "SPAN",
+    "cls": "mg-nav__no",
+    "fs": "8.5px",
+    "text": "04"
+   },
+   {
+    "tag": "BUTTON",
+    "cls": "eco-btn eco-btn--sm eco-btn--ghost",
+    "fs": "11.5px",
+    "text": "登录后查看钱包"
+   },
+   {
+    "tag": "SPAN",
+    "cls": "",
+    "fs": "11.5px",
+    "text": "登录后查看钱包"
+   },
+   {
+    "tag": "BUTTON",
+    "cls": "eco-btn eco-btn--sm eco-btn--ghost",
+    "fs": "11.5px",
+    "text": "登录 / 注册"
+   },
+   {
+    "tag": "BUTTON",
+    "cls": "eco-btn eco-btn--sm eco-btn--ghost",
+    "fs": "11.5px",
+    "text": "目录"
+   },
+   {
+    "tag": "SPAN",
+    "cls": "mg-mobile__no",
+    "fs": "8.5px",
+    "text": "01"
+   },
+   {
+    "tag": "SPAN",
+    "cls": "mg-mobile__en",
+    "fs": "8px",
+    "text": "PRODUCT"
+   },
+   {
+    "tag": "SPAN",
+    "cls": "mg-mobile__link-note",
+    "fs": "10px",
+    "text": "核心能力与适用场景"
+   },
+   {
+    "tag": "SPAN",
+    "cls": "mg-mobile__link-arrow",
+    "fs": "10px",
+    "text": "↗"
+   },
+   {
+    "tag": "SPAN",
+    "cls": "mg-mobile__link-note",
+    "fs": "10px",
+    "text": "模型目录、Token 包与订阅"
+   },
+   {
+    "tag": "SPAN",
+    "cls": "mg-mobile__link-arrow",
+    "fs": "10px",
+    "text": "↗"
+   },
+   {
+    "tag": "SPAN",
+    "cls": "mg-mobile__link-note",
+    "fs": "10px",
+    "text": "Windows 桌面端与校验"
+   },
+   {
+    "tag": "SPAN",
+    "cls": "mg-mobile__link-arrow",
+    "fs": "10px",
+    "text": "↗"
+   },
+   {
+    "tag": "SPAN",
+    "cls": "mg-mobile__link-note",
+    "fs": "10px",
+    "text": "API、架构与部署"
+   },
+   {
+    "tag": "SPAN",
+    "cls": "mg-mobile__link-arrow",
+    "fs": "10px",
+    "text": "↗"
+   },
+   {
+    "tag": "SPAN",
+    "cls": "mg-mobile__no",
+    "fs": "8.5px",
+    "text": "02"
+   },
+   {
+    "tag": "SPAN",
+    "cls": "mg-mobile__en",
+    "fs": "8px",
+    "text": "MARKET"
+   }
+  ],
+  "bodyFont": "16px",
+  "navText": "登录后查看钱包 登录 / 注册 目录",
+  "shot": "ecosystem.html_390.png"
+ },
+ {
+  "path": "/market.html",
+  "width": 390,
+  "status": 200,
+  "errors": [],
+  "title": "商品市场已升级为生态市场 — Marguerite",
+  "scrollW": 390,
+  "clientW": 390,
+  "overflowX": false,
+  "smallText": [
+   {
+    "tag": "DIV",
+    "cls": "eco-eyebrow",
+    "fs": "11px",
+    "text": "Marketplace → Ecosystem"
+   },
+   {
+    "tag": "P",
+    "cls": "eco-hint",
+    "fs": "11px",
+    "text": "2 秒后自动跳转；如果没有跳转，请点击上面的按钮。"
+   },
+   {
+    "tag": "H4",
+    "cls": "",
+    "fs": "11px",
+    "text": "市场"
+   },
+   {
+    "tag": "H4",
+    "cls": "",
+    "fs": "11px",
+    "text": "规则"
+   },
+   {
+    "tag": "H4",
+    "cls": "",
+    "fs": "11px",
+    "text": "桌面端"
+   },
+   {
+    "tag": "DIV",
+    "cls": "eco-foot__bottom",
+    "fs": "10px",
+    "text": "© 2026 Marguerite Ecosystem外部链接交付 · 协议同意"
+   },
+   {
+    "tag": "SPAN",
+    "cls": "",
+    "fs": "10px",
+    "text": "© 2026 Marguerite Ecosystem"
+   },
+   {
+    "tag": "SPAN",
+    "cls": "",
+    "fs": "10px",
+    "text": "外部链接交付 · 协议同意留痕 · 许可与账本可审计"
+   }
+  ],
+  "bodyFont": "16px",
+  "navText": "",
+  "shot": "market.html_390.png"
+ },
+ {
+  "path": "/pro.html",
+  "width": 390,
+  "status": 200,
+  "errors": [],
+  "title": "模型、方案与 Token — Marguerite Inference Cloud",
+  "scrollW": 390,
+  "clientW": 390,
+  "overflowX": false,
+  "smallText": [
+   {
+    "tag": "SPAN",
+    "cls": "mg-nav__no",
+    "fs": "8.5px",
+    "text": "01"
+   },
+   {
+    "tag": "SPAN",
+    "cls": "mg-nav__no",
+    "fs": "8.5px",
+    "text": "02"
+   },
+   {
+    "tag": "SPAN",
+    "cls": "mg-nav__no",
+    "fs": "8.5px",
+    "text": "03"
+   },
+   {
+    "tag": "SPAN",
+    "cls": "mg-nav__no",
+    "fs": "8.5px",
+    "text": "04"
+   },
+   {
+    "tag": "SPAN",
+    "cls": "mg-mega__kicker",
+    "fs": "8.5px",
+    "text": "MARGUERITE / FIELD INDEX"
+   },
+   {
+    "tag": "DIV",
+    "cls": "mg-mega__meta",
+    "fs": "9px",
+    "text": "ESC 关闭"
+   },
+   {
+    "tag": "KBD",
+    "cls": "",
+    "fs": "8px",
+    "text": "ESC 关闭"
+   },
+   {
+    "tag": "SPAN",
+    "cls": "mg-group__en",
+    "fs": "8px",
+    "text": "PRODUCT"
+   },
+   {
+    "tag": "SPAN",
+    "cls": "mg-group__arrow",
+    "fs": "11px",
+    "text": "↗"
+   },
+   {
+    "tag": "SPAN",
+    "cls": "mg-group__arrow",
+    "fs": "11px",
+    "text": "↗"
+   },
+   {
+    "tag": "SPAN",
+    "cls": "mg-group__arrow",
+    "fs": "11px",
+    "text": "↗"
+   },
+   {
+    "tag": "SPAN",
+    "cls": "mg-group__arrow",
+    "fs": "11px",
+    "text": "↗"
+   },
+   {
+    "tag": "SPAN",
+    "cls": "mg-group__en",
+    "fs": "8px",
+    "text": "MARKET"
+   },
+   {
+    "tag": "SPAN",
+    "cls": "mg-group__arrow",
+    "fs": "11px",
+    "text": "↗"
+   },
+   {
+    "tag": "SPAN",
+    "cls": "mg-group__arrow",
+    "fs": "11px",
+    "text": "↗"
+   },
+   {
+    "tag": "SPAN",
+    "cls": "mg-group__arrow",
+    "fs": "11px",
+    "text": "↗"
+   },
+   {
+    "tag": "SPAN",
+    "cls": "mg-group__arrow",
+    "fs": "11px",
+    "text": "↗"
+   },
+   {
+    "tag": "SPAN",
+    "cls": "mg-group__en",
+    "fs": "8px",
+    "text": "CONSOLE"
+   },
+   {
+    "tag": "SPAN",
+    "cls": "mg-group__arrow",
+    "fs": "11px",
+    "text": "↗"
+   },
+   {
+    "tag": "SPAN",
+    "cls": "mg-group__arrow",
+    "fs": "11px",
+    "text": "↗"
+   }
+  ],
+  "bodyFont": "16px",
+  "navText": "目录 登录注册 开始使用",
+  "shot": "pro.html_390.png"
+ }
+]

@@ -123,3 +123,14 @@ describe('MemoryLayersPanel inject attribution', () => {
     expect(longTerm.textContent).toContain('2 trimmed')
   })
 })
+
+describe('MemoryLayersPanel lifecycle maintenance', () => {
+  it('exposes a real maintenance action in the memory settings surface', async () => {
+    const { el } = await mountPanel()
+    const button = el.querySelector(
+      '[data-testid="memory-maintenance-run"]',
+    )
+
+    expect(button).toBeTruthy()
+  })
+})

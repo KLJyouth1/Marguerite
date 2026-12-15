@@ -1,0 +1,29 @@
+schema_version: 1
+module_path: backend_server/app_multitenant/domain_support
+title: 多租户质量证据、审计与配额管理域
+scope:
+    - server/app/multitenant/quality.py
+    - server/app/multitenant/audit.py
+    - server/app/multitenant/admin.py
+    - server/app/multitenant/quality_boundary.py
+source_files: []
+depends_on: []
+related_to: []
+kk_module_id: 3e518020-759f-4d29-aefc-dd9276807ad1
+kk_ordinal: 3
+kk_cards:
+    architecture_design:
+        id: f54ed170-e676-4006-97fc-4e7a0407b521
+        title: 多租户质量证据、审计与配额管理域
+    coding_conventions:
+        id: 283aaf74-190a-48b9-a88c-5f2f088afb7e
+        title: 多租户质量证据、审计与配额管理域
+    overview:
+        id: f1a53be1-440d-4ce3-b39b-b9ab2b38e526
+        title: 多租户质量证据、审计与配额管理域
+    tech_stack:
+        id: 0e55420d-5319-468f-a50c-d81b7d70373b
+        title: 多租户质量证据、审计与配额管理域
+    unique_setup_and_commands:
+        id: 4d704b41-2d42-4455-b6de-81020d64f093
+        title: 多租户质量证据、审计与配额管理域

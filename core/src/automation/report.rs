@@ -159,8 +159,7 @@ pub fn generate_report(
         body.push('\n');
     }
 
-    std::fs::write(&path, body)
-        .map_err(|e| anyhow!("写入报告失败 {}: {e}", path.display()))?;
+    std::fs::write(&path, body).map_err(|e| anyhow!("写入报告失败 {}: {e}", path.display()))?;
 
     Ok(ReportOutcome {
         path: path.display().to_string(),
@@ -187,11 +186,8 @@ mod tests {
     use super::*;
 
     fn temp_root(tag: &str) -> std::path::PathBuf {
-        let dir = std::env::temp_dir().join(format!(
-            "marguerite_report_{}_{}",
-            tag,
-            std::process::id()
-        ));
+        let dir =
+            std::env::temp_dir().join(format!("marguerite_report_{}_{}", tag, std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();
         dir

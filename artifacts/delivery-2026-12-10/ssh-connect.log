@@ -1,0 +1,37 @@
+Traceback (most recent call last):
+  File "D:\Downloads\Marguerite\artifacts\delivery-2026-12-10\ssh_helper.py", line 124, in <module>
+    sys.exit(main())
+             ~~~~^^
+  File "D:\Downloads\Marguerite\artifacts\delivery-2026-12-10\ssh_helper.py", line 66, in main
+    client = connect()
+  File "D:\Downloads\Marguerite\artifacts\delivery-2026-12-10\ssh_helper.py", line 29, in connect
+    client.connect(
+    ~~~~~~~~~~~~~~^
+        hostname=HOST,
+        ^^^^^^^^^^^^^^
+    ...<5 lines>...
+        look_for_keys=False,
+        ^^^^^^^^^^^^^^^^^^^^
+    )
+    ^
+  File "C:\Python314\Lib\site-packages\paramiko\client.py", line 485, in connect
+    self._auth(
+    ~~~~~~~~~~^
+        username,
+        ^^^^^^^^^
+    ...<9 lines>...
+        passphrase,
+        ^^^^^^^^^^^
+    )
+    ^
+  File "C:\Python314\Lib\site-packages\paramiko\client.py", line 818, in _auth
+    raise saved_exception
+  File "C:\Python314\Lib\site-packages\paramiko\client.py", line 805, in _auth
+    self._transport.auth_password(username, password)
+    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^
+  File "C:\Python314\Lib\site-packages\paramiko\transport.py", line 1638, in auth_password
+    return self.auth_handler.wait_for_response(my_event)
+           ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^
+  File "C:\Python314\Lib\site-packages\paramiko\auth_handler.py", line 263, in wait_for_response
+    raise e
+paramiko.ssh_exception.AuthenticationException: Authentication failed.

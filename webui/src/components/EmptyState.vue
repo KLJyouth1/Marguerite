@@ -55,7 +55,7 @@ const emit = defineEmits<{ action: [] }>()
   align-items: center;
   justify-content: center;
   gap: var(--sp-3);
-  padding: 40px var(--sp-4);
+  padding: var(--sp-8) var(--sp-4);
   text-align: center;
   color: var(--text-muted);
 }

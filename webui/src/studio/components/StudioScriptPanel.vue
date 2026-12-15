@@ -119,7 +119,7 @@ function setBrief(field: 'logline' | 'style', value: string) {
   display: flex;
   align-items: flex-start;
   justify-content: space-between;
-  padding: 10px 12px;
+  padding: var(--sp-3) var(--sp-3);
   border-bottom: 1px solid var(--border);
 }
 .script__title {
@@ -137,21 +137,21 @@ function setBrief(field: 'logline' | 'style', value: string) {
   flex: 1;
   min-height: 0;
   overflow: auto;
-  padding: 8px;
+  padding: var(--sp-2);
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: var(--sp-3);
 }
 .scene {
   border: 1px solid var(--border);
   border-radius: var(--radius-md);
-  padding: 8px;
+  padding: var(--sp-2);
   background: var(--bg-elevated);
 }
 .scene__head {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: var(--sp-2);
 }
 .scene__index {
   font-size: 11px;
@@ -176,7 +176,7 @@ function setBrief(field: 'logline' | 'style', value: string) {
 }
 .scene__synopsis {
   width: 100%;
-  margin-top: 4px;
+  margin-top: var(--sp-1);
   background: transparent;
   border: 1px solid transparent;
   color: var(--text-muted);
@@ -191,7 +191,7 @@ function setBrief(field: 'logline' | 'style', value: string) {
 }
 .shots {
   list-style: none;
-  margin: 6px 0 0;
+  margin: var(--sp-2) 0 0;
   padding: 0;
   display: flex;
   flex-direction: column;
@@ -200,8 +200,8 @@ function setBrief(field: 'logline' | 'style', value: string) {
 .shot-row {
   display: flex;
   align-items: center;
-  gap: 8px;
-  padding: 6px 6px;
+  gap: var(--sp-2);
+  padding: var(--sp-2) var(--sp-2);
   border-radius: var(--radius-sm);
   cursor: pointer;
   font-size: 12px;
@@ -258,15 +258,15 @@ function setBrief(field: 'logline' | 'style', value: string) {
 }
 .script__foot {
   border-top: 1px solid var(--border);
-  padding: 8px 12px;
+  padding: var(--sp-2) var(--sp-3);
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: var(--sp-2);
 }
 .brief-row {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: var(--sp-2);
   font-size: 11px;
   color: var(--text-dim);
 }
@@ -274,9 +274,9 @@ function setBrief(field: 'logline' | 'style', value: string) {
   flex: 1;
   min-width: 0;
   background: var(--bg-elevated);
-  border: 1px solid var(--border);
+  border: 1px solid var(--border-strong);
   border-radius: var(--radius-sm);
-  padding: 4px 6px;
+  padding: var(--sp-1) var(--sp-2);
   color: var(--text);
   font-size: 11px;
 }

@@ -13,6 +13,15 @@
         <button
           class="btn btn--ghost"
           type="button"
+          data-testid="deep-link-back"
+          @click="goBackToSettings"
+        >
+          <Icon name="chevronLeft" :size="16" aria-hidden="true" />
+          <span>{{ t('console.common.back') }}</span>
+        </button>
+        <button
+          class="btn btn--ghost"
+          type="button"
           :title="t('console.agents.settingsHint')"
           @click="openSettingsSurface"
         >
@@ -297,6 +306,7 @@ import { isAgentBuiltin, useAgentDrawer } from '@/composables/agents/useAgentDra
 import { useDialogA11y } from '@/composables/useDialogA11y'
 import type { Agent } from '@/types/agents'
 import { useToasts } from '@/composables/useToasts'
+import { returnToDeepLinkParent } from '@/app/deepLinkReturn'
 
 // ---------------------------------------------------------------------------
 // State
@@ -397,6 +407,10 @@ function agentSkills(a: Agent): string[] {
 // that Settings section rather than the dialog's default landing.
 function openSettingsSurface() {
   router.push('/settings/provider')
+}
+
+function goBackToSettings() {
+  returnToDeepLinkParent(router, '/settings/agentPresets')
 }
 
 function openChat(id?: string) {
@@ -570,7 +584,7 @@ function rpcErrorCode(err: unknown): string {
 .ag-field {
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: var(--sp-2);
   min-width: 180px;
 }
 
@@ -587,11 +601,11 @@ function rpcErrorCode(err: unknown): string {
 
 .ag-input {
   background: var(--bg);
-  border: 1px solid var(--border);
+  border: 1px solid var(--border-strong);
   border-radius: var(--radius-md);
   color: var(--text);
   font-size: var(--fs-sm);
-  padding: 8px 12px;
+  padding: var(--sp-2) var(--sp-3);
   width: 100%;
 }
 
@@ -638,7 +652,7 @@ function rpcErrorCode(err: unknown): string {
   font-family: var(--font-mono);
   font-size: var(--fs-sm);
   font-variant-numeric: tabular-nums;
-  margin-left: 6px;
+  margin-left: var(--sp-2);
   padding: 2px 8px;
 }
 
@@ -660,7 +674,7 @@ function rpcErrorCode(err: unknown): string {
 .ag-card__id-block {
   align-items: center;
   display: flex;
-  gap: 8px;
+  gap: var(--sp-2);
   min-width: 0;
 }
 
@@ -691,7 +705,7 @@ function rpcErrorCode(err: unknown): string {
 
 .ag-card__actions {
   display: flex;
-  gap: 4px;
+  gap: var(--sp-1);
   flex-shrink: 0;
 }
 
@@ -703,8 +717,8 @@ function rpcErrorCode(err: unknown): string {
   color: var(--text-muted);
   cursor: pointer;
   display: inline-flex;
-  gap: 4px;
-  padding: 4px 8px;
+  gap: var(--sp-1);
+  padding: var(--sp-1) var(--sp-2);
   font-size: var(--fs-xs);
 }
 
@@ -765,14 +779,14 @@ function rpcErrorCode(err: unknown): string {
   align-items: center;
   display: flex;
   flex-wrap: wrap;
-  gap: 4px;
+  gap: var(--sp-1);
 }
 
 .ag-chips-label {
   color: var(--text-dim);
   font-size: var(--fs-2xs);
   font-weight: 600;
-  margin-right: 4px;
+  margin-right: var(--sp-1);
   text-transform: uppercase;
 }
 

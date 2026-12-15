@@ -1,0 +1,308 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>裂隙行动 · 补给箱与玩家市场 — Marguerite</title>
+<style>
+  :root { --bg:#080b10; --panel:#10161e; --panel2:#141c26; --line:rgba(160,190,220,.16); --ink:#e8eef5; --muted:#8a9bb0; --accent:#F56600; --cyan:#3fe4ff; --ok:#58e08a; --warn:#ffc857; --err:#ff6b6b; }
+  * { box-sizing:border-box; }
+  body { margin:0; background:radial-gradient(1100px 600px at 78% -10%,rgba(245,102,0,.10),transparent 60%),radial-gradient(900px 500px at 5% 10%,rgba(63,228,255,.08),transparent 55%),var(--bg); color:var(--ink); font:15px/1.55 "Segoe UI","PingFang SC","Microsoft YaHei",system-ui,sans-serif; }
+  a { color:var(--cyan); }
+  .wrap { max-width:1180px; margin:0 auto; padding:26px 20px 60px; }
+  header.top { display:flex; align-items:center; gap:16px; flex-wrap:wrap; padding-bottom:18px; border-bottom:1px solid var(--line); }
+  .brand { font-weight:800; letter-spacing:.14em; font-size:13px; color:var(--accent); text-transform:uppercase; }
+  h1 { font-size:26px; margin:0; font-weight:700; }
+  .grow { flex:1; }
+  .chip { display:inline-flex; align-items:center; gap:8px; padding:7px 12px; border:1px solid var(--line); border-radius:999px; background:var(--panel); font-size:13px; color:var(--muted); }
+  .chip b { color:var(--cyan); font-variant-numeric:tabular-nums; }
+  .login { margin-top:20px; padding:16px 18px; background:var(--panel); border:1px solid var(--line); border-radius:14px; display:flex; gap:10px; align-items:center; flex-wrap:wrap; }
+  .login input { background:#0b1017; border:1px solid var(--line); color:var(--ink); border-radius:9px; padding:9px 11px; min-width:180px; }
+  .btn { cursor:pointer; border:1px solid transparent; border-radius:9px; padding:9px 14px; font-weight:600; font-size:13px; background:linear-gradient(135deg,#F56600,#160802); color:#1a0c05; }
+  .btn:hover { filter:brightness(1.08); }
+  .btn:disabled { opacity:.45; cursor:not-allowed; filter:none; }
+  .btn.ghost { background:transparent; border-color:var(--line); color:var(--ink); }
+  .btn.sm { padding:6px 10px; font-size:12px; }
+  .status { min-height:22px; color:var(--muted); font-size:13px; margin-top:10px; }
+  .status.err { color:var(--err); } .status.ok { color:var(--ok); }
+  .tabs { display:flex; gap:8px; margin:20px 0 14px; flex-wrap:wrap; }
+  .tab { padding:8px 15px; border-radius:999px; border:1px solid var(--line); background:var(--panel); color:var(--muted); cursor:pointer; font-size:13px; }
+  .tab.active { color:#0a1017; background:var(--cyan); border-color:transparent; font-weight:700; }
+  .grid { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:14px; }
+  .card { background:linear-gradient(180deg,var(--panel2),var(--panel)); border:1px solid var(--line); border-radius:16px; padding:16px; }
+  .card h3 { margin:0 0 6px; font-size:17px; }
+  .price { color:var(--accent); font-weight:700; font-variant-numeric:tabular-nums; }
+  .muted { color:var(--muted); font-size:13px; }
+  .items { display:flex; flex-wrap:wrap; gap:6px; margin:10px 0 12px; }
+  .item { font-size:12px; padding:3px 8px; border-radius:999px; border:1px solid var(--line); color:#cbd8e6; }
+  .r-common { color:#b9c6d6; } .r-rare { color:#5cc8ff; } .r-epic { color:#c58bff; } .r-legendary { color:#ffb347; }
+  .row { display:flex; gap:10px; align-items:center; justify-content:space-between; padding:11px 13px; border:1px solid var(--line); border-radius:11px; background:var(--panel); margin-bottom:9px; flex-wrap:wrap; }
+  .row .main { min-width:0; }
+  .empty { padding:28px; text-align:center; color:var(--muted); border:1px dashed var(--line); border-radius:14px; }
+  .result { margin-top:12px; padding:12px 14px; border-radius:12px; border:1px solid rgba(88,224,138,.35); background:rgba(88,224,138,.08); display:none; }
+  .result.show { display:block; }
+  .result b { color:var(--ok); }
+  input.price { background:#0b1017; border:1px solid var(--line); color:var(--ink); border-radius:8px; padding:6px 8px; width:84px; }
+  footer { margin-top:34px; color:var(--muted); font-size:12px; display:flex; gap:14px; flex-wrap:wrap; }
+  @media (max-width:900px) { .grid { grid-template-columns:1fr 1fr; } }
+  @media (max-width:620px) { .grid { grid-template-columns:1fr; } .login input { min-width:0; flex:1; } h1 { font-size:21px; } }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="top">
+    <div>
+      <div class="brand">RIFT STRIKE · SUPPLY &amp; MARKET</div>
+      <h1>补给箱与玩家市场</h1>
+    </div>
+    <div class="grow"></div>
+    <span class="chip">积分余额 <b id="wallet">—</b> AP</span>
+    <span class="chip" id="who">未登录</span>
+    <a class="chip" href="control.html">控制台</a>
+    <a class="chip" href="download.html">下载游戏</a>
+  </header>
+
+  <div class="login" id="loginBox">
+    <span class="muted">登录 Marguerite 官网账户后即可开箱、上架与购买。</span>
+    <input id="email" type="email" autocomplete="username" placeholder="邮箱" />
+    <input id="password" type="password" autocomplete="current-password" placeholder="密码" />
+    <button class="btn" id="loginBtn">登录</button>
+    <button class="btn ghost" id="logoutBtn" style="display:none">退出</button>
+  </div>
+  <div class="status" id="status"></div>
+
+  <div class="tabs">
+    <button class="tab active" data-tab="crates">补给箱</button>
+    <button class="tab" data-tab="inventory">我的库存</button>
+    <button class="tab" data-tab="market">玩家市场</button>
+  </div>
+
+  <section id="tab-crates"><div class="grid" id="crates"></div></section>
+  <section id="tab-inventory" style="display:none">
+    <div class="muted" style="margin-bottom:10px">上架价格（AP）由你决定；物品售出后积分进入钱包。挂单中的物品不可重复上架。</div>
+    <div id="inventory"></div>
+  </section>
+  <section id="tab-market" style="display:none">
+    <div class="muted" style="margin-bottom:10px">玩家以 AP 挂单的库存物品；购买时积分从你的钱包直接转给卖家（原子扣款/入账，幂等保护）。</div>
+    <div id="market"></div>
+  </section>
+
+  <div class="result" id="result"></div>
+
+  <footer>
+    <span>积分与库存由 Marguerite 官网统一记账</span>
+    <span>·</span>
+    <a href="rift-device.html">桌面端设备授权</a>
+    <span>·</span>
+    <a href="account.html">账户中心</a>
+    <span>·</span>
+    <span>开箱为概率掉落；市场为玩家间 AP 转让，不涉及法币。</span>
+  </footer>
+</div>
+
+<script>
+(function () {
+  'use strict';
+  var TOKEN_KEY = 'rift_crates_token';
+  var token = sessionStorage.getItem(TOKEN_KEY) || '';
+  var me = '';
+  var wallet = null;
+  var currentTab = 'crates';
+  var catalog = [];
+  var inventory = [];
+  var listings = [];
+  var busy = false;
+
+  function $(id) { return document.getElementById(id); }
+  function setStatus(text, kind) { var el = $('status'); el.textContent = text || ''; el.className = 'status' + (kind ? ' ' + kind : ''); }
+  function showResult(html) { var el = $('result'); el.innerHTML = html; el.classList.add('show'); }
+  function hideResult() { $('result').classList.remove('show'); }
+  function el(tag, attrs, text) {
+    var n = document.createElement(tag);
+    if (attrs) Object.keys(attrs).forEach(function (k) { if (k === 'class') n.className = attrs[k]; else if (k === 'dataset') Object.assign(n.dataset, attrs[k]); else n.setAttribute(k, attrs[k]); });
+    if (text !== undefined && text !== null) n.textContent = text;
+    return n;
+  }
+  function errText(data, fallback) {
+    if (!data) return fallback || '请求失败';
+    var d = data.detail || data.error || data.message || data.code;
+    if (typeof d === 'string') return d;
+    if (Array.isArray(d)) return d.map(function (x) { return x.msg || JSON.stringify(x); }).join('；');
+    if (d && typeof d === 'object') return d.message || JSON.stringify(d);
+    return fallback || '请求失败';
+  }
+  function idem() { return (window.crypto && crypto.randomUUID) ? crypto.randomUUID() : ('r-' + Date.now() + '-' + Math.random().toString(16).slice(2)); }
+  function api(url, opts) {
+    opts = opts || {};
+    var headers = Object.assign({ 'Accept': 'application/json' }, opts.headers || {});
+    if (opts.body !== undefined) headers['Content-Type'] = 'application/json';
+    if (token) headers['Authorization'] = 'Bearer ' + token;
+    return fetch(url, { method: opts.method || 'GET', headers: headers, body: opts.body !== undefined ? JSON.stringify(opts.body) : undefined, credentials: 'omit' })
+      .then(function (res) {
+        return res.text().then(function (text) {
+          var data = {};
+          try { data = text ? JSON.parse(text) : {}; } catch (e) { data = { detail: text }; }
+          if (!res.ok) { var err = new Error(errText(data, 'HTTP ' + res.status)); err.status = res.status; throw err; }
+          return data;
+        });
+      });
+  }
+  function rarityClass(r) { return 'r-' + (r || 'common'); }
+  function rarityLabel(r) { return ({ common: '普通', rare: '稀有', epic: '史诗', legendary: '传说' })[r] || r || ''; }
+
+  function renderWho() {
+    $('who').textContent = token ? (me ? ('已登录 · ' + me) : '已登录') : '未登录';
+    $('loginBox').querySelector('#loginBtn').style.display = token ? 'none' : '';
+    $('logoutBtn').style.display = token ? '' : 'none';
+    ['email', 'password'].forEach(function (id) { var n = $(id); if (n) n.parentNode && (n.style.display = token ? 'none' : ''); });
+    $('wallet').textContent = wallet === null ? '—' : String(wallet);
+  }
+
+  function renderCrates() {
+    var box = $('crates'); box.innerHTML = '';
+    if (!catalog.length) { box.appendChild(el('div', { class: 'empty' }, '暂无补给箱数据')); return; }
+    catalog.forEach(function (crate) {
+      var card = el('div', { class: 'card' });
+      card.appendChild(el('h3', null, crate.name));
+      card.appendChild(el('div', { class: 'muted' }, crate.description || ''));
+      var items = el('div', { class: 'items' });
+      (crate.items || []).forEach(function (it) {
+        var chip = el('span', { class: 'item ' + rarityClass(it.rarity) }, (it.name || it.id) + ' · ' + (it.rarity_label || rarityLabel(it.rarity)));
+        items.appendChild(chip);
+      });
+      card.appendChild(items);
+      var foot = el('div', { class: 'row', style: 'border:0;background:transparent;padding:0;margin:0' });
+      foot.appendChild(el('div', { class: 'price' }, crate.price_points + ' AP'));
+      var btn = el('button', { class: 'btn' }, '开启');
+      btn.disabled = busy;
+      btn.addEventListener('click', function () { openCrate(crate, btn); });
+      foot.appendChild(btn);
+      card.appendChild(foot);
+      box.appendChild(card);
+    });
+  }
+
+  function openCrate(crate, btn) {
+    if (!token) { setStatus('请先登录官网账户，再开启补给箱。', 'err'); return; }
+    if (busy) return;
+    busy = true; btn.disabled = true; hideResult(); setStatus('正在开启 ' + crate.name + '…');
+    api('/api/v1/rift/economy/crates/open', { method: 'POST', headers: { 'Idempotency-Key': idem() }, body: { crate_id: crate.id } })
+      .then(function (data) {
+        if (data.wallet && typeof data.wallet.points === 'number') wallet = data.wallet.points;
+        var it = data.item || {};
+        showResult('<b>获得：' + it.name + '</b><div class="muted">稀有度：' + (it.rarity_label || rarityLabel(it.rarity)) + ' · 花费 ' + (data.price_points || crate.price_points) + ' AP · 余额 ' + (wallet === null ? '—' : wallet) + ' AP' + (data.duplicate ? ' · 幂等重放' : '') + '</div>');
+        setStatus('开箱完成。', 'ok');
+        renderWho(); loadInventory();
+      })
+      .catch(function (err) { setStatus('开箱失败：' + err.message, 'err'); })
+      .then(function () { busy = false; btn.disabled = false; });
+  }
+
+  function renderInventory() {
+    var box = $('inventory'); box.innerHTML = '';
+    if (!token) { box.appendChild(el('div', { class: 'empty' }, '登录后查看库存')); return; }
+    if (!inventory.length) { box.appendChild(el('div', { class: 'empty' }, '库存为空，先去开箱或到市场购买')); return; }
+    inventory.forEach(function (it) {
+      var row = el('div', { class: 'row' });
+      var main = el('div', { class: 'main' });
+      main.appendChild(el('div', { class: rarityClass(it.rarity), style: 'font-weight:600' }, it.item_name + '  ·  ' + (it.rarity_label || rarityLabel(it.rarity))));
+      main.appendChild(el('div', { class: 'muted' }, '来源：' + (it.crate_id || '市场') + ' · 获得于 ' + (it.acquired_at || '—') + (it.listed ? ' · 已挂单' : '')));
+      row.appendChild(main);
+      if (!it.listed) {
+        var price = el('input', { class: 'price', type: 'number', min: '1', max: '100000', step: '1', placeholder: 'AP 价格' });
+        var btn = el('button', { class: 'btn sm' }, '上架');
+        btn.disabled = busy;
+        btn.addEventListener('click', function () {
+          var p = parseInt(price.value, 10);
+          if (!(p >= 1 && p <= 100000)) { setStatus('请输入 1–100000 的 AP 价格。', 'err'); return; }
+          if (busy) return;
+          busy = true; btn.disabled = true; setStatus('正在上架…');
+          api('/api/v1/rift/economy/market/list', { method: 'POST', headers: { 'Idempotency-Key': idem() }, body: { inventory_id: it.id, price_points: p } })
+            .then(function () { setStatus('已上架：' + it.item_name + ' · ' + p + ' AP', 'ok'); return Promise.all([loadInventory(), loadMarket()]); })
+            .catch(function (err) { setStatus('上架失败：' + err.message, 'err'); })
+            .then(function () { busy = false; btn.disabled = false; });
+        });
+        row.appendChild(price); row.appendChild(btn);
+      }
+      box.appendChild(row);
+    });
+  }
+
+  function renderMarket() {
+    var box = $('market'); box.innerHTML = '';
+    if (!listings.length) { box.appendChild(el('div', { class: 'empty' }, '市场暂时没有挂单')); return; }
+    listings.forEach(function (ls) {
+      var row = el('div', { class: 'row' });
+      var main = el('div', { class: 'main' });
+      main.appendChild(el('div', { class: rarityClass(ls.rarity), style: 'font-weight:600' }, (ls.item_name || ls.item_id || '物品') + '  ·  ' + (ls.rarity_label || rarityLabel(ls.rarity))));
+      main.appendChild(el('div', { class: 'muted' }, '卖家：' + (ls.seller_name || ls.seller || '—') + ' · 上架于 ' + (ls.created_at || '—')));
+      row.appendChild(main);
+      var right = el('div', { style: 'display:flex;gap:8px;align-items:center' });
+      right.appendChild(el('span', { class: 'price' }, ls.price_points + ' AP'));
+      if (token) {
+        var buy = el('button', { class: 'btn sm' }, '购买');
+        buy.disabled = busy;
+        buy.addEventListener('click', function () {
+          if (busy) return;
+          busy = true; buy.disabled = true; hideResult(); setStatus('正在购买…');
+          api('/api/v1/rift/economy/market/buy', { method: 'POST', headers: { 'Idempotency-Key': idem() }, body: { listing_id: ls.id } })
+            .then(function (data) {
+              if (data && data.wallet_points !== undefined) wallet = data.wallet_points;
+              renderWho();
+              showResult('<b>已购买：' + (data.item_name || ls.item_name) + '</b><div class="muted">支付 ' + (data.price_points || ls.price_points) + ' AP · 余额 ' + (wallet === null ? '—' : wallet) + ' AP</div>');
+              setStatus('购买成功。', 'ok');
+              return Promise.all([loadInventory(), loadMarket()]);
+            })
+            .catch(function (err) { setStatus('购买失败：' + err.message, 'err'); })
+            .then(function () { busy = false; buy.disabled = false; });
+        });
+        right.appendChild(buy);
+      }
+      row.appendChild(right);
+      box.appendChild(row);
+    });
+  }
+
+  function loadCrates() { return api('/api/v1/rift/economy/crates').then(function (d) { catalog = d.crates || []; renderCrates(); }).catch(function (err) { setStatus('读取补给箱失败：' + err.message, 'err'); }); }
+  function loadInventory() { if (!token) { inventory = []; renderInventory(); return Promise.resolve(); } return api('/api/v1/rift/economy/inventory').then(function (d) { inventory = d.items || []; renderInventory(); }).catch(function (err) { if (err.status === 401) { logout(); } else { setStatus('读取库存失败：' + err.message, 'err'); } }); }
+  function loadMarket() { return api('/api/v1/rift/economy/market').then(function (d) { listings = d.listings || []; renderMarket(); }).catch(function (err) { setStatus('读取市场失败：' + err.message, 'err'); }); }
+  function loadWallet() { if (!token) return Promise.resolve(); return api('/api/eco/wallet').then(function (d) { wallet = (d.wallet && d.wallet.points !== undefined) ? d.wallet.points : (d.points !== undefined ? d.points : wallet); renderWho(); }).catch(function () {}); }
+  function loadMe() { return Promise.resolve(); }
+
+  function login() {
+    var email = $('email').value.trim(), password = $('password').value;
+    if (!email || !password) { setStatus('请输入邮箱与密码。', 'err'); return; }
+    setStatus('正在登录官网账户…');
+    api('/api/v1/auth/mobile/login', { method: 'POST', body: { email: email, password: password, device_name: 'RiftCratesWeb', client: 'mobile' } })
+      .then(function (data) {
+        if (!data.access_token) throw new Error('官网未返回访问令牌');
+        token = data.access_token; sessionStorage.setItem(TOKEN_KEY, token);
+        $('password').value = '';
+        me = email; renderWho(); setStatus('登录成功。', 'ok');
+        return Promise.all([loadWallet(), loadMe(), loadInventory(), loadMarket()]);
+      })
+      .catch(function (err) { setStatus('登录失败：' + err.message, 'err'); });
+  }
+  function logout() {
+    token = ''; me = ''; wallet = null; inventory = []; sessionStorage.removeItem(TOKEN_KEY);
+    renderWho(); renderInventory(); renderMarket(); setStatus('已退出登录。');
+  }
+
+  $('loginBtn').addEventListener('click', login);
+  $('logoutBtn').addEventListener('click', logout);
+  document.querySelectorAll('.tab').forEach(function (btn) {
+    btn.addEventListener('click', function () {
+      currentTab = btn.dataset.tab;
+      document.querySelectorAll('.tab').forEach(function (b) { b.classList.toggle('active', b === btn); });
+      ['crates', 'inventory', 'market'].forEach(function (t) { $('tab-' + t).style.display = (t === currentTab) ? '' : 'none'; });
+      if (currentTab === 'inventory') loadInventory();
+      if (currentTab === 'market') loadMarket();
+    });
+  });
+  renderWho();
+  loadCrates(); loadMarket();
+  if (token) { Promise.all([loadMe(), loadWallet(), loadInventory(), loadMarket()]); }
+})();
+</script>
+</body>
+</html>

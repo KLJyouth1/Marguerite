@@ -56,6 +56,7 @@
       v-if="!iconRailActive"
       :show-all="showAllWorkspaceTools"
       @toggle-all="showAllWorkspaceTools = !showAllWorkspaceTools"
+      @navigate="handleNavClick"
     />
 
     <!-- Bounded, self-scrolling nav index. The primary rail (New task + Work
@@ -65,7 +66,7 @@
          stays reachable by scrolling the nav; Recents keeps the elastic space
          below. See `.sidebar-nav` in base.css. -->
     <div v-if="showAllWorkspaceTools || iconRailActive" class="sidebar-nav">
-    <div class="sidebar-section sidebar-core" role="navigation" :aria-label="t('chrome.controlNav')">
+    <div v-if="iconRailActive" class="sidebar-section sidebar-core" role="navigation" :aria-label="t('chrome.controlNav')">
       <!-- New task leads the index: it opens a draft instantly against the
            default agent (no picker to interrupt the flow) and reads as a row
            rather than a boxed button so the sidebar keeps one rhythm. -->
@@ -235,6 +236,7 @@
       'main--chat': isChatRoute,
       'main--chat-sidebar-collapsed': isChatRoute && !appStore.sidebarOpen,
       'main--tabbar-hidden': mobileKeyboardOpen,
+      'app--companion-open': companionOpen,
     }"
   >
     <header
@@ -372,21 +374,12 @@
           {{ t('chrome.sidecarOfflineApprovals', { count: appStore.sidecarOfflineApprovals }) }}
         </button>
         <DesktopUpdateIndicator />
-        <!-- Opt-in (Settings → Appearance or the command palette); off by
-             default so the topbar stays music-free until asked for. -->
-        <BgmControl v-if="bgmEnabled && !isCompactTopbar" />
-        <LanguageSwitcher v-if="!isCompactTopbar" />
-        <ThemeMenu
-          v-if="!isCompactTopbar"
-          ref="themeMenuRef"
-          v-model:open="themeMenuOpen"
-          :theme="appStore.theme"
-          :resolved-theme="appStore.resolvedTheme"
-          @pick-theme="onThemePick"
-          @open-more-themes="onOpenMoreThemes"
-        />
-        <!-- <480px：语言/主题/音乐收进溢出菜单，顶栏只留连接态与这个触发器。 -->
-        <div v-if="isCompactTopbar" ref="topbarOverflowRef" class="topbar-overflow">
+        <!-- 分组（2026-12-14）：语言 / 主题 / 音乐在**所有档位**都收进「更多」溢出
+             菜单，顶栏横条只留状态带、通知与这个触发器 —— 1440 实测横条原有九枚
+             操作胶囊（模式徽标 / 同伴 / 连接 / 编队 / 通知 / 音乐 / 语言 / 主题 /
+             会话动作），2026-12-12 视觉评审判为过密。BGM 仍是 opt-in（设置 →
+             外观或命令面板），默认不开，收进菜单不改变这一点。 -->
+        <div ref="topbarOverflowRef" class="topbar-overflow">
           <button
             type="button"
             class="btn btn--icon btn--ghost topbar-overflow__trigger"
@@ -426,7 +419,9 @@
               @editor="onAddEditorPanel"
               @runtime="onAddRuntimePanel"
             />
-            <div class="topbar-overflow__row">
+            <!-- full 档位的 ModeBadge 已在顶栏横条上（网格第四列），菜单里不再重复；
+                 ≤compact 时横条放不下，才由这一行承接。 -->
+            <div v-if="isCompactTopbar" class="topbar-overflow__row">
               <span class="topbar-overflow__row-label">{{ t('chrome.modeMenu') }}</span>
               <ModeBadge />
             </div>
@@ -586,7 +581,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, defineAsyncComponent, nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
+import { computed, defineAsyncComponent, nextTick, onMounted, onUnmounted, ref, watch, watchEffect } from 'vue'
 import { initActiveMode, disposeActiveMode } from '@/composables/useActiveMode'
 import { useRoute, useRouter } from 'vue-router'
 import { useI18n } from 'vue-i18n'
@@ -677,11 +672,12 @@ import { useConfirm } from './composables/useConfirm'
 import { useProjectWorkspaces } from './composables/useProjectWorkspaces'
 import { useFreshTaskDraft } from './composables/useFreshTaskDraft'
 import { useNavigation } from './app/useNavigation'
+import { handleCompanionNavigate } from './app/companionNavigation'
 import { installInternalLinkGuard } from './app/useInternalLinkGuard'
 import ModeBadge from '@/components/ModeBadge.vue'
 import WorkspaceModeSwitcher from '@/components/workspace/WorkspaceModeSwitcher.vue'
 import WorkspaceModeRail from '@/components/workspace/WorkspaceModeRail.vue'
-import { useWorkspaceModeStore } from '@/stores/workspaceMode'
+import { hasStoredWorkspaceMode, useWorkspaceModeStore } from '@/stores/workspaceMode'
 import { useSurfaceSkin } from './themes/useSurfaceSkin'
 import { normalizeAgentId } from './utils/chat/sessionKeys'
 import { installSessionNavigationDiagConsole, recordSessionNavigationDiag } from './utils/chat/sessionNavigationDiag'
@@ -719,6 +715,21 @@ const appStore = useAppStore()
 const rpcStore = useRpcStore()
 const workbenchStore = useWorkbenchStore()
 const workspaceModeStore = useWorkspaceModeStore()
+
+// 新档案落点（2026-12-12 视觉评审）：没有任何落盘模式偏好时，App 显式落到
+// 中性 Home，而不是 store 的内存缺省值 video —— 隔离配置目录起的新档案会
+// 直接落进 Video creation 上下文（模式栏写「Video creation」、CTA 指向
+// /studio?new=1），用户还没选过工作台就被塞进视频制片。只在两个存储键都不存在
+// 时写一次；用户显式选择后由 setMode 落盘，不再被这里覆盖。
+if (!hasStoredWorkspaceMode()) workspaceModeStore.setMode('home')
+
+// 模式壳全局钩子：html[data-ws-mode] 供 mode-shell.css 与各工作台读取。
+// 只写文档根属性，不参与响应式渲染；主题令牌（--accent）不受影响。
+watchEffect(() => {
+  if (typeof document !== 'undefined') {
+    document.documentElement.dataset.wsMode = workspaceModeStore.mode
+  }
+})
 const showAllWorkspaceTools = ref(false)
 
 /**
@@ -989,7 +1000,9 @@ const { pushToast } = useToasts()
 const companionOpen = ref(false)
 function onCompanionNavigate(route: string) {
   companionOpen.value = false
-  void router.push(route)
+  void handleCompanionNavigate(route, router, (message, options) => {
+    pushToast(message, options)
+  })
 }
 const { confirm } = useConfirm()
 const projectWorkspaces = useProjectWorkspaces()
@@ -1131,10 +1144,10 @@ const themeMenuRef = ref<InstanceType<typeof ThemeMenu> | null>(null)
 const topbarOverflowOpen = ref(false)
 const topbarOverflowRef = ref<HTMLElement | null>(null)
 
-// Leaving the phone breakpoint unmounts the menu; close its state so returning
-// does not re-open a popover the user never asked for.
-watch(isCompactTopbar, (compact) => {
-  if (!compact) topbarOverflowOpen.value = false
+// The overflow menu is mounted at every tier; a tier switch still relayouts the
+// bar, so close it rather than leave a popover anchored to the old geometry.
+watch(isCompactTopbar, () => {
+  topbarOverflowOpen.value = false
 })
 
 // "More themes…": the full theme list lives in Settings → Appearance. Close the

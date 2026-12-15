@@ -140,8 +140,8 @@ fn search_dir(dir: &str, query: &str, depth: usize) -> Result<Vec<String>, Strin
         return Ok(Vec::new());
     }
     let mut hits = Vec::new();
-    let entries = std::fs::read_dir(dir)
-        .map_err(|error| format!("读取搜索目录失败 {dir}：{error}"))?;
+    let entries =
+        std::fs::read_dir(dir).map_err(|error| format!("读取搜索目录失败 {dir}：{error}"))?;
     for entry in entries {
         let entry = entry.map_err(|error| format!("读取搜索目录项失败 {dir}：{error}"))?;
         let path = entry.path();
@@ -271,9 +271,21 @@ fn node_test_command(root: &std::path::Path) -> Option<TestCommand> {
     }
     // 无 test 脚本时按本地测试框架配置推断；`npx --no-install` 只用已装依赖、绝不联网拉包。
     for (cfg, args, kind) in [
-        ("vitest.config.ts", vec!["--no-install", "vitest", "run"], "vitest"),
-        ("vitest.config.js", vec!["--no-install", "vitest", "run"], "vitest"),
-        ("vitest.config.mts", vec!["--no-install", "vitest", "run"], "vitest"),
+        (
+            "vitest.config.ts",
+            vec!["--no-install", "vitest", "run"],
+            "vitest",
+        ),
+        (
+            "vitest.config.js",
+            vec!["--no-install", "vitest", "run"],
+            "vitest",
+        ),
+        (
+            "vitest.config.mts",
+            vec!["--no-install", "vitest", "run"],
+            "vitest",
+        ),
         ("jest.config.js", vec!["--no-install", "jest"], "jest"),
         ("jest.config.ts", vec!["--no-install", "jest"], "jest"),
         ("jest.config.mjs", vec!["--no-install", "jest"], "jest"),
@@ -548,10 +560,7 @@ impl ToolExecutor for DebugTool {
         let start = detect_start(args);
         let Some(cmd) = detect_test_command(&start) else {
             return Ok(ToolResult::Error {
-                message: format!(
-                    "未识别到受支持的测试生态（探测起点 {}）",
-                    start.display()
-                ),
+                message: format!("未识别到受支持的测试生态（探测起点 {}）", start.display()),
                 code: "NO_TEST_RUNNER".to_string(),
             });
         };
@@ -623,7 +632,10 @@ mod tests {
         let tool = EditFileTool;
         let mut args = HashMap::new();
         args.insert("path".into(), "unused.txt".into());
-        let err = tool.execute(&args).await.expect_err("缺少 content 必须报错");
+        let err = tool
+            .execute(&args)
+            .await
+            .expect_err("缺少 content 必须报错");
         assert!(err.to_string().contains("content"));
     }
 
@@ -690,7 +702,10 @@ mod tests {
         let py = base.join("pyproj");
         std::fs::create_dir_all(&py).unwrap();
         std::fs::write(py.join("pyproject.toml"), "[project]\nname=\"x\"\n").unwrap();
-        assert_eq!(detect_test_command(&py).expect("应识别 pytest").kind, "pytest");
+        assert_eq!(
+            detect_test_command(&py).expect("应识别 pytest").kind,
+            "pytest"
+        );
 
         let node = base.join("nodeproj");
         std::fs::create_dir_all(&node).unwrap();

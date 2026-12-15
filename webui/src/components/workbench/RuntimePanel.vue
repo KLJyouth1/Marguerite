@@ -417,8 +417,8 @@ onBeforeUnmount(() => { stopPolling() })
   display: flex;
   flex: 0 0 auto;
   align-items: center;
-  gap: 6px;
-  padding: 6px 10px;
+  gap: var(--sp-2);
+  padding: var(--sp-2) var(--sp-3);
   border-bottom: 1px solid var(--border);
   background: var(--bg-elevated, var(--bg-surface));
   overflow: hidden;
@@ -445,7 +445,7 @@ onBeforeUnmount(() => { stopPolling() })
 .rt__refresh {
   display: inline-flex;
   align-items: center;
-  gap: 4px;
+  gap: var(--sp-1);
   padding: 3px 8px;
   border: 1px solid var(--border);
   border-radius: var(--radius-sm);
@@ -460,7 +460,7 @@ onBeforeUnmount(() => { stopPolling() })
 .rt__refresh:disabled { opacity: 0.5; cursor: not-allowed; }
 
 .rt__error {
-  margin: 8px 12px 0;
+  margin: var(--sp-2) var(--sp-3) 0;
   color: var(--danger);
   font-size: var(--fs-xs);
 }
@@ -469,13 +469,13 @@ onBeforeUnmount(() => { stopPolling() })
   flex: 1 1 auto;
   min-height: 0;
   overflow: auto;
-  padding: 10px 12px 16px;
+  padding: var(--sp-3) var(--sp-3) var(--sp-4);
 }
 
-.rt__section { margin-bottom: 14px; }
+.rt__section { margin-bottom: var(--sp-4); }
 
 .rt__title {
-  margin: 0 0 6px;
+  margin: 0 0 var(--sp-2);
   color: var(--text-dim);
   font-size: var(--fs-2xs);
   font-weight: 600;
@@ -486,7 +486,7 @@ onBeforeUnmount(() => { stopPolling() })
 .rt__grid {
   display: grid;
   grid-template-columns: minmax(88px, max-content) 1fr;
-  gap: 4px 10px;
+  gap: var(--sp-1) var(--sp-3);
   margin: 0;
   font-size: var(--fs-xs);
 }
@@ -504,7 +504,7 @@ onBeforeUnmount(() => { stopPolling() })
 .rt__mono { font-family: var(--font-mono, ui-monospace, SFMono-Regular, Menlo, Consolas, monospace); }
 
 .rt__note {
-  margin: 6px 0 0;
+  margin: var(--sp-2) 0 0;
   color: var(--text-muted);
   font-size: var(--fs-2xs);
   line-height: 1.55;

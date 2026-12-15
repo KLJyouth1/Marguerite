@@ -9,6 +9,50 @@ from pathlib import Path
 
 import pytest
 
+# yoyo's DatabaseBackend.get_log_data() resolves socket.getfqdn() synchronously for
+# every apply/rollback audit row. On hosts with slow or broken DNS that call can block
+# migration tests for minutes (2026-12-05: >11 min, verify.sh wedged). Production boot
+# already binds a per-instance local identity in persistence/migrator.py; tests create
+# yoyo backends directly and bypass it, so install the same process-local identity at
+# the class level for this test session only.
+def _install_yoyo_fqdn_guard() -> None:
+    try:
+        from yoyo.backends.base import DatabaseBackend
+    except Exception:  # pragma: no cover - yoyo is a test dependency
+        return
+    if getattr(DatabaseBackend, "_marguerite_fqdn_guard", False):
+        return
+
+    import getpass
+    import socket
+    import uuid
+    from datetime import UTC, datetime
+
+    username = getpass.getuser()
+    try:
+        hostname = socket.gethostname().strip() or "localhost"
+    except OSError:  # pragma: no cover
+        hostname = "localhost"
+
+    def local_log_data(self, migration=None, operation="apply"):  # type: ignore[no-untyped-def]
+        if operation not in {"apply", "rollback", "mark", "unmark"}:
+            raise ValueError(f"unsupported migration audit operation: {operation}")
+        return {
+            "id": str(uuid.uuid1()),
+            "migration_id": migration.id if migration else None,
+            "migration_hash": migration.hash if migration else None,
+            "username": username,
+            "hostname": hostname,
+            "created_at_utc": datetime.now(UTC).replace(tzinfo=None),
+            "operation": operation,
+        }
+
+    DatabaseBackend.get_log_data = local_log_data  # type: ignore[method-assign]
+    DatabaseBackend._marguerite_fqdn_guard = True  # type: ignore[attr-defined]
+
+
+_install_yoyo_fqdn_guard()
+
 _REPO_ROOT = Path(__file__).resolve().parents[1]
 if str(_REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(_REPO_ROOT))

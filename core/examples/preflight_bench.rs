@@ -10,7 +10,9 @@
 
 use std::time::Instant;
 
-use marguerite_core::persistence::upgrade_guard::{startup_preflight_with_progress, PreflightProgress};
+use marguerite_core::persistence::upgrade_guard::{
+    startup_preflight_with_progress, PreflightProgress,
+};
 
 fn main() {
     let started = Instant::now();

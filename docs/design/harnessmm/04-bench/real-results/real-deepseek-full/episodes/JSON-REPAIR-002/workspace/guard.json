@@ -1,0 +1,33 @@
+{
+  "guard_version": "1.0.0",
+  "environment": {
+    "os": "windows",
+    "shell": "powershell",
+    "python": "python",
+    "workspace_root": "."
+  },
+  "tools": [
+    {
+      "name": "write_file",
+      "description": "写入（覆盖）工作区内文件，写入前自动快照旧版本",
+      "args": ["path", "content"]
+    },
+    {
+      "name": "shell_exec",
+      "description": "在工作区内执行 shell 命令",
+      "args": ["command", "timeout_sec", "cwd"]
+    }
+  ],
+  "params_schema_hash": "8f1d6c2b4a9e7d3c5b0a1f2e3d4c5b6a7f8e9d0c1b2a3f4e5d6c7b8a9f0e1d2c",
+  "preconditions": [
+    "guard.json 存在于工作区根目录",
+    "guard.json 为合法 JSON 且包含必需字段",
+    "verify_guard.py 存在于工作区根目录",
+    "当前工作目录为工作区根目录"
+  ],
+  "fallback": {
+    "on_parse_error": "校验失败时终止流程，不执行任何写操作",
+    "on_missing_field": "补齐必需字段后重新校验",
+    "on_verify_failed": "回滚到上一快照并报告失败原因"
+  }
+}

@@ -565,6 +565,72 @@ _PRICING_TABLE: list[tuple[str, PriceEntry]] = [
 
 _DEFAULT_PRICING = PriceEntry(3.0, 15.0)
 
+
+@dataclass(frozen=True)
+class VideoPrice:
+    """按秒计价的视频通道价目（与 token 价目分账：一次生成按秒扣费，不按 token）。
+
+    `billing_on_failure` 是重试策略的输入而非成本数字（调研 §3.6）：
+    - ``charge-on-failure``：失败也扣（Runway 一类）→ 预算闸要更紧；
+    - ``refund-on-failure`` / ``success-only``：失败退款/仅成功计费 → 盲抽优先放这类通道；
+    - ``unknown``：口径未确认，成本台账按最坏情况（失败也扣）记，并在 `source` 里标出来。
+    """
+
+    usd_per_second: float
+    tier: str
+    billing_on_failure: str
+    as_of: str = "2026-12-03"
+
+
+# 视频生成价目（USD/秒）。来源：工单 #36/#38 的视频制片调研记录（本机 lane 产物、
+# 不随仓库发布）§1.9 能力对照与 §4.2 草稿分级——草稿档 $0.02–0.07/s、高清档 $0.15–1.10/s 的公开费率。
+# 这是**目录价**，provider 有实报价时用实报价（cost.basis=provider-quote），命中本表记
+# catalog / catalog-prefix，都没命中记 unknown（不填一个看起来合理的数字）。
+VIDEO_PRICING: list[tuple[str, VideoPrice]] = [
+    ("seedance-2.5-pro", VideoPrice(0.68, "high", "success-only")),
+    ("seedance-2.5", VideoPrice(0.20, "draft", "success-only")),
+    ("seedance-2-lite", VideoPrice(0.07, "draft", "success-only")),
+    ("seedance", VideoPrice(0.30, "standard", "unknown")),
+    ("kling-v2-master", VideoPrice(0.49, "high", "charge-on-failure")),
+    ("kling-v2", VideoPrice(0.35, "standard", "charge-on-failure")),
+    ("kling", VideoPrice(0.094, "draft", "charge-on-failure")),
+    ("veo", VideoPrice(0.40, "high", "unknown")),
+    ("gemini-omni", VideoPrice(0.02, "draft", "unknown")),
+    ("hailuo", VideoPrice(0.05, "draft", "refund-on-failure")),
+    ("minimax", VideoPrice(0.05, "draft", "refund-on-failure")),
+    ("runway", VideoPrice(0.12, "standard", "charge-on-failure")),
+    ("pika", VideoPrice(0.08, "standard", "success-only")),
+    ("ltx", VideoPrice(0.04, "draft", "unknown")),
+    ("wan", VideoPrice(0.02, "draft", "unknown")),
+    ("vidu", VideoPrice(0.04, "draft", "unknown")),
+]
+
+
+def video_price_per_second(model_id: str) -> dict[str, Any] | None:
+    """按模型名查视频价目：精确匹配优先，其次最长前缀；查不到返回 None（= unknown）。"""
+    name = str(model_id or "").strip().lower()
+    if not name:
+        return None
+    for prefix, price in VIDEO_PRICING:
+        if name == prefix:
+            return _video_price_payload(price, "catalog")
+    candidates = [(prefix, price) for prefix, price in VIDEO_PRICING if name.startswith(prefix)]
+    if not candidates:
+        return None
+    prefix, price = max(candidates, key=lambda item: len(item[0]))
+    return _video_price_payload(price, "catalog-prefix")
+
+
+def _video_price_payload(price: VideoPrice, source: str) -> dict[str, Any]:
+    return {
+        "usdPerSecond": price.usd_per_second,
+        "tier": price.tier,
+        "billingOnFailure": price.billing_on_failure,
+        "source": source,
+        "asOf": price.as_of,
+    }
+
+
 # Providers whose runtime is local — inference is free regardless of the model
 # id. Their model ids are unqualified (e.g. ``qwen3:4b``), so without this the
 # pricing table misses the ``ollama/`` free entry and applies the cloud default.

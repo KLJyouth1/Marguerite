@@ -483,11 +483,23 @@ mod tests {
     fn test_member_object_and_pair_value_are_still_variable_references() {
         let checker = SemanticChecker::new();
         let member = checker.check("foo.bar;", Language::JavaScript);
-        assert!(member.iter().any(|issue| issue.message.contains("foo")), "{member:?}");
-        assert!(!member.iter().any(|issue| issue.message.contains("`bar`")), "属性名不应算变量: {member:?}");
+        assert!(
+            member.iter().any(|issue| issue.message.contains("foo")),
+            "{member:?}"
+        );
+        assert!(
+            !member.iter().any(|issue| issue.message.contains("`bar`")),
+            "属性名不应算变量: {member:?}"
+        );
         let pair = checker.check("const value = { foo: missing };", Language::JavaScript);
-        assert!(pair.iter().any(|issue| issue.message.contains("missing")), "{pair:?}");
-        assert!(!pair.iter().any(|issue| issue.message.contains("`foo`")), "对象键不应算变量: {pair:?}");
+        assert!(
+            pair.iter().any(|issue| issue.message.contains("missing")),
+            "{pair:?}"
+        );
+        assert!(
+            !pair.iter().any(|issue| issue.message.contains("`foo`")),
+            "对象键不应算变量: {pair:?}"
+        );
     }
 
     #[test]

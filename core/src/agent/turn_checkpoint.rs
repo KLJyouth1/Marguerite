@@ -72,9 +72,7 @@ impl From<&Message> for CheckpointMessage {
                 timestamp: ts,
             },
             Message::Assistant {
-                content,
-                thinking,
-                ..
+                content, thinking, ..
             } => CheckpointMessage::Assistant {
                 content: content.clone(),
                 thinking: thinking.clone(),
@@ -377,7 +375,11 @@ impl TurnCheckpointStore {
                     ],
                 )
                 .is_ok();
-            return if ok { Claim::Fresh { fence } } else { Claim::Stale };
+            return if ok {
+                Claim::Fresh { fence }
+            } else {
+                Claim::Stale
+            };
         };
         if existing.status != TurnCheckpoint::RUNNING {
             return Claim::Completed;
@@ -537,7 +539,6 @@ pub fn default_context() -> Option<SharedTurnCheckpoint> {
     .clone()
 }
 
-
 // MAGIC-NUMBERS: 以下常量替代原先散落在调用点的裸数字。
 /// 检查点表的列下标（与 SELECT 顺序绑定）。
 const COL_BATCH_JSON: usize = 7;
@@ -659,7 +660,10 @@ mod tests {
         };
         let cp = TurnCheckpoint::empty("s1", "turn-4", "t1", fence);
         assert_eq!(store.complete(&cp), SaveOutcome::Saved);
-        assert!(matches!(store.claim("s1", "turn-4", "t1"), Claim::Completed));
+        assert!(matches!(
+            store.claim("s1", "turn-4", "t1"),
+            Claim::Completed
+        ));
         assert!(store.list_running().is_empty());
         // 迟到的完成/保存都不得让已完成回合复活
         assert_eq!(store.save(&cp), SaveOutcome::StaleFence);

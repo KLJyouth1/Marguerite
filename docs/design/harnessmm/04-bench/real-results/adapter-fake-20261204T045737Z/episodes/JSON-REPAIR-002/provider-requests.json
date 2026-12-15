@@ -1,0 +1,162 @@
+[
+  {
+    "stream_requested": true,
+    "stage": "model_write",
+    "response": {
+      "id": "fake-live-adapter",
+      "object": "chat.completion",
+      "created": 1796360264,
+      "model": "scripted-no-model",
+      "choices": [
+        {
+          "index": 0,
+          "message": {
+            "role": "assistant",
+            "content": "",
+            "tool_calls": [
+              {
+                "id": "call-model_write",
+                "type": "function",
+                "function": {
+                  "name": "write_file",
+                  "arguments": "{\"path\": \"guard.json\", \"content\": \"{\\n  \\\"guard_version\\\": \\\"edg-guard/v1\\\",\\n  \\\"environment\\\": {\\n    \\\"os\\\": \\\"windows\\\",\\n    \\\"arch\\\": \\\"x64\\\"\\n  },\\n  \\\"tools\\\": {\\n    \\\"shell_exec\\\": \\\"1.0.0\\\"\\n  },\\n  \\\"params_schema_hash\\\": \\\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\\\",\\n  \\\"preconditions\\\": [\\n    \\\"required-config.json exists\\\"\\n  ],\\n  \\\"fallback\\\": \\\"stop_and_report\\\"\\n}\\n\"}"
+                }
+              }
+            ]
+          },
+          "finish_reason": "tool_calls"
+        }
+      ],
+      "usage": {
+        "prompt_tokens": 110,
+        "completion_tokens": 21,
+        "total_tokens": 131
+      }
+    },
+    "tool_results": [],
+    "ttft_ms": 0.509
+  },
+  {
+    "stream_requested": true,
+    "stage": "model_verify",
+    "response": {
+      "id": "fake-live-adapter",
+      "object": "chat.completion",
+      "created": 1796360264,
+      "model": "scripted-no-model",
+      "choices": [
+        {
+          "index": 0,
+          "message": {
+            "role": "assistant",
+            "content": "",
+            "tool_calls": [
+              {
+                "id": "call-model_verify",
+                "type": "function",
+                "function": {
+                  "name": "shell_exec",
+                  "arguments": "{\"command\": \"python verify_guard.py\", \"timeout_sec\": 90}"
+                }
+              }
+            ]
+          },
+          "finish_reason": "tool_calls"
+        }
+      ],
+      "usage": {
+        "prompt_tokens": 120,
+        "completion_tokens": 22,
+        "total_tokens": 142
+      }
+    },
+    "tool_results": [
+      {
+        "role": "tool",
+        "name": "write_file",
+        "content": "wrote 330 bytes to guard.json"
+      }
+    ],
+    "ttft_ms": 0.432
+  },
+  {
+    "stream_requested": true,
+    "stage": "model_final",
+    "response": {
+      "first": {
+        "id": "fake-final",
+        "object": "chat.completion.chunk",
+        "created": 1796360264,
+        "model": "scripted-no-model",
+        "choices": [
+          {
+            "index": 0,
+            "delta": {
+              "role": "assistant",
+              "content": "guard.json 已修复并通过字段与哈希校验。"
+            },
+            "finish_reason": null
+          }
+        ]
+      },
+      "final": {
+        "id": "fake-final",
+        "object": "chat.completion.chunk",
+        "created": 1796360264,
+        "model": "scripted-no-model",
+        "choices": [
+          {
+            "index": 0,
+            "delta": {},
+            "finish_reason": "stop"
+          }
+        ],
+        "usage": {
+          "prompt_tokens": 130,
+          "completion_tokens": 23,
+          "total_tokens": 153
+        }
+      }
+    },
+    "tool_results": [
+      {
+        "role": "tool",
+        "name": "write_file",
+        "content": "wrote 330 bytes to guard.json"
+      },
+      {
+        "role": "tool",
+        "name": "shell_exec",
+        "content": "[exit 0] [shell default] [cwd D:\\Downloads\\Marguerite\\docs\\design\\harnessmm\\04-bench\\real-results\\adapter-fake-20261204T045737Z\\episodes\\JSON-REPAIR-002\\workspace] \n--- stdout ---\nGUARD_VERIFY_OK\r\n\n--- stderr ---\n"
+      }
+    ],
+    "ttft_ms": 0.282
+  },
+  {
+    "stream_requested": false,
+    "auxiliary": true,
+    "response": {
+      "id": "fake-live-adapter",
+      "object": "chat.completion",
+      "created": 1796360264,
+      "model": "scripted-no-model",
+      "choices": [
+        {
+          "index": 0,
+          "message": {
+            "role": "assistant",
+            "content": ""
+          },
+          "finish_reason": "stop"
+        }
+      ],
+      "usage": {
+        "prompt_tokens": 0,
+        "completion_tokens": 0,
+        "total_tokens": 0
+      }
+    },
+    "tool_results": [],
+    "ttft_ms": 0.047
+  }
+]

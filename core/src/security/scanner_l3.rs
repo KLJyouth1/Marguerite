@@ -132,7 +132,10 @@ const ENV_TEMPLATES: &[&str] = &["example", "sample", "template", "dist"];
 
 /// 是否为 `.env` 家族文件（`.env` / `.env.local` …；模板除外）。
 fn is_env_file(path: &Path) -> bool {
-    let Some(name) = path.file_name().map(|n| n.to_string_lossy().to_ascii_lowercase()) else {
+    let Some(name) = path
+        .file_name()
+        .map(|n| n.to_string_lossy().to_ascii_lowercase())
+    else {
         return false;
     };
     if name == ".env" {
@@ -218,10 +221,7 @@ impl GuardrailScanner {
         for comp in target.components() {
             let name = comp.as_os_str().to_string_lossy().to_ascii_lowercase();
             if CREDENTIAL_DIRS.contains(&name.as_str()) {
-                return GuardrailVerdict::deny(&format!(
-                    "target under credential dir: {}",
-                    name
-                ));
+                return GuardrailVerdict::deny(&format!("target under credential dir: {}", name));
             }
             if writing && name == ".git" {
                 return GuardrailVerdict::approve(

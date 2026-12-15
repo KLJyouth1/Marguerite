@@ -145,7 +145,10 @@ mod tests {
     #[test]
     fn meta_keeps_contract_fields() {
         let m = meta_with(serde_json::Value::Null);
-        assert_eq!(m.get("schema_version").and_then(|v| v.as_str()), Some("1.0"));
+        assert_eq!(
+            m.get("schema_version").and_then(|v| v.as_str()),
+            Some("1.0")
+        );
         assert_eq!(m.get("cli").and_then(|v| v.as_str()), Some("marguerite"));
         assert_eq!(m.len(), 2, "没有额外字段时只有契约字段");
     }
@@ -176,6 +179,9 @@ mod tests {
     fn meta_allows_caller_to_override_contract_fields() {
         // 现有行为：后写覆盖。记录在这里，避免以后有人「顺手加个保护」而悄悄改掉语义
         let m = meta_with(serde_json::json!({ "schema_version": "2.0" }));
-        assert_eq!(m.get("schema_version").and_then(|v| v.as_str()), Some("2.0"));
+        assert_eq!(
+            m.get("schema_version").and_then(|v| v.as_str()),
+            Some("2.0")
+        );
     }
 }

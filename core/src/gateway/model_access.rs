@@ -7,8 +7,8 @@ use futures_util::StreamExt;
 use serde_json::{json, Value};
 
 use crate::model::access::{
-    ModelAccessRecord, ModelProbeReport, ProbeEvidence, ProbeFailure, ProbeObservation,
-    ProbeState, ProbeUsage,
+    ModelAccessRecord, ModelProbeReport, ProbeEvidence, ProbeFailure, ProbeObservation, ProbeState,
+    ProbeUsage,
 };
 use crate::model::registry::ModelProfile;
 
@@ -25,7 +25,10 @@ const RIFF_CHUNK_OVERHEAD: usize = 9;
 #[derive(Clone)]
 enum ProbeBody {
     Json(Value),
-    Multipart { content_type: String, bytes: Vec<u8> },
+    Multipart {
+        content_type: String,
+        bytes: Vec<u8>,
+    },
 }
 
 struct ProbeRequest {
@@ -48,7 +51,11 @@ struct RawOutcome {
 }
 
 fn redact(secret: &str, text: &str) -> String {
-    let clean = if secret.is_empty() { text.to_string() } else { text.replace(secret, "<redacted>") };
+    let clean = if secret.is_empty() {
+        text.to_string()
+    } else {
+        text.replace(secret, "<redacted>")
+    };
     clean.chars().take(240).collect()
 }
 
@@ -73,8 +80,14 @@ fn failure_for_status(status: u16, body: &str) -> (ProbeState, ProbeFailure) {
     }
     if matches!(status, 400 | 404 | 415 | 422)
         && [
-            "not support", "unsupported", "does not support", "not supported",
-            "unknown field", "unrecognized field", "invalid modality", "unknown modality",
+            "not support",
+            "unsupported",
+            "does not support",
+            "not supported",
+            "unknown field",
+            "unrecognized field",
+            "invalid modality",
+            "unknown modality",
         ]
         .iter()
         .any(|needle| lower.contains(needle))
@@ -135,7 +148,11 @@ fn sse_events(raw: &str) -> Vec<Value> {
         .filter_map(|line| line.trim().strip_prefix("data:"))
         .filter_map(|data| {
             let data = data.trim();
-            if data.is_empty() || data == "[DONE]" { None } else { serde_json::from_str(data).ok() }
+            if data.is_empty() || data == "[DONE]" {
+                None
+            } else {
+                serde_json::from_str(data).ok()
+            }
         })
         .collect()
 }
@@ -166,7 +183,9 @@ async fn execute(profile: &ModelProfile, api_key: &str, request: ProbeRequest) -
         return outcome;
     }
     let client = match reqwest::Client::builder()
-        .timeout(Duration::from_secs(crate::gateway::_helpers::DEFAULT_HTTP_TIMEOUT_SECS))
+        .timeout(Duration::from_secs(
+            crate::gateway::_helpers::DEFAULT_HTTP_TIMEOUT_SECS,
+        ))
         .build()
     {
         Ok(client) => client,
@@ -176,9 +195,12 @@ async fn execute(profile: &ModelProfile, api_key: &str, request: ProbeRequest) -
             return outcome;
         }
     };
-    let provider = crate::model::provider_protocol::provider_for_id(&profile.provider, &profile.base_url);
+    let provider =
+        crate::model::provider_protocol::provider_for_id(&profile.provider, &profile.base_url);
     let anthropic = provider.speaks_anthropic_messages();
-    let mut call = client.post(&request.url).header("Content-Type", "application/json");
+    let mut call = client
+        .post(&request.url)
+        .header("Content-Type", "application/json");
     if !api_key.is_empty() {
         if anthropic && provider.anthropic_auth() == crate::model::llm::AnthropicAuth::XApiKey {
             call = call.header("x-api-key", api_key);
@@ -191,9 +213,10 @@ async fn execute(profile: &ModelProfile, api_key: &str, request: ProbeRequest) -
     }
     call = match request.body {
         ProbeBody::Json(body) => call.json(&body),
-        ProbeBody::Multipart { content_type, bytes } => call
-            .header("Content-Type", content_type)
-            .body(bytes),
+        ProbeBody::Multipart {
+            content_type,
+            bytes,
+        } => call.header("Content-Type", content_type).body(bytes),
     };
     let response = match call.send().await {
         Ok(response) => response,
@@ -248,7 +271,10 @@ async fn execute(profile: &ModelProfile, api_key: &str, request: ProbeRequest) -
         let (state, failure) = failure_for_status(status, &outcome.detail);
         outcome.state = state;
         outcome.failure = failure;
-        outcome.evidence.provider_code = outcome.evidence.provider_code.or_else(|| provider_code(&outcome.detail));
+        outcome.evidence.provider_code = outcome
+            .evidence
+            .provider_code
+            .or_else(|| provider_code(&outcome.detail));
     } else {
         outcome.state = ProbeState::Supported;
         outcome.failure = ProbeFailure::None;
@@ -262,7 +288,12 @@ fn parse_usage(value: &Value) -> Option<ProbeUsage> {
         return None;
     }
     let number = |keys: &[&str]| -> Option<u32> {
-        keys.iter().find_map(|key| usage.get(*key).and_then(Value::as_u64).map(|value| value as u32))
+        keys.iter().find_map(|key| {
+            usage
+                .get(*key)
+                .and_then(Value::as_u64)
+                .map(|value| value as u32)
+        })
     };
     Some(ProbeUsage {
         input_tokens: number(&["prompt_tokens", "input_tokens"]),
@@ -273,8 +304,18 @@ fn parse_usage(value: &Value) -> Option<ProbeUsage> {
             "prompt_cache_hit_tokens",
             "cache_creation_input_tokens",
         ])
-        .or_else(|| usage.pointer("/prompt_tokens_details/cached_tokens").and_then(Value::as_u64).map(|value| value as u32))
-        .or_else(|| usage.pointer("/input_tokens_details/cached_tokens").and_then(Value::as_u64).map(|value| value as u32)),
+        .or_else(|| {
+            usage
+                .pointer("/prompt_tokens_details/cached_tokens")
+                .and_then(Value::as_u64)
+                .map(|value| value as u32)
+        })
+        .or_else(|| {
+            usage
+                .pointer("/input_tokens_details/cached_tokens")
+                .and_then(Value::as_u64)
+                .map(|value| value as u32)
+        }),
         reasoning_tokens: usage
             .pointer("/completion_tokens_details/reasoning_tokens")
             .or_else(|| usage.pointer("/output_tokens_details/reasoning_tokens"))
@@ -301,7 +342,10 @@ fn has_model_payload(value: &Value) -> bool {
     })
 }
 
-fn text_result(profile: &ModelProfile, outcome: &RawOutcome) -> (ProbeObservation, Option<String>, Option<bool>) {
+fn text_result(
+    profile: &ModelProfile,
+    outcome: &RawOutcome,
+) -> (ProbeObservation, Option<String>, Option<bool>) {
     let mut result = observation(outcome);
     let mut actual_model = None;
     let mut valid = false;
@@ -327,7 +371,8 @@ fn text_result(profile: &ModelProfile, outcome: &RawOutcome) -> (ProbeObservatio
 }
 
 fn base_body(profile: &ModelProfile, stream: bool, max_tokens: u32) -> Value {
-    let provider = crate::model::provider_protocol::provider_for_id(&profile.provider, &profile.base_url);
+    let provider =
+        crate::model::provider_protocol::provider_for_id(&profile.provider, &profile.base_url);
     if provider.speaks_anthropic_messages() {
         json!({
             "model": profile.model,
@@ -357,7 +402,8 @@ fn base_body(profile: &ModelProfile, stream: bool, max_tokens: u32) -> Value {
 }
 
 fn chat_url(profile: &ModelProfile) -> String {
-    let provider = crate::model::provider_protocol::provider_for_id(&profile.provider, &profile.base_url);
+    let provider =
+        crate::model::provider_protocol::provider_for_id(&profile.provider, &profile.base_url);
     if provider.speaks_anthropic_messages() {
         crate::model::llm::build_chat_url(&profile.base_url, true)
     } else if matches!(profile.wire_api, crate::model::wire::WireApi::Responses) {
@@ -390,7 +436,8 @@ fn merge_params(body: &mut Value, params: Option<&Value>) {
 }
 
 fn tool_spec(profile: &ModelProfile, name: &str) -> Value {
-    let provider = crate::model::provider_protocol::provider_for_id(&profile.provider, &profile.base_url);
+    let provider =
+        crate::model::provider_protocol::provider_for_id(&profile.provider, &profile.base_url);
     if provider.speaks_anthropic_messages() {
         json!({ "name": name, "description": "Return ok", "input_schema": { "type": "object", "properties": {} } })
     } else if matches!(profile.wire_api, crate::model::wire::WireApi::Responses) {
@@ -401,7 +448,8 @@ fn tool_spec(profile: &ModelProfile, name: &str) -> Value {
 }
 
 fn candidate_request(profile: &ModelProfile, key: &str) -> Option<ProbeRequest> {
-    let provider = crate::model::provider_protocol::provider_for_id(&profile.provider, &profile.base_url);
+    let provider =
+        crate::model::provider_protocol::provider_for_id(&profile.provider, &profile.base_url);
     let anthropic = provider.speaks_anthropic_messages();
     let responses = matches!(profile.wire_api, crate::model::wire::WireApi::Responses);
     let caps = &profile.capabilities;
@@ -409,8 +457,15 @@ fn candidate_request(profile: &ModelProfile, key: &str) -> Option<ProbeRequest> 
     let status_only = matches!(key, "image_output" | "audio_output" | "video_output");
     match key {
         "tool_calls" | "parallel_tool_calls" => {
-            let names = if key == "parallel_tool_calls" { vec!["probe_one", "probe_two"] } else { vec!["probe_noop"] };
-            body["tools"] = json!(names.iter().map(|name| tool_spec(profile, name)).collect::<Vec<_>>());
+            let names = if key == "parallel_tool_calls" {
+                vec!["probe_one", "probe_two"]
+            } else {
+                vec!["probe_noop"]
+            };
+            body["tools"] = json!(names
+                .iter()
+                .map(|name| tool_spec(profile, name))
+                .collect::<Vec<_>>());
             body["tool_choice"] = if anthropic {
                 json!({ "type": "tool", "name": names[0] })
             } else {
@@ -435,7 +490,8 @@ fn candidate_request(profile: &ModelProfile, key: &str) -> Option<ProbeRequest> 
                 }
             });
             if responses {
-                body["text"] = json!({ "format": json!({ "type": "json_schema", "json_schema": schema }) });
+                body["text"] =
+                    json!({ "format": json!({ "type": "json_schema", "json_schema": schema }) });
             } else {
                 body["response_format"] = json!({ "type": "json_schema", "json_schema": schema });
             }
@@ -445,7 +501,8 @@ fn candidate_request(profile: &ModelProfile, key: &str) -> Option<ProbeRequest> 
                 return None;
             }
             body["system"] = json!([{ "type": "text", "text": "stable", "cache_control": { "type": "ephemeral" } }]);
-            body["messages"][0]["content"] = json!([{ "type": "text", "text": "hi", "cache_control": { "type": "ephemeral" } }]);
+            body["messages"][0]["content"] =
+                json!([{ "type": "text", "text": "hi", "cache_control": { "type": "ephemeral" } }]);
         }
         "image_input" => {
             let encoded = base64::engine::general_purpose::STANDARD.encode(minimal_png_32());
@@ -470,7 +527,8 @@ fn candidate_request(profile: &ModelProfile, key: &str) -> Option<ProbeRequest> 
             if anthropic {
                 return None;
             }
-            let encoded = base64::engine::general_purpose::STANDARD.encode(minimal_avi_single_frame());
+            let encoded =
+                base64::engine::general_purpose::STANDARD.encode(minimal_avi_single_frame());
             if responses {
                 body["input"] = json!([{ "role": "user", "content": [
                     { "type": "input_text", "text": "Inspect one frame." },
@@ -490,13 +548,26 @@ fn candidate_request(profile: &ModelProfile, key: &str) -> Option<ProbeRequest> 
             let wav = minimal_wav_1s();
             let boundary = "marguerite-probe-boundary";
             let mut bytes = Vec::new();
-            bytes.extend_from_slice(format!("--{boundary}\r\nContent-Disposition: form-data; name=\"model\"\r\n\r\n{}\r\n", profile.model).as_bytes());
+            bytes.extend_from_slice(
+                format!(
+                    "--{boundary}\r\nContent-Disposition: form-data; name=\"model\"\r\n\r\n{}\r\n",
+                    profile.model
+                )
+                .as_bytes(),
+            );
             bytes.extend_from_slice(format!("--{boundary}\r\nContent-Disposition: form-data; name=\"file\"; filename=\"one-second.wav\"\r\nContent-Type: audio/wav\r\n\r\n").as_bytes());
             bytes.extend_from_slice(&wav);
             bytes.extend_from_slice(format!("\r\n--{boundary}--\r\n").as_bytes());
             return Some(ProbeRequest {
-                url: media_url(&profile.base_url, caps.audio_endpoint.as_deref(), "/v1/audio/transcriptions"),
-                body: ProbeBody::Multipart { content_type: format!("multipart/form-data; boundary={boundary}"), bytes },
+                url: media_url(
+                    &profile.base_url,
+                    caps.audio_endpoint.as_deref(),
+                    "/v1/audio/transcriptions",
+                ),
+                body: ProbeBody::Multipart {
+                    content_type: format!("multipart/form-data; boundary={boundary}"),
+                    bytes,
+                },
                 summary: "POST /audio/transcriptions 1s WAV".into(),
                 sample: "1 second, 8kHz, mono, 16-bit PCM WAV".into(),
                 stream: false,
@@ -504,7 +575,8 @@ fn candidate_request(profile: &ModelProfile, key: &str) -> Option<ProbeRequest> 
             });
         }
         "image_output" => {
-            body = json!({ "model": profile.model, "prompt": "one pixel", "size": "32x32", "n": 1 });
+            body =
+                json!({ "model": profile.model, "prompt": "one pixel", "size": "32x32", "n": 1 });
             merge_params(&mut body, caps.image_params.as_ref());
         }
         "audio_output" => {
@@ -526,7 +598,11 @@ fn candidate_request(profile: &ModelProfile, key: &str) -> Option<ProbeRequest> 
     let url = match key {
         "image_output" => media_url(&profile.base_url, caps.image_endpoint.as_deref(), path),
         "audio_output" | "video_output" => {
-            let endpoint = if key == "audio_output" { caps.audio_endpoint.as_deref() } else { caps.video_endpoint.as_deref() };
+            let endpoint = if key == "audio_output" {
+                caps.audio_endpoint.as_deref()
+            } else {
+                caps.video_endpoint.as_deref()
+            };
             media_url(&profile.base_url, endpoint, path)
         }
         _ => chat_url(profile),
@@ -549,7 +625,8 @@ fn candidate_request(profile: &ModelProfile, key: &str) -> Option<ProbeRequest> 
 
 fn thinking_request(profile: &ModelProfile, effort: &str) -> Option<ProbeRequest> {
     let effort = crate::model::thinking::ThinkingEffort::from_key(effort)?;
-    let provider = crate::model::provider_protocol::provider_for_id(&profile.provider, &profile.base_url);
+    let provider =
+        crate::model::provider_protocol::provider_for_id(&profile.provider, &profile.base_url);
     let anthropic = provider.speaks_anthropic_messages();
     let responses = matches!(profile.wire_api, crate::model::wire::WireApi::Responses);
     let mut body = base_body(profile, false, 8);
@@ -578,8 +655,25 @@ fn tool_call_count(value: &Value) -> usize {
         .pointer("/choices/0/message/tool_calls")
         .and_then(Value::as_array)
         .map(Vec::len)
-        .or_else(|| value.get("content").and_then(Value::as_array).map(|blocks| blocks.iter().filter(|block| block["type"] == "tool_use").count()))
-        .or_else(|| value.get("output").and_then(Value::as_array).map(|items| items.iter().filter(|item| item["type"] == "function_call").count()))
+        .or_else(|| {
+            value
+                .get("content")
+                .and_then(Value::as_array)
+                .map(|blocks| {
+                    blocks
+                        .iter()
+                        .filter(|block| block["type"] == "tool_use")
+                        .count()
+                })
+        })
+        .or_else(|| {
+            value.get("output").and_then(Value::as_array).map(|items| {
+                items
+                    .iter()
+                    .filter(|item| item["type"] == "function_call")
+                    .count()
+            })
+        })
         .unwrap_or(0)
 }
 
@@ -588,7 +682,14 @@ fn response_text(value: &Value) -> Option<String> {
         .pointer("/choices/0/message/content")
         .and_then(Value::as_str)
         .or_else(|| value.get("output_text").and_then(Value::as_str))
-        .or_else(|| value.get("content").and_then(Value::as_array).and_then(|blocks| blocks.iter().find(|block| block["type"] == "text")).and_then(|block| block.get("text")).and_then(Value::as_str))
+        .or_else(|| {
+            value
+                .get("content")
+                .and_then(Value::as_array)
+                .and_then(|blocks| blocks.iter().find(|block| block["type"] == "text"))
+                .and_then(|block| block.get("text"))
+                .and_then(Value::as_str)
+        })
         .map(str::to_string)
 }
 
@@ -599,19 +700,31 @@ fn candidate_result(key: &str, outcome: &RawOutcome) -> ProbeObservation {
     }
     let payloads: Vec<&Value> = outcome.events.iter().chain(outcome.json.iter()).collect();
     let valid = payloads.iter().any(|value| has_model_payload(value));
-    let calls = payloads.iter().map(|value| tool_call_count(value)).max().unwrap_or(0);
-    let cache_usage = payloads.iter().filter_map(|value| value.get("usage")).any(|usage| {
-        ["cache_read_input_tokens", "cache_creation_input_tokens"]
-            .iter()
-            .filter_map(|key| usage.get(*key).and_then(Value::as_u64))
-            .any(|tokens| tokens > 0)
-    });
+    let calls = payloads
+        .iter()
+        .map(|value| tool_call_count(value))
+        .max()
+        .unwrap_or(0);
+    let cache_usage = payloads
+        .iter()
+        .filter_map(|value| value.get("usage"))
+        .any(|usage| {
+            ["cache_read_input_tokens", "cache_creation_input_tokens"]
+                .iter()
+                .filter_map(|key| usage.get(*key).and_then(Value::as_u64))
+                .any(|tokens| tokens > 0)
+        });
     let supported = match key {
         "tool_calls" => calls >= 1,
         "parallel_tool_calls" => calls >= 2,
-        "strict_schema" => payloads.iter().filter_map(|value| response_text(value)).any(|text| {
-            serde_json::from_str::<Value>(&text).ok().is_some_and(|json| json.get("ok") == Some(&Value::Bool(true)))
-        }),
+        "strict_schema" => payloads
+            .iter()
+            .filter_map(|value| response_text(value))
+            .any(|text| {
+                serde_json::from_str::<Value>(&text)
+                    .ok()
+                    .is_some_and(|json| json.get("ok") == Some(&Value::Bool(true)))
+            }),
         "cache_breakpoints" => cache_usage,
         "image_output" | "audio_output" | "video_output" => true,
         _ => valid,
@@ -628,8 +741,17 @@ fn candidate_result(key: &str, outcome: &RawOutcome) -> ProbeObservation {
 
 fn selected_candidates(profile: &ModelProfile, access: &ModelAccessRecord) -> Vec<String> {
     const ORDER: &[&str] = &[
-        "tool_calls", "parallel_tool_calls", "strict_schema", "cache_breakpoints", "thinking",
-        "image_input", "audio_input", "video_input", "image_output", "audio_output", "video_output",
+        "tool_calls",
+        "parallel_tool_calls",
+        "strict_schema",
+        "cache_breakpoints",
+        "thinking",
+        "image_input",
+        "audio_input",
+        "video_input",
+        "image_output",
+        "audio_output",
+        "video_output",
     ];
     ORDER
         .iter()
@@ -653,7 +775,11 @@ fn selected_candidates(profile: &ModelProfile, access: &ModelAccessRecord) -> Ve
         .collect()
 }
 
-pub async fn probe_profile(profile: &ModelProfile, access: &ModelAccessRecord, api_key: &str) -> ModelProbeReport {
+pub async fn probe_profile(
+    profile: &ModelProfile,
+    access: &ModelAccessRecord,
+    api_key: &str,
+) -> ModelProbeReport {
     let mut report = ModelProbeReport {
         fingerprint: crate::model::access::access_fingerprint(profile, access),
         requested_model: profile.model.clone(),
@@ -677,10 +803,15 @@ pub async fn probe_profile(profile: &ModelProfile, access: &ModelAccessRecord, a
         for key in candidates {
             if key == "thinking" {
                 for effort in profile.capability.thinking.efforts.keys() {
-                    report.capabilities.insert(format!("thinking.{effort}"), unmeasured(&format!("thinking.{effort}"), "text_prerequisite_failed"));
+                    report.capabilities.insert(
+                        format!("thinking.{effort}"),
+                        unmeasured(&format!("thinking.{effort}"), "text_prerequisite_failed"),
+                    );
                 }
             } else {
-                report.capabilities.insert(key.clone(), unmeasured(&key, "text_prerequisite_failed"));
+                report
+                    .capabilities
+                    .insert(key.clone(), unmeasured(&key, "text_prerequisite_failed"));
             }
         }
         return report;
@@ -690,36 +821,54 @@ pub async fn probe_profile(profile: &ModelProfile, access: &ModelAccessRecord, a
             for (effort, mapping) in &profile.capability.thinking.efforts {
                 let capability_key = format!("thinking.{effort}");
                 let Some(request) = thinking_request(profile, effort) else {
-                    report.capabilities.insert(capability_key.clone(), unmeasured(&capability_key, "no_adapter_or_undeclared_effort"));
+                    report.capabilities.insert(
+                        capability_key.clone(),
+                        unmeasured(&capability_key, "no_adapter_or_undeclared_effort"),
+                    );
                     continue;
                 };
                 let raw = execute(profile, api_key, request).await;
                 let mut result = candidate_result("thinking", &raw);
                 if result.state == ProbeState::Supported {
-                    result.accepted_value = mapping.effort.clone().or_else(|| mapping.budget_tokens.map(|budget| budget.to_string()));
+                    result.accepted_value = mapping
+                        .effort
+                        .clone()
+                        .or_else(|| mapping.budget_tokens.map(|budget| budget.to_string()));
                 }
                 report.capabilities.insert(capability_key, result);
             }
             continue;
         }
         let Some(request) = candidate_request(profile, &key) else {
-            report.capabilities.insert(key.clone(), unmeasured(&key, "no_adapter"));
+            report
+                .capabilities
+                .insert(key.clone(), unmeasured(&key, "no_adapter"));
             continue;
         };
         let raw = execute(profile, api_key, request).await;
-        report.capabilities.insert(key.clone(), candidate_result(&key, &raw));
+        report
+            .capabilities
+            .insert(key.clone(), candidate_result(&key, &raw));
     }
     report
 }
 
 pub async fn model_access_probe(params: &Value) -> Value {
-    let profile: ModelProfile = match serde_json::from_value(params.get("profile").cloned().unwrap_or(Value::Null)) {
+    let profile: ModelProfile = match serde_json::from_value(
+        params.get("profile").cloned().unwrap_or(Value::Null),
+    ) {
         Ok(profile) => profile,
-        Err(error) => return json!({ "ok": false, "code": "model_access.invalid_profile", "error": format!("profile 语法错误：{error}") }),
+        Err(error) => {
+            return json!({ "ok": false, "code": "model_access.invalid_profile", "error": format!("profile 语法错误：{error}") })
+        }
     };
-    let access: ModelAccessRecord = match serde_json::from_value(params.get("access").cloned().unwrap_or(Value::Null)) {
+    let access: ModelAccessRecord = match serde_json::from_value(
+        params.get("access").cloned().unwrap_or(Value::Null),
+    ) {
         Ok(access) => access,
-        Err(error) => return json!({ "ok": false, "code": "model_access.invalid_access", "error": format!("access 语法错误：{error}") }),
+        Err(error) => {
+            return json!({ "ok": false, "code": "model_access.invalid_access", "error": format!("access 语法错误：{error}") })
+        }
     };
     let issues = crate::model::access::validate_profile(&profile, &access);
     if !issues.is_empty() {
@@ -760,7 +909,11 @@ fn crc32(bytes: &[u8]) -> u32 {
     for byte in bytes {
         crc ^= u32::from(*byte);
         for _ in 0..8 {
-            crc = if crc & 1 == 1 { (crc >> 1) ^ 0xedb8_8320 } else { crc >> 1 };
+            crc = if crc & 1 == 1 {
+                (crc >> 1) ^ 0xedb8_8320
+            } else {
+                crc >> 1
+            };
         }
     }
     !crc
@@ -845,7 +998,22 @@ fn riff_list(kind: &[u8; 4], payload: &[u8]) -> Vec<u8> {
 fn minimal_avi_single_frame() -> Vec<u8> {
     let frame_len = 32 * 32 * 4usize;
     let mut avih = Vec::new();
-    for value in [1_000_000u32, frame_len as u32, 0, 0x10, 1, 0, 1, frame_len as u32, 32, 32, 0, 0, 0, 0] {
+    for value in [
+        1_000_000u32,
+        frame_len as u32,
+        0,
+        0x10,
+        1,
+        0,
+        1,
+        frame_len as u32,
+        32,
+        32,
+        0,
+        0,
+        0,
+        0,
+    ] {
         avih.extend_from_slice(&value.to_le_bytes());
     }
     let mut strh = Vec::new();
@@ -871,12 +1039,14 @@ fn minimal_avi_single_frame() -> Vec<u8> {
     strf.extend_from_slice(&0i32.to_le_bytes());
     strf.extend_from_slice(&0u32.to_le_bytes());
     strf.extend_from_slice(&0u32.to_le_bytes());
-    let stream = riff_list(b"strl", &[riff_chunk(b"strh", &strh), riff_chunk(b"strf", &strf)].concat());
+    let stream = riff_list(
+        b"strl",
+        &[riff_chunk(b"strh", &strh), riff_chunk(b"strf", &strf)].concat(),
+    );
     let hdrl = riff_list(b"hdrl", &[riff_chunk(b"avih", &avih), stream].concat());
     let movi = riff_list(b"movi", &riff_chunk(b"00db", &vec![0; frame_len]));
     riff_chunk(b"RIFF", &[b"AVI ".as_slice(), &hdrl, &movi].concat())
 }
-
 
 #[cfg(test)]
 mod tests {
@@ -962,13 +1132,24 @@ mod tests {
             let server_requests = requests.clone();
             let task = tokio::spawn(async move {
                 loop {
-                    let Ok((mut socket, _)) = listener.accept().await else { break };
+                    let Ok((mut socket, _)) = listener.accept().await else {
+                        break;
+                    };
                     let request = crate::tests::mock_http::read_request_full(&mut socket).await;
-                    if request.is_empty() { continue; }
-                    server_requests.lock().unwrap().push(String::from_utf8_lossy(&request).into_owned());
+                    if request.is_empty() {
+                        continue;
+                    }
+                    server_requests
+                        .lock()
+                        .unwrap()
+                        .push(String::from_utf8_lossy(&request).into_owned());
                     let reply = {
                         let mut replies = server_replies.lock().unwrap();
-                        if replies.is_empty() { None } else { Some(replies.remove(0)) }
+                        if replies.is_empty() {
+                            None
+                        } else {
+                            Some(replies.remove(0))
+                        }
                     };
                     let Some(reply) = reply else { break };
                     let head = format!(
@@ -982,15 +1163,25 @@ mod tests {
                     let _ = socket.flush().await;
                 }
             });
-            Self { base: MOCK_BASE_URL_TEMPLATE.replace("{addr}", &addr.to_string()), requests, task }
+            Self {
+                base: MOCK_BASE_URL_TEMPLATE.replace("{addr}", &addr.to_string()),
+                requests,
+                task,
+            }
         }
 
-        fn hits(&self) -> usize { self.requests.lock().unwrap().len() }
-        fn requests(&self) -> Vec<String> { self.requests.lock().unwrap().clone() }
+        fn hits(&self) -> usize {
+            self.requests.lock().unwrap().len()
+        }
+        fn requests(&self) -> Vec<String> {
+            self.requests.lock().unwrap().clone()
+        }
     }
 
     impl Drop for ScriptedServer {
-        fn drop(&mut self) { self.task.abort(); }
+        fn drop(&mut self) {
+            self.task.abort();
+        }
     }
 
     fn sse() -> String {
@@ -1002,11 +1193,19 @@ mod tests {
     }
 
     fn reply(status: u16, body: &str) -> Reply {
-        Reply { status, content_type: "application/json", body: body.into() }
+        Reply {
+            status,
+            content_type: "application/json",
+            body: body.into(),
+        }
     }
 
     fn stream_reply() -> Reply {
-        Reply { status: 200, content_type: "text/event-stream", body: sse() }
+        Reply {
+            status: 200,
+            content_type: "text/event-stream",
+            body: sse(),
+        }
     }
 
     fn params(profile: &ModelProfile, access: &ModelAccessRecord) -> Value {
@@ -1025,9 +1224,9 @@ mod tests {
         fn new() -> Self {
             let dir = crate::tests::test_serialization::unique_temp_path("model-access-egress");
             std::fs::create_dir_all(&dir).expect("创建隔离策略目录");
-            let previous = crate::sandbox::policy_store::egress_guard::set_data_dir_for_test(
-                Some(dir.clone()),
-            );
+            let previous = crate::sandbox::policy_store::egress_guard::set_data_dir_for_test(Some(
+                dir.clone(),
+            ));
             Self { dir, previous }
         }
     }
@@ -1042,7 +1241,11 @@ mod tests {
     #[tokio::test]
     async fn text_auth_failure_stops_all_paid_probes_and_redacts_secret() {
         let _egress = EgressIsolation::new();
-        let server = ScriptedServer::start(vec![reply(401, r#"{"error":{"code":"bad_key","message":"sk-probe-secret denied"}}"#)]).await;
+        let server = ScriptedServer::start(vec![reply(
+            401,
+            r#"{"error":{"code":"bad_key","message":"sk-probe-secret denied"}}"#,
+        )])
+        .await;
         let mut p = profile();
         p.base_url = server.base.clone();
         let mut a = access();
@@ -1050,7 +1253,12 @@ mod tests {
         let result = model_access_probe(&params(&p, &a)).await;
         assert_eq!(result["ok"], true);
         assert_eq!(result["connected"], false);
-        assert_eq!(server.hits(), 1, "文本失败后不得继续探测：{:?}", server.requests());
+        assert_eq!(
+            server.hits(),
+            1,
+            "文本失败后不得继续探测：{:?}",
+            server.requests()
+        );
         let report = &result["report"];
         assert_eq!(report["text"]["failure"], "auth_or_quota");
         assert_eq!(report["capabilities"]["image_input"]["state"], "unverified");
@@ -1062,7 +1270,11 @@ mod tests {
     #[tokio::test]
     async fn gateway_failure_is_unverified_not_unsupported() {
         let _egress = EgressIsolation::new();
-        let server = ScriptedServer::start(vec![stream_reply(), reply(502, r#"{"error":"bad gateway"}"#)]).await;
+        let server = ScriptedServer::start(vec![
+            stream_reply(),
+            reply(502, r#"{"error":"bad gateway"}"#),
+        ])
+        .await;
         let mut p = profile();
         p.base_url = server.base.clone();
         let a = access();
@@ -1076,8 +1288,14 @@ mod tests {
         assert_eq!(result["report"]["text"]["usage"]["total_tokens"], 5);
         assert_eq!(result["report"]["text"]["finish_reason"], "stop");
         assert!(result["report"]["text"]["first_token_ms"].is_number());
-        assert_eq!(result["report"]["capabilities"]["image_input"]["state"], "unverified");
-        assert_eq!(result["report"]["capabilities"]["image_input"]["failure"], "network_or_gateway");
+        assert_eq!(
+            result["report"]["capabilities"]["image_input"]["state"],
+            "unverified"
+        );
+        assert_eq!(
+            result["report"]["capabilities"]["image_input"]["failure"],
+            "network_or_gateway"
+        );
     }
 
     #[tokio::test]
@@ -1092,24 +1310,40 @@ mod tests {
         a.probe_candidates.insert("tool_calls".into());
         let result = model_access_probe(&params(&p, &a)).await;
         assert_eq!(server.hits(), 2, "未声明候选不得发请求");
-        assert_eq!(result["report"]["capabilities"]["tool_calls"]["state"], "supported");
+        assert_eq!(
+            result["report"]["capabilities"]["tool_calls"]["state"],
+            "supported"
+        );
         let requests = server.requests();
         assert!(requests[0].contains("/chat/completions"));
         assert!(requests[1].contains("probe_noop"));
-        assert!(result["report"]["capabilities"].get("image_input").is_none());
+        assert!(result["report"]["capabilities"]
+            .get("image_input")
+            .is_none());
     }
 
     #[tokio::test]
     async fn thinking_uses_declared_mapping_not_model_name() {
         let _egress = EgressIsolation::new();
-        let server = ScriptedServer::start(vec![stream_reply(), reply(200, r#"{"model":"m","choices":[{"message":{"content":"o"},"finish_reason":"stop"}]}"#)]).await;
+        let server = ScriptedServer::start(vec![
+            stream_reply(),
+            reply(
+                200,
+                r#"{"model":"m","choices":[{"message":{"content":"o"},"finish_reason":"stop"}]}"#,
+            ),
+        ])
+        .await;
         let mut p = profile();
         p.base_url = server.base.clone();
         p.capabilities.image_input = false;
-        p.capability.thinking.protocol = crate::model::capability_contract::ThinkingProtocol::ReasoningEffort;
+        p.capability.thinking.protocol =
+            crate::model::capability_contract::ThinkingProtocol::ReasoningEffort;
         p.capability.thinking.efforts.insert(
             "normal".into(),
-            crate::model::capability_contract::ThinkingEffortMapping { effort: Some("low".into()), budget_tokens: None },
+            crate::model::capability_contract::ThinkingEffortMapping {
+                effort: Some("low".into()),
+                budget_tokens: None,
+            },
         );
         let mut a = access();
         a.probe_candidates.insert("thinking".into());
@@ -1117,8 +1351,14 @@ mod tests {
         assert_eq!(server.hits(), 2);
         assert!(server.requests()[1].contains("reasoning_effort"));
         assert!(server.requests()[1].contains("low"));
-        assert_eq!(result["report"]["capabilities"]["thinking.normal"]["state"], "supported");
-        assert_eq!(result["report"]["capabilities"]["thinking.normal"]["accepted_value"], "low");
+        assert_eq!(
+            result["report"]["capabilities"]["thinking.normal"]["state"],
+            "supported"
+        );
+        assert_eq!(
+            result["report"]["capabilities"]["thinking.normal"]["accepted_value"],
+            "low"
+        );
     }
 
     #[test]

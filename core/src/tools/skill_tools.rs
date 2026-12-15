@@ -780,8 +780,8 @@ mod tests {
     /// 断言对任意 3 个当前不可见技能都成立，避免固定样本掩盖回归。
     #[tokio::test]
     async fn bundled_skills_are_listed_and_loadable() {
-        use std::collections::HashSet;
         use std::collections::hash_map::RandomState;
+        use std::collections::HashSet;
         use std::hash::BuildHasher;
 
         let primary = resolve_skills_dir("skills");
@@ -874,10 +874,8 @@ mod tests {
     /// 返回空清单或隐去来源都算回归（模型会把空清单读成「没有技能」）。
     #[tokio::test]
     async fn list_skills_falls_back_with_explicit_source_when_sidecar_unavailable() {
-        let base = std::env::temp_dir().join(format!(
-            "mgt-list-skills-src-{}",
-            uuid::Uuid::new_v4()
-        ));
+        let base =
+            std::env::temp_dir().join(format!("mgt-list-skills-src-{}", uuid::Uuid::new_v4()));
         std::fs::create_dir_all(&base).unwrap();
         std::fs::write(
             base.join("alpha.yaml"),
@@ -902,7 +900,10 @@ mod tests {
         assert!(data.contains("alpha"), "本地技能必须可见: {data}");
         if crate::gateway::server::py_client().is_none() {
             assert!(data.contains("来源: 本地扫描"), "必须写明回落来源: {data}");
-            assert!(data.contains("侧车不可用"), "必须说明侧车为何不可用: {data}");
+            assert!(
+                data.contains("侧车不可用"),
+                "必须说明侧车为何不可用: {data}"
+            );
         }
         let _ = std::fs::remove_dir_all(&base);
     }
@@ -919,7 +920,8 @@ mod tests {
 
     #[tokio::test]
     async fn kb_search_injects_stable_citations_into_tool_context() {
-        let skills_dir = std::env::temp_dir().join(format!("mgt-kb-tool-cite-{}", uuid::Uuid::new_v4()));
+        let skills_dir =
+            std::env::temp_dir().join(format!("mgt-kb-tool-cite-{}", uuid::Uuid::new_v4()));
         std::fs::create_dir_all(&skills_dir).unwrap();
         let mut registry = ToolRegistry::new();
         register_skill_tools(&mut registry, skills_dir.clone());
@@ -929,19 +931,39 @@ mod tests {
         ingest_args.insert("title".to_string(), title);
         ingest_args.insert(
             "text".to_string(),
-            format!("Knowledge retrieval preserves source identity for audits. Unique marker {token}."),
+            format!(
+                "Knowledge retrieval preserves source identity for audits. Unique marker {token}."
+            ),
         );
-        let ingested = registry.execute_local_tool("kb_ingest", &ingest_args).await.unwrap();
-        assert!(matches!(ingested, ToolResult::Success { .. }), "{ingested:?}");
+        let ingested = registry
+            .execute_local_tool("kb_ingest", &ingest_args)
+            .await
+            .unwrap();
+        assert!(
+            matches!(ingested, ToolResult::Success { .. }),
+            "{ingested:?}"
+        );
 
         let mut search_args = HashMap::new();
         search_args.insert("query".to_string(), token);
-        let searched = registry.execute_local_tool("kb_search", &search_args).await.unwrap();
+        let searched = registry
+            .execute_local_tool("kb_search", &search_args)
+            .await
+            .unwrap();
         match searched {
             ToolResult::Success { data, .. } => {
-                assert!(data.contains("[S1]"), "工具上下文必须含稳定引用标号: {data}");
-                assert!(data.contains("kb://doc_"), "工具上下文必须含 KB 回链: {data}");
-                assert!(data.contains("/chunk/0"), "工具上下文必须含 chunk 位置: {data}");
+                assert!(
+                    data.contains("[S1]"),
+                    "工具上下文必须含稳定引用标号: {data}"
+                );
+                assert!(
+                    data.contains("kb://doc_"),
+                    "工具上下文必须含 KB 回链: {data}"
+                );
+                assert!(
+                    data.contains("/chunk/0"),
+                    "工具上下文必须含 chunk 位置: {data}"
+                );
             }
             other => panic!("kb_search 应成功: {other:?}"),
         }
@@ -950,19 +972,29 @@ mod tests {
 
     #[tokio::test]
     async fn duplicate_kb_ingest_does_not_claim_a_new_document_was_ingested() {
-        let skills_dir = std::env::temp_dir().join(format!("mgt-kb-tool-dup-{}", uuid::Uuid::new_v4()));
+        let skills_dir =
+            std::env::temp_dir().join(format!("mgt-kb-tool-dup-{}", uuid::Uuid::new_v4()));
         std::fs::create_dir_all(&skills_dir).unwrap();
         let mut registry = ToolRegistry::new();
         register_skill_tools(&mut registry, skills_dir.clone());
         let mut args = HashMap::new();
-        args.insert("title".to_string(), format!("duplicate-{}", uuid::Uuid::new_v4()));
+        args.insert(
+            "title".to_string(),
+            format!("duplicate-{}", uuid::Uuid::new_v4()),
+        );
         args.insert(
             "text".to_string(),
             "Duplicate ingestion reports the existing document instead of claiming a new index entry.".to_string(),
         );
-        let first = registry.execute_local_tool("kb_ingest", &args).await.unwrap();
+        let first = registry
+            .execute_local_tool("kb_ingest", &args)
+            .await
+            .unwrap();
         assert!(matches!(first, ToolResult::Success { .. }), "{first:?}");
-        let second = registry.execute_local_tool("kb_ingest", &args).await.unwrap();
+        let second = registry
+            .execute_local_tool("kb_ingest", &args)
+            .await
+            .unwrap();
         match second {
             ToolResult::Success { data, .. } => {
                 assert!(data.contains("未新增"), "重复摄取必须说明未新增: {data}");
@@ -976,14 +1008,21 @@ mod tests {
 
     #[tokio::test]
     async fn denoised_kb_ingest_does_not_claim_a_new_document_was_ingested() {
-        let skills_dir = std::env::temp_dir().join(format!("mgt-kb-tool-noise-{}", uuid::Uuid::new_v4()));
+        let skills_dir =
+            std::env::temp_dir().join(format!("mgt-kb-tool-noise-{}", uuid::Uuid::new_v4()));
         std::fs::create_dir_all(&skills_dir).unwrap();
         let mut registry = ToolRegistry::new();
         register_skill_tools(&mut registry, skills_dir.clone());
         let mut args = HashMap::new();
-        args.insert("title".to_string(), format!("noise-{}", uuid::Uuid::new_v4()));
+        args.insert(
+            "title".to_string(),
+            format!("noise-{}", uuid::Uuid::new_v4()),
+        );
         args.insert("text".to_string(), "hi".to_string());
-        let rejected = registry.execute_local_tool("kb_ingest", &args).await.unwrap();
+        let rejected = registry
+            .execute_local_tool("kb_ingest", &args)
+            .await
+            .unwrap();
         match rejected {
             ToolResult::Success { data, .. } => {
                 assert!(data.contains("未新增"), "判噪必须说明未新增: {data}");
@@ -1060,7 +1099,11 @@ mod tests {
         let blocked = run_tool(
             &registry,
             "use_skill",
-            &[("name", "new-vue-component"), ("workspace", ws), ("text", "做一个按钮")],
+            &[
+                ("name", "new-vue-component"),
+                ("workspace", ws),
+                ("text", "做一个按钮"),
+            ],
         )
         .await;
         println!("REUSE_CASE_A blocked={blocked:?}");
@@ -1074,7 +1117,10 @@ mod tests {
         let audits = CodeIntel::reuse_decisions(&workspace, 5).unwrap();
         assert_eq!(audits[0].decision, "blocked");
         assert_eq!(audits[0].skill, "new-vue-component");
-        assert!(audits[0].reason.contains("REUSE_SEARCH_REQUIRED"), "{audits:?}");
+        assert!(
+            audits[0].reason.contains("REUSE_SEARCH_REQUIRED"),
+            "{audits:?}"
+        );
 
         // 场景 B：查了但没命中 → 允许新建，关键词/空结果进审计。
         let searched = run_tool(
@@ -1084,11 +1130,18 @@ mod tests {
         )
         .await;
         println!("REUSE_CASE_B empty_search={searched:?}");
-        assert!(matches!(searched, ToolResult::Success { .. }), "{searched:?}");
+        assert!(
+            matches!(searched, ToolResult::Success { .. }),
+            "{searched:?}"
+        );
         let allowed = run_tool(
             &registry,
             "use_skill",
-            &[("name", "new-vue-component"), ("workspace", ws), ("text", "做 ZebraWidget")],
+            &[
+                ("name", "new-vue-component"),
+                ("workspace", ws),
+                ("text", "做 ZebraWidget"),
+            ],
         )
         .await;
         println!("REUSE_CASE_B allowed={allowed:?}");
@@ -1106,9 +1159,17 @@ mod tests {
         assert_eq!(audits[0].hit_count, 0);
 
         // 场景 C：查了且命中 → 不选即拦；复用放行；新建需用户明确要求 + 理由。
-        let searched = run_tool(&registry, "reuse_search", &[("query", "Button"), ("workspace", ws)]).await;
+        let searched = run_tool(
+            &registry,
+            "reuse_search",
+            &[("query", "Button"), ("workspace", ws)],
+        )
+        .await;
         println!("REUSE_CASE_C search={searched:?}");
-        assert!(matches!(searched, ToolResult::Success { .. }), "{searched:?}");
+        assert!(
+            matches!(searched, ToolResult::Success { .. }),
+            "{searched:?}"
+        );
         let undecided = run_tool(
             &registry,
             "use_skill",
@@ -1179,19 +1240,26 @@ mod tests {
             other => panic!("用户明确要求新造应豁免，实际 {other:?}"),
         }
         let audits = CodeIntel::reuse_decisions(&workspace, 10).unwrap();
-        assert!(audits
-            .iter()
-            .any(|a| a.decision == "new" && a.exemption == "user_request"
-                && a.reason.contains("全新视觉")));
+        assert!(audits.iter().any(|a| a.decision == "new"
+            && a.exemption == "user_request"
+            && a.reason.contains("全新视觉")));
         assert!(audits
             .iter()
             .any(|a| a.decision == "reuse" && a.hit_count > 0));
 
         // 非 UI 技能：完全不触发前置检查（不会误伤 commit 这类技能）。
-        let plain = run_tool(&registry, "use_skill", &[("name", "commit"), ("workspace", ws)]).await;
+        let plain = run_tool(
+            &registry,
+            "use_skill",
+            &[("name", "commit"), ("workspace", ws)],
+        )
+        .await;
         match &plain {
             ToolResult::Success { data, .. } => {
-                assert!(!data.contains("复用前置检查"), "非 UI 技能不应出现前置检查提示: {data}")
+                assert!(
+                    !data.contains("复用前置检查"),
+                    "非 UI 技能不应出现前置检查提示: {data}"
+                )
             }
             other => panic!("非 UI 技能应正常执行，实际 {other:?}"),
         }

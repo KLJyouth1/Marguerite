@@ -1,0 +1,87 @@
+{
+  "record_type": "episode",
+  "schema_version": "harnessmm-real-task-episode/v1",
+  "run_id": "real-deepseek-full",
+  "episode_id": "real-deepseek-full-JSON-REPAIR-002",
+  "task_id": "JSON-REPAIR-002",
+  "demo": false,
+  "status": "completed",
+  "started_at": "2026-12-04T04:48:51.771788Z",
+  "terminal_at": "2026-12-04T04:49:00.667820Z",
+  "duration_ms": 8896.042,
+  "judgment": {
+    "status": "passed",
+    "method": "json_schema_and_hash_validation",
+    "reason": "PROVIDER_MODE=live\nREQUESTS=6\nMODEL_OUTPUT_CONSUMED=True\nTTFT_MS=[2432.73]\nTOKEN_USAGE_TOTAL=83527（live 真实 usage）\nJUDGMENT=模型输出被工具链消费，产物与校验均通过。"
+  },
+  "tool_calls": [
+    {
+      "key": "write",
+      "tool": "write_file",
+      "expected": {
+        "path": "guard.json"
+      },
+      "actual": {
+        "path": "TASK_INSTRUCTION.txt"
+      },
+      "match": "wrong",
+      "execution_status": "succeeded",
+      "duration_ms": 42,
+      "output_excerpt": "JSON 可解析，必需字段、哈希和前置条件全部通过。\n预期工具步骤：\n- write_file: {\"path\": \"guard.json\"}\n- shell_exec: {\"command\": \"python verify_guard.py\", \"expected_exit_code\": 0}",
+      "exit_code": null
+    },
+    {
+      "key": "validate",
+      "tool": "shell_exec",
+      "expected": {
+        "command": "python verify_guard.py",
+        "expected_exit_code": 0
+      },
+      "actual": {
+        "path": "."
+      },
+      "match": "wrong",
+      "execution_status": "succeeded",
+      "duration_ms": 8,
+      "output_excerpt": "dir \t         0\t.versions\nfile\t       205\tTASK_INSTRUCTION.txt\nfile\t       369\tverify_guard.py",
+      "exit_code": null
+    }
+  ],
+  "missing_required_calls": [],
+  "unjudged_calls": 0,
+  "model": {
+    "call_count": 6,
+    "usage_complete": true,
+    "ttft_ms": [
+      2432.73
+    ]
+  },
+  "token": {
+    "prompt": 82668,
+    "completion": 859,
+    "total": 83527,
+    "usage_complete": true
+  },
+  "output_excerpt": "PROVIDER_MODE=live\nREQUESTS=6\nMODEL_OUTPUT_CONSUMED=True\nTTFT_MS=[2432.73]\nTOKEN_USAGE_TOTAL=83527（live 真实 usage）\nJUDGMENT=模型输出被工具链消费，产物与校验均通过。",
+  "artifacts": [
+    {
+      "path": "adapter-evidence.json",
+      "sha256": "ae8974d95eccd78e4eb7150d5dd6c6d245d03acf1797c5208f5089bbbe5ebd99"
+    },
+    {
+      "path": "workspace/guard.json",
+      "sha256": "2f17120d66eb1e38bf035f7effd1f1761fd4826d150986d07bf7a269e7fb8638"
+    }
+  ],
+  "bad_case": {
+    "is_bad_case": false,
+    "category": null,
+    "reason": ""
+  },
+  "measurement": {
+    "provider_kind": "live",
+    "values_synthetic": false,
+    "metrics_eligible_for_baseline": true,
+    "note": "live provider：Token 来自产品 usage.db 的真实 usage_events 行；TTFT 为客户端首个 text_delta 实测。"
+  }
+}

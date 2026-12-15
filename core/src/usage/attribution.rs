@@ -79,11 +79,12 @@ impl UsageAttribution {
         total_tokens: u64,
         cache_read_tokens: Option<u64>,
     ) -> Result<Self, AttributionError> {
-        let expected = prompt_tokens.checked_add(completion_tokens).ok_or(
-            AttributionError::Overflow {
-                field: "total_tokens",
-            },
-        )?;
+        let expected =
+            prompt_tokens
+                .checked_add(completion_tokens)
+                .ok_or(AttributionError::Overflow {
+                    field: "total_tokens",
+                })?;
         if total_tokens != expected {
             return Err(AttributionError::TotalMismatch {
                 prompt_tokens,
@@ -152,11 +153,11 @@ impl UsageAttribution {
                 field: "total_tokens",
             })?;
         let cache_read = match (self.cache_read_tokens, increment.cache_read_tokens) {
-            (Some(left), Some(right)) => Some(left.checked_add(right).ok_or(
-                AttributionError::Overflow {
+            (Some(left), Some(right)) => {
+                Some(left.checked_add(right).ok_or(AttributionError::Overflow {
                     field: "cache_read_tokens",
-                },
-            )?),
+                })?)
+            }
             (Some(value), None) | (None, Some(value)) => Some(value),
             (None, None) => None,
         };

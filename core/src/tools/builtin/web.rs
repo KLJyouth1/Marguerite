@@ -18,7 +18,8 @@ const SHELL_FAIL_LIMIT: u32 = 3;
 /// 最近一次失败签名（`shell|command`）与连续失败次数。进程级：换会话也不清零，
 /// 避免「新一次对话」把同一坏命令的失败历史洗掉。
 fn shell_fail_streak() -> &'static std::sync::Mutex<Option<(String, u32)>> {
-    static S: std::sync::OnceLock<std::sync::Mutex<Option<(String, u32)>>> = std::sync::OnceLock::new();
+    static S: std::sync::OnceLock<std::sync::Mutex<Option<(String, u32)>>> =
+        std::sync::OnceLock::new();
     S.get_or_init(|| std::sync::Mutex::new(None))
 }
 
@@ -28,7 +29,9 @@ fn shell_streak_key(shell: ExecShell, cmd: &str) -> String {
 
 /// 熔断判定：命中返回给模型的错误文案，未命中返回 `None`。
 fn shell_circuit_open(key: &str) -> Option<String> {
-    let guard = shell_fail_streak().lock().unwrap_or_else(|e| e.into_inner());
+    let guard = shell_fail_streak()
+        .lock()
+        .unwrap_or_else(|e| e.into_inner());
     match guard.as_ref() {
         Some((k, n)) if k == key && *n >= SHELL_FAIL_LIMIT => Some(format!(
             "[工具熔断] 这条命令已连续 {n} 次以同一错误失败，本次不再执行。\
@@ -42,7 +45,9 @@ fn shell_circuit_open(key: &str) -> Option<String> {
 
 /// 记录执行结果：成功清零；失败按签名累加。
 fn record_shell_outcome(key: String, exit_code: i32) {
-    let mut guard = shell_fail_streak().lock().unwrap_or_else(|e| e.into_inner());
+    let mut guard = shell_fail_streak()
+        .lock()
+        .unwrap_or_else(|e| e.into_inner());
     if exit_code == 0 {
         *guard = None;
         return;
@@ -92,10 +97,14 @@ pub(crate) fn shell_exec_tool(
             let ws = workspace.clone();
             let guard = guard.clone();
             Box::pin(async move {
-                let cmd = args.get("command").ok_or_else(|| anyhow!("missing 'command'"))?;
+                let cmd = args
+                    .get("command")
+                    .ok_or_else(|| anyhow!("missing 'command'"))?;
                 let timeout = match args.get("timeout_sec").and_then(|t| t.parse::<u64>().ok()) {
                     // 上限与 agent 工具回路的 900s 对齐：再长就该走长任务队列而不是 shell。
-                    Some(s) => Duration::from_secs(s.clamp(MIN_FETCH_TIMEOUT_SECS, MAX_FETCH_TIMEOUT_SECS)),
+                    Some(s) => {
+                        Duration::from_secs(s.clamp(MIN_FETCH_TIMEOUT_SECS, MAX_FETCH_TIMEOUT_SECS))
+                    }
                     None => DEFAULT_TIMEOUT,
                 };
                 let shell = match args
@@ -131,11 +140,7 @@ pub(crate) fn shell_exec_tool(
                 }
                 // cwd 限定工作区内：模型给的是相对路径（多根会话可命中任一登记根）；
                 // 越界按既有文案报告根目录。
-                let cwd = match args
-                    .get("cwd")
-                    .map(|s| s.trim())
-                    .filter(|s| !s.is_empty())
-                {
+                let cwd = match args.get("cwd").map(|s| s.trim()).filter(|s| !s.is_empty()) {
                     Some(raw) => match ws.resolve(raw) {
                         Ok(p) => p,
                         Err(e) => return err(format!("{e}"), "INVALID_PATH"),
@@ -192,8 +197,8 @@ pub(crate) fn shell_exec_tool(
                         }
                     }
                     crate::sandbox::provider::ConfiguredBackend::Docker => {
-                        let caps = crate::sandbox::docker::DockerSandboxProvider::new()
-                            .capabilities();
+                        let caps =
+                            crate::sandbox::docker::DockerSandboxProvider::new().capabilities();
                         return err(
                             format!("沙箱后端 docker 不可用（unsupported）：{}", caps.reason),
                             "SANDBOX_UNSUPPORTED",
@@ -203,13 +208,24 @@ pub(crate) fn shell_exec_tool(
                 match exec_result {
                     Ok(o) => {
                         record_shell_outcome(streak_key, o.exit_code);
-                        let after = snapshot_all_roots(&ws);
-                        let registered = crate::tools::file_change::register_workspace_diff(
-                            &before,
-                            &after,
-                            &current_session(),
-                            "generated",
-                        );
+                        // 审计 CTL-12：大仓里「命令前后各一次全树快照」是每条命令的固定
+                        // 开销。命令前快照一旦被条数上限截断，差分注定无法登记
+                        // （`register_workspace_diff` 遇到截断只会记日志返回 0），
+                        // 此时再扫一遍命令后快照是纯浪费——直接跳过，成本砍半。
+                        let registered = if before.truncated {
+                            tracing::info!(
+                                "命令前快照已被条数上限截断（工作区过大），跳过命令后快照与产物差分（不猜）"
+                            );
+                            0
+                        } else {
+                            let after = snapshot_all_roots(&ws);
+                            crate::tools::file_change::register_workspace_diff(
+                                &before,
+                                &after,
+                                &current_session(),
+                                "generated",
+                            )
+                        };
                         // 登记条数按 info 留痕（含 0）：「命令成功但登记 0 条」是
                         // 「产物面板空」的另一半根因，此前完全不可见。
                         tracing::info!(
@@ -219,8 +235,10 @@ pub(crate) fn shell_exec_tool(
                             "命令产物差分登记完成"
                         );
                         let trunc = if o.truncated {
-                            format!("\n[输出已截断：超过 {} 字节，仅保留前 {} 字节]",
-                                max_output, max_output)
+                            format!(
+                                "\n[输出已截断：超过 {} 字节，仅保留前 {} 字节]",
+                                max_output, max_output
+                            )
                         } else {
                             String::new()
                         };
@@ -382,7 +400,7 @@ pub(crate) fn extract_readable(html: &str, max_chars: usize) -> String {
 ///
 /// 修复：自定义重定向策略，对**每一跳**目标重新过 [`SsrfGuard::check`]；
 /// 并设置整体请求超时。
-pub(crate) fn guarded_http_client(ssrf: &Arc<SsrfGuard>) -> reqwest::Client {
+pub(crate) fn guarded_http_client(ssrf: &Arc<SsrfGuard>) -> Result<reqwest::Client, String> {
     let guard = ssrf.clone();
     reqwest::Client::builder()
         .timeout(std::time::Duration::from_secs(30))
@@ -398,7 +416,9 @@ pub(crate) fn guarded_http_client(ssrf: &Arc<SsrfGuard>) -> reqwest::Client {
             attempt.follow()
         }))
         .build()
-        .unwrap_or_else(|_| reqwest::Client::new())
+        // 审计 CTL-10：原先失败时回退到无超时、无逐跳 SSRF 复检的裸 Client，
+        // 等于把「防内网」降级成「不防」。构建失败必须 fail-closed。
+        .map_err(|e| format!("http client init failed: {e}"))
 }
 
 pub(crate) fn web_fetch_tool(ssrf: Arc<SsrfGuard>) -> Box<dyn ToolExecutor> {
@@ -417,7 +437,11 @@ pub(crate) fn web_fetch_tool(ssrf: Arc<SsrfGuard>) -> Box<dyn ToolExecutor> {
                     return err(blocked.message().to_string(), blocked.code());
                 }
                 let max: usize = args.get("max_chars").and_then(|m| m.parse().ok()).unwrap_or(8000);
-                let resp = match guarded_http_client(&ssrf).get(url).send().await {
+                let client = match guarded_http_client(&ssrf) {
+                    Ok(c) => c,
+                    Err(e) => return err(e, "NET_ERROR"),
+                };
+                let resp = match client.get(url).send().await {
                     Ok(r) => r,
                     Err(e) => return err(format!("request failed: {}", e), "NET_ERROR"),
                 };
@@ -456,7 +480,10 @@ pub(crate) fn http_request_tool(ssrf: Arc<SsrfGuard>) -> Box<dyn ToolExecutor> {
                 if let Err(blocked) = crate::sandbox::policy_store::egress_guard::check() {
                     return err(blocked.message().to_string(), blocked.code());
                 }
-                let client = guarded_http_client(&ssrf);
+                let client = match guarded_http_client(&ssrf) {
+                    Ok(c) => c,
+                    Err(e) => return err(e, "NET_ERROR"),
+                };
                 let mut req = client.request(
                     reqwest::Method::from_bytes(method.as_bytes()).map_err(|_| anyhow!("bad method"))?,
                     url,
@@ -495,7 +522,6 @@ pub(crate) struct BrowserEntry {
 
 pub(crate) const BROWSER_SESSION_TTL: Duration = Duration::from_secs(600);
 pub(crate) const BROWSER_SESSION_MAX: usize = 8;
-
 
 // MAGIC-NUMBERS: 以下常量替代原先散落在调用点的裸数字。
 /// 网页抓取超时的上下界（秒）。
@@ -591,4 +617,3 @@ mod egress_tests {
         assert_eq!(server.hits(), before_blocked, "开启后 Web 不得发请求");
     }
 }
-

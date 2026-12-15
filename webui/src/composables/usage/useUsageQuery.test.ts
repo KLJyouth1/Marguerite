@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from 'vitest'
 import {
   naturalRangeStartMs,
   normalizeUsageQueryResponse,
+  normalizeUsageStatusResponse,
   requestUsageSnapshot,
   usagePresetForRange,
   type UsageRpc,
@@ -256,6 +257,32 @@ describe('usage.query compatibility client', () => {
     expect(call).toHaveBeenCalledTimes(1)
     expect(result.mode).toBe('session_approximation')
     expect(result.totals).toMatchObject({ sessions: 2, totalTokens: 7, cost: 0.4 })
+  })
+
+  it('rolls unavailable legacy session pricing into the total instead of showing zero', () => {
+    const result = normalizeUsageStatusResponse({
+      totalSessions: 1,
+      totalTokens: 1200,
+      sessions: [{
+        sessionKey: 'unpriced-legacy',
+        inputTokens: 1000,
+        outputTokens: 200,
+        costUsd: null,
+        costSource: 'unavailable',
+        missingCostEntries: 1,
+        estimatedEventCount: 0,
+      }],
+    }, 'all', 'UTC', new Date('2026-12-12T00:00:00Z'))
+
+    expect(result.totals).toMatchObject({
+      cost: 0,
+      costSource: 'unavailable',
+      missingCostEntries: 1,
+      estimatedEventCount: 0,
+      eventCount: 1,
+    })
+    expect(result.totals.costSourceCounts).toEqual({ unavailable: 1 })
+    expect(result.coverage.reasonCodes).toContain('usage_unavailable')
   })
 
   it('silently disables a missing method for the connection and falls back', async () => {

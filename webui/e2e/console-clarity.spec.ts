@@ -34,9 +34,13 @@ test.describe('Console clarity', () => {
     const settingsRow = page.locator('.sidebar-foot .sidebar-fn-item')
     await expect(settingsRow).toHaveAttribute('data-icon', 'settings')
     await expect(page.locator('.sidebar-nav-group-toggle')).toHaveCount(0)
-    await expect(page.locator('.sidebar-core .sidebar-fn-label')).toHaveText([
-      'Overview', 'Skills & Channels', 'Cron',
+    await expect(page.locator('.sidebar-core')).toHaveCount(0)
+    await expect(page.locator('.workspace-rail__nav').first().getByRole('button')).toHaveText([
+      'Home', 'Projects', 'Assets',
     ])
+    await page.getByTestId('workspace-all-tools').click()
+    await expect(page.locator('[data-tools-path="/skills"]')).toHaveCount(1)
+    await expect(page.locator('[data-tools-path="/cron"]')).toHaveCount(1)
   })
 
   test('/health deep link redirects to /overview with the readiness report inline', async ({ page }) => {
@@ -60,7 +64,8 @@ test.describe('Console clarity', () => {
     await page.getByRole('menuitem', { name: /View runtime logs/ }).click()
     await expect(page).toHaveURL(/\/logs$/)
     await expect(page.getByRole('heading', { name: 'Logs', level: 1 })).toBeVisible()
-    await expect(page.locator('.sidebar-core').getByRole('link', { name: 'Overview' }))
+    await page.getByTestId('workspace-all-tools').click()
+    await expect(page.locator('[data-tools-path="/logs"]'))
       .toHaveClass(/is-active/)
 
     const breadcrumb = page.getByRole('navigation', { name: 'Breadcrumb' })

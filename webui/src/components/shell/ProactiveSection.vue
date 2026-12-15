@@ -470,7 +470,7 @@ async function enqueue(): Promise<void> {
 
 .prov-proactive__item {
   display: grid;
-  gap: 4px;
+  gap: var(--sp-1);
   padding: var(--sp-2);
   border: 1px solid var(--hairline);
   border-radius: var(--radius-sm);
@@ -501,7 +501,7 @@ async function enqueue(): Promise<void> {
   flex: 1 1 160px;
   min-height: 26px;
   padding: 0 var(--sp-2);
-  border: 1px solid var(--border);
+  border: 1px solid var(--border-strong);
   border-radius: var(--radius-sm);
   background: var(--bg-elevated);
   color: var(--text);

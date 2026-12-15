@@ -166,8 +166,8 @@ onBeforeUnmount(unsubscribe)
 .swarm-popover__head {
   display: flex;
   align-items: center;
-  gap: 6px;
-  padding: 8px 12px;
+  gap: var(--sp-2);
+  padding: var(--sp-2) var(--sp-3);
   border-bottom: 1px solid var(--border);
   color: var(--text-dim);
   font-size: var(--fs-xs);
@@ -175,14 +175,14 @@ onBeforeUnmount(unsubscribe)
   letter-spacing: 0.02em;
 }
 .swarm-popover__body {
-  padding: 10px 12px 12px;
+  padding: var(--sp-3) var(--sp-3) var(--sp-3);
 }
 .swarm-popover__row {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 10px;
-  padding: 5px 0;
+  gap: var(--sp-3);
+  padding: var(--sp-1) 0;
 }
 .swarm-popover__label {
   color: var(--text-muted);
@@ -217,12 +217,12 @@ onBeforeUnmount(unsubscribe)
 }
 .swarm-popover__sizes {
   display: flex;
-  gap: 4px;
+  gap: var(--sp-1);
 }
 .swarm-popover__size {
   min-width: 30px;
   height: 26px;
-  padding: 0 6px;
+  padding: 0 var(--sp-2);
   border: 1px solid var(--border);
   border-radius: var(--radius-sm);
   background: transparent;
@@ -239,8 +239,8 @@ onBeforeUnmount(unsubscribe)
 .swarm-popover__hint {
   display: flex;
   align-items: flex-start;
-  gap: 5px;
-  margin: 8px 0 0;
+  gap: var(--sp-1);
+  margin: var(--sp-2) 0 0;
   color: var(--text-dim);
   font-size: var(--fs-xs);
   line-height: 1.5;
@@ -249,14 +249,14 @@ onBeforeUnmount(unsubscribe)
   font-family: var(--font-mono, ui-monospace, monospace);
 }
 .swarm-popover__feed {
-  margin-top: 10px;
+  margin-top: var(--sp-3);
   border-top: 1px solid var(--border);
-  padding-top: 8px;
+  padding-top: var(--sp-2);
   max-height: 220px;
   overflow-y: auto;
   display: flex;
   flex-direction: column;
-  gap: 5px;
+  gap: var(--sp-1);
 }
 .swarm-popover__feed-item {
   display: flex;

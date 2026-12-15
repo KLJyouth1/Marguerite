@@ -90,8 +90,8 @@ fn probe(path: &Path) -> Result<VideoInfo, String> {
             String::from_utf8_lossy(&output.stderr).trim()
         ));
     }
-    let json: serde_json::Value =
-        serde_json::from_slice(&output.stdout).map_err(|e| format!("ffprobe 输出不是 JSON：{e}"))?;
+    let json: serde_json::Value = serde_json::from_slice(&output.stdout)
+        .map_err(|e| format!("ffprobe 输出不是 JSON：{e}"))?;
     let stream = json
         .get("streams")
         .and_then(|s| s.get(0))
@@ -164,7 +164,8 @@ fn report_skip(pipeline: &str, test_name: &str, missing: &[String], expected: &s
     println!();
 }
 
-const RUN_HINT: &str = "cargo test -p marguerite-core --test animation_pipelines_e2e -- --ignored --nocapture";
+const RUN_HINT: &str =
+    "cargo test -p marguerite-core --test animation_pipelines_e2e -- --ignored --nocapture";
 
 // ───────────────────────── web_video：HTML/CSS/JS → mp4 ─────────────────────────
 
@@ -188,7 +189,12 @@ async fn web_video_produces_real_mp4() {
         missing.push(ffmpeg_bin::missing_message("ffprobe"));
     }
     if !missing.is_empty() {
-        report_skip("web_video", "web_video_produces_real_mp4", &missing, expected);
+        report_skip(
+            "web_video",
+            "web_video_produces_real_mp4",
+            &missing,
+            expected,
+        );
         return;
     }
 
@@ -216,7 +222,10 @@ async fn web_video_produces_real_mp4() {
     args.insert("height".to_string(), "360".to_string());
     args.insert("timeout_seconds".to_string(), "180".to_string());
 
-    let data = expect_success(tool.execute(&args).await.expect("execute 不应 panic"), "web_video");
+    let data = expect_success(
+        tool.execute(&args).await.expect("execute 不应 panic"),
+        "web_video",
+    );
     let (size, info) = assert_real_mp4(&dir.join("web.mp4"));
     let _ = std::fs::remove_dir_all(&dir);
 
@@ -227,7 +236,11 @@ async fn web_video_produces_real_mp4() {
 
     assert_eq!(info.codec, "h264", "web_video 产物编码必须是 h264");
     assert_eq!(info.pix_fmt, "yuv420p", "必须满足 libx264/yuv420p 约定");
-    assert_eq!((info.width, info.height), (640, 360), "分辨率必须等于请求的视口");
+    assert_eq!(
+        (info.width, info.height),
+        (640, 360),
+        "分辨率必须等于请求的视口"
+    );
     // 0.6s × 10fps = 6 帧。
     assert_eq!(info.frames, 6, "ffprobe 数出的帧数应等于 duration×fps");
     assert!(
@@ -258,7 +271,12 @@ async fn code_video_produces_real_mp4() {
         missing.push(ffmpeg_bin::missing_message("ffprobe"));
     }
     if !missing.is_empty() {
-        report_skip("code_video", "code_video_produces_real_mp4", &missing, expected);
+        report_skip(
+            "code_video",
+            "code_video_produces_real_mp4",
+            &missing,
+            expected,
+        );
         return;
     }
 
@@ -273,7 +291,10 @@ async fn code_video_produces_real_mp4() {
     args.insert("chars_per_second".to_string(), "120".to_string());
     args.insert("tail_seconds".to_string(), "0.5".to_string());
 
-    let data = expect_success(tool.execute(&args).await.expect("execute 不应 panic"), "code_video");
+    let data = expect_success(
+        tool.execute(&args).await.expect("execute 不应 panic"),
+        "code_video",
+    );
     let (size, info) = assert_real_mp4(&dir.join("code.mp4"));
     let _ = std::fs::remove_dir_all(&dir);
 
@@ -284,8 +305,15 @@ async fn code_video_produces_real_mp4() {
 
     assert_eq!(info.codec, "h264", "code_video 产物编码必须是 h264");
     assert_eq!(info.pix_fmt, "yuv420p", "必须满足 libx264/yuv420p 约定");
-    assert_eq!((info.width, info.height), (1280, 720), "默认分辨率应为 1280x720");
-    assert_eq!(info.frames, 8, "12 步 ÷ 120cps + 0.5s 静置 @12fps 应得 8 帧");
+    assert_eq!(
+        (info.width, info.height),
+        (1280, 720),
+        "默认分辨率应为 1280x720"
+    );
+    assert_eq!(
+        info.frames, 8,
+        "12 步 ÷ 120cps + 0.5s 静置 @12fps 应得 8 帧"
+    );
     assert!(
         (info.duration_secs - 8.0 / 12.0).abs() <= 0.15,
         "时长应约为 {:.3}s，实际 {:.3}s",
@@ -310,7 +338,12 @@ async fn manim_video_produces_real_mp4() {
 
     if ffprobe_exe().is_none() {
         let missing = vec![ffmpeg_bin::missing_message("ffprobe")];
-        report_skip("manim_video", "manim_video_produces_real_mp4", &missing, expected);
+        report_skip(
+            "manim_video",
+            "manim_video_produces_real_mp4",
+            &missing,
+            expected,
+        );
         return;
     }
 
@@ -359,7 +392,11 @@ async fn manim_video_produces_real_mp4() {
 
     assert_eq!(info.codec, "h264", "Manim 产物编码必须是 h264");
     assert_eq!(info.pix_fmt, "yuv420p", "必须满足 yuv420p 约定");
-    assert_eq!((info.width, info.height), (854, 480), "quality=low 应为 854x480");
+    assert_eq!(
+        (info.width, info.height),
+        (854, 480),
+        "quality=low 应为 854x480"
+    );
     assert!(
         (3..=45).contains(&info.frames),
         "0.6s @15fps 预期约 9 帧，实际 {} 帧（允许 3–45）",

@@ -43,11 +43,8 @@ async fn read_request(socket: &mut tokio::net::TcpStream) -> Vec<u8> {
     let mut bytes = Vec::new();
     let mut chunk = [0u8; 4096];
     for _ in 0..16 {
-        let Ok(Ok(read)) = tokio::time::timeout(
-            Duration::from_millis(100),
-            socket.read(&mut chunk),
-        )
-        .await
+        let Ok(Ok(read)) =
+            tokio::time::timeout(Duration::from_millis(100), socket.read(&mut chunk)).await
         else {
             break;
         };
@@ -185,6 +182,8 @@ async fn real_chat_send_selects_explainably_after_mcp_is_assembled() {
         // 该用例的 KB 服务是纯 HTTP mock：无数据库 DSN，也不注入宿主密钥。
         dsn: None,
         secret_env: Vec::new(),
+        bearer_token_env: None,
+        bearer_token_ref: None,
     });
     Config::set_config_dir_override(root.clone());
     config.save().expect("save isolated selection config");
@@ -223,7 +222,9 @@ async fn real_chat_send_selects_explainably_after_mcp_is_assembled() {
         }
     };
     match terminal {
-        None => panic!("30s 内未收到本轮终态（Done/Error）：后台回合仍在运行或事件未桥接到 ctx.bus"),
+        None => {
+            panic!("30s 内未收到本轮终态（Done/Error）：后台回合仍在运行或事件未桥接到 ctx.bus")
+        }
         Some(event) if event.r#type == EventType::Error => {
             panic!("回合以 Error 终态结束（不是选择问题）：{}", event.payload)
         }
@@ -245,9 +246,7 @@ async fn real_chat_send_selects_explainably_after_mcp_is_assembled() {
     let activation = CapabilityRouter::global()
         .activation(&session, message)
         .unwrap_or_else(|| {
-            panic!(
-                "本轮未产生能力选择决策：会话 {session} 没有 route_mixed 结果（选择未发生）"
-            )
+            panic!("本轮未产生能力选择决策：会话 {session} 没有 route_mixed 结果（选择未发生）")
         });
     let decision = activation.decision;
 

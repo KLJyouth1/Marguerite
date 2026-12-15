@@ -1,0 +1,25 @@
+schema_version: 1
+module_path: core_engine/orchestra_core/agent_runtime_persona/obs_mod_stream_loop
+title: Agent 观测与超时解析
+scope:
+    - core/src/agent/obs.rs
+    - core/src/agent/mod.rs
+    - core/src/agent/timeout_resolver.rs
+source_files: []
+depends_on: []
+related_to: []
+kk_module_id: 9c530af0-9e08-4bc3-bede-78c49972706d
+kk_ordinal: 7
+kk_cards:
+    architecture_design:
+        id: 85f5c2bf-2476-4ca9-ae49-0a8b056a4199
+        title: Agent 观测与超时解析
+    coding_conventions:
+        id: a3402681-0f53-490e-8e00-5dc565be1133
+        title: Agent 观测与超时解析
+    overview:
+        id: e4ba0973-9328-4ec6-a0f4-3cc7b25f5080
+        title: Agent 观测与超时解析
+    tech_stack:
+        id: f7812286-dc03-4cb7-bb34-b079073fece6
+        title: Agent 观测与超时解析

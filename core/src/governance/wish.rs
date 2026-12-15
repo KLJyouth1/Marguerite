@@ -19,9 +19,7 @@
 
 use serde::{Deserialize, Serialize};
 
-use crate::governance::brief::{
-    HardConstraint, HardConstraintKind, RequirementBrief,
-};
+use crate::governance::brief::{HardConstraint, HardConstraintKind, RequirementBrief};
 
 /// 任务大类（决定默认交付物、默认假设、任务分解模板）。
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -87,10 +85,7 @@ impl TaskKind {
 
     /// 该类任务是否「有画面」（决定视觉风格/交互是否该给默认值）。
     pub fn is_visual(self) -> bool {
-        matches!(
-            self,
-            TaskKind::WebApp | TaskKind::ThreeD | TaskKind::Game
-        )
+        matches!(self, TaskKind::WebApp | TaskKind::ThreeD | TaskKind::Game)
     }
 
     /// 该类任务建议优先使用的工具（写进提示词，避免模型「手里有锤子却用牙咬」）。
@@ -102,7 +97,12 @@ impl TaskKind {
             }
             TaskKind::Media => &["media", "write_file"],
             TaskKind::Document => &["office_automation", "write_file", "read_file"],
-            TaskKind::Automation => &["system_control", "computer_use", "shell_exec", "process_manage"],
+            TaskKind::Automation => &[
+                "system_control",
+                "computer_use",
+                "shell_exec",
+                "process_manage",
+            ],
             TaskKind::Research => &["web_search", "web_fetch", "browser", "write_file"],
             TaskKind::Code => &["read_file", "edit_file", "shell_exec", "grep", "git"],
             TaskKind::Unknown => &["web_search", "read_file", "write_file"],
@@ -213,20 +213,71 @@ const CONSTRAINT_RULES: &[(&[&str], HardConstraintKind, &str)] = &[
 
 /// 模糊词表：这些词本身不是需求，必须被翻译成具体决定。
 const VAGUE_WORDS: &[&str] = &[
-    "炫酷", "酷炫", "好看", "漂亮", "高级感", "大气", "差不多", "随便", "大概", "你看着办",
-    "手感不对", "不太对", "感觉不对", "再快点", "再慢点", "优化一下", "改好看点",
+    "炫酷",
+    "酷炫",
+    "好看",
+    "漂亮",
+    "高级感",
+    "大气",
+    "差不多",
+    "随便",
+    "大概",
+    "你看着办",
+    "手感不对",
+    "不太对",
+    "感觉不对",
+    "再快点",
+    "再慢点",
+    "优化一下",
+    "改好看点",
 ];
 
 /// 任务型输入的动作词（用于区分「闲聊/提问」与「让我干活」）。
 const WISH_MARKERS: &[&str] = &[
-    "做", "写", "生成", "帮我", "给我", "搞", "弄", "改", "修", "部署", "爬", "整理",
-    "转", "剪", "训练", "分析", "调研", "查", "搭", "建", "画", "设计", "实现", "重构",
-    "导出", "合并", "拆分", "压缩", "翻译", "总结", "对比", "监控", "自动化", "批量",
+    "做",
+    "写",
+    "生成",
+    "帮我",
+    "给我",
+    "搞",
+    "弄",
+    "改",
+    "修",
+    "部署",
+    "爬",
+    "整理",
+    "转",
+    "剪",
+    "训练",
+    "分析",
+    "调研",
+    "查",
+    "搭",
+    "建",
+    "画",
+    "设计",
+    "实现",
+    "重构",
+    "导出",
+    "合并",
+    "拆分",
+    "压缩",
+    "翻译",
+    "总结",
+    "对比",
+    "监控",
+    "自动化",
+    "批量",
 ];
 
 /// 纯提问的标记（即使含动作词，也优先按「提问」处理）。
 const QUESTION_MARKERS: &[&str] = &[
-    "是什么", "为什么", "怎么理解", "有什么区别", "能不能解释", "是什么意思",
+    "是什么",
+    "为什么",
+    "怎么理解",
+    "有什么区别",
+    "能不能解释",
+    "是什么意思",
 ];
 
 pub struct WishParser;
@@ -265,12 +316,11 @@ impl WishParser {
 
         // ── 六要素：先抽原文，再按 kind 补默认假设 ──
         let goal = text.to_string();
-        let deliverable = extract_deliverable(&lower, kind)
-            .unwrap_or_else(|| {
-                let d = default_deliverable(kind);
-                assumptions.push(format!("未说明交付格式 → 按「{d}」产出"));
-                d
-            });
+        let deliverable = extract_deliverable(&lower, kind).unwrap_or_else(|| {
+            let d = default_deliverable(kind);
+            assumptions.push(format!("未说明交付格式 → 按「{d}」产出"));
+            d
+        });
         let tech_floor = extract_tech_floor(&lower).unwrap_or_else(|| {
             let t = default_tech_floor(kind);
             assumptions.push(format!("未指定技术栈 → {t}"));
@@ -355,39 +405,108 @@ fn detect_kind(lower: &str) -> TaskKind {
     const RULES: &[(TaskKind, &[(&str, u32)])] = &[
         (
             TaskKind::Game,
-            &[("游戏", 2), ("fps", 2), ("射击", 2), ("闯关", 1), ("小游戏", 2), ("game", 1)],
+            &[
+                ("游戏", 2),
+                ("fps", 2),
+                ("射击", 2),
+                ("闯关", 1),
+                ("小游戏", 2),
+                ("game", 1),
+            ],
         ),
         (
             TaskKind::ThreeD,
-            &[("3d", 2), ("three.js", 2), ("threejs", 2), ("分子", 2), ("渲染", 2), ("建模", 2), ("模型", 1), ("场景", 1)],
+            &[
+                ("3d", 2),
+                ("three.js", 2),
+                ("threejs", 2),
+                ("分子", 2),
+                ("渲染", 2),
+                ("建模", 2),
+                ("模型", 1),
+                ("场景", 1),
+            ],
         ),
         (
             TaskKind::Media,
-            &[("视频", 2), ("音频", 2), ("剪辑", 2), ("转码", 2), ("抽帧", 2), ("封面", 1), ("图片处理", 2), ("压缩视频", 2)],
+            &[
+                ("视频", 2),
+                ("音频", 2),
+                ("剪辑", 2),
+                ("转码", 2),
+                ("抽帧", 2),
+                ("封面", 1),
+                ("图片处理", 2),
+                ("压缩视频", 2),
+            ],
         ),
         (
             TaskKind::Automation,
             &[
-                ("自动化", 2), ("自动", 2), ("批量", 2), ("定时", 2), ("监控", 1),
-                ("爬虫", 2), ("爬取", 2), ("脚本", 2), ("操控", 2), ("点击", 1),
-                ("窗口", 1), ("导出", 1), ("登录", 1), ("打开", 1),
+                ("自动化", 2),
+                ("自动", 2),
+                ("批量", 2),
+                ("定时", 2),
+                ("监控", 1),
+                ("爬虫", 2),
+                ("爬取", 2),
+                ("脚本", 2),
+                ("操控", 2),
+                ("点击", 1),
+                ("窗口", 1),
+                ("导出", 1),
+                ("登录", 1),
+                ("打开", 1),
             ],
         ),
         (
             TaskKind::Document,
-            &[("文档", 2), ("报告", 1), ("ppt", 2), ("word", 2), ("excel", 2), ("表格", 1), ("pdf", 2), ("幻灯片", 2)],
+            &[
+                ("文档", 2),
+                ("报告", 1),
+                ("ppt", 2),
+                ("word", 2),
+                ("excel", 2),
+                ("表格", 1),
+                ("pdf", 2),
+                ("幻灯片", 2),
+            ],
         ),
         (
             TaskKind::Research,
-            &[("调研", 2), ("查一下", 2), ("搜索", 1), ("对比", 1), ("竞品", 2), ("资料", 1)],
+            &[
+                ("调研", 2),
+                ("查一下", 2),
+                ("搜索", 1),
+                ("对比", 1),
+                ("竞品", 2),
+                ("资料", 1),
+            ],
         ),
         (
             TaskKind::WebApp,
-            &[("网站", 2), ("网页", 2), ("页面", 1), ("html", 2), ("前端", 1), ("看板", 2), ("仪表盘", 2), ("web", 1)],
+            &[
+                ("网站", 2),
+                ("网页", 2),
+                ("页面", 1),
+                ("html", 2),
+                ("前端", 1),
+                ("看板", 2),
+                ("仪表盘", 2),
+                ("web", 1),
+            ],
         ),
         (
             TaskKind::Code,
-            &[("代码", 1), ("函数", 1), ("重构", 2), ("bug", 2), ("测试", 1), ("接口", 1), ("api", 1)],
+            &[
+                ("代码", 1),
+                ("函数", 1),
+                ("重构", 2),
+                ("bug", 2),
+                ("测试", 1),
+                ("接口", 1),
+                ("api", 1),
+            ],
         ),
     ];
 
@@ -466,9 +585,28 @@ fn extract_deliverable(lower: &str, kind: TaskKind) -> Option<String> {
 
 fn extract_tech_floor(lower: &str) -> Option<String> {
     const TECH: &[&str] = &[
-        "three.js", "threejs", "react", "vue", "svelte", "next.js", "vite", "rust", "python",
-        "golang", "node.js", "nodejs", "tauri", "electron", "flutter", "unity", "unreal",
-        "blender", "ffmpeg", "opencv", "pytorch", "transformers",
+        "three.js",
+        "threejs",
+        "react",
+        "vue",
+        "svelte",
+        "next.js",
+        "vite",
+        "rust",
+        "python",
+        "golang",
+        "node.js",
+        "nodejs",
+        "tauri",
+        "electron",
+        "flutter",
+        "unity",
+        "unreal",
+        "blender",
+        "ffmpeg",
+        "opencv",
+        "pytorch",
+        "transformers",
     ];
     let hits: Vec<&str> = TECH.iter().copied().filter(|t| lower.contains(t)).collect();
     (!hits.is_empty()).then(|| format!("必须使用 {}", hits.join(" / ")))
@@ -476,10 +614,28 @@ fn extract_tech_floor(lower: &str) -> Option<String> {
 
 fn extract_visual_style(lower: &str, raw: &str) -> Option<String> {
     const STYLES: &[&str] = &[
-        "极简", "简约", "暗色", "深色", "亮色", "浅色", "赛博", "复古", "像素", "科技感",
-        "左右分栏", "上下布局", "卡片", "玻璃拟态", "手绘", "国风",
+        "极简",
+        "简约",
+        "暗色",
+        "深色",
+        "亮色",
+        "浅色",
+        "赛博",
+        "复古",
+        "像素",
+        "科技感",
+        "左右分栏",
+        "上下布局",
+        "卡片",
+        "玻璃拟态",
+        "手绘",
+        "国风",
     ];
-    let hits: Vec<&str> = STYLES.iter().copied().filter(|s| raw.contains(*s)).collect();
+    let hits: Vec<&str> = STYLES
+        .iter()
+        .copied()
+        .filter(|s| raw.contains(*s))
+        .collect();
     if !hits.is_empty() {
         return Some(hits.join(" / "));
     }
@@ -490,19 +646,50 @@ fn extract_visual_style(lower: &str, raw: &str) -> Option<String> {
 
 fn extract_interaction(lower: &str) -> Option<String> {
     const ACTIONS: &[&str] = &[
-        "拖拽", "拖动", "点击", "切换", "滚动", "缩放", "键盘", "搜索框", "输入框", "下拉",
-        "上传", "下载", "全屏", "翻页",
+        "拖拽",
+        "拖动",
+        "点击",
+        "切换",
+        "滚动",
+        "缩放",
+        "键盘",
+        "搜索框",
+        "输入框",
+        "下拉",
+        "上传",
+        "下载",
+        "全屏",
+        "翻页",
     ];
-    let hits: Vec<&str> = ACTIONS.iter().copied().filter(|a| lower.contains(a)).collect();
+    let hits: Vec<&str> = ACTIONS
+        .iter()
+        .copied()
+        .filter(|a| lower.contains(a))
+        .collect();
     (!hits.is_empty()).then(|| hits.join(" / "))
 }
 
 fn extract_data_source(raw: &str, lower: &str) -> Option<String> {
     const SOURCES: &[&str] = &[
-        "教材", "考纲", "官网", "官方文档", "数据库", "api", "维基", "wikipedia", "github",
-        "本地文件", "我的文件", "现有代码", "仓库",
+        "教材",
+        "考纲",
+        "官网",
+        "官方文档",
+        "数据库",
+        "api",
+        "维基",
+        "wikipedia",
+        "github",
+        "本地文件",
+        "我的文件",
+        "现有代码",
+        "仓库",
     ];
-    let hits: Vec<&str> = SOURCES.iter().copied().filter(|s| lower.contains(s)).collect();
+    let hits: Vec<&str> = SOURCES
+        .iter()
+        .copied()
+        .filter(|s| lower.contains(s))
+        .collect();
     if hits.is_empty() {
         return None;
     }
@@ -570,7 +757,10 @@ mod tests {
         );
         // 抽不到的：必须给假设并明示，而不是空着
         assert!(!d.assumptions.is_empty(), "未指定的要素必须给假设");
-        assert!(d.brief.tech_floor.contains("CDN"), "3D 默认技术底线应可双击打开");
+        assert!(
+            d.brief.tech_floor.contains("CDN"),
+            "3D 默认技术底线应可双击打开"
+        );
         // 模糊词必须被登记（要翻译，不能复述）
         assert!(d.vague_terms.iter().any(|w| w == "炫酷"));
         let hint = d.to_hint();

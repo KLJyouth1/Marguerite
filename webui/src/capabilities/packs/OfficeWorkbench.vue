@@ -619,7 +619,7 @@ onMounted(() => {
   cursor: pointer;
   flex: 1;
   font-size: var(--fs-xs);
-  padding: 5px 0;
+  padding: var(--sp-1) 0;
 }
 
 .office-format.is-active {
@@ -631,7 +631,7 @@ onMounted(() => {
 .office-field {
   display: flex;
   flex-direction: column;
-  gap: 4px;
+  gap: var(--sp-1);
 }
 
 .office-field > span {
@@ -699,7 +699,7 @@ onMounted(() => {
 
 .office-alert__remedy {
   color: var(--text-muted);
-  margin: 4px 0 0;
+  margin: var(--sp-1) 0 0;
 }
 
 .office-preview {
@@ -766,8 +766,8 @@ onMounted(() => {
 .office-slide__list {
   font-size: var(--fs-2xs);
   line-height: 1.6;
-  margin: 4px 0 0;
-  padding-left: 14px;
+  margin: var(--sp-1) 0 0;
+  padding-left: var(--sp-4);
 }
 
 .office-spark {
@@ -775,7 +775,7 @@ onMounted(() => {
   display: flex;
   gap: 3px;
   height: 26px;
-  margin-top: 6px;
+  margin-top: var(--sp-2);
 }
 
 .office-spark i {
@@ -849,7 +849,7 @@ onMounted(() => {
 .office-sheet table {
   border-collapse: collapse;
   font-size: 11px;
-  margin-top: 4px;
+  margin-top: var(--sp-1);
   width: 100%;
 }
 
@@ -914,7 +914,7 @@ onMounted(() => {
   font-size: var(--fs-2xs);
   line-height: 1.5;
   margin: 0;
-  padding-left: 16px;
+  padding-left: var(--sp-4);
 }
 
 .office-result__actions {

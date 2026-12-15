@@ -6,8 +6,14 @@
 //! 2. **FR-B2 / T-2.2 DSH GenUI 二创的轻量交互卡片**：Widget/Card/Button/
 //!    ProgressBar/Form 枚举，见 [`contract`]；对应 Ratatui 渲染见 [`render`]。
 //!
-//! 安全纪律（P0）：任何进入渲染层的文本必须先过 [`validate`]。未 validate 的文档
-//! 视为不可信。
+//! 安全纪律（P0）：本模块**自己的**两个公开渲染入口（[`render::render_widget`] /
+//! [`render::render_button_hover`]，及其 `try_*` 变体）在绘制前强制过
+//! [`validate::validate_contract_widget`] / [`validate::validate_contract_button`]，
+//! 命中注入面即拒绝渲染。未 validate 的文档视为不可信。
+//!
+//! 覆盖面边界（不得越界声明）：`widget::Widget`（Track C 文档）当前**没有**渲染器，
+//! [`validate`] 需调用方显式调用，引擎不会替它自动把关；本模块之外的绘制路径
+//! （如 webui 前端直接消费 JSON）不在此闸门内。
 
 use serde::{Deserialize, Serialize};
 
@@ -24,11 +30,14 @@ pub mod render;
 // （任务要求：必须存在 pub use contract::*）
 pub use contract::*;
 // render 顶层常用工具函数导出
-pub use render::{click_dispatch, render_button_hover, render_widget, SteeringEvent};
+pub use render::{
+    click_dispatch, render_button_hover, render_widget, try_render_button_hover, try_render_widget,
+    SteeringEvent,
+};
 
 // ── Track C 原有导出（无冲突部分保留） ──
 pub use action::{route_action, ActionEvent, ActionSink, VecActionSink};
-pub use validate::validate;
+pub use validate::{validate, validate_contract_button, validate_contract_widget};
 // 注意：`widget::Widget`、`widget::FormField` 与 `contract::Widget/FormField` 同名，
 // 此处不 re-export widget 枚举，需要使用时显式写 `widget::Widget` 前缀。
 pub use widget::{

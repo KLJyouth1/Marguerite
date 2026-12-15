@@ -14,8 +14,8 @@ use std::path::{Path, PathBuf};
 
 use serde_json::{json, Value};
 
-use crate::persistence::config::Config;
 use crate::gateway::protocol::RpcError;
+use crate::persistence::config::Config;
 
 /// 单文件读取上限（字符）。
 const MAX_FILE_CHARS: usize = 8_000;

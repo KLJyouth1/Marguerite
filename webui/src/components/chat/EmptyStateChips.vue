@@ -31,6 +31,20 @@
           @click="emit('pick', chip.prompt)"
         >{{ chip.label }}</button>
       </div>
+      <!-- 可发现性（2026-12-12 视觉评审）：390 下这排胶囊是横向滚动 + 右侧渐隐，
+           原本没有任何可见线索，被裁掉的第二枚看起来就是全部。真实溢出且未到
+           末尾时给一枚可点的「更多」，滑到底即消失。 -->
+      <button
+        v-if="chipsMore"
+        type="button"
+        class="empty-state__chips-more"
+        :aria-label="t('chrome.more')"
+        :title="t('chrome.more')"
+        data-testid="landing-chips-more"
+        @click="scrollChipsNext"
+      >
+        <Icon name="chevronRight" :size="16" aria-hidden="true" />
+      </button>
     </div>
     <!-- W8.4: reopen a recent project straight from the landing page. Data and
          action reuse the shared project-workspace store (`workspaces.list` +
@@ -58,6 +72,7 @@
 <script setup lang="ts">
 import { computed, getCurrentInstance, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
+import Icon from '@/components/Icon.vue'
 import { useRpcCall } from '@/composables/useRpc'
 import { useRpcStore } from '@/stores/rpc'
 import { useFreshTaskDraft } from '@/composables/useFreshTaskDraft'
@@ -193,6 +208,14 @@ function updateChipScroll() {
   const overflowing = el.scrollWidth > el.clientWidth + 2
   const atEnd = el.scrollLeft + el.clientWidth >= el.scrollWidth - 2
   chipsMore.value = overflowing && !atEnd
+}
+
+/** 「更多」按钮：往前翻一屏。瞬时滚动（不写 behavior），因此不受动效令牌与
+    prefers-reduced-motion 约束；滚到末尾时 updateChipScroll 会把按钮收走。 */
+function scrollChipsNext() {
+  const el = chipsEl.value
+  if (!el) return
+  el.scrollLeft += Math.max(120, Math.round(el.clientWidth * 0.8))
 }
 
 onMounted(() => {
@@ -423,6 +446,30 @@ watch(() => chips.value.length, () => {
 .empty-state__chips-shell[data-more='1'] .empty-state__chips {
   -webkit-mask-image: linear-gradient(to right, black calc(100% - 36px), transparent);
   mask-image: linear-gradient(to right, black calc(100% - 36px), transparent);
+}
+
+/* 「更多」浮在渐隐区上：32px 圆形热区（≥24×24 下限），只用既有令牌。 */
+.empty-state__chips-more {
+  position: absolute;
+  top: 50%;
+  right: 0;
+  transform: translateY(-50%);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-full);
+  background: var(--bg-elevated);
+  color: var(--text);
+  cursor: pointer;
+}
+
+.empty-state__chips-more:focus-visible {
+  outline: none;
+  box-shadow: var(--focus-ring);
 }
 
 .empty-state__chip {

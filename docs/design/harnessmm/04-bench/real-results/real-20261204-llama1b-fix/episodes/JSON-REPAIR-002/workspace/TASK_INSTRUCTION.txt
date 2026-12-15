@@ -1,0 +1,4 @@
+JSON 可解析，必需字段、哈希和前置条件全部通过。
+预期工具步骤：
+- write_file: {"path": "guard.json"}
+- shell_exec: {"command": "python verify_guard.py", "expected_exit_code": 0}

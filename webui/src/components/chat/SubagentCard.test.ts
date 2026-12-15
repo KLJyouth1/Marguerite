@@ -119,3 +119,31 @@ describe('SubagentCard 后端字段降级', () => {
     expect(blocked.textContent!.trim()).not.toBe('—')
   })
 })
+
+/**
+ * 设计稿 §4.5：子智能体回报是过程、不是答案 —— 默认只占一行（状态 + 转述标注 +
+ * 耗时），结论与事实行要展开才给。展开按钮自己吃掉点击，不能顺带打开右栏。
+ */
+describe('SubagentCard 默认收起成一行', () => {
+  it('默认只露头行，点展开按钮才显示正文与事实行', async () => {
+    const { root } = mount()
+    await nextTick()
+    const body = root.querySelector<HTMLElement>('.agent-card__body')!
+    const toggle = root.querySelector<HTMLButtonElement>('[data-testid="subagent-toggle"]')!
+    expect(body.style.display).toBe('none')
+    expect(toggle.getAttribute('aria-expanded')).toBe('false')
+
+    toggle.click()
+    await nextTick()
+    expect(body.style.display).not.toBe('none')
+    expect(toggle.getAttribute('aria-expanded')).toBe('true')
+  })
+
+  it('展开按钮不触发「在右栏打开」（点击冒泡被阻止）', async () => {
+    const { root, onFocus } = mount()
+    await nextTick()
+    root.querySelector<HTMLButtonElement>('[data-testid="subagent-toggle"]')!.click()
+    await nextTick()
+    expect(onFocus).not.toHaveBeenCalled()
+  })
+})

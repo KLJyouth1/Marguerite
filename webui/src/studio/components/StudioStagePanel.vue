@@ -489,15 +489,15 @@ const previewBits = computed(() => {
 .stage-panel {
   display: flex;
   flex-direction: column;
-  gap: 14px;
-  padding: 12px;
+  gap: var(--sp-4);
+  padding: var(--sp-3);
 }
 .stage-map {
   margin: 0;
-  padding: 8px;
+  padding: var(--sp-2);
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: var(--sp-2);
   border: 1px solid var(--border);
   border-radius: var(--radius-sm);
   background: var(--bg-elevated);
@@ -506,7 +506,7 @@ const previewBits = computed(() => {
   display: flex;
   flex-wrap: wrap;
   justify-content: space-between;
-  gap: 4px 8px;
+  gap: var(--sp-1) var(--sp-2);
   color: var(--text-dim);
   font-size: 11px;
 }
@@ -579,10 +579,10 @@ const previewBits = computed(() => {
   display: flex;
   align-items: center;
   flex-wrap: wrap;
-  gap: 8px;
+  gap: var(--sp-2);
   font-size: 11px;
   color: var(--text-dim);
-  padding: 5px 8px;
+  padding: var(--sp-1) var(--sp-2);
   border-radius: var(--radius-sm);
   background: color-mix(in srgb, var(--text) 5%, transparent);
 }
@@ -597,7 +597,7 @@ const previewBits = computed(() => {
 .floor {
   font-size: 11px;
   color: var(--text-muted);
-  padding: 8px 10px;
+  padding: var(--sp-2) var(--sp-3);
   border: 1px solid var(--border);
   border-radius: var(--radius-sm);
 }
@@ -608,8 +608,8 @@ const previewBits = computed(() => {
 .floor__row {
   display: grid;
   grid-template-columns: 62px 1fr;
-  gap: 6px;
-  margin: 4px 0 0;
+  gap: var(--sp-2);
+  margin: var(--sp-1) 0 0;
 }
 .floor__row span {
   color: var(--text-dim);
@@ -617,8 +617,8 @@ const previewBits = computed(() => {
 .group {
   display: flex;
   flex-direction: column;
-  gap: 8px;
-  padding-bottom: 12px;
+  gap: var(--sp-2);
+  padding-bottom: var(--sp-3);
   border-bottom: 1px dashed var(--border);
 }
 .group:last-of-type {
@@ -635,7 +635,7 @@ const previewBits = computed(() => {
   display: grid;
   grid-template-columns: 82px 1fr;
   align-items: center;
-  gap: 8px;
+  gap: var(--sp-2);
   font-size: 11px;
   color: var(--text-muted);
 }
@@ -643,17 +643,17 @@ const previewBits = computed(() => {
 .row input {
   width: 100%;
   background: var(--bg-elevated);
-  border: 1px solid var(--border);
+  border: 1px solid var(--border-strong);
   border-radius: var(--radius-sm);
   color: var(--text);
   font-size: 11px;
-  padding: 4px 6px;
+  padding: var(--sp-1) var(--sp-2);
 }
 .blocking {
   display: flex;
   flex-direction: column;
-  gap: 4px;
-  padding: 6px;
+  gap: var(--sp-1);
+  padding: var(--sp-2);
   border: 1px solid var(--border);
   border-radius: var(--radius-sm);
   background: var(--bg-elevated);
@@ -661,13 +661,13 @@ const previewBits = computed(() => {
 .blocking__row {
   display: grid;
   grid-template-columns: 1fr 76px 88px 58px 24px;
-  gap: 4px;
+  gap: var(--sp-1);
 }
 .blocking__row input,
 .blocking__row select,
 .blocking__action {
   background: var(--bg-surface);
-  border: 1px solid var(--border);
+  border: 1px solid var(--border-strong);
   border-radius: var(--radius-sm);
   color: var(--text);
   font-size: 11px;

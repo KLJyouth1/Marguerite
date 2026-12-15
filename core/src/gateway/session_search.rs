@@ -44,7 +44,10 @@ fn cache() -> &'static Mutex<HashMap<PathBuf, SearchIndex>> {
 }
 
 fn read_only(db_path: &Path) -> Result<Connection> {
-    Ok(Connection::open_with_flags(db_path, OpenFlags::SQLITE_OPEN_READ_ONLY)?)
+    Ok(Connection::open_with_flags(
+        db_path,
+        OpenFlags::SQLITE_OPEN_READ_ONLY,
+    )?)
 }
 
 fn fingerprint(conn: &Connection) -> Result<IndexFingerprint> {
@@ -225,7 +228,6 @@ fn search_snippet(content: &str, query: &str) -> String {
     out
 }
 
-
 // MAGIC-NUMBERS: 以下常量替代原先散落在调用点的裸数字。
 /// 会话搜索返回条数的下界与上限。
 const MIN_HITS: usize = 1;
@@ -257,17 +259,45 @@ mod tests {
         let (dir, manager) = temp_db("cjk");
         let key = "agent:main:webchat:cjk";
         manager
-            .append_message(key, "user", "我们需要优化中文检索", "2026-01-01T00:00:00Z", None)
+            .append_message(
+                key,
+                "user",
+                "我们需要优化中文检索",
+                "2026-01-01T00:00:00Z",
+                None,
+            )
             .expect("cjk row");
         manager
             .append_message(key, "assistant", "百分%_符号", "2026-01-01T00:00:01Z", None)
             .expect("wildcard row");
         let path = dir.join("sessions.db");
-        assert_eq!(search_messages(&path, "中", 10).expect("single char").hits.len(), 1);
-        assert_eq!(search_messages(&path, "文检", 10).expect("short term").hits.len(), 1);
-        assert_eq!(search_messages(&path, "%", 10).expect("percent").hits.len(), 1);
-        assert_eq!(search_messages(&path, "_", 10).expect("underscore").hits.len(), 1);
-        let injection = search_messages(&path, "'; DROP TABLE sessions;--", 10).expect("literal injection");
+        assert_eq!(
+            search_messages(&path, "中", 10)
+                .expect("single char")
+                .hits
+                .len(),
+            1
+        );
+        assert_eq!(
+            search_messages(&path, "文检", 10)
+                .expect("short term")
+                .hits
+                .len(),
+            1
+        );
+        assert_eq!(
+            search_messages(&path, "%", 10).expect("percent").hits.len(),
+            1
+        );
+        assert_eq!(
+            search_messages(&path, "_", 10)
+                .expect("underscore")
+                .hits
+                .len(),
+            1
+        );
+        let injection =
+            search_messages(&path, "'; DROP TABLE sessions;--", 10).expect("literal injection");
         assert!(injection.hits.is_empty());
         assert!(manager.get_session(key).expect("table remains").is_some());
         let _ = std::fs::remove_dir_all(dir);

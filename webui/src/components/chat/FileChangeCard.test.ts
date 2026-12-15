@@ -27,7 +27,7 @@ const messages = {
 
 const mounted: Array<{ app: App; el: HTMLElement }> = []
 
-async function mountCard(change: FileChangePayload) {
+async function mountCard(change: unknown) {
   const handlers = {
     accept: vi.fn(),
     reject: vi.fn(),
@@ -115,5 +115,33 @@ describe('FileChangeCard', () => {
     reject.click()
 
     expect(handlers.reject).toHaveBeenCalledWith(payload)
+  })
+
+  it.each([
+    ['null', null],
+    ['missing fields', {}],
+    ['wrong scalar types', { path: 42, kind: false, before: [], after: { text: 'x' }, tool: null, ts: 'soon' }],
+  ])('degrades malformed change (%s) without throwing and disables path-bound actions', async (_name, payload) => {
+    const { el, handlers } = await mountCard(payload)
+    expect(el.querySelector('.file-change-card')).not.toBeNull()
+    expect(el.querySelector('[data-testid="file-change-path"]')?.textContent).toContain('—')
+    expect(el.querySelector('[data-testid="file-change-summary"]')?.textContent?.trim()).toBe('—')
+    const accept = el.querySelector<HTMLButtonElement>('.file-change-card__action--accept')
+    const reject = el.querySelector<HTMLButtonElement>('.file-change-card__action--reject')
+    expect(accept?.disabled).toBe(true)
+    expect(reject?.disabled).toBe(true)
+    accept?.click()
+    reject?.click()
+    expect(handlers.accept).not.toHaveBeenCalled()
+    expect(handlers.reject).not.toHaveBeenCalled()
+  })
+
+  it('does not feed non-string before/after values into diff generation', async () => {
+    const { el } = await mountCard({ path: 'a.txt', kind: 'modify', before: null, after: 7 })
+    const header = el.querySelector<HTMLButtonElement>('.file-change-card__header')!
+    header.click()
+    await nextTick()
+    expect(el.querySelector('[data-testid="file-change-empty"]')?.textContent)
+      .toContain('No content diff')
   })
 })

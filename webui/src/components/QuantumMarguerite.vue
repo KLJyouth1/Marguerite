@@ -9,22 +9,23 @@
   </span>
 </template>
 
-<script setup>
-import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+<script setup lang="ts">
+import { computed, onBeforeUnmount, onMounted, ref, watch, type PropType } from 'vue'
 import './quantum-mark.js'
+import type { QuantumMarkInstance } from './quantum-mark.js'
 
 const props = defineProps({
   preset: { type: String, default: 'large' },
   theme: { type: String, default: 'dark' },
   paused: { type: Boolean, default: false },
   label: { type: String, default: 'Marguerite' },
-  size: { type: [Number, String], default: null },
+  size: { type: [Number, String] as PropType<number | string | null>, default: null },
   ariaHidden: { type: Boolean, default: false }
 })
 
-const SIZES = { large: 480, medium: 160, small: 48, micro: 18 }
-const canvas = ref(null)
-let inst = null
+const SIZES: Record<string, number> = { large: 480, medium: 160, small: 48, micro: 18 }
+const canvas = ref<HTMLCanvasElement | null>(null)
+let inst: QuantumMarkInstance | null = null
 
 const boxStyle = computed(() => {
   const px = props.size == null
@@ -35,7 +36,7 @@ const boxStyle = computed(() => {
 
 onMounted(() => {
   const q = window.QuantumMarguerite
-  if (!q) {
+  if (!q || !canvas.value) {
     console.warn('[QuantumMarguerite] quantum-mark.js is not loaded')
     return
   }

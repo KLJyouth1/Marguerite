@@ -173,8 +173,16 @@ pub fn chmod_0600(path: &Path) -> Result<()> {
 pub fn is_local_runtime(provider: &str) -> bool {
     matches!(
         provider.trim().to_ascii_lowercase().as_str(),
-        "ollama" | "llamacpp" | "llama.cpp" | "llama_cpp" | "lmstudio" | "koboldcpp" | "local"
-            | "ggml" | "opencode" | "tabby"
+        "ollama"
+            | "llamacpp"
+            | "llama.cpp"
+            | "llama_cpp"
+            | "lmstudio"
+            | "koboldcpp"
+            | "local"
+            | "ggml"
+            | "opencode"
+            | "tabby"
     )
 }
 
@@ -610,8 +618,14 @@ mod tests {
         );
 
         let content = std::fs::read_to_string(dir.join(".env")).unwrap();
-        assert!(content.contains("MARGUERITE_API_KEY_OPENAI_PRIMARY=sk-oa"), "{content}");
-        assert!(content.contains("MARGUERITE_API_KEY_PROVIDER=openai"), "{content}");
+        assert!(
+            content.contains("MARGUERITE_API_KEY_OPENAI_PRIMARY=sk-oa"),
+            "{content}"
+        );
+        assert!(
+            content.contains("MARGUERITE_API_KEY_PROVIDER=openai"),
+            "{content}"
+        );
         let _ = std::fs::remove_dir_all(dir);
     }
 
@@ -706,7 +720,10 @@ mod tests {
         let issue = r.issue.expect("必须显式报告未绑定，不能静默继续");
         assert_eq!(issue.code(), "API_KEY_UNBOUND");
         let msg = issue.message();
-        assert!(msg.contains("b-custom"), "错误里必须指出该绑哪个档案：{msg}");
+        assert!(
+            msg.contains("b-custom"),
+            "错误里必须指出该绑哪个档案：{msg}"
+        );
         assert!(
             msg.contains("MARGUERITE_API_KEY_BINDING"),
             "错误里必须给出绑定路径：{msg}"
@@ -723,20 +740,22 @@ mod tests {
         let dir = isolated_dir();
         let _env = clear_process_env();
         let env_path = dir.join(".env");
-        assert!(Config::write_env_var_to(
-            &env_path,
-            "MARGUERITE_API_KEY",
-            "CANARY-NOT-A-REAL-KEY"
-        )
-        .is_some());
-        assert!(Config::write_env_var_to(
-            &env_path,
-            "MARGUERITE_API_KEY_PROVIDER",
-            "custom"
-        )
-        .is_some());
+        assert!(
+            Config::write_env_var_to(&env_path, "MARGUERITE_API_KEY", "CANARY-NOT-A-REAL-KEY")
+                .is_some()
+        );
+        assert!(
+            Config::write_env_var_to(&env_path, "MARGUERITE_API_KEY_PROVIDER", "custom").is_some()
+        );
 
-        let r = resolve_api_key_checked("b-custom", "custom", "http://127.0.0.1:8799/v1", "", "", None);
+        let r = resolve_api_key_checked(
+            "b-custom",
+            "custom",
+            "http://127.0.0.1:8799/v1",
+            "",
+            "",
+            None,
+        );
         assert!(
             r.key.is_empty(),
             "provider 标签相同不代表密钥同源；全局槽不能按标签放行给其它 custom 档案"
@@ -752,7 +771,14 @@ mod tests {
         )
         .is_some());
         assert_eq!(
-            resolve_api_key("b-custom", "custom", "http://127.0.0.1:8799/v1", "", "", None),
+            resolve_api_key(
+                "b-custom",
+                "custom",
+                "http://127.0.0.1:8799/v1",
+                "",
+                "",
+                None
+            ),
             "CANARY-NOT-A-REAL-KEY"
         );
         let _ = std::fs::remove_dir_all(dir);
@@ -815,5 +841,4 @@ mod tests {
         assert!(!is_keyless_endpoint("openai", "https://api.openai.com/v1"));
         assert!(!is_keyless_endpoint("custom", ""));
     }
-
 }

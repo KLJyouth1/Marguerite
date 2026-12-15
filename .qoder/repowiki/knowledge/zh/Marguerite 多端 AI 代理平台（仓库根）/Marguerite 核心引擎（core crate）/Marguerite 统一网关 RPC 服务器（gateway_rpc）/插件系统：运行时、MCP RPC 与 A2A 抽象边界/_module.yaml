@@ -1,0 +1,26 @@
+schema_version: 1
+module_path: core_engine/gateway_rpc/gateway_plugins_mcp
+title: 插件系统：运行时、MCP RPC 与 A2A 抽象边界
+scope:
+    - core/src/gateway/plugins_rpc.rs
+    - core/src/gateway/plugins_runtime.rs
+    - core/src/gateway/plugins_mcp_rpc.rs
+    - core/src/gateway/mcp_router.rs
+source_files: []
+depends_on: []
+related_to: []
+kk_module_id: d5200c00-19b1-45ce-9e4f-9e8cfde2ea01
+kk_ordinal: 5
+kk_cards:
+    architecture_design:
+        id: 9c2192cd-46a3-4ca5-870c-ffc7ea9dab6c
+        title: 插件系统：运行时、MCP RPC 与 A2A 抽象边界
+    coding_conventions:
+        id: bb049749-c317-47e7-bf81-820dfbd68353
+        title: 插件系统：运行时、MCP RPC 与 A2A 抽象边界
+    overview:
+        id: 96d7c4c7-aeb4-463d-ab46-bebc5f78344b
+        title: 插件系统：运行时、MCP RPC 与 A2A 抽象边界
+    tech_stack:
+        id: 419e3b55-85c4-4818-9cf0-a0466c3d482d
+        title: 插件系统：运行时、MCP RPC 与 A2A 抽象边界

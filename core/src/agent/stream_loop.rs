@@ -1149,7 +1149,9 @@ where
                 ));
             }
         }
-        let _ = events.send(AgentEvent::StepStart { round }).await;
+        if events.send(AgentEvent::StepStart { round }).await.is_err() {
+            tracing::debug!(round, "StepStart 事件发送失败：事件接收端已关闭");
+        }
 
         // 恢复批次：跳过本轮模型请求，直接从 pending 调用继续（不整轮重来）。
         let resumed_batch = match resume_round.take() {
@@ -1264,7 +1266,15 @@ where
                             );
                         }
                         let message = e.to_string();
-                        let _ = events.send(AgentEvent::Error { message, code }).await;
+                        if events
+                            .send(AgentEvent::Error { message, code })
+                            .await
+                            .is_err()
+                        {
+                            tracing::debug!(
+                                "Error 事件回传失败：事件接收端已关闭（错误仍经 return Err 上抛）"
+                            );
+                        }
                         return Err(e);
                     }
                 };
@@ -1316,7 +1326,10 @@ where
                                 );
                             }
                             let message = e.to_string();
-                            let _ = events.send(AgentEvent::Error { message, code }).await;
+                            if let Err(err) = events.send(AgentEvent::Error { message, code }).await
+                            {
+                                tracing::debug!(error = %err, "错误事件投递失败（事件通道已关闭）");
+                            }
                             return Err(e);
                         }
                     };
@@ -1339,13 +1352,21 @@ where
                     }
                     if let Some(t) = &chunk.thinking {
                         if !t.is_empty() {
-                            let _ = events.send(AgentEvent::Thinking { text: t.clone() }).await;
+                            if let Err(err) =
+                                events.send(AgentEvent::Thinking { text: t.clone() }).await
+                            {
+                                tracing::debug!(error = %err, "思考事件投递失败（事件通道已关闭）");
+                            }
                         }
                     }
 
                     match agg.push(&chunk) {
                         Some(delta) => {
-                            let _ = events.send(AgentEvent::TextDelta { text: delta }).await;
+                            if let Err(err) =
+                                events.send(AgentEvent::TextDelta { text: delta }).await
+                            {
+                                tracing::debug!(error = %err, "文本增量事件投递失败（事件通道已关闭）");
+                            }
                         }
                         None => {
                             // 抑制只上报一次，且如实说明是哪一行触发的
@@ -1582,9 +1603,7 @@ where
                 let discovery_call = disclosure
                     .as_ref()
                     .is_some_and(|d| d.is_discovery_tool(&tc.name));
-                let schema_permitted = disclosure
-                    .as_ref()
-                    .is_none_or(|d| d.permits(&tc.name));
+                let schema_permitted = disclosure.as_ref().is_none_or(|d| d.permits(&tc.name));
                 let self_probe = crate::agent::introspection::self_probe_denial(
                     &request_text,
                     &tc.name,
@@ -1643,198 +1662,199 @@ where
             }
         }
         if !executed_in_parallel {
-        // P2：发现工具只扩充下一轮可见 schema，不进入执行注册表；真实工具仍走原 ToolCycle。
-        // 按模型返回顺序串行收集结果，保证每个 ToolCall 都有同序 ToolResult。
-        for (i, tc) in tool_calls.iter().enumerate().skip(results.len()) {
-            let args = parse_tool_args(&tc.arguments);
-            let semantics = crate::tools::reliability::classify_tool(&tc.name);
-            let discovery_call = disclosure
-                .as_ref()
-                .is_some_and(|d| d.is_discovery_tool(&tc.name));
-            let schema_permitted = disclosure
-                .as_ref()
-                .is_none_or(|d| d.permits(&tc.name));
-            // 矩阵拒绝 / 需确认但无宿主 → 不执行（fail-closed），结果里写明真实原因。
-            let approval_error: Option<ToolResult> =
-                approvals.get(i).and_then(|a| a.as_ref()).and_then(|a| {
-                    if a.status == "denied" {
-                        Some(ToolResult::Error {
-                            message: format!(
-                                "审批拒绝（denied）：{}",
-                                a.reason.as_deref().unwrap_or("权限矩阵拒绝")
-                            ),
-                            code: "APPROVAL_DENIED".to_string(),
-                        })
-                    } else if a.status == "pending"
-                        && !crate::guard::gateway::agent_approval_host_present()
-                    {
-                        Some(ToolResult::Error {
-                            message: format!(
+            // P2：发现工具只扩充下一轮可见 schema，不进入执行注册表；真实工具仍走原 ToolCycle。
+            // 按模型返回顺序串行收集结果，保证每个 ToolCall 都有同序 ToolResult。
+            for (i, tc) in tool_calls.iter().enumerate().skip(results.len()) {
+                let args = parse_tool_args(&tc.arguments);
+                let semantics = crate::tools::reliability::classify_tool(&tc.name);
+                let discovery_call = disclosure
+                    .as_ref()
+                    .is_some_and(|d| d.is_discovery_tool(&tc.name));
+                let schema_permitted = disclosure.as_ref().is_none_or(|d| d.permits(&tc.name));
+                // 矩阵拒绝 / 需确认但无宿主 → 不执行（fail-closed），结果里写明真实原因。
+                let approval_error: Option<ToolResult> =
+                    approvals.get(i).and_then(|a| a.as_ref()).and_then(|a| {
+                        if a.status == "denied" {
+                            Some(ToolResult::Error {
+                                message: format!(
+                                    "审批拒绝（denied）：{}",
+                                    a.reason.as_deref().unwrap_or("权限矩阵拒绝")
+                                ),
+                                code: "APPROVAL_DENIED".to_string(),
+                            })
+                        } else if a.status == "pending"
+                            && !crate::guard::gateway::agent_approval_host_present()
+                        {
+                            Some(ToolResult::Error {
+                                message: format!(
                                 "没有可用的审批通道（无人可裁决）：{}；已按 fail-closed 拒绝执行，\
                                  这不是用户拒绝。",
                                 a.reason.as_deref().unwrap_or("需要人工确认")
                             ),
-                            code: "APPROVAL_UNAVAILABLE".to_string(),
-                        })
-                    } else {
-                        None
-                    }
-                });
-            let precheck_passed = approval_error.is_none() && !discovery_call && schema_permitted;
-            let self_probe_error = if precheck_passed {
-                crate::agent::introspection::self_probe_denial(
-                    &request_text,
-                    &tc.name,
-                    &tc.arguments,
-                )
-            } else {
-                None
-            };
-            let capability_error = if precheck_passed && self_probe_error.is_none() {
-                crate::agent::capability_guard::check(
-                    &tc.name,
-                    &args,
-                    &disclosure
-                        .as_ref()
-                        .map(|d| {
-                            d.active_tools()
-                                .into_iter()
-                                .map(|tool| tool.name)
-                                .collect::<Vec<_>>()
-                        })
-                        .unwrap_or_default(),
-                    &mut corrected_capabilities,
-                )
-            } else {
-                None
-            };
-            let may_execute = precheck_passed
-                && self_probe_error.is_none()
-                && capability_error.is_none();
-
-            // 只有真正进入执行分派时才登记外写。审批/schema/守卫拒绝从未产生副作用，
-            // 不得让恢复路径把这些调用误报成 TOOL_OUTCOME_UNKNOWN。
-            let mut skip_unknown: Option<String> = None;
-            if let Some(w) = cp_writer.as_mut() {
-                let (effect, pre_existing) = match w.note_effect(&tc.name, tc, &args, may_execute) {
-                    Some((occurrence, restored)) => (Some(occurrence), restored),
-                    None => (None, false),
-                };
-                if pre_existing && !semantics.is_idempotent() {
-                    let completed = match crate::session::turn_anchor::current() {
-                        Some(anchor) => effect
-                            .as_ref()
-                            .map(|e| {
-                                ledger_has_completed(&anchor.session, &anchor.turn, &e.idem_key)
+                                code: "APPROVAL_UNAVAILABLE".to_string(),
                             })
-                            .unwrap_or(false),
-                        // 无稳定回合锚点：无法证明账本同键，按未知处理（宁可不重放）。
-                        None => false,
-                    };
-                    if !completed {
-                        skip_unknown = Some(
-                            effect
+                        } else {
+                            None
+                        }
+                    });
+                let precheck_passed =
+                    approval_error.is_none() && !discovery_call && schema_permitted;
+                let self_probe_error = if precheck_passed {
+                    crate::agent::introspection::self_probe_denial(
+                        &request_text,
+                        &tc.name,
+                        &tc.arguments,
+                    )
+                } else {
+                    None
+                };
+                let capability_error = if precheck_passed && self_probe_error.is_none() {
+                    crate::agent::capability_guard::check(
+                        &tc.name,
+                        &args,
+                        &disclosure
+                            .as_ref()
+                            .map(|d| {
+                                d.active_tools()
+                                    .into_iter()
+                                    .map(|tool| tool.name)
+                                    .collect::<Vec<_>>()
+                            })
+                            .unwrap_or_default(),
+                        &mut corrected_capabilities,
+                    )
+                } else {
+                    None
+                };
+                let may_execute =
+                    precheck_passed && self_probe_error.is_none() && capability_error.is_none();
+
+                // 只有真正进入执行分派时才登记外写。审批/schema/守卫拒绝从未产生副作用，
+                // 不得让恢复路径把这些调用误报成 TOOL_OUTCOME_UNKNOWN。
+                let mut skip_unknown: Option<String> = None;
+                if let Some(w) = cp_writer.as_mut() {
+                    let (effect, pre_existing) =
+                        match w.note_effect(&tc.name, tc, &args, may_execute) {
+                            Some((occurrence, restored)) => (Some(occurrence), restored),
+                            None => (None, false),
+                        };
+                    if pre_existing && !semantics.is_idempotent() {
+                        let completed = match crate::session::turn_anchor::current() {
+                            Some(anchor) => effect
                                 .as_ref()
-                                .map(|e| e.idem_key.clone())
-                                .unwrap_or_default(),
-                        );
+                                .map(|e| {
+                                    ledger_has_completed(&anchor.session, &anchor.turn, &e.idem_key)
+                                })
+                                .unwrap_or(false),
+                            // 无稳定回合锚点：无法证明账本同键，按未知处理（宁可不重放）。
+                            None => false,
+                        };
+                        if !completed {
+                            skip_unknown = Some(
+                                effect
+                                    .as_ref()
+                                    .map(|e| e.idem_key.clone())
+                                    .unwrap_or_default(),
+                            );
+                        }
+                    }
+                    // 执行前落盘：pending = 本调用，done = 已完成的同批结果。
+                    let batch = build_batch_state(
+                        &tool_calls,
+                        &results,
+                        &replayed_flags,
+                        i,
+                        &round_thinking,
+                    );
+                    if may_execute {
+                        w.save(history, round, Some(batch))?;
                     }
                 }
-                // 执行前落盘：pending = 本调用，done = 已完成的同批结果。
-                let batch = build_batch_state(
-                    &tool_calls,
-                    &results,
-                    &replayed_flags,
-                    i,
-                    &round_thinking,
-                );
-                if may_execute {
-                    w.save(history, round, Some(batch))?;
-                }
-            }
-            let replayed = skip_unknown.is_some();
+                let replayed = skip_unknown.is_some();
 
-            let result: Result<Vec<ToolResult>> = if let Some(key) = skip_unknown {
-                tracing::warn!(
-                    target: "marguerite.turn_checkpoint",
-                    tool = %tc.name,
-                    idem_key = %key,
-                    "回合断点恢复：该外写已登记但结局未知，本次不重放（标记 unknown）"
-                );
-                Ok(vec![ToolResult::Error {
-                    code: crate::tools::reliability::OUTCOME_UNKNOWN_CODE.to_string(),
-                    message: format!(
-                        "工具 `{}` 在本回合早前已开始执行，但恢复时无法证明其结局\
+                let result: Result<Vec<ToolResult>> = if let Some(key) = skip_unknown {
+                    tracing::warn!(
+                        target: "marguerite.turn_checkpoint",
+                        tool = %tc.name,
+                        idem_key = %key,
+                        "回合断点恢复：该外写已登记但结局未知，本次不重放（标记 unknown）"
+                    );
+                    Ok(vec![ToolResult::Error {
+                        code: crate::tools::reliability::OUTCOME_UNKNOWN_CODE.to_string(),
+                        message: format!(
+                            "工具 `{}` 在本回合早前已开始执行，但恢复时无法证明其结局\
                          （副作用可能已发生）。为避免重复外写，本次未重放：请先核验外部状态\
                          （文件/订单/消息）再决定是否手动重试。[idem_key={key}]",
-                        tc.name
-                    ),
-                }])
-            } else if let Some(err) = approval_error {
-                Ok(vec![err])
-            } else if discovery_call {
-                if let Some(disclosure) = disclosure.as_mut() {
-                    let args = serde_json::from_str::<serde_json::Value>(&tc.arguments)
-                        .unwrap_or(serde_json::Value::Null);
-                    let output = discovery_query(&args)
-                        .map(|query| disclosure.discover(query))
-                        .unwrap_or_else(|| "发现工具需要提供字符串参数 query。".to_string());
-                    Ok(vec![ToolResult::Success {
-                        data: output,
-                        metadata: HashMap::new(),
+                            tc.name
+                        ),
                     }])
-                } else {
-                    cycle
-                        .execute_sequential(vec![CycleToolCall::new(&tc.name, args)])
-                        .await
-                }
-            } else if !schema_permitted {
-                Ok(vec![ToolResult::Error {
+                } else if let Some(err) = approval_error {
+                    Ok(vec![err])
+                } else if discovery_call {
+                    if let Some(disclosure) = disclosure.as_mut() {
+                        let args = serde_json::from_str::<serde_json::Value>(&tc.arguments)
+                            .unwrap_or(serde_json::Value::Null);
+                        let output = discovery_query(&args)
+                            .map(|query| disclosure.discover(query))
+                            .unwrap_or_else(|| "发现工具需要提供字符串参数 query。".to_string());
+                        Ok(vec![ToolResult::Success {
+                            data: output,
+                            metadata: HashMap::new(),
+                        }])
+                    } else {
+                        cycle
+                            .execute_sequential(vec![CycleToolCall::new(&tc.name, args)])
+                            .await
+                    }
+                } else if !schema_permitted {
+                    Ok(vec![ToolResult::Error {
                     message: format!(
                         "工具 `{}` 尚未加载参数 schema。请先调用 `{}` 并描述所需能力，再在下一轮调用该工具。",
                         tc.name, DISCOVER_TOOLS_NAME
                     ),
                     code: "TOOL_SCHEMA_NOT_LOADED".to_string(),
                 }])
-            } else if let Some((code, message)) = self_probe_error {
-                // A1：直答轮里禁止用 shell 探测本机（netstat / Get-Process / ps），
-                // 结果直接写回模型并要求它直接作答，而不是执行后再等下一轮重试。
-                Ok(vec![ToolResult::Error { message, code }])
-            } else if let Some(blocked) = capability_error {
-                Ok(vec![blocked])
-            } else {
-                cycle
-                    .execute_sequential(vec![CycleToolCall::new(&tc.name, args)])
-                    .await
-            };
-            match result {
-                Ok(mut one) => {
-                    let produced = one.len();
-                    results.append(&mut one);
-                    for _ in 0..produced {
-                        replayed_flags.push(replayed);
+                } else if let Some((code, message)) = self_probe_error {
+                    // A1：直答轮里禁止用 shell 探测本机（netstat / Get-Process / ps），
+                    // 结果直接写回模型并要求它直接作答，而不是执行后再等下一轮重试。
+                    Ok(vec![ToolResult::Error { message, code }])
+                } else if let Some(blocked) = capability_error {
+                    Ok(vec![blocked])
+                } else {
+                    cycle
+                        .execute_sequential(vec![CycleToolCall::new(&tc.name, args)])
+                        .await
+                };
+                match result {
+                    Ok(mut one) => {
+                        let produced = one.len();
+                        results.append(&mut one);
+                        for _ in 0..produced {
+                            replayed_flags.push(replayed);
+                        }
+                        // 执行后推进 pending 下标：崩溃在「已执行、未回灌转录」之间时，
+                        // 恢复会跳过这次调用（结果已在 done 里）。
+                        if let Some(w) = cp_writer.as_mut() {
+                            let batch = build_batch_state(
+                                &tool_calls,
+                                &results,
+                                &replayed_flags,
+                                i + 1,
+                                &round_thinking,
+                            );
+                            w.save(history, round, Some(batch))?;
+                        }
                     }
-                    // 执行后推进 pending 下标：崩溃在「已执行、未回灌转录」之间时，
-                    // 恢复会跳过这次调用（结果已在 done 里）。
-                    if let Some(w) = cp_writer.as_mut() {
-                        let batch = build_batch_state(
-                            &tool_calls,
-                            &results,
-                            &replayed_flags,
-                            i + 1,
-                            &round_thinking,
-                        );
-                        w.save(history, round, Some(batch))?;
+                    Err(e) => {
+                        let message = e.to_string();
+                        let code = crate::model::error_taxonomy::code_of(&e).map(str::to_string);
+                        if let Err(err) = events.send(AgentEvent::Error { message, code }).await {
+                            tracing::debug!(error = %err, "错误事件投递失败（事件通道已关闭）");
+                        }
+                        return Err(e);
                     }
-                }
-                Err(e) => {
-                    let message = e.to_string();
-                    let code = crate::model::error_taxonomy::code_of(&e).map(str::to_string);
-                    let _ = events.send(AgentEvent::Error { message, code }).await;
-                    return Err(e);
                 }
             }
-        }
         }
         // A1-4：把本批「调用数 + 是否有实质进展」记进自适应预算。
         // 进展判据：工具成功（命令成功 / 产生文件 / 返回非空结果都走 Success）。
@@ -2379,9 +2399,13 @@ mod tests {
         );
         // 明确告知 ①：Done 必须带 truncated 标记
         assert!(
-            events
-                .iter()
-                .any(|e| matches!(e, AgentEvent::Done { truncated: true, .. })),
+            events.iter().any(|e| matches!(
+                e,
+                AgentEvent::Done {
+                    truncated: true,
+                    ..
+                }
+            )),
             "截断流必须在 Done 上标记 truncated=true：{events:?}"
         );
         // 明确告知 ②：step 边界不得再留 reason=None
@@ -2409,9 +2433,13 @@ mod tests {
         .expect("正常流应收敛");
         let events = drain(rx).await;
         assert!(
-            events
-                .iter()
-                .any(|e| matches!(e, AgentEvent::Done { truncated: false, .. })),
+            events.iter().any(|e| matches!(
+                e,
+                AgentEvent::Done {
+                    truncated: false,
+                    ..
+                }
+            )),
             "有终止标记的流不得被标记截断：{events:?}"
         );
         assert!(
@@ -2557,12 +2585,12 @@ mod tests {
             2,
             "同一轮两个独立只读调用应同时在执行"
         );
-        assert!(history.iter().any(
-            |m| matches!(m, Message::Tool { output, .. } if output == "slow:a")
-        ));
-        assert!(history.iter().any(
-            |m| matches!(m, Message::Tool { output, .. } if output == "slow:b")
-        ));
+        assert!(history
+            .iter()
+            .any(|m| matches!(m, Message::Tool { output, .. } if output == "slow:a")));
+        assert!(history
+            .iter()
+            .any(|m| matches!(m, Message::Tool { output, .. } if output == "slow:b")));
     }
 
     #[tokio::test]
@@ -2982,13 +3010,16 @@ mod tests {
                 move |_m, _tools| {
                     let round = calls_seen.fetch_add(1, Ordering::SeqCst) + 1;
                     let result = if round == 1 {
-                        let taken = store_seen.lock().unwrap().claim(
-                            &session_seen,
-                            "turn-1",
-                            "new-writer",
-                        );
+                        let taken =
+                            store_seen
+                                .lock()
+                                .unwrap()
+                                .claim(&session_seen, "turn-1", "new-writer");
                         assert!(matches!(taken, Claim::Resumed { .. }));
-                        Ok(synthetic_stream(vec![tool_chunk("read_file", "{\"m\":\"x\"}")]))
+                        Ok(synthetic_stream(vec![tool_chunk(
+                            "read_file",
+                            "{\"m\":\"x\"}",
+                        )]))
                     } else {
                         Ok(synthetic_stream(vec![
                             text_chunk("旧执行体不应完成"),
@@ -3361,7 +3392,9 @@ mod tests {
                     tokio::spawn(async move {
                         while let Some(item) = source.recv().await {
                             if let Err(err) = &item {
-                                eprintln!("FAKE_PROVIDER_STREAM_ERROR attempt={attempt} error={err:?}");
+                                eprintln!(
+                                    "FAKE_PROVIDER_STREAM_ERROR attempt={attempt} error={err:?}"
+                                );
                                 if attempt == 1 {
                                     let failed_at = crate::agent::task_checkpoint::now_ms();
                                     first_failure_seen.store(failed_at, Ordering::SeqCst);
@@ -3984,7 +4017,10 @@ mod tests {
                     content, thinking, ..
                 } => ('a', content.clone(), thinking.clone()),
                 Message::Tool {
-                    name, input, output, ..
+                    name,
+                    input,
+                    output,
+                    ..
                 } => ('t', format!("{name}|{input}|{output}"), None),
             })
             .collect()
@@ -4025,7 +4061,10 @@ mod tests {
                     if current == 1 {
                         Ok(synthetic_stream(vec![tool_chunk("read_file", "{}")]))
                     } else {
-                        Ok(synthetic_stream(vec![text_chunk("done"), finish_chunk("stop")]))
+                        Ok(synthetic_stream(vec![
+                            text_chunk("done"),
+                            finish_chunk("stop"),
+                        ]))
                     }
                 }
             },
@@ -4045,11 +4084,18 @@ mod tests {
             working_ledger::WorkingLedger::seed("跑一遍端到端", working_ledger::PassTier::Loop),
         );
         let mut history = vec![user("跑一遍端到端")];
-        assert_eq!(run_failing_tool_turn(&session, &mut history, None).await, "done");
+        assert_eq!(
+            run_failing_tool_turn(&session, &mut history, None).await,
+            "done"
+        );
 
         let snapshot = working_ledger::latest(&session).expect("账本快照仍在");
         assert!(
-            snapshot.ledger.open.iter().any(|item| item.contains("boom")),
+            snapshot
+                .ledger
+                .open
+                .iter()
+                .any(|item| item.contains("boom")),
             "loop 档必须把真实工具失败投影进未解槽：{:?}",
             snapshot.ledger.open
         );
@@ -4070,7 +4116,11 @@ mod tests {
         let mut history = vec![user("跑一遍端到端")];
         run_failing_tool_turn(&full, &mut history, None).await;
         let after = working_ledger::latest(&full).expect("full 快照仍在");
-        assert!(after.ledger.open.is_empty(), "full 档不重锚：{:?}", after.ledger.open);
+        assert!(
+            after.ledger.open.is_empty(),
+            "full 档不重锚：{:?}",
+            after.ledger.open
+        );
 
         let fast = format!("stream-ledger-fast-{}", std::process::id());
         let mut history = vec![user("你好")];

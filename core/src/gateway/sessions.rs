@@ -363,9 +363,17 @@ pub fn sessions_list(ctx: &GatewayContext, params: &Value) -> Value {
         .unwrap_or(false);
     // 回收站 / 已归档视图（P1 会话架构）：默认视图不含这两类行。回收站读取前
     // 先物理清理保留期已满的行 —— 这是「到期清理」的兑付时机，不另起定时任务。
-    let view = if params.get("trash").and_then(Value::as_bool).unwrap_or(false) {
+    let view = if params
+        .get("trash")
+        .and_then(Value::as_bool)
+        .unwrap_or(false)
+    {
         Some(SessionListView::Trash)
-    } else if params.get("archived").and_then(Value::as_bool).unwrap_or(false) {
+    } else if params
+        .get("archived")
+        .and_then(Value::as_bool)
+        .unwrap_or(false)
+    {
         Some(SessionListView::Archived)
     } else {
         None
@@ -1137,7 +1145,10 @@ pub fn sessions_delete(ctx: &GatewayContext, params: &Value) -> Value {
         return json!({ "ok": false, "error": "缺少 key 或 keys" });
     }
 
-    let purge = params.get("purge").and_then(Value::as_bool).unwrap_or(false);
+    let purge = params
+        .get("purge")
+        .and_then(Value::as_bool)
+        .unwrap_or(false);
 
     let db_path = Config::config_dir().join("sessions.db");
     let mut deleted: Vec<String> = Vec::new();
@@ -1195,14 +1206,20 @@ pub fn sessions_archive(ctx: &GatewayContext, params: &Value) -> Value {
     if keys.is_empty() {
         return json!({ "ok": false, "error": "缺少 key 或 keys" });
     }
-    let archived = params.get("archived").and_then(Value::as_bool).unwrap_or(true);
+    let archived = params
+        .get("archived")
+        .and_then(Value::as_bool)
+        .unwrap_or(true);
 
     let db_path = Config::config_dir().join("sessions.db");
     let mut changed: Vec<String> = Vec::new();
     let mut errors: Vec<Value> = Vec::new();
     for key in keys {
         let mut manager = SessionManager::new(&db_path);
-        match manager.init().and_then(|_| manager.set_archived(&key, archived)) {
+        match manager
+            .init()
+            .and_then(|_| manager.set_archived(&key, archived))
+        {
             Ok(true) => changed.push(key),
             Ok(false) => errors.push(json!({ "key": key, "error": "会话不存在" })),
             Err(e) => errors.push(json!({ "key": key, "error": format!("归档失败: {e}") })),
@@ -1226,7 +1243,10 @@ pub fn sessions_restore(ctx: &GatewayContext, params: &Value) -> Value {
     let mut errors: Vec<Value> = Vec::new();
     for key in keys {
         let mut manager = SessionManager::new(&db_path);
-        match manager.init().and_then(|_| manager.set_deleted(&key, false)) {
+        match manager
+            .init()
+            .and_then(|_| manager.set_deleted(&key, false))
+        {
             Ok(true) => restored.push(key),
             Ok(false) => errors.push(json!({ "key": key, "error": "会话不存在" })),
             Err(e) => errors.push(json!({ "key": key, "error": format!("恢复失败: {e}") })),
@@ -2452,10 +2472,7 @@ mod hydration_shape_tests {
         manager.save_snapshot(key, "idle", &[], 0).expect("create");
 
         let blank = sessions_patch(&ctx, &json!({ "key": key, "displayName": "   " }));
-        assert_eq!(
-            blank["ok"], false,
-            "空白标题写不进 DB，不许回 ok: {blank}"
-        );
+        assert_eq!(blank["ok"], false, "空白标题写不进 DB，不许回 ok: {blank}");
         assert_eq!(blank["code"], "session.invalid_title", "{blank}");
 
         let non_string = sessions_patch(&ctx, &json!({ "key": key, "title": 42 }));
@@ -2911,7 +2928,10 @@ mod hydration_shape_tests {
         // 回收站视图能列出它，且带 deletedAt 毫秒时间戳。
         let trash = sessions_list(&ctx, &json!({ "trash": true }));
         let trash_items = trash["sessions"].as_array().expect("回收站数组");
-        assert!(trash_items.iter().any(|s| s["key"] == key), "{trash_items:?}");
+        assert!(
+            trash_items.iter().any(|s| s["key"] == key),
+            "{trash_items:?}"
+        );
         assert!(!trash_items[0]["deletedAt"].is_null());
 
         // 恢复后回到默认视图。
@@ -3146,7 +3166,10 @@ mod thinking_mirror_tests {
             "会话行不存在时镜像不可能成功，响应必须如实说明: {value}"
         );
         assert!(
-            value["mirrorError"].as_str().unwrap_or("").contains("会话不存在"),
+            value["mirrorError"]
+                .as_str()
+                .unwrap_or("")
+                .contains("会话不存在"),
             "必须把真实原因带回给调用方: {value}"
         );
     }
@@ -3245,7 +3268,11 @@ mod task_overview_honesty_tests {
     fn freshly_started_attempt_is_not_mislabelled_as_interrupted() {
         let now = chrono::Utc::now().timestamp_millis();
         let view = turn_view(Some(&attempt("running", 5_000)), false, 0, now);
-        assert_eq!(view["terminalStatus"], Value::Null, "竞态窗口内不得谎报中断");
+        assert_eq!(
+            view["terminalStatus"],
+            Value::Null,
+            "竞态窗口内不得谎报中断"
+        );
     }
 
     #[test]

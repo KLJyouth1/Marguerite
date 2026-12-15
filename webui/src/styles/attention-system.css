@@ -76,7 +76,7 @@ html:is([data-surface='pet-overlay'], [data-surface='task-overlay']) .attn-rail 
   transition:
     background-color var(--dur-fast) var(--ease-standard),
     border-color var(--dur-fast) var(--ease-standard),
-    transform var(--dur-fast) var(--ease-out);
+    transform var(--motion-micro);
 }
 
 .attn-pill:hover {
@@ -85,7 +85,7 @@ html:is([data-surface='pet-overlay'], [data-surface='task-overlay']) .attn-rail 
 }
 
 .attn-pill:active {
-  transform: scale(0.975);
+  transform: scale(var(--motion-scale-press));
 }
 
 .attn-pill:focus-visible {
@@ -283,7 +283,7 @@ html:is([data-surface='pet-overlay'], [data-surface='task-overlay']) .attn-rail 
 @keyframes attn-arrive {
   from {
     opacity: 0;
-    transform: translateY(6px);
+    transform: translateY(var(--motion-shift-md));
   }
   to {
     opacity: 1;
@@ -352,10 +352,10 @@ html:is([data-surface='pet-overlay'], [data-surface='task-overlay']) .attn-rail 
     transform: translateX(0);
   }
   25% {
-    transform: translateX(-1px);
+    transform: translateX(calc(var(--motion-shift-xs) * -1));
   }
   75% {
-    transform: translateX(1px);
+    transform: translateX(var(--motion-shift-xs));
   }
 }
 

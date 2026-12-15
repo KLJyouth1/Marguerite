@@ -8,7 +8,9 @@
 //! # 安全边界
 //! - 所有金额以 `i64` 表示 Token，禁止负数下注；
 //! - `apply_action` 做合法性校验（轮到谁、下注额是否合法、是否 all-in）；
-//! - 房间状态可整体序列化给前端，但**前端渲染前必须过 `genui::validate`**（防注入）。
+//! - 房间状态可整体序列化给前端，但本引擎**不**替前端做注入过滤：若要经 `genui`
+//!   渲染，须走 `genui::render` 的公开入口（其内部强制 `genui::validate`）；
+//!   其它前端渲染路径不受该闸门保护。
 
 use serde::{Deserialize, Serialize};
 use std::cmp::Ordering;

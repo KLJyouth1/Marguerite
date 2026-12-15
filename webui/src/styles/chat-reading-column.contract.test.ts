@@ -127,11 +127,11 @@ describe('会话阅读列（左对齐）契约 — 历史转写不得再被推�
   // `width: var(--chat-col) + margin: … auto`，于是每一块各自被推到屏幕几何
   // 中心；它们左边的转写行已经改成左起排，读起来就是「版式散架」。
   const streamBlocks: Array<[string, string, string]> = [
-    ['chat/PlanCard.vue', '计划卡（.chat-thread 直接子块 / 历史行内由 .plan-message-card 复位）', '.plan-card'],
-    ['chat/ApprovalCard.vue', '待裁决审批卡（回滚分支的直接子块；时间线内由 --timeline 复位）', '.approval-card'],
-    ['chat/ApprovalCard.vue', '裁决后的折叠行（同为直接子块）', '.approval-outcome'],
-    ['chat/ClarifyCard.vue', '待回答澄清卡（回滚分支的直接子块；历史行内由 .msg-ai 分支复位）', '.clarify-card'],
-    ['chat/ClarifyCard.vue', '「已收到回答」横幅（同为直接子块）', '.clarify-outcome'],
+    ['chat/turn/spine/PlanCard.vue', '计划卡（.chat-thread 直接子块 / 历史行内由 .plan-message-card 复位）', '.plan-card'],
+    ['chat/turn/interrupt/ApprovalCard.vue', '待裁决审批卡（回滚分支的直接子块；时间线内由 --timeline 复位）', '.approval-card'],
+    ['chat/turn/interrupt/ApprovalCard.vue', '裁决后的折叠行（同为直接子块）', '.approval-outcome'],
+    ['chat/turn/interrupt/ClarifyCard.vue', '待回答澄清卡（回滚分支的直接子块；历史行内由 .msg-ai 分支复位）', '.clarify-card'],
+    ['chat/turn/interrupt/ClarifyCard.vue', '「已收到回答」横幅（同为直接子块）', '.clarify-outcome'],
     ['chat/ChatStallNotice.vue', '长任务软提示横幅（正文左起排，横幅不是居中语义）', '.stall-notice'],
     ['HistoryLoadSentinel.vue', '历史加载哨兵（块走阅读列，内部药丸仍按 justify-content 居中）', '.history-load-sentinel'],
     ['chat/MetaSkillSetupCard.vue', 'MetaSkill 配置卡（已有会话里 .chat 的直接子块）', '.meta-setup-card'],
@@ -149,17 +149,19 @@ describe('会话阅读列（左对齐）契约 — 历史转写不得再被推�
     expect(assistant, '历史行仍负责把子卡复位成整行宽').toMatch(
       /\.msg-ai-main\s*>\s*:deep\(\.approval-card\)[\s\S]*?width:\s*100%;[\s\S]*?margin-inline:\s*0/,
     )
-    expect(ruleBody(assistant, '.plan-message-card')).toMatch(/max-width:\s*none/)
-    expect(ruleBody(assistant, '.plan-message-card')).toMatch(/margin:\s*0/)
+    // P6 六构件化后，计划卡由 TurnSpine 渲染，父层这条复位规则改为 `:deep(...)`
+    // （实测编译后特异性不变：`.x[data-v]` → `[data-v] .x`）。
+    expect(ruleBody(assistant, ':deep(.plan-message-card)')).toMatch(/max-width:\s*none/)
+    expect(ruleBody(assistant, ':deep(.plan-message-card)')).toMatch(/margin:\s*0/)
 
     // 裁决行折进活动时间线时同样要放开上限（--timeline 变体）。
-    const approval = componentCss('chat/ApprovalCard.vue')
+    const approval = componentCss('chat/turn/interrupt/ApprovalCard.vue')
     expect(ruleBody(approval, '.approval-outcome--timeline')).toMatch(/max-width:\s*none/)
     expect(ruleBody(approval, '.approval-card--timeline')).toMatch(/max-width:\s*none/)
 
     // 澄清卡没有 timeline 变体，父层的 `>` 钩子又盖不到时间线插槽那几层，
     // 所以由组件自己按 `.msg-ai` 祖先复位。
-    const clarify = componentCss('chat/ClarifyCard.vue')
+    const clarify = componentCss('chat/turn/interrupt/ClarifyCard.vue')
     const nested = clarify.match(/\.msg-ai\s+\.clarify-card,\s*\.msg-ai\s+\.clarify-outcome\s*\{([\s\S]*?)\n\}/)
     expect(nested, '嵌套在历史行里的澄清卡/横幅必须有复位分支').not.toBeNull()
     expect(nested![1]).toMatch(/max-width:\s*none/)
@@ -169,7 +171,7 @@ describe('会话阅读列（左对齐）契约 — 历史转写不得再被推�
   it('刻意保留居中的两处：浮动问卷坞与落地页叙事列', () => {
     // ① `.plan-questionnaire-dock` 是 `position: absolute; left: 50%` 的浮层，
     //    锚的是输入列而不是转写列 —— 居中就是它的语义，不许被「收干净」误伤。
-    const clarify = componentCss('chat/ClarifyCard.vue')
+    const clarify = componentCss('chat/turn/interrupt/ClarifyCard.vue')
     expect(clarify).toMatch(/\.clarify-card--docked\s*\{[^}]*width:\s*min\(100%,\s*var\(--composer-col/)
     expect(clarify).toMatch(/\.clarify-card--docked\s*\{[^}]*margin:\s*0 auto/)
 
@@ -184,7 +186,7 @@ describe('会话阅读列（左对齐）契约 — 历史转写不得再被推�
 
   it('窄屏不再各自硬编码 24px 留边（口径只在 chat-view.css 定义一次）', () => {
     // `--chat-gutter` 已经带 ≤768px 回落，组件里再减一次 24px 会把右边缘推到容器边界。
-    for (const file of ['chat/PlanCard.vue', 'chat/ApprovalCard.vue']) {
+    for (const file of ['chat/turn/spine/PlanCard.vue', 'chat/turn/interrupt/ApprovalCard.vue']) {
       expect(componentCss(file), `${file} 不应再写 width: calc(100% - 24px)`)
         .not.toMatch(/width:\s*calc\(100%\s*-\s*24px\)/)
     }
@@ -263,14 +265,14 @@ describe('会话阅读列（左对齐）契约 — 历史转写不得再被推�
   it('没有把转写行的正文重新压回 center', () => {
     // 兜底：历史正文容器不得出现 text-align: center（落地页 hero 不在此列）。
     const textSelectors = ['.msg-ai-text', '.msg-ai-main', '.assistant-answer']
-    for (const file of ['chat/AssistantMessage.vue', 'chat/parts/TextPart.vue']) {
+    for (const file of ['chat/AssistantMessage.vue', 'chat/turn/answer/TextPart.vue']) {
       const css = componentCss(file)
       for (const selector of textSelectors) {
         const body = ruleBody(css, selector)
         if (body) expect(body, `${file} ${selector}`).not.toMatch(/text-align\s*:\s*center/)
       }
     }
-    expect(componentCss('chat/parts/TextPart.vue'), 'TextPart 必须存在，否则这条兜底是空守卫')
+    expect(componentCss('chat/turn/answer/TextPart.vue'), 'TextPart 必须存在，否则这条兜底是空守卫')
       .not.toBe('')
     for (const selector of ['.msg-ai', '.msg-ai-main', '.chat-compaction-event']) {
       const body = ruleBody(chatViewCss, selector)

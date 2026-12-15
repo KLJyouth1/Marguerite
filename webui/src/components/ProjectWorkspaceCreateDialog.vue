@@ -169,7 +169,7 @@ useDialogA11y(dialogRef, computed(() => props.open), close, {
   display: flex;
   align-items: center;
   gap: var(--sp-2);
-  padding: 0 12px;
+  padding: 0 var(--sp-3);
   border: 1px solid var(--border-strong);
   border-radius: var(--radius-md);
   color: var(--text-muted);
@@ -215,7 +215,7 @@ useDialogA11y(dialogRef, computed(() => props.open), close, {
   align-items: center;
   justify-content: center;
   gap: var(--sp-3);
-  padding: 16px;
+  padding: var(--sp-4);
   border: 1px solid var(--border);
   border-radius: var(--radius-md);
   background: var(--bg);

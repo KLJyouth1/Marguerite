@@ -34,8 +34,8 @@ use crate::security::{
 };
 use crate::tools::fs_path::RootSet;
 use crate::tools::git::{git_tool, SystemGitRunner};
-pub(crate) use crate::tools::trash;
 use crate::tools::register_computer_use_tools;
+pub(crate) use crate::tools::trash;
 use crate::tools::versions::VersionManager;
 use crate::vision::{image_metadata, VisionCapability};
 
@@ -43,61 +43,61 @@ use crate::vision::{image_metadata, VisionCapability};
 // 子模块（按职责拆分，原 4738 行 → 各 <400 行子模块）
 // ---------------------------------------------------------------------------
 
-mod helpers;         // ToolFn, LocalTool, boxed, make_local_tool, ok, err, gate, PREFLIGHT, walk_files, diff_lines, json_query
-mod fs;              // read/write/append/list/find/info/grep/codebase_search/edit_file
-mod file_ops;        // copy/move/delete/make_dir
-mod editor;          // str_replace_editor/apply_patch/glob/todo_write
-mod code_intel;     // code_intel (incremental index + symbol/text search)
-mod memory_tools;    // user_memory_dir + memory_save/search/list
-mod web;             // shell_exec/web_fetch/http_request/html_parse
-mod browser;         // browser sessions + browser_tool
+mod browser; // browser sessions + browser_tool
 mod browser_actions; // run_browser_action dispatcher
-mod system;          // system_control + sendkeys + run_web_search
-pub(crate) mod web_search;      // run_web_search_direct + web_search_tool/web_research_tool + search_market
-mod query;           // distill_query（整句 → 检索词，P1-1）
-mod search_quality;  // 检索质量门禁（引擎首页/空壳识别，P0-3）
-mod utils;           // json_query_tool/diff_tool/count_lines/read_env
-mod patch;           // apply_patch_tool/glob_file_search
-mod win_auto;        // window_manage/clipboard/process_manage/office_automation
-mod dsh_plugin;      // dsh_plugin（@deepseek-ai/dsh 插件真执行）
+mod code_intel; // code_intel (incremental index + symbol/text search)
+mod dsh_plugin; // dsh_plugin（@deepseek-ai/dsh 插件真执行）
+mod editor; // str_replace_editor/apply_patch/glob/todo_write
+mod file_ops; // copy/move/delete/make_dir
+mod fs; // read/write/append/list/find/info/grep/codebase_search/edit_file
+mod helpers; // ToolFn, LocalTool, boxed, make_local_tool, ok, err, gate, PREFLIGHT, walk_files, diff_lines, json_query
+mod memory_tools; // user_memory_dir + memory_save/search/list
+mod patch; // apply_patch_tool/glob_file_search
+mod query; // distill_query（整句 → 检索词，P1-1）
+mod search_quality; // 检索质量门禁（引擎首页/空壳识别，P0-3）
+mod system; // system_control + sendkeys + run_web_search
 #[cfg(test)]
-mod tests;           // helpers (setup/put) + registration + FS/editor/utils tests
+mod tests; // helpers (setup/put) + registration + FS/editor/utils tests
 #[cfg(test)]
-mod tests_security;  // L2/L3 guard regression tests + shell/web
+mod tests_live;
 #[cfg(test)]
-mod tests_trash;     // T1 删除转回收站工具层测试
+mod tests_security; // L2/L3 guard regression tests + shell/web
 #[cfg(test)]
-mod tests_web;       // web search/parse/browser tests
+mod tests_system; // system control + memory tests
 #[cfg(test)]
-mod tests_system;    // system control + memory tests
+mod tests_trash; // T1 删除转回收站工具层测试
 #[cfg(test)]
-mod tests_live;      // all #[ignore] live integration tests
+mod tests_web; // web search/parse/browser tests
+mod utils; // json_query_tool/diff_tool/count_lines/read_env
+mod web; // shell_exec/web_fetch/http_request/html_parse
+pub(crate) mod web_search; // run_web_search_direct + web_search_tool/web_research_tool + search_market
+mod win_auto; // window_manage/clipboard/process_manage/office_automation // all #[ignore] live integration tests
 
 // Re-export sub-module items for register_builtin_tools
-pub use helpers::make_local_tool;       // pub: tools::git/skill_tools/code/baota use it
-pub(crate) use helpers::*;              // boxed, ok, err, gate, PREFLIGHT, ToolFn, LocalTool, etc.
-pub(crate) use fs::*;
-pub(crate) use file_ops::*;
-pub(crate) use editor::*;
-pub(crate) use code_intel::*;
-pub(crate) use memory_tools::*;
-pub(crate) use web::*;
 pub(crate) use browser::*;
 pub(crate) use browser_actions::*;
-pub(crate) use system::*;
-pub(crate) use web_search::*;
+pub(crate) use code_intel::*;
+pub(crate) use dsh_plugin::*;
+pub(crate) use editor::*;
+pub(crate) use file_ops::*;
+pub(crate) use fs::*;
+pub use helpers::make_local_tool; // pub: tools::git/skill_tools/code/baota use it
+pub(crate) use helpers::*; // boxed, ok, err, gate, PREFLIGHT, ToolFn, LocalTool, etc.
+pub(crate) use memory_tools::*;
+pub(crate) use patch::*;
 pub(crate) use query::*;
 pub(crate) use search_quality::*;
+pub(crate) use system::*;
 pub(crate) use utils::*;
-pub(crate) use patch::*;
+pub(crate) use web::*;
+pub(crate) use web_search::*;
 pub(crate) use win_auto::*;
-pub(crate) use dsh_plugin::*;
 
 // Cross-module type re-exports
-pub(crate) use web_search::SearchResult;
-pub(crate) use web::BrowserEntry;
-pub(crate) use web::{looks_like_html, extract_readable};
 pub(crate) use system::run_web_search;
+pub(crate) use web::BrowserEntry;
+pub(crate) use web::{extract_readable, looks_like_html};
+pub(crate) use web_search::SearchResult;
 
 // ---------------------------------------------------------------------------
 // 注册入口
@@ -212,17 +212,25 @@ pub fn register_builtin_tools_with_roots(
         // 媒体域（R14）：ffmpeg/ffprobe 真实桥。此前产品宣称的「视频与图片编辑」
         // 在工具层**完全不存在**，模型只能靠 shell_exec 手拼命令行（参数正确性与
         // 注入面都不可控）。这里收成结构化动作：probe/convert/frames/thumbnail。
-        Box::new(crate::tools::media::MediaTool::with_system_runner(ws.clone())),
+        Box::new(crate::tools::media::MediaTool::with_system_runner(
+            ws.clone(),
+        )),
         // 多模态：生图 / 生视频 / 语音转写 / 语音合成（2026-10-23）。
         // 此前工具面里没有任何「生成」类多模态能力，模型只能拒绝用户。
-        Box::new(crate::tools::image_gen::ImageGenerateTool::with_http(ws.clone())),
-        Box::new(crate::tools::video_gen::VideoGenerateTool::with_http(ws.clone())),
+        Box::new(crate::tools::image_gen::ImageGenerateTool::with_http(
+            ws.clone(),
+        )),
+        Box::new(crate::tools::video_gen::VideoGenerateTool::with_http(
+            ws.clone(),
+        )),
         // 本地生视频（2026-10-24）：代码打字动画 / 网页动效 / Manim。
         // 这三条都不需要云端模型，只需本机 ffmpeg（安装包内置）与 Chrome/Python。
         Box::new(crate::tools::code_video::CodeVideoTool::new(ws.clone())),
         Box::new(crate::tools::web_video::WebVideoTool::new(ws.clone())),
         Box::new(crate::tools::manim_video::ManimVideoTool::new(ws.clone())),
-        Box::new(crate::tools::audio::AudioTranscribeTool::with_http(ws.clone())),
+        Box::new(crate::tools::audio::AudioTranscribeTool::with_http(
+            ws.clone(),
+        )),
         Box::new(crate::tools::audio::AudioSpeakTool::with_http(ws.clone())),
         // 操作录制 + 回放（RPA 录放闭环）：能力台账里的 auto.record / auto.replay
         // 从「纯叙事」变为可调用工具。

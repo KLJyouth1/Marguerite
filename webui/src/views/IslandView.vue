@@ -589,8 +589,8 @@ const mapPlots = computed(() =>
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 12px;
-  padding: 12px var(--sp-4);
+  gap: var(--sp-3);
+  padding: var(--sp-3) var(--sp-4);
   border-bottom: 1px solid var(--border);
   background: var(--bg-surface);
 }
@@ -609,7 +609,7 @@ const mapPlots = computed(() =>
 
 .island-bar__pills {
   display: flex;
-  gap: 8px;
+  gap: var(--sp-2);
   flex-wrap: wrap;
 }
 
@@ -733,7 +733,7 @@ const mapPlots = computed(() =>
   background: var(--bg-elevated);
   border: 1px solid var(--border);
   border-radius: var(--radius-card);
-  padding: 12px 14px;
+  padding: var(--sp-3) var(--sp-4);
 }
 
 .island-detail {
@@ -749,7 +749,7 @@ const mapPlots = computed(() =>
 }
 
 .island-detail__title {
-  margin: 4px 0 10px;
+  margin: var(--sp-1) 0 var(--sp-3);
   font-size: var(--fs-sm);
   font-weight: 600;
   word-break: break-all;
@@ -757,7 +757,7 @@ const mapPlots = computed(() =>
 
 .island-detail__rows {
   display: grid;
-  gap: 6px;
+  gap: var(--sp-2);
   margin: 0;
   font-size: var(--fs-xs);
 }
@@ -765,7 +765,7 @@ const mapPlots = computed(() =>
 .island-detail__rows div {
   display: flex;
   justify-content: space-between;
-  gap: 8px;
+  gap: var(--sp-2);
 }
 
 .island-detail__rows dt {
@@ -811,20 +811,20 @@ const mapPlots = computed(() =>
 }
 
 .island-detail__section {
-  margin-top: 10px;
-  padding-top: 10px;
+  margin-top: var(--sp-3);
+  padding-top: var(--sp-3);
   border-top: 1px solid var(--hairline);
 }
 
 .island-detail__section-title {
-  margin: 0 0 6px;
+  margin: 0 0 var(--sp-2);
   font-size: var(--fs-2xs);
   color: var(--text-dim);
 }
 
 .island-detail__steps {
   display: grid;
-  gap: 4px;
+  gap: var(--sp-1);
   margin: 0;
   padding: 0;
   max-height: 132px;
@@ -836,7 +836,7 @@ const mapPlots = computed(() =>
 .island-detail__step {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: var(--sp-2);
   color: var(--text-muted);
 }
 
@@ -866,7 +866,7 @@ const mapPlots = computed(() =>
   top: 14px;
   left: 14px;
   margin: 0;
-  padding: 6px 12px;
+  padding: var(--sp-2) var(--sp-3);
   border: 1px dashed var(--border);
   border-radius: var(--radius-pill);
   background: var(--bg-elevated);
@@ -884,9 +884,9 @@ const mapPlots = computed(() =>
 }
 
 .island-detail__action {
-  margin-top: 12px;
+  margin-top: var(--sp-3);
   width: 100%;
-  padding: 6px 10px;
+  padding: var(--sp-2) var(--sp-3);
   border: 1px solid var(--accent);
   border-radius: var(--radius-control);
   background: transparent;
@@ -896,7 +896,7 @@ const mapPlots = computed(() =>
 }
 
 .island-detail__action--ghost {
-  margin-top: 6px;
+  margin-top: var(--sp-2);
   border-color: var(--border);
   color: var(--text-muted);
 }
@@ -908,14 +908,14 @@ const mapPlots = computed(() =>
 }
 
 .island-legend__title {
-  margin: 0 0 8px;
+  margin: 0 0 var(--sp-2);
   font-size: var(--fs-2xs);
   color: var(--text-dim);
 }
 
 .island-legend__list {
   display: grid;
-  gap: 4px;
+  gap: var(--sp-1);
   margin: 0;
   padding: 0;
   list-style: none;
@@ -925,7 +925,7 @@ const mapPlots = computed(() =>
 .island-legend__row {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: var(--sp-2);
   color: var(--text-muted);
 }
 
@@ -943,7 +943,7 @@ const mapPlots = computed(() =>
 }
 
 .island-legend__plan {
-  margin: 8px 0 0;
+  margin: var(--sp-2) 0 0;
   font-size: var(--fs-xs);
   color: var(--accent);
 }
@@ -959,7 +959,7 @@ const mapPlots = computed(() =>
   display: flex;
   flex-direction: column;
   align-items: stretch;
-  gap: 10px;
+  gap: var(--sp-3);
   pointer-events: none;
 }
 
@@ -982,14 +982,14 @@ const mapPlots = computed(() =>
   right: 14px;
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: var(--sp-3);
   flex-wrap: wrap;
   font-size: var(--fs-xs);
 }
 
 .island-controls__btn {
   position: relative;
-  padding: 5px 12px;
+  padding: var(--sp-1) var(--sp-3);
   border: 1px solid var(--border);
   border-radius: var(--radius-control);
   background: var(--bg-surface-2);
@@ -1002,7 +1002,7 @@ const mapPlots = computed(() =>
 .island-controls__slider {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: var(--sp-2);
   color: var(--text-muted);
 }
 
@@ -1034,7 +1034,7 @@ const mapPlots = computed(() =>
   left: 50%;
   transform: translateX(-50%);
   margin: 0;
-  padding: 6px 14px;
+  padding: var(--sp-2) var(--sp-4);
   border: 1px solid var(--warn);
   border-radius: var(--radius-pill);
   background: var(--bg-elevated);
@@ -1050,7 +1050,7 @@ const mapPlots = computed(() =>
 /* 工作台面板形态：窄容器下压缩内边距与浮层尺寸 */
 .island-view--compact .island-detail {
   width: 200px;
-  padding: 10px 12px;
+  padding: var(--sp-3) var(--sp-3);
 }
 
 .island-view--compact .island-stage__bottom {
@@ -1060,8 +1060,8 @@ const mapPlots = computed(() =>
 }
 
 .island-view--compact .island-controls {
-  padding: 10px 12px;
-  gap: 8px;
+  padding: var(--sp-3) var(--sp-3);
+  gap: var(--sp-2);
 }
 
 .island-view--compact .island-notice {

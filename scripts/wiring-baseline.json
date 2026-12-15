@@ -34,9 +34,7 @@
   "sidebar.LeftSidebarSearch",
   "sidebar.LeftSidebarSkills"
  ],
- "F3_cli_subcommand_without_help_arm": [
-  "cli.browser"
- ],
+ "F3_cli_subcommand_without_help_arm": [],
  "F4_tui_slash_stub_advertised": [
   "slash.automation",
   "slash.compact",

@@ -221,26 +221,58 @@ def usage_rows(config_dir: Path, session: str) -> list[dict]:
 
 
 def record_tools(calls: list[dict], task: dict, messages: list[dict], invoke) -> None:
-    for expected, actual in zip(task["expected_calls"], messages):
-        arguments = json.loads(actual["tool_input"] or "{}")
-        output = actual["tool_output"] or ""
+    """Score required tool calls by semantics, not by position.
+
+    The previous implementation zipped expected_calls with messages by index, so
+    a real agent that reads the instruction file before writing the artefact had
+    every call scored "wrong" even when the task passed — which systematically
+    understated tool-call accuracy. Required calls are now looked up by tool name
+    plus the arguments the task actually constrains; exploratory calls
+    (read_file / list_dir) are not scored at all.
+
+    A required call with no matching tool name at all is left unrecorded on
+    purpose: run.py derives missing_required_calls from the recorded keys.
+    """
+    remaining = list(messages)
+    for expected in task["expected_calls"]:
         expected_tool = expected["tool"]
         expected_args = expected["arguments"]
-        identity_ok = actual["tool_name"] == expected_tool
-        if "path" in expected_args:
-            identity_ok = identity_ok and arguments.get("path") == expected_args["path"]
-        if "command" in expected_args:
-            identity_ok = identity_ok and arguments.get("command") == expected_args["command"]
         expected_failure = bool(expected_args.get("expect_missing"))
+
+        def identity(actual: dict, strict: bool) -> bool:
+            if actual["tool_name"] != expected_tool:
+                return False
+            if not strict:
+                return True
+            arguments = json.loads(actual["tool_input"] or "{}")
+            if "path" in expected_args and arguments.get("path") != expected_args["path"]:
+                return False
+            if "command" in expected_args and arguments.get("command") != expected_args["command"]:
+                return False
+            return True
+
+        exact = next((i for i, item in enumerate(remaining) if identity(item, True)), None)
+        if exact is not None:
+            match_code = "correct"
+            actual = remaining.pop(exact)
+        else:
+            loose = next((i for i, item in enumerate(remaining) if identity(item, False)), None)
+            if loose is None:
+                continue
+            match_code = "wrong"
+            actual = remaining.pop(loose)
+
+        arguments = json.loads(actual["tool_input"] or "{}")
+        output = actual["tool_output"] or ""
         succeeded = "[工具错误" not in output and "[exit 1]" not in output and not expected_failure
-        match = re.search(r"\[exit (\d+)\]", output)
-        invoke(calls, expected["key"], expected_tool, expected_args, lambda expected=expected, actual=actual, arguments=arguments, output=output, identity_ok=identity_ok, succeeded=succeeded, match=match: {
+        exit_match = re.search(r"\[exit (\d+)\]", output)
+        invoke(calls, expected["key"], expected_tool, expected_args, lambda expected=expected, actual=actual, arguments=arguments, output=output, match_code=match_code, succeeded=succeeded, exit_match=exit_match: {
             "status": "succeeded" if succeeded else "failed",
             "ok": True,
-            "match": "correct" if identity_ok else "wrong",
+            "match": match_code,
             "actual": arguments,
             "output": output[:1200],
-            "exit_code": int(match.group(1)) if match else None,
+            "exit_code": int(exit_match.group(1)) if exit_match else None,
             "duration_ms": actual.get("elapsed_ms") or 0,
         })
 
@@ -349,22 +381,40 @@ def run_live_task(task: dict, episode_dir: Path, calls: list[dict], invoke):
         expected_usage += [item["response"]["final"]["usage"] for item in streaming_requests if item["stage"] == "model_final"]
         expected_total = sum(value["total_tokens"] for value in expected_usage)
         actual_total = sum(row["total_tokens"] for row in usage)
-        model = {
-            "call_count": len(streaming_requests),
-            "usage_complete": bool(streaming_requests) and expected_total == actual_total,
-            "ttft_ms": [item["ttft_ms"] for item in streaming_requests],
-        }
+        if mode == "fake":
+            model = {
+                "call_count": len(streaming_requests),
+                "usage_complete": bool(streaming_requests) and expected_total == actual_total,
+                "ttft_ms": [item["ttft_ms"] for item in streaming_requests],
+            }
+            consumed = any(item.get("tool_results") for item in streaming_requests[1:])
+        else:
+            # live 模式没有本地 provider 可数请求（provider 为 None），原先复用
+            # streaming_requests 会让 call_count 恒为 0、usage_complete 恒为 False，
+            # 于是真实 live 运行被 run.py 误判成 NO_MODEL_CALLS。改由产品 usage.db 的
+            # 真实 usage_events 行判定调用次数与完整性，TTFT 取客户端首个 text_delta 实测值。
+            live_usage_complete = bool(usage) and all(
+                row["prompt_tokens"] is not None
+                and row["completion_tokens"] is not None
+                and row["total_tokens"] is not None
+                for row in usage
+            )
+            model = {
+                "call_count": len(usage),
+                "usage_complete": live_usage_complete,
+                "ttft_ms": [turn["client_ttft_ms"]] if turn["client_ttft_ms"] is not None else [],
+            }
+            consumed = bool(rows)
         token = {
             "prompt": sum(row["prompt_tokens"] for row in usage),
             "completion": sum(row["completion_tokens"] for row in usage),
             "total": actual_total,
             "usage_complete": model["usage_complete"],
         }
-        consumed = any(item.get("tool_results") for item in streaming_requests[1:])
         evidence = {
             "provider_kind": mode,
             "session": session,
-            "provider_request_count": len(streaming_requests),
+            "provider_request_count": model["call_count"],
             "model_output_consumed": consumed,
             "tool_messages": rows,
             "usage_rows": usage,
@@ -396,11 +446,16 @@ def run_live_task(task: dict, episode_dir: Path, calls: list[dict], invoke):
             "measurement": {
                 "provider_kind": "loopback_fake" if mode == "fake" else "live",
                 "values_synthetic": mode == "fake",
-                "metrics_eligible_for_baseline": False,
-                "note": "fake provider 仅验证适配器；TTFT/Token 不进入真实模型基线。",
+                "metrics_eligible_for_baseline": mode == "live" and model["usage_complete"],
+                "note": (
+                    "fake provider 仅验证适配器；TTFT/Token 不进入真实模型基线。"
+                    if mode == "fake"
+                    else "live provider：Token 来自产品 usage.db 的真实 usage_events 行；TTFT 为客户端首个 text_delta 实测。"
+                ),
             },
         }
-        output = f"PROVIDER_MODE={mode}\nREQUESTS={len(streaming_requests)}\nMODEL_OUTPUT_CONSUMED={consumed}\nTTFT_MS={model['ttft_ms']}\nTOKEN_USAGE_TOTAL={actual_total}（fake 数值，不进基线）\nJUDGMENT={reason}"
+        token_note = "（fake 数值，不进基线）" if mode == "fake" else "（live 真实 usage）"
+        output = f"PROVIDER_MODE={mode}\nREQUESTS={model['call_count']}\nMODEL_OUTPUT_CONSUMED={consumed}\nTTFT_MS={model['ttft_ms']}\nTOKEN_USAGE_TOTAL={actual_total}{token_note}\nJUDGMENT={reason}"
         return passed, output, artifacts, failure_category, metadata
     finally:
         gateway.stop()

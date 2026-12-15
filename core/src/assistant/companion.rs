@@ -264,7 +264,11 @@ impl Decision {
 /// 本地日键（跨日翻转用）。
 pub fn day_key(now_ms: i64) -> String {
     chrono::DateTime::from_timestamp_millis(now_ms)
-        .map(|t| t.with_timezone(&chrono::Local).format("%Y-%m-%d").to_string())
+        .map(|t| {
+            t.with_timezone(&chrono::Local)
+                .format("%Y-%m-%d")
+                .to_string()
+        })
         .unwrap_or_default()
 }
 
@@ -426,7 +430,10 @@ pub fn count_reminders(rows: &[crate::schedule::Reminder], now_ms: i64) -> (usiz
 fn fetch_reminders() -> (Vec<crate::schedule::Reminder>, Option<String>) {
     match crate::schedule::ScheduleStore::open_default() {
         Ok(store) => (store.all(), None),
-        Err(e) => (Vec::new(), Some(format!("提醒台账不可用（{e}）：这一路没有事实"))),
+        Err(e) => (
+            Vec::new(),
+            Some(format!("提醒台账不可用（{e}）：这一路没有事实")),
+        ),
     }
 }
 
@@ -461,8 +468,8 @@ pub fn snapshot_with(
     let hour = chrono::Local::now().hour();
 
     let stored = crate::workbench::pet::status();
-    let minutes_since_interact = crate::workbench::pet::interacted_at_ms()
-        .map(|at| (now_ms - at).max(0) / 60_000);
+    let minutes_since_interact =
+        crate::workbench::pet::interacted_at_ms().map(|at| (now_ms - at).max(0) / 60_000);
 
     let (due_reminders, pending_reminders) = count_reminders(&reminders, now_ms);
 
@@ -477,7 +484,10 @@ pub fn snapshot_with(
         pending_reminders,
         budget_remaining: budget,
     };
-    Gathered { inputs, notes: Vec::new() }
+    Gathered {
+        inputs,
+        notes: Vec::new(),
+    }
 }
 
 /// 一步到位：取真实快照并组装视图。
@@ -581,7 +591,6 @@ pub fn settle(nudge: &Nudge, delivered: bool) -> Result<(), String> {
     save_ledger(&ledger)
 }
 
-
 // MAGIC-NUMBERS: 以下常量替代原先散落在调用点的裸数字。
 /// 主动提醒的最小间隔与每日上限：产品口径，集中命名。
 const MIN_INTERVAL_SECS: i64 = 720;
@@ -626,7 +635,11 @@ mod tests {
     #[test]
     fn affect_is_driven_by_real_signals_only() {
         let mut i = inputs();
-        assert_eq!(affect_of(&i), Affect::Bright, "高能量 + 刚互动过 = 精神不错");
+        assert_eq!(
+            affect_of(&i),
+            Affect::Bright,
+            "高能量 + 刚互动过 = 精神不错"
+        );
         i.working = true;
         assert_eq!(affect_of(&i), Affect::Busy, "在忙必须压过一切");
         i.working = false;
@@ -683,7 +696,10 @@ mod tests {
         i.due_reminders = 1;
         let l = NudgeLedger::default();
 
-        assert_eq!(decide(&i, &NudgePolicy::default(), &l), Decision::Skip(SkipReason::Disabled));
+        assert_eq!(
+            decide(&i, &NudgePolicy::default(), &l),
+            Decision::Skip(SkipReason::Disabled)
+        );
 
         i.hour = 23;
         assert_eq!(
@@ -696,18 +712,30 @@ mod tests {
 
         let mut flying = l.clone();
         flying.in_flight = true;
-        assert_eq!(decide(&i, &on(), &flying), Decision::Skip(SkipReason::SingleFlight));
+        assert_eq!(
+            decide(&i, &on(), &flying),
+            Decision::Skip(SkipReason::SingleFlight)
+        );
 
         let mut cooling = l.clone();
         cooling.last_nudge_ms = i.now_ms - 10_000;
-        assert_eq!(decide(&i, &on(), &cooling), Decision::Skip(SkipReason::CoolingDown));
+        assert_eq!(
+            decide(&i, &on(), &cooling),
+            Decision::Skip(SkipReason::CoolingDown)
+        );
 
         let mut capped = l.clone();
         capped.sent_today = on().max_per_day;
-        assert_eq!(decide(&i, &on(), &capped), Decision::Skip(SkipReason::DailyCap));
+        assert_eq!(
+            decide(&i, &on(), &capped),
+            Decision::Skip(SkipReason::DailyCap)
+        );
 
         i.budget_remaining = Some(BUDGET_GUARD_RATIO);
-        assert_eq!(decide(&i, &on(), &l), Decision::Skip(SkipReason::BudgetGuard));
+        assert_eq!(
+            decide(&i, &on(), &l),
+            Decision::Skip(SkipReason::BudgetGuard)
+        );
         i.budget_remaining = Some(0.5);
         assert!(decide(&i, &on(), &l).fired(), "额度充足时预算闸不该拦");
     }
@@ -730,7 +758,10 @@ mod tests {
         }
         // 两条都在短名单 → **跳过**，不是硬凑第三条。
         l.recent.push_back("working_low_energy".into());
-        assert_eq!(decide(&i, &p, &l), Decision::Skip(SkipReason::RepetitionGuard));
+        assert_eq!(
+            decide(&i, &p, &l),
+            Decision::Skip(SkipReason::RepetitionGuard)
+        );
     }
 
     #[test]
@@ -771,7 +802,11 @@ mod tests {
             };
             commit(&mut l, &n2, 1_700_000_090_000, "2023-11-14");
         }
-        assert_eq!(l.recent.len(), RECENT_CAP, "短名单必须有界（无界就是内存泄漏）");
+        assert_eq!(
+            l.recent.len(),
+            RECENT_CAP,
+            "短名单必须有界（无界就是内存泄漏）"
+        );
     }
 
     #[test]
@@ -846,7 +881,11 @@ mod tests {
             "2023-11-14",
         );
         save_ledger(&l).unwrap();
-        assert_eq!(load_ledger(), l, "台账落盘要能原样读回（含 VecDeque 短名单）");
+        assert_eq!(
+            load_ledger(),
+            l,
+            "台账落盘要能原样读回（含 VecDeque 短名单）"
+        );
         std::fs::remove_dir_all(&dir).ok();
     }
 
@@ -892,21 +931,34 @@ mod tests {
         assert_eq!(g.inputs.energy, 100, "全新台账能量应满格");
         assert_eq!(g.inputs.pending_reminders, 0);
         assert!(g.notes.is_empty());
-        assert_eq!(g.inputs.budget_remaining, None, "未配预算就是 None，不是 0.0");
+        assert_eq!(
+            g.inputs.budget_remaining, None,
+            "未配预算就是 None，不是 0.0"
+        );
 
         // 真互动一次：读数必须从宠物台账里走出来，而不是常量。
         crate::workbench::pet::interact("feed").unwrap();
         let g2 = snapshot_with(false, None, vec![]);
-        assert_eq!(g2.inputs.affection, 1, "好感度应来自真实互动（这条断言就是防装饰的锚）");
+        assert_eq!(
+            g2.inputs.affection, 1,
+            "好感度应来自真实互动（这条断言就是防装饰的锚）"
+        );
         assert_eq!(g2.inputs.energy, 100, "满格投喂仍夹紧 100");
 
         // 到点提醒进视图：气泡必须带上真事实，出处也要印出来。
         let now = chrono::Utc::now().timestamp_millis();
         let rows = vec![reminder("a", now - 1_000, false)];
         let g3 = snapshot_with(false, None, rows);
-        assert_eq!((g3.inputs.due_reminders, g3.inputs.pending_reminders), (1, 1));
+        assert_eq!(
+            (g3.inputs.due_reminders, g3.inputs.pending_reminders),
+            (1, 1)
+        );
         let v = CompanionView::assemble(&g3.inputs, candidates_to_facts(&g3.inputs), vec![]);
-        assert!(v.bubble.contains("提醒到点"), "气泡应带上真事实：{}", v.bubble);
+        assert!(
+            v.bubble.contains("提醒到点"),
+            "气泡应带上真事实：{}",
+            v.bubble
+        );
         assert_eq!(v.facts[0].source, "schedule");
         std::fs::remove_dir_all(&dir).ok();
     }
@@ -917,7 +969,10 @@ mod tests {
         let i = inputs();
         let v = CompanionView::assemble(&i, vec![], vec![]);
         assert_eq!(v.bubble, v.affect_label);
-        assert!(!v.bubble.contains("提醒"), "没有事实就不该在文案里冒出来内容");
+        assert!(
+            !v.bubble.contains("提醒"),
+            "没有事实就不该在文案里冒出来内容"
+        );
         // 降级说明要能看见（空 notes 才代表一切正常）。
         let v2 = CompanionView::assemble(
             &i,

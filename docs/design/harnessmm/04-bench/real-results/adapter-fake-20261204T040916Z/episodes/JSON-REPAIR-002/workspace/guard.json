@@ -1,0 +1,15 @@
+{
+  "guard_version": "edg-guard/v1",
+  "environment": {
+    "os": "windows",
+    "arch": "x64"
+  },
+  "tools": {
+    "shell_exec": "1.0.0"
+  },
+  "params_schema_hash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+  "preconditions": [
+    "required-config.json exists"
+  ],
+  "fallback": "stop_and_report"
+}

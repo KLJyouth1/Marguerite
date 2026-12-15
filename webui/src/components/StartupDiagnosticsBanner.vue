@@ -115,7 +115,7 @@ function dismiss(): void {
 }
 
 .startup-diagnostics__details {
-  margin: 4px 0 0;
+  margin: var(--sp-1) 0 0;
   padding-left: var(--sp-4);
   font-size: var(--fs-xs);
   color: var(--text-dim);

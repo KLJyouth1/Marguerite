@@ -43,9 +43,9 @@
   --bg-hover: #1b3235;
   --text: #e6f4ee;
   --text-muted: #8fb3a6;
-  --text-dim: #6b8a7e;
+  --text-dim: #7f9c90; /* 2026-12-14: #6b8a7e 在 bg-surface-2 只有 3.58:1 → 4.54:1（AA 正文 4.5，四底面全过） */
   --border: rgba(230, 244, 238, 0.12);
-  --border-strong: rgba(230, 244, 238, 0.24);
+  --border-strong: rgba(230, 244, 238, 0.38); /* 2026-12-14: 0.24 合成到 --bg 只有 2.05:1；控件描边需 ≥3:1（WCAG 1.4.11）。0.38 → 压 --bg 3.30:1 / 压 --bg-surface-2（表单控件底）3.06:1 */
   --border-focus: #34d399;
   --card: #142527;
   --hairline: rgba(230, 244, 238, 0.08);

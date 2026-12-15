@@ -75,8 +75,8 @@ const secondsText = computed(() => `${Math.max(0, Math.floor(props.seconds || 0)
 .chat-wait-indicator {
   display: flex;
   align-items: center;
-  gap: 6px;
-  margin: 0 0 6px;
+  gap: var(--sp-2);
+  margin: 0 0 var(--sp-2);
   color: var(--text-dim);
   font-size: var(--fs-xs);
   line-height: 1.4;

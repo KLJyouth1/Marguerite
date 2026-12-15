@@ -182,7 +182,7 @@ function reviewLabel(state: ReviewState): string {
 .step-list__head { display: flex; align-items: center; gap: var(--sp-2); }
 .step-list__title { margin: 0; font-size: var(--fs-sm); font-weight: 700; }
 .step-list__count {
-  min-width: 20px; padding: 0 6px; text-align: center;
+  min-width: 20px; padding: 0 var(--sp-2); text-align: center;
   border: 1px solid var(--border); border-radius: var(--radius-sm);
   color: var(--text-dim); font-size: var(--fs-xs); font-variant-numeric: tabular-nums;
 }
@@ -245,5 +245,5 @@ function reviewLabel(state: ReviewState): string {
 }
 .step-list__artifact-path { font-size: var(--fs-sm); word-break: break-all; }
 .step-list__empty { margin: 0; color: var(--text-muted); font-size: var(--fs-sm); }
-@media (prefers-reduced-motion: reduce) { .step-list * { transition: none !important; animation: none !important; } }
+@media (prefers-reduced-motion: reduce) { .step-list.step-list * { transition: none; animation: none; } }
 </style>

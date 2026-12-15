@@ -8,13 +8,17 @@
 use std::sync::{Arc, Mutex};
 
 pub mod edition;
+/// S1 Task 1.12：网关健康/控制页证据分类、恢复决策与可操作错误页。
+mod gateway_boot;
+/// D-1/D-2：活网关实例发现 + 端口覆盖解析（复用 core 实例指针基础设施，只读、不触碰令牌）。
+mod gateway_discovery;
 pub mod licensing;
+/// Mallow 桌宠窗口命令（gui/src-tauri/src/mallow_pet.rs）：168×208 独立小窗。
+mod mallow_pet;
 pub mod recovery;
 /// 托盘菜单的可测模型（规格 + id→动作分发）；外观点击不可自动化，靠这里的单测钉住。
 pub mod tray_menu;
 pub mod tray_probe;
-/// Mallow 桌宠窗口命令（gui/src-tauri/src/mallow_pet.rs）：168×208 独立小窗。
-mod mallow_pet;
 
 use marguerite_core::domain::capabilities::{
     self, Capability, CapabilityGroup, CapabilityMaturity,
@@ -858,9 +862,9 @@ const TASK_OVERLAY_LABEL: &str = "task-overlay";
 const TASK_OVERLAY_W: f64 = 120.0;
 const TASK_OVERLAY_H: f64 = 120.0;
 
-/// 任务悬浮球 URL：端口同样取自 `marguerite_core::gateway::DEFAULT_PORT`。
+/// 任务悬浮球 URL：端口取自生效网关端口 `gateway_port()`（D-2：覆盖/附着解析，回退 DEFAULT_PORT）。
 fn task_overlay_url() -> String {
-    format!("http://localhost:{DEFAULT_PORT}/control/task-overlay")
+    format!("http://localhost:{}/control/task-overlay", gateway_port())
 }
 
 /// 任务悬浮球缺省位置：屏幕右下角（24px 边距）。纯函数（可单测）。
@@ -922,7 +926,7 @@ fn task_overlay_create_sync(app: tauri::AppHandle) -> Result<TaskOverlayOp, Stri
     };
     let (x, y) = task_overlay_default_position(work, TASK_OVERLAY_W, TASK_OVERLAY_H);
 
-    let _win = WebviewWindowBuilder::new(
+    let mut builder = WebviewWindowBuilder::new(
         &app,
         TASK_OVERLAY_LABEL,
         tauri::WebviewUrl::External(
@@ -930,8 +934,13 @@ fn task_overlay_create_sync(app: tauri::AppHandle) -> Result<TaskOverlayOp, Stri
                 .parse()
                 .map_err(|e| format!("非法任务悬浮球 URL: {e}"))?,
         ),
-    )
-    .title("Marguerite Tasks")
+    );
+    // CDP 开关：参数必须与其它窗口逐字节相同，否则 WebView2 以 0x8007139F 拒绝启动。
+    if let Some(args) = cdp_browser_args() {
+        builder = builder.additional_browser_args(args);
+    }
+    let _win = builder
+        .title("Marguerite Tasks")
     .inner_size(TASK_OVERLAY_W, TASK_OVERLAY_H)
     .position(x, y)
     .decorations(false)
@@ -1027,7 +1036,8 @@ fn task_overlay_move(app: tauri::AppHandle, x: f64, y: f64) -> Result<(), String
 // （置顶会在用户别处写代码时永久遮挡，与「不打断当前应用」的产品意图相反）。
 //
 // 硬约束：
-//   · 端口一律取 `marguerite_core::gateway::DEFAULT_PORT`（单一事实源），不硬编码；
+//   · 端口一律取生效网关端口 `gateway_port()`（单一事实源：D-2 覆盖/附着解析，
+//     回退 `marguerite_core::gateway::DEFAULT_PORT`），不硬编码；
 //   · 两个 show 都必须幂等：已存在则 show(+focus) 复用，**不重建**（重建会丢掉已渲染
 //     的对话、滚动位置与运行中的回合）。
 
@@ -1043,7 +1053,10 @@ const CONVERSATION_FLOAT_MIN_H: f64 = 280.0;
 
 /// 对话浮窗 URL；`session` 非空时带上 `?session=<key>`，浮窗据此直接进该会话。
 fn conversation_float_url(session: &str) -> String {
-    let base = format!("http://localhost:{DEFAULT_PORT}/control/conversation-float");
+    let base = format!(
+        "http://localhost:{}/control/conversation-float",
+        gateway_port()
+    );
     let key = session.trim();
     if key.is_empty() {
         base
@@ -1148,7 +1161,7 @@ fn conversation_float_create(
 
     let (x, y, w, h) = conversation_float_geometry(primary_workarea(&app));
 
-    let _win = WebviewWindowBuilder::new(
+    let mut builder = WebviewWindowBuilder::new(
         &app,
         CONVERSATION_FLOAT_LABEL,
         tauri::WebviewUrl::External(
@@ -1156,8 +1169,13 @@ fn conversation_float_create(
                 .parse()
                 .map_err(|e| format!("非法对话浮窗 URL: {e}"))?,
         ),
-    )
-    .title("Marguerite Conversation")
+    );
+    // CDP 开关：参数必须与其它窗口逐字节相同，否则 WebView2 以 0x8007139F 拒绝启动。
+    if let Some(args) = cdp_browser_args() {
+        builder = builder.additional_browser_args(args);
+    }
+    let _win = builder
+        .title("Marguerite Conversation")
     .inner_size(w, h)
     .min_inner_size(CONVERSATION_FLOAT_MIN_W, CONVERSATION_FLOAT_MIN_H)
     .position(x, y)
@@ -1240,6 +1258,358 @@ impl marguerite_core::gateway::task_ball::TaskBallHost for TauriTaskBallHost {
             visible_of(TASK_OVERLAY_LABEL),
             visible_of(CONVERSATION_FLOAT_LABEL),
         )
+    }
+}
+
+// ───────────── 多屏窗口编排：WindowHost 的壳侧实现 ─────────────
+//
+// core 的 `window.*` RPC 只认 `WindowHost` 接口；真正建窗 / 挪窗 / 枚举屏幕的 API
+// 在壳里。这里把两者接起来，并守住三条与「假成功」直接相关的纪律：
+//   · `created` / `existed` 必须如实回答「这次真的建了 / 之前真的在」；
+//   · 失败一律 `Err(String)`（core 转成 ok:false + 错误码），不许用 Ok 蒙过去；
+//   · 建窗必须在**非主线程**发起 —— WebView2 的创建要主线程事件循环泵消息，在主
+//     线程里同步建窗会死锁（命令层因此一律 async）。所以每个操作都放到一条短命
+//     工作线程上，调用方带超时取结果：主线程卡住时网关线程不会无限期挂住。
+
+use marguerite_core::gateway::window_host::{
+    MonitorInfo as HostMonitorInfo, OpenOutcome as HostOpenOutcome, WindowHost as CoreWindowHost,
+    WindowInfo as HostWindowInfo,
+};
+
+/// 窗口操作超时：主线程在这段时间内没有回话就如实回失败。
+const WINDOW_OP_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(10);
+
+/// 视图窗口缺省尺寸（逻辑像素；未指定 rect / monitor 时在主屏工作区居中）。
+const VIEW_WINDOW_DEFAULT_W: f64 = 1280.0;
+const VIEW_WINDOW_DEFAULT_H: f64 = 820.0;
+
+struct TauriWindowHost {
+    app: tauri::AppHandle,
+}
+
+impl TauriWindowHost {
+    fn new(app: tauri::AppHandle) -> Self {
+        Self { app }
+    }
+
+    /// 在一条短命工作线程上执行 `work`（保证不在主线程），带超时取回结果。
+    fn run_blocking<R: Send + 'static>(
+        op: &'static str,
+        work: impl FnOnce() -> Result<R, String> + Send + 'static,
+    ) -> Result<R, String> {
+        let (tx, rx) = std::sync::mpsc::channel();
+        std::thread::Builder::new()
+            .name(format!("marguerite-window-{op}"))
+            .spawn(move || {
+                // 接收方可能已超时放弃：结果无处可送，线程正常收尾。
+                if tx.send(work()).is_err() {
+                    eprintln!("[window] {op} 的结果无人接收（调用方已超时）");
+                }
+            })
+            .map_err(|e| format!("启动窗口操作线程失败: {e}"))?;
+        match rx.recv_timeout(WINDOW_OP_TIMEOUT) {
+            Ok(result) => result,
+            Err(_) => Err(format!(
+                "窗口操作 {op} 在 {} 秒内没有完成（主线程未响应）",
+                WINDOW_OP_TIMEOUT.as_secs()
+            )),
+        }
+    }
+}
+
+/// 控制台基址（与主窗口 / 悬浮球同一口径：生效网关端口）。
+fn control_base_url() -> String {
+    format!("http://localhost:{}/control", gateway_port())
+}
+
+/// 从窗口当前 URL 还原它加载的控制台路由（`/deck`）；不是控制台地址就回空串。
+fn route_of_url(url: &tauri::Url, base: &str) -> String {
+    let Some(rest) = url.as_str().strip_prefix(base) else {
+        return String::new();
+    };
+    let path = rest.split(['?', '#']).next().unwrap_or("");
+    if path.is_empty() {
+        "/".to_string()
+    } else if path.starts_with('/') {
+        path.to_string()
+    } else {
+        format!("/{path}")
+    }
+}
+
+/// 屏幕在枚举列表里的序号（按物理原点 + 尺寸匹配；匹配不到回 None）。
+fn monitor_index_of(
+    monitors: &[tauri::Monitor],
+    target: &tauri::Monitor,
+) -> Option<u32> {
+    let key = |m: &tauri::Monitor| {
+        (
+            m.position().x,
+            m.position().y,
+            m.size().width,
+            m.size().height,
+        )
+    };
+    let want = key(target);
+    monitors
+        .iter()
+        .position(|m| key(m) == want)
+        .map(|index| index as u32)
+}
+
+/// 目标几何（**物理像素**）：指定屏幕 → 铺满该屏工作区；未指定 → 主屏工作区居中。
+///
+/// 用物理坐标而不是逻辑坐标：混合 DPI 的多屏布局里，逻辑坐标的换算取决于窗口落在
+/// 哪块屏，写错一个系数窗口就飞到屏幕外；物理坐标是屏幕工作区的原样。
+fn monitor_geometry(
+    monitors: &[tauri::Monitor],
+    monitor: Option<u32>,
+) -> Option<(tauri::PhysicalPosition<i32>, tauri::PhysicalSize<u32>)> {
+    let target = monitor
+        .and_then(|index| monitors.get(index as usize))
+        .or_else(|| monitors.first())?;
+    let work = target.work_area();
+    if monitor.is_some() {
+        return Some((
+            tauri::PhysicalPosition::new(work.position.x, work.position.y),
+            tauri::PhysicalSize::new(work.size.width, work.size.height),
+        ));
+    }
+    let scale = if target.scale_factor() > 0.0 {
+        target.scale_factor()
+    } else {
+        1.0
+    };
+    let width = ((VIEW_WINDOW_DEFAULT_W * scale).round() as u32).min(work.size.width);
+    let height = ((VIEW_WINDOW_DEFAULT_H * scale).round() as u32).min(work.size.height);
+    let x = work.position.x + (work.size.width as i32 - width as i32) / 2;
+    let y = work.position.y + (work.size.height as i32 - height as i32) / 2;
+    Some((
+        tauri::PhysicalPosition::new(x, y),
+        tauri::PhysicalSize::new(width, height),
+    ))
+}
+
+impl CoreWindowHost for TauriWindowHost {
+    fn monitors(&self) -> Result<Vec<HostMonitorInfo>, String> {
+        let app = self.app.clone();
+        Self::run_blocking("monitors", move || {
+            let list = app
+                .available_monitors()
+                .map_err(|e| format!("枚举屏幕失败: {e}"))?;
+            let primary = app.primary_monitor().ok().flatten();
+            let key = |m: &tauri::Monitor| {
+                (
+                    m.position().x,
+                    m.position().y,
+                    m.size().width,
+                    m.size().height,
+                )
+            };
+            let primary_key = primary.as_ref().map(key);
+            Ok(list
+                .iter()
+                .enumerate()
+                .map(|(index, m)| {
+                    let work = m.work_area();
+                    HostMonitorInfo {
+                        index: index as u32,
+                        name: m.name().cloned().unwrap_or_default(),
+                        primary: primary_key == Some(key(m)),
+                        position: (m.position().x, m.position().y),
+                        size: (m.size().width, m.size().height),
+                        scale_factor: m.scale_factor(),
+                        work_area: (work.position.x, work.position.y, work.size.width, work.size.height),
+                    }
+                })
+                .collect())
+        })
+    }
+
+    fn list(&self) -> Result<Vec<HostWindowInfo>, String> {
+        let app = self.app.clone();
+        Self::run_blocking("list", move || {
+            use tauri::Manager;
+            let monitors = app.available_monitors().unwrap_or_default();
+            let base = control_base_url();
+            let mut windows = Vec::new();
+            for (label, win) in app.webview_windows() {
+                let route = win
+                    .url()
+                    .ok()
+                    .map(|url| route_of_url(&url, &base))
+                    .unwrap_or_default();
+                let monitor = win
+                    .current_monitor()
+                    .ok()
+                    .flatten()
+                    .and_then(|m| monitor_index_of(&monitors, &m));
+                windows.push(HostWindowInfo {
+                    label,
+                    title: win.title().unwrap_or_default(),
+                    route,
+                    visible: win.is_visible().unwrap_or(false),
+                    always_on_top: win.is_always_on_top().unwrap_or(false),
+                    monitor,
+                    position: win.outer_position().ok().map(|p| (p.x, p.y)),
+                    size: win.outer_size().ok().map(|s| (s.width, s.height)),
+                });
+            }
+            // HashMap 迭代顺序不稳定：按 label 排序，面板与回读才有可复现的顺序。
+            windows.sort_by(|a, b| a.label.cmp(&b.label));
+            Ok(windows)
+        })
+    }
+
+    fn open(
+        &self,
+        view: &str,
+        label: &str,
+        monitor: Option<u32>,
+        rect: Option<(f64, f64, f64, f64)>,
+    ) -> Result<HostOpenOutcome, String> {
+        let app = self.app.clone();
+        let view = view.to_string();
+        let label = label.to_string();
+        Self::run_blocking("open", move || {
+            use tauri::Manager;
+            use tauri::WebviewWindowBuilder;
+            let monitors = app.available_monitors().unwrap_or_default();
+            if let Some(win) = app.get_webview_window(&label) {
+                win.show()
+                    .map_err(|e| format!("窗口 {label} 显示失败: {e}"))?;
+                win.unminimize()
+                    .map_err(|e| format!("窗口 {label} 取消最小化失败: {e}"))?;
+                win.set_focus()
+                    .map_err(|e| format!("窗口 {label} 聚焦失败: {e}"))?;
+                let now = win
+                    .current_monitor()
+                    .ok()
+                    .flatten()
+                    .and_then(|m| monitor_index_of(&monitors, &m));
+                // 复用既有窗口：如实回 created:false（重建会丢掉窗口里正在跑的东西）。
+                return Ok(HostOpenOutcome {
+                    created: false,
+                    label,
+                    view,
+                    monitor: now,
+                });
+            }
+
+            let url = format!("{}{}", control_base_url(), view);
+            let mut builder = WebviewWindowBuilder::new(
+                &app,
+                &label,
+                tauri::WebviewUrl::External(
+                    url.parse()
+                        .map_err(|e| format!("非法控制台 URL {url}: {e}"))?,
+                ),
+            );
+            // CDP 开关：参数必须与其它窗口逐字节相同，否则 WebView2 以 0x8007139F 拒绝启动。
+            if let Some(args) = cdp_browser_args() {
+                builder = builder.additional_browser_args(args);
+            }
+            builder = builder
+                .title(format!("Marguerite {view}"))
+                .decorations(true)
+                .resizable(true)
+                .visible(true)
+                .skip_taskbar(false);
+            match rect {
+                Some((x, y, w, h)) => {
+                    builder = builder.position(x, y).inner_size(w, h);
+                }
+                None => {
+                    builder = builder.inner_size(VIEW_WINDOW_DEFAULT_W, VIEW_WINDOW_DEFAULT_H);
+                }
+            }
+            let win = builder
+                .build()
+                .map_err(|e| format!("视图窗口 {label} 创建失败: {e}"))?;
+            // 没有显式 rect 时按屏幕工作区落位（物理像素，混合 DPI 下不会错位）。
+            if rect.is_none() {
+                if let Some((pos, size)) = monitor_geometry(&monitors, monitor) {
+                    win.set_position(pos)
+                        .map_err(|e| format!("窗口 {label} 落位失败: {e}"))?;
+                    win.set_size(size)
+                        .map_err(|e| format!("窗口 {label} 尺寸设置失败: {e}"))?;
+                }
+            }
+            // created 的真值来自窗口表，而不是「build() 没报错」。
+            let created = app.get_webview_window(&label).is_some();
+            if !created {
+                return Err(format!("窗口 {label} 创建调用返回成功，但窗口表里没有它"));
+            }
+            let now = win
+                .current_monitor()
+                .ok()
+                .flatten()
+                .and_then(|m| monitor_index_of(&monitors, &m));
+            Ok(HostOpenOutcome {
+                created,
+                label,
+                view,
+                monitor: now,
+            })
+        })
+    }
+
+    fn place(
+        &self,
+        label: &str,
+        monitor: u32,
+        rect: Option<(f64, f64, f64, f64)>,
+    ) -> Result<(), String> {
+        let app = self.app.clone();
+        let label = label.to_string();
+        Self::run_blocking("place", move || {
+            use tauri::Manager;
+            let win = app
+                .get_webview_window(&label)
+                .ok_or_else(|| format!("窗口 {label} 不存在"))?;
+            let monitors = app
+                .available_monitors()
+                .map_err(|e| format!("枚举屏幕失败: {e}"))?;
+            // 挪动必须可见才谈得上「落在哪块屏」，core 的回读也才有意义。
+            win.show()
+                .map_err(|e| format!("窗口 {label} 显示失败: {e}"))?;
+            win.unminimize()
+                .map_err(|e| format!("窗口 {label} 取消最小化失败: {e}"))?;
+            match rect {
+                Some((x, y, w, h)) => {
+                    win.set_position(tauri::LogicalPosition::new(x, y))
+                        .map_err(|e| format!("窗口 {label} 落位失败: {e}"))?;
+                    win.set_size(tauri::LogicalSize::new(w, h))
+                        .map_err(|e| format!("窗口 {label} 尺寸设置失败: {e}"))?;
+                }
+                None => {
+                    let (pos, size) = monitor_geometry(&monitors, Some(monitor))
+                        .ok_or_else(|| "没有可用的屏幕".to_string())?;
+                    win.set_position(pos)
+                        .map_err(|e| format!("窗口 {label} 落位失败: {e}"))?;
+                    win.set_size(size)
+                        .map_err(|e| format!("窗口 {label} 尺寸设置失败: {e}"))?;
+                }
+            }
+            Ok(())
+        })
+    }
+
+    fn close(&self, label: &str) -> Result<bool, String> {
+        let app = self.app.clone();
+        let label = label.to_string();
+        Self::run_blocking("close", move || {
+            use tauri::Manager;
+            let Some(win) = app.get_webview_window(&label) else {
+                // 本来就不在：如实回 existed:false，不制造幂等假象。
+                return Ok(false);
+            };
+            // destroy 而不是 close：视图窗口没有待保存状态，而 close 会被页面的
+            // closeRequested 处理拦截，拦截后 core 的回读会判「关了又没关」。
+            win.destroy()
+                .map_err(|e| format!("窗口 {label} 关闭失败: {e}"))?;
+            Ok(true)
+        })
     }
 }
 
@@ -1515,7 +1885,8 @@ fn runtime_status() -> Result<serde_json::Value, String> {
         "model_provider": format!("{:?}", config.model.provider),
         "model_name": config.model.model_name,
         "first_run": !config_exists,
-        "gateway_ready": gateway_health_version().is_some(),
+        // 健康版本可读不等于 /control/ 可用；只认启动恢复循环的双证据状态。
+        "gateway_ready": GATEWAY_READY.load(std::sync::atomic::Ordering::SeqCst),
     }))
 }
 
@@ -2050,10 +2421,7 @@ async fn probe_wechat() -> ToolchainTargetProbe {
                 return ToolchainTargetProbe {
                     id: "wechat",
                     state: ToolchainTargetState::Detected,
-                    detail: format!(
-                        "WeChat DevTools found at WECHAT_DEVTOOLS_PATH ({}).",
-                        dir
-                    ),
+                    detail: format!("WeChat DevTools found at WECHAT_DEVTOOLS_PATH ({}).", dir),
                     version: None,
                     checks: vec![
                         probe_check("WeChat DevTools directory found", true),
@@ -2148,12 +2516,8 @@ async fn probe_ios() -> ToolchainTargetProbe {
 /// `task_overlay_create` 的 WebView2 死锁问题无关。
 #[tauri::command]
 async fn toolchain_probe() -> Result<ToolchainProbeResult, String> {
-    let (android, wechat, ios, web) = tokio::join!(
-        probe_android(),
-        probe_wechat(),
-        probe_ios(),
-        probe_web(),
-    );
+    let (android, wechat, ios, web) =
+        tokio::join!(probe_android(), probe_wechat(), probe_ios(), probe_web(),);
     Ok(ToolchainProbeResult {
         probed_at: iso_utc_now(),
         targets: vec![android, wechat, ios, web],
@@ -3391,9 +3755,9 @@ fn current_install_dir() -> std::path::PathBuf {
         .unwrap_or_else(Config::data_dir)
 }
 
-/// 读本地网关 `/api/health` 的版本。读不到返回 `None`（不猜）。
+/// 读本地网关 `/api/health` 的版本（生效端口）。读不到返回 `None`（不猜）。
 fn gateway_health_version() -> Option<String> {
-    let raw = fetch_health_probe(std::time::Duration::from_millis(1500))?;
+    let raw = fetch_health_probe(gateway_port(), std::time::Duration::from_millis(1500))?;
     let body = raw.split("\r\n\r\n").nth(1)?;
     let value: serde_json::Value = serde_json::from_str(body).ok()?;
     value
@@ -4852,15 +5216,19 @@ fn app_version_info() -> serde_json::Value {
 
 /// 控制台入口地址（只读）：splash 页的「进入控制台」按钮与 Rust 侧延迟导航共用同一事实源。
 ///
-/// 为什么必须由壳下发：端口是 `marguerite_core::gateway::DEFAULT_PORT` 编译期常量，
-/// 前端拿不到它。splash.js 曾把 `http://localhost:18790/control/` 写死，改端口后
+/// 为什么必须由壳下发：端口由壳在启动期解析（D-2：`MARGUERITE_GATEWAY_PORT` 覆盖 /
+/// 同数据目录活实例附着，回退 `DEFAULT_PORT`），前端拿不到它。splash.js 曾把
+/// `http://localhost:18790/control/` 写死，改端口后
 /// 按钮会把人带到死地址。splash 页受 CSP 约束不能 fetch 网关（connect-src 不含回环
 /// 端口），但 Tauri IPC 不受 connect-src 限制，所以用命令而不是探测。
 ///
 /// 非桌面壳（浏览器里预览 splash.html）没有 IPC，由 splash.js 用同源 `/control/` 兜底。
 #[tauri::command]
 fn app_control_url() -> String {
-    control_url()
+    gateway_boot::entry_url(
+        GATEWAY_READY.load(std::sync::atomic::Ordering::SeqCst),
+        &control_url(),
+    )
 }
 
 #[derive(serde::Serialize)]
@@ -5296,9 +5664,17 @@ fn build_tray(app: &tauri::AppHandle) -> tauri::Result<()> {
                 }
                 tray_menu::TrayAction::Quit => {
                     save_main_window_state(app, true);
-                    // 正常退出：删掉自己的实例指针，别给下一个启动留「指向已死进程」的残片。
+                    // 正常退出：只有本进程真的自起了内嵌网关才删实例指针。
+                    // 附着模式（D-1）下指针属于那个活实例——删掉它等于给下一个
+                    // 启动者留「找不到活实例」的假现场，绝不碰。
                     tray_menu::quit_with(
-                        || marguerite_core::gateway::auth::remove_instance_pointer(DEFAULT_PORT),
+                        || {
+                            if OWN_EMBEDDED_GATEWAY.load(std::sync::atomic::Ordering::SeqCst) {
+                                marguerite_core::gateway::auth::remove_instance_pointer(
+                                    gateway_port(),
+                                );
+                            }
+                        },
                         || app.exit(0),
                     );
                 }
@@ -5661,14 +6037,6 @@ fn resolve_skills_dir(app: &tauri::AppHandle) -> Option<std::path::PathBuf> {
     candidates.into_iter().find(|p| p.is_dir())
 }
 
-/// 阻塞原生对话框后退出进程（用于致命错误，如端口被其它实例占用）。
-///
-/// 仅在启动期或网关线程等无法继续运行的场景调用；调用后进程终止，不会返回。
-fn alert_fatal(app: &tauri::AppHandle, title: &str, msg: &str) -> ! {
-    let _ = app.dialog().message(msg).title(title).blocking_show();
-    std::process::exit(1);
-}
-
 /// 非阻塞原生对话框（用于非致命告警，如托盘不可用、网关未就绪）。
 ///
 /// 在 Tauri 异步运行时上派生任务展示，不阻塞启动主流程。
@@ -5728,13 +6096,13 @@ fn classify_control_response(raw: &str) -> ControlProbe {
     }
 }
 
-/// 对 `127.0.0.1:{DEFAULT_PORT}/control/` 发一次真实 HTTP/1.1 GET（手写请求，
+/// 对 `127.0.0.1:{生效端口}/control/` 发一次真实 HTTP/1.1 GET（手写请求，
 /// 不引入新依赖、不走任何第三方 HTTP 客户端），返回原始响应文本。
-fn fetch_control_page(timeout: std::time::Duration) -> Result<String, String> {
+fn fetch_control_page(port: u16, timeout: std::time::Duration) -> Result<String, String> {
     use std::io::{Read, Write};
-    let addr: std::net::SocketAddr = ([127u8, 0, 0, 1], DEFAULT_PORT).into();
+    let addr: std::net::SocketAddr = ([127u8, 0, 0, 1], port).into();
     let mut stream = std::net::TcpStream::connect_timeout(&addr, timeout)
-        .map_err(|e| format!("连接 127.0.0.1:{DEFAULT_PORT} 失败: {e}"))?;
+        .map_err(|e| format!("连接 127.0.0.1:{port} 失败: {e}"))?;
     stream
         .set_read_timeout(Some(timeout))
         .map_err(|e| format!("设置读超时失败: {e}"))?;
@@ -5774,10 +6142,121 @@ fn fetch_control_page(timeout: std::time::Duration) -> Result<String, String> {
 }
 
 /// 真实探测一次 `/control/` 可用性。
-fn probe_control_page(timeout: std::time::Duration) -> ControlProbe {
-    match fetch_control_page(timeout) {
+fn probe_control_page(port: u16, timeout: std::time::Duration) -> ControlProbe {
+    match fetch_control_page(port, timeout) {
         Ok(raw) => classify_control_response(&raw),
         Err(reason) => ControlProbe::Unreachable { reason },
+    }
+}
+
+fn http_status_code(raw: &str) -> Option<u16> {
+    raw.lines()
+        .next()?
+        .split_whitespace()
+        .nth(1)?
+        .parse::<u16>()
+        .ok()
+}
+
+fn bounded_probe_detail(raw: &str) -> String {
+    let scrubbed = marguerite_core::observability::redact::scrub_text(raw);
+    let mut end = scrubbed.len().min(1200);
+    while !scrubbed.is_char_boundary(end) {
+        end -= 1;
+    }
+    scrubbed[..end].to_string()
+}
+
+/// 把原始 `/api/health` 响应分成可执行证据。
+///
+/// 只有明确的其它服务身份才判 Foreign；损坏响应/非 JSON 不能被武断说成
+/// “另一个程序”，统一是健康检查失败。`engine=rust` 但 `status!=ok` 也不能附着。
+fn classify_health_evidence(raw: Option<String>) -> gateway_boot::HealthEvidence {
+    use gateway_boot::HealthEvidence;
+    let Some(raw) = raw else {
+        return HealthEvidence::Unreachable {
+            detail: "未取得 /api/health 响应（连接失败、超时或连接被关闭）".to_string(),
+        };
+    };
+    let status = http_status_code(&raw);
+    let body = raw.split("\r\n\r\n").nth(1).unwrap_or("");
+    let json = serde_json::from_str::<serde_json::Value>(body).ok();
+    let engine = json
+        .as_ref()
+        .and_then(|value| value.get("engine"))
+        .and_then(|value| value.as_str());
+    let health_status = json
+        .as_ref()
+        .and_then(|value| value.get("status"))
+        .and_then(|value| value.as_str());
+    if engine == Some("rust") {
+        if status == Some(200) && health_status == Some("ok") {
+            return HealthEvidence::Healthy {
+                version: json
+                    .as_ref()
+                    .and_then(|value| value.get("version"))
+                    .and_then(|value| value.as_str())
+                    .unwrap_or("unknown")
+                    .to_string(),
+            };
+        }
+        return HealthEvidence::Unhealthy {
+            detail: format!(
+                "health_http={status:?}, health_status={health_status:?}; body={}",
+                bounded_probe_detail(body)
+            ),
+        };
+    }
+    if json.as_ref().is_some_and(|value| value.is_object())
+        && (engine.is_some() || health_status.is_some())
+    {
+        return HealthEvidence::Foreign {
+            detail: format!(
+                "health_http={status:?}, engine={engine:?}, status={health_status:?}; 缺少可附着的 Marguerite 健康身份"
+            ),
+        };
+    }
+    HealthEvidence::Unhealthy {
+        detail: format!(
+            "health_http={status:?}; 响应不是有效的 Marguerite 健康 JSON: {}",
+            bounded_probe_detail(&raw)
+        ),
+    }
+}
+
+fn collect_gateway_snapshot(
+    port: u16,
+    webui_missing: bool,
+    webui_candidates: &[std::path::PathBuf],
+) -> gateway_boot::Snapshot {
+    let port_open = std::net::TcpStream::connect_timeout(
+        &([127u8, 0, 0, 1], port).into(),
+        std::time::Duration::from_millis(500),
+    )
+    .is_ok();
+    let raw_health = fetch_health_probe(port, std::time::Duration::from_millis(1200));
+    let health = classify_health_evidence(raw_health);
+    let control = probe_control_page(port, std::time::Duration::from_millis(1200));
+    let control = match control {
+        ControlProbe::Ready => gateway_boot::ControlEvidence::Ready,
+        ControlProbe::FallbackPage { status } => {
+            gateway_boot::ControlEvidence::FallbackPage { status }
+        }
+        ControlProbe::HttpStatus { status } => gateway_boot::ControlEvidence::HttpStatus { status },
+        ControlProbe::Unreachable { reason } => {
+            gateway_boot::ControlEvidence::Unreachable { reason }
+        }
+    };
+    gateway_boot::Snapshot {
+        port,
+        port_open,
+        health,
+        control,
+        webui_missing,
+        webui_candidates: webui_candidates
+            .iter()
+            .map(|path| path.display().to_string())
+            .collect(),
     }
 }
 
@@ -5833,11 +6312,13 @@ fn classify_port_owner(raw: &str) -> PortOwner {
     }
 }
 
-/// 探测 18790 端口当前归属（Free / 本产品网关 / 别的程序）。
-fn probe_port_owner() -> PortOwner {
+/// 探测指定端口当前归属（Free / 本产品网关 / 别的程序）。
+///
+/// D-1：端口由调用方传入（生效端口或指针里的候选端口），不再只探 DEFAULT_PORT——
+/// 跨端口同数据目录的活实例正是原守卫漏检的场景。
+fn probe_port_owner(port: u16) -> PortOwner {
     // 先试 bind：成功即空闲（guard 立刻释放，交给网关线程去绑）。
-    match std::net::TcpListener::bind(std::net::SocketAddr::from(([127u8, 0, 0, 1], DEFAULT_PORT)))
-    {
+    match std::net::TcpListener::bind(std::net::SocketAddr::from(([127u8, 0, 0, 1], port))) {
         Ok(_guard) => return PortOwner::Free,
         Err(e)
             if e.kind() != std::io::ErrorKind::AddrInUse
@@ -5849,23 +6330,23 @@ fn probe_port_owner() -> PortOwner {
         }
         Err(_) => {}
     }
-    match fetch_health_probe(std::time::Duration::from_millis(1200)) {
+    match fetch_health_probe(port, std::time::Duration::from_millis(1200)) {
         Some(raw) => classify_port_owner(&raw),
         None => PortOwner::Foreign,
     }
 }
 
 /// `GET /api/health` 原始响应（供端口归属判定）。失败返回 None。
-fn fetch_health_probe(timeout: std::time::Duration) -> Option<String> {
+fn fetch_health_probe(port: u16, timeout: std::time::Duration) -> Option<String> {
     use std::io::{Read, Write};
-    let addr = std::net::SocketAddr::from(([127u8, 0, 0, 1], DEFAULT_PORT));
+    let addr = std::net::SocketAddr::from(([127u8, 0, 0, 1], port));
     let mut stream = std::net::TcpStream::connect_timeout(&addr, timeout).ok()?;
     let _ = stream.set_read_timeout(Some(timeout));
     let _ = stream.set_write_timeout(Some(timeout));
     stream
         .write_all(
             format!(
-                "GET /api/health HTTP/1.1\r\nHost: 127.0.0.1:{DEFAULT_PORT}\r\nConnection: close\r\n\r\n"
+                "GET /api/health HTTP/1.1\r\nHost: 127.0.0.1:{port}\r\nConnection: close\r\n\r\n"
             )
             .as_bytes(),
         )
@@ -5900,87 +6381,306 @@ fn fetch_health_probe(timeout: std::time::Duration) -> Option<String> {
 /// 2. **不重复建窗**：只对既有 `main` 窗口做 `navigate`，不新开窗口、不改变
 ///    用户已手动导航到别处之外的会话状态（`navigate` 仅重载控制台入口）；
 /// 3. **失败静默**：再次超时只记一行 stderr，不再弹第二个对话框（避免叠加骚扰）。
-fn spawn_late_readiness_recovery(app: tauri::AppHandle) {
-    /// 首轮 20s 之后，再给 90s（覆盖首次运行解压 pyengine / 杀软全盘扫描）。
-    const LATE_READY_BUDGET: std::time::Duration = std::time::Duration::from_secs(90);
+static GATEWAY_READY: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+static GATEWAY_RECOVERY_RUNNING: std::sync::atomic::AtomicBool =
+    std::sync::atomic::AtomicBool::new(false);
+static GATEWAY_MANUAL_RETRIES: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
+static GATEWAY_RETRY_GENERATION: std::sync::atomic::AtomicU64 =
+    std::sync::atomic::AtomicU64::new(0);
+static GATEWAY_LAST_FAILURE: std::sync::Mutex<Option<gateway_boot::GatewayFailure>> =
+    std::sync::Mutex::new(None);
+
+fn show_gateway_status_page(
+    app: &tauri::AppHandle,
+    failure: Option<&gateway_boot::GatewayFailure>,
+) {
+    if let Some(failure) = failure {
+        mark_gateway_failure(Some(failure.clone()));
+    }
+    let Some(window) = app.get_webview_window("main") else {
+        eprintln!("[gateway] 主窗口缺失，无法显示网关错误页");
+        return;
+    };
+    if let Err(error) = window.set_title("Marguerite · 网关恢复") {
+        eprintln!("[gateway] 设置错误页标题失败: {error}");
+    }
+    let url = gateway_boot::STATUS_URL;
+    if let Err(error) = window.navigate(
+        url.parse()
+            .unwrap_or_else(|_| unreachable!("gateway status URL is a fixed loopback URL")),
+    ) {
+        eprintln!("[gateway] 显示网关状态页失败: {error}");
+    }
+}
+
+/// 自定义协议读取最近一次真实探测结论；没有失败证据时只显示等待，不伪造在线。
+fn gateway_status_html() -> String {
+    if GATEWAY_READY.load(std::sync::atomic::Ordering::SeqCst) {
+        let url = control_url();
+        return format!(
+            "<!doctype html><html lang=\"zh-CN\"><meta charset=\"utf-8\">\
+             <meta http-equiv=\"refresh\" content=\"0;url={url}\">\
+             <body><p>网关已就绪，正在进入控制台…</p>\
+             <p><a href=\"{url}\">若未自动跳转，请点此进入</a></p></body></html>"
+        );
+    }
+    let failure = GATEWAY_LAST_FAILURE
+        .lock()
+        .ok()
+        .and_then(|last| last.clone());
+    let attempt = GATEWAY_MANUAL_RETRIES.load(std::sync::atomic::Ordering::SeqCst);
+    match failure.as_ref() {
+        Some(failure) => gateway_boot::render_failure_page(failure, attempt),
+        None => gateway_boot::render_waiting_page().to_string(),
+    }
+}
+
+fn mark_gateway_failure(failure: Option<gateway_boot::GatewayFailure>) {
+    if let Ok(mut last) = GATEWAY_LAST_FAILURE.lock() {
+        *last = failure;
+    }
+}
+
+/// 启动/恢复共用的真实健康循环。
+///
+/// 与旧「90 秒后静默停止」不同：失败会分类显示在主窗，后台继续探测；
+/// 手动重试只唤醒同一循环，不叠加网关运行时或多个导航线程。
+fn spawn_gateway_recovery(
+    app: tauri::AppHandle,
+    port: u16,
+    webui_missing: bool,
+    webui_candidates: Vec<std::path::PathBuf>,
+    manual_retry: bool,
+) {
+    if manual_retry {
+        GATEWAY_MANUAL_RETRIES.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+        GATEWAY_RETRY_GENERATION.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+        // 链接的自定义协议响应本身会显示「正在重新检测」；这里不抢先导航，
+        // 避免把用户点击的响应页覆盖成旧错误。唤醒后由探测线程更新最终状态。
+    }
+    if GATEWAY_RECOVERY_RUNNING.swap(true, std::sync::atomic::Ordering::SeqCst) {
+        eprintln!("[gateway] 恢复探测已在运行，本次重试不叠加线程");
+        return;
+    }
     std::thread::spawn(move || {
-        let deadline = std::time::Instant::now() + LATE_READY_BUDGET;
-        while std::time::Instant::now() < deadline {
-            std::thread::sleep(std::time::Duration::from_millis(500));
-            if matches!(
-                probe_control_page(std::time::Duration::from_millis(1200)),
-                ControlProbe::Ready
-            ) {
-                let url = control_url();
-                if let Some(win) = app.get_webview_window("main") {
-                    // `navigate` 同时覆盖「诊断页」与「WebView 连接错误页」两种状态
-                    // （后者是浏览器内部页，`location.reload()` 无法从 Rust 侧触发）。
-                    match win.navigate(
-                        url.parse()
-                            .unwrap_or_else(|_| unreachable!("control_url 为编译期固定回环地址")),
-                    ) {
-                        Ok(()) => eprintln!("[gateway] 延迟就绪：已自动把主窗口导航回控制台"),
-                        Err(e) => eprintln!("[gateway] 延迟就绪但导航失败：{e}"),
-                    }
-                }
-                return;
+        struct RecoveryGuard;
+        impl Drop for RecoveryGuard {
+            fn drop(&mut self) {
+                GATEWAY_RECOVERY_RUNNING.store(false, std::sync::atomic::Ordering::SeqCst);
             }
         }
-        eprintln!(
-            "[gateway] 延迟续探 {}s 仍未就绪，停止自动恢复（请查看上方诊断按提示修复）",
-            LATE_READY_BUDGET.as_secs()
-        );
+        let _guard = RecoveryGuard;
+        let mut machine = gateway_boot::RecoveryMachine::default();
+        let initial_retries = GATEWAY_MANUAL_RETRIES.load(std::sync::atomic::Ordering::SeqCst);
+        for _ in 0..initial_retries {
+            machine.request_retry();
+        }
+        let mut first = true;
+        let mut last_kind = None;
+        let mut seen_generation =
+            GATEWAY_RETRY_GENERATION.load(std::sync::atomic::Ordering::SeqCst);
+        loop {
+            let generation = GATEWAY_RETRY_GENERATION.load(std::sync::atomic::Ordering::SeqCst);
+            let manual = generation != seen_generation;
+            seen_generation = generation;
+            if manual {
+                machine.request_retry();
+            }
+            let snapshot = collect_gateway_snapshot(port, webui_missing, &webui_candidates);
+            let failure = gateway_boot::classify_failure(&snapshot);
+            if let Some(failure) = &failure {
+                let kind_changed = last_kind.as_ref() != Some(&failure.kind);
+                if first || manual || kind_changed {
+                    eprintln!(
+                        "[gateway] {} retry={} summary={} technical={}",
+                        failure.kind.code(),
+                        machine.attempts(),
+                        failure.summary,
+                        failure.technical
+                    );
+                }
+                GATEWAY_READY.store(false, std::sync::atomic::Ordering::SeqCst);
+                mark_gateway_failure(Some(failure.clone()));
+                if first || manual || kind_changed {
+                    let shown = failure.clone();
+                    let show_app = app.clone();
+                    let _ = app.run_on_main_thread(move || {
+                        show_gateway_status_page(&show_app, Some(&shown));
+                    });
+                }
+                last_kind = Some(failure.kind.clone());
+                let _ = machine.observe(Some(failure));
+                first = false;
+                std::thread::sleep(std::time::Duration::from_secs(2));
+                continue;
+            }
+
+            GATEWAY_READY.store(true, std::sync::atomic::Ordering::SeqCst);
+            mark_gateway_failure(None);
+            alert_gateway_version_mismatch(
+                &app,
+                port,
+                match &snapshot.health {
+                    gateway_boot::HealthEvidence::Healthy { version } => version,
+                    _ => "unknown",
+                },
+            );
+            if machine.observe(None) == gateway_boot::RecoveryAction::Navigate {
+                let url = control_url();
+                let parsed_url = match url.parse() {
+                    Ok(parsed) => parsed,
+                    Err(error) => {
+                        eprintln!("[gateway] 控制台地址解析失败，将重试: {error}");
+                        machine.reset_navigation_after_failed_navigate();
+                        std::thread::sleep(std::time::Duration::from_secs(1));
+                        continue;
+                    }
+                };
+                let nav_app = app.clone();
+                let (tx, rx) = std::sync::mpsc::channel();
+                let scheduled = app.run_on_main_thread(move || {
+                    let result = (|| {
+                        let window = nav_app
+                            .get_webview_window("main")
+                            .ok_or_else(|| "主窗口缺失".to_string())?;
+                        window
+                            .navigate(parsed_url)
+                            .map_err(|error| error.to_string())
+                    })();
+                    let _ = tx.send(result);
+                });
+                match scheduled {
+                    Ok(()) => match rx.recv_timeout(std::time::Duration::from_secs(5)) {
+                        Ok(Ok(())) => {
+                            eprintln!("[gateway] 健康与控制台检查通过，已进入 {url}");
+                            return;
+                        }
+                        Ok(Err(error)) => {
+                            eprintln!("[gateway] 就绪但导航失败，将重试: {error}");
+                        }
+                        Err(error) => {
+                            eprintln!("[gateway] 导航结果未知，将重新探测: {error}");
+                        }
+                    },
+                    Err(error) => eprintln!("[gateway] 导航调度失败，将重试: {error}"),
+                }
+                // observe 已记录 navigated；导航失败时不能被 AlreadyNavigated 挡住。
+                machine.reset_navigation_after_failed_navigate();
+                std::thread::sleep(std::time::Duration::from_secs(1));
+                continue;
+            }
+            return;
+        }
     });
+}
+
+/// 错误页「重新检测」：唤醒唯一探测循环；若内嵌网关已退出/尚未启动，
+/// 再走一次既有正常启动装配。`start_normal_backend` 自身有 chrome 一次性锁
+/// 与网关启动防重入，因此这里可以安全重复调用。
+fn retry_gateway_from_error_page(app: tauri::AppHandle) {
+    let candidates = webui_dir_candidates(&app);
+    spawn_gateway_recovery(
+        app.clone(),
+        gateway_port(),
+        resolve_webui_dir(&app).is_none(),
+        candidates,
+        true,
+    );
+    if !EMBEDDED_GATEWAY_RUNNING.load(std::sync::atomic::Ordering::SeqCst)
+        && !EMBEDDED_GATEWAY_STARTING.load(std::sync::atomic::Ordering::SeqCst)
+    {
+        let retry_app = app.clone();
+        let _ = app.run_on_main_thread(move || start_normal_backend(&retry_app));
+    }
+}
+
+// ───────────── D-1/D-2：生效网关端口（启动期一次解析，全壳单一事实源）─────────────
+//
+// 历史缺陷（D-1，2026-12-02 巡检实测）：端口被 DEFAULT_PORT 编译期钉死，端口守卫
+// 只探 18790。同数据目录、异端口的网关（实测 18791）已在跑时，壳仍按 18790 自起
+// 内嵌网关，升级预检冷备份撞上活实例持有的字节区间锁而饿死
+// （GUI_CONTENDED_RETRY attempt=2/15 停滞），主窗口白屏。
+//
+// 现在：启动路由先解析生效端口——
+//   1. `MARGUERITE_GATEWAY_PORT` 显式覆盖（D-2）；
+//   2. 否则只读扫描 `<dataDir>/instances/*.json`（core auth 的指针基础设施，
+//      绝不含 token），`process_alive(pid)` + 该端口 `/api/health`(200, engine=rust)
+//      双重判活，发现同数据目录活实例即取其端口附着（D-1）；
+//   3. 都没有才回退 DEFAULT_PORT 走原内嵌网关路径。
+// 解析经 OnceLock 冻结一次；窗口 URL / 就绪探测 / 端口守卫全部共用 `gateway_port()`。
+// 「仅回环 127.0.0.1」不变量不变：所有地址仍是 localhost/127.0.0.1。
+// 令牌纪律：壳从不读令牌文件——附着时令牌仍由网关注入其托管的 /control/ 页面
+// （data-ws-token，core server.rs::maybe_inject_index），走现有安全通道。
+
+static EFFECTIVE_GATEWAY_PORT: std::sync::OnceLock<u16> = std::sync::OnceLock::new();
+
+/// 本进程是否真的自起了内嵌网关（正常路径在 `gateway::run` 前置位）。
+/// 附着模式保持 false：退出时不得删活实例的指针（见托盘 Quit）。
+static OWN_EMBEDDED_GATEWAY: std::sync::atomic::AtomicBool =
+    std::sync::atomic::AtomicBool::new(false);
+/// 本进程的网关运行时是否已成功进入 `gateway::run`。bind 失败/提前退出会清回 false，
+/// 供「重新检测」判断是否需要重新启动，而不是对不存在的端口无限空探。
+static EMBEDDED_GATEWAY_RUNNING: std::sync::atomic::AtomicBool =
+    std::sync::atomic::AtomicBool::new(false);
+/// 防止重试按钮并发创建多个 GatewayState / 运行时。
+static EMBEDDED_GATEWAY_STARTING: std::sync::atomic::AtomicBool =
+    std::sync::atomic::AtomicBool::new(false);
+
+/// 生效网关端口：全壳 URL / 探测的单一事实源（首次调用时解析并冻结）。
+pub(crate) fn gateway_port() -> u16 {
+    *EFFECTIVE_GATEWAY_PORT.get_or_init(resolve_gateway_port)
+}
+
+/// 解析顺序：显式覆盖 > 同数据目录活实例 > DEFAULT_PORT。
+fn resolve_gateway_port() -> u16 {
+    if let Some(port) = gateway_discovery::port_override_from_env() {
+        eprintln!(
+            "[gateway] 端口覆盖生效（{}={port}）：目标端口以覆盖值为准",
+            gateway_discovery::PORT_OVERRIDE_ENV
+        );
+        return port;
+    }
+    let data_dir = Config::data_dir();
+    let pointers = gateway_discovery::scan_instance_pointers(&data_dir);
+    if let Some(port) = gateway_discovery::select_attach_port(
+        &pointers,
+        &data_dir,
+        std::process::id(),
+        marguerite_core::gateway::auth::process_alive,
+        |candidate| health_confirms_same_instance(candidate, &data_dir),
+    ) {
+        eprintln!(
+            "[gateway] 发现同数据目录的活实例（port={port}，指针 {} 份），启动将附着复用",
+            pointers.len()
+        );
+        return port;
+    }
+    DEFAULT_PORT
+}
+
+/// 候选端口的健康确认：`/api/health` 200 + engine=rust + status=ok；
+/// 响应带 `data_dir` 时还必须与本地一致（防 PID 复用/陈旧指针误附着；
+/// 旧版网关无该字段时退回指针 dataDir 比较，已在 select_attach_port 完成）。
+fn health_confirms_same_instance(port: u16, own_data_dir: &std::path::Path) -> bool {
+    let Some(raw) = fetch_health_probe(port, std::time::Duration::from_millis(1200)) else {
+        return false;
+    };
+    if !matches!(classify_port_owner(&raw), PortOwner::OurGateway { .. }) {
+        return false;
+    }
+    if let Some(body) = raw.split("\r\n\r\n").nth(1) {
+        if let Ok(value) = serde_json::from_str::<serde_json::Value>(body) {
+            if let Some(dir) = value.get("data_dir").and_then(|v| v.as_str()) {
+                return gateway_discovery::same_data_dir(dir, &own_data_dir.to_string_lossy());
+            }
+        }
+    }
+    true
 }
 
 /// 控制台入口地址（单一定义，供窗口配置校验与延迟导航共用）。
 fn control_url() -> String {
-    format!("http://localhost:{DEFAULT_PORT}/control/")
-}
-
-/// 把探测结论转成「可执行的诊断」（摘要 + 修复动作），供 stderr 与原生对话框共用。
-///
-/// 纯函数：`webui_missing` 为 `resolve_webui_dir` 的结果，`candidates` 为探测过的
-/// 全部候选路径——用户据此能自己把产物放对位置，而不是面对白屏猜。
-fn diagnose_control_failure(
-    probe: &ControlProbe,
-    webui_missing: bool,
-    candidates: &[std::path::PathBuf],
-) -> (String, String) {
-    let summary = match probe {
-        ControlProbe::Ready => format!(
-            "内嵌网关已在 127.0.0.1:{DEFAULT_PORT} 就绪（GET /control/ → HTTP 200）"
-        ),
-        ControlProbe::FallbackPage { status } => format!(
-            "界面未就绪：GET /control/ 返回 HTTP {status}（兜底诊断页 = WebUI 产物缺失），主窗口尚未进入控制台"
-        ),
-        ControlProbe::HttpStatus { status } => format!(
-            "界面未就绪：GET /control/ 返回 HTTP {status}（期望 200），主窗口尚未进入控制台"
-        ),
-        ControlProbe::Unreachable { reason } => format!(
-            "界面未就绪：无法访问 http://127.0.0.1:{DEFAULT_PORT}/control/（{reason}）"
-        ),
-    };
-
-    let mut hint = String::new();
-    let artifacts_missing = webui_missing || matches!(probe, ControlProbe::FallbackPage { .. });
-    if artifacts_missing {
-        hint.push_str(&format!(
-            "未找到 webui/dist（已探测 {} 个候选路径，均无 index.html）：",
-            candidates.len()
-        ));
-        for c in candidates {
-            hint.push_str(&format!("\n  - {}", c.display()));
-        }
-        hint.push_str(
-            "\n修复（任选其一）：1) 把 webui/dist 放到 exe 同级目录；2) 设置环境变量 MARGUERITE_WEBUI_DIST=<绝对路径>；3) 在源码目录运行 npm run build（webui/）后重启本程序。\n当前窗口仍停留在启动页；后台会继续探测，界面就绪后自动进入控制台。",
-        );
-    } else {
-        hint.push_str(&format!(
-            "网关进程可能未起来或端口被占用：确认 127.0.0.1:{DEFAULT_PORT} 无其它 Marguerite 实例占用，再重启本程序。"
-        ));
-    }
-    (summary, hint)
+    format!("http://localhost:{}/control/", gateway_port())
 }
 
 /// 并发占用时的自动重试预算：15 次 × 2s ≈ 30s。
@@ -6044,6 +6744,26 @@ fn spawn_upgrade_preflight(app: tauri::AppHandle) {
         return;
     }
     std::thread::spawn(move || {
+        // ── D-1/D-2 启动路由：先解析生效端口；目标端口已有本产品活网关 → 直接附着 ──
+        //
+        // 附着 = 跳过本进程的升级预检与内嵌网关。数据目录由活实例持有：它启动时
+        // 已做过自己的启动检查，本进程再跑冷备份只会撞它持有的字节区间锁而饿死
+        // （GUI_CONTENDED_RETRY 停滞、主窗口白屏的根因）。这里发现即附着，
+        // 不再进入争用重试循环；无活实例时才走下方原有预检路径。
+        let target_port = gateway_port();
+        if let PortOwner::OurGateway { version } = probe_port_owner(target_port) {
+            eprintln!(
+                "[upgrade-guard] GUI_ATTACH port={target_port} version={version} reason=同数据目录活实例在跑，跳过本进程预检与内嵌网关"
+            );
+            let attach_app = app.clone();
+            if let Err(error) = app.run_on_main_thread(move || {
+                start_attached_backend(&attach_app, target_port, &version);
+            }) {
+                eprintln!("[gateway] 附着启动调度失败: {error}");
+            }
+            PREFLIGHT_RUNNING.store(false, std::sync::atomic::Ordering::SeqCst);
+            return;
+        }
         let mut attempts: u32 = 0;
         loop {
             attempts += 1;
@@ -6141,11 +6861,106 @@ fn spawn_upgrade_preflight(app: tauri::AppHandle) {
     });
 }
 
+/// 附着网关版本与壳期望不一致时的可见告警（R14 纪律：不静默连旧版）。
+///
+/// 版本一致时什么都不做；不一致时弹一次非阻塞原生对话框：界面由那个网关托管，
+/// 契约可能错位，给可执行处置（关掉那个进程再重启），而不是让用户对着
+/// 无法解释的功能缺失猜。从 `start_normal_backend` 抽出，D-1 附着路径共用。
+fn alert_gateway_version_mismatch(app: &tauri::AppHandle, port: u16, version: &str) {
+    if version == env!("CARGO_PKG_VERSION") {
+        return;
+    }
+    alert_async(
+        app,
+        "已连接到另一个版本的网关",
+        &format!(
+            "127.0.0.1:{port} 上运行的网关版本为 {version}，当前桌面端为 {}。\n\
+             界面由该网关托管，若出现功能缺失或契约错误，请先关闭那个进程（可能是 CLI/TUI 或旧版桌面端）再重启。",
+            env!("CARGO_PKG_VERSION")
+        ),
+    );
+}
+
+/// 壳级 chrome：系统托盘 + 窗口切换全局快捷键 + 智能体层热键。
+///
+/// 从 `start_normal_backend` 抽出（D-1）：附着路径同样需要这套壳能力，
+/// 两条启动路径共用本函数。职责全部委托既有实现（`build_tray` /
+/// `register_shortcut` / `register_agent_layer_hotkey`），不另造一份。
+///
+/// 每进程只装一次：恢复页「重新检查」会让启动路由再走一遍，重复建托盘 /
+/// 注册快捷键会叠加图标或报「HotKey already registered」。
+fn install_shell_chrome(app: &tauri::AppHandle) {
+    static CHROME_INSTALLED: std::sync::atomic::AtomicBool =
+        std::sync::atomic::AtomicBool::new(false);
+    if CHROME_INSTALLED.swap(true, std::sync::atomic::Ordering::SeqCst) {
+        eprintln!("[shell] chrome 已安装过，跳过重复装配");
+        return;
+    }
+    if let Err(e) = build_tray(app) {
+        // 托盘非致命：用原生对话框告知，但继续启动（不退出）。
+        alert_async(
+            app,
+            "系统托盘不可用",
+            &format!("托盘初始化失败，部分快捷操作将不可用：{e}"),
+        );
+    }
+    register_shortcut(app);
+    match register_agent_layer_hotkey(app) {
+        Ok(spec) => eprintln!("[agent-layer] 热键已注册: {spec}"),
+        Err(error) => {
+            let spec = read_agent_layer_hotkey();
+            report_agent_layer_hotkey_error(app, &spec, &error);
+        }
+    }
+}
+
+/// D-1 附着启动：复用同数据目录已在跑的网关，本进程**不自起内嵌网关**。
+///
+/// 与 `start_normal_backend` 的分工：正常路径 = 升级预检 + 自起网关；
+/// 附着路径跳过预检（活实例启动时已做过自己的检查，本进程再跑冷备份只会撞
+/// 它持有的字节区间锁而饿死），只做壳侧装配：
+/// 1. 登记 `AppState` / `LicenseManager`（壳命令与授权心跳仍要真实状态）；
+/// 2. 版本不一致如实告警 + 安装壳级 chrome（与正常路径同一套函数）；
+/// 3. 解锁 splash 门禁后，等 `/control/` 真就绪把主窗口导航到附着端口
+///    （`control_url()` 单一事实源，端口已在启动路由冻结为 `port`）。
+///
+/// `OWN_EMBEDDED_GATEWAY` 保持 false：退出时不删活实例的指针（见托盘 Quit）。
+/// 令牌纪律不变：壳不读令牌文件，鉴权由对端网关注入其托管的 /control/ 页面完成。
+fn start_attached_backend(app: &tauri::AppHandle, port: u16, version: &str) {
+    eprintln!("[upgrade-guard] GUI_ATTACH_APPSTATE_CONSTRUCTING port={port} version={version}");
+    app.manage(Arc::new(AppState::new()));
+    app.manage(licensing::LicenseManager::new());
+    spawn_license_presence(app.clone());
+    eprintln!("[upgrade-guard] GUI_ATTACH_APPSTATE_READY port={port}");
+    alert_gateway_version_mismatch(app, port, version);
+    install_shell_chrome(app);
+    // splash 的「进入控制台」按钮由 stage=complete 的进度事件解锁（splash.js 门禁）。
+    // 附着路径没有本进程的预检，但活实例已完成它自己的启动检查——如实发一条
+    // 完成事件，计数为 0（本进程确实没有拷贝任何文件），不伪造进度数字。
+    let _ = app.emit(
+        "upgrade://preflight-progress",
+        serde_json::json!({
+            "stage": "complete",
+            "completed_files": 0,
+            "total_files": 0,
+            "completed_bytes": 0,
+            "total_bytes": 0,
+            "elapsed_ms": 0,
+        }),
+    );
+
+    // 与内嵌路径共用健康 + 控制页双证据恢复循环。附着网关的产物由对端管理，
+    // 因此不传本进程的 webui 候选；健康失败时绝不导航到它的 /control/。
+    spawn_gateway_recovery(app.clone(), port, false, Vec::new(), false);
+}
+
 fn start_normal_backend(app: &tauri::AppHandle) {
     eprintln!("[upgrade-guard] GUI_GATEWAY_SETUP");
     let handle = app.clone();
+    // D-2：生效端口（覆盖/附着解析已在启动路由冻结；此处只读同一事实源）。
+    let port = gateway_port();
 
-    // ── 单实例 / 端口占用守卫（127.0.0.1:DEFAULT_PORT）──
+    // ── 单实例 / 端口占用守卫（127.0.0.1:生效端口）──
     //
     // R14（2026-10-19）修：原实现把「端口被占用」**一律**当成「另一个 Marguerite
     // 正在运行」，弹窗后 `exit(1)`。但实测（2026-10-18 本机）一个残留的
@@ -6158,66 +6973,34 @@ fn start_normal_backend(app: &tauri::AppHandle) {
     //   如实弹一次提示（不静默连旧版，避免界面出现无法解释的契约错误）；
     // - 别的程序 → 给出可执行的处置指引（查 PID / 结束进程 / 改端口），不装作
     //   「另一个 Marguerite 在跑」。
-    let port_owner = probe_port_owner();
+    //
+    // D-1 后这里通常是「Free」：目标端口已有活实例的情形在启动路由
+    // （spawn_upgrade_preflight 首段）就被附着截走，不会走到预检之后。
+    // 保留本守卫兜住预检期间端口被抢的竞态。
+    let port_owner = probe_port_owner(port);
     if let PortOwner::Foreign = port_owner {
-        alert_fatal(
-                    &handle,
-                    "端口被其它程序占用",
-                    &format!(
-                        "127.0.0.1:{DEFAULT_PORT} 已被**非 Marguerite** 的程序占用，桌面端无法启动内嵌网关。\n\n\
-                         Marguerite 的网关特征：GET http://127.0.0.1:{DEFAULT_PORT}/api/health 应返回 \
-                         {{\"engine\":\"rust\"}}。当前该端口没有这个响应，说明占用者不是本程序。\n\n\
-                         处置（任选）：\n\
-                         1) 查占用者：netstat -ano | findstr :{DEFAULT_PORT}\n\
-                         2) 结束它：taskkill /PID <上一步的 PID> /F\n\
-                         3) 若是别的开发服务，请先停掉再启动 Marguerite。",
-                        DEFAULT_PORT = DEFAULT_PORT
-                    ),
-                );
+        // 不退出进程：恢复循环会把「端口冲突/健康失败」分类显示在主窗，
+        // 用户释放端口后可直接重新检测。此处仍不把外部服务当本产品网关附着。
+        eprintln!("[gateway] 127.0.0.1:{port} 未通过本产品健康检查；进入可重试恢复页，不冒充在线");
     }
     let attached_gateway = match &port_owner {
         PortOwner::OurGateway { version } => {
             eprintln!(
-                        "[gateway] 端口 {DEFAULT_PORT} 上已有 Marguerite 网关（version={version}），进入附着模式：复用现有网关，不再自起一个"
+                        "[gateway] 端口 {port} 上已有 Marguerite 网关（version={version}），进入附着模式：复用现有网关，不再自起一个"
                     );
-            if version != env!("CARGO_PKG_VERSION") {
-                alert_async(
-                            &handle,
-                            "已连接到另一个版本的网关",
-                            &format!(
-                                "127.0.0.1:{DEFAULT_PORT} 上运行的网关版本为 {version}，当前桌面端为 {}。\n\
-                                 界面由该网关托管，若出现功能缺失或契约错误，请先关闭那个进程（可能是 CLI/TUI 或旧版桌面端）再重启。",
-                                env!("CARGO_PKG_VERSION")
-                            ),
-                        );
-            }
+            alert_gateway_version_mismatch(&handle, port, version);
             true
         }
         _ => false,
     };
 
-    if let Err(e) = build_tray(&handle) {
-        // 托盘非致命：用原生对话框告知，但继续启动（不退出）。
-        alert_async(
-            &handle,
-            "系统托盘不可用",
-            &format!("托盘初始化失败，部分快捷操作将不可用：{e}"),
-        );
-    }
-    register_shortcut(&handle);
-    match register_agent_layer_hotkey(&handle) {
-        Ok(spec) => eprintln!("[agent-layer] 热键已注册: {spec}"),
-        Err(error) => {
-            let spec = read_agent_layer_hotkey();
-            report_agent_layer_hotkey_error(&handle, &spec, &error);
-        }
-    }
+    install_shell_chrome(&handle);
 
     // ── 内嵌统一网关（双引擎桥）：桌面端承载 Marguerite Web 界面 ──
     // 同进程启动 18790 回环网关并托管 webui/dist 控制台，Web 界面经
     // `ws://localhost:18790/ws` 走 RPC v3 全量方法（渠道/技能/记忆/工具）。
-    // 端口占用已在 setup 入口的单实例守卫处拦截（弹窗并退出）；此处网关节点
-    // 若仍 bind 失败，同样走 alert_fatal 弹窗退出，不再静默降级到陈旧实例。
+    // 端口占用由上方健康归属守卫分类；若 bind 仍因竞态失败，恢复页会显示
+    // 真实错误并允许重试，不会静默降级到未通过健康检查的陈旧实例。
     let webui_candidates = webui_dir_candidates(app);
     let webui_dir = resolve_webui_dir(app);
     let webui_missing = webui_dir.is_none();
@@ -6229,28 +7012,31 @@ fn start_normal_backend(app: &tauri::AppHandle) {
     }
     let bundled_skills = resolve_skills_dir(app);
     let gw_app = app.clone();
-    std::thread::spawn(move || {
-        // R14：附着模式下复用已在跑的网关，**不再自起一个**（否则必然 bind 失败，
-        // 原实现会在这里二次弹「Marguerite 已在运行」并退出，等于把可用的启动路径
-        // 变成死路）。放在闭包首行而非外面包 `if`，是为了不重排 200+ 行既有装配逻辑。
-        if attached_gateway {
-            eprintln!(
-                "[gateway] 附着模式：复用 127.0.0.1:{DEFAULT_PORT} 上已有的网关，跳过内嵌网关启动"
-            );
-            return;
-        }
-        let rt = match tokio::runtime::Runtime::new() {
-            Ok(rt) => rt,
-            Err(e) => {
-                // 运行时起不来则无法承载网关：弹窗并退出，而非静默返回。
-                alert_fatal(
-                    &gw_app,
-                    "无法启动内嵌网关",
-                    &format!("Tokio 运行时初始化失败：{e}"),
-                );
+    if attached_gateway {
+        eprintln!("[gateway] 附着模式：复用 127.0.0.1:{port} 上已有的网关，跳过内嵌网关启动");
+    } else if EMBEDDED_GATEWAY_RUNNING.load(std::sync::atomic::Ordering::SeqCst)
+        || EMBEDDED_GATEWAY_STARTING.swap(true, std::sync::atomic::Ordering::SeqCst)
+    {
+        eprintln!("[gateway] 内嵌网关已在运行/启动中，重试不重复创建");
+    } else {
+        std::thread::spawn(move || {
+            struct StartingGuard;
+            impl Drop for StartingGuard {
+                fn drop(&mut self) {
+                    EMBEDDED_GATEWAY_STARTING.store(false, std::sync::atomic::Ordering::SeqCst);
+                    EMBEDDED_GATEWAY_RUNNING.store(false, std::sync::atomic::Ordering::SeqCst);
+                }
             }
-        };
-        rt.block_on(async move {
+            let _starting_guard = StartingGuard;
+            let rt = match tokio::runtime::Runtime::new() {
+                Ok(rt) => rt,
+                Err(e) => {
+                    // 不退出桌面壳：恢复页保留重试/重启出口，并记录真实失败。
+                    eprintln!("[gateway] Tokio 运行时初始化失败: {e}");
+                    return;
+                }
+            };
+            rt.block_on(async move {
                     // 会话入口叠加「用户选择的模型」：网关的 `ctx.config` 是 chat 发信的
                     // 密钥/模型判据（`gateway::chat` 的 api_key 门禁、`system.health` 上报的
                     // provider/model），若这里只读 config.yaml，则会与 `models.json` 里
@@ -6382,138 +7168,71 @@ fn start_normal_backend(app: &tauri::AppHandle) {
                             marguerite_core::gateway::task_ball::install_host(
                                 std::sync::Arc::new(TauriTaskBallHost::new(gw_app.clone())),
                             );
-                            if let Err(e) = gateway::run(state, DEFAULT_PORT).await {
-                                // 走到这里说明：启动前的探测判定「端口空闲」，但真正 bind 时
-                                // 已被别的进程抢走（竞态）。如实报「端口冲突」，不再断言
-                                // 「Marguerite 已在运行」——那句话在没有第二个 Marguerite 时是假信息。
-                                alert_fatal(
-                                    &gw_app,
-                                    "端口冲突，内嵌网关无法启动",
-                                    &format!(
-                                        "内嵌网关未能在 127.0.0.1:{DEFAULT_PORT} 启动（{e}）。\n\
-                                         该端口在启动瞬间被其它进程占用（竞态）。请重试一次；\
-                                         若持续失败，用 netstat -ano | findstr :{DEFAULT_PORT} 查占用者。",
-                                        DEFAULT_PORT = DEFAULT_PORT
+                            // 多屏窗口编排（`window.*`）的宿主：与 taskBall 同理，必须早于
+                            // `gateway::run`。没注入时 core 如实回 UNAVAILABLE +
+                            // reason:"HOST_UNAVAILABLE"（CLI / TUI 就该如此），不会假装
+                            // 窗口已经建出来。
+                            marguerite_core::gateway::window_host::install_host(
+                                std::sync::Arc::new(TauriWindowHost::new(gw_app.clone())),
+                            );
+                            // D-1：本进程确实要自起内嵌网关——置位后托盘 Quit 才删
+                            // 自己的实例指针（附着路径从不走到这里，标志保持 false）。
+                            OWN_EMBEDDED_GATEWAY
+                                .store(true, std::sync::atomic::Ordering::SeqCst);
+                            EMBEDDED_GATEWAY_RUNNING
+                                .store(true, std::sync::atomic::Ordering::SeqCst);
+                            // D-2：bind 生效端口（覆盖/附着解析的单一事实源），
+                            // 不再钉死 DEFAULT_PORT——否则覆盖端口时窗口指向的
+                            // 地址与网关实际监听的端口分叉，控制台必白屏。
+                            if let Err(e) = gateway::run(state, port).await {
+                                // bind 竞态/运行失败由健康循环持续分类展示；不杀占用进程，
+                                // 也不退出整个桌面壳，用户释放端口后可直接重试。
+                                EMBEDDED_GATEWAY_RUNNING
+                                    .store(false, std::sync::atomic::Ordering::SeqCst);
+                                eprintln!("[gateway] 内嵌网关在 127.0.0.1:{port} 运行失败: {e}");
+                                let failure = gateway_boot::GatewayFailure {
+                                    kind: gateway_boot::FailureKind::PortConflict,
+                                    title: "内嵌网关启动失败".to_string(),
+                                    summary: format!(
+                                        "内嵌网关未能在 127.0.0.1:{port} 启动：{e}"
                                     ),
-                                );
+                                    hint: format!(
+                                        "请检查端口占用后点「重新检测」；若端口已释放，重试会重新启动网关。\n\
+                                         查询：netstat -ano | findstr :{port}"
+                                    ),
+                                    technical: format!("{e:#}"),
+                                };
+                                let failure_app = gw_app.clone();
+                                let _ = gw_app.run_on_main_thread(move || {
+                                    show_gateway_status_page(&failure_app, Some(&failure));
+                                });
                             }
                         }
-                        Err(e) => alert_fatal(
-                            &gw_app,
-                            "无法启动内嵌网关",
-                            &format!("网关状态初始化失败：{e}"),
-                        ),
+                        Err(e) => {
+                            eprintln!("[gateway] GatewayState 初始化失败: {e}");
+                            let failure = gateway_boot::GatewayFailure {
+                                kind: gateway_boot::FailureKind::HealthFailed,
+                                title: "网关状态初始化失败".to_string(),
+                                summary: format!("无法初始化网关状态：{e}"),
+                                hint: "请先检查数据目录与配置，再点「重新检测」；不要删除原始数据。"
+                                    .to_string(),
+                                technical: format!("{e:#}"),
+                            };
+                            let failure_app = gw_app.clone();
+                            let _ = gw_app.run_on_main_thread(move || {
+                                show_gateway_status_page(&failure_app, Some(&failure));
+                            });
+                        }
                     }
                 });
-    });
-
-    // ── 网关就绪等待（窗口加载 /control/ 前确保**界面**真的可用）──
-    // 判定依据是真实 `GET /control/` 的 HTTP 200（且非兜底诊断页），
-    // 不是 TCP connect：后者曾在产物缺失时谎报「就绪」（P0-D 缺陷 1）。
-    //
-    // R13（2026-10-18）两处修正，依据是**真实安装包启动日志**：
-    //   18:27:49 `gateway.startup_phase … startup_elapsed_ms=7051`
-    // ① 首轮截止从 8s 提到 20s。实测冷启动就要 7.05s，8s 只剩 0.95s 余量；
-    //    磁盘冷缓存 / 首次解压 pyengine / 杀软扫描任一发生就会超时（Windows
-    //     Defender 首次扫描新装的 240MB 程序集是常态，不是异常）。
-    // ② 超时不再"放弃"：起一个**后台续探**线程，最多再等 90s，一旦就绪立刻
-    //    把主窗口导航到 `/control/`。原实现超时后只弹对话框，窗口停在 core
-    //    的 503 诊断页，**没有任何自动恢复路径** —— 用户唯一选择是关掉重开
-    //    （而重开时网关早已就绪，于是"重启就好了"这类最难复现的体验缺陷）。
-    //
-    // 【2026-10-23 修复·首帧】该等待**不能**留在 setup 里同步跑：`setup` 在主线程
-    // 且早于事件循环启动，同步 sleep 多久窗口就多久不绘制 —— 启动动画会被自己的
-    // 等待逻辑挡住，表现为「白屏几秒」，与"第一帧就看到动画"正好相反。
-    // 改为后台线程：setup 立即返回 → 窗口立刻渲染 splash → 就绪后由它 navigate。
-    {
-        let handle = handle.clone();
-        let webui_candidates = webui_candidates.clone();
-        let splash_started = std::time::Instant::now();
-        std::thread::spawn(move || {
-            let deadline = std::time::Instant::now() + std::time::Duration::from_secs(20);
-            // 循环体内必定赋值后才可能 break，故此处无需初值（避免 unused_assignments）。
-            let mut last: ControlProbe;
-            loop {
-                last = probe_control_page(std::time::Duration::from_millis(1500));
-                if matches!(last, ControlProbe::Ready) || std::time::Instant::now() >= deadline {
-                    break;
-                }
-                std::thread::sleep(std::time::Duration::from_millis(150));
-            }
-
-            if matches!(last, ControlProbe::Ready) {
-                eprintln!(
-                        "[gateway] 内嵌网关已在 127.0.0.1:{DEFAULT_PORT} 就绪（GET /control/ → HTTP 200，真实控制台入口）"
-                    );
-                // 【2026-10-23 修复：首屏是本地启动动画，就绪后必须主动导航】
-                //
-                // tauri.conf 的窗口 url 已改为 `splash.html`（随包内嵌，秒开），
-                // 目的是不让用户在网关冷启动期间看到 WebView2 的
-                // 「无法连接到 127.0.0.1」内部错误页。
-                // 但 splash 自己不探测网关（CSP 的 connect-src 不含回环地址），
-                // 所以"就绪 → 进控制台"这一步只能由 Rust 完成。
-                // 旧实现只打日志不导航 —— 实测会永远停在启动动画上。
-                //
-                // 【2026-11-03 · 撤销 2026-10-29 的「6–30s 随机纯等待」】
-                //
-                // 来历（git blame 43158daa4，2026-10-29，release 0.2.18）：
-                //   · 2026-10-23 已把「首帧空白」修掉 —— 就绪探测移进后台线程，
-                //     setup 立刻返回，窗口先渲染本地 splash.html；所以 6–30s
-                //     从来不是掩盖白屏的补丁，而是当时的显式产品决策
-                //     （注释原文：品牌素材要露够、随机区间让观感不同，
-                //     并明确要求「不要事后把它当缺陷修掉」）。
-                //   · 2026-11-03 口径反转：可用性优先，启动层不得拿秒数换观感。
-                //     实测这段随机等待把「进程 → 可点」拉到 16.5s / 29.2s，
-                //     而真实初始化只要 0.6–1.1s。
-                //
-                // 现状：就绪信号（GET /control/ → HTTP 200）一到**立即导航**，
-                // 人工停留固定为 0ms，不再等任何「满额」；品牌观感由 splash.html
-                // 的淡入 + 真实初始化时间承担。
-                // 1.2s 是「为观感额外停留」的硬上限（当前实现取 0，即不使用），
-                // 由 scripts/check_gui_shell_config.py 静态守卫，防止再次回潮。
-                const SPLASH_MAX_DWELL_MS: u64 = 1_200;
-                let shown = splash_started.elapsed().as_millis() as u64;
-                eprintln!(
-                        "[splash] 就绪即退场：已展示 {shown}ms，人工停留 0ms（品牌停留上限 {SPLASH_MAX_DWELL_MS}ms）"
-                    );
-                if shown > SPLASH_MAX_DWELL_MS {
-                    // 超出上限的只能是**真实初始化**（解压/杀软扫描等），
-                    // 不计入人工等待；如实打出来，避免被误解成动画拖慢。
-                    eprintln!(
-                            "[splash] 真实初始化耗时 {shown}ms > 品牌停留上限 {SPLASH_MAX_DWELL_MS}ms，未追加任何人工等待"
-                        );
-                }
-                if let Some(win) = handle.get_webview_window("main") {
-                    match win.navigate(
-                        control_url()
-                            .parse()
-                            .unwrap_or_else(|_| unreachable!("control_url 为编译期固定回环地址")),
-                    ) {
-                        Ok(()) => eprintln!("[gateway] 已把主窗口从启动动画导航到控制台"),
-                        Err(e) => eprintln!("[gateway] 就绪但导航失败：{e}"),
-                    }
-                }
-            } else {
-                // 未就绪：打印可执行诊断（探测过的路径 + 修复动作），并用原生对话框
-                // 告知用户（非致命，不阻塞启动）。窗口本身会渲染 core 侧的 503
-                // 诊断页，因此不会停在空白页。
-                let (summary, hint) =
-                    diagnose_control_failure(&last, webui_missing, &webui_candidates);
-                eprintln!("[gateway] {summary}");
-                for line in hint.lines() {
-                    eprintln!("[gateway] {line}");
-                }
-                alert_async(
-                    &handle,
-                    "内嵌网关界面未就绪",
-                    &format!("{summary}\n\n{hint}"),
-                );
-                // 后台续探：就绪后自动把窗口带回控制台（用户无需重启）。
-                // 只读 argv 里的窗口句柄不成立，故经 AppHandle 回主线程取窗口。
-                spawn_late_readiness_recovery(handle.clone());
-            }
         });
     }
+
+    // 首帧仍是本地 splash；后台真实探测，不阻塞主线程。健康 + /control/ 双证据
+    // 通过后由 spawn_gateway_recovery 立即导航，失败则显示可重试分类错误页。
+    const SPLASH_MAX_DWELL_MS: u64 = 1_200;
+    eprintln!("[splash] 等待真实就绪，不追加人工品牌停留（上限 {SPLASH_MAX_DWELL_MS}ms）");
+    spawn_gateway_recovery(handle, port, webui_missing, webui_candidates, false);
 }
 
 /// 打开 WebView 调试器（internal）。
@@ -6531,6 +7250,29 @@ fn open_devtools(window: tauri::WebviewWindow) -> Result<(), String> {
 #[tauri::command]
 fn open_devtools(_window: tauri::WebviewWindow) -> Result<(), String> {
     Err("devtools is only available in the internal channel".to_string())
+}
+
+/// 调试/验收开关 `MARGUERITE_CDP_PORT`（如 9333）对应的 WebView2 浏览器参数。
+///
+/// 未设置时返回 `None`，行为与正式构建完全一致。**所有窗口必须用同一份参数**：
+/// Tauri 2.12.5 没有把 per-window dataDirectory 传给 WebView2，不同参数共用同一
+/// user-data 目录会被 WebView2 以 HRESULT(0x8007139F) 拒绝启动 —— 所以程序化建窗
+/// （任务浮球 / 对话浮窗 / Mallow 桌宠）也要走这里，不能只给主窗口加。
+///
+/// 进程级 `OnceLock`：同一次运行里每个窗口拿到的字符串逐字节相同。
+pub(crate) fn cdp_browser_args() -> Option<&'static str> {
+    static ARGS: std::sync::OnceLock<Option<String>> = std::sync::OnceLock::new();
+    ARGS.get_or_init(|| {
+        let port = std::env::var("MARGUERITE_CDP_PORT").ok()?;
+        let port = port.trim();
+        if port.is_empty() || !port.chars().all(|ch| ch.is_ascii_digit()) {
+            return None;
+        }
+        Some(format!(
+            "--disable-features=msWebOOUI,msPdfOOUI,msSmartScreenProtection --remote-debugging-port={port}"
+        ))
+    })
+    .as_deref()
 }
 
 /// 应用入口
@@ -6560,19 +7302,19 @@ pub fn run() {
         #[cfg(not(feature = "public"))]
         std::env::set_var("RUST_LOG", "debug");
     }
-    // 调试/验收开关：设置 MARGUERITE_CDP_PORT（如 9333）时，给所有窗口统一加 WebView2
-    // 远程调试参数；未设置时行为与正式构建完全一致。必须所有窗口参数一致：Tauri 2.12.5
-    // 没有把 per-window dataDirectory 传给 WebView2，不同参数共用同一 user-data 目录会被
-    // WebView2 以 HRESULT(0x8007139F) 拒绝启动。
     let mut context = tauri::generate_context!();
-    if let Ok(port) = std::env::var("MARGUERITE_CDP_PORT") {
-        let port = port.trim();
-        if !port.is_empty() && port.chars().all(|ch| ch.is_ascii_digit()) {
-            let args = format!(
-                "--disable-features=msWebOOUI,msPdfOOUI,msSmartScreenProtection --remote-debugging-port={port}"
-            );
-            for window in &mut context.config_mut().app.windows {
-                window.additional_browser_args = Some(args.clone());
+    // 调试/验收开关开启时，config 里的窗口改由 setup 用 builder 显式创建：
+    // Tauri 2.12.5 的自动建窗路径（app.rs `WebviewWindowBuilder::from_config(..)?.build()?`）
+    // 从不读 `WindowConfig.additional_browser_args` —— 该字段只在 builder 的 setter 里被消费，
+    // 写进 config 到不了 wry/WebView2（本机 WebView2 158 实测不产生 CDP 端口）。
+    // `create = false` 是官方给的「跳过自动建窗」开关（tauri-utils `WindowConfig::create`），
+    // 窗口定义本身原样 clone 出来交给 setup；原本就不自动创建的窗口（create 已是 false）不动。
+    let mut deferred_windows = Vec::new();
+    if cdp_browser_args().is_some() {
+        for window in &mut context.config_mut().app.windows {
+            if window.create {
+                window.create = false;
+                deferred_windows.push(window.clone());
             }
         }
     }
@@ -6647,27 +7389,42 @@ pub fn run() {
         // 所以用自定义协议做「点击 → Rust 动作」的真通道，而不是只改文案。
         .register_uri_scheme_protocol("marguerite-control", |app, request| {
             let path = request.uri().path().to_string();
-            let body = if path.starts_with("/safe-mode") {
+            let html = if path.starts_with("/safe-mode") {
                 // tauri 2.12 起 `register_uri_scheme_protocol` 的回调首参由 `&AppHandle`
                 // 改为 `UriSchemeContext`；必须经 `app_handle()` 取回 AppHandle，
                 // 直接把 app 传进去会得到 E0308（expected &AppHandle）与 E0599（无 clone）。
                 spawn_safe_mode_instance(app.app_handle());
-                "正在以只读安全模式重新启动（不读写你的数据）…".to_string()
+                "<!doctype html><meta charset=\"utf-8\"><body style=\"font-family:Segoe UI,sans-serif;padding:24px\">正在以只读安全模式重新启动（不读写你的数据）…</body>".to_string()
             } else if path.starts_with("/retry-startup") {
                 spawn_upgrade_preflight(app.app_handle().clone());
-                "正在重新执行启动检查；就绪后窗口会自动回到主界面。".to_string()
+                "<!doctype html><meta charset=\"utf-8\"><body style=\"font-family:Segoe UI,sans-serif;padding:24px\">正在重新执行启动检查；就绪后窗口会自动回到主界面。</body>".to_string()
+            } else if path.starts_with(gateway_boot::RETRY_PATH) {
+                let handle = app.app_handle().clone();
+                retry_gateway_from_error_page(handle);
+                let attempt = GATEWAY_MANUAL_RETRIES.load(std::sync::atomic::Ordering::SeqCst);
+                gateway_boot::render_retry_page(attempt)
+            } else if path.starts_with(gateway_boot::RESTART_PATH) {
+                app.app_handle().restart()
+            } else if path.starts_with("/gateway-status") {
+                gateway_status_html()
             } else {
-                "未知操作".to_string()
+                "<!doctype html><meta charset=\"utf-8\"><body style=\"font-family:Segoe UI,sans-serif;padding:24px\">未知操作</body>".to_string()
             };
-            let html = format!(
-                "<!doctype html><meta charset=\"utf-8\"><body style=\"font-family:Segoe UI,sans-serif;padding:24px\">{body}</body>"
-            );
             tauri::http::Response::builder()
                 .header("Content-Type", "text/html; charset=utf-8")
                 .body(html.into_bytes())
                 .unwrap_or_else(|_| tauri::http::Response::new(Vec::new()))
         })
-        .setup(|app| {
+        .setup(move |app| {
+            // CDP 开关开启时窗口在 config 里被标成 create=false（见 run() 开头），这里补建。
+            // 必须早于 restore_main_window_state —— 后者读的是已经存在的 main 窗口。
+            if let Some(args) = cdp_browser_args() {
+                for window_config in &deferred_windows {
+                    tauri::WebviewWindowBuilder::from_config(app.handle(), window_config)?
+                        .additional_browser_args(args)
+                        .build()?;
+                }
+            }
             // P0：先恢复上次窗口几何，再启动升级预检（预检不依赖窗口）。
             restore_main_window_state(app.handle());
             // 半隔离检测前移到普通启动路径：原先只在升级预检/设置页里打，
@@ -6994,13 +7751,19 @@ mod shell_window_tests {
     use super::*;
 
     #[test]
-    fn splash_console_entry_uses_single_port_source() {
-        // 回归锁（2026-11-14）：splash 页「进入控制台」的地址由 `app_control_url` 下发，
-        // 必须与 Rust 侧延迟导航（`control_url`）逐字一致 —— 端口只认 DEFAULT_PORT。
-        // 此前 splash.js 自己写死 18790，改端口后按钮会把人带到死地址。
-        let url = app_control_url();
-        assert_eq!(url, control_url(), "splash 入口与延迟导航必须是同一个地址");
-        assert_eq!(url, format!("http://localhost:{DEFAULT_PORT}/control/"));
+    fn splash_console_entry_uses_single_port_source_and_readiness_gate() {
+        // 端口仍只有 control_url 一个来源；但数据预检完成不等于网关健康，
+        // 未就绪时 app_control_url 必须把人工入口送到可重试状态页。
+        let ready_before = GATEWAY_READY.load(std::sync::atomic::Ordering::SeqCst);
+        GATEWAY_READY.store(false, std::sync::atomic::Ordering::SeqCst);
+        assert_eq!(app_control_url(), gateway_boot::STATUS_URL);
+        assert_eq!(
+            control_url(),
+            format!("http://localhost:{DEFAULT_PORT}/control/")
+        );
+        GATEWAY_READY.store(true, std::sync::atomic::Ordering::SeqCst);
+        assert_eq!(app_control_url(), control_url());
+        GATEWAY_READY.store(ready_before, std::sync::atomic::Ordering::SeqCst);
     }
 
     #[test]
@@ -7067,14 +7830,8 @@ mod shell_window_tests {
 
     #[test]
     fn toolchain_probe_version_parsing() {
-        assert_eq!(
-            parse_plain_version("v22.12.0"),
-            Some("22.12.0".to_string())
-        );
-        assert_eq!(
-            parse_plain_version("10.9.0"),
-            Some("10.9.0".to_string())
-        );
+        assert_eq!(parse_plain_version("v22.12.0"), Some("22.12.0".to_string()));
+        assert_eq!(parse_plain_version("10.9.0"), Some("10.9.0".to_string()));
         assert_eq!(parse_plain_version(""), None);
         assert_eq!(parse_plain_version("Gradle 8.5"), None);
         let gradle_out = "------------------------------------------------------------\nGradle 8.5\n------------------------------------------------------------\n";
@@ -7292,40 +8049,64 @@ mod gateway_readiness_tests {
     #[test]
     fn diagnostics_list_probed_paths_and_fix_actions() {
         let candidates = vec![
-            std::path::PathBuf::from(r"C:\app\resources\webui\dist"),
-            std::path::PathBuf::from(r"C:\app\webui\dist"),
+            r"C:\app\resources\webui\dist".to_string(),
+            r"C:\app\webui\dist".to_string(),
         ];
-        let (summary, hint) = diagnose_control_failure(
-            &ControlProbe::FallbackPage { status: 503 },
-            true,
-            &candidates,
+        let snapshot = gateway_boot::Snapshot {
+            port: DEFAULT_PORT,
+            port_open: true,
+            health: gateway_boot::HealthEvidence::Healthy {
+                version: "test".into(),
+            },
+            control: gateway_boot::ControlEvidence::FallbackPage { status: 503 },
+            webui_missing: true,
+            webui_candidates: candidates.clone(),
+        };
+        let failure = gateway_boot::classify_failure(&snapshot).expect("missing UI must fail");
+        assert!(
+            failure.summary.contains("HTTP 503"),
+            "摘要: {}",
+            failure.summary
         );
-        assert!(summary.contains("HTTP 503"), "摘要: {summary}");
-        assert!(summary.contains("未就绪"), "摘要: {summary}");
-        for c in &candidates {
+        for candidate in &candidates {
             assert!(
-                hint.contains(&c.display().to_string()),
-                "诊断须列出已探测路径: {hint}"
+                failure.hint.contains(candidate),
+                "诊断须列出已探测路径: {}",
+                failure.hint
             );
         }
-        assert!(hint.contains("npm run build"), "诊断须给构建指引: {hint}");
+        assert!(failure.hint.contains("npm run build"), "诊断须给构建指引");
         assert!(
-            hint.contains("MARGUERITE_WEBUI_DIST"),
-            "诊断须给环境变量: {hint}"
+            failure.hint.contains("MARGUERITE_WEBUI_DIST"),
+            "诊断须给环境变量"
         );
-        assert!(hint.contains("exe 同级目录"), "诊断须给放置指引: {hint}");
+        assert!(failure.hint.contains("exe 同级目录"), "诊断须给放置指引");
 
-        // 产物存在但网关不可达：给端口占用指引，而不是误报产物缺失
-        let (summary, hint) = diagnose_control_failure(
-            &ControlProbe::Unreachable {
-                reason: "连接失败: 拒绝".to_string(),
+        // 健康失败但并非产物缺失：不得误导用户重装 webui。
+        let unreachable = gateway_boot::Snapshot {
+            port: DEFAULT_PORT,
+            port_open: false,
+            health: gateway_boot::HealthEvidence::Unreachable {
+                detail: "连接失败: 拒绝".into(),
             },
-            false,
-            &candidates,
+            control: gateway_boot::ControlEvidence::Unreachable {
+                reason: "连接失败: 拒绝".into(),
+            },
+            webui_missing: false,
+            webui_candidates: candidates,
+        };
+        let failure = gateway_boot::classify_failure(&unreachable).expect("must fail");
+        assert!(
+            failure.summary.contains("无法连接"),
+            "摘要: {}",
+            failure.summary
         );
-        assert!(summary.contains("无法访问"), "摘要: {summary}");
-        assert!(hint.contains("18790"), "端口指引: {hint}");
-        assert!(!hint.contains("npm run build"), "不该误报产物缺失: {hint}");
+        assert!(
+            failure.summary.contains("18790"),
+            "端口指引: {}",
+            failure.summary
+        );
+        assert!(!failure.hint.contains("npm run build"), "不该误报产物缺失");
     }
 
     // ── R14：端口占用者判定 ──────────────────────────────────────────
@@ -7379,6 +8160,100 @@ mod gateway_readiness_tests {
                 version: "unknown".to_string()
             }
         );
+    }
+
+    #[test]
+    fn health_evidence_separates_foreign_unhealthy_and_ready() {
+        use gateway_boot::HealthEvidence;
+        let foreign = classify_health_evidence(Some(
+            "HTTP/1.1 200 OK\r\n\r\n{\"status\":\"ok\",\"engine\":\"python\"}".into(),
+        ));
+        assert!(matches!(foreign, HealthEvidence::Foreign { .. }));
+        let degraded = classify_health_evidence(Some(
+            "HTTP/1.1 503 Service Unavailable\r\n\r\n{\"status\":\"starting\",\"engine\":\"rust\"}"
+                .into(),
+        ));
+        assert!(matches!(degraded, HealthEvidence::Unhealthy { .. }));
+        let garbage = classify_health_evidence(Some(
+            "HTTP/1.1 200 OK\r\n\r\n<html>not health json</html>".into(),
+        ));
+        assert!(matches!(garbage, HealthEvidence::Unhealthy { .. }));
+        let healthy = classify_health_evidence(Some(
+            "HTTP/1.1 200 OK\r\n\r\n{\"status\":\"ok\",\"engine\":\"rust\",\"version\":\"test\"}"
+                .into(),
+        ));
+        assert_eq!(
+            healthy,
+            HealthEvidence::Healthy {
+                version: "test".into()
+            }
+        );
+    }
+
+    fn spawn_loopback_fixture(
+        health_status: &'static str,
+        health_body: &'static str,
+        control_status: &'static str,
+        control_body: &'static str,
+    ) -> (u16, std::thread::JoinHandle<()>) {
+        let listener =
+            std::net::TcpListener::bind(std::net::SocketAddr::from(([127u8, 0, 0, 1], 0))).unwrap();
+        let port = listener.local_addr().unwrap().port();
+        let handle = std::thread::spawn(move || {
+            // collect_gateway_snapshot 先做一次 TCP 预连接，再发 health/control 两个 GET。
+            for _ in 0..3 {
+                let Ok((mut stream, _)) = listener.accept() else {
+                    return;
+                };
+                let mut request = [0u8; 2048];
+                let _ = std::io::Read::read(&mut stream, &mut request);
+                let request = String::from_utf8_lossy(&request);
+                let (status, body) = if request.starts_with("GET /api/health ") {
+                    (health_status, health_body)
+                } else {
+                    (control_status, control_body)
+                };
+                use std::io::Write;
+                let response = format!(
+                    "HTTP/1.1 {status}\r\nContent-Type: text/html; charset=utf-8\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}",
+                    body.len()
+                );
+                let _ = stream.write_all(response.as_bytes());
+                let _ = stream.flush();
+            }
+        });
+        (port, handle)
+    }
+
+    #[test]
+    fn real_loopback_probes_distinguish_conflict_and_recovery() {
+        let (foreign_port, foreign_server) = spawn_loopback_fixture(
+            "200 OK",
+            "{\"status\":\"ok\",\"engine\":\"other\"}",
+            "404 Not Found",
+            "missing",
+        );
+        let snapshot = collect_gateway_snapshot(foreign_port, false, &[]);
+        let failure = gateway_boot::classify_failure(&snapshot).expect("foreign must fail");
+        assert_eq!(failure.kind, gateway_boot::FailureKind::PortConflict);
+        foreign_server.join().unwrap();
+
+        let (healthy_port, healthy_server) = spawn_loopback_fixture(
+            "200 OK",
+            "{\"status\":\"ok\",\"engine\":\"rust\",\"version\":\"test\"}",
+            "200 OK",
+            "<!doctype html><div id=app></div>",
+        );
+        let snapshot = collect_gateway_snapshot(healthy_port, false, &[]);
+        assert_eq!(
+            snapshot.health,
+            gateway_boot::HealthEvidence::Healthy {
+                version: "test".into()
+            }
+        );
+        assert_eq!(snapshot.control, gateway_boot::ControlEvidence::Ready);
+        assert!(gateway_boot::classify_failure(&snapshot).is_none());
+        healthy_server.join().unwrap();
     }
 }
 

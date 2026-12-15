@@ -609,7 +609,11 @@ pub fn publish_dslash_event(bus: &EventBus, cmd: &DshSlashCommand, session: &str
             "raw": cmd.raw,
         }
     });
-    let env = Envelope::new(EventType::Status, /* status-kind: slash.command */ payload, session);
+    let env = Envelope::new(
+        EventType::Status,
+        /* status-kind: slash.command */ payload,
+        session,
+    );
     bus.publish(env.clone());
     env
 }
@@ -694,13 +698,7 @@ mod tests {
             c.payload,
             DshSlashPayload::Games(GamesCmd::Play {
                 game_id: "tictactoe".into(),
-                moves: vec![
-                    "0".into(),
-                    "3".into(),
-                    "1".into(),
-                    "4".into(),
-                    "2".into()
-                ]
+                moves: vec!["0".into(), "3".into(), "1".into(), "4".into(), "2".into()]
             })
         );
 

@@ -200,7 +200,7 @@ const demo = {
   border-radius: var(--radius-card);
   display: flex;
   flex-direction: column;
-  gap: 4px;
+  gap: var(--sp-1);
   padding: var(--sp-3);
 }
 

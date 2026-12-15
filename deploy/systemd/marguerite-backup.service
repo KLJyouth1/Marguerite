@@ -1,0 +1,9 @@
+[Unit]
+Description=Marguerite full disaster-recovery backup
+After=mysql.service
+
+[Service]
+Type=oneshot
+ExecStart=/opt/marguerite-server/.venv/bin/python /opt/marguerite-server/scripts/backup_full.py --with-downloads --keep 7
+Nice=19
+IOSchedulingClass=idle

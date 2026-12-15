@@ -1,0 +1,25 @@
+schema_version: 1
+module_path: backend_server/tests
+title: 服务端集成与领域测试套件
+scope:
+    - server/tests/
+source_files: []
+depends_on: []
+related_to:
+    - path: backend_server/app_root_shell
+      reason: 服务端测试套件基于 pytest TestClient 启动 SQLite 沙箱应用并覆盖计费、网关、ERP、多租户等全部领域接口
+kk_module_id: 50ade8f4-274d-42bc-bec7-156f114b4c91
+kk_ordinal: 18
+kk_cards:
+    architecture_design:
+        id: 1bf7881c-214b-40b4-a019-3b62aebc2e90
+        title: 服务端集成与领域测试套件
+    coding_conventions:
+        id: 60d106f3-7370-4ff2-a722-f3ed8cc8fb6f
+        title: 服务端集成与领域测试套件
+    overview:
+        id: ed154577-7249-42e8-b019-c31562f7a1dd
+        title: 服务端集成与领域测试套件
+    tech_stack:
+        id: 80cad202-4806-4870-a642-94fb78bf4ac3
+        title: 服务端集成与领域测试套件

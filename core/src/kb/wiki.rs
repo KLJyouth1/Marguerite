@@ -120,7 +120,14 @@ pub fn generate(workspace: &Path, store: &mut PageStore, at_ms: u64) -> Result<W
     }
 
     let overview_title = format!("Repo Wiki · {name}");
-    let overview = render_overview(&name, at_ms, files_total, symbols_total, symbols_in_map, &map);
+    let overview = render_overview(
+        &name,
+        at_ms,
+        files_total,
+        symbols_total,
+        symbols_in_map,
+        &map,
+    );
     let mut pages_created = 1;
     store.create(&overview_title, &overview, &[WIKI_TAG, ptag.as_str()])?;
 
@@ -181,12 +188,18 @@ fn render_overview(
     ));
     out.push_str(&provenance_note(map));
     out.push_str("\n\n## 规模\n\n");
-    out.push_str(&format!("- 索引总量：{files_total} 文件 / {symbols_total} 符号\n"));
+    out.push_str(&format!(
+        "- 索引总量：{files_total} 文件 / {symbols_total} 符号\n"
+    ));
     out.push_str(&format!(
         "- 本图收录：{} 文件 / {symbols_in_map} 符号（预算 {} tokens{}）\n",
         map.files.len(),
         map.budget_tokens,
-        if map.truncated { "，已截断：未收录文件不在下列页面中" } else { "" }
+        if map.truncated {
+            "，已截断：未收录文件不在下列页面中"
+        } else {
+            ""
+        }
     ));
     out.push_str("\n## 高权重文件\n\n");
     out.push_str("| 文件 | 权重 | 符号 |\n|---|---|---|\n");
@@ -221,7 +234,11 @@ fn render_module(name: &str, dir: &str, at_ms: u64, map: &RepoMap) -> String {
     ));
     out.push_str(&provenance_note(map));
     out.push_str("\n\n## 文件\n");
-    let mut files: Vec<&_> = map.files.iter().filter(|f| module_of(&f.path) == dir).collect();
+    let mut files: Vec<&_> = map
+        .files
+        .iter()
+        .filter(|f| module_of(&f.path) == dir)
+        .collect();
     // map.files 已按 rank 降序；filter 保序，无需再排。
     for f in files.drain(..) {
         out.push_str(&format!("\n### `{}`（权重 {:.1}）\n\n", f.path, f.rank));
@@ -233,7 +250,10 @@ fn render_module(name: &str, dir: &str, at_ms: u64, map: &RepoMap) -> String {
             out.push_str(&format!("- `{}` **{}**（L{}）\n", s.kind, s.name, s.line));
         }
         if f.symbols_truncated || f.symbols.len() > MODULE_SYMBOLS_PER_FILE {
-            out.push_str(&format!("- …（其余 {} 个符号从略）\n", f.symbols.len().saturating_sub(MODULE_SYMBOLS_PER_FILE)));
+            out.push_str(&format!(
+                "- …（其余 {} 个符号从略）\n",
+                f.symbols.len().saturating_sub(MODULE_SYMBOLS_PER_FILE)
+            ));
         }
     }
     out
@@ -267,7 +287,10 @@ mod tests {
     fn generates_overview_and_module_pages_and_is_idempotent() {
         let root = tmp_root("gen");
         let ws = root.join("ws");
-        write(&ws.join("src/lib.rs"), "pub fn alpha() {}\npub struct Beta;\n");
+        write(
+            &ws.join("src/lib.rs"),
+            "pub fn alpha() {}\npub struct Beta;\n",
+        );
         write(&ws.join("src/util.rs"), "pub fn gamma() { alpha(); }\n");
         // 索引库落 config_dir/codeintel：override 到 temp，绝不污染真实数据目录。
         Config::set_config_dir_override(root.join("config"));
@@ -279,7 +302,10 @@ mod tests {
         assert_eq!(r1.module_pages, r1.pages_created - 1);
         assert_eq!(r1.removed_stale, 0);
         assert_eq!(store.len(), r1.pages_created);
-        assert!(r1.total_files >= 2 && r1.total_symbols >= 3, "stats 必须来自真实索引：{r1:?}");
+        assert!(
+            r1.total_files >= 2 && r1.total_symbols >= 3,
+            "stats 必须来自真实索引：{r1:?}"
+        );
 
         // list() 借用 store：先克隆出 owned 内容，再进入下一次 &mut generate。
         let overview_content = store
@@ -329,7 +355,10 @@ mod tests {
         let mut store = PageStore::open_at(root.join("pages.json")).unwrap();
         let err = generate(&ws, &mut store, 1).expect_err("空索引必须报错而非静默出空页");
         let msg = err.to_string();
-        assert!(msg.contains("codeintel.index"), "错误信息必须给出下一步动作：{msg}");
+        assert!(
+            msg.contains("codeintel.index"),
+            "错误信息必须给出下一步动作：{msg}"
+        );
         assert_eq!(store.len(), 0, "报错路径不得写任何页面");
         // 测试临时目录清理失败可忽略（.ok() 显式弃果，不用 let-discard 形态）。
         std::fs::remove_dir_all(&root).ok();
@@ -344,6 +373,9 @@ mod tests {
         // 排序确定性：同权重按目录名字典序。
         let mut dirs = [("b", 1.0f64), ("a", 1.0), ("c", 2.0)];
         dirs.sort_by(|x, y| y.1.total_cmp(&x.1).then_with(|| x.0.cmp(y.0)));
-        assert_eq!(dirs.iter().map(|d| d.0).collect::<Vec<_>>(), vec!["c", "a", "b"]);
+        assert_eq!(
+            dirs.iter().map(|d| d.0).collect::<Vec<_>>(),
+            vec!["c", "a", "b"]
+        );
     }
 }

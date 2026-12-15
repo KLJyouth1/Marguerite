@@ -5,4 +5,4 @@ Marguerite/UnivAgent Rust core (memory / KB / tools / profile) into a runnable
 Python backend.  See ``api.py`` for the contract endpoints.
 """
 
-__version__ = "1.0.0"
+__version__ = "1.1.0"

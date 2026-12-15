@@ -108,13 +108,13 @@
 ## 4. 编排层（Harness²）
 
 **职责边界**：把目标拆成主 Agent、子 Agent、专家与团队的受控执行图，并管理并行、回流和生命周期。  
-**真实路径**：`core/src/agent/team.rs`、`core/src/orchestration/mod.rs`、`core/src/harness/`、`core/src/harness_evo/`。
+**真实路径**：`core/src/agent/team.rs`、`core/src/orchestration/mod.rs`、`core/src/harness/`、`core/src/harness_evo/`（**注意**：`harness_evo` 已被 git 跟踪但 `core/src/lib.rs` **没有** `mod harness_evo` 声明——2026-12-07 实测 `lib.rs` 模块表只有 `pub mod harness;`——所以它**不在构建产物内**，不参与编译、测试与运行；见下方第 3 条）。
 
 **定级：半程。**
 
 - 团队路径会真实 spawn 成员，而非仅展示编队配置：[team.rs:441-480](../../core/src/agent/team.rs#L441-L480)。
 - 编排器有并行子 Agent 执行路径：[orchestration/mod.rs:3214-3245](../../core/src/orchestration/mod.rs#L3214-L3245)。
-- Harness Evo 的 provider 仍是假实现，不能把演化实验称为真实模型进化：[harness_evo/mod.rs:2-12](../../core/src/harness_evo/mod.rs#L2-L12)。
+- `harness_evo` **根本不在构建内**：`core/src/lib.rs` 无 `mod harness_evo` 声明（2026-12-07 实测），因此它没有运行期行为可谈。此前此处写「provider 仍是假实现」低估了缺口——假实现至少还会被调用，而它从未被编译；引用它做演化实验能力判断前必须先确认接线状态：[harness_evo/mod.rs:2-12](../../core/src/harness_evo/mod.rs#L2-L12)。
 - worktree 隔离默认未开启，不能把所有并行执行都描述为文件级隔离：[harness/mod.rs:99-118](../../core/src/harness/mod.rs#L99-L118)。
 
 | 缺口类别 | 缺什么 |
@@ -285,7 +285,7 @@
 ## 11. 评测与赛马层
 
 **职责边界**：在相同任务、预算和证据标准下比较模型、配对与编排策略，并给出可复现的质量判定。  
-**真实路径**：`core/src/agent/multi_strategy.rs`、`core/src/harness_evo/`、`webui/src/views/EvolveView.vue`。
+**真实路径**：`core/src/agent/multi_strategy.rs`、`core/src/harness_evo/`（**未编译**：`lib.rs` 无 `mod harness_evo` 声明，2026-12-07 实测；把它计入评测层的真实能力会误判）、`webui/src/views/EvolveView.vue`。
 
 **定级：半程。**
 

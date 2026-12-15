@@ -260,7 +260,9 @@ impl TieredStore {
                             governance::supersede_topic(&self.db, topic, outcome.id, &reason)?;
                         memory.drop_ids(&replaced);
                     }
-                    let now_ms = provenance.map(|p| p.at_ms).unwrap_or_else(crate::cache::now_ms);
+                    let now_ms = provenance
+                        .map(|p| p.at_ms)
+                        .unwrap_or_else(crate::cache::now_ms);
                     governance::maintain(&self.db, now_ms)?;
                 }
                 for old_id in &outcome.evicted {
@@ -309,13 +311,21 @@ fn busy_threads() -> &'static std::sync::Mutex<std::collections::HashSet<std::th
 
 fn load_memory(db: &Connection) -> Result<TieredMemory> {
     let entries = load_entries(db, true)?;
-    Ok(TieredMemory::restore_long(entries, next_id(db)?, MAX_PER_TIER))
+    Ok(TieredMemory::restore_long(
+        entries,
+        next_id(db)?,
+        MAX_PER_TIER,
+    ))
 }
 
 /// 审计视图专用：连被取代的历史行一起恢复（默认召回永远看不到它们）。
 fn load_memory_with_superseded(db: &Connection) -> Result<TieredMemory> {
     let entries = load_entries(db, false)?;
-    Ok(TieredMemory::restore_long(entries, next_id(db)?, MAX_PER_TIER))
+    Ok(TieredMemory::restore_long(
+        entries,
+        next_id(db)?,
+        MAX_PER_TIER,
+    ))
 }
 
 fn load_entries(db: &Connection, active_only: bool) -> Result<Vec<TieredEntry>> {
@@ -514,7 +524,9 @@ mod tests {
         let text = "release checklist requires full verification before packaging";
         {
             let mut store = TieredStore::open(&path).expect("首次打开记忆库");
-            let outcome = store.remember(text, "release", None).expect("写入待重启记忆");
+            let outcome = store
+                .remember(text, "release", None)
+                .expect("写入待重启记忆");
             assert!(outcome.inserted);
         }
         {

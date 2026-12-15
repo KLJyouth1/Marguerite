@@ -250,10 +250,7 @@ fn home_dir_string() -> Option<String> {
 /// 放在最前会让后续正则看到被换掉的路径。
 pub fn scrub_text(text: &str) -> String {
     let mut out = authorization_re()
-        .replace_all(
-            text,
-            format!("${{pre}}${{scheme}}{REDACTED}").as_str(),
-        )
+        .replace_all(text, format!("${{pre}}${{scheme}}{REDACTED}").as_str())
         .into_owned();
     out = assignment_re()
         .replace_all(&out, format!("${{pre}}{REDACTED}").as_str())
@@ -380,10 +377,7 @@ mod tests {
         // 回归：分隔符若用 `\s*`，`password:` 后的换行会被吃进分隔符，
         // 下一行首词（这里是 stopHere）就被当成密码抹掉。
         let out = scrub_text("password:\nstopHere is the next sentence");
-        assert!(
-            out.contains("stopHere"),
-            "不得吞掉下一行首词: {out}"
-        );
+        assert!(out.contains("stopHere"), "不得吞掉下一行首词: {out}");
     }
 
     #[test]
@@ -423,9 +417,9 @@ mod tests {
             return;
         }
         for shape in [
-            home.clone(),                        // 原形态
-            home.replace('\\', "\\\\"),          // JSON / Debug 转义
-            home.replace('\\', "/"),             // 正斜杠
+            home.clone(),               // 原形态
+            home.replace('\\', "\\\\"), // JSON / Debug 转义
+            home.replace('\\', "/"),    // 正斜杠
         ] {
             let out = scrub_text(&format!("path={shape}/sub/file"));
             assert!(
@@ -452,7 +446,10 @@ mod tests {
     fn leaves_ordinary_prose_alone() {
         // 长度下限 + 词元边界锚定：普通词不得被误判成令牌
         let out = scrub_text("the risk-free skill list is ready; eyJustSaying is not a jwt");
-        assert_eq!(out, "the risk-free skill list is ready; eyJustSaying is not a jwt");
+        assert_eq!(
+            out,
+            "the risk-free skill list is ready; eyJustSaying is not a jwt"
+        );
     }
 
     #[test]
@@ -491,7 +488,11 @@ mod tests {
         ] {
             assert!(is_excluded_artifact(name), "{name} 必须被硬排除");
         }
-        for name in ["config/config.yaml", "logs/sidecar-61750.err.log", "manifest.json"] {
+        for name in [
+            "config/config.yaml",
+            "logs/sidecar-61750.err.log",
+            "manifest.json",
+        ] {
             assert!(!is_excluded_artifact(name), "{name} 不应被排除");
         }
     }

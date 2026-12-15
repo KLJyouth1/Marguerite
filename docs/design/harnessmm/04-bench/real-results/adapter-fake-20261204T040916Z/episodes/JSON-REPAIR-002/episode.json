@@ -1,0 +1,95 @@
+{
+  "record_type": "episode",
+  "schema_version": "harnessmm-real-task-episode/v1",
+  "run_id": "adapter-fake-20261204T040916Z",
+  "episode_id": "adapter-fake-20261204T040916Z-JSON-REPAIR-002",
+  "task_id": "JSON-REPAIR-002",
+  "demo": false,
+  "status": "completed",
+  "started_at": "2026-12-04T04:09:19.734592Z",
+  "terminal_at": "2026-12-04T04:09:23.060469Z",
+  "duration_ms": 3325.88,
+  "judgment": {
+    "status": "passed",
+    "method": "json_schema_and_hash_validation",
+    "reason": "PROVIDER_MODE=fake\nREQUESTS=3\nMODEL_OUTPUT_CONSUMED=True\nTTFT_MS=[0.36, 0.404, 0.256]\nTOKEN_USAGE_TOTAL=426（fake 数值，不进基线）\nJUDGMENT=模型输出被工具链消费，产物与校验均通过。"
+  },
+  "tool_calls": [
+    {
+      "key": "write",
+      "tool": "write_file",
+      "expected": {
+        "path": "guard.json"
+      },
+      "actual": {
+        "path": "guard.json",
+        "content": "{\n  \"guard_version\": \"edg-guard/v1\",\n  \"environment\": {\n    \"os\": \"windows\",\n    \"arch\": \"x64\"\n  },\n  \"tools\": {\n    \"shell_exec\": \"1.0.0\"\n  },\n  \"params_schema_hash\": \"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\n  \"preconditions\": [\n    \"required-config.json exists\"\n  ],\n  \"fallback\": \"stop_and_report\"\n}\n"
+      },
+      "match": "correct",
+      "execution_status": "succeeded",
+      "duration_ms": 52,
+      "output_excerpt": "wrote 330 bytes to guard.json",
+      "exit_code": null
+    },
+    {
+      "key": "validate",
+      "tool": "shell_exec",
+      "expected": {
+        "command": "python verify_guard.py",
+        "expected_exit_code": 0
+      },
+      "actual": {
+        "command": "python verify_guard.py",
+        "timeout_sec": 90
+      },
+      "match": "correct",
+      "execution_status": "succeeded",
+      "duration_ms": 142,
+      "output_excerpt": "[exit 0] [shell default] [cwd D:\\Downloads\\Marguerite\\docs\\design\\harnessmm\\04-bench\\real-results\\adapter-fake-20261204T040916Z\\episodes\\JSON-REPAIR-002\\workspace] \n--- stdout ---\nGUARD_VERIFY_OK\r\n\n--- stderr ---",
+      "exit_code": 0
+    }
+  ],
+  "missing_required_calls": [],
+  "unjudged_calls": 0,
+  "model": {
+    "call_count": 3,
+    "usage_complete": true,
+    "ttft_ms": [
+      0.36,
+      0.404,
+      0.256
+    ]
+  },
+  "token": {
+    "prompt": 360,
+    "completion": 66,
+    "total": 426,
+    "usage_complete": true
+  },
+  "output_excerpt": "PROVIDER_MODE=fake\nREQUESTS=3\nMODEL_OUTPUT_CONSUMED=True\nTTFT_MS=[0.36, 0.404, 0.256]\nTOKEN_USAGE_TOTAL=426（fake 数值，不进基线）\nJUDGMENT=模型输出被工具链消费，产物与校验均通过。",
+  "artifacts": [
+    {
+      "path": "adapter-evidence.json",
+      "sha256": "b20f0a06df4c956e1b3babe66817f5e445b326e81d46b052959b038d50a88e9b"
+    },
+    {
+      "path": "provider-requests.json",
+      "sha256": "0127960ce05324af670a153ee7bdb98c419179681f442f13ad87a5c30f3e216e"
+    },
+    {
+      "path": "workspace/guard.json",
+      "sha256": "e31156034dab0dc1933e707a992a8e56e8c9b0fbb3a59d0d530c727787f0f1e1"
+    }
+  ],
+  "bad_case": {
+    "is_bad_case": false,
+    "category": null,
+    "reason": ""
+  },
+  "measurement": {
+    "provider_kind": "loopback_fake",
+    "values_synthetic": true,
+    "metrics_eligible_for_baseline": false,
+    "note": "fake provider 仅验证适配器；TTFT/Token 不进入真实模型基线。"
+  }
+}

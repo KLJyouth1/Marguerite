@@ -222,12 +222,12 @@ onBeforeUnmount(() => {
   width: calc(100vw - 32px);
 }
 .chc__head { align-items: center; border-bottom: 1px solid var(--border); display: flex; gap: var(--sp-3); padding: var(--sp-3) var(--sp-4); }
-.chc__back { align-items: center; background: transparent; border: 0; color: var(--text-muted); cursor: pointer; display: inline-flex; font: inherit; font-size: var(--fs-sm); gap: 5px; padding: 4px 6px 4px 0; }
+.chc__back { align-items: center; background: transparent; border: 0; color: var(--text-muted); cursor: pointer; display: inline-flex; font: inherit; font-size: var(--fs-sm); gap: var(--sp-1); padding: var(--sp-1) var(--sp-2) var(--sp-1) 0; }
 .chc__back:hover { color: var(--text); }
 .chc__title { font-size: var(--fs-md); margin: 0; }
 .chc__body { overflow-y: auto; overscroll-behavior: contain; padding: var(--sp-4); }
 .chc__form { display: grid; gap: var(--sp-3); }
-.chc__chip { align-items: baseline; border: 1px solid var(--border); border-radius: var(--radius-md); display: flex; flex-wrap: wrap; gap: var(--sp-2); padding: 8px 12px; }
+.chc__chip { align-items: baseline; border: 1px solid var(--border); border-radius: var(--radius-md); display: flex; flex-wrap: wrap; gap: var(--sp-2); padding: var(--sp-2) var(--sp-3); }
 .chc__chipmark { color: var(--ok); }
 .chc__chipname { font-size: var(--fs-sm); }
 .chc__chiptransport { color: var(--text-dim); font-size: var(--fs-sm); }

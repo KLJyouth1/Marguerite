@@ -35,9 +35,11 @@ pub mod model;
 pub mod replay;
 pub mod sim;
 
-pub use advise::{evaluate, premortem, Criteria, KillCheck, PremortemItem, Rationale, TacticVerdict, WhyNot};
+pub use advise::{
+    evaluate, premortem, Criteria, KillCheck, PremortemItem, Rationale, TacticVerdict, WhyNot,
+};
 pub use model::{
-    catalog, Model, Prior, PriorSource, Scenario, TacticalTask, Tactic, Topology, Unknown,
+    catalog, Model, Prior, PriorSource, Scenario, Tactic, TacticalTask, Topology, Unknown,
 };
 pub use replay::{
     replay, DeltaRow, MeasuredItem, ObservedRun, ReplayGap, ReplayReport, WhyKind, WhyLink,
@@ -68,10 +70,7 @@ pub struct Plan {
 /// 跑完整流程：目录 → 逐条推演 → 判据裁决 → 事前验尸。
 pub fn plan(scenario: &Scenario, criteria: &Criteria) -> Plan {
     let tactics = catalog();
-    let results: Vec<TacticResult> = tactics
-        .iter()
-        .map(|t| simulate(scenario, t))
-        .collect();
+    let results: Vec<TacticResult> = tactics.iter().map(|t| simulate(scenario, t)).collect();
     let rationale = evaluate(&results, criteria);
     let premortem = rationale
         .recommended
@@ -139,7 +138,9 @@ mod tests {
             let ungated = tactics
                 .iter()
                 .any(|t| t.topology == topo && t.gate.is_none());
-            let gated = tactics.iter().any(|t| t.topology == topo && t.gate.is_some());
+            let gated = tactics
+                .iter()
+                .any(|t| t.topology == topo && t.gate.is_some());
             assert!(
                 ungated && gated,
                 "拓扑 {} 必须有有/无闸门两条对照，否则无法裁决验证本身的价值",

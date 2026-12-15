@@ -1,0 +1,7 @@
+{
+  "_doc": "心跳阈值的单一常量源：服务端 core/src/gateway/server.rs 与前端 webui/src/lib/rpc.ts 各自读取本文件，禁止再在任一侧写死字面量。单位：毫秒（前端直接用）/ 秒（服务端由 ms/1000 推导）。",
+  "ping_interval_ms": 55000,
+  "pong_timeout_ms": 20000,
+  "tick_timeout_ms": 60000,
+  "idle_timeout_ms": 180000
+}

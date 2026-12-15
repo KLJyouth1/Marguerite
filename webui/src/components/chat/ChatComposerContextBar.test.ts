@@ -88,3 +88,56 @@ describe('ChatComposerContextBar workspace binding (#21c)', () => {
     expect(chipText(el)).toBe('Project A')
   })
 })
+
+describe('ChatComposerContextBar work location disclosure', () => {
+  it('shows one chip with the current location instead of three always-on buttons', async () => {
+    const el = mount({})
+    await nextTick()
+
+    const trigger = el.querySelector('[data-testid="ccc-location-trigger"]') as HTMLButtonElement | null
+    expect(trigger).not.toBeNull()
+    expect(trigger?.textContent).toContain(i18n.global.t('chat.context.locationLocal'))
+    // 落地态不得常驻三枚位置按钮：它们把上下文条撑成第二行。
+    expect(el.querySelectorAll('.ccc-location__item').length).toBe(0)
+  })
+
+  it('keeps the workspace chip as the first chip so existing contracts hold', async () => {
+    const el = mount({ workspace: null, workspaceStatus: 'none', canChooseProject: false })
+    await nextTick()
+    expect(chipText(el)).toBe(i18n.global.t('chat.context.noWorkspace'))
+  })
+
+  it('opens a menu that still reports cloud as unavailable with its reason', async () => {
+    const el = mount({})
+    await nextTick()
+
+    const trigger = el.querySelector('[data-testid="ccc-location-trigger"]') as HTMLButtonElement
+    trigger.click()
+    await nextTick()
+
+    const options = el.querySelectorAll('[data-testid^="ccc-location-option-"]')
+    expect(options.length).toBe(3)
+
+    const cloud = el.querySelector('[data-testid="ccc-location-option-cloud"]') as HTMLButtonElement
+    expect(cloud.disabled).toBe(true)
+    expect(cloud.textContent).toContain(i18n.global.t('chat.context.locationNotConnected'))
+
+    const local = el.querySelector('[data-testid="ccc-location-option-local"]') as HTMLButtonElement
+    expect(local.disabled).toBe(false)
+    expect(local.getAttribute('aria-current')).toBe('true')
+  })
+
+  it('closes the location menu on Escape', async () => {
+    const el = mount({})
+    await nextTick()
+
+    const trigger = el.querySelector('[data-testid="ccc-location-trigger"]') as HTMLButtonElement
+    trigger.click()
+    await nextTick()
+    expect(el.querySelector('[data-testid="ccc-location-option-local"]')).not.toBeNull()
+
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }))
+    await nextTick()
+    expect(el.querySelector('[data-testid="ccc-location-option-local"]')).toBeNull()
+  })
+})

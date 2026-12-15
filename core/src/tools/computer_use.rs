@@ -626,7 +626,9 @@ $root.FindAll([System.Windows.Automation.TreeScope]::Subtree,$cond) | \
         } else if cfg!(target_os = "macos") {
             Ok(NativeCmd::Shell("echo $(( $(python3 -c 'import CoreFoundation; print(int(CoreFoundation.CGEventSourceSecondsSinceLastEventType(1, 0x05)*1000))' 2>/dev/null || echo 0) ))".to_string()))
         } else {
-            Ok(NativeCmd::Shell("xprintidle 2>/dev/null || echo 0".to_string()))
+            Ok(NativeCmd::Shell(
+                "xprintidle 2>/dev/null || echo 0".to_string(),
+            ))
         }
     }
 }
@@ -731,7 +733,10 @@ fn grounding_metadata(
     let mut m = HashMap::new();
     m.insert("grounding.x".to_string(), format!("{x:.1}"));
     m.insert("grounding.y".to_string(), format!("{y:.1}"));
-    m.insert("grounding.confidence".to_string(), format!("{confidence:.2}"));
+    m.insert(
+        "grounding.confidence".to_string(),
+        format!("{confidence:.2}"),
+    );
     if !description.is_empty() {
         m.insert("grounding.description".to_string(), description.to_string());
     }
@@ -781,7 +786,8 @@ fn last_frame_thumb() -> &'static std::sync::Mutex<Option<frame_diff::Thumb>> {
 pub const OBSERVE_FRESH: Duration = Duration::from_secs(120);
 
 fn last_observation_at() -> &'static std::sync::Mutex<Option<Instant>> {
-    static LAST: std::sync::OnceLock<std::sync::Mutex<Option<Instant>>> = std::sync::OnceLock::new();
+    static LAST: std::sync::OnceLock<std::sync::Mutex<Option<Instant>>> =
+        std::sync::OnceLock::new();
     LAST.get_or_init(|| std::sync::Mutex::new(None))
 }
 
@@ -1021,7 +1027,10 @@ mod tests {
             ToolResult::Success { data, metadata } => {
                 assert!(data.contains("capture="), "必须给出坐标契约: {data}");
                 assert!(metadata.contains_key("screenshot.hash"), "必须给出帧指纹");
-                assert!(metadata.contains_key("screenshot.contract"), "必须给出契约元数据");
+                assert!(
+                    metadata.contains_key("screenshot.contract"),
+                    "必须给出契约元数据"
+                );
             }
             other => panic!("screenshot 应成功: {other:?}"),
         }
@@ -1085,7 +1094,15 @@ mod tests {
     #[test]
     fn map_normalized_no_downsample_identity() {
         // 未降采样：归一化(0.5,0.5) × 截图(1920×1080) = (960,540)，real==shot → 不变
-        let (x, y) = map_locate_coords(0.5, 0.5, CoordSpace::Normalized, 1920.0, 1080.0, 1920.0, 1080.0);
+        let (x, y) = map_locate_coords(
+            0.5,
+            0.5,
+            CoordSpace::Normalized,
+            1920.0,
+            1080.0,
+            1920.0,
+            1080.0,
+        );
         assert!((x - 960.0).abs() < 1e-6, "x={x}");
         assert!((y - 540.0).abs() < 1e-6, "y={y}");
     }
@@ -1093,7 +1110,15 @@ mod tests {
     #[test]
     fn map_absolute_no_downsample_identity() {
         // 绝对坐标且未降采样：直接透传
-        let (x, y) = map_locate_coords(123.0, 456.0, CoordSpace::Pixels, 1920.0, 1080.0, 1920.0, 1080.0);
+        let (x, y) = map_locate_coords(
+            123.0,
+            456.0,
+            CoordSpace::Pixels,
+            1920.0,
+            1080.0,
+            1920.0,
+            1080.0,
+        );
         assert!((x - 123.0).abs() < 1e-6, "x={x}");
         assert!((y - 456.0).abs() < 1e-6, "y={y}");
     }
@@ -1102,7 +1127,15 @@ mod tests {
     fn map_downsample_inverts_scale_normalized() {
         // 截图降采样到 1280 长边（real 2560×1440 → shot 1280×720），模型归一化(0.5,0.5)
         // 截图空间 = (640,360)；反推 real = (640×2, 360×2) = (1280,720) → 必须回到真实设备像素
-        let (x, y) = map_locate_coords(0.5, 0.5, CoordSpace::Normalized, 1280.0, 720.0, 2560.0, 1440.0);
+        let (x, y) = map_locate_coords(
+            0.5,
+            0.5,
+            CoordSpace::Normalized,
+            1280.0,
+            720.0,
+            2560.0,
+            1440.0,
+        );
         assert!((x - 1280.0).abs() < 1e-6, "x={x}");
         assert!((y - 720.0).abs() < 1e-6, "y={y}");
     }
@@ -1110,7 +1143,15 @@ mod tests {
     #[test]
     fn map_downsample_inverts_scale_absolute() {
         // 即便模型给绝对截图坐标(640,360)，也必须反推回真实(1280,720)
-        let (x, y) = map_locate_coords(640.0, 360.0, CoordSpace::Pixels, 1280.0, 720.0, 2560.0, 1440.0);
+        let (x, y) = map_locate_coords(
+            640.0,
+            360.0,
+            CoordSpace::Pixels,
+            1280.0,
+            720.0,
+            2560.0,
+            1440.0,
+        );
         assert!((x - 1280.0).abs() < 1e-6, "x={x}");
         assert!((y - 720.0).abs() < 1e-6, "y={y}");
     }
@@ -1122,7 +1163,8 @@ mod tests {
         assert!((x - 123.0).abs() < 1e-6, "x={x}");
         assert!((y - 456.0).abs() < 1e-6, "y={y}");
         // 归一化坐标在缺截图尺寸时必然塌缩为 (0,0)：无法凭空还原，但绝不能 panic/除零
-        let (nx, ny) = map_locate_coords(0.5, 0.5, CoordSpace::Normalized, 0.0, 0.0, 2560.0, 1440.0);
+        let (nx, ny) =
+            map_locate_coords(0.5, 0.5, CoordSpace::Normalized, 0.0, 0.0, 2560.0, 1440.0);
         assert!(
             nx.is_finite() && ny.is_finite(),
             "normalized collapse must stay finite"
@@ -1146,7 +1188,11 @@ mod tests {
     /// D2 诚实性守卫：非零退出必须是 `Error`（历史实现无条件 `Success`，把「没生效」报成成功）
     #[test]
     fn finish_nonzero_exit_is_error() {
-        match finish("", "Processing -File '…' failed: Illegal characters in path.", -196608) {
+        match finish(
+            "",
+            "Processing -File '…' failed: Illegal characters in path.",
+            -196608,
+        ) {
             ToolResult::Error { message, code } => {
                 assert_eq!(code, "NONZERO_EXIT");
                 assert!(message.contains("-196608"), "message={message}");
@@ -1214,7 +1260,11 @@ mod tests {
         let ok_cmd = cu.ps1_cmd("Write-Output 'marg_cu_ok'").unwrap();
         let r = cu.run_cmd(ok_cmd).await.unwrap();
         assert!(r.is_success(), "脚本真的执行成功: {r:?}");
-        assert!(r.data().unwrap().contains("marg_cu_ok"), "data={:?}", r.data());
+        assert!(
+            r.data().unwrap().contains("marg_cu_ok"),
+            "data={:?}",
+            r.data()
+        );
 
         let bad_cmd = cu.ps1_cmd("exit 3").unwrap();
         let r = cu.run_cmd(bad_cmd).await.unwrap();
@@ -1456,7 +1506,9 @@ fn crop_png(bytes: &[u8], patch: &Patch) -> Option<Vec<u8>> {
     let mut rows: Vec<u8> = Vec::with_capacity(crop_line * ch as usize);
     let mut y = 0u32;
     while y < h {
-        let Some(row) = reader.next_row().ok()? else { break };
+        let Some(row) = reader.next_row().ok()? else {
+            break;
+        };
         if y >= y0 && y < y1 {
             let start = x0 as usize * bpp;
             let data = row.data();
@@ -1523,8 +1575,14 @@ pub async fn ground_via_patches(
             let Some((px, py)) = r.pixels(p.width() as f64, p.height() as f64) else {
                 continue;
             };
-            let (fx, fy) =
-                stitch_patch_coords(p, px, py, CoordSpace::Pixels, p.width() as f64, p.height() as f64);
+            let (fx, fy) = stitch_patch_coords(
+                p,
+                px,
+                py,
+                CoordSpace::Pixels,
+                p.width() as f64,
+                p.height() as f64,
+            );
             cands.push(GroundedCandidate {
                 x: fx,
                 y: fy,
@@ -1754,8 +1812,16 @@ mod patch_grounding_tests {
     /// 逐像素比对裁剪结果与原图在 `patch` 处的对应区域。
     fn assert_crop_matches_source(cropped: &[u8], src: &[u8], w: u32, bpp: usize, p: &Patch) {
         let (cw, ch, buf) = decode_png(cropped);
-        assert_eq!((cw, ch), (p.width(), p.height()), "裁剪尺寸必须等于 patch 尺寸");
-        assert_eq!(buf.len(), (cw * ch * bpp as u32) as usize, "字节数必须等于尺寸×bpp");
+        assert_eq!(
+            (cw, ch),
+            (p.width(), p.height()),
+            "裁剪尺寸必须等于 patch 尺寸"
+        );
+        assert_eq!(
+            buf.len(),
+            (cw * ch * bpp as u32) as usize,
+            "字节数必须等于尺寸×bpp"
+        );
         for y in 0..ch {
             for x in 0..cw {
                 let src_x = p.x0 + x;
@@ -1802,12 +1868,18 @@ mod patch_grounding_tests {
         let cropped = crop_png(&png_bytes, &patch).expect("越界应夹取而非拒绝");
         let (cw, ch, _) = decode_png(&cropped);
         assert_eq!((cw, ch), (2, 2), "夹取后必须是图内剩余区域");
-        assert_crop_matches_source(&cropped, &px, w, 3, &Patch {
-            x0: 6,
-            y0: 4,
-            x1: 8,
-            y1: 6,
-        });
+        assert_crop_matches_source(
+            &cropped,
+            &px,
+            w,
+            3,
+            &Patch {
+                x0: 6,
+                y0: 4,
+                x1: 8,
+                y1: 6,
+            },
+        );
     }
 
     #[test]
@@ -1834,7 +1906,9 @@ mod patch_grounding_tests {
             &patch,
         );
 
-        let gray: Vec<u8> = (0..h).flat_map(|y| (0..w).map(move |x| (x * 16 + y) as u8)).collect();
+        let gray: Vec<u8> = (0..h)
+            .flat_map(|y| (0..w).map(move |x| (x * 16 + y) as u8))
+            .collect();
         let out = encode_png(w, h, png::ColorType::Grayscale, &gray);
         assert_crop_matches_source(
             &crop_png(&out, &patch).expect("灰度裁剪"),
@@ -1903,7 +1977,11 @@ mod patch_grounding_tests {
         // signature(8) + len(4) + type(4) + IHDR data(13) + CRC(4)
         let (type_start, data_start, data_end, crc_end) = (12usize, 16usize, 29usize, 33usize);
         assert_eq!(&bytes[type_start..data_start], b"IHDR");
-        assert_eq!(bytes[data_end - 1], 0, "原图必须是非隔行，否则本测试没改到东西");
+        assert_eq!(
+            bytes[data_end - 1],
+            0,
+            "原图必须是非隔行，否则本测试没改到东西"
+        );
         bytes[data_end - 1] = 1; // Adam7
         let crc = crc32_ieee(&bytes[type_start..data_end]);
         bytes[data_end..crc_end].copy_from_slice(&crc.to_be_bytes());
@@ -1956,7 +2034,6 @@ mod patch_grounding_tests {
         assert_eq!(used[1].y0, used[0].y0, "第二个块必须与第一个同行（行主序）");
         assert!(used[1].x0 < used[0].x1, "相邻块必须仍带重叠");
     }
-
 }
 
 /// 「先读再动」闸门（`round3/00-computer-use-route.md` §4）的纯逻辑单测。
@@ -1992,7 +2069,13 @@ mod observe_first_tests {
     #[test]
     fn observation_and_dry_run_actions_are_not_gated() {
         let now = Instant::now();
-        for action in ["screenshot", "perceive", "locate", "window_list", "cursor_pos"] {
+        for action in [
+            "screenshot",
+            "perceive",
+            "locate",
+            "window_list",
+            "cursor_pos",
+        ] {
             assert!(
                 check_observe_first(action, false, None, now).is_ok(),
                 "{action} 不应要求先观测"
@@ -2026,9 +2109,7 @@ pub async fn capture_screen_png(workspace: &Path) -> Result<(PathBuf, i64, i64)>
                 read_dim_sidecar_full(&format!("{rendered}.dim")).unwrap_or((0, 0, 0, 0));
             Ok((path, ox, oy))
         }
-        ToolResult::Error { message, code } => {
-            Err(anyhow!("截图失败（{code}）：{message}"))
-        }
+        ToolResult::Error { message, code } => Err(anyhow!("截图失败（{code}）：{message}")),
         ToolResult::Timeout { .. } => Err(anyhow!("截图超时：系统未在时限内返回画面")),
     }
 }
@@ -2716,15 +2797,17 @@ fn register_desktop_app_tools(registry: &mut ToolRegistry) -> Result<()> {
                 &target_window,
             ) {
                 ActionTarget::Handle(handle) => handle,
-                ActionTarget::Attach(window) => match AppRegistry::global().attach(window.as_deref()) {
-                    Ok(h) => h.id,
-                    Err(e) => {
-                        return Ok(ToolResult::Error {
-                            message: e.to_string(),
-                            code: desktop_error_code(&e).into(),
-                        })
+                ActionTarget::Attach(window) => {
+                    match AppRegistry::global().attach(window.as_deref()) {
+                        Ok(h) => h.id,
+                        Err(e) => {
+                            return Ok(ToolResult::Error {
+                                message: e.to_string(),
+                                code: desktop_error_code(&e).into(),
+                            })
+                        }
                     }
-                },
+                }
             };
             let session = a.get("session_key").cloned().unwrap_or_default();
             match AppRegistry::global().run_action(&handle, &action, &session) {

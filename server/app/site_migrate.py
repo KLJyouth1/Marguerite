@@ -91,6 +91,13 @@ def ensure_added_columns(connection: sqlite3.Connection) -> None:
         connection.execute(
             "ALTER TABLE license_tiers ADD COLUMN feature_keys_json TEXT NOT NULL DEFAULT '[]'"
         )
+    # feature_denied_json 此前只由多租户阶段 prepare_tier_ladder 按守卫添加；
+    # 全新库上 007 执行时站点表尚未创建被跳过（2026-12-07 实测 MySQL 迁移
+    # 复制 license_tiers 报 1054），站点层守卫一并幂等补齐。
+    if "feature_denied_json" not in tier_columns:
+        connection.execute(
+            "ALTER TABLE license_tiers ADD COLUMN feature_denied_json TEXT NOT NULL DEFAULT '[]'"
+        )
     email_columns = _table_columns(connection, "email_messages")
     if "base_url_snapshot" not in email_columns:
         connection.execute(

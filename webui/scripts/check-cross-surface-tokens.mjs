@@ -22,19 +22,30 @@ import { hexToRgb, stripAllComments } from './lib/css-utils.mjs'
 // covered by check-webui-colors.mjs and are not rescanned here.
 const repoRoot = fileURLToPath(new URL('../../', import.meta.url))
 
-// The canonical "strike" family — the Instrument accent and its documented
-// hover / deep / secondary / light-theme siblings. Stored as normalized
-// "r,g,b" so hex and rgb()/rgba() forms compare equal.
-const CANONICAL = new Set([
-  '242,106,27', // #F26A1B  accent (dark)
-  '255,122,46', // #FF7A2E  accent-hover (dark)
-  '217,90,17', //  #D95A11  accent-deep (dark) / onboarding hover
-  '255,138,76', // #FF8A4C  accent-secondary
-  '186,77,15', //  #BA4D0F  accent (light)
-  '165,68,12', //  #A5440C  accent-hover (light)
-  '142,58,10', //  #8E3A0A  accent-deep (light)
-  '182,80,28', //  #B6501C  accent-secondary (light)
-])
+// The canonical brand colours come from brand/spec/palette.json — the single
+// source of truth. Nothing here may re-declare a brand hex: the previous
+// hardcoded #F26A1B family turned a drift into "correct" and is now rejected.
+// Stored as normalized "r,g,b" so hex and rgb()/rgba() forms compare equal.
+// A missing / unparseable palette is a FAILURE, never an empty allowlist.
+const PALETTE_REL = 'brand/spec/palette.json'
+let CANONICAL
+try {
+  const palette = JSON.parse(readFileSync(repoRoot + PALETTE_REL, 'utf8'))
+  const hexes = [
+    ...(palette.colors ?? []).map((c) => c.hex),
+    ...(palette.type?.iDot ? [palette.type.iDot] : []),
+  ].filter((h) => typeof h === 'string' && /^#[0-9a-fA-F]{3,8}$/.test(h))
+  if (hexes.length === 0) {
+    throw new Error('no colour entries')
+  }
+  CANONICAL = new Set(hexes.map((h) => hexToRgb(h).join(',')))
+} catch (err) {
+  console.error(
+    `Cross-surface accent guard: cannot read ${PALETTE_REL} (${err.message}). ` +
+      'The canonical brand colours have a single source; a missing palette must never silently disable this guard.',
+  )
+  process.exit(1)
+}
 
 // The onboarding provider promotion intentionally uses a quieter orange-brown
 // family so it does not compete with the primary setup action. Keep this list

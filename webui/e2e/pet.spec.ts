@@ -1,219 +1,229 @@
 import { test, expect, type Locator } from '@playwright/test'
 
-// 桌宠双端握手（/control/pet 页面 + /pet-overlay 悬浮窗）。
+// Mallow 桌宠双端握手（/control/pet 页面 + /control/mallow-pet 悬浮窗）。
 //
-// 渲染契约（当前产品）：舞台挂载**恰好一台**渲染器 —— WebGL 可用时是真三维
-// `canvas.pet-3d-canvas`（容器带 `data-pet3d="ready"`），不可用/构造失败时如实回退
-// `svg.pet-svg-canvas`。旧断言钉的是「只许 SVG、不许 canvas」，3D 成为默认后全红。
-// 皮肤目录为 6 款（cat + 4 精灵 + princess），由前端 skins.ts 与 RPC 契约共同决定。
+// 产品契约（2026-12-15 起，见 MallowPetWindow.vue / DollCompanion.vue 头注）：
+// 桌宠形象由 v3 状态视频接管 —— MallowPetWindow 给 DollCompanion 显式传 `video`，
+// 舞台以「状态 × 性别」的循环状态片为主形象：
+//   · 舞台挂载 `.doll-video-stack`，里面是两台叠放的双缓冲 `<video>`（交叉淡化用），
+//     任意时刻**恰好一台**带 `.is-active`（opacity 1）在播；片源是相对路径
+//     `assets/mallow/states-v3/<clip>-<gender>.mp4`（正午待机 = idle-w.mp4）；
+//   · 娃娃是动态头像：`loop` / `muted` / `playsinline` / `autoplay`，**无 controls**，
+//     不提供播放 / 暂停 / 切段控件；
+//   · SVG 渲染器 `svg.doll-svg` 仍保留在 DOM 里作兜底（片源放不出来时回落），
+//     但视频接管时 `display:none`（同一位置只留一个形象）；无 canvas（不做 3D）；
+//   · 状态来自本地真实状态机 useMallowPet（没有真实 Agent 事件就是 idle 待机，
+//     绝不凭空表演 working）；状态文案 MALLOW_PET_STATE_LABELS 为中文常量；
+//   · 点娃娃 = 真实摸摸头：petted 短暂态 1.5s 后回落（养成 recordPat），
+//     状态片随之切到 petted-squint-smile-w.mp4 再切回 idle-w.mp4；
+//   · 右键菜单：开聊天 / 勿扰 / 隐藏；**不再有换装（mode）单选项** ——
+//     状态视频只有「状态 × 性别」两个维度，没有 mode 变体，mode 项点了也不会有
+//     任何可见变化，已随视频接管移除。悬浮窗根背景透明。
 //
-// 前置条件：统一网关（marguerite gateway）已启动并托管 webui/dist + pet.* RPC。
+// 确定性：娃娃初始态依赖真实本地时钟（早 6–10 greeting / 深夜 23–5 dozing）。
+// 这里用 page.clock.install 把时钟钉在正午 12:00 —— 既不 greeting 也不 dozing，
+// 初始态恒为 idle；petted 回落用 clock.fastForward 推进，避免与真实计时竞速。
+//
+// 前置条件：统一网关（marguerite gateway）已启动并托管 webui/dist。Mallow 本地优先，
+// 不依赖 pet.* RPC，故无需后端桌宠方法。
 const CONTROL_URL = '/control/'
+const NOON = new Date('2026-12-03T12:00:00')
+const VIDEO_DIR = 'assets/mallow/states-v3/'
 
-function rendererOf(stage: Locator): Locator {
-  return stage.locator('svg.pet-svg-canvas, canvas.pet-3d-canvas')
+function stackOf(win: Locator): Locator {
+  return win.locator('.doll-video-stack')
 }
 
-test.describe('Pet 3D 页面握手（/control/pet）', () => {
+/** 当前在播的那一台（双缓冲里恰好一台带 is-active）。 */
+function activeVideoOf(win: Locator): Locator {
+  return win.locator('video.doll-video.is-active')
+}
+
+/** 等状态视频层真挂上、在播的那台把片源落定（不给「视频还没加载」留假绿窗口）。 */
+async function expectVideoStage(win: Locator): Promise<void> {
+  await expect(stackOf(win)).toHaveCount(1, { timeout: 15000 })
+  await expect(stackOf(win)).toBeVisible()
+  await expect(activeVideoOf(win)).toHaveCount(1, { timeout: 15000 })
+  await expect
+    .poll(async () => activeVideoOf(win).evaluate((el) => (el as HTMLVideoElement).readyState), {
+      timeout: 15000,
+    })
+    .toBeGreaterThanOrEqual(2)
+}
+
+test.describe('Mallow 桌宠页面握手（/control/pet）', () => {
   test.beforeEach(async ({ page }) => {
+    await page.clock.install({ time: NOON })
     await page.goto(CONTROL_URL + 'pet')
-    // 等待 WebSocket 就绪（RPC 通道）
-    await page.waitForSelector('.status-band__chip--conn', { timeout: 15000 })
-    await expect(page.locator('.pet3d-stage')).toBeVisible()
-    await expect(rendererOf(page.locator('.pet3d-stage'))).toHaveCount(1, { timeout: 15000 })
+    const win = page.getByTestId('mallow-pet-window')
+    await expect(win).toBeVisible({ timeout: 15000 })
+    await expectVideoStage(win)
   })
 
-  test('pet.list RPC → 6 款皮肤卡片（1 猫 + 4 精灵 + 公主）', async ({ page }) => {
-    const cards = page.locator('.pet-skin-card')
-    await expect(cards).toHaveCount(6)
-    const names = (await page.locator('.pet-skin-card__name').allTextContents()).join(' ')
-    // 皮肤名走 i18n（`pet.skin.*.name`），中文「橘猫小工」/ 英文「Orange Tabby Apprentice」
-    // 是同一款皮肤的两个译名。断言写成「一个皮肤一个双匹配」，两种语言下都成立，
-    // 且不会退化成「随便有文字就算过」（每个模式仍钉住具体皮肤）。
-    const SKIN_NAME_PATTERNS = [
-      /橘猫|Orange Tabby/i,
-      /雏菊|Daisy/i,
-      /樱花|Sakura/i,
-      /薰衣草|Lavender/i,
-      /四叶草|Clover/i,
-      /玛格丽特|Marguerite/i,
-    ]
-    for (const pattern of SKIN_NAME_PATTERNS) expect(names).toMatch(pattern)
+  test('Mallow 娃娃由状态视频呈现（循环无控件；SVG 兜底仍在且几何非空）', async ({ page }) => {
+    const win = page.getByTestId('mallow-pet-window')
+    const doll = win.locator('.doll')
+    await expect(doll).toHaveClass(/doll--video/)
+    await expect(doll).toHaveAttribute('data-state', /./)
+    await expect(doll).toHaveAttribute('data-mode', /./)
+
+    // 视频接管时 SVG 隐藏但仍在 DOM 里作兜底：viewBox 200×200、几何非空壳
+    const svg = win.locator('svg.doll-svg')
+    await expect(svg).toHaveCount(1)
+    await expect(svg).toBeHidden()
+    await expect(svg).toHaveAttribute('viewBox', '0 0 200 200')
+    const shapes = await svg.evaluate(
+      (el) => el.querySelectorAll('path, ellipse, circle, rect').length,
+    )
+    expect(shapes, 'SVG 兜底几何不得为空壳').toBeGreaterThan(10)
+
+    // 双缓冲两台叠放，恰好一台在播；片源是相对路径（经 base 解析到 /control/assets/…）
+    await expect(win.locator('video.doll-video')).toHaveCount(2)
+    const active = activeVideoOf(win)
+    await expect(active).toHaveCount(1)
+    await expect(active).toHaveAttribute('src', `${VIDEO_DIR}idle-w.mp4`)
+    const video = active
+    // 娃娃是动态头像：循环、静音、内联播放、无任何播放控件
+    expect(await video.evaluate((el) => (el as HTMLVideoElement).loop)).toBe(true)
+    expect(await video.evaluate((el) => (el as HTMLVideoElement).muted)).toBe(true)
+    expect(await video.evaluate((el) => (el as HTMLVideoElement).controls)).toBe(false)
+    await expect(video).toHaveAttribute('playsinline', /.*/)
+    await expect.poll(async () => video.evaluate((el) => (el as HTMLVideoElement).paused)).toBe(false)
+    const box = await video.boundingBox()
+    expect(box && box.width > 0 && box.height > 0).toBeTruthy()
   })
 
-  test('舞台挂载真实渲染器：3D canvas 或 2.5D SVG（二选一，不得并存/空白）', async ({ page }) => {
-    const stage = page.locator('.pet3d-stage')
-    const canvases = stage.locator('canvas.pet-3d-canvas')
-    const svgs = stage.locator('svg.pet-svg-canvas')
-    expect((await canvases.count()) + (await svgs.count())).toBe(1)
-
-    if ((await canvases.count()) === 1) {
-      // 三维：就绪标记 + 真实画布尺寸 + 模型种类（非空壳）
-      await expect(stage).toHaveAttribute('data-pet3d', 'ready', { timeout: 15000 })
-      await expect(stage).toHaveAttribute('data-pet3d-kind', /./)
-      await expect(stage).toHaveClass(/is-3d/)
-      const canvas = canvases.first()
-      await expect(canvas).toBeVisible()
-      const box = await canvas.boundingBox()
-      expect(box && box.width > 0 && box.height > 0).toBeTruthy()
-      const backing = await canvas.evaluate((el) => {
-        const c = el as HTMLCanvasElement
-        return { w: c.width, h: c.height }
-      })
-      expect(backing.w, 'canvas 后备缓冲宽度').toBeGreaterThan(0)
-      expect(backing.h, 'canvas 后备缓冲高度').toBeGreaterThan(0)
-      // 只允许一台渲染器：三维舞台上不得叠着 SVG 降级层
-      expect(await stage.locator('svg.pet-svg-canvas').count()).toBe(0)
-    } else {
-      // 2.5D 矢量：viewBox 恒定 200×200，几何节点足够多
-      const svg = svgs.first()
-      await expect(svg).toBeVisible()
-      await expect(svg).toHaveAttribute('viewBox', '0 0 200 200')
-      const shapes = await svg.evaluate(
-        (el) => el.querySelectorAll('path, ellipse, circle, rect').length,
-      )
-      expect(shapes, 'SVG 主体几何不得为空壳').toBeGreaterThan(10)
-      // 只允许一台渲染器：矢量舞台上不得残留 canvas
-      expect(await stage.locator('canvas').count()).toBe(0)
-    }
+  test('舞台恰好一台渲染器：状态视频层 + 无 canvas（产品决定不做 3D）', async ({ page }) => {
+    const win = page.getByTestId('mallow-pet-window')
+    await expect(stackOf(win)).toHaveCount(1)
+    await expect(activeVideoOf(win)).toHaveCount(1)
+    // 设计稿 §1.2：不做 Live2D/VRM/3D —— 舞台上不得出现 canvas 渲染器
+    expect(await win.locator('canvas').count()).toBe(0)
+    const box = await stackOf(win).boundingBox()
+    expect(box && box.width > 0 && box.height > 0).toBeTruthy()
   })
 
-  test('情绪与数值来自 pet.status（观察口真实接线，不是死代码）', async ({ page }) => {
-    // 心情标签对两种渲染器都渲染（3D 不往 canvas 写 data-*，观察口在 .pet-mood）
-    const mood = page.locator('.pet-mood')
-    await expect(mood).toBeVisible()
-    await expect(mood).toHaveText(/\S+/)
-    const stats = page.locator('.pet-stats')
-    await expect(stats).toBeVisible()
-    await expect(stats).toHaveText(/能量 \d+\/100|Energy \d+\/100/)
-    await expect(stats).toHaveText(/好感度 \d+|Affection \d+/)
-
-    // SVG 渲染器额外把心情/行为写在根节点 data-* 上（供 CSS 与测试观察）
-    const svg = page.locator('.pet3d-stage svg.pet-svg-canvas')
-    if ((await svg.count()) === 1) {
-      await expect(svg).toHaveAttribute('data-mood', /./)
-      await expect(svg).toHaveAttribute('data-behaviour', /./)
-    }
+  test('状态文字来自真实状态机（正午=待机，观察口真实接线，不是死代码）', async ({ page }) => {
+    const win = page.getByTestId('mallow-pet-window')
+    // 正午无真实 Agent 事件 → 诚实待机，绝不凭空 working
+    await expect(win).toHaveAttribute('data-state', 'idle')
+    const status = page.getByTestId('mallow-pet-status')
+    await expect(status).toBeVisible()
+    await expect(status).toHaveText(/Mallow：待机/)
+    await expect(win.locator('.doll')).toHaveAttribute('data-state', 'idle')
+    // 待机态对应 idle 片，不是别的状态的片
+    await expect(activeVideoOf(win)).toHaveAttribute('src', `${VIDEO_DIR}idle-w.mp4`)
   })
 
-  test('视口缩放后渲染器仍完整成形', async ({ page }) => {
-    const stage = page.locator('.pet3d-stage')
-    const before = await rendererOf(stage).boundingBox()
+  test('视口缩放后娃娃仍完整成形', async ({ page }) => {
+    const win = page.getByTestId('mallow-pet-window')
+    const before = await stackOf(win).boundingBox()
     expect(before && before.width > 0 && before.height > 0).toBeTruthy()
 
     await page.setViewportSize({ width: 900, height: 700 })
-    await expect(rendererOf(stage)).toBeVisible()
-    const after = await rendererOf(stage).boundingBox()
+    await expect(stackOf(win)).toBeVisible()
+    const after = await stackOf(win).boundingBox()
     expect(after && after.width > 0 && after.height > 0).toBeTruthy()
-
-    // 矢量契约：viewBox 恒定 200×200，不随视口变形；3D 契约：就绪标记保持
-    const svg = page.locator('.pet3d-stage svg.pet-svg-canvas')
-    if ((await svg.count()) === 1) {
-      await expect(svg).toHaveAttribute('viewBox', '0 0 200 200')
-    } else {
-      await expect(stage).toHaveAttribute('data-pet3d', 'ready')
-    }
+    // 矢量兜底契约不变：viewBox 恒定 200×200，不随视口变形
+    await expect(win.locator('svg.doll-svg')).toHaveAttribute('viewBox', '0 0 200 200')
   })
 
-  // 悬停 → 局部聚焦注视：断言的是交互契约（聚焦态进出 + 渲染器仍在），
-  // 「聚焦改变了什么」由 petPose / petSpec 单测负责。
-  test('悬停 → 聚焦态进出（局部注视已接线，不是死代码）', async ({ page }) => {
-    const stage = page.locator('.pet3d-stage')
-    await expect(stage).not.toHaveClass(/is-focused/)
+  test('点娃娃 → 真实摸摸头 petted 态进出（局部反应已接线，不是死代码）', async ({ page }) => {
+    const win = page.getByTestId('mallow-pet-window')
+    await expect(win).not.toHaveAttribute('data-state', 'petted')
 
-    await stage.hover()
-    await expect(stage).toHaveClass(/is-focused/)
+    await page.getByTestId('mallow-pet-drag').click()
+    await expect(win).toHaveAttribute('data-state', 'petted')
+    await expect(win).toHaveClass(/pet-window--petted/)
+    // 状态片随真实状态切换：petted 有自己的片
+    await expect(activeVideoOf(win)).toHaveAttribute('src', `${VIDEO_DIR}petted-squint-smile-w.mp4`)
 
-    await page.mouse.move(4, 4)
-    await expect(stage).not.toHaveClass(/is-focused/)
-
-    // 聚焦切换不得破坏渲染循环
-    await expect(rendererOf(stage)).toBeVisible()
-    const box = await rendererOf(stage).boundingBox()
-    expect(box && box.width > 0 && box.height > 0).toBeTruthy()
+    // petted 是短暂表达态：MALLOW_PET_PAT_MS(1.5s) 后回落到进入前的真实态（idle）
+    await page.clock.fastForward(2000)
+    await expect(win).toHaveAttribute('data-state', 'idle')
+    await expect(activeVideoOf(win)).toHaveAttribute('src', `${VIDEO_DIR}idle-w.mp4`)
+    // 反应切换不得破坏渲染器
+    await expect(stackOf(win)).toBeVisible()
   })
 
-  test('顺毛抚摸 → pet.triggerAction 往返后状态更新且无错误横幅', async ({ page }) => {
-    const stats = page.locator('.pet-stats')
-    await expect(stats).toBeVisible()
-    const before = await stats.textContent()
-
-    await page.getByRole('button', { name: /顺毛抚摸|Stroke/ }).click()
-
-    // 失败会落到 .pet-error（trigger 的真实错误面），先钉住「没有失败」
-    await expect(page.locator('.pet-error')).toHaveCount(0)
-    // RPC 往返必须更新能量/好感度；轮询等待避免与动画/加载竞速
-    await expect
-      .poll(async () => stats.textContent(), { timeout: 8000 })
-      .not.toBe(before)
-    await expect(stats).toHaveText(/能量 \d+\/100|Energy \d+\/100/)
+  test('摸摸头无错误横幅，养成徽章在场（真实事件接线）', async ({ page }) => {
+    const win = page.getByTestId('mallow-pet-window')
+    await page.getByTestId('mallow-pet-drag').click()
+    await expect(win).toHaveAttribute('data-state', 'petted')
+    // 摸摸头不是错误：error 提示面不得出现
+    await expect(page.getByTestId('mallow-pet-error-hint')).toHaveCount(0)
+    // 养成徽章（MallowGrowthBadge）真实挂载在角落
+    await expect(page.getByTestId('mallow-pet-growth').first()).toBeVisible()
+    await page.clock.fastForward(2000)
+    await expect(win).toHaveAttribute('data-state', 'idle')
   })
 })
 
-test.describe('Pet Overlay 悬浮窗握手（/pet-overlay）', () => {
+test.describe('Mallow 悬浮窗握手（/control/mallow-pet）', () => {
   test.beforeEach(async ({ page }) => {
-    // 桌面平台：注入 MargueriteDesktop 使 /pet-overlay 路由可达（与 Tauri 壳加载一致）
+    // 桌面平台：注入 MargueriteDesktop 使 /mallow-pet 路由可达（与 Tauri 壳加载一致）
     await page.addInitScript(() => {
       ;(window as unknown as Record<string, unknown>).MargueriteDesktop = true
     })
-    await page.goto(CONTROL_URL + 'pet-overlay')
-    // 悬浮窗刻意隐藏整个应用外壳：状态带可能不可见、也可能随外壳一起不挂载，
-    // 因此握手判据取「由 pet.status RPC 驱动的心情胶囊已出现」——它比连接芯片
-    // 更贴近这条路由的真实前置（胶囊有真实数值即证明 WS/RPC 已通）。
-    await expect(page.locator('.pet-overlay__capsule')).toBeVisible({ timeout: 15000 })
-    await expect(page.locator('.pet-overlay__stage')).toBeVisible()
-    await expect(rendererOf(page.locator('.pet-overlay__stage'))).toHaveCount(1, { timeout: 15000 })
+    await page.clock.install({ time: NOON })
+    await page.goto(CONTROL_URL + 'mallow-pet')
+    // 悬浮窗刻意隐藏整个应用外壳：握手判据取「娃娃窗口 + 状态视频层已在播」，
+    // 它比连接芯片更贴近这条路由的真实前置（Mallow 本地优先，不依赖 WS/RPC）。
+    const win = page.getByTestId('mallow-pet-window')
+    await expect(win).toBeVisible({ timeout: 15000 })
+    await expectVideoStage(win)
   })
 
-  test('透明舞台 + 独立渲染器挂载（3D 或 2.5D，二选一）', async ({ page }) => {
-    const overlay = page.locator('.pet-overlay')
-    await expect(overlay).toBeVisible()
-    // 悬浮窗视觉前提：overlay 根背景透明（真实 Tauri 窗口透明由装饰关闭 + html/body 透明决定）
-    const overlayBg = await overlay.evaluate((el) => getComputedStyle(el).backgroundColor)
-    expect(overlayBg).toMatch(/^(rgba\(0, 0, 0, 0\)|transparent)$/)
+  test('透明舞台 + 独立状态视频层挂载（循环无控件，无 canvas）', async ({ page }) => {
+    const win = page.getByTestId('mallow-pet-window')
+    await expect(win).toBeVisible()
+    // 悬浮窗视觉前提：窗口根背景透明（真实 Tauri 窗口透明由装饰关闭 + html/body 透明决定）
+    const winBg = await win.evaluate((el) => getComputedStyle(el).backgroundColor)
+    expect(winBg).toMatch(/^(rgba\(0, 0, 0, 0\)|transparent)$/)
 
-    const stage = page.locator('.pet-overlay__stage')
-    const canvases = stage.locator('canvas.pet-3d-canvas')
-    const svgs = stage.locator('svg.pet-svg-canvas')
-    expect((await canvases.count()) + (await svgs.count())).toBe(1)
-
-    if ((await canvases.count()) === 1) {
-      await expect(stage).toHaveAttribute('data-pet3d', 'ready', { timeout: 15000 })
-      await expect(stage).toHaveClass(/is-3d/)
-    } else {
-      await expect(svgs.first()).toBeVisible()
-    }
-    const box = await rendererOf(stage).boundingBox()
+    await expect(stackOf(win)).toHaveCount(1)
+    await expect(activeVideoOf(win)).toHaveCount(1)
+    expect(await win.locator('canvas').count()).toBe(0)
+    const active = activeVideoOf(win)
+    expect(await active.evaluate((el) => (el as HTMLVideoElement).controls)).toBe(false)
+    expect(await active.evaluate((el) => (el as HTMLVideoElement).loop)).toBe(true)
+    const box = await active.boundingBox()
     expect(box && box.width > 0 && box.height > 0).toBeTruthy()
   })
 
-  test('右键菜单 → 互动/隐藏/设置三项（设置如实禁用）', async ({ page }) => {
-    await page.locator('.pet-overlay').click({ button: 'right' })
-    const menu = page.locator('.pet-overlay__menu')
+  test('右键菜单 → 开聊天/勿扰/隐藏（换装项已随状态视频移除）', async ({ page }) => {
+    const win = page.getByTestId('mallow-pet-window')
+    await win.click({ button: 'right' })
+    const menu = page.getByTestId('mallow-pet-menu')
     await expect(menu).toBeVisible()
-    // 悬浮窗是独立 webview：没有路由与主窗口句柄，设置项如实禁用而不是假装可用
-    const items = menu.locator('.pet-overlay__menu-item')
-    await expect(items).toHaveCount(3)
-    await expect(items.nth(2)).toBeDisabled()
-    await expect(items.nth(2)).toHaveAttribute('aria-disabled', 'true')
+    await expect(page.getByTestId('mallow-pet-menu-open-chat')).toBeVisible()
+    await expect(page.getByTestId('mallow-pet-menu-dnd')).toBeVisible()
+    await expect(page.getByTestId('mallow-pet-menu-hide')).toBeVisible()
+    // 状态视频没有 mode 变体：四档换装项不得再出现（可点却无响应的控件是缺陷）
+    await expect(page.locator('[data-testid^="mallow-pet-menu-mode-"]')).toHaveCount(0)
+
+    // 勿扰是真实交互：点一次 → data-dnd=true，菜单保持打开（可再点一次关掉）
+    await expect(win).toHaveAttribute('data-dnd', 'false')
+    await page.getByTestId('mallow-pet-menu-dnd').click()
+    await expect(win).toHaveAttribute('data-dnd', 'true')
+    await page.getByTestId('mallow-pet-menu-dnd').click()
+    await expect(win).toHaveAttribute('data-dnd', 'false')
   })
 
-  test('双击舞台 → 抚摸 RPC 往返（好感度递增）', async ({ page }) => {
-    const capsule = page.locator('.pet-overlay__capsule')
-    await expect(capsule).toBeVisible({ timeout: 15000 })
-    const affection = capsule.locator('.pet-overlay__affection')
-    const before = await affection.textContent()
-    await page.locator('.pet-overlay__stage').dblclick()
-    await expect
-      .poll(async () => affection.textContent(), { timeout: 8000 })
-      .not.toBe(before)
-    await expect(affection).toHaveText(/♥\s*\d+/)
+  test('单击娃娃 → 摸摸头 petted 往返（好感反应真实接线）', async ({ page }) => {
+    const win = page.getByTestId('mallow-pet-window')
+    await expect(win).toHaveAttribute('data-state', 'idle')
+    await page.getByTestId('mallow-pet-drag').click()
+    await expect(win).toHaveAttribute('data-state', 'petted')
+    await page.clock.fastForward(2000)
+    await expect(win).toHaveAttribute('data-state', 'idle')
   })
 
-  test('心情胶囊随 pet.status 渲染（左下有真实数值）', async ({ page }) => {
-    const capsule = page.locator('.pet-overlay__capsule')
-    await expect(capsule).toBeVisible({ timeout: 15000 })
-    await expect(capsule.locator('.pet-overlay__affection')).toHaveText(/♥\s*\d+/)
-    await expect(capsule.locator('.pet-overlay__energy')).toHaveText(/⚡\s*\d+/)
+  test('状态胶囊随状态机渲染（真实文案，正午待机）', async ({ page }) => {
+    const status = page.getByTestId('mallow-pet-status')
+    await expect(status).toBeVisible()
+    await expect(status).toHaveText(/Mallow：待机/)
+    await expect(page.getByTestId('mallow-pet-window')).toHaveAttribute('data-state', 'idle')
+    await expect(page.getByTestId('mallow-pet-window').locator('.doll')).toHaveAttribute('data-state', 'idle')
   })
 })

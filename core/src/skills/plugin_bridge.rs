@@ -121,7 +121,11 @@ pub fn collect_with_roots(
         return (Vec::new(), report);
     };
     let Ok(entries) = std::fs::read_dir(dir) else {
-        skip(&mut report, dir.display().to_string(), "manifests-dir-unreadable");
+        skip(
+            &mut report,
+            dir.display().to_string(),
+            "manifests-dir-unreadable",
+        );
         return (Vec::new(), report);
     };
 
@@ -144,22 +148,25 @@ pub fn collect_with_roots(
         let text = match std::fs::read_to_string(&path) {
             Ok(t) => t,
             Err(e) => {
-                skip(&mut report, path.display().to_string(), format!("read-failed: {e}"));
+                skip(
+                    &mut report,
+                    path.display().to_string(),
+                    format!("read-failed: {e}"),
+                );
                 continue;
             }
         };
-        let manifest: crate::plugins::manifest::PluginManifest =
-            match serde_json::from_str(&text) {
-                Ok(m) => m,
-                Err(e) => {
-                    skip(
-                        &mut report,
-                        path.display().to_string(),
-                        format!("invalid-manifest: {e}"),
-                    );
-                    continue;
-                }
-            };
+        let manifest: crate::plugins::manifest::PluginManifest = match serde_json::from_str(&text) {
+            Ok(m) => m,
+            Err(e) => {
+                skip(
+                    &mut report,
+                    path.display().to_string(),
+                    format!("invalid-manifest: {e}"),
+                );
+                continue;
+            }
+        };
         for reference in &manifest.skills {
             let name = reference.name.trim();
             if name.is_empty() {
@@ -178,19 +185,19 @@ pub fn collect_with_roots(
                 resolved: false,
                 reason: None,
             };
-            let outcome: Result<(Skill, Option<String>), String> = if !names.insert(name.to_string())
-            {
-                // 重名不产生第二条登记（先到先得），但轨迹里要留下原因。
-                trace.reason = Some("duplicate-name".to_string());
-                skip(&mut report, tag, "duplicate-name");
-                report.refs.push(trace);
-                continue;
-            } else {
-                match reference.from.as_deref() {
-                    None => Err(NO_FROM.to_string()),
-                    Some(from) => resolve_from(dir, &path, from, name, &mut trace, extra_roots),
-                }
-            };
+            let outcome: Result<(Skill, Option<String>), String> =
+                if !names.insert(name.to_string()) {
+                    // 重名不产生第二条登记（先到先得），但轨迹里要留下原因。
+                    trace.reason = Some("duplicate-name".to_string());
+                    skip(&mut report, tag, "duplicate-name");
+                    report.refs.push(trace);
+                    continue;
+                } else {
+                    match reference.from.as_deref() {
+                        None => Err(NO_FROM.to_string()),
+                        Some(from) => resolve_from(dir, &path, from, name, &mut trace, extra_roots),
+                    }
+                };
 
             match outcome {
                 Ok((skill, warn)) => {
@@ -295,7 +302,10 @@ fn resolve_from(
         };
         trace.target = Some(canon_target.clone());
         if !inside(&canon_target) {
-            return Err(format!("from-escapes-skill-root: {}", display_path(&target)));
+            return Err(format!(
+                "from-escapes-skill-root: {}",
+                display_path(&target)
+            ));
         }
         trace.rule = Some(rule);
         let (file, root) = pick_skill_file(&canon_target, declared_name)?;
@@ -314,15 +324,12 @@ fn resolve_from(
         };
         let is_md = file.file_name().is_some_and(|n| n == "SKILL.md");
         let mut skill = if is_md {
-            parse_skill_md(&file, &content, &root)
-                .map_err(|e| format!("from-parse-failed: {e}"))?
+            parse_skill_md(&file, &content, &root).map_err(|e| format!("from-parse-failed: {e}"))?
         } else {
             parse_skill_yaml(
                 &file,
                 &content,
-                SkillSource::Local {
-                    path: file.clone(),
-                },
+                SkillSource::Local { path: file.clone() },
                 ranks::USER,
             )
             .map_err(|e| format!("from-parse-failed: {e}"))?
@@ -461,7 +468,6 @@ pub fn report_json(report: &BridgeReport) -> serde_json::Value {
     })
 }
 
-
 // MAGIC-NUMBERS: 以下常量替代原先散落在调用点的裸数字。
 /// 允许目录预分配：多留 1 个槽位给插件目录。
 const PLUGIN_ROOT_HEADROOM: usize = 1;
@@ -502,7 +508,10 @@ mod tests {
         let (skills, report) = collect(Some(&dir.join("manifests")));
         assert_eq!(skills.len(), 1);
         assert!(!skills[0].resolved);
-        assert!(skills[0].skill.prompt_template.is_empty(), "引用型不得伪造 prompt");
+        assert!(
+            skills[0].skill.prompt_template.is_empty(),
+            "引用型不得伪造 prompt"
+        );
         assert!(skills[0].skill.description.contains("技能引用"));
         assert_eq!(report.unresolved, 1);
         assert_eq!(report.resolved, 0);
@@ -513,7 +522,10 @@ mod tests {
             report.skipped
         );
         assert_eq!(report.refs.len(), 1);
-        assert!(report.refs[0].reason.as_deref().is_some_and(|r| r.starts_with("no-from")));
+        assert!(report.refs[0]
+            .reason
+            .as_deref()
+            .is_some_and(|r| r.starts_with("no-from")));
         std::fs::remove_dir_all(dir).ok();
     }
 
@@ -611,7 +623,11 @@ mod tests {
         )
         .unwrap();
         let (skills, report) = collect(Some(&root.join("plugins/manifests")));
-        assert_eq!(report.resolved, 1, "提供方目录 + 声明名 必须能解析: {:?}", report.skipped);
+        assert_eq!(
+            report.resolved, 1,
+            "提供方目录 + 声明名 必须能解析: {:?}",
+            report.skipped
+        );
         assert_eq!(skills[0].skill.name, "tdd", "以插件声明名为准");
         assert!(skills[0].skill.prompt_template.contains("先写失败用例"));
         assert_eq!(report.refs[0].rule, Some("workspace-root"));
@@ -647,8 +663,7 @@ mod tests {
             .as_deref()
             .is_some_and(|r| r.starts_with("from-not-found")));
 
-        let (skills, report) =
-            collect_with_roots(Some(&manifests), std::slice::from_ref(&install));
+        let (skills, report) = collect_with_roots(Some(&manifests), std::slice::from_ref(&install));
         assert_eq!(report.resolved, 1);
         assert_eq!(report.refs[0].rule, Some("skills-root"));
         assert!(!skills[0].skill.prompt_template.is_empty());
@@ -779,9 +794,16 @@ mod tests {
         assert_eq!(report.manifests_scanned, 3);
         assert_eq!(report.refs_total, 9, "与页面读数同口径");
         assert_eq!(report.refs.len(), 9, "每条引用都要有轨迹");
-        assert_eq!(report.resolved, 9, "5 条 third_party + 4 条 skills 必须全部解析");
+        assert_eq!(
+            report.resolved, 9,
+            "5 条 third_party + 4 条 skills 必须全部解析"
+        );
         assert_eq!(report.unresolved, 0);
-        assert!(report.skipped.is_empty(), "不应再有措辞含糊的跳过: {:?}", report.skipped);
+        assert!(
+            report.skipped.is_empty(),
+            "不应再有措辞含糊的跳过: {:?}",
+            report.skipped
+        );
         let resolved_prompts = skills
             .iter()
             .filter(|s| s.resolved)

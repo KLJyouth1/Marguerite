@@ -530,9 +530,7 @@ impl ApprovalGate {
             }
             // +1ms 保证睡过截止点：`expired()` 是严格大于，正好等于 deadline 时
             // 仍会判 Pending。
-            let remaining = pending
-                .timeout
-                .saturating_sub(pending.created_at.elapsed())
+            let remaining = pending.timeout.saturating_sub(pending.created_at.elapsed())
                 + Duration::from_millis(BACKOFF_JITTER_MS);
             tokio::select! {
                 _ = rx.changed() => {}
@@ -592,8 +590,10 @@ pub fn agent_gate() -> Arc<ApprovalGate> {
         .get_or_init(|| {
             // 测试进程内若真等到 60s 审批超时，会让同进程的其它用例被拖慢；
             // 生产路径仍走配置的审批超时（`guard.approval_timeout_secs`，默认 60s）。
+            // 1s 而非 10ms：审批型用例的裁决任务按 10ms 轮询注册表，10ms 窗口
+            // 会让「挂起 → 轮询 → 裁决」稳定地输给超时（实测 3/5 假红）。
             #[cfg(test)]
-            let gate = Arc::new(ApprovalGate::new(Duration::from_millis(10)));
+            let gate = Arc::new(ApprovalGate::new(Duration::from_secs(1)));
             #[cfg(not(test))]
             let gate = Arc::new(ApprovalGate::default());
             gate
@@ -645,7 +645,6 @@ fn adoption_succeeded(
 pub fn agent_approval_host_present() -> bool {
     AGENT_GATE_ADOPTED.load(Ordering::SeqCst) || crate::events::global_bus().is_some()
 }
-
 
 // MAGIC-NUMBERS: 以下常量替代原先散落在调用点的裸数字。
 /// 失败退避的抖动（毫秒）与默认窗口（秒）。
@@ -1025,7 +1024,11 @@ mod tests {
         assert!(!pending.interactive);
         let started = std::time::Instant::now();
         let outcome = gate.wait(&pending).await;
-        assert_eq!(outcome, ApprovalOutcome::Denied, "无人可裁决必须 fail-closed");
+        assert_eq!(
+            outcome,
+            ApprovalOutcome::Denied,
+            "无人可裁决必须 fail-closed"
+        );
         assert!(
             started.elapsed() < Duration::from_secs(5),
             "非交互必须立即拒绝，不得白等审批超时（实测 {:?}）",

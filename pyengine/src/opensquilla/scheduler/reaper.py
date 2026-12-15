@@ -5,6 +5,8 @@ from __future__ import annotations
 import logging
 import time
 
+from opensquilla.gateway.session_streams import get_session_streams
+
 logger = logging.getLogger(__name__)
 
 
@@ -52,6 +54,11 @@ class SessionReaper:
 
         for key in to_delete:
             await self._session_store.delete_session(key)
+            try:
+                get_session_streams().remove_session(key)
+            except Exception:
+                # 存储删除已经生效；缓冲清理失败不能中断其余过期会话回收。
+                logger.warning("session_streams.remove_failed key=%s", key, exc_info=True)
 
         if to_delete:
             logger.info("reaper.deleted count=%d", len(to_delete))

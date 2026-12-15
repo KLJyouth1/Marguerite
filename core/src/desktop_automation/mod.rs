@@ -28,6 +28,7 @@
 //!   `uia_driver` 的动作引擎本身是平台无关的，mock `A11ySource` 单测在任何平台都能跑。
 
 pub mod a11y_tree;
+pub mod background;
 pub mod com;
 pub mod driver;
 pub mod mouse_cluster;

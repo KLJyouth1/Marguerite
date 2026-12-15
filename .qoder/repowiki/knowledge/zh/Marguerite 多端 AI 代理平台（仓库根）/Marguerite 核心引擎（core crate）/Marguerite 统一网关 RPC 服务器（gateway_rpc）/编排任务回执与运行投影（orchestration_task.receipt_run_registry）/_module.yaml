@@ -1,0 +1,28 @@
+schema_version: 1
+module_path: core_engine/gateway_rpc/gateway_orchestration_tasks
+title: 编排任务回执与运行投影（orchestration/task.receipt/run_registry）
+scope:
+    - core/src/gateway/orchestrate.rs
+    - core/src/gateway/task_receipt.rs
+    - core/src/gateway/run_registry.rs
+source_files: []
+depends_on: []
+related_to: []
+kk_module_id: c77fef76-e731-4399-88f8-810ad9211f38
+kk_ordinal: 8
+kk_cards:
+    architecture_design:
+        id: 3a1980ee-a3e7-4642-994c-f11aa1d0bf11
+        title: 编排任务回执与运行投影（orchestration/task.receipt/run_registry）
+    coding_conventions:
+        id: bbea805e-f919-4309-b51c-e3466306d4b8
+        title: 编排任务回执与运行投影（orchestration/task.receipt/run_registry）
+    overview:
+        id: f08197d7-347f-4b57-9b7d-5a0f47467b19
+        title: 编排任务回执与运行投影（orchestration/task.receipt/run_registry）
+    tech_stack:
+        id: a4a46b71-c015-4eac-828f-0e07f126835c
+        title: 编排任务回执与运行投影（orchestration/task.receipt/run_registry）
+    unique_setup_and_commands:
+        id: d427d6e8-77a4-4f0d-a2b6-434b4bc64f1a
+        title: 编排任务回执与运行投影（orchestration/task.receipt/run_registry）

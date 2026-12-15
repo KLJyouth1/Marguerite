@@ -190,7 +190,7 @@ function removeClause(index: number): void {
 .crit__block {
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: var(--sp-2);
 }
 
 .crit__title {
@@ -209,7 +209,7 @@ function removeClause(index: number): void {
 .crit__list {
   display: flex;
   flex-direction: column;
-  gap: 5px;
+  gap: var(--sp-1);
   margin: 0;
   padding: 0;
   list-style: none;
@@ -218,7 +218,7 @@ function removeClause(index: number): void {
 .crit__clause {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: var(--sp-2);
 }
 
 .crit__clauseNo {
@@ -261,21 +261,21 @@ function removeClause(index: number): void {
   align-self: flex-start;
   display: inline-flex;
   align-items: center;
-  gap: 5px;
+  gap: var(--sp-1);
   border: 1px dashed var(--hairline);
   border-radius: 999px;
   background: transparent;
   color: var(--text);
   cursor: pointer;
   font-size: var(--fs-2xs);
-  padding: 4px 10px;
+  padding: var(--sp-1) var(--sp-3);
 }
 
 .crit__row {
   display: flex;
   align-items: baseline;
   justify-content: space-between;
-  gap: 8px;
+  gap: var(--sp-2);
 }
 
 .crit__value {
@@ -286,7 +286,7 @@ function removeClause(index: number): void {
 .crit__sliderRow {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: var(--sp-3);
 }
 
 .crit__slider {
@@ -303,13 +303,13 @@ function removeClause(index: number): void {
 .crit__grid {
   display: flex;
   flex-wrap: wrap;
-  gap: 12px;
+  gap: var(--sp-3);
 }
 
 .crit__field {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: var(--sp-2);
   font-size: var(--fs-2xs);
   color: var(--text-dim);
 }

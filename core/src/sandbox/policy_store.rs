@@ -13,9 +13,13 @@
 //! - [`to_typed`] 把持久化 JSON 反序列化成**同一个**
 //!   [`crate::sandbox::policy::SandboxPolicy`] + [`SandboxTightening`]（单一真相）；
 //! - [`from_typed`] 反向写回，同时保留 webui 可见字段，使「界面」与「执行」不会各说各话；
-//! - [`SandboxPolicyStore::effective_with_mode`] 产出 [`EffectiveSandboxPolicy`]，由
-//!   `security::exec_policy::install_from_store` 安装进执行链，
-//!   `security::exec.rs::exec_with` 在 spawn **之前**按它判定实际边界。
+//! - 命令执行侧由 `security::exec_policy::check` 在 `security::exec.rs::exec_with` /
+//!   `exec_with_scoped` spawn **之前**读本存储（走 [`SandboxPolicyStore::try_read`]，
+//!   fail-closed）并判定**需审批前缀**与**被禁运行时**两项收紧项；
+//! - 出网侧由 [`egress_guard::check`] 判定 `network.blockAllNetwork`（fail-closed）；
+//! - **禁写路径（`files.customDenyWritePaths`）不在命令层判定** —— 命令串扫描挡不住
+//!   `$(...)` / 变量展开 / 编码变形 / 解释器内写文件，由 `security::os_sandbox`
+//!   与文件类工具各自负责。
 //!
 //! 诚实标注：新增的 `execution` 段是给 Rust 执行层读的；webui 不认识它，
 //! 若前端 `sandbox.policy.update` 把它整块替换掉，[`to_typed`] 会退回
@@ -41,9 +45,9 @@ pub const POLICY_READ_FAILED: &str = "SANDBOX_POLICY_READ_FAILED";
 pub const POLICY_SAVE_FAILED: &str = "SANDBOX_POLICY_SAVE_FAILED";
 
 #[derive(Debug)]
-struct PolicyReadError {
-    code: &'static str,
-    message: String,
+pub(crate) struct PolicyReadError {
+    pub(crate) code: &'static str,
+    pub(crate) message: String,
 }
 
 impl PolicyReadError {
@@ -332,7 +336,11 @@ impl SandboxPolicyStore {
 
     /// 读取当前策略；只有文件确实不存在时才物化默认策略。
     /// 既有文件不可读/损坏与默认策略落盘失败都保留为不同错误，绝不静默换成默认放行。
-    fn try_read(&self) -> Result<Value, PolicyReadError> {
+    ///
+    /// 执行出网闸门（[`egress_guard::check`]）与命令执行闸门
+    /// （`security::exec_policy::check`）都走这里并 fail-closed；
+    /// 版本更新也使用它，避免把损坏文件覆盖成一份看似成功的新策略。
+    pub(crate) fn try_read(&self) -> Result<Value, PolicyReadError> {
         let policy = self.load()?;
         if !self.path.exists() {
             self.save(&policy)
@@ -341,8 +349,7 @@ impl SandboxPolicyStore {
         Ok(policy)
     }
 
-    /// 读取策略或返回显式结构化错误。执行出网闸门使用 `try_read` 并 fail-closed；
-    /// 版本更新也使用 `try_read`，避免把损坏文件覆盖成一份看似成功的新策略。
+    /// 读取策略或返回显式结构化错误（失败面**不是**策略，调用方必须判 `ok`）。
     pub fn read(&self) -> Value {
         match self.try_read() {
             Ok(policy) => policy,
@@ -428,8 +435,7 @@ pub mod egress_guard {
     use super::{Config, SandboxPolicyStore};
 
     pub const CODE: &str = "SANDBOX_NETWORK_BLOCKED";
-    pub const MESSAGE: &str =
-        "网络访问已被沙箱策略禁用；请在设置 → 沙箱 → 网络中调整策略后重试";
+    pub const MESSAGE: &str = "网络访问已被沙箱策略禁用；请在设置 → 沙箱 → 网络中调整策略后重试";
 
     pub const POLICY_UNAVAILABLE_CODE: &str = "SANDBOX_POLICY_UNAVAILABLE";
     pub const POLICY_UNAVAILABLE_MESSAGE: &str =
@@ -609,7 +615,9 @@ mod tests {
     fn auto_allow_prefixes_are_removed_from_policy_surface() {
         let mut policy = default_policy();
         policy["commands"]["autoAllowPrefixes"] = json!([["git", "push"]]);
-        assert!(default_policy()["commands"].get("autoAllowPrefixes").is_none());
+        assert!(default_policy()["commands"]
+            .get("autoAllowPrefixes")
+            .is_none());
 
         let dir = std::env::temp_dir().join(format!("mgt-pstore-auto-{}", uuid::Uuid::new_v4()));
         let store = SandboxPolicyStore::new(&dir);
@@ -640,7 +648,10 @@ mod tests {
         let current = store.read();
         assert_eq!(current["ok"], false);
         assert_eq!(current["code"], POLICY_READ_FAILED);
-        assert!(current["policyVersion"].is_null(), "失败面不得伪造版本：{current}");
+        assert!(
+            current["policyVersion"].is_null(),
+            "失败面不得伪造版本：{current}"
+        );
         std::fs::remove_dir_all(&dir).unwrap();
     }
 
@@ -649,12 +660,16 @@ mod tests {
         let _serial = crate::tests::test_serialization::lock_blocking();
         let dir = crate::tests::test_serialization::unique_temp_path("policy-read-save");
         std::fs::write(&dir, "not a directory").unwrap();
-        let data_dir = crate::tests::test_serialization::EnvVarGuard::set("MARGUERITE_DATA_DIR", &dir);
+        let data_dir =
+            crate::tests::test_serialization::EnvVarGuard::set("MARGUERITE_DATA_DIR", &dir);
         let result = policy_get();
         drop(data_dir);
         std::fs::remove_file(&dir).unwrap();
 
-        assert_eq!(result["ok"], false, "默认策略落盘失败不得被静默吞掉：{result}");
+        assert_eq!(
+            result["ok"], false,
+            "默认策略落盘失败不得被静默吞掉：{result}"
+        );
         assert_eq!(result["code"], "SANDBOX_POLICY_SAVE_FAILED");
         assert!(result["error"].as_str().is_some_and(|e| !e.is_empty()));
     }
@@ -695,7 +710,8 @@ mod tests {
         let _serial = crate::tests::test_serialization::lock_blocking();
         let dir = crate::tests::test_serialization::unique_temp_path("run-mode-save");
         std::fs::create_dir_all(&dir).unwrap();
-        let data_dir = crate::tests::test_serialization::EnvVarGuard::set("MARGUERITE_DATA_DIR", &dir);
+        let data_dir =
+            crate::tests::test_serialization::EnvVarGuard::set("MARGUERITE_DATA_DIR", &dir);
         std::fs::create_dir_all(dir.join("run-mode.json")).unwrap();
         let result = run_mode_set("safe");
         let persisted = run_mode_get();
@@ -740,7 +756,10 @@ mod tests {
             .map(|entry| entry.file_name().to_string_lossy().to_string())
             .filter(|name| name.contains(".tmp"))
             .collect();
-        assert!(leftovers.is_empty(), "失败后不得残留临时文件: {leftovers:?}");
+        assert!(
+            leftovers.is_empty(),
+            "失败后不得残留临时文件: {leftovers:?}"
+        );
 
         // 解除注入后必须能正常落盘（证明失败来自注入，而不是夹具不可写）。
         // save_policy 的契约是「落盘成功才把 policyVersion +1」：输入 8 → 成功应为 9。

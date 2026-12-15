@@ -856,7 +856,10 @@ pub async fn run_autonomous(
     let shell: Arc<dyn ShellRunner> = Arc::new(RealShellRunner);
     let max_steps = config.plan.max_steps.max(1);
     let ckpt_every = config.plan.checkpoint_interval_steps.max(1);
-    let heartbeat_s = config.plan.heartbeat_interval_s.max(MIN_HEARTBEAT_SECS as i64);
+    let heartbeat_s = config
+        .plan
+        .heartbeat_interval_s
+        .max(MIN_HEARTBEAT_SECS as i64);
 
     // 1) 自动拆解 + 落库修订（会话归属随首条事件一起落库）
     let created = plan::plans_create(&json!({ "prompt": prompt, "session": session }));
@@ -1219,7 +1222,10 @@ pub async fn run_autonomous(
                         session = %session, run_id = %run_id, attempt = attempt + ATTEMPT_STEP,
                         err = %msg, "步骤瞬时失败，退避重试"
                     );
-                    tokio::time::sleep(std::time::Duration::from_secs((attempt + ATTEMPT_STEP) as u64)).await;
+                    tokio::time::sleep(std::time::Duration::from_secs(
+                        (attempt + ATTEMPT_STEP) as u64,
+                    ))
+                    .await;
                 }
                 Err(_elapsed) => {
                     // 墙钟预算耗尽：视为可重试瞬时错误（确定性超时与确定性裁决不同），
@@ -1233,7 +1239,10 @@ pub async fn run_autonomous(
                         last_err = Some(anyhow::anyhow!(msg));
                         break;
                     }
-                    tokio::time::sleep(std::time::Duration::from_secs((attempt + ATTEMPT_STEP) as u64)).await;
+                    tokio::time::sleep(std::time::Duration::from_secs(
+                        (attempt + ATTEMPT_STEP) as u64,
+                    ))
+                    .await;
                 }
             }
         }
@@ -1377,11 +1386,12 @@ pub async fn run_autonomous(
                 crate::memory::behavior::record_behavior(&session, "plan_step_failed", &msg);
                 // D1：失败原因中途落库（running 行错误三列），否则 partial 收口只剩 null。
                 {
-                    let code = crate::agent::turn_budget::budget_code_of(&e)
-                        .unwrap_or("PLAN_STEP_FAILED");
+                    let code =
+                        crate::agent::turn_budget::budget_code_of(&e).unwrap_or("PLAN_STEP_FAILED");
                     let manager = crate::gateway::chat::session_db();
                     let manager = manager.lock().unwrap_or_else(|e| e.into_inner());
-                    let _ = manager.annotate_running_turn_attempt(&session, code, "plan_step", &msg);
+                    let _ =
+                        manager.annotate_running_turn_attempt(&session, code, "plan_step", &msg);
                 }
                 // R65/B1：内层已归类（如 AUTH_FAILED）则沿用其稳定码，否则 PLAN_STEP_FAILED。
                 // 用户可见文案由前端按码 + `step_id`/`step_title` 组装，不再回显内部术语。
@@ -1740,7 +1750,10 @@ pub async fn run_plan_revision_steps(
         .unwrap_or_else(crate::orchestration::default_workspace_root);
     let max_steps = config.plan.max_steps.max(1);
     let ckpt_every = config.plan.checkpoint_interval_steps.max(1);
-    let heartbeat_s = config.plan.heartbeat_interval_s.max(MIN_HEARTBEAT_SECS as i64);
+    let heartbeat_s = config
+        .plan
+        .heartbeat_interval_s
+        .max(MIN_HEARTBEAT_SECS as i64);
 
     let lrt_id = {
         let mut g = long_running::global()
@@ -1952,11 +1965,12 @@ pub async fn run_plan_revision_steps(
                 crate::memory::behavior::record_behavior(&session, "plan_step_failed", &msg);
                 // D1：失败原因中途落库（running 行错误三列），否则 partial 收口只剩 null。
                 {
-                    let code = crate::agent::turn_budget::budget_code_of(&e)
-                        .unwrap_or("PLAN_STEP_FAILED");
+                    let code =
+                        crate::agent::turn_budget::budget_code_of(&e).unwrap_or("PLAN_STEP_FAILED");
                     let manager = crate::gateway::chat::session_db();
                     let manager = manager.lock().unwrap_or_else(|e| e.into_inner());
-                    let _ = manager.annotate_running_turn_attempt(&session, code, "plan_step", &msg);
+                    let _ =
+                        manager.annotate_running_turn_attempt(&session, code, "plan_step", &msg);
                 }
                 // R65/B1：稳定码 + 结构化上下文（同上一处；内部术语只留在日志）。
                 bus.publish(plan_step_failed_error(&session, &sid, &step_title, &e));
@@ -2935,9 +2949,9 @@ mod tests {
         );
         let settled = plan::plans_checklist(&json!({ "runId": run_id }));
         assert!(settled["run"]["steps"].as_array().is_some_and(|steps| {
-            steps.iter().all(|step| {
-                !matches!(step["status"].as_str(), Some("pending" | "in_progress"))
-            })
+            steps
+                .iter()
+                .all(|step| !matches!(step["status"].as_str(), Some("pending" | "in_progress")))
         }));
     }
 
@@ -3808,7 +3822,10 @@ mod tests {
     #[test]
     fn step_scope_hint_pins_single_artifact_contract() {
         let hint = step_scope_hint("[文档] 生成 文档（artifacts/x/design-spec.md）。");
-        assert!(hint.contains("本步唯一交付路径：artifacts/x/design-spec.md"), "{hint}");
+        assert!(
+            hint.contains("本步唯一交付路径：artifacts/x/design-spec.md"),
+            "{hint}"
+        );
         assert!(hint.contains("不要在本步创建、重写或预生成"), "{hint}");
         assert!(
             step_scope_hint("理解需求与约束").is_empty(),
@@ -3830,7 +3847,9 @@ mod tests {
             "sessionKey": session,
         }));
         assert!(
-            started["run"]["steps"].as_array().is_some_and(|steps| steps.len() > 1),
+            started["run"]["steps"]
+                .as_array()
+                .is_some_and(|steps| steps.len() > 1),
             "本用例至少需要两个步骤：{started}"
         );
         let run_id = started["run"]["runId"]
@@ -3915,11 +3934,9 @@ mod tests {
                 tokio::spawn(async move {
                     let mut buf = Vec::new();
                     loop {
-                        let Some(request) = crate::tests::mock_http::read_request_keepalive(
-                            &mut socket,
-                            &mut buf,
-                        )
-                        .await
+                        let Some(request) =
+                            crate::tests::mock_http::read_request_keepalive(&mut socket, &mut buf)
+                                .await
                         else {
                             break;
                         };
@@ -4013,7 +4030,10 @@ mod tests {
         .await
         .expect("自动计划应在 60s 内到达完成门禁")
         .expect("模型替身应让各步骤执行到完成门禁");
-        assert!(!outcome.completion_verdict.allowed, "无实质结论必须被完成门禁否决");
+        assert!(
+            !outcome.completion_verdict.allowed,
+            "无实质结论必须被完成门禁否决"
+        );
 
         let runs = plan::plans_list_for_session(&json!({"sessionKey": session}));
         let run = runs["runs"]
@@ -4055,7 +4075,8 @@ mod tests {
             match env.payload["plan_run"]["status"].as_str() {
                 Some("running") => {
                     first_running_revision = Some(
-                        first_running_revision.map_or(revision, |current: u64| current.min(revision)),
+                        first_running_revision
+                            .map_or(revision, |current: u64| current.min(revision)),
                     );
                 }
                 Some("completed") => completed_events += 1,
@@ -4130,14 +4151,23 @@ mod tests {
         .expect("Goal 停止应经现有 runner 收尾");
 
         let view = plan::plans_checklist(&json!({"runId": run_id}));
-        assert_eq!(view["run"]["status"], "cancelled", "Goal 停止必须真正取消 run");
-        assert!(view["run"]["finishedAt"].is_number(), "取消必须写 finishedAt");
+        assert_eq!(
+            view["run"]["status"], "cancelled",
+            "Goal 停止必须真正取消 run"
+        );
+        assert!(
+            view["run"]["finishedAt"].is_number(),
+            "取消必须写 finishedAt"
+        );
         assert!(view["run"]["steps"].as_array().is_some_and(|steps| {
-            steps.iter().all(|step| {
-                !matches!(step["status"].as_str(), Some("pending" | "in_progress"))
-            })
+            steps
+                .iter()
+                .all(|step| !matches!(step["status"].as_str(), Some("pending" | "in_progress")))
         }));
-        assert_eq!(plan_checkpoint_status(&run_id).as_deref(), Some("cancelled"));
+        assert_eq!(
+            plan_checkpoint_status(&run_id).as_deref(),
+            Some("cancelled")
+        );
         assert_eq!(
             new_long_running_status(&before, &goal_prompt).as_deref(),
             Some("failed")
@@ -4210,7 +4240,10 @@ mod tests {
         let reason = view["run"]["steps"][0]["reason"]
             .as_str()
             .expect("超时步骤必须记录原因");
-        assert!(reason.contains(&first_step_id), "原因必须带 stepId：{reason}");
+        assert!(
+            reason.contains(&first_step_id),
+            "原因必须带 stepId：{reason}"
+        );
         assert!(
             reason.contains("超时") || reason.contains("预算"),
             "原因必须明确超时/预算：{reason}"

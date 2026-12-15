@@ -58,7 +58,7 @@ const kindLabel: Record<RunNodeKind, string> = {
   display: flex;
   flex-direction: column;
   align-items: flex-start;
-  gap: 6px;
+  gap: var(--sp-2);
   width: 100%;
   min-height: 148px;
   padding: var(--sp-4);
@@ -109,7 +109,7 @@ const kindLabel: Record<RunNodeKind, string> = {
 .rnc__head {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: var(--sp-2);
   width: 100%;
 }
 

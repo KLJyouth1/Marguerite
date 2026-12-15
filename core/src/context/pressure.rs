@@ -357,7 +357,10 @@ mod tests {
             with_provider["contextTokens"], 24_000,
             "真实用量必须覆盖过低的估算值：{with_provider}"
         );
-        assert!(with_provider["chatTokens"].is_null(), "provider 占优时聊天分项未知，不得伪造");
+        assert!(
+            with_provider["chatTokens"].is_null(),
+            "provider 占优时聊天分项未知，不得伪造"
+        );
         assert_eq!(with_provider["tokenSource"], "provider_usage");
         assert_eq!(with_provider["providerTokens"], 24_000);
         let p = with_provider["pressure"].as_f64().unwrap();

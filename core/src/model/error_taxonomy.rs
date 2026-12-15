@@ -230,8 +230,7 @@ impl ProviderError {
     pub fn from_http_response(status: u16, detail: impl Into<String>) -> Self {
         let detail = detail.into();
         let provider_code = provider_code_from_body(&detail);
-        let class =
-            ProviderErrorClass::from_response(status, provider_code.as_deref(), &detail);
+        let class = ProviderErrorClass::from_response(status, provider_code.as_deref(), &detail);
         Self {
             class,
             message: safe_message(class, Some(status)),
@@ -490,7 +489,8 @@ impl std::error::Error for MixedFailoverError {}
 
 /// 从任意 `anyhow` 错误链中提取 [`MixedFailoverError`]（若存在）。
 pub fn mixed_failover_of(err: &AnyhowError) -> Option<&MixedFailoverError> {
-    err.chain().find_map(|e| e.downcast_ref::<MixedFailoverError>())
+    err.chain()
+        .find_map(|e| e.downcast_ref::<MixedFailoverError>())
 }
 
 /// 混合失败的结构化上下文（无该类型时返回 `None`）。
@@ -546,12 +546,18 @@ mod tests {
             ProviderErrorClass::from_status(429),
             ProviderErrorClass::RateLimited
         );
-        assert_eq!(ProviderErrorClass::from_status(402), ProviderErrorClass::Quota);
+        assert_eq!(
+            ProviderErrorClass::from_status(402),
+            ProviderErrorClass::Quota
+        );
         assert_eq!(
             ProviderErrorClass::from_status(503),
             ProviderErrorClass::Server
         );
-        assert_eq!(ProviderErrorClass::from_status(400), ProviderErrorClass::Other);
+        assert_eq!(
+            ProviderErrorClass::from_status(400),
+            ProviderErrorClass::Other
+        );
     }
 
     #[test]
@@ -568,7 +574,10 @@ mod tests {
         );
         assert_eq!(ProviderErrorClass::Other.code(), "OTHER");
         // 超时不来自 HTTP 状态（由超时判定点显式归类），from_status 不产出 Timeout。
-        assert_ne!(ProviderErrorClass::from_status(408), ProviderErrorClass::Timeout);
+        assert_ne!(
+            ProviderErrorClass::from_status(408),
+            ProviderErrorClass::Timeout
+        );
     }
 
     #[test]
@@ -597,7 +606,10 @@ mod tests {
         assert_eq!(err.semantic_class(), "rate_limited_or_quota");
         assert_eq!(err.http_status(), Some(402));
         assert_eq!(err.provider_code(), Some("insufficient_quota"));
-        assert!(!err.to_string().contains("insufficient_quota"), "错误码不得进用户文案");
+        assert!(
+            !err.to_string().contains("insufficient_quota"),
+            "错误码不得进用户文案"
+        );
     }
 
     /// 403 + 内容政策错误码 → 政策拒绝；403 无政策信号 → 鉴权失败（不误伤）。
@@ -621,9 +633,10 @@ mod tests {
     /// 结构化上下文六件套必须齐全且可核对。
     #[test]
     fn context_json_carries_auditable_fields() {
-        let err = ProviderError::from_http_response(402, r#"{"error":{"code":"insufficient_quota"}}"#)
-            .with_request_context("deepseek-v4-flash", "deepseek")
-            .with_request_id("req-test-1");
+        let err =
+            ProviderError::from_http_response(402, r#"{"error":{"code":"insufficient_quota"}}"#)
+                .with_request_context("deepseek-v4-flash", "deepseek")
+                .with_request_id("req-test-1");
         let ctx = err.context_json();
         assert_eq!(ctx["model"], "deepseek-v4-flash");
         assert_eq!(ctx["provider"], "deepseek");
@@ -632,7 +645,10 @@ mod tests {
         assert_eq!(ctx["request_id"], "req-test-1");
         assert_eq!(ctx["error_class"], "rate_limited_or_quota");
         assert!(
-            ctx["occurred_at"].as_str().unwrap_or_default().contains('T'),
+            ctx["occurred_at"]
+                .as_str()
+                .unwrap_or_default()
+                .contains('T'),
             "发生时间必须是 RFC3339: {ctx}"
         );
         assert!(ctx.get("detail").is_none(), "上下文不得携带上游原始正文");

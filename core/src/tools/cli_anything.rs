@@ -685,7 +685,10 @@ mod tests {
     async fn list_rejects_argv_instead_of_silently_ignoring_it() {
         let mut args = HashMap::new();
         args.insert("app".to_string(), "list".to_string());
-        args.insert("argv".to_string(), r#"["writer","add-heading"]"#.to_string());
+        args.insert(
+            "argv".to_string(),
+            r#"["writer","add-heading"]"#.to_string(),
+        );
         match execute(Path::new("."), &args)
             .await
             .expect("execute 不应抛错")
@@ -714,7 +717,12 @@ mod tests {
             "无子命令时不能落进 REPL：{args:?}"
         );
         assert!(
-            build_args(&harness, None, &["--project".into(), "../outside.json".into()]).is_err(),
+            build_args(
+                &harness,
+                None,
+                &["--project".into(), "../outside.json".into()]
+            )
+            .is_err(),
             "argv 里的 --project 会绕过工作区校验，必须拒绝"
         );
         assert!(
@@ -816,10 +824,7 @@ mod tests {
             .to_path_buf();
         let mut args = HashMap::new();
         args.insert("app".to_string(), "libreoffice".to_string());
-        match execute(&workspace, &args)
-            .await
-            .expect("execute 不应抛错")
-        {
+        match execute(&workspace, &args).await.expect("execute 不应抛错") {
             ToolResult::Success { data, .. } => {
                 assert!(
                     data.contains("Usage") && data.contains("--project"),

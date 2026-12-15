@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>定位与边界 — 超脑与助手 Chrome 扩展 | Marguerite</title>
+<meta name="description" content="超脑扩展的定位与边界：瘦客户端只做观察、展示、审批与草稿；MV3 铁律、token 存放、写动作与本地审计记录、能力开关。">
+<link rel="canonical" href="boundary.html">
+<link rel="stylesheet" href="../../assets/bca/bca.css">
+</head>
+<body class="bca" id="top">
+<a class="skip" href="#main">跳到正文</a>
+<header class="nav">
+<div class="nav__inner">
+<a class="brand" href="../../index.html" aria-label="Marguerite 首页">MARGUERITE · BCA</a>
+<nav class="nav__links" aria-label="主导航">
+<a href="../../index.html">首页</a>
+<a href="../../pro.html">产品</a>
+<a href="../../ecosystem.html">生态市场</a>
+<a href="../../docs.html">文档</a>
+<a href="../../download.html">下载</a>
+<a href="../../bca.html" class="is-current" aria-current="page">BCA</a>
+</nav>
+</div>
+</header>
+<nav class="crumbs" aria-label="面包屑">
+<ol>
+<li><a href="../../bca.html">BCA 列表</a></li>
+<li><a href="../superbrain-extension.html">超脑与助手 Chrome 扩展</a></li>
+<li><span aria-current="page">定位与边界</span></li>
+</ol>
+</nav>
+<main id="main">
+<section class="band">
+<div class="wrap">
+<p class="doc-group">所属项目：<a href="../superbrain-extension.html">超脑与助手 Chrome 扩展</a> · 分组：BETA · 实验产品 · ● 已出包</p>
+<h1 class="doc-title">定位与边界</h1>
+<p class="cover__lede">扩展是超脑在浏览器里的“手眼”：只做观察、展示、审批、触发已批准动作与起草修复建议。</p>
+<p>通信层只调官网的 <code>/api/superbrain</code> 接口族；后端断开时所有界面显示“未接通”，离线只展示最近一次成功同步的缓存并标注时间，不编造正常状态。修复建议以 diff 草稿形式给出，Noah 点批准后才由后端执行；扩展本身不改配置、不直连服务器 shell。删数据 / 退款 / 对外发布不在扩展能力内，必须本人操作。</p>
+<div class="tablewrap">
+<table>
+<caption>边界与铁律</caption>
+<thead><tr><th scope="col">项</th><th scope="col">说明</th></tr></thead>
+<tbody>
+<tr><th scope="row">MV3 铁律</th><td>无 <code>eval</code>、无 <code>new Function</code>、不动态加载外部脚本，代码全部打进包里；不申请 <code>cookies</code>，不读其他网站浏览数据</td></tr>
+<tr><th scope="row">密钥与 token</th><td>不存明文；短期 API token 只放 <code>chrome.storage.session</code>，随浏览器会话失效</td></tr>
+<tr class="row-2"><th scope="row">写动作与本地记录</th><td>写动作直接调对应的服务端动作接口（确认、误报、kill-switch 停 / 恢复、到期待升级扫描，以及人工确认后的对话写动作卡），扩展侧不单独调用审计接口。本地留两份只读记录，都不可编辑删除：后台本地审计 <code>sb.localAudit</code> 只记 kill-switch 与能力开关变更，保留最近 500 条（写满丢最旧，条目 <code>synced:false</code> 不回传）；侧栏动作回执 <code>sb.receipts</code> 只留最近 20 条（写满丢最旧），同一「动作 + 对象」只留一条，重试复用同一条并累加尝试次数，失败回执可点「重试」。每分钟心跳轮询只更新本地状态缓存、角标与通知去重，不写审计</td></tr>
+<tr class="row-2"><th scope="row">能力开关</th><td>能力开关与通知策略存在同一处（<code>sb.capabilities</code>）：设置页只暴露三个能力开关——观察状态与告警、桌面通知、允许触发维护动作（kill-switch），默认前两个开、第三个关，须管理员显式开启；静默时段、重复告警去重与升级通知是通知策略开关。默认值里另有 <code>trigger</code>（关）与 <code>draftFix</code>（开）两个位，但 manifest 实际加载的源文件不读它们，界面上也没有对应开关</td></tr>
+<tr><th scope="row">不在能力内</th><td>删数据 / 退款 / 对外发布必须本人操作；扩展不改配置、不直连服务器 shell</td></tr>
+</tbody>
+</table>
+</div>
+<p class="disclaimer">本页只写已核实事实；缺数据写「没有」，不编造数据、奖项与按钮。</p>
+<p class="pager"><a href="manifest.html">上一条：组成与版本</a> · <a href="../superbrain-extension.html">返回项目页</a> · <a href="distribution.html">下一条：分发与打包</a> · <a href="../../bca.html">返回 BCA 列表</a></p>
+</div>
+</section>
+</main>
+<footer class="foot">
+<div class="wrap">
+<h2>站内</h2>
+<ul>
+<li><a href="../../index.html">首页</a></li>
+<li><a href="../../pro.html">产品</a></li>
+<li><a href="../../docs.html">技术文档</a></li>
+<li><a href="../../download.html">下载与校验</a></li>
+<li><a href="../../bca.html">BCA 列表</a></li>
+</ul>
+
+<p class="disclaimer">本页为 BCA 文档级表面，版式取商业计划书 PDF 基线（brand/spec/visual-baseline.json）；事实更新于 2026-12-15，凡写“未核实”的以官方规则与服务端实际状态为准。</p>
+</div>
+</footer>
+</body>
+</html>

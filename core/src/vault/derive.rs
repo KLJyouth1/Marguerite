@@ -63,7 +63,10 @@ pub fn decode_key_b64(key_b64: &str) -> Result<Vec<u8>> {
         .decode(key_b64.trim())
         .map_err(|_| anyhow!("主密钥格式无效（非 base64url）"))?;
     if raw.len() != KEY_LEN {
-        return Err(anyhow!("主密钥长度无效（应为 {KEY_LEN} 字节，实际 {}）", raw.len()));
+        return Err(anyhow!(
+            "主密钥长度无效（应为 {KEY_LEN} 字节，实际 {}）",
+            raw.len()
+        ));
     }
     Ok(raw)
 }

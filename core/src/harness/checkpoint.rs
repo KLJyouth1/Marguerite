@@ -350,7 +350,6 @@ pub fn rollback(checkpoint: &Checkpoint) -> Result<()> {
     GitCheckpoints::new().rollback(checkpoint)
 }
 
-
 // MAGIC-NUMBERS: 以下常量替代原先散落在调用点的裸数字。
 /// 检查点落盘的重试间隔。
 const CHECKPOINT_POLL_MS: u64 = 20;

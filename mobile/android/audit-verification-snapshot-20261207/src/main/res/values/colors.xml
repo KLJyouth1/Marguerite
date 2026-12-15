@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 色值不在这里定义：品牌色由 build.gradle 的 generateBrandColors 从 ui/Theme.kt 的令牌定义区生成，
+     本文件只做引用（brand_ink = Theme.kt 的 Ink）。 -->
+<resources>
+    <color name="ic_launcher_background">@color/brand_ink</color>
+</resources>

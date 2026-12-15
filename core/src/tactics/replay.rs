@@ -13,7 +13,7 @@
 use serde::Serialize;
 
 use super::advise::{evaluate, Criteria, Rationale};
-use super::model::{Model, Prior, Scenario, TacticalTask, Tactic};
+use super::model::{Model, Prior, Scenario, Tactic, TacticalTask};
 use super::sim::{simulate, TacticResult};
 
 /// 台账里一条实测条目的最小投影。
@@ -109,7 +109,10 @@ fn scenario_from_run(
 ) -> (Scenario, Vec<ReplayGap>, bool) {
     let mut gaps = Vec::new();
     let default_model = Model::default();
-    let throughput = default_model.throughput_k_per_min.value.max(f64::MIN_POSITIVE);
+    let throughput = default_model
+        .throughput_k_per_min
+        .value
+        .max(f64::MIN_POSITIVE);
 
     gaps.push(ReplayGap {
         field: "dag",
@@ -182,10 +185,8 @@ fn scenario_from_run(
     model.failure_rate = Prior::measured(failed / total, run.items.len() as u64);
     let observed_tokens: f64 = run.items.iter().map(|i| i.tokens).sum();
     if run.elapsed_ms > 0.0 && observed_tokens > 0.0 {
-        model.throughput_k_per_min = Prior::measured(
-            observed_tokens / 1000.0 / (run.elapsed_ms / 60_000.0),
-            1,
-        );
+        model.throughput_k_per_min =
+            Prior::measured(observed_tokens / 1000.0 / (run.elapsed_ms / 60_000.0), 1);
     } else {
         gaps.push(ReplayGap {
             field: "throughput",
@@ -333,13 +334,16 @@ pub fn replay(
                 why_not: Vec::new(),
             },
             deltas: Vec::new(),
-            why_chain: why_chain(run, &Rationale {
-                recommended: None,
-                no_viable_tactic: false,
-                reason: String::new(),
-                verdicts: Vec::new(),
-                why_not: Vec::new(),
-            }),
+            why_chain: why_chain(
+                run,
+                &Rationale {
+                    recommended: None,
+                    no_viable_tactic: false,
+                    reason: String::new(),
+                    verdicts: Vec::new(),
+                    why_not: Vec::new(),
+                },
+            ),
             gaps,
         };
     }
@@ -437,7 +441,13 @@ mod tests {
 
     #[test]
     fn empty_run_is_insufficient_not_fabricated() {
-        let r = replay(&run(vec![]), &super::super::model::catalog(), 100, 1, &criteria());
+        let r = replay(
+            &run(vec![]),
+            &super::super::model::catalog(),
+            100,
+            1,
+            &criteria(),
+        );
         assert!(r.insufficient_evidence);
         assert!(r.results.is_empty());
         assert!(r.gaps.iter().any(|g| g.field == "items"));
@@ -473,11 +483,7 @@ mod tests {
             (2, "b", 30_000.0, 30_000.0, true, None),
         ]);
         let report = replay(&r, &super::super::model::catalog(), 100, 1, &criteria());
-        let row = report
-            .deltas
-            .iter()
-            .find(|d| d.tactic == "solo")
-            .unwrap();
+        let row = report.deltas.iter().find(|d| d.tactic == "solo").unwrap();
         assert!(row.p50_ms > 0.0);
         assert!(row.time_delta_pct.is_finite());
     }

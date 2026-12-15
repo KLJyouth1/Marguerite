@@ -736,7 +736,11 @@ mod tests {
             "root": "C:\\Users\\x\\.trae-cn\\memory\\projects"
         });
         let facts = parse_facts(&resp);
-        assert_eq!(facts.len(), 1, "items 必须被解析（旧实现认 hits/results/data，静默返回空）");
+        assert_eq!(
+            facts.len(),
+            1,
+            "items 必须被解析（旧实现认 hits/results/data，静默返回空）"
+        );
         assert_eq!(facts[0].source, "project:marguerite#project_memory.md");
         assert!((facts[0].score - 0.71).abs() < 1e-9);
         assert!(

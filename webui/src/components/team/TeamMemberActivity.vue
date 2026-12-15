@@ -154,9 +154,9 @@ const durationText = computed(() => {
 .member-activity {
   display: flex;
   flex-direction: column;
-  gap: 4px;
+  gap: var(--sp-1);
   margin: 0;
-  padding-top: 8px;
+  padding-top: var(--sp-2);
   border-top: 1px solid var(--hairline);
   font-size: var(--fs-2xs);
 }
@@ -165,7 +165,7 @@ const durationText = computed(() => {
   display: grid;
   grid-template-columns: 84px minmax(0, 1fr);
   align-items: baseline;
-  gap: 8px;
+  gap: var(--sp-2);
 }
 
 .member-activity dt {
@@ -202,7 +202,7 @@ const durationText = computed(() => {
 .member-activity__tool {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: var(--sp-2);
   min-width: 0;
 }
 
@@ -232,7 +232,7 @@ const durationText = computed(() => {
 
 .member-activity__note {
   margin-top: 2px;
-  padding: 4px 6px;
+  padding: var(--sp-1) var(--sp-2);
   border-radius: var(--radius-sm);
   background: color-mix(in srgb, var(--info) 12%, var(--card));
   color: var(--text);

@@ -48,6 +48,60 @@ describe('studioApi.selectClip', () => {
   })
 })
 
+describe('studioApi operations contracts', () => {
+  it('gets typed project metrics and embedded cost report', async () => {
+    const body = {
+      ok: true,
+      projectId: 'st_aa',
+      metrics: { jobs: { total: 3 } },
+      notes: [],
+      cost: { spentUsd: 1.25 },
+    }
+    const calls = stubFetch(body)
+    const res = await studioApi.getMetrics('st_aa')
+    expect(calls[0].url).toBe('/api/studio/projects/st_aa/metrics')
+    expect(calls[0].init.method).toBeUndefined()
+    expect(res.cost?.spentUsd).toBe(1.25)
+  })
+
+  it('gets effective shot budget, gate and circuit for the selected shot', async () => {
+    const body = { ok: true, budget: { shotMaxAttempts: 3 }, gate: null, circuit: null }
+    const calls = stubFetch(body)
+    const res = await studioApi.getBudget('st_aa', 'sh_1')
+    expect(calls[0].url).toBe('/api/studio/projects/st_aa/budget?shotId=sh_1')
+    expect(res.shotId).toBeUndefined()
+    expect(res.gate).toBeNull()
+  })
+
+  it('starts workflow run with shots/resume/maxRequeues only', async () => {
+    const calls = stubFetch({ ok: true, runId: 'wr_1', resumed: false, status: 'running', note: '' }, 202)
+    const res = await studioApi.runWorkflow('st_aa', {
+      shots: ['sh_1'], resumeRunId: 'wr_old', maxRequeues: 2,
+    })
+    expect(calls[0].url).toBe('/api/studio/projects/st_aa/workflow/run')
+    expect(calls[0].init.method).toBe('POST')
+    expect(JSON.parse(String(calls[0].init.body))).toEqual({
+      shots: ['sh_1'], resumeRunId: 'wr_old', maxRequeues: 2,
+    })
+    expect(res.runId).toBe('wr_1')
+  })
+
+  it('uses force for explicit budget override and retains backend rejection details', async () => {
+    const calls = stubFetch({
+      ok: false,
+      error: 'RETRY_BUDGET_EXCEEDED',
+      message: '镜头尝试次数已达上限（第 3 次）',
+      budget: { allowed: false, level: 'shot', used: 3, limit: 3 },
+    }, 409)
+    await expect(studioApi.retryJob('jb_1', 'st_aa')).rejects.toMatchObject({
+      status: 409,
+      backendCode: 'RETRY_BUDGET_EXCEEDED',
+      budgetGate: { allowed: false, level: 'shot' },
+    })
+    expect(calls[0].url).toBe('/api/studio/jobs/jb_1/retry?projectId=st_aa')
+  })
+})
+
 describe('studioApi 失败归因', () => {
   it('501 → endpoint_unsupported，不再谎报「侧车未运行」', async () => {
     stubFetch({ ok: false, error: 'not_implemented', message: '该 REST 端点未实现' }, 501)

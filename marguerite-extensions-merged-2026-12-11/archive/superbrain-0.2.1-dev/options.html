@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Marguerite 超脑 · 设置</title>
+    <link rel="stylesheet" href="sidepanel-muse.css" />
+    <style>
+      body { padding: 0; }
+      .page { max-width: 560px; margin: 0 auto; padding: 22px 18px 40px; }
+      .page .head { padding: 0 0 16px; }
+      .page .row-card { margin-bottom: 10px; }
+      h1 { font-size: 16px; margin: 0 0 4px; }
+      .sub { color: var(--muted); font-size: 12px; }
+    </style>
+  </head>
+  <body>
+    <div class="page">
+      <div class="head">
+        <div class="orb" data-state="ok" id="orb">
+          <img class="orb-img" src="media/mallow-idle.png" alt="超脑形象" id="orbImg" />
+        </div>
+        <div class="ident">
+          <h1>Marguerite 超脑</h1>
+          <div class="sub" id="verLine">扩展 0.2.0</div>
+        </div>
+      </div>
+
+      <div class="row-card">
+        <div class="row-head">扩展接入</div>
+        <p class="row-note">粘贴值班面板签发的扩展 token（面板 → 巡检与开关 → 扩展 token）。token 只对签发时绑定的设备标识有效。</p>
+        <input class="token-input" id="tokenInput" type="password" placeholder="粘贴扩展 token" autocomplete="off" />
+        <div class="row-actions">
+          <button class="btn primary" id="saveToken">保存并连接</button>
+          <button class="btn" id="clearToken">断开</button>
+        </div>
+        <p class="row-meta" id="deviceLine">—</p>
+      </div>
+
+      <div class="row-card">
+        <div class="row-head">能力开关</div>
+        <label class="switch-line"><span>观察状态与告警</span><input type="checkbox" id="capObserve" /><i></i></label>
+        <label class="switch-line"><span>桌面通知</span><input type="checkbox" id="capNotify" /><i></i></label>
+        <label class="switch-line"><span>允许触发维护动作</span><input type="checkbox" id="capKillSwitch" /><i></i></label>
+      </div>
+
+      <div class="row-card">
+        <div class="row-head">身份核验</div>
+        <p class="row-note">超脑本体只对完成登录 + 多因子核验的 owner 开放。扩展拿不到登录态时只有下面这条 token 通道。</p>
+        <div class="row-actions"><button class="btn" id="openAccount">去登录 / 核验</button></div>
+      </div>
+    </div>
+    <script src="options-muse.js"></script>
+  </body>
+</html>

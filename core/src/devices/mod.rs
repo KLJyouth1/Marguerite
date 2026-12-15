@@ -21,7 +21,5 @@ pub mod adapter;
 pub mod mqtt;
 pub mod registry;
 
-pub use adapter::{
-    AdapterError, DeviceAdapter, DeviceEntry, DeviceRegistry, HomeAssistantAdapter,
-};
+pub use adapter::{AdapterError, DeviceAdapter, DeviceEntry, DeviceRegistry, HomeAssistantAdapter};
 pub use registry::{Capability, HazardLevel, Transport};

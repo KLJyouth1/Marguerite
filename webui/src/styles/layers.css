@@ -49,6 +49,9 @@
   --layer-modal-scrim: 800;
   --layer-modal: 810;
   --layer-modal-top: 840;
+  /* 破坏性确认/诊断置顶层：必须压住同用 modal-top 的编辑抽屉（SY-1），
+     否则确认弹窗被晚挂载的抽屉盖住、焦点 trap 进不可见对话框。 */
+  --layer-confirm: 850;
 
   /* 通知、右键菜单、悬停提示 */
   --layer-toast: 860;

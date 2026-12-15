@@ -1,0 +1,139 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Marguerite 超脑 · 操控台</title>
+    <link rel="stylesheet" href="lib/ui.css" />
+  </head>
+  <body class="hub">
+    <header class="dash__head">
+      <span class="mq-mark" aria-hidden="true"><i class="mq-core"></i></span>
+      <h1 class="dash__title" id="hubTitle" data-i18n="hub.title">超脑操控台</h1>
+      <span class="dash__contract" id="contractBadge">—</span>
+      <span class="dash__version" id="versionLine">—</span>
+      <button type="button" class="icon-btn" id="refreshBtn"
+              title="刷新" aria-label="刷新"
+              data-i18n-title="common.refresh" data-i18n-aria-label="common.refresh"
+              data-i18n="common.refresh">刷新</button>
+      <button type="button" class="icon-btn" id="langBtn"
+              title="切换语言" aria-label="切换语言"
+              data-i18n-title="lang.toggle" data-i18n-aria-label="lang.toggle"
+              data-i18n="lang.switchTo">EN</button>
+    </header>
+
+    <main class="hub__body">
+      <div class="err-card" id="errBox" hidden></div>
+
+      <section class="hub__cols">
+        <div class="hub__col" id="colCards">
+          <h2 class="hub__h" data-i18n="hub.cards">只读能力卡</h2>
+
+          <details class="block" id="blockDefense">
+            <summary>
+              <span data-i18n="snap.defense">防御快照</span>
+              <span class="block__flag" id="flagDefense"></span>
+            </summary>
+            <div class="block__body" id="bodyDefense"></div>
+          </details>
+
+          <details class="block" id="blockEvidence">
+            <summary>
+              <span data-i18n="snap.evidence">审计证据链</span>
+              <span class="block__flag" id="flagEvidence"></span>
+            </summary>
+            <div class="block__body" id="bodyEvidence"></div>
+          </details>
+
+          <details class="block" id="blockModels">
+            <summary>
+              <span data-i18n="snap.models">模型与预算</span>
+              <span class="block__flag" id="flagModels"></span>
+            </summary>
+            <div class="block__body" id="bodyModels"></div>
+          </details>
+        </div>
+
+        <div class="hub__col" id="colActions">
+          <h2 class="hub__h" data-i18n="hub.actions">动作台</h2>
+          <p class="hub__note" id="actionNote">—</p>
+          <div class="hub__actions" id="actionList"></div>
+
+          <div class="block hub__approve" id="approveBox" hidden>
+            <div class="popup__action-label" id="approveLabel">—</div>
+            <div class="popup__action-note" id="approveImpact">—</div>
+            <div class="hub__field" id="targetBox" hidden>
+              <label for="targetSelect" data-i18n="hub.target">对象</label>
+              <select id="targetSelect" aria-label="对象" data-i18n-aria-label="hub.target"></select>
+            </div>
+            <div class="popup__typed" id="typedBox" hidden>
+              <label for="typedInput" id="typedHint">—</label>
+              <input id="typedInput" type="text" autocomplete="off" spellcheck="false"
+                     aria-labelledby="typedHint" />
+            </div>
+            <div class="row-actions">
+              <button type="button" class="mini" id="approveConfirm" data-i18n="card.confirm">确认执行</button>
+              <button type="button" class="mini" id="approveCancel" data-i18n="popup.cancel">取消</button>
+            </div>
+            <div class="popup__result" id="approveResult"></div>
+          </div>
+        </div>
+
+        <div class="hub__col" id="colAssistant">
+          <h2 class="hub__h" data-i18n="hub.assistant">浏览器助理</h2>
+          <p class="hub__note" data-i18n="asst.hint">在已登录的管理台页面上列出可交互元素，选一个目标，再决定点它还是填它。</p>
+          <p class="hub__note hub__note--local" data-i18n="asst.localNote">浏览器动作由扩展本地登记（契约未声明），执行前必须逐字输入动作名。</p>
+          <div class="row-actions">
+            <button type="button" class="btn" id="observeBtn" data-i18n="asst.observe">观察页面</button>
+          </div>
+          <div class="hub__note" id="observeNote">—</div>
+
+          <div class="hub__asst" id="asstBox" hidden>
+            <div class="hub__field">
+              <label for="asstTarget" data-i18n="asst.target">目标元素</label>
+              <select id="asstTarget" aria-label="目标元素" data-i18n-aria-label="asst.target"></select>
+            </div>
+            <div class="hub__field">
+              <label for="asstKind" data-i18n="asst.kind">动作</label>
+              <select id="asstKind" aria-label="动作" data-i18n-aria-label="asst.kind">
+                <option value="page_click" data-i18n="asst.kind.click">点击</option>
+                <option value="page_fill" data-i18n="asst.kind.fill">填入</option>
+              </select>
+            </div>
+            <div class="hub__field" id="asstValueBox" hidden>
+              <label for="asstValue" data-i18n="asst.value">填入内容</label>
+              <input id="asstValue" type="text" autocomplete="off"
+                     aria-label="填入内容" data-i18n-aria-label="asst.value" />
+            </div>
+            <div class="row-actions">
+              <button type="button" class="mini" id="asstRun" data-i18n="popup.review">审批</button>
+              <button type="button" class="mini" id="asstCancel" data-i18n="popup.cancel">取消</button>
+            </div>
+            <div class="popup__typed" id="asstTypedBox" hidden>
+              <label for="asstTyped" id="asstTypedHint">—</label>
+              <input id="asstTyped" type="text" autocomplete="off" spellcheck="false"
+                     aria-labelledby="asstTypedHint" />
+              <div class="row-actions">
+                <button type="button" class="mini" id="asstConfirm" data-i18n="card.confirm">确认执行</button>
+              </div>
+            </div>
+            <div class="popup__result" id="asstResult"></div>
+          </div>
+        </div>
+      </section>
+
+      <details class="block" id="blockReceipts">
+        <summary>
+          <span data-i18n="hub.receipts">最近回执</span>
+          <span class="block__flag" id="flagReceipts"></span>
+        </summary>
+        <div class="block__body" id="bodyReceipts"></div>
+      </details>
+    </main>
+
+    <footer class="dash__foot"><span id="footNote">—</span></footer>
+
+    <script src="i18n.js"></script>
+    <script type="module" src="hub.js"></script>
+  </body>
+</html>

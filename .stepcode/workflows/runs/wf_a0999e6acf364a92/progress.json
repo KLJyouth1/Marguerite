@@ -1,0 +1,233 @@
+{
+  "schemaVersion": 1,
+  "runId": "wf_a0999e6acf364a92",
+  "name": "inline",
+  "status": "failed",
+  "concurrency": {
+    "requested": 10,
+    "ceiling": 14,
+    "limit": 10,
+    "cap": 10,
+    "sharedActive": 0
+  },
+  "startedAt": 1796483945580,
+  "updatedAt": 1796484208474,
+  "agents": [
+    {
+      "id": "wf_a0999e6acf364a92-1",
+      "label": "audit-core-runtime",
+      "task": "你是 Marguerite 仓库的只读深度审计员。工作目录 D:/Downloads/Marguerite，分支 muse-bridge。硬约束：禁止修改/创建/删除任何仓库文件；禁止运行 cargo/npm/pytest/verify.sh/构建/测试/安装；禁止 git 写操作；禁止 kill/干扰进程。外部 cargo 与 marguerite_core 正在运行，必须忽略。不要读取或输出 ",
+      "status": "failed",
+      "startedAt": 1796483945637,
+      "rateLimitRetries": 0,
+      "error": {
+        "code": "NODE_FAILED",
+        "message": "402: {\"message\":\"You exceeded your current quota, please check your plan and billing details\",\"type\":\"quota_exceeded\"}",
+        "retryable": false
+      },
+      "finishedAt": 1796484094435,
+      "usageTokens": 0
+    },
+    {
+      "id": "wf_a0999e6acf364a92-2",
+      "label": "audit-core-safety-state",
+      "task": "你是 Marguerite 仓库的只读深度审计员。工作目录 D:/Downloads/Marguerite，分支 muse-bridge。硬约束：禁止修改/创建/删除任何仓库文件；禁止运行 cargo/npm/pytest/verify.sh/构建/测试/安装；禁止 git 写操作；禁止 kill/干扰进程。外部 cargo 与 marguerite_core 正在运行，必须忽略。不要读取或输出 ",
+      "status": "failed",
+      "startedAt": 1796483945642,
+      "rateLimitRetries": 0,
+      "error": {
+        "code": "NODE_FAILED",
+        "message": "402: {\"message\":\"You exceeded your current quota, please check your plan and billing details\",\"type\":\"quota_exceeded\"}",
+        "retryable": false
+      },
+      "finishedAt": 1796484095001,
+      "usageTokens": 0
+    },
+    {
+      "id": "wf_a0999e6acf364a92-3",
+      "label": "audit-core-longrun",
+      "task": "你是 Marguerite 仓库的只读深度审计员。工作目录 D:/Downloads/Marguerite，分支 muse-bridge。硬约束：禁止修改/创建/删除任何仓库文件；禁止运行 cargo/npm/pytest/verify.sh/构建/测试/安装；禁止 git 写操作；禁止 kill/干扰进程。外部 cargo 与 marguerite_core 正在运行，必须忽略。不要读取或输出 ",
+      "status": "failed",
+      "startedAt": 1796483945646,
+      "rateLimitRetries": 0,
+      "error": {
+        "code": "NODE_FAILED",
+        "message": "402: {\"message\":\"You exceeded your current quota, please check your plan and billing details\",\"type\":\"quota_exceeded\"}",
+        "retryable": false
+      },
+      "finishedAt": 1796484093997,
+      "usageTokens": 0
+    },
+    {
+      "id": "wf_a0999e6acf364a92-4",
+      "label": "audit-gui",
+      "task": "你是 Marguerite 仓库的只读深度审计员。工作目录 D:/Downloads/Marguerite，分支 muse-bridge。硬约束：禁止修改/创建/删除任何仓库文件；禁止运行 cargo/npm/pytest/verify.sh/构建/测试/安装；禁止 git 写操作；禁止 kill/干扰进程。外部 cargo 与 marguerite_core 正在运行，必须忽略。不要读取或输出 ",
+      "status": "failed",
+      "startedAt": 1796483945650,
+      "rateLimitRetries": 0,
+      "error": {
+        "code": "NODE_FAILED",
+        "message": "402: {\"message\":\"You exceeded your current quota, please check your plan and billing details\",\"type\":\"quota_exceeded\"}",
+        "retryable": false
+      },
+      "finishedAt": 1796484093937,
+      "usageTokens": 0
+    },
+    {
+      "id": "wf_a0999e6acf364a92-5",
+      "label": "audit-webui",
+      "task": "你是 Marguerite 仓库的只读深度审计员。工作目录 D:/Downloads/Marguerite，分支 muse-bridge。硬约束：禁止修改/创建/删除任何仓库文件；禁止运行 cargo/npm/pytest/verify.sh/构建/测试/安装；禁止 git 写操作；禁止 kill/干扰进程。外部 cargo 与 marguerite_core 正在运行，必须忽略。不要读取或输出 ",
+      "status": "failed",
+      "startedAt": 1796483945657,
+      "rateLimitRetries": 0,
+      "error": {
+        "code": "NODE_FAILED",
+        "message": "402: {\"message\":\"You exceeded your current quota, please check your plan and billing details\",\"type\":\"quota_exceeded\"}",
+        "retryable": false
+      },
+      "finishedAt": 1796484094791,
+      "usageTokens": 0
+    },
+    {
+      "id": "wf_a0999e6acf364a92-6",
+      "label": "audit-pyengine-engine",
+      "task": "你是 Marguerite 仓库的只读深度审计员。工作目录 D:/Downloads/Marguerite，分支 muse-bridge。硬约束：禁止修改/创建/删除任何仓库文件；禁止运行 cargo/npm/pytest/verify.sh/构建/测试/安装；禁止 git 写操作；禁止 kill/干扰进程。外部 cargo 与 marguerite_core 正在运行，必须忽略。不要读取或输出 ",
+      "status": "failed",
+      "startedAt": 1796483945661,
+      "rateLimitRetries": 0,
+      "error": {
+        "code": "NODE_FAILED",
+        "message": "402: {\"message\":\"You exceeded your current quota, please check your plan and billing details\",\"type\":\"quota_exceeded\"}",
+        "retryable": false
+      },
+      "finishedAt": 1796484093953,
+      "usageTokens": 0
+    },
+    {
+      "id": "wf_a0999e6acf364a92-7",
+      "label": "audit-pyengine-gateway",
+      "task": "你是 Marguerite 仓库的只读深度审计员。工作目录 D:/Downloads/Marguerite，分支 muse-bridge。硬约束：禁止修改/创建/删除任何仓库文件；禁止运行 cargo/npm/pytest/verify.sh/构建/测试/安装；禁止 git 写操作；禁止 kill/干扰进程。外部 cargo 与 marguerite_core 正在运行，必须忽略。不要读取或输出 ",
+      "status": "failed",
+      "startedAt": 1796483945666,
+      "rateLimitRetries": 0,
+      "error": {
+        "code": "NODE_FAILED",
+        "message": "402: {\"message\":\"You exceeded your current quota, please check your plan and billing details\",\"type\":\"quota_exceeded\"}",
+        "retryable": false
+      },
+      "finishedAt": 1796484095074,
+      "usageTokens": 0
+    },
+    {
+      "id": "wf_a0999e6acf364a92-8",
+      "label": "audit-server",
+      "task": "你是 Marguerite 仓库的只读深度审计员。工作目录 D:/Downloads/Marguerite，分支 muse-bridge。硬约束：禁止修改/创建/删除任何仓库文件；禁止运行 cargo/npm/pytest/verify.sh/构建/测试/安装；禁止 git 写操作；禁止 kill/干扰进程。外部 cargo 与 marguerite_core 正在运行，必须忽略。不要读取或输出 ",
+      "status": "failed",
+      "startedAt": 1796483945670,
+      "rateLimitRetries": 0,
+      "error": {
+        "code": "NODE_FAILED",
+        "message": "402: {\"message\":\"You exceeded your current quota, please check your plan and billing details\",\"type\":\"quota_exceeded\"}",
+        "retryable": false
+      },
+      "finishedAt": 1796484094028,
+      "usageTokens": 0
+    },
+    {
+      "id": "wf_a0999e6acf364a92-9",
+      "label": "audit-mobile-workbench-tui-installer",
+      "task": "你是 Marguerite 仓库的只读深度审计员。工作目录 D:/Downloads/Marguerite，分支 muse-bridge。硬约束：禁止修改/创建/删除任何仓库文件；禁止运行 cargo/npm/pytest/verify.sh/构建/测试/安装；禁止 git 写操作；禁止 kill/干扰进程。外部 cargo 与 marguerite_core 正在运行，必须忽略。不要读取或输出 ",
+      "status": "failed",
+      "startedAt": 1796483945675,
+      "rateLimitRetries": 0,
+      "error": {
+        "code": "NODE_FAILED",
+        "message": "402: {\"message\":\"You exceeded your current quota, please check your plan and billing details\",\"type\":\"quota_exceeded\"}",
+        "retryable": false
+      },
+      "finishedAt": 1796484093893,
+      "usageTokens": 0
+    },
+    {
+      "id": "wf_a0999e6acf364a92-10",
+      "label": "audit-release-repo-supply",
+      "task": "你是 Marguerite 仓库的只读深度审计员。工作目录 D:/Downloads/Marguerite，分支 muse-bridge。硬约束：禁止修改/创建/删除任何仓库文件；禁止运行 cargo/npm/pytest/verify.sh/构建/测试/安装；禁止 git 写操作；禁止 kill/干扰进程。外部 cargo 与 marguerite_core 正在运行，必须忽略。不要读取或输出 ",
+      "status": "failed",
+      "startedAt": 1796483945679,
+      "rateLimitRetries": 0,
+      "error": {
+        "code": "NODE_FAILED",
+        "message": "402: {\"message\":\"You exceeded your current quota, please check your plan and billing details\",\"type\":\"quota_exceeded\"}",
+        "retryable": false
+      },
+      "finishedAt": 1796484093845,
+      "usageTokens": 0
+    },
+    {
+      "id": "wf_a0999e6acf364a92-11",
+      "label": "verify-0",
+      "task": "你是 Marguerite 仓库的只读深度审计员。工作目录 D:/Downloads/Marguerite，分支 muse-bridge。硬约束：禁止修改/创建/删除任何仓库文件；禁止运行 cargo/npm/pytest/verify.sh/构建/测试/安装；禁止 git 写操作；禁止 kill/干扰进程。外部 cargo 与 marguerite_core 正在运行，必须忽略。不要读取或输出 ",
+      "status": "failed",
+      "startedAt": 1796484095094,
+      "rateLimitRetries": 0,
+      "error": {
+        "code": "NODE_FAILED",
+        "message": "402: {\"message\":\"You exceeded your current quota, please check your plan and billing details\",\"type\":\"quota_exceeded\"}",
+        "retryable": false
+      },
+      "finishedAt": 1796484159450,
+      "usageTokens": 0
+    },
+    {
+      "id": "wf_a0999e6acf364a92-12",
+      "label": "verify-1",
+      "task": "你是 Marguerite 仓库的只读深度审计员。工作目录 D:/Downloads/Marguerite，分支 muse-bridge。硬约束：禁止修改/创建/删除任何仓库文件；禁止运行 cargo/npm/pytest/verify.sh/构建/测试/安装；禁止 git 写操作；禁止 kill/干扰进程。外部 cargo 与 marguerite_core 正在运行，必须忽略。不要读取或输出 ",
+      "status": "failed",
+      "startedAt": 1796484095098,
+      "rateLimitRetries": 0,
+      "error": {
+        "code": "NODE_FAILED",
+        "message": "402: {\"message\":\"You exceeded your current quota, please check your plan and billing details\",\"type\":\"quota_exceeded\"}",
+        "retryable": false
+      },
+      "finishedAt": 1796484159504,
+      "usageTokens": 0
+    },
+    {
+      "id": "wf_a0999e6acf364a92-13",
+      "label": "verify-2",
+      "task": "你是 Marguerite 仓库的只读深度审计员。工作目录 D:/Downloads/Marguerite，分支 muse-bridge。硬约束：禁止修改/创建/删除任何仓库文件；禁止运行 cargo/npm/pytest/verify.sh/构建/测试/安装；禁止 git 写操作；禁止 kill/干扰进程。外部 cargo 与 marguerite_core 正在运行，必须忽略。不要读取或输出 ",
+      "status": "failed",
+      "startedAt": 1796484095103,
+      "rateLimitRetries": 0,
+      "error": {
+        "code": "NODE_FAILED",
+        "message": "402: {\"message\":\"You exceeded your current quota, please check your plan and billing details\",\"type\":\"quota_exceeded\"}",
+        "retryable": false
+      },
+      "finishedAt": 1796484159451,
+      "usageTokens": 0
+    },
+    {
+      "id": "wf_a0999e6acf364a92-14",
+      "label": "completeness-critic",
+      "task": "你是 Marguerite 仓库的只读深度审计员。工作目录 D:/Downloads/Marguerite，分支 muse-bridge。硬约束：禁止修改/创建/删除任何仓库文件；禁止运行 cargo/npm/pytest/verify.sh/构建/测试/安装；禁止 git 写操作；禁止 kill/干扰进程。外部 cargo 与 marguerite_core 正在运行，必须忽略。不要读取或输出 ",
+      "status": "failed",
+      "startedAt": 1796484159519,
+      "rateLimitRetries": 0,
+      "error": {
+        "code": "NODE_FAILED",
+        "message": "402: {\"message\":\"You exceeded your current quota, please check your plan and billing details\",\"type\":\"quota_exceeded\"}",
+        "retryable": false
+      },
+      "finishedAt": 1796484208460,
+      "usageTokens": 0
+    }
+  ],
+  "completedAgents": 0,
+  "totalAgents": 14,
+  "spentTokens": 0,
+  "message": "402: {\"message\":\"You exceeded your current quota, please check your plan and billing details\",\"type\":\"quota_exceeded\"}",
+  "currentPhase": "完整性与覆盖边界批判",
+  "phaseIndex": 2
+}

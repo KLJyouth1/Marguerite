@@ -327,7 +327,6 @@ fn task_from_row(r: &rusqlite::Row) -> rusqlite::Result<Task> {
     })
 }
 
-
 // MAGIC-NUMBERS: 以下常量替代原先散落在调用点的裸数字。
 /// 任务队列：新任务未重试，默认最多重试 2 次。
 const NO_RETRIES: u32 = 0;

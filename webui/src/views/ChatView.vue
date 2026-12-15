@@ -3,7 +3,7 @@
     ref="chatRootRef"
     class="chat chat-surface-v2"
     data-chat-surface="v2"
-    :style="[chatRootStyle, { '--right-panel-w': '0px' }]"
+    :style="chatRootStyle"
     :data-right-panel-placement="rightPanelPlacement"
     :class="{
       'chat--new-landing': isNewChatLanding,
@@ -185,22 +185,9 @@
           @keydown="onThreadScrollKeydown"
         >
         <template v-if="isNewChatLanding">
-          <LandingHero
-            :project-name="activeWorkspace?.name || ''"
-            :project-path="activeWorkspace?.path || ''"
-            :branch="workspaceGit?.branch ?? null"
-            :detached="workspaceGit?.detached === true"
-          >
-            <template #model>
-              <!-- 只读回显：对话页唯一的模型可写入口在输入框右侧。 -->
-              <ChatModelPicker
-                variant="compact"
-                panel-placement="below"
-                readonly
-                @request-edit="openComposerModelPicker"
-              />
-            </template>
-          </LandingHero>
+          <!-- 落地页问候只有标题 + 副标题：项目 / 分支 / 模型在输入区已有唯一真源
+               （上下文条 + 输入框右簇），不再在页面顶部重复一行只读胶囊。 -->
+          <LandingHero />
           <div class="chat-landing-brand" :aria-label="t('chat.newChatBrand')">
             <EmptyStateChips
               :key="landingAgentId"
@@ -315,6 +302,7 @@
           :last-assistant-index="lastAssistantIndex"
           :is-streaming="isStreaming"
           :can-replan="failedTurnReplanTarget !== null"
+          :task-panel-available="!shareMode"
           @fork-conversation="forkConversation"
           @edit-message="editMessage"
           @regenerate-message="regenerateMessage"
@@ -343,6 +331,7 @@
           @quote-message="quoteMessage"
           @turn-change-stats="turnChangeStats = $event"
           @turn-changes-reverted="focusComposer"
+          @open-task-panel="focusSidebarTab('bgTasks')"
         >
           <template #router-strip="{ message: msg }">
             <RouterFxStrip v-if="shouldRenderRouterStrip(msg)" :message="msg" />
@@ -386,7 +375,17 @@
             :key="run.runId"
             :run="run"
             :now="orchestrationNow"
+            :member-cards="orchestrationMemberCards"
+            :reply-already-in-chat="orchestrationReplyInChat[run.runId] === true"
           />
+          <!-- 只保留最近 MAX_RUNS 条：被挤掉的更早编排必须写明，不能静默消失。 -->
+          <p
+            v-if="orchestrationDroppedRuns > 0"
+            class="chat-orch-runs__dropped"
+            data-testid="orchestration-runs-dropped"
+          >
+            {{ t('chat.orchestration.runDropped', { n: orchestrationDroppedRuns, max: MAX_RUNS }) }}
+          </p>
         </div>
 
         <!-- 产线回执：一条产线跑完后**唯一**可对账的那一份记录，与上面的编排泳道
@@ -431,19 +430,36 @@
           >context.rollback</button>
         </div>
 
-        <PlanCard
+        <!-- task #20 · 任务简报卡：默认收成一行摘要（答案先行——简报是过程不是
+             答案），展开后「原话引用 ↔ 七段蒸馏」逐段行内编辑；确认执行后本卡
+             转执行态，实时进度交给既有 live activity 事件流，卡片不再造进度条。 -->
+        <TaskBriefCard
+          v-if="activeBrief"
+          :brief="activeBrief"
+          :pending-action="briefPendingAction"
+          @confirm="confirmBriefRun"
+          @regenerate="regenerateBrief"
+          @update="saveBriefSections"
+          @reload="reloadBrief"
+        />
+
+        <!-- 实时计划卡（R35）：经 TurnSpine 渲染，不再直接引用 turn 内部部件。
+             位置不变：仍在气泡之外、活动条之前。 -->
+        <TurnSpine
           v-if="currentPlan && !currentPlanInHistory"
-          :plan="currentPlan"
-          :disabled="planActionsDisabled"
-          :pending-action="planCardPendingAction"
-          :editing="planCardEditing"
-          @implement-current="implementCurrentPlan"
-          @implement-new="implementPlanInNewTask"
-          @replan="beginPlanRevision"
-          @reuse-last="reuseLastPlan"
-          @step-add="onPlanStepAdd"
-          @step-remove="onPlanStepRemove"
-          @step-update="onPlanStepUpdate"
+          :model="{
+            kind: 'live',
+            plans: [{ key: 'live-plan', plan: currentPlan!, editing: planCardEditing }],
+            planActionsDisabled: planActionsDisabled,
+            planActionPending: planCardPendingAction,
+          }"
+          @plan-implement-current="implementCurrentPlan"
+          @plan-implement-new="implementPlanInNewTask"
+          @plan-replan="beginPlanRevision"
+          @plan-reuse-last="reuseLastPlan"
+          @plan-step-add="onPlanStepAdd"
+          @plan-step-remove="onPlanStepRemove"
+          @plan-step-update="onPlanStepUpdate"
         />
 
         <!-- Pre-reveal router phase: shown only before the live activity owns
@@ -482,93 +498,89 @@
              rows, answer tokens) is not read out mutation-by-mutation. -->
         <div v-if="isStreaming && streamBubble && answerRevealOpen" class="msg-ai" data-history-role="assistant">
           <div class="msg-ai-main">
-            <div class="msg-role-head" aria-hidden="false">
-              <span class="msg-role-avatar" aria-hidden="true">
-                <Icon name="sparkles" :size="13" />
-              </span>
-              <span class="msg-role-name">{{ t('chat.roles.assistant') }}</span>
-            </div>
-            <ActivityDisclosure
-              default-open
-              :lifecycle="liveAnswerPart ? 'answering' : 'working'"
-              :step-count="executionDockRun?.status === 'running' ? 0 : liveActivityStepCount"
-              :failure-count="liveActivityFailureCount"
-              :phase-label="liveActivityPhaseLabel"
-              :elapsed-label="streamPhaseElapsed"
-              :stale="streamActivityStale"
-            >
-              <HeartbeatWaitIndicator
-                :visible="waitIndicatorVisible"
-                :phase-label="streamPhaseLabel"
-                :seconds="streamTurnElapsedSeconds"
-                :suspended="stallSuspendReason !== null"
-                :suspend-label="waitSuspendLabel"
-                :hint="''"
-                :title="waitingSerialHintText || undefined"
-              />
-              <!-- Reasoning remains available as a flat, secondary disclosure,
-                   rendered by the same part component settled turns use so the
-                   chevron affordance and wording stay consistent; `live`
-                   selects the streaming "Thinking · Ns" label. -->
-              <ReasoningPart v-if="liveReasoningPart" :part="liveReasoningPart" live />
-
-              <AssistantActivityTimeline
-                v-if="
-                  liveActivityTimelineItems.length
-                  || liveActivityProjection.statusSteps.length
-                "
-                variant="checklist"
-                :projection="liveActivityProjection"
-                :timeline-items="liveActivityTimelineItems"
-                :state-scope="liveToolStateScope"
-                :is-tool-group-open="isToolGroupOpen"
-                :is-tool-item-open="isToolItemOpen"
-                :tool-group-status-text="toolGroupStatusText"
-                :tool-status-text="toolStatusText"
-                :tool-secondary-text="toolSecondaryText"
-                :tool-elapsed-text="liveToolElapsed"
-                @toggle-group="toggleToolGroup"
-                @toggle-item="toggleToolItem"
-                @show-result="showToolResultModal"
-              >
-                <template #interrupt="{ part }">
-                  <InterruptPart
-                    v-if="part.resolution"
-                    :part="part"
-                    timeline
-                    @resolve="resolveInterrupt"
-                    @extend="extendInterrupt"
-                    @clarify-submit="(fields, request) => submitClarify(fields, request)"
-                    @clarify-dismiss="dismissClarify"
-                  />
-                </template>
-              </AssistantActivityTimeline>
-            </ActivityDisclosure>
+            <TurnHead
+              :model="{
+                kind: 'live',
+                paused: liveHeadMarkPaused,
+                label: liveActivityPhaseLabel,
+              }"
+            />
+            <TurnSpine
+              :model="{
+                kind: 'live',
+                activity: {
+                  disclosure: {
+                    defaultOpen: true,
+                    lifecycle: liveAnswerPart ? 'answering' : 'working',
+                    stepCount: executionDockRun?.status === 'running' ? 0 : liveActivityStepCount,
+                    failureCount: liveActivityFailureCount,
+                    phaseLabel: liveActivityPhaseLabel,
+                    elapsedLabel: streamPhaseElapsed,
+                    stale: streamActivityStale,
+                  },
+                  heartbeat: {
+                    visible: waitIndicatorVisible,
+                    phaseLabel: streamPhaseLabel,
+                    seconds: streamTurnElapsedSeconds,
+                    suspended: stallSuspendReason !== null,
+                    suspendLabel: waitSuspendLabel,
+                    hint: '',
+                    title: waitingSerialHintText || undefined,
+                  },
+                  reasoning: {
+                    part: liveReasoningPart,
+                    live: true,
+                    markActive: false,
+                  },
+                  timelineVisible: liveActivityTimelineItems.length > 0
+                    || liveActivityProjection.statusSteps.length > 0,
+                  timeline: {
+                    variant: 'checklist',
+                    projection: liveActivityProjection,
+                    timelineItems: liveActivityTimelineItems,
+                    stateScope: liveToolStateScope,
+                    isToolGroupOpen: isToolGroupOpen,
+                    isToolItemOpen: isToolItemOpen,
+                    toolGroupStatusText: toolGroupStatusText,
+                    toolStatusText: toolStatusText,
+                    toolSecondaryText: toolSecondaryText,
+                    toolElapsedText: liveToolElapsed,
+                  },
+                },
+              }"
+              @toggle-tool-group="toggleToolGroup"
+              @toggle-tool-item="toggleToolItem"
+              @show-tool-result="showToolResultModal"
+              @resolve-interrupt="resolveInterrupt"
+              @extend-interrupt="extendInterrupt"
+              @clarify-submit="(fields, request) => submitClarify(fields, request)"
+              @clarify-dismiss="dismissClarify"
+            />
 
             <!-- The gateway marks text as intermediate or answer. Only the
                  semantic answer span streams below the activity boundary; no
                  timeout or draft heuristic is involved. -->
-            <div v-if="liveAnswerPart" class="live-answer">
-              <TextPart
-                :part="liveAnswerPart"
-                :sources="[]"
-                live
-              />
-            </div>
-            <span
-              v-if="liveAnswerPart && !streamActivityStale"
-              class="stream-caret"
-              aria-hidden="true"
+            <TurnAnswer
+              :model="{
+                kind: 'live',
+                answerPart: liveAnswerPart,
+                showCaret: !!liveAnswerPart && !streamActivityStale,
+              }"
             />
 
-            <ChatArtifactList
-              :artifacts="liveArtifacts"
-              :navigation-artifacts="sessionArtifacts"
-              :session-key="sessionKey"
-              :auth-token="readAuthToken()"
-              :prefer-workbench="workbenchEnabled"
-              @download="downloadArtifact"
-              @open="openArtifact"
+            <TurnTray
+              :model="{
+                kind: 'live',
+                artifacts: liveArtifacts,
+                navigationArtifacts: sessionArtifacts,
+                sessionKey: sessionKey,
+                authToken: readAuthToken(),
+                preferWorkbench: workbenchEnabled,
+                taskPanelAvailable: !shareMode,
+              }"
+              @download-artifact="downloadArtifact"
+              @open-artifact="openArtifact"
+              @open-task-panel="focusSidebarTab('bgTasks')"
             />
 
           </div>
@@ -577,12 +589,12 @@
         <!-- Pending controls stay outside the collapsible activity timeline at
              the live edge. A resolution removes this card and leaves its compact
              outcome in chronological history. -->
-        <InterruptPart
-          v-for="part in livePendingInterruptParts"
-          :key="part.key"
-          :part="part"
-          @resolve="resolveInterrupt"
-          @extend="extendInterrupt"
+        <TurnInterrupt
+          :model="{
+            parts: livePendingInterruptParts.map(part => ({ key: part.key, part })),
+          }"
+          @resolve-interrupt="resolveInterrupt"
+          @extend-interrupt="extendInterrupt"
           @clarify-submit="(fields, request) => submitClarify(fields, request)"
           @clarify-dismiss="dismissClarify"
         />
@@ -594,6 +606,7 @@
         <ChatStallNotice
           v-if="stallActive"
           :seconds="stallSeconds"
+          :verdict="stallRunLiveness"
           @wait="stallWatchdog.dismiss()"
           @interrupt="onStop"
         />
@@ -612,33 +625,36 @@
              carry these through the fold (InterruptPart over the same cards), so
              this side-list only renders on the foldLiveTurn=0 rollback branch —
              the one-flag kill switch — to avoid a double-render. Kept for one
-             release as the rollback lever, mirroring the foldLiveTurn discipline. -->
-        <template v-if="foldLiveTurnMode === false">
-          <!-- In-thread approval cards: blocked runs ask for a decision here -->
-          <ApprovalCard
-            v-for="entry in approvalEntries"
-            :key="entry.approval.id"
-            :approval="entry.approval"
-            :resolution="entry.resolution"
-            :busy="approvalBusyIds.has(entry.approval.id)"
-            :error="entry.error"
-            @allow-once="resolveApproval(entry, 'allow-once')"
-            @allow-always="resolveApproval(entry, 'allow-always')"
-            @deny="resolveApproval(entry, 'deny')"
-            @extend="extendInterrupt(entry.approval.id)"
-          />
-
-          <!-- In-thread clarify card: pending agent questions render as a form -->
-          <ClarifyCard
-            v-if="pendingClarify"
-            :request="pendingClarify"
-            :submitted="clarifySubmitted"
-            :busy="clarifyBusy"
-            :error="clarifyError"
-            @submit="submitClarify"
-            @dismiss="dismissClarify"
-          />
-        </template>
+             release as the rollback lever, mirroring the foldLiveTurn discipline.
+             R35：这一支同样经 TurnInterrupt 的 legacy 段渲染 —— 回滚杠杆不动、DOM 不动，
+             但 ChatView 不再直接引用 turn 内部部件。 -->
+        <TurnInterrupt
+          v-if="foldLiveTurnMode === false"
+          :model="{
+            parts: [],
+            legacy: {
+              approvals: approvalEntries.map(entry => ({
+                key: entry.approval.id,
+                approval: entry.approval,
+                resolution: entry.resolution,
+                busy: approvalBusyIds.has(entry.approval.id),
+                error: entry.error,
+              })),
+              clarify: pendingClarify
+                ? {
+                    request: pendingClarify,
+                    submitted: clarifySubmitted,
+                    busy: clarifyBusy,
+                    error: clarifyError,
+                  }
+                : null,
+            },
+          }"
+          @legacy-resolve="(entry, decision) => resolveApproval(entry, decision)"
+          @legacy-extend="extendInterrupt"
+          @legacy-clarify-submit="submitClarify"
+          @legacy-clarify-dismiss="dismissClarify"
+        />
         </div>
         <TurnSuggestions
           v-if="showTurnSuggestions"
@@ -838,6 +854,7 @@
       ref="composerRef"
       v-model="inputText"
       v-model:selection-start="composerSelectionStart"
+      v-model:selection-end="composerSelectionEnd"
       :session-key="sessionKey"
       :attachments="pendingAttachments"
       :busy-send-mode="busySendMode"
@@ -893,6 +910,9 @@
       :prompt-cache-keepalive-available="promptCacheKeepaliveAvailable"
       :prompt-cache-keepalive-session-ready="promptCacheKeepaliveSessionReady"
       :prompt-cache-keepalive-status="promptCacheKeepaliveStatus"
+      :brief-action-available="briefUiAvailable"
+      :brief-action-enabled="briefDistillReady"
+      :brief-action-pending="briefPendingAction === 'distill'"
       :collapsed="composerCollapsedForUi"
       :show-presets="true"
       :compact-modes="true"
@@ -932,40 +952,45 @@
       @explore-references="exploreReferenceCatalog"
       @open-prompt-cache-keepalive="promptCacheKeepaliveOpen = true"
       @refresh-prompt-cache-keepalive="void refreshPromptCacheKeepaliveStatus()"
+      @distill-brief="void distillBriefFromComposer()"
     />
-    <!-- 模型只保留输入框右簇里的那一个可写入口（ChatModelPicker）。
-         上下文条里的只读模型回显与它同屏重复，已移除；落地页仍由
-         LandingHero 的只读 ChatModelPicker 负责回显。 -->
-    <!-- Usage telemetry: small-print footnote rendered BELOW the composer's
-         "内容由 AI 生成" disclaimer, so runtime stats never compete with input.
+    <!-- 模型只保留输入框右簇里的那一个可写入口（ChatComposer 内的 ChatModelPicker）。
+         上下文条与落地页顶部的只读模型回显都与它同屏重复，已先后移除（2026-12-13）。 -->
+    <!-- Usage telemetry: 常态压成一行小字「本会话 N tok · N 轮」，展开才给完整明细。
+         用原生 <details>/<summary> 做弹层——不新增 Vue 状态（本文件 script 不动）。
          数据来自网关每轮真实下发的 `session.event.usage`（token 与缓存命中都在
          这一帧里）；没有真实用量时整条不渲染，不再拿全为 0 的全局计数冒充本会话。 -->
-    <div
+    <details
       v-if="sessionUsage.total > 0 || lastTtftMs !== null || runModeDegradedReason"
       class="chat-usage-strip chat-usage-strip--foot"
       data-testid="chat-usage-strip"
     >
-      <span class="chat-usage-strip__item">{{ t('chat.usage.ttft', { ms: lastTtftMs === null ? '—' : lastTtftMs + ' ms' }) }}</span>
-      <span class="chat-usage-strip__item">{{ t('chat.usage.sessionTokens', { n: sessionUsage.total }) }}</span>
-      <span class="chat-usage-strip__item">{{ t('chat.usage.rounds', { n: sessionUsage.turns }) }}</span>
-      <!-- 缓存指标由 CacheStrip 分开显示（服务端前缀覆盖 / 合格请求命中率），不再把
-           两把不同量纲的尺子合成一个数。coverage 即 sessionUsage.cacheHitPct：
-           provider 回报的 cache_read / 总输入（useUsageTotals.cacheHitRate，
-           与用量页同源）；请求命中率不在 session.event.usage 帧里，传 null
-           如实显示「—」，绝不推断；本地前缀计数本路径没有，不挂 client 项。
-           只在真的观测到 cached>0（cacheHitPct 非 null）时才渲染，与旧行为一致。 -->
-      <CacheStrip
-        v-if="sessionUsage.cacheHitPct !== null"
-        :coverage-pct="sessionUsage.cacheHitPct"
-        :request-hit-rate-pct="null"
-      />
-      <!-- 真实能力降级：安全模式未就绪时如实说明，不在页脚假装已隔离。 -->
-      <span
-        v-if="runModeDegradedReason"
-        class="chat-usage-strip__item chat-usage-strip__item--warn"
-        data-testid="chat-run-mode-degraded"
-      >{{ runModeDegradedReason }}</span>
-    </div>
+      <summary class="chat-usage-strip__summary">
+        <span class="chat-usage-strip__item">{{ t('chat.usage.sessionTokens', { n: sessionUsage.total }) }}</span>
+        <span class="chat-usage-strip__sep" aria-hidden="true">·</span>
+        <span class="chat-usage-strip__item">{{ t('chat.usage.rounds', { n: sessionUsage.turns }) }}</span>
+        <!-- 真实能力降级：安全模式未就绪时常驻可见，不在页脚假装已隔离。 -->
+        <span
+          v-if="runModeDegradedReason"
+          class="chat-usage-strip__item chat-usage-strip__item--warn"
+          data-testid="chat-run-mode-degraded"
+        >{{ runModeDegradedReason }}</span>
+      </summary>
+      <div class="chat-usage-strip__detail">
+        <span class="chat-usage-strip__item">{{ t('chat.usage.ttft', { ms: lastTtftMs === null ? '—' : lastTtftMs + ' ms' }) }}</span>
+        <!-- 缓存指标由 CacheStrip 分开显示（服务端前缀覆盖 / 合格请求命中率），不再把
+             两把不同量纲的尺子合成一个数。coverage 即 sessionUsage.cacheHitPct：
+             provider 回报的 cache_read / 总输入（useUsageTotals.cacheHitRate，
+             与用量页同源）；请求命中率不在 session.event.usage 帧里，传 null
+             如实显示「—」，绝不推断；本地前缀计数本路径没有，不挂 client 项。
+             只在真的观测到 cached>0（cacheHitPct 非 null）时才渲染，与旧行为一致。 -->
+        <CacheStrip
+          v-if="sessionUsage.cacheHitPct !== null"
+          :coverage-pct="sessionUsage.cacheHitPct"
+          :request-hit-rate-pct="null"
+        />
+      </div>
+    </details>
     <SandboxSetupDialog
       :open="composerSandboxSetupOpen"
       :pending="sandboxSetupPending"
@@ -1050,7 +1075,7 @@
 
     <RightSidebar
       :open="rightSidebarOpen"
-      :modal="true"
+      :modal="rightPanelPlacement === 'overlay'"
       :focus-tab="sidebarFocus.tab"
       :focus-seq="sidebarFocus.seq"
       :focus-subagent-key="sidebarSubagentFocus"
@@ -1069,6 +1094,8 @@
       :streaming="isStreaming"
       :live-keys="liveKeys"
       :stale-keys="staleKeys"
+      :bg-runs="orchestrationRuns"
+      :bg-now="orchestrationNow"
       @close="rightSidebarOpen = false"
       @open="rightSidebarOpen = true"
       @open-artifact="onSidebarOpenArtifact"
@@ -1147,11 +1174,11 @@ import { useSandboxSetupStore } from '@/stores/sandboxSetup'
 import { useWorkbenchStore } from '@/workbench/store'
 import { useShellLayoutStore } from '@/stores/shellLayout'
 import { usePlatform } from '@/platform'
-import ApprovalCard from '@/components/chat/ApprovalCard.vue'
-import ActivityDisclosure from '@/components/chat/ActivityDisclosure.vue'
-import HeartbeatWaitIndicator from '@/components/chat/HeartbeatWaitIndicator.vue'
-import AssistantActivityTimeline from '@/components/chat/AssistantActivityTimeline.vue'
-import ChatArtifactList from '@/components/chat/ChatArtifactList.vue'
+import TurnHead from '@/components/chat/turn/TurnHead.vue'
+import TurnAnswer from '@/components/chat/turn/TurnAnswer.vue'
+import TurnSpine from '@/components/chat/turn/TurnSpine.vue'
+import TurnTray from '@/components/chat/turn/TurnTray.vue'
+import TurnInterrupt from '@/components/chat/turn/TurnInterrupt.vue'
 import CacheStrip from '@/components/chat/CacheStrip.vue'
 import ChatForkTransitionOverlay from '@/components/chat/ChatForkTransitionOverlay.vue'
 import ChatHeaderActions from '@/components/chat/ChatHeaderActions.vue'
@@ -1180,7 +1207,8 @@ import OrchestrationRunCard from '@/components/chat/OrchestrationRunCard.vue'
 import LineDock from '@/components/chat/line/LineDock.vue'
 import LineRunPanel from '@/components/chat/line/LineRunPanel.vue'
 import { useOrchestrationActivity } from '@/composables/chat/useOrchestrationActivity'
-import { useOrchestrationRuns } from '@/composables/chat/useOrchestrationRuns'
+import { MAX_RUNS, useOrchestrationRuns } from '@/composables/chat/useOrchestrationRuns'
+import { useOrchestrationLiveness } from '@/composables/chat/useOrchestrationLiveness'
 import { useWorkingLedger } from '@/composables/chat/useWorkingLedger'
 import { activeUserMode } from '@/composables/useActiveMode'
 import ProjectWorkspacePickerDialog from '@/components/ProjectWorkspacePickerDialog.vue'
@@ -1188,20 +1216,21 @@ import ChatMessageList from '@/components/chat/ChatMessageList.vue'
 import ChatSessionRecoveryStatus from '@/components/chat/ChatSessionRecoveryStatus.vue'
 import ChatTurnRecoveryBanner from '@/components/chat/ChatTurnRecoveryBanner.vue'
 import ChatStallNotice from '@/components/chat/ChatStallNotice.vue'
-import ClarifyCard from '@/components/chat/ClarifyCard.vue'
+import ClarifyCard from '@/components/chat/turn/interrupt/ClarifyCard.vue'
 import ConversationMinimap from '@/components/chat/ConversationMinimap.vue'
 import EmptyStateChips from '@/components/chat/EmptyStateChips.vue'
 import HandoffNoticeCard from '@/components/chat/HandoffNoticeCard.vue'
 import LandingHero from '@/components/chat/LandingHero.vue'
-import ChatModelPicker from '@/components/chat/ChatModelPicker.vue'
-import InterruptPart from '@/components/chat/parts/InterruptPart.vue'
-import ReasoningPart from '@/components/chat/parts/ReasoningPart.vue'
-import TextPart from '@/components/chat/parts/TextPart.vue'
 import MetaPreflightCard from '@/components/chat/MetaPreflightCard.vue'
 import MetaRibbon from '@/components/chat/MetaRibbon.vue'
 import MetaSkillSetupCard from '@/components/chat/MetaSkillSetupCard.vue'
 import PendingQueue from '@/components/chat/PendingQueue.vue'
-import PlanCard from '@/components/chat/PlanCard.vue'
+import TaskBriefCard from '@/components/chat/TaskBriefCard.vue'
+import {
+  createBriefController,
+  useBriefStateStore,
+  type BriefSections,
+} from '@/composables/chat/useBriefState'
 import PlanRunRibbon from '@/components/chat/PlanRunRibbon.vue'
 import EscalationCard from '@/components/chat/EscalationCard.vue'
 import RouterFxStrip from '@/components/chat/RouterFxStrip.vue'
@@ -1990,6 +2019,7 @@ const {
 } = chatAttachments
 
 const composerSelectionStart = ref(0)
+const composerSelectionEnd = ref(0)
 const contextRefs = useContextRefs()
 useChatDraftPersistence({
   sessionKey,
@@ -1997,6 +2027,7 @@ useChatDraftPersistence({
   references: contextRefs,
   attachments: pendingAttachments,
   selectionStart: composerSelectionStart,
+  selectionEnd: composerSelectionEnd,
   validateReferences: refs => validateReferencesWithRpc(rpc, refs, {
     workspaceId: activeWorkspace.value?.id,
     sessionKey: sessionKey.value,
@@ -2034,6 +2065,13 @@ function restoreComposerAfterManagement() {
 }
 onActivated(restoreComposerAfterManagement)
 onMounted(restoreComposerAfterManagement)
+
+watch(sessionKey, () => {
+  // Draft restoration writes the text and selection refs synchronously in the
+  // persistence watcher. Wait for the textarea value to render, then restore
+  // the range without stealing focus from session navigation.
+  void nextTick(() => composerRef.value?.restoreSelection())
+}, { flush: 'post' })
 
 watch(
   [inputText, pendingAttachments],
@@ -2409,6 +2447,39 @@ const chatEscalations = useChatEscalations({
   sessionKey,
   notifyError: message => pushToast(message, { tone: 'danger', duration: 8000 }),
 })
+// task #20 · 任务简报：控制器（RPC 编排）+ 共享状态（卡片与事件分发同一份记录，
+// 见 useBriefState 文件头铁律：简报数据只来自 brief.* RPC / brief_updated 事件）。
+const briefState = useBriefStateStore()
+const briefController = createBriefController({
+  rpc,
+  sessionKey,
+  notifyError: message => pushToast(message, { tone: 'danger', duration: 8000 }),
+  state: briefState,
+})
+const activeBrief = computed(() => briefState.latestFor(sessionKey.value))
+const briefPendingAction = computed(() => briefController.pendingAction.value)
+// 入口只在拿到真实会话键后出现：草稿落地页还没有可蒸馏的目标会话。
+const briefUiAvailable = computed(() => Boolean(sessionKey.value) && !isDraftRoute())
+const briefDistillReady = computed(() =>
+  briefUiAvailable.value
+  && inputText.value.trim().length > 0
+  && briefController.pendingAction.value === null)
+async function distillBriefFromComposer() {
+  await briefController.distill(inputText.value)
+}
+async function regenerateBrief(briefId: string) {
+  const record = briefState.find(briefId) || activeBrief.value
+  if (record) await briefController.distill(record.verbatim)
+}
+async function confirmBriefRun(briefId: string) {
+  await briefController.confirmRun(briefId)
+}
+async function saveBriefSections(briefId: string, sections: BriefSections) {
+  await briefController.update(briefId, sections)
+}
+async function reloadBrief(briefId: string) {
+  await briefController.reload(briefId)
+}
 const {
   collaboration,
   initialCollaborationMode,
@@ -3179,7 +3250,7 @@ const {
  *   我的产物 / 工作区文件 → 打开右侧栏对应标签；
  *   技能 / 插件 → 进入对应管理页，可真实启停。
  */
-type ChatSidebarTab = 'context' | 'files' | 'changes' | 'evidence' | 'subagents' | 'artifacts'
+type ChatSidebarTab = 'context' | 'files' | 'changes' | 'evidence' | 'subagents' | 'artifacts' | 'bgTasks'
 
 const sidebarFocus = ref<{ tab: ChatSidebarTab; seq: number }>({
   tab: 'context',
@@ -3819,6 +3890,10 @@ const rpcEventHandlers = useChatRpcEventHandlers({
     workbenchStore.setExpanded(true)
     shellStore.upgradeToWorkbench()
   },
+  // task #20：简报修订推送 → 共享状态机（revision 只增不减，双通道重复帧幂等）。
+  onBriefUpdated: payload => {
+    briefState.applyEvent(payload)
+  },
 })
 bindActiveStreamTask = rpcEventHandlers.bindActiveStreamTask
 restoreLiveTurnSnapshot = rpcEventHandlers.restoreLiveTurnSnapshot
@@ -3991,7 +4066,7 @@ watch(isStreaming, (streaming, wasStreaming) => {
 // a neutral long-running notice. Backend-deadline-owned Ensemble phases remain
 // suppressed, while the hard idle timer continues to mean no events at all.
 const stallWatchdog = useChatStallWatchdog({ isStreaming, streamIdleGraceMs: streamIdleTimeoutMs })
-const { stallActive, stallSeconds, suspendReason: stallSuspendReason } = stallWatchdog
+const { stallActive, stallSeconds, suspendReason: stallSuspendReason, runLiveness: stallRunLiveness } = stallWatchdog
 
 // F-09：等待指示器的派生（纯展示组件 HeartbeatWaitIndicator）。
 // 秒数与「正在工作」共用同一个回合时钟（N1），因此不会自相矛盾、也不重置
@@ -4006,6 +4081,17 @@ const waitSuspendLabel = computed(() => {
 })
 const waitIndicatorVisible = computed(() =>
   isStreaming.value && (stallSuspendReason.value !== null || !streamHasVisibleOutput.value),
+)
+
+/**
+ * 顶行量子标是否停住（设计稿 §五）：等裁决 / 无心跳 → paused，同一实例停住。
+ * 三种来源都是**已经有真实信号**的：看门狗判定、过程区过期、待决中断；
+ * 没有任何一个信号时不许凭感觉停。
+ */
+const liveHeadMarkPaused = computed(() =>
+  streamActivityStale.value
+  || stallActive.value
+  || livePendingInterruptParts.value.length > 0,
 )
 
 const noop = () => {}
@@ -4026,6 +4112,11 @@ const chatRpcSubscriptions = useChatRpcSubscriptions(rpc, {
   ...rpcEventHandlers.handlers,
   onSessionsChanged: noop,
   onRunHeartbeat: noop,
+  // 后端活性裁决只驱动本页的软看门狗横幅（会话归属取 meta.session），
+  // 因此归 chat 作用域订阅独占，全局订阅不再重复监听。
+  onRunLiveness: (payload, meta) => {
+    stallWatchdog.noteRunLiveness(payload, meta, sessionKey.value)
+  },
   onTaskQueued: noop,
   onTaskRunning: noop,
   onTaskGroupWaiting: noop,
@@ -4052,13 +4143,14 @@ const chatRpcSubscriptions = useChatRpcSubscriptions(rpc, {
   },
 })
 
-// Global, route-surviving RPC events: sessions.changed / run-heartbeat / task.*
-// / ensemble_progress are kept subscribed even after ChatView unmounts so the
-// sidebar session list and run-status keep updating in real time (the user
-// complaint was "leave the chat page and the task stops updating"). Its
-// unsubscribe is held separately in `globalRpcUnsub` and is deliberately NOT
-// added to `unsubs`, so onUnmounted never tears it down. Chat-view-only
-// handlers are no-op'd here for an equivalent (single real listener) wiring.
+// Global RPC events: sessions.changed / run-heartbeat / task.* / ensemble_progress
+// stay live while ChatView is kept alive (leaving the route only deactivates the
+// cached view), so this page's session/task state keeps updating in real time.
+// Its unsubscribe goes into `unsubs` and is torn down by onUnmounted: the sidebar
+// session list and run-status are owned by App.vue's `sessionListSubscription`,
+// which already survives every route change, so a subscription that outlives this
+// view only leaks listeners on the global bus. Chat-view-only handlers are no-op'd
+// here for an equivalent (single real listener) wiring.
 const globalRpcSubscriptions = useChatRpcSubscriptions(rpc, {
   ...rpcEventHandlers.handlers,
   onTextDelta: noop,
@@ -4080,6 +4172,9 @@ const globalRpcSubscriptions = useChatRpcSubscriptions(rpc, {
   onMemoryRecall: noop,
   onStepStart: noop,
   onStepFinish: noop,
+  // 简报卡是会话内视图，随 ChatView 挂载/卸载；修订推送归 chat 作用域订阅独占
+  // （同上面 T04 三类的处置），全局订阅挂 noop 保持「单一真处理器」纪律。
+  onBriefUpdated: noop,
   // Late-bound thunk (same reason as the chat-view subscription above).
   onArtifactUpdated: (payload) => onArtifactUpdated(payload),
   onAny: noop,
@@ -4190,6 +4285,38 @@ const orchestrationRuns = computed(() => orchestrationRunsModel.runs.value)
 // 用了新→旧，直接渲染会让同一会话里多次编排的先后顺序颠倒。
 const orchestrationRunsChronological = computed(() => [...orchestrationRuns.value].reverse())
 const orchestrationNow = computed(() => orchestrationRunsModel.now.value)
+// 成员活性卡片（开始时间 / 最后心跳 / 判定依据）：只在真有编排在跑时轮询
+// `run.liveness.list`，全部收口即停表；成员行据此补 REQ-RUN-03 要求的活性字段。
+const orchestrationLiveness = useOrchestrationLiveness(
+  computed(() => sessionKey.value),
+  orchestrationRuns,
+)
+const orchestrationMemberCards = computed(() => orchestrationLiveness.cards.value)
+
+/** 编排卡只保留最近 `MAX_RUNS` 条：被挤掉的更早编排条数（界面上必须写明）。 */
+const orchestrationDroppedRuns = computed(() => orchestrationRunsModel.droppedRuns.value)
+
+/**
+ * 编排答复是否已经在本轮正文里（设计稿 §4.6「答复不重复」）。
+ *
+ * 判定只做「逐字包含」：答复文本原样出现在某条助手消息里，就说明对话流已经读过它，
+ * 块内再渲染一遍会被当成两件事。判定不出（措辞不同 / 后台结果还没写进历史）时保守
+ * 显示 —— 宁可多一块折叠的答复，也不把后台运行的结果藏掉。
+ */
+function collapseWhitespace(text: string): string {
+  return String(text || '').replace(/\s+/g, ' ').trim()
+}
+const orchestrationReplyInChat = computed<Record<string, boolean>>(() => {
+  const assistantTexts = messages.value
+    .filter(message => message.role === 'assistant')
+    .map(message => collapseWhitespace(message.text || ''))
+  const result: Record<string, boolean> = {}
+  for (const run of orchestrationRuns.value) {
+    const reply = collapseWhitespace(run.reply)
+    result[run.runId] = Boolean(reply) && assistantTexts.some(text => text.includes(reply))
+  }
+  return result
+})
 // 「停止」按钮要能把编排也一起停掉：把运行中的条数同步给 `sessionHasActiveWork`。
 watch(
   () => orchestrationRunsModel.activeCount.value,
@@ -4208,9 +4335,6 @@ let unsubs: (() => void)[] = []
 // 因此单独订阅 `status.kind === "blocked"`。与回合结束通知共用「桌面壳 + 开关 + 不在看」
 // 的环境判据；去重由 composable 内部按 (session, code) 负责。
 unsubs.push(subscribeBlockedTurnNotifications(rpc))
-// Held separately from `unsubs` so it survives ChatView unmount (route-surviving
-// session/task events). Deliberately never torn down by onUnmounted.
-let globalRpcUnsub: (() => void) | null = null
 let chatViewDisposed = false
 let composerDockResizeObserver: ResizeObserver | null = null
 let composerDockPinFrame: number | null = null
@@ -4337,7 +4461,9 @@ const composerPlaceholder = computed(() => {
 })
 
 const hasSendContent = computed(() => {
-  return inputText.value.trim().length > 0 || pendingAttachments.value.some(isSendableAttachment)
+  return inputText.value.trim().length > 0
+    || pendingAttachments.value.some(isSendableAttachment)
+    || contextRefs.value.some(ref => ref.kind === 'session_ref')
 })
 const composerHasSendContent = computed(() =>
   replanActive.value ? inputText.value.trim().length > 0 : hasSendContent.value,
@@ -4598,11 +4724,6 @@ const currentChatTitle = computed(() => {
 
 function focusComposer() {
   composerRef.value?.focusTextarea?.()
-}
-
-/** 落地页顶部的模型回显是只读的：点击后滚到输入框并打开唯一可写入口。 */
-function openComposerModelPicker() {
-  composerRef.value?.openModelPicker?.()
 }
 
 /**
@@ -5271,8 +5392,9 @@ onMounted(async () => {
   // config, usage, slash-command, or project-list RPC can enter the Gateway's
   // serialized dispatch queue.
   unsubs.push(chatRpcSubscriptions.subscribe())
-  // Route-surviving subscription: kept alive across unmount (see globalRpcUnsub).
-  globalRpcUnsub = globalRpcSubscriptions.subscribe()
+  // Kept-alive subscription: registered on every mount, torn down by onUnmounted
+  // together with the rest of `unsubs`.
+  unsubs.push(globalRpcSubscriptions.subscribe())
   unsubs.push(chatApprovals.subscribe())
   unsubs.push(metaRuns.subscribe())
   unsubs.push(chatPlans.subscribe())
@@ -5487,11 +5609,6 @@ onUnmounted(() => {
   cancelHistoryAutoRetry()
   unsubs.forEach(fn => fn())
   unsubs = []
-  // NOTE: `globalRpcUnsub` is intentionally NOT invoked here. The route-surviving
-  // session/task/ensemble_progress subscriptions must keep firing after ChatView
-  // leaves the route so the sidebar session list and run-status keep updating in
-  // real time. The handle is retained (read below) so it outlives the view.
-  void globalRpcUnsub
   cleanupPendingQueue()
   cleanupHistory()
   cleanupSessionArtifacts()
@@ -5710,6 +5827,12 @@ watch(
   margin: var(--sp-3) 0 var(--sp-5);
 }
 
+.chat-orch-runs__dropped {
+  margin: 0;
+  color: var(--text-dim);
+  font-size: var(--fs-xs);
+}
+
 /* No shared sr-only utility exists in this repo (each component scopes its
    own), so the completion announcer's clip-out lives here: zero visual
    footprint, still exposed to assistive tech. */
@@ -5760,9 +5883,9 @@ watch(
   position: relative;
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: var(--sp-2);
   min-height: 2px;
-  margin: 10px 0 6px;
+  margin: var(--sp-3) 0 var(--sp-2);
 }
 .chat-status-row::before {
   content: '';
@@ -5791,7 +5914,7 @@ watch(
   display: inline-flex;
   align-items: center;
   height: 18px;
-  padding: 0 6px;
+  padding: 0 var(--sp-2);
   border: 1px solid var(--border);
   border-radius: 999px;
   background: color-mix(in srgb, var(--bg-elevated) 86%, transparent);
@@ -5832,22 +5955,93 @@ watch(
 
 /* Usage telemetry footnote — renders BELOW the composer's AI-generated
    disclaimer. Deliberately small print: muted, centered, never competing
-   with the input surface. */
+   with the input surface. 常态只留一行「本会话 N tok · N 轮」，
+   <details> 展开才补全 ttft / 明细 token / 轮次 / 缓存。 */
 .chat-usage-strip {
   display: flex;
-  flex-wrap: wrap;
-  gap: 4px 14px;
-  padding: 4px 16px 6px;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--sp-1);
+  padding: var(--sp-1) var(--sp-4) var(--sp-2);
   font-size: var(--fs-xs);
   line-height: 1.5;
   color: var(--text-dim);
 }
-.chat-usage-strip--foot { justify-content: center; opacity: 0.85; }
+.chat-usage-strip--foot { justify-items: center; opacity: 0.85; }
+/* summary 即那一行安静小字：去掉默认三角，改成可点开的下划线暗示。 */
+.chat-usage-strip__summary {
+  display: inline-flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: center;
+  gap: var(--sp-1) var(--sp-3);
+  cursor: pointer;
+  list-style: none;
+}
+.chat-usage-strip__summary::-webkit-details-marker { display: none; }
+.chat-usage-strip__sep { color: var(--text-muted); }
+.chat-usage-strip__summary::after {
+  content: '›';
+  margin-left: 2px;
+  color: var(--text-muted);
+  font-size: var(--fs-xs);
+  transition: transform var(--dur-fast, 120ms) var(--ease-standard);
+}
+.chat-usage-strip[open] .chat-usage-strip__summary::after {
+  transform: rotate(90deg);
+}
+/* 展开明细：居中换行的一排小字。 */
+.chat-usage-strip__detail {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: var(--sp-1) var(--sp-4);
+}
 .chat-usage-strip__item { white-space: nowrap; }
 /* 降级说明允许折行：它通常比 token 计数长，nowrap 会把原因截成一截。 */
 .chat-usage-strip__item--warn {
   color: var(--warn);
   white-space: normal;
+}
+@media (prefers-reduced-motion: reduce) {
+  .chat-usage-strip__summary::after { transition: none; }
+}
+
+/* 落地页收束：整列与 hero/建议 chip 同宽（45rem=720px），不再让 composer 比
+   问候列宽（chat-view.css 原 820px 会比 hero 宽 → 左右错位）。script 不动，
+   只在本 scoped 块覆写（同特异性、后置胜出）。 */
+.chat--new-landing .chat-composer {
+  width: var(--landing-col);
+}
+
+/* 「最近打开」降级：从成排 chip 压成一行安静文字——去掉边框/内距/大写标签，
+   保留可点（功能不变），视觉上只是文字链。选择器多带一层 .chat-landing-brand
+   抬高特异性，稳定盖过 EmptyStateChips 自身 scoped 规则。 */
+.chat-landing-brand :deep(.empty-state__recent) {
+  gap: var(--sp-1) var(--sp-3);
+  margin-top: var(--sp-2);
+}
+.chat-landing-brand :deep(.empty-state__recent-label) {
+  font-family: inherit;
+  font-size: var(--fs-2xs);
+  letter-spacing: 0;
+  text-transform: none;
+  color: var(--text-dim);
+}
+.chat-landing-brand :deep(.empty-state__recent-chip) {
+  max-width: 12rem;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--text-dim);
+  font-size: var(--fs-2xs);
+}
+.chat-landing-brand :deep(.empty-state__recent-chip:hover) {
+  background: transparent;
+  border-color: transparent;
+  color: var(--text-muted);
+  text-decoration: underline;
+  text-underline-offset: 2px;
 }
 
 /* Mallow 常驻（聊天页顶栏）：娃娃嵌在 #app-route-header 的 Teleport 内容里，

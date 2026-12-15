@@ -1,0 +1,26 @@
+schema_version: 1
+module_path: core_engine/model_provider_layer/llm_registry_routing
+title: LLM 模型注册路由与三档分层
+scope:
+    - core/src/model/access.rs
+    - core/src/model/dual.rs
+    - core/src/model/tier.rs
+source_files: []
+depends_on: []
+related_to:
+    - path: core_engine/harness_and_ops
+      reason: 编排驱动与外部可观测能力集通过 LLM 注册路由为 Agent 执行选择模型并产出决策审计日志
+kk_module_id: 20730a52-300b-4173-a661-b3742685b696
+kk_cards:
+    architecture_design:
+        id: b8957e54-9f52-45a8-b7fb-13f845c8a8d2
+        title: LLM 模型注册路由与三档分层
+    coding_conventions:
+        id: 2f47d22f-1b84-4629-9fe0-168ac52bf10c
+        title: LLM 模型注册路由与三档分层
+    overview:
+        id: e43c895c-3648-4cf4-8d51-08eb1db45fb1
+        title: LLM 模型注册路由与三档分层
+    tech_stack:
+        id: fbe73370-0ac1-4553-9de8-b9b1a1e3dc33
+        title: LLM 模型注册路由与三档分层

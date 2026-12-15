@@ -2,56 +2,27 @@
   <div class="landing-hero">
     <h1 class="landing-hero__title">{{ t('chat.landingHero.title') }}</h1>
     <p class="landing-hero__subtitle">{{ t('chat.landingHero.subtitle') }}</p>
-    <div class="landing-hero__context">
-      <span
-        class="landing-hero__chip"
-        :title="projectPath || undefined"
-        data-testid="landing-project"
-      >
-        <Icon name="folder" :size="12" aria-hidden="true" />
-        <span class="landing-hero__chip-text" :title="projectLabel">{{ projectLabel }}</span>
-      </span>
-      <span v-if="branchLabel" class="landing-hero__chip" data-testid="landing-branch">
-        <Icon name="gitBranch" :size="12" aria-hidden="true" />
-        <span class="landing-hero__chip-text" :title="branchLabel">{{ branchLabel }}</span>
-      </span>
-      <!-- 模型选择器由 ChatView 注入：本组件保持纯展示，测试与文案改动不牵动 RPC。 -->
-      <slot name="model" />
-    </div>
   </div>
 </template>
 
 <script setup lang="ts">
-import { computed } from 'vue'
+// 落地页问候：只有「标题 + 副标题」两行。
+//
+// 上下文三项（项目 / 分支 / 模型）在落地态各有唯一真源：工作区与分支在
+// ChatComposerContextBar，模型在输入框右簇的唯一可写入口。本组件因此不接收
+// 项目/分支 props 与 model slot，也不渲染「未绑定项目」这类常驻负面状态，
+// 输入区上方不再多出一条横向带。
 import { useI18n } from 'vue-i18n'
-import Icon from '@/components/Icon.vue'
-
-const props = withDefaults(defineProps<{
-  /** 已绑定项目的展示名；为空时显示「未绑定项目」。 */
-  projectName?: string
-  /** 完整路径，仅作为 chip 的 title 提示，不直接展示。 */
-  projectPath?: string
-  branch?: string | null
-  detached?: boolean
-}>(), {
-  projectName: '',
-  projectPath: '',
-  branch: null,
-  detached: false,
-})
 
 const { t } = useI18n()
-
-const projectLabel = computed(() => props.projectName.trim() || t('chat.landingHero.unbound'))
-const branchLabel = computed(() => {
-  if (props.detached) return t('chat.landingHero.detached')
-  return (props.branch || '').trim()
-})
 </script>
 
 <style scoped>
 .landing-hero {
+  /* 落地页是**单列居中**（max 720px）：问候一行 + 副标题一行，composer 在其下。
+     不再是悬在上方的一张大 hero 卡——这里没有边框/底色，只有排好版的文字。 */
   width: var(--landing-col, min(calc(100% - 48px), 45rem));
+  max-width: 45rem;
   margin: 0 auto var(--sp-1);
   display: flex;
   flex-direction: column;
@@ -64,8 +35,10 @@ const branchLabel = computed(() => {
 .landing-hero__title {
   margin: 0;
   font-family: var(--font-display);
-  font-size: clamp(1.5rem, 0.9rem + 1vw, 1.75rem);
+  /* 问候是「一行」，不是与全站 H1 抢位的大标题：收到 1.5rem 档，单行居中。 */
+  font-size: var(--fs-xl);
   font-weight: 600;
+  line-height: 1.2;
   letter-spacing: var(--track-display);
   color: var(--text);
   animation: landing-hero-reveal calc(var(--dur-base) * 2.5) var(--ease-out) both;
@@ -73,44 +46,12 @@ const branchLabel = computed(() => {
 
 .landing-hero__subtitle {
   margin: 0;
-  max-width: 38ch;
+  max-width: 46ch;
   font-size: var(--fs-sm);
   line-height: 1.5;
   color: var(--text-dim);
   animation: landing-hero-reveal calc(var(--dur-base) * 2.5) var(--ease-out) both;
   animation-delay: 30ms;
-}
-
-.landing-hero__context {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: center;
-  gap: 6px;
-  margin-top: var(--sp-2);
-  animation: landing-hero-reveal calc(var(--dur-base) * 2.5) var(--ease-out) both;
-  animation-delay: 60ms;
-}
-
-.landing-hero__chip {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  max-width: min(18rem, 60vw);
-  min-height: 1.625rem;
-  padding: 0.0625rem 0.5rem;
-  border: 1px solid var(--border);
-  border-radius: var(--radius-pill);
-  background: var(--bg-elevated, var(--bg-surface));
-  color: var(--text-muted);
-  font-family: var(--font-mono);
-  font-size: var(--fs-xs);
-}
-
-.landing-hero__chip-text {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 
 @keyframes landing-hero-reveal {
@@ -128,22 +69,17 @@ const branchLabel = computed(() => {
 
 @media (prefers-reduced-motion: reduce) {
   .landing-hero__title,
-  .landing-hero__subtitle,
-  .landing-hero__context {
+  .landing-hero__subtitle {
     animation: none;
   }
 }
 
 /* 竖向空间紧张（≤860px 高的窗口）：副标题是氛围文案，不是操作入口。
-   保留它会让「标题 + 两行副标题 + 三列卡」超过输入区上方那 260–270px，
+   保留它会让「标题 + 副标题 + 三列卡」超过输入区上方那 260–270px，
    落地页再次需要滚动；这里先让副标题退场，保证一屏成立。 */
 @media (max-height: 860px) {
   .landing-hero__subtitle {
     display: none;
-  }
-
-  .landing-hero__context {
-    margin-top: 0;
   }
 }
 

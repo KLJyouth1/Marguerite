@@ -25,6 +25,17 @@ fn main() -> Result<()> {
         std::process::exit(0);
     }
 
+    // 升级第一道防护（P0）：与 core 二进制一致，在读取/写入任何 Config 之前先备份并验证。
+    // 漏掉这一步会让进程停在 UNVERIFIED，`write_json_atomic` 被写闸门全部拒绝，而多数
+    // 调用方把错误吞掉 —— 表现为「对话正常、重启后记忆/配置回到旧值」。
+    if let Err(error) = marguerite_core::persistence::upgrade_guard::startup_preflight() {
+        eprintln!(
+            "[{}] {error}；已拒绝启动，避免在未验证的数据目录上写入",
+            marguerite_core::persistence::upgrade_guard::READ_ONLY
+        );
+        std::process::exit(2);
+    }
+
     // 会话入口叠加「用户选择的模型」（`models.json` active 档案，`model use` 写的就是它）：
     // 执行侧只认 `config.model.*`，不叠加则「切换了模型、TUI 里仍走旧 provider」。
     let config = marguerite_core::model::selector::apply_effective_model(&Config::load()?);

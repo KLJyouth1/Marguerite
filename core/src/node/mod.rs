@@ -37,6 +37,8 @@ use rand::RngCore;
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 
+pub mod scope_map;
+
 /// 配对码有效期（毫秒）。5 分钟够人在手机上抄完并输入，又短到不用考虑长期外泄。
 pub const PAIRING_TTL_MILLIS: i64 = 5 * 60 * 1000;
 /// 配对码长度。6 位 × 32 字母表 ≈ 10 亿组合；配合 [`MAX_PENDING_PAIRINGS`] 与一次性
@@ -273,6 +275,23 @@ fn hash_hint(hash: &str) -> String {
 impl NodeRegistry {
     /// 签发配对码。返回码明文（供展示/生成二维码），满额则拒绝。
     pub fn issue_pairing(&mut self, label: &str, now_ms: i64) -> Result<String, PairingDeny> {
+        self.issue_pairing_with_scopes(label, &DEFAULT_SCOPES, now_ms)
+    }
+
+    /// 签发配对码并指定兑换后拿到的作用域。
+    ///
+    /// 与 [`NodeRegistry::issue_pairing`] 的唯一差别是作用域；`issue_pairing` 保留
+    /// 原签名以免动既有调用方与测试。作用域在**签发时**就定死，兑换路径无法改它
+    /// （纪律 3：作用域不靠自觉）—— 事后调整只能走 [`NodeRegistry::upgrade`]，
+    /// 而 `upgrade` 只对**已配对**设备生效、且只能由桌面主令牌发起。
+    ///
+    /// `Observe` 会被强制补上：没有只读底座的设备等于被锁在门外（与 `upgrade` 同一条理由）。
+    pub fn issue_pairing_with_scopes(
+        &mut self,
+        label: &str,
+        scopes: &[NodeScope],
+        now_ms: i64,
+    ) -> Result<String, PairingDeny> {
         self.prune(now_ms);
         if self
             .pairings
@@ -284,11 +303,20 @@ impl NodeRegistry {
             self.push_event(now_ms, NodeEventKind::PairingDenied, label, "queue_full");
             return Err(PairingDeny::QueueFull);
         }
+        let mut uniq: Vec<NodeScope> = Vec::new();
+        for s in scopes {
+            if !uniq.contains(s) {
+                uniq.push(*s);
+            }
+        }
+        if !uniq.contains(&NodeScope::Observe) {
+            uniq.push(NodeScope::Observe);
+        }
         let code = generate_pairing_code();
         self.pairings.push(Pairing {
             code: code.clone(),
             label: label.to_string(),
-            scopes: DEFAULT_SCOPES.to_vec(),
+            scopes: uniq,
             created_ms: now_ms,
             expires_ms: now_ms + PAIRING_TTL_MILLIS,
             redeemed: false,
@@ -301,10 +329,17 @@ impl NodeRegistry {
     ///
     /// `presented` 允许与签发时的标签不同（手机上自带机型名），落库以 `presented` 为准，
     /// 因为审计要看的是"实际接入的那台设备"。
-    pub fn redeem(&mut self, code: &str, presented: &str, now_ms: i64) -> Result<Grant, PairingDeny> {
-        let idx = match self.pairings.iter().position(|p| {
-            crate::gateway::auth::verify(code, &p.code)
-        }) {
+    pub fn redeem(
+        &mut self,
+        code: &str,
+        presented: &str,
+        now_ms: i64,
+    ) -> Result<Grant, PairingDeny> {
+        let idx = match self
+            .pairings
+            .iter()
+            .position(|p| crate::gateway::auth::verify(code, &p.code))
+        {
             Some(i) => i,
             None => {
                 self.push_event(now_ms, NodeEventKind::PairingDenied, code, "unknown");
@@ -315,11 +350,21 @@ impl NodeRegistry {
         // `self.push_event(.., &p.code, ..)` 是 E0502：共享借用的同时又要可变借用。
         let p = self.pairings[idx].clone();
         if now_ms < p.created_ms {
-            self.push_event(now_ms, NodeEventKind::PairingDenied, &p.code, "clock_behind");
+            self.push_event(
+                now_ms,
+                NodeEventKind::PairingDenied,
+                &p.code,
+                "clock_behind",
+            );
             return Err(PairingDeny::ClockBehind);
         }
         if p.redeemed {
-            self.push_event(now_ms, NodeEventKind::PairingDenied, &p.code, "already_redeemed");
+            self.push_event(
+                now_ms,
+                NodeEventKind::PairingDenied,
+                &p.code,
+                "already_redeemed",
+            );
             return Err(PairingDeny::AlreadyRedeemed);
         }
         if now_ms >= p.expires_ms {
@@ -357,7 +402,12 @@ impl NodeRegistry {
             revoked: false,
         };
         self.devices.push(device.clone());
-        self.push_event(now_ms, NodeEventKind::PairingRedeemed, &device.id, &device.label);
+        self.push_event(
+            now_ms,
+            NodeEventKind::PairingRedeemed,
+            &device.id,
+            &device.label,
+        );
         Ok(Grant {
             device,
             token_plain,
@@ -365,12 +415,21 @@ impl NodeRegistry {
     }
 
     /// 鉴权并顺手刷新 `last_seen_ms`。要求的作用域必须**全部**具备。
-    pub fn authorize(&mut self, token: &str, need: NodeScope, now_ms: i64) -> Result<DeviceNode, AccessDeny> {
+    pub fn authorize(
+        &mut self,
+        token: &str,
+        need: NodeScope,
+        now_ms: i64,
+    ) -> Result<DeviceNode, AccessDeny> {
         if token.is_empty() {
             self.push_event(now_ms, NodeEventKind::AccessDenied, "", "empty_token");
             return Err(AccessDeny::UnknownToken);
         }
-        let idx = match self.devices.iter().position(|d| token_matches(token, &d.token_hash)) {
+        let idx = match self
+            .devices
+            .iter()
+            .position(|d| token_matches(token, &d.token_hash))
+        {
             Some(i) => i,
             None => {
                 let hint = hash_hint(&hash_token(token));
@@ -400,6 +459,53 @@ impl NodeRegistry {
         Ok(d)
     }
 
+    /// 按设备 id 鉴权并刷新 `last_seen_ms`（供 `/ws` 的逐方法判定使用）。
+    ///
+    /// 与 [`NodeRegistry::authorize`] 的差别只在**凭据形态**：那条按令牌哈希查，
+    /// 这条按 id 查 —— 握手阶段已经把令牌换成连接身份，方法级判定不该再拿明文令牌
+    /// 重新比对一遍（多一次哈希比对，且让明文在请求路径上多活一段）。
+    ///
+    /// 语义与 `authorize` 一致：不存在 / 已撤销 / 作用域不足都 fail-closed，
+    /// 且拒绝路径**写事件**。返回是否放行。
+    pub fn authorize_device_by_id(
+        &mut self,
+        device_id: &str,
+        need: NodeScope,
+        now_ms: i64,
+    ) -> bool {
+        let idx = match self.devices.iter().position(|d| d.id == device_id) {
+            Some(i) => i,
+            None => {
+                self.push_event(
+                    now_ms,
+                    NodeEventKind::AccessDenied,
+                    device_id,
+                    "unknown_device",
+                );
+                return false;
+            }
+        };
+        if self.devices[idx].revoked {
+            let id = self.devices[idx].id.clone();
+            self.push_event(now_ms, NodeEventKind::AccessDenied, &id, "revoked");
+            return false;
+        }
+        if !crate::node::scope_map::scope_satisfies(&self.devices[idx].scopes, need) {
+            let id = self.devices[idx].id.clone();
+            self.push_event(
+                now_ms,
+                NodeEventKind::AccessDenied,
+                &id,
+                &format!("scope_missing:{}", need.as_str()),
+            );
+            return false;
+        }
+        self.devices[idx].last_seen_ms = Some(now_ms);
+        let d = self.devices[idx].clone();
+        self.push_event(now_ms, NodeEventKind::AccessGranted, &d.id, need.as_str());
+        true
+    }
+
     /// 撤销一台设备。返回是否真的撤销过（重复撤销返回 false，便于 UI 如实提示）。
     pub fn revoke(&mut self, device_id: &str, now_ms: i64) -> bool {
         let idx = self
@@ -415,6 +521,22 @@ impl NodeRegistry {
             }
             None => false,
         }
+    }
+
+    /// 按设备令牌查台账行（**无论是否已撤销**）；不刷新 `last_seen`、不写事件。
+    ///
+    /// 这是为 `/api/phone/revoke` 的**幂等撤销**准备的：`authorize` 对已撤销设备
+    /// fail-closed 报 `AccessDeny::Revoked`——这对「读取进度」这类访问入口是对的；
+    /// 但「撤销本机配对」的语义里，「早已撤销」本身就是成功终态，若只能走
+    /// `authorize` 就会让手机上第二次点「解除配对」得到 401 +「授权已失效」的
+    /// 误导提示（Net.kt `revoke()` 要的是 200 + `revoked:true`）。
+    pub fn device_by_token(&self, token: &str) -> Option<&DeviceNode> {
+        if token.is_empty() {
+            return None;
+        }
+        self.devices
+            .iter()
+            .find(|d| token_matches(token, &d.token_hash))
     }
 
     /// 升/降作用域。**只能由已鉴权的本机操作发起**（调用方负责先过 authorize 或本地 UI），
@@ -515,8 +637,12 @@ impl BindError {
     pub fn explain(self) -> &'static str {
         match self {
             BindError::NotOptedIn => "局域网访问未开启（默认关闭）。请先在设置里显式放行。",
-            BindError::NoPairedDevice => "已开启局域网但没有任何已配对设备：不会绑定，请先配对一台手机。",
-            BindError::NotPrivateLan => "只允许绑定 RFC1918 内网地址；公网地址与 0.0.0.0 一律拒绝。",
+            BindError::NoPairedDevice => {
+                "已开启局域网但没有任何已配对设备：不会绑定，请先配对一台手机。"
+            }
+            BindError::NotPrivateLan => {
+                "只允许绑定 RFC1918 内网地址；公网地址与 0.0.0.0 一律拒绝。"
+            }
         }
     }
 }
@@ -526,7 +652,11 @@ impl BindError {
 /// 按**成本从低到高**短路：先看开关，再看有没有设备，最后才做地址解析。
 /// 顺序是有意义的 —— 前两条是布尔/计数，第三条要解析 IP；更重要的是，
 /// 「开了开关但没设备」不该把地址合法性拿来做借口。
-pub fn decide_bind(host: &str, opted_in: bool, active_devices: usize) -> Result<BindDecision, BindError> {
+pub fn decide_bind(
+    host: &str,
+    opted_in: bool,
+    active_devices: usize,
+) -> Result<BindDecision, BindError> {
     if crate::audit_store::airgap::is_loopback(host) {
         return Ok(BindDecision::Loopback);
     }
@@ -566,7 +696,8 @@ pub fn load_registry() -> NodeRegistry {
 /// 原子写（同 [`crate::persistence::write_json_atomic`]：先临时文件再 rename）。
 pub fn save_registry(reg: &NodeRegistry) -> Result<(), String> {
     let json = serde_json::to_string_pretty(reg).map_err(|e| format!("序列化失败: {e}"))?;
-    crate::persistence::write_json_atomic(&registry_path(), &json).map_err(|e| format!("写入失败: {e}"))
+    crate::persistence::write_json_atomic(&registry_path(), &json)
+        .map_err(|e| format!("写入失败: {e}"))
 }
 
 /// 把一条节点事件转成治理审计记录（`audit_store` 的哈希链里留下第三方不可抵赖的一行）。
@@ -574,9 +705,14 @@ pub fn to_audit_record(e: &NodeEvent) -> crate::audit_store::AuditRecord {
     let ts = chrono::DateTime::from_timestamp_millis(e.at_ms)
         .map(|t| t.to_rfc3339())
         .unwrap_or_else(|| e.at_ms.to_string());
-    crate::audit_store::AuditRecord::new(ts, "node", format!("node.{}", e.kind.as_str()), &e.target, &e.detail)
+    crate::audit_store::AuditRecord::new(
+        ts,
+        "node",
+        format!("node.{}", e.kind.as_str()),
+        &e.target,
+        &e.detail,
+    )
 }
-
 
 // MAGIC-NUMBERS: 以下常量替代原先散落在调用点的裸数字。
 /// 节点标识渲染的预分配容量。
@@ -606,7 +742,11 @@ mod tests {
                 .all(|ch| CODE_ALPHABET.iter().any(|b| *b as char == ch)),
             "生成的码必须全取自字母表：{c}"
         );
-        assert_ne!(generate_pairing_code(), generate_pairing_code(), "连续两次不应相同");
+        assert_ne!(
+            generate_pairing_code(),
+            generate_pairing_code(),
+            "连续两次不应相同"
+        );
     }
 
     #[test]
@@ -672,7 +812,9 @@ mod tests {
         // 过期后腾出的位置可以复用（而不是永久堵死）。
         let pruned = r.prune(T0 + PAIRING_TTL_MILLIS + 1);
         assert_eq!(pruned, MAX_PENDING_PAIRINGS);
-        assert!(r.issue_pairing("fresh", T0 + PAIRING_TTL_MILLIS + 2).is_ok());
+        assert!(r
+            .issue_pairing("fresh", T0 + PAIRING_TTL_MILLIS + 2)
+            .is_ok());
     }
 
     #[test]
@@ -683,7 +825,11 @@ mod tests {
         let tok = g.token_plain.clone();
 
         let seen = r.authorize(&tok, NodeScope::Observe, T0 + 5000).unwrap();
-        assert_eq!(seen.last_seen_ms, Some(T0 + 5000), "成功鉴权必须刷新在网时刻");
+        assert_eq!(
+            seen.last_seen_ms,
+            Some(T0 + 5000),
+            "成功鉴权必须刷新在网时刻"
+        );
 
         // 默认作用域只有 Observe：Command 在兑换路径上拿不到。
         assert_eq!(
@@ -736,7 +882,10 @@ mod tests {
         for h in ["127.0.0.1", "localhost", "::1"] {
             assert_eq!(decide_bind(h, false, 0), Ok(BindDecision::Loopback), "{h}");
         }
-        assert_eq!(decide_bind("192.168.1.10", false, 3), Err(BindError::NotOptedIn));
+        assert_eq!(
+            decide_bind("192.168.1.10", false, 3),
+            Err(BindError::NotOptedIn)
+        );
         assert_eq!(
             decide_bind("192.168.1.10", true, 0),
             Err(BindError::NoPairedDevice),
@@ -747,13 +896,29 @@ mod tests {
             Ok(BindDecision::PrivateLan)
         );
         for h in ["0.0.0.0", "8.8.8.8", "179.96.0.9", "not-an-host", ""] {
-            assert_eq!(decide_bind(h, true, 1), Err(BindError::NotPrivateLan), "{h}");
+            assert_eq!(
+                decide_bind(h, true, 1),
+                Err(BindError::NotPrivateLan),
+                "{h}"
+            );
         }
         // 172.16/12 只在 16..=31 段内算内网
-        assert_eq!(decide_bind("172.15.0.1", true, 1), Err(BindError::NotPrivateLan));
-        assert_eq!(decide_bind("172.32.0.1", true, 1), Err(BindError::NotPrivateLan));
-        assert_eq!(decide_bind("172.20.0.1", true, 1), Ok(BindDecision::PrivateLan));
-        assert_eq!(decide_bind("10.1.2.3", true, 1), Ok(BindDecision::PrivateLan));
+        assert_eq!(
+            decide_bind("172.15.0.1", true, 1),
+            Err(BindError::NotPrivateLan)
+        );
+        assert_eq!(
+            decide_bind("172.32.0.1", true, 1),
+            Err(BindError::NotPrivateLan)
+        );
+        assert_eq!(
+            decide_bind("172.20.0.1", true, 1),
+            Ok(BindDecision::PrivateLan)
+        );
+        assert_eq!(
+            decide_bind("10.1.2.3", true, 1),
+            Ok(BindDecision::PrivateLan)
+        );
     }
 
     /// 在用设备封顶：满员时拒发新配对；撤销行留在台账（占历史不占名额），
@@ -811,7 +976,9 @@ mod tests {
         }
         assert_eq!(r.active_device_count(), 0, "撤销后一个都不该算在用");
         // 再铺满一轮 ⇒ 行数正好触顶（16 条撤销历史 + 16 条在用）。
-        let round2: Vec<String> = (0..MAX_DEVICES as i64).map(|i| pair(&mut r, 200 + i)).collect();
+        let round2: Vec<String> = (0..MAX_DEVICES as i64)
+            .map(|i| pair(&mut r, 200 + i))
+            .collect();
         assert_eq!(r.devices().len(), MAX_LEDGER_ROWS);
         assert_eq!(r.active_device_count(), MAX_DEVICES);
 
@@ -848,7 +1015,10 @@ mod tests {
         );
         assert_eq!(r.events.back().unwrap().kind, NodeEventKind::AccessDenied);
         let dumped = serde_json::to_string(&r.events).unwrap();
-        assert!(!dumped.contains(&g.token_plain), "事件里不得出现明文设备令牌");
+        assert!(
+            !dumped.contains(&g.token_plain),
+            "事件里不得出现明文设备令牌"
+        );
         assert!(
             !dumped.contains(&g.device.token_hash),
             "事件里连完整令牌哈希都不该出现（只留 8 位前缀做线索）"
@@ -904,12 +1074,122 @@ mod tests {
         assert_eq!(rec.method, "node.revoked");
         assert_eq!(rec.target, "node-x");
         assert_eq!(rec.result, "我的手机");
-        assert!(rec.timestamp.ends_with("Z") || rec.timestamp.contains('+'), "应为 RFC3339: {}", rec.timestamp);
+        assert!(
+            rec.timestamp.ends_with("Z") || rec.timestamp.contains('+'),
+            "应为 RFC3339: {}",
+            rec.timestamp
+        );
+    }
+
+    /// `device_by_token` 是撤销端点的定位入口：命中**含已撤销行**（幂等撤销的前提），
+    /// 且不产生任何副作用（不刷 last_seen、不写事件账）。
+    #[test]
+    fn device_by_token_finds_revoked_rows_without_side_effects() {
+        let mut r = NodeRegistry::default();
+        let code = r.issue_pairing("手机", T0).unwrap();
+        let g = r.redeem(&code, "手机", T0).unwrap();
+        let tok = g.token_plain.clone();
+
+        let found = r.device_by_token(&tok).expect("兑换后必须查得到");
+        assert_eq!(found.id, g.device.id);
+        assert_eq!(found.last_seen_ms, None, "定位查询不得刷新在网时刻");
+        assert!(!found.revoked);
+
+        r.revoke(&g.device.id, T0 + 1);
+        let found = r
+            .device_by_token(&tok)
+            .expect("撤销行仍须可定位（幂等撤销）");
+        assert!(found.revoked);
+
+        assert!(r.device_by_token("").is_none(), "空令牌不得命中");
+        assert!(r.device_by_token("bogus").is_none());
     }
 
     fn isolated_dir() -> PathBuf {
         let dir = std::env::temp_dir().join(format!("marguerite-node-{}", uuid::Uuid::new_v4()));
         std::fs::create_dir_all(&dir).unwrap();
         dir
+    }
+
+    /// `decide_bind` 的三条否定判据必须逐条钉死——监听地址是整个远程控制面的
+    /// 第一道闸，判据只能靠测试守着，不能靠「读代码看起来对」。
+    ///
+    /// 三重与（显式 opt-in ∧ 至少一台未撤销设备 ∧ RFC1918）缺一条就必须拒绝，
+    /// 而回环永远放行（否则桌面端本身起不来）。
+    #[test]
+    fn p0_decide_bind_rejects_public_and_unopted_and_deviceless() {
+        // 回环：无论开关与设备数如何都放行，且归一化成 Loopback。
+        for host in ["127.0.0.1", "127.0.0.2", "::1", "localhost"] {
+            assert_eq!(
+                decide_bind(host, false, 0).unwrap(),
+                BindDecision::Loopback,
+                "回环地址 {host} 必须无条件放行"
+            );
+            assert_eq!(
+                decide_bind(host, true, 3).unwrap(),
+                BindDecision::Loopback,
+                "回环地址 {host} 即使开了开关也仍按回环处理"
+            );
+        }
+
+        // 判据一：没开开关 → 拒绝，哪怕地址是私网且已配对。
+        assert!(
+            matches!(
+                decide_bind("192.168.1.10", false, 2),
+                Err(BindError::NotOptedIn)
+            ),
+            "未显式 opt-in 必须拒绝，不能因为「地址是私网且有设备」就放行"
+        );
+
+        // 判据二：开了开关但零设备 → 拒绝（纯多开一个口子，没有收益）。
+        assert!(
+            matches!(
+                decide_bind("192.168.1.10", true, 0),
+                Err(BindError::NoPairedDevice)
+            ),
+            "零未撤销设备必须拒绝"
+        );
+
+        // 判据三：开关 ∧ 设备都有，但地址不是 RFC1918 → 拒绝。
+        // `0.0.0.0` 是「所有网卡」，一旦放行等于把回环之外的口子全开，必须判红。
+        for host in ["0.0.0.0", "8.8.8.8", "203.0.113.7", "not-an-ip"] {
+            assert!(
+                matches!(decide_bind(host, true, 2), Err(BindError::NotPrivateLan)),
+                "{host} 不在 RFC1918 内，必须拒绝"
+            );
+        }
+
+        // 三条同时成立才放行，且返回 PrivateLan（调用方据此保留用户请求的地址）。
+        for host in ["10.0.0.5", "172.16.4.9", "172.31.255.254", "192.168.1.10"] {
+            assert_eq!(
+                decide_bind(host, true, 1).unwrap(),
+                BindDecision::PrivateLan,
+                "{host} 属于 RFC1918 且三条判据齐备，必须放行"
+            );
+        }
+
+        // 边界：172.15/172.32 不在 172.16.0.0/12 内，必须拒绝（防「看着像私网」误放）。
+        for host in ["172.15.0.1", "172.32.0.1"] {
+            assert!(
+                matches!(decide_bind(host, true, 1), Err(BindError::NotPrivateLan)),
+                "{host} 不属于 172.16.0.0/12，必须拒绝"
+            );
+        }
+    }
+
+    /// `BindError` 的两个出口都必须能给出**可读**原因：日志里只写枚举名等于没写。
+    #[test]
+    fn p0_bind_error_reasons_are_human_readable() {
+        for err in [
+            BindError::NotOptedIn,
+            BindError::NoPairedDevice,
+            BindError::NotPrivateLan,
+        ] {
+            assert!(!err.as_str().is_empty());
+            assert!(
+                err.explain().chars().count() > 10,
+                "{err:?} 的 explain 必须是一句人能读懂的话"
+            );
+        }
     }
 }

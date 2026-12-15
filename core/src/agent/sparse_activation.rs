@@ -529,10 +529,7 @@ impl CapabilityRouter {
         let task_class = TaskClass::classify(task_text);
         let inner = self.inner.lock().unwrap_or_else(|e| e.into_inner());
         let route = inner.sessions.get(session)?;
-        if !route.mixed
-            || route.replan_pending
-            || route.task_class != task_class.as_str()
-        {
+        if !route.mixed || route.replan_pending || route.task_class != task_class.as_str() {
             return None;
         }
         Some(ActivationDecision::from_decision(route.decision.clone()))
@@ -590,14 +587,7 @@ impl CapabilityRouter {
             .map_or(1, |route| route.revision.saturating_add(1));
 
         let mut decision = compute_decision(
-            &inner,
-            session,
-            phase,
-            revision,
-            task_class,
-            task_text,
-            budget,
-            candidates,
+            &inner, session, phase, revision, task_class, task_text, budget, candidates,
         );
         record_selection(&mut inner, &mut decision);
 
@@ -910,33 +900,13 @@ fn compute_decision(
         sort_by_score(&mut tools);
         sort_by_score(&mut skills);
         sort_by_score(&mut other);
-        take_optional(
-            tools,
-            budget.tool_limit(),
-            &mut selected,
-            &mut excluded,
-        );
-        take_optional(
-            skills,
-            budget.skill_limit(),
-            &mut selected,
-            &mut excluded,
-        );
+        take_optional(tools, budget.tool_limit(), &mut selected, &mut excluded);
+        take_optional(skills, budget.skill_limit(), &mut selected, &mut excluded);
         // 专家/MCP 归到工具预算，避免出现第三套上限。
-        take_optional(
-            other,
-            budget.tool_limit(),
-            &mut selected,
-            &mut excluded,
-        );
+        take_optional(other, budget.tool_limit(), &mut selected, &mut excluded);
     } else {
         sort_by_score(&mut optional);
-        take_optional(
-            optional,
-            budget.tool_limit(),
-            &mut selected,
-            &mut excluded,
-        );
+        take_optional(optional, budget.tool_limit(), &mut selected, &mut excluded);
     }
 
     let selected_tokens = candidates
@@ -1183,10 +1153,14 @@ fn load_stats(path: &Path) -> Option<StatsFile> {
 
 fn flush_stats(path: &Path, stats: &StatsFile) {
     if let Some(parent) = path.parent() {
-        let _ = std::fs::create_dir_all(parent);
+        if let Err(err) = std::fs::create_dir_all(parent) {
+            tracing::debug!(error = %err, path = %parent.display(), "稀疏激活统计目录创建失败");
+        }
     }
     if let Ok(text) = serde_json::to_string_pretty(stats) {
-        let _ = std::fs::write(path, text);
+        if let Err(err) = std::fs::write(path, text) {
+            tracing::debug!(error = %err, path = %path.display(), "稀疏激活统计写入失败");
+        }
     }
 }
 
@@ -1673,7 +1647,6 @@ pub fn rpc_usage(params: &Value) -> Value {
     CapabilityRouter::global().usage_report(days, &known)
 }
 
-
 /// 关键词权重基准档：命中即 +3，强信号 +5/+4 另行标注。
 const KEYWORD_WEIGHT_BASE: i32 = 3;
 
@@ -1898,7 +1871,13 @@ mod tests {
                 "{on_demand} 应留给 top-k/发现器，不要挤占常驻面"
             );
         }
-        for demoted in ["apply_patch", "grep", "code_exec", "reuse_search", "browser"] {
+        for demoted in [
+            "apply_patch",
+            "grep",
+            "code_exec",
+            "reuse_search",
+            "browser",
+        ] {
             assert!(!is_core_tool(demoted), "{demoted} 必须移出核心");
         }
         let router = temp_router("core8");
@@ -1930,7 +1909,11 @@ mod tests {
             search.contains("tool:grep"),
             "检索类任务没有把 grep 判给 top-k：{:?}（excluded={:?}）",
             search.selected_ids(),
-            search.excluded.iter().map(|e| (&e.id, &e.reason)).collect::<Vec<_>>()
+            search
+                .excluded
+                .iter()
+                .map(|e| (&e.id, &e.reason))
+                .collect::<Vec<_>>()
         );
     }
 
@@ -2227,7 +2210,10 @@ mod tests {
 
     #[test]
     fn wps_ppt_is_office_not_desktop() {
-        assert_eq!(TaskClass::classify("使用我电脑的WPS做一个PPT"), TaskClass::Office);
+        assert_eq!(
+            TaskClass::classify("使用我电脑的WPS做一个PPT"),
+            TaskClass::Office
+        );
         assert_eq!(
             TaskClass::classify("操控我的电脑打开WPS做一份SWOT分析"),
             TaskClass::Desktop

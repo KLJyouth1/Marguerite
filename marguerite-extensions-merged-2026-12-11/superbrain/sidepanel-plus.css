@@ -1,0 +1,63 @@
+/* 超脑 0.2.2 增量样式：值班摘要、告警操作按钮、晨报卡片。
+   只复用 sidepanel-muse.css 的变量与节奏，不新造配色。 */
+.metrics {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+  margin: 10px 0 4px;
+}
+.metric {
+  border: 1px solid var(--line, #2b2b33);
+  border-radius: 12px;
+  background: var(--card, rgba(255, 255, 255, 0.03));
+  padding: 10px 8px;
+  text-align: center;
+}
+.metric b {
+  display: block;
+  font-size: 18px;
+  line-height: 1.1;
+  color: var(--ink, #ececf1);
+}
+.metric span {
+  display: block;
+  margin-top: 4px;
+  font-size: 11px;
+  color: var(--muted, #8d8d99);
+}
+.item .acts {
+  display: flex;
+  gap: 6px;
+  margin-top: 7px;
+}
+.mini {
+  appearance: none;
+  border: 1px solid var(--line, #34343c);
+  background: transparent;
+  color: var(--ink, #ececf1);
+  border-radius: 8px;
+  padding: 3px 9px;
+  font-size: 11.5px;
+  cursor: pointer;
+}
+.mini:hover { border-color: var(--gold, #c9a86a); color: var(--gold, #c9a86a); }
+.mini.danger:hover { border-color: #f87171; color: #f87171; }
+.digest {
+  margin: 10px 0 6px;
+  border: 1px solid var(--line, #2b2b33);
+  border-radius: 12px;
+  padding: 12px;
+  background: var(--card, rgba(255, 255, 255, 0.03));
+  font-size: 12.5px;
+  line-height: 1.7;
+  color: var(--ink, #ececf1);
+}
+.digest ul { margin: 6px 0 0; padding-left: 18px; }
+.digest li { margin: 3px 0; color: var(--muted, #b9b9c3); }
+.quick-links {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  margin-top: 8px;
+}
+.quick-links .btn { width: 100%; }

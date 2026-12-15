@@ -166,7 +166,10 @@ mod tests {
 
     #[test]
     fn cancellation_codes_are_distinct() {
-        assert_eq!(CancellationPoint::BeforeDispatch.code(), "ABORTED_BEFORE_DISPATCH");
+        assert_eq!(
+            CancellationPoint::BeforeDispatch.code(),
+            "ABORTED_BEFORE_DISPATCH"
+        );
         assert_eq!(CancellationPoint::AfterDispatch.code(), "ABORTED");
         assert_ne!(
             CancellationPoint::BeforeDispatch.code(),

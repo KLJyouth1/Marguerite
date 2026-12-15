@@ -137,8 +137,7 @@ impl PatchLayer {
 
         let mut files: Vec<PathBuf> = Vec::new();
         for entry in rd {
-            let entry =
-                entry.with_context(|| format!("遍历 patch 目录失败: {}", dir.display()))?;
+            let entry = entry.with_context(|| format!("遍历 patch 目录失败: {}", dir.display()))?;
             let path = entry.path();
             let is_patch = path
                 .file_name()
@@ -182,10 +181,7 @@ impl PatchLayer {
             diags.push(PatchDiagnostic::new(
                 "patch.bad_schema",
                 &self.target,
-                format!(
-                    "schema `{}` 不合法，应为 `{}`",
-                    self.schema, PATCH_SCHEMA
-                ),
+                format!("schema `{}` 不合法，应为 `{}`", self.schema, PATCH_SCHEMA),
             ));
         }
 
@@ -730,7 +726,11 @@ mod tests {
 
         assert!(report.applied.is_empty());
         assert_eq!(report.errors.len(), 1, "errors={:?}", report.errors);
-        assert!(report.errors[0].1.contains("ghost"), "{:?}", report.errors[0]);
+        assert!(
+            report.errors[0].1.contains("ghost"),
+            "{:?}",
+            report.errors[0]
+        );
         assert!(!slot.contains("cmd.x"), "悬空 target 不得注册任何槽位");
     }
 
@@ -794,7 +794,10 @@ mod tests {
         assert_eq!(d.kind, SlotKind::Command);
         assert_eq!(d.source.as_deref(), Some("plug"));
         assert_eq!(d.declared_slot.as_deref(), Some("tools"));
-        assert_eq!(d.description, "plug", "无 label 时 description 回落到 target");
+        assert_eq!(
+            d.description, "plug",
+            "无 label 时 description 回落到 target"
+        );
         assert!(d.requires_approval);
     }
 

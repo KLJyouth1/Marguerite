@@ -177,7 +177,10 @@ mod tests {
             crate::codeintel::repo_map::R1_OWNER,
             "R1 终态只能由 CodeIntel::repo_map 盖章: {map}"
         );
-        assert_eq!(map["provenance"]["upstream"], crate::codeintel::repo_map::R0_OWNER);
+        assert_eq!(
+            map["provenance"]["upstream"],
+            crate::codeintel::repo_map::R0_OWNER
+        );
         assert_eq!(map["provenance"]["cache"], "miss");
         assert_eq!(map["provenance"]["semanticEdges"], false);
         assert_eq!(

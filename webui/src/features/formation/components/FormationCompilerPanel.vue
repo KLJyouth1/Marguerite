@@ -154,7 +154,7 @@
         <div v-if="compiled.unsupportedToggles.length" class="summary-block" data-testid="formation-unsupported">
           <span class="summary-block__label">{{ C.compiler.unsupportedLabel }}</span>
           <div class="facet-list">
-            <span v-for="item in compiled.unsupportedToggles" :key="item" class="facet-chip">{{ item }}</span>
+            <span v-for="item in compiled.unsupportedToggles" :key="item" class="facet-chip">{{ toggleText(item) }}</span>
           </div>
         </div>
 
@@ -179,7 +179,7 @@
 
 <script setup lang="ts">
 import { computed } from 'vue'
-import { C, ROLE_META } from '../copy'
+import { C, ROLE_META, toggleText } from '../copy'
 import type { CompiledFormation, FormationBoolKey, FormationConfig } from '../types'
 import FormationSwitchRow from './FormationSwitchRow.vue'
 
@@ -197,7 +197,9 @@ const emit = defineEmits<{
 
 type BoolRow = { key: FormationBoolKey; label: string; hint: string }
 
-const BOOL_ROWS: BoolRow[] = [
+// C.* 是响应式 getter（读时解析当前 locale）；必须在 computed 里取值，
+// 不能在 setup 顶层快照成字符串，否则 locale 切换后开关名不刷新。
+const boolRows = computed<BoolRow[]>(() => [
   { key: 'mainAgent', label: C.compiler.switchMainAgent, hint: C.compiler.hintMainAgent },
   { key: 'multiModel', label: C.compiler.switchMultiModel, hint: C.compiler.hintMultiModel },
   { key: 'expertTeam', label: C.compiler.switchExpertTeam, hint: C.compiler.hintExpertTeam },
@@ -206,12 +208,12 @@ const BOOL_ROWS: BoolRow[] = [
   { key: 'experience', label: C.compiler.switchExperience, hint: C.compiler.hintExperience },
   { key: 'knowledgeBase', label: C.compiler.switchKnowledgeBase, hint: C.compiler.hintKnowledgeBase },
   { key: 'toolDomain', label: C.compiler.switchToolDomain, hint: C.compiler.hintToolDomain },
-]
+])
 
-const skeletonTop = computed(() => BOOL_ROWS.filter((row) => row.key === 'mainAgent' || row.key === 'multiModel'))
-const skeletonTail = computed(() => BOOL_ROWS.filter((row) => row.key === 'expertTeam' || row.key === 'swarm'))
+const skeletonTop = computed(() => boolRows.value.filter((row) => row.key === 'mainAgent' || row.key === 'multiModel'))
+const skeletonTail = computed(() => boolRows.value.filter((row) => row.key === 'expertTeam' || row.key === 'swarm'))
 const contextRows = computed(() =>
-  BOOL_ROWS.filter(
+  boolRows.value.filter(
     (row) => row.key === 'memory' || row.key === 'experience' || row.key === 'knowledgeBase' || row.key === 'toolDomain',
   ),
 )
@@ -316,7 +318,7 @@ function formatNumber(value: number): string {
   color: var(--text-muted);
   font-size: var(--fs-xs);
   line-height: 1.5;
-  margin: 4px 0 0;
+  margin: var(--sp-1) 0 0;
 }
 
 .summary-block {
@@ -436,8 +438,8 @@ function formatNumber(value: number): string {
   color: var(--text);
   display: inline-flex;
   font-size: var(--fs-xs);
-  gap: 6px;
-  padding: 4px 10px 4px 8px;
+  gap: var(--sp-2);
+  padding: var(--sp-1) var(--sp-3) var(--sp-1) var(--sp-2);
 }
 
 .role-chip--lead {

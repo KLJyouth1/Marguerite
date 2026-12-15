@@ -1,0 +1,7 @@
+/* Fixture (negative): a document colour bound to a variable name that is not a
+   registered document token. The token layer must not become a place where an
+   invented name can smuggle a document colour in. */
+:root {
+  --vb-brand-brown: #5C3A1A;
+  --doc-heading: #5C3A1A;
+}

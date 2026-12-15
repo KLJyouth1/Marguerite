@@ -23,9 +23,11 @@
             v-model="railQuery"
             type="search"
             class="settings-rail__search-input"
+            data-testid="settings-search-input"
             :placeholder="t('settings.dialog.searchPlaceholder')"
             :aria-label="t('settings.dialog.searchPlaceholder')"
-            @keydown.enter.prevent="selectFirstRailMatch"
+            aria-controls="settings-search-results"
+            @keydown.enter.prevent="selectFirstSearchResult"
             @keydown.esc.stop.prevent="clearRailSearch"
           />
           <button
@@ -39,7 +41,43 @@
             <Icon name="x" :size="12" />
           </button>
         </div>
-        <nav ref="railRef" v-roving-tabs class="settings-rail" role="tablist" :aria-label="t('settings.dialog.sections')" :aria-orientation="railOrientation">
+        <div
+          v-if="normalizedRailQuery && searchResults.length"
+          id="settings-search-results"
+          class="settings-search-results"
+          role="listbox"
+          :aria-label="t('settings.dialog.searchResults')"
+        >
+          <button
+            v-for="result in searchResults"
+            :key="result.key"
+            type="button"
+            role="option"
+            class="settings-search-result"
+            :class="{ 'is-active': result.section === activeRailSection && result.groupId === activeGroupId }"
+            :aria-selected="result.section === activeRailSection && result.groupId === activeGroupId ? 'true' : 'false'"
+            :data-testid="result.groupId ? `settings-search-result-group-${result.groupId}` : `settings-search-result-section-${result.section}`"
+            @click="selectSearchResult(result)"
+          >
+            <span class="settings-search-result__title">{{ result.title }}</span>
+            <span class="settings-search-result__section">{{ t('settings.rail.' + result.section) }}</span>
+          </button>
+        </div>
+        <p
+          v-if="normalizedRailQuery && searchResults.length === 0"
+          class="settings-rail__empty settings-search-empty"
+          role="status"
+          data-testid="settings-search-empty"
+        >
+          {{ t('settings.dialog.searchEmpty') }}
+          <button
+            type="button"
+            class="settings-search-empty__clear"
+            data-testid="settings-search-empty-clear"
+            @click="clearRailSearch"
+          >{{ t('settings.dialog.searchClear') }}</button>
+        </p>
+        <nav v-else ref="railRef" v-roving-tabs class="settings-rail" role="tablist" :aria-label="t('settings.dialog.sections')" :aria-orientation="railOrientation">
           <template v-for="(s, i) in filteredSections" :key="s.id">
             <!-- Presentational group eyebrow: labels the rail without adding a
                  tab stop. Rendered when the group changes so each bin is headed
@@ -71,14 +109,21 @@
             </button>
           </template>
         </nav>
-        <p v-if="railQuery && filteredSections.length === 0" class="settings-rail__empty">
-          {{ t('settings.dialog.searchEmpty') }}
-        </p>
         </div>
 
         <div class="settings-main">
           <header class="settings-modal__head">
             <h2 id="settings-modal-title" class="settings-modal__title">{{ t('settings.dialog.title') }}</h2>
+            <button
+              v-if="returnToSearchVisible"
+              type="button"
+              class="btn btn--ghost settings-search-return"
+              data-testid="settings-search-return"
+              @click="returnToSearchResults"
+            >
+              <Icon name="chevronLeft" :size="14" aria-hidden="true" />
+              {{ t('settings.dialog.returnToSearchResults') }}
+            </button>
             <button
               ref="closeBtn"
               type="button"
@@ -113,6 +158,10 @@
                when the gateway is down and config never loaded. -->
           <DesktopRuntimePanel v-else-if="section === 'runtime' && isDesktop" />
 
+          <!-- 多屏布局（window.monitors / list / open / place / close）：RPC 动作面，
+               不依赖 config readiness；没有桌面宿主时面板内部如实降级。 -->
+          <WindowLayoutPanel v-else-if="section === 'windows' && isDesktop" />
+
           <!-- Memory import is an action flow with its own RPC capability gate,
                rather than a config-backed form. It remains usable even when
                readiness catalog loading is unavailable. -->
@@ -136,10 +185,27 @@
                Like Sandbox/Connection it renders regardless of config load. -->
           <SettingsDoctorPanel v-else-if="section === 'doctor'" />
 
+          <!-- 手机配对（node.pairing.issue / node.devices.list / node.device.revoke）：
+               同为 RPC 动作面，不依赖 config readiness；旧网关缺方法时面板内部降级。 -->
+          <PhonePairingPanel v-else-if="section === 'devices'" />
+
+          <!-- 会话空间：会话引用（session_refs.*）与会话人格（session.persona.*）。
+               两者都是 RPC 动作面（非 config 表单），不依赖 readiness / dirty 栏，
+               所以放在 loaded 门禁之前，网关未加载完也能打开。 -->
+          <template v-else-if="section === 'sessionSpace'">
+            <SessionRefsPanel />
+            <SessionPersonaPanel />
+            <BriefProfilesPanel />
+          </template>
+
           <!-- Optional cross-installation discovery is deliberately mounted
                only when the user opens this section. It never runs at app or
                Settings-dialog startup. -->
           <DataMigrationPanel v-else-if="section === 'dataMigration'" />
+
+          <!-- P0-4 本地用量统计：只读本机台账的 RPC 面，不依赖 config readiness，
+               所以放在 loaded 门禁之前。 -->
+          <LocalUsagePanel v-else-if="section === 'localUsage'" />
 
           <!-- Config-backed sections wait for readiness so their baselines are
                final before any field can be edited. -->
@@ -326,6 +392,9 @@ import SettingsKeyboardPanel from '@/components/settings/SettingsKeyboardPanel.v
 import SettingsAdvancedPanel from '@/components/settings/SettingsAdvancedPanel.vue'
 import SettingsPlanPanel from '@/components/settings/SettingsPlanPanel.vue'
 import SettingsMemoryPanel from '@/components/settings/SettingsMemoryPanel.vue'
+import RecentActivityPanel from '@/components/settings/RecentActivityPanel.vue'
+import BudgetPanel from '@/components/settings/BudgetPanel.vue'
+import TaskCostPanel from '@/components/settings/TaskCostPanel.vue'
 import CrossProjectMemoryPanel from '@/components/settings/CrossProjectMemoryPanel.vue'
 import AssistantPanel from '@/components/settings/AssistantPanel.vue'
 import KnowledgeBasePanel from '@/components/settings/KnowledgeBasePanel.vue'
@@ -334,8 +403,14 @@ import ProfileCard from '@/components/settings/ProfileCard.vue'
 import ExpertsPanel from '@/components/settings/ExpertsPanel.vue'
 import SandboxSettingsPanel from '@/components/settings/SandboxSettingsPanel.vue'
 import SettingsDoctorPanel from '@/components/settings/SettingsDoctorPanel.vue'
+import PhonePairingPanel from '@/components/settings/PhonePairingPanel.vue'
+import SessionRefsPanel from '@/components/settings/SessionRefsPanel.vue'
+import SessionPersonaPanel from '@/components/settings/SessionPersonaPanel.vue'
+import BriefProfilesPanel from '@/components/settings/BriefProfilesPanel.vue'
 import DesktopRuntimePanel from '@/components/settings/DesktopRuntimePanel.vue'
+import WindowLayoutPanel from '@/components/settings/WindowLayoutPanel.vue'
 import DataMigrationPanel from '@/components/settings/DataMigrationPanel.vue'
+import LocalUsagePanel from '@/components/settings/LocalUsagePanel.vue'
 import SettingsExtensionsPanel from '@/components/settings/SettingsExtensionsPanel.vue'
 import SettingsHubPanel from '@/components/settings/SettingsHubPanel.vue'
 import type { DestinationSectionId } from '@/components/settings/settingsDestinations'
@@ -344,7 +419,14 @@ import TaskQueuePanel from '@/components/settings/TaskQueuePanel.vue'
 import UpdateSourcePanel from '@/components/settings/UpdateSourcePanel.vue'
 import { useSetupCatalog, SETTINGS_SECTIONS } from '@/composables/setup/useSetupCatalog'
 import { parseProviderHash, sectionFromRouteParam } from '@/composables/setup/useSettingsSection'
-import { filterSettingsSections } from '@/utils/settings/search'
+import { filterSettingsSections, settingsSectionKeywords } from '@/utils/settings/search'
+import {
+  findSettingGroup,
+  parseSettingGroupHash,
+  searchSettingGroups,
+  SETTING_GROUPS,
+  type SettingSearchResult,
+} from '@/utils/settings/settingGroups'
 import { useConfirm } from '@/composables/useConfirm'
 import { usePlatform } from '@/platform'
 import '@/styles/settings-forms.css'
@@ -451,19 +533,59 @@ const modalRef = ref<HTMLElement | null>(null)
 const railRef = ref<HTMLElement | null>(null)
 const railSearchRef = ref<HTMLInputElement | null>(null)
 const railQuery = ref('')
+const normalizedRailQuery = computed(() => railQuery.value.trim())
 const filteredSections = computed(() => filterSettingsSections(
   visibleSections.value.map(s => ({ ...s, label: t('settings.rail.' + s.id) })),
   railQuery.value,
 ))
+const groupTitles = computed<Record<string, string>>(() => Object.fromEntries(
+  SETTING_GROUPS.map(group => [group.id, t(group.titleKey)]),
+))
+const searchResults = computed<SettingSearchResult[]>(() => searchSettingGroups(
+  railQuery.value,
+  groupTitles.value,
+  visibleSections.value.map(s => ({
+    id: s.id,
+    label: t('settings.rail.' + s.id),
+    keywords: settingsSectionKeywords(s.id),
+  })),
+))
+const activeGroupId = ref<string | null>(null)
+const lastSearchQuery = ref('')
+const returnToSearchVisible = computed(() => Boolean(lastSearchQuery.value && !normalizedRailQuery.value))
 
 function clearRailSearch() {
   railQuery.value = ''
+  lastSearchQuery.value = ''
+  activeGroupId.value = null
   railSearchRef.value?.focus()
 }
 
-function selectFirstRailMatch() {
-  const first = filteredSections.value[0]
-  if (first) selectSection(first.id)
+function selectFirstSearchResult() {
+  const first = searchResults.value[0]
+  if (first) selectSearchResult(first)
+}
+
+function selectSearchResult(result: SettingSearchResult) {
+  lastSearchQuery.value = railQuery.value.trim()
+  railQuery.value = ''
+  if (result.groupId) {
+    void navigateToGroup(result.section, result.groupId, true)
+  } else {
+    activeGroupId.value = null
+    selectSection(result.section)
+    if (route.hash) void router.replace({ path: `/settings/${result.section}` })
+  }
+}
+
+function returnToSearchResults() {
+  railQuery.value = lastSearchQuery.value
+  lastSearchQuery.value = ''
+  activeGroupId.value = null
+  railSearchRef.value?.focus()
+  if (route.hash.startsWith('#group-')) {
+    void router.replace({ path: `/settings/${section.value}` })
+  }
 }
 const panelRef = ref<HTMLElement | null>(null)
 const closeBtn = ref<HTMLButtonElement | null>(null)
@@ -605,6 +727,74 @@ function selectSection(id: string) {
   if (route.params.section !== id) {
     void router.replace({ path: `/settings/${id}` })
   }
+}
+
+// Group deep links reuse the existing section route and a #group-* fragment.
+// The target is an existing control/surface, never a new view. Focus is moved
+// only after Vue has mounted the section; loaded watcher retries config forms.
+let pendingGroupId: string | null = null
+let appliedGroupHash = ''
+
+async function focusSettingGroup(groupId: string): Promise<boolean> {
+  const group = findSettingGroup(groupId)
+  if (!group || group.section !== section.value) return false
+  await nextTick()
+  const root = panelRef.value
+  // ControlSwitch renders conditional roots and therefore does not forward
+  // arbitrary data-* attrs; its existing `name` is the stable native anchor.
+  const target = root?.querySelector<HTMLElement>(`[data-testid="${group.testId}"]`)
+    ?? root?.querySelector<HTMLElement>(`[name="${group.testId}"]`)
+    ?? null
+  if (!target) return false
+  // The indexed element represents the whole group (a row, section, heading,
+  // or input). A temporary -1 tab stop lets screen readers announce that group
+  // without inserting every search hit into the normal Tab order.
+  if (!target.hasAttribute('tabindex') && !target.matches('input, button, select, textarea, a[href]')) {
+    target.setAttribute('tabindex', '-1')
+  }
+  target.focus({ preventScroll: true })
+  const reduce = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
+  target.scrollIntoView({ block: 'center', inline: 'nearest', behavior: reduce ? 'auto' : 'smooth' })
+  activeGroupId.value = groupId
+  return true
+}
+
+async function navigateToGroup(sectionId: string, groupId: string, updateRoute: boolean) {
+  userNavigated = true
+  pendingGroupId = groupId
+  setSection(sectionId)
+  const hash = `#group-${encodeURIComponent(groupId)}`
+  if (updateRoute && (route.params.section !== sectionId || route.hash !== hash)) {
+    await router.replace({ path: `/settings/${sectionId}`, hash })
+  }
+  // `section` 的 watcher 也会在同一刷新周期尝试聚焦；先等它和面板挂载完成，
+  // 再由这里做最终聚焦，避免较早的一次 nextTick 把焦点留给搜索结果按钮。
+  await nextTick()
+  await nextTick()
+  if (await focusSettingGroup(groupId)) {
+    appliedGroupHash = route.hash || hash
+    pendingGroupId = null
+  }
+}
+
+async function applyGroupHash() {
+  const groupId = parseSettingGroupHash(route.hash)
+  if (!groupId) return false
+  const group = findSettingGroup(groupId)
+  if (!group) return false
+  if (appliedGroupHash === route.hash && activeGroupId.value === groupId) return true
+  if (section.value !== group.section) {
+    userNavigated = true
+    setSection(group.section)
+  }
+  pendingGroupId = groupId
+  await nextTick()
+  if (await focusSettingGroup(groupId)) {
+    appliedGroupHash = route.hash
+    pendingGroupId = null
+    return true
+  }
+  return false
 }
 
 // Resolve the section the route is asking for. Connection works before config
@@ -836,7 +1026,10 @@ watch(routeParam, () => applyRouteSection())
 // A provider deep-link hash can arrive (or change) after mount. (Legacy
 // #channel- hashes never reach this dialog: a router guard rewrites them to
 // the /channels workspace before the settings route resolves.)
-watch(() => route.hash, () => { applyProviderHash() })
+watch(() => route.hash, () => {
+  if (parseSettingGroupHash(route.hash)) void applyGroupHash()
+  else applyProviderHash()
+})
 
 // Whenever the active section changes (rail click, deep link, Back), bring its
 // tab into view on the horizontally-scrolling mobile rail.
@@ -844,6 +1037,7 @@ watch(section, () => {
   scrollActiveTabIntoView()
   resetActivePanelScroll()
   applyProviderHash()
+  if (pendingGroupId) void focusSettingGroup(pendingGroupId)
 })
 
 // The auto deep link lands on its readiness-derived section once config is
@@ -851,7 +1045,10 @@ watch(section, () => {
 watch(loaded, (isLoaded) => {
   if (isLoaded && wantsAutoSection.value && !userNavigated) selectInitialSection('auto')
   // Catalog data is required to validate a provider hash, so (re)try now.
-  if (isLoaded) { applyProviderHash() }
+  if (isLoaded) {
+    applyProviderHash()
+    if (pendingGroupId) void focusSettingGroup(pendingGroupId)
+  }
 })
 
 onMounted(() => {
@@ -863,11 +1060,14 @@ onMounted(() => {
   invokerEl = document.activeElement instanceof HTMLElement ? document.activeElement : null
   applyRouteSection()
   applyProviderHash()
+  if (parseSettingGroupHash(route.hash)) void applyGroupHash()
   scrollActiveTabIntoView()
   document.addEventListener('keydown', onDocumentKeydown)
   mq = window.matchMedia('(max-width: 768px)')
   mq.addEventListener('change', onViewportChange)
-  nextTick(() => closeBtn.value?.focus())
+  nextTick(() => {
+    if (!parseSettingGroupHash(route.hash)) closeBtn.value?.focus()
+  })
 })
 
 onUnmounted(() => {
@@ -1084,6 +1284,69 @@ onUnmounted(() => {
   font-size: var(--fs-xs);
   margin: var(--sp-3);
   text-align: center;
+}
+
+.settings-search-empty__clear {
+  background: transparent;
+  border: 0;
+  color: var(--accent);
+  cursor: pointer;
+  font: inherit;
+  padding: var(--sp-1) 0 0;
+  text-decoration: underline;
+}
+
+.settings-search-results {
+  border-top: 1px solid var(--border);
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 2px;
+  min-height: 0;
+  overflow-y: auto;
+  padding: var(--sp-2);
+}
+
+.settings-search-result {
+  align-items: flex-start;
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: var(--radius-md);
+  color: var(--text);
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: var(--sp-2) var(--sp-3);
+  text-align: start;
+}
+
+.settings-search-result:hover,
+.settings-search-result.is-active {
+  background: var(--bg-hover);
+  border-color: var(--border);
+}
+
+.settings-search-result:focus-visible,
+.settings-search-return:focus-visible,
+.settings-search-empty__clear:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.settings-search-result__title {
+  font-size: var(--fs-sm);
+  font-weight: 600;
+}
+
+.settings-search-result__section {
+  color: var(--text-muted);
+  font-size: var(--fs-2xs);
+}
+
+.settings-search-return {
+  flex-shrink: 0;
+  font-size: var(--fs-xs);
 }
 
 .settings-rail__item {

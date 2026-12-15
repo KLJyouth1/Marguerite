@@ -33,6 +33,8 @@ fn mcp(name: &str, enabled: bool) -> McpServerConfig {
         enabled,
         dsn: None,
         secret_env: Vec::new(),
+        bearer_token_env: None,
+        bearer_token_ref: None,
     }
 }
 
@@ -57,7 +59,11 @@ fn resolves_skill_prompt_plugin_expansion_and_turn_mcp_scope() {
     let mut config = Config::default();
     config.mcp.servers = vec![mcp("alpha", false), mcp("beta", true)];
     let catalog = vec![
-        skill("pdf", &["read_file", "web_search"], "PDF instructions for {{text}}"),
+        skill(
+            "pdf",
+            &["read_file", "web_search"],
+            "PDF instructions for {{text}}",
+        ),
         skill("xlsx", &["spreadsheet"], "Spreadsheet instructions"),
     ];
     let plugin_by_skill = HashMap::from([("xlsx".to_string(), "office".to_string())]);
@@ -75,10 +81,18 @@ fn resolves_skill_prompt_plugin_expansion_and_turn_mcp_scope() {
     assert!(resolved.prompt.contains("Spreadsheet instructions"));
     assert_eq!(resolved.mcp_servers.len(), 1);
     assert_eq!(resolved.mcp_servers[0].name, "alpha");
-    assert!(resolved.mcp_servers[0].enabled, "explicit reference enables this turn only");
-    let tools = resolved.allowed_local_tools.expect("skill refs scope local tools");
+    assert!(
+        resolved.mcp_servers[0].enabled,
+        "explicit reference enables this turn only"
+    );
+    let tools = resolved
+        .allowed_local_tools
+        .expect("skill refs scope local tools");
     assert!(tools.contains("read_file"));
-    assert!(tools.contains("append_file"), "技能轮次必须保留分块续写能力");
+    assert!(
+        tools.contains("append_file"),
+        "技能轮次必须保留分块续写能力"
+    );
     assert!(tools.contains("web_search"));
     assert!(tools.contains("spreadsheet"));
     assert!(tools.contains("use_skill"));
@@ -95,12 +109,8 @@ fn missing_or_non_executable_references_fail_before_the_turn() {
 
     let refs = TurnCapabilityRefs::parse(Some(&json!([{ "kind": "skill", "id": "empty" }])))
         .expect("valid shape");
-    let error = resolve_turn_capabilities(
-        &config,
-        &refs,
-        &[skill("empty", &[], "")],
-        &HashMap::new(),
-    )
-    .expect_err("empty plugin reference must not pretend to execute");
+    let error =
+        resolve_turn_capabilities(&config, &refs, &[skill("empty", &[], "")], &HashMap::new())
+            .expect_err("empty plugin reference must not pretend to execute");
     assert_eq!(error.code, "REFERENCE_NOT_EXECUTABLE");
 }

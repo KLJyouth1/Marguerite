@@ -3,6 +3,7 @@ import { expect, test, type Locator, type Page } from '@playwright/test'
 test.use({ viewport: { width: 1600, height: 1000 } })
 
 const PROJECT_ID = 'st_e2e_selection'
+const E2E_GATEWAY_TOKEN = 'e2e-local-gateway-token'
 
 interface FixtureState {
   project: Record<string, any>
@@ -219,6 +220,122 @@ async function installStudioBackend(page: Page, options: { emptyLibrary?: boolea
     ws.send(JSON.stringify({ type: 'event', event: 'connect.challenge', payload: {} }))
   })
   return state
+}
+
+/**
+ * Vite 自起场景没有 Rust 网关注入的 #Marguerite-data[data-ws-token]。真实产品
+ * 由 rpc store 在挂载前把该 token 写入 sessionStorage；这里补同一引导，避免
+ * 未拦截的 /api/design 请求带着空凭据打到开发代理。夹具仍校验 Bearer，鉴权不被跳过。
+ */
+async function installDesignBackend(page: Page): Promise<void> {
+  await page.addInitScript(token => {
+    if (!sessionStorage.getItem('marguerite.wsToken')) {
+      sessionStorage.setItem('marguerite.wsToken', token)
+    }
+  }, E2E_GATEWAY_TOKEN)
+
+  const docId = 'ds_e2e_selection'
+  const now = '2026-12-05T08:00:00.000Z'
+  const artboardFields: Array<[string, unknown]> = [
+    ['name', '画板 1'],
+    ['width', 1440],
+    ['height', 900],
+    ['x', 0],
+    ['y', 0],
+    ['background', 'bg'],
+    ['order', 'a0'],
+  ]
+  let ops: Record<string, any>[] = artboardFields.map(([path, value], index) => ({
+    id: `seed:ab:${path}`,
+    actor: 'system',
+    clock: index + 1,
+    k: 'ab',
+    aid: 'artboard:main',
+    path,
+    value,
+  }))
+  const actors: Record<string, Record<string, unknown>> = {}
+
+  await page.route('**/api/design/**', async route => {
+    const request = route.request()
+    const authorization = request.headers().authorization || ''
+    if (authorization !== `Bearer ${E2E_GATEWAY_TOKEN}`) {
+      return route.fulfill({
+        status: 401,
+        contentType: 'application/json',
+        body: JSON.stringify({ error: 'UNAUTHORIZED', message: 'missing e2e token' }),
+      })
+    }
+
+    const url = new URL(request.url())
+    const path = url.pathname
+    const method = request.method()
+    const json = (payload: unknown, status = 200) => route.fulfill({
+      status,
+      contentType: 'application/json',
+      body: JSON.stringify(payload),
+    })
+    const meta = {
+      schemaVersion: 1,
+      id: docId,
+      title: 'E2E Design',
+      createdAt: now,
+      updatedAt: now,
+      rev: ops.length,
+      lamport: ops.reduce((max, op) => Math.max(max, Number(op.clock) || 0), 0),
+      actors,
+    }
+
+    if (path.endsWith('/api/design/docs') && method === 'GET') {
+      return json({ ok: true, docs: [{ id: docId, title: meta.title, rev: meta.rev, updatedAt: now, actors: 1 }] })
+    }
+    if (path.endsWith(`/api/design/docs/${docId}`) && method === 'GET') {
+      return json({ ok: true, doc: meta, ops })
+    }
+    if (path.endsWith(`/api/design/docs/${docId}/join`) && method === 'POST') {
+      const body = request.postDataJSON() as Record<string, any>
+      const actor = { ...body, status: 'active', joinedAt: Date.now(), updatedAt: Date.now() }
+      actors[body.id] = actor
+      return json({ ok: true, actor })
+    }
+    if (path.endsWith(`/api/design/docs/${docId}/ops`) && method === 'GET') {
+      const since = Number(url.searchParams.get('since') || 0)
+      // 真实接口是长轮询；夹具短暂等待，避免空结果忙循环，同时不引入测试断言 sleep。
+      if (since >= ops.length && Number(url.searchParams.get('wait') || 0) > 0) {
+        await new Promise(resolve => setTimeout(resolve, 200))
+      }
+      const currentSince = Number(url.searchParams.get('since') || 0)
+      return json({
+        ok: true,
+        ops: ops.slice(currentSince),
+        since: currentSince,
+        next: ops.length,
+        rev: ops.length,
+        serverTime: Date.now(),
+      })
+    }
+    if (path.endsWith(`/api/design/docs/${docId}/ops`) && method === 'POST') {
+      const body = request.postDataJSON() as { actor?: string; ops?: Record<string, any>[] }
+      const accepted = body.ops || []
+      ops = [...ops, ...accepted]
+      return json({ ok: true, accepted, rev: ops.length })
+    }
+    if (path.endsWith(`/api/design/docs/${docId}/presence`) && method === 'GET') {
+      return json({ ok: true, serverTime: Date.now(), presence: [], actors: Object.values(actors), rev: ops.length })
+    }
+    if (path.endsWith(`/api/design/docs/${docId}/presence`) && method === 'POST') {
+      const body = request.postDataJSON() as Record<string, unknown>
+      return json({
+        ok: true,
+        presence: { ...body, status: 'active', at: Date.now(), serverTime: Date.now() },
+        serverTime: Date.now(),
+      })
+    }
+    if (path.endsWith(`/api/design/docs/${docId}/versions`) && method === 'GET') {
+      return json({ ok: true, versions: [] })
+    }
+    return json({ ok: false, error: `unhandled design fixture: ${method} ${path}` }, 404)
+  })
 }
 
 async function openStudio(page: Page) {
@@ -460,6 +577,12 @@ test.describe('LibTV-inspired Studio workflows', () => {
         mediaAuthorization = request.headers().authorization || ''
       }
     })
+    await page.route('**/api/health', route => route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify({ status: 'ok', engine: 'rust' }),
+    }))
+    await installDesignBackend(page)
     await installStudioBackend(page)
     await openStudio(page)
     await page.getByTestId('studio-asset-card').nth(4).click()

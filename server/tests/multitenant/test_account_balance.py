@@ -40,6 +40,44 @@ def csrf(identity: dict) -> dict[str, str]:
     return {"X-CSRF-Token": identity["csrf_token"]}
 
 
+def trial_order_id(client, org_id: str) -> str:
+    """注册即授的 $0 试用订单 id（bec1cb7f 契约：mt_orders.trial_id 非空行）。"""
+    db_path = client.app.state.settings.database_url.removeprefix("sqlite:///")
+    with sqlite3.connect(db_path) as connection:
+        row = connection.execute(
+            "SELECT id FROM mt_orders WHERE org_id=? AND trial_id IS NOT NULL", (org_id,),
+        ).fetchone()
+    assert row is not None, "注册必须自带试用订单"
+    return row[0]
+
+
+def test_personal_registration_needs_no_org_name(mt_client):
+    agreements = [
+        {"code": item["code"], "version": item["version"]}
+        for item in mt_client.get("/api/eco/agreements?context=register").json()["items"]
+    ]
+    personal = mt_client.post("/api/v1/auth/register", json={
+        "email": "personal-only@example.invalid", "password": PASSWORD,
+        "kind": "personal", "org_name": "", "display_name": "小明", "device_name": "pytest",
+        "agreements": agreements,
+    })
+    assert personal.status_code == 201, personal.text
+    membership = personal.json()["memberships"][0]
+    assert membership["org_kind"] == "personal"
+    assert membership["org_name"] == "小明的个人空间"
+
+    overview = mt_client.get("/api/v1/me/overview").json()
+    assert overview["orgs"][0]["kind"] == "personal"
+    assert overview["orgs"][0]["name"] == "小明的个人空间"
+
+    missing_name = mt_client.post("/api/v1/auth/register", json={
+        "email": "team-missing-name@example.invalid", "password": PASSWORD,
+        "kind": "organization", "org_name": "", "device_name": "pytest",
+        "agreements": agreements,
+    })
+    assert missing_name.status_code == 422, missing_name.text
+
+
 def test_register_verify_login_and_personal_overview(mt_client):
     identity = register(mt_client)
     assert identity["delivery"]["mode"] == "sandbox"
@@ -66,8 +104,17 @@ def test_register_verify_login_and_personal_overview(mt_client):
     assert org["role"] == "owner"
     assert org["tier"]["id"] == "personal_noncommercial"
     assert org["balance"]["balance_minor"] == 0
+    # 个人中心必须直接带出生效能力键，口径与 /orgs/{org_id}/features 一致（同为 effective()）。
+    assert "workbench.chat" in org["features"]
+    effective = mt_client.get(f"/api/v1/orgs/{org_id}/features").json()
+    assert org["features"] == [item["feature_key"] for item in effective if item["enabled"]]
     assert org["quota"] == [] or all("available" in item for item in org["quota"])
-    assert org["orders"] == []
+    # 注册即授 30 天试用（bec1cb7f）：新组织自带一张 $0 已支付试用订单，不是空列表。
+    assert len(org["orders"]) == 1
+    trial_order = org["orders"][0]
+    assert trial_order["plan_code"] == "trial"
+    assert trial_order["amount_minor"] == 0
+    assert trial_order["status"] == "paid"
     assert any(session["device_name"] == "second-device" for session in body["sessions"])
 
 
@@ -233,7 +280,10 @@ def test_order_uses_balance_and_admin_adjust_never_goes_negative(mt_client, monk
     assert order.json()["balance_applied_minor"] == 3900
     assert order.json()["payable_minor"] == 0
     assert mt_client.get(f"/api/v1/orgs/{org_id}/balance").json()["balance_minor"] == 1100
-    assert [item["id"] for item in mt_client.get(f"/api/v1/orgs/{org_id}/orders").json()] == [order.json()["id"]]
+    # 订单列表 = 新购订单 + 注册试用订单（created_at 倒序，新购在前）。
+    assert [item["id"] for item in mt_client.get(f"/api/v1/orgs/{org_id}/orders").json()] == [
+        order.json()["id"], trial_order_id(mt_client, org_id),
+    ]
 
     headers = admin_headers(mt_client)
     added = mt_client.post(f"/api/admin/billing/orgs/{org_id}/balance/adjust", json={
@@ -284,7 +334,10 @@ def test_pure_balance_order_works_without_third_party_provider(mt_client, monkey
     assert blocked.status_code == 409, blocked.text
     assert blocked.json()["code"] == "PLAN_NOT_SELF_SERVE"
     assert mt_client.get(f"/api/v1/orgs/{org_id}/balance").json()["balance_minor"] == 1100
-    assert [item["id"] for item in mt_client.get(f"/api/v1/orgs/{org_id}/orders").json()] == [paid.json()["id"]]
+    # 企业档被拒不落单：列表仍只有余额支付单 + 注册试用订单。
+    assert [item["id"] for item in mt_client.get(f"/api/v1/orgs/{org_id}/orders").json()] == [
+        paid.json()["id"], trial_order_id(mt_client, org_id),
+    ]
 
 
 def test_checkin_is_reserved_behind_default_off_flag(mt_client, monkeypatch):

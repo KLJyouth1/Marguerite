@@ -15,6 +15,9 @@ const VALIDATE_METHOD = 'memory.validate'
 const DELETE_METHOD = 'memory.delete'
 /// 记忆管控概览（各层真实计数 + 待验证 + 已软删）。
 const STATS_METHOD = 'memory.stats'
+/// 记忆生命周期维护（CST-02）：与后台 6 小时巡检共用同一条 `run_once`，
+/// 库不存在时后端如实回 `skipped`，不凭空建库。
+const MAINTAIN_METHOD = 'memory.lifecycle.maintain'
 const SEARCH_METHODS: Record<string, string> = {
   sensory: 'memory.sensory.search',
   short_term: 'memory.short_term.search',
@@ -450,6 +453,37 @@ async function deleteEntry(entry: MemoryEntry) {
   }
 }
 
+interface MaintenanceResult {
+  skipped: boolean
+  capacityTombstoned: number
+  sweepTombstoned: number
+  swept: number
+}
+
+const maintainRunning = ref(false)
+const maintainError = ref('')
+const maintainResult = ref<MaintenanceResult | null>(null)
+
+async function runMaintenance() {
+  if (maintainRunning.value) return
+  maintainRunning.value = true
+  maintainError.value = ''
+  maintainResult.value = null
+  try {
+    const data = objectValue(await rpc.call(MAINTAIN_METHOD, {}))
+    maintainResult.value = {
+      skipped: data.skipped === true,
+      capacityTombstoned: numberValue(objectValue(data.capacity).tombstoned) ?? 0,
+      sweepTombstoned: numberValue(objectValue(data.sweep).tombstoned) ?? 0,
+      swept: numberValue(objectValue(data.sweep).scanned) ?? 0,
+    }
+  } catch (error) {
+    maintainError.value = error instanceof Error ? error.message : String(error)
+  } finally {
+    maintainRunning.value = false
+  }
+}
+
 onMounted(() => {
   void load()
   void loadEntries()
@@ -497,6 +531,33 @@ watch(() => rpc.state, (next) => {
           <button type="button" class="btn btn--sm btn--ghost" :disabled="recentSaving || !recentTitle.trim() || !recentBody.trim()" @click="saveMemory">memory.save</button>
         </div>
         <p v-if="recentNotice" class="memory-inject__notice" role="status">{{ recentNotice }}</p>
+      </section>
+      <!-- 记忆生命周期维护（CST-02）：与后台巡检共用同一条 run_once；库不存在时如实显示「已跳过」 -->
+      <section class="memory-maintenance" data-testid="memory-maintenance">
+        <header class="memory-inject__head">
+          <h4 class="memory-inject__title">{{ t('settings.memoryLayers.maintenance.title') }}</h4>
+          <button
+            type="button"
+            class="memory-inject__refresh"
+            data-testid="memory-maintenance-run"
+            :disabled="maintainRunning"
+            @click="runMaintenance"
+          >
+            <Icon name="refresh" :size="13" />
+            <span>{{ maintainRunning ? t('settings.memoryLayers.maintenance.running') : t('settings.memoryLayers.maintenance.run') }}</span>
+          </button>
+        </header>
+        <p v-if="maintainError" class="memory-inject__notice memory-layers__notice--error" role="alert">{{ maintainError }}</p>
+        <p v-else-if="maintainResult && maintainResult.skipped" class="memory-inject__notice" role="status">
+          {{ t('settings.memoryLayers.maintenance.skipped') }}
+        </p>
+        <p v-else-if="maintainResult" class="memory-inject__notice" role="status">
+          {{ t('settings.memoryLayers.maintenance.done', {
+            swept: maintainResult.swept,
+            capacity: maintainResult.capacityTombstoned,
+            sweep: maintainResult.sweepTombstoned,
+          }) }}
+        </p>
       </section>
       <!-- 上一轮真实注入：让「记忆有没有起作用」可自查，而不是凭感觉 -->
       <section class="memory-inject" data-testid="memory-inject-last">
@@ -858,7 +919,7 @@ watch(() => rpc.state, (next) => {
   cursor: pointer;
   font: inherit;
   font-size: var(--fs-sm);
-  padding: 4px var(--sp-3);
+  padding: var(--sp-1) var(--sp-3);
 }
 .memory-layers__tab.is-active {
   background: color-mix(in srgb, var(--accent) 12%, var(--bg-surface));
@@ -878,7 +939,7 @@ watch(() => rpc.state, (next) => {
 }
 .memory-layers__input {
   background: var(--bg);
-  border: 1px solid var(--border);
+  border: 1px solid var(--border-strong);
   border-radius: var(--radius-md);
   color: var(--text);
   flex: 1;
@@ -934,7 +995,7 @@ watch(() => rpc.state, (next) => {
 }
 .memory-recent { display: grid; gap: var(--sp-2); padding: var(--sp-3); border: 1px solid var(--border); border-radius: var(--radius-md); background: var(--bg-surface); }
 .memory-recent__row { display: flex; flex-wrap: wrap; gap: var(--sp-2); align-items: center; }
-.memory-recent__input { flex: 1 1 180px; min-height: 36px; padding: 0 var(--sp-2); border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--bg-elevated); color: var(--text); }
+.memory-recent__input { flex: 1 1 180px; min-height: 36px; padding: 0 var(--sp-2); border: 1px solid var(--border-strong); border-radius: var(--radius-sm); background: var(--bg-elevated); color: var(--text); }
 .memory-inject__head {
   display: flex;
   align-items: center;

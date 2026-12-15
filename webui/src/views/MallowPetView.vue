@@ -5,14 +5,22 @@
     娃娃的事件由本宿主翻译成 Tauri 命令：
     - open-chat → mallow_pet_open_chat（显示并聚焦主窗口）
     - hide → mallow_pet_hide（关原生窗口；娃娃自身的 visible 偏好已由组件写好）
-    - mode-change / dnd-change 由 useMallowPet 内部持久化，宿主无需再写。
+    - dnd-change 由 useMallowPet 内部持久化，宿主无需再写。
+      （桌宠不再有 mode-change：状态视频没有 mode 变体，换装菜单项已随之移除。）
+    Agent 状态：桌宠窗口是独立 webview，主窗口的事件流到不了它，所以这里自己订阅网关的
+    真实会话 / 任务事件，经 useMallowPetAgentFeed 翻译后喂给 MallowPetWindow 的 agentEvent。
     原生窗口的显隐与 Vue 的 visible 是两层状态：托盘 show 只管窗口，
     娃娃的 Vue 显隐不会自己回来。窗口重新可见时（托盘恢复 / 再次 show），
     在 visibilitychange 里调子组件暴露的 restorePet() 把娃娃同步回来，
     否则会留下一个空窗口。
   -->
   <div class="mallow-pet-view">
-    <MallowPetWindow ref="petWindowRef" @open-chat="onOpenChat" @hide="onHide" />
+    <MallowPetWindow
+      ref="petWindowRef"
+      :agent-event="agentEvent"
+      @open-chat="onOpenChat"
+      @hide="onHide"
+    />
   </div>
 </template>
 
@@ -20,8 +28,18 @@
 import { onMounted, onUnmounted, ref } from 'vue'
 import MallowPetWindow from '@/components/marguerite/MallowPetWindow.vue'
 import { getTauriInvoke } from '@/utils/tauriBridge'
+import { useRpcStore } from '@/stores/rpc'
+import { useMallowPetAgentFeed } from '@/composables/useMallowPetAgentFeed'
 
 const petWindowRef = ref<InstanceType<typeof MallowPetWindow> | null>(null)
+
+/** 桌宠窗口与主窗口共用同一个网关连接（main.ts 里 rpcStore.init() 已自动握手）。 */
+const rpcStore = useRpcStore()
+const feed = useMallowPetAgentFeed({
+  on: (event, handler) => rpcStore.on(event, handler),
+})
+const agentEvent = feed.event
+let unsubscribe: (() => void) | null = null
 
 /** 调一条 Mallow 命令；不在桌面壳里（浏览器预览）时静默跳过。 */
 async function invokeMallow(command: 'mallow_pet_hide' | 'mallow_pet_open_chat'): Promise<void> {
@@ -59,11 +77,14 @@ function suppressNativeContextMenu(ev: Event): void {
 onMounted(() => {
   document.addEventListener('visibilitychange', onVisibilityChange)
   window.addEventListener('contextmenu', suppressNativeContextMenu)
+  unsubscribe = feed.subscribe()
 })
 
 onUnmounted(() => {
   document.removeEventListener('visibilitychange', onVisibilityChange)
   window.removeEventListener('contextmenu', suppressNativeContextMenu)
+  unsubscribe?.()
+  unsubscribe = null
 })
 </script>
 

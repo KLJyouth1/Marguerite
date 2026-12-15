@@ -178,8 +178,11 @@ fn ask_loop(gate: &ApprovalGate, stop: &AtomicBool, workspace: &Path) {
             if !prompted.insert(pending.id.clone()) {
                 continue;
             }
-            let preview =
-                crate::cli::preview::render_approval_preview(&pending.tool, &pending.args, workspace);
+            let preview = crate::cli::preview::render_approval_preview(
+                &pending.tool,
+                &pending.args,
+                workspace,
+            );
             let mut err = std::io::stderr();
             let _ = write!(
                 err,
@@ -268,12 +271,8 @@ mod tests {
     #[test]
     fn auto_mode_approves_pending_requests() {
         let gate = Arc::new(ApprovalGate::new(Duration::from_secs(5)));
-        let host = ApprovalHost::start_with(
-            gate.clone(),
-            ApproveMode::Auto,
-            std::env::temp_dir(),
-            false,
-        );
+        let host =
+            ApprovalHost::start_with(gate.clone(), ApproveMode::Auto, std::env::temp_dir(), false);
         let pending = gate.request("write_file", "{}".into(), RiskLevel::Medium);
         let deadline = std::time::Instant::now() + Duration::from_secs(5);
         while std::time::Instant::now() < deadline {

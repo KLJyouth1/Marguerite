@@ -171,7 +171,7 @@ function cellTitle(cell: { dayMs: number; tokens: number; calls: number }): stri
 .usage-heatmap__legend {
   display: inline-flex;
   align-items: center;
-  gap: 4px;
+  gap: var(--sp-1);
   color: var(--text-muted);
   font-size: var(--fs-xs);
 }

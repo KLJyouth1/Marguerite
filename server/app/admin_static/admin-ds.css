@@ -1,0 +1,184 @@
+/* 运营总控台 · 设计系统接入层（admin-ds.css） */
+/* 依赖 /admin/ds.css；载入顺序在最后，只改视觉不改结构与 id。 */
+
+body.ds .stat b,
+body.ds .au-num,
+body.ds .status-value,
+body.ds table.data td,
+body.ds .eco-bridge__metric b {
+  font-variant-numeric: tabular-nums;
+  font-feature-settings: "tnum" 1;
+}
+
+body.ds .eyebrow,
+body.ds .rail__group-label {
+  font-family: var(--ds-mono);
+  letter-spacing: .16em;
+  color: var(--ds-accent);
+}
+
+body.ds .card {
+  border-radius: var(--ds-radius-lg);
+  background: var(--ds-surface);
+  border: 1px solid var(--ds-line);
+  box-shadow: var(--ds-ring), var(--ds-elev-1);
+  transition: border-color var(--ds-dur-2) var(--ds-ease), box-shadow var(--ds-dur-2) var(--ds-ease), transform var(--ds-dur-2) var(--ds-ease);
+}
+body.ds .card:hover {
+  border-color: var(--ds-line-2);
+  box-shadow: var(--ds-ring), var(--ds-elev-2);
+  transform: translateY(-1px);
+}
+body.ds .card__head {
+  display: flex; align-items: flex-start; justify-content: space-between; gap: 12px;
+  padding-bottom: var(--ds-space-3);
+  margin-bottom: var(--ds-space-3);
+  border-bottom: 1px solid var(--ds-line);
+}
+
+body.ds .panel {
+  border-radius: var(--ds-radius-lg);
+  border: 1px solid var(--ds-line);
+  background: var(--ds-surface);
+  box-shadow: var(--ds-ring), var(--ds-elev-1);
+}
+
+body.ds .stat {
+  border-radius: var(--ds-radius);
+  background: var(--ds-surface-2);
+  border: 1px solid var(--ds-line);
+  transition: border-color var(--ds-dur-2) var(--ds-ease), transform var(--ds-dur-2) var(--ds-ease);
+}
+body.ds .stat:hover { border-color: var(--ds-line-2); transform: translateY(-1px); }
+
+body.ds .table-wrap {
+  border-radius: var(--ds-radius);
+  border: 1px solid var(--ds-line);
+  overflow: auto;
+}
+body.ds table.data th {
+  position: sticky; top: 0; z-index: 1;
+  background: var(--ds-surface-2);
+}
+body.ds table.data tbody tr { transition: background-color var(--ds-dur-1) var(--ds-ease); }
+body.ds table.data tbody tr:hover { background: var(--ds-accent-faint); }
+
+body.ds input:focus-visible,
+body.ds select:focus-visible,
+body.ds textarea:focus-visible {
+  outline: 2px solid var(--ds-accent);
+  outline-offset: 1px;
+  border-color: var(--ds-accent);
+}
+body.ds .input-shell:focus-within {
+  border-color: var(--ds-accent);
+  box-shadow: 0 0 0 3px var(--ds-accent-soft);
+}
+
+body.ds .pill, body.ds .tag {
+  border-radius: var(--ds-radius-pill);
+  font-weight: 600;
+}
+body.ds .segmented {
+  padding: 3px; gap: 2px;
+  border-radius: var(--ds-radius-pill);
+  background: var(--ds-surface-2);
+  border: 1px solid var(--ds-line);
+}
+body.ds .segmented button[aria-selected="true"],
+body.ds .segmented button.is-active {
+  background: var(--ds-accent);
+  color: var(--ds-on-accent);
+  border-color: var(--ds-accent);
+}
+
+body.ds .status-row,
+body.ds .todo__item {
+  border-radius: var(--ds-radius);
+  border: 1px solid var(--ds-line);
+  background: var(--ds-surface-2);
+}
+body.ds .todo__item:hover { border-color: var(--ds-line-2); }
+
+body.ds .btn {
+  border-radius: var(--ds-radius);
+  transition: background-color var(--ds-dur-2) var(--ds-ease), color var(--ds-dur-2) var(--ds-ease), border-color var(--ds-dur-2) var(--ds-ease), transform var(--ds-dur-2) var(--ds-ease);
+}
+body.ds .btn--primary {
+  position: relative; overflow: hidden; isolation: isolate;
+  box-shadow: 0 8px 22px -14px var(--ds-accent);
+}
+body.ds .btn--primary::after {
+  content: ""; position: absolute; inset: 0;
+  background: linear-gradient(100deg, transparent 35%, rgba(255, 255, 255, .35) 50%, transparent 65%);
+  transform: translateX(-120%);
+  transition: transform var(--ds-dur-sheen) var(--ds-ease);
+  pointer-events: none; z-index: -1;
+}
+body.ds .btn--primary:hover::after { transform: translateX(120%); }
+body.ds .btn--primary:active { transform: translateY(1px); }
+
+body.ds .rail {
+  background: var(--ds-surface);
+  border-right: 1px solid var(--ds-line);
+}
+body.ds .rail__group-label {
+  font-size: 11px; letter-spacing: .16em; text-transform: uppercase;
+  color: var(--ds-ink-3);
+}
+body.ds .rail__nav a,
+body.ds .rail__nav button {
+  border-radius: var(--ds-radius);
+  transition: background-color var(--ds-dur-2) var(--ds-ease), color var(--ds-dur-2) var(--ds-ease);
+}
+body.ds .rail__nav a:hover,
+body.ds .rail__nav button:hover { background: var(--ds-accent-faint); }
+
+body.ds .topbar {
+  position: sticky; top: 0; z-index: 20;
+  background: color-mix(in srgb, var(--ds-bg) 84%, transparent);
+  backdrop-filter: blur(12px);
+  border-bottom: 1px solid var(--ds-line);
+}
+body.ds .icon-btn {
+  border-radius: var(--ds-radius);
+  transition: background-color var(--ds-dur-2) var(--ds-ease), transform var(--ds-dur-2) var(--ds-ease);
+}
+body.ds .icon-btn:hover { transform: translateY(-1px); }
+body.ds .search-trigger {
+  border-radius: var(--ds-radius-pill);
+  border: 1px solid var(--ds-line);
+  background: var(--ds-surface-2);
+}
+body.ds .search-trigger:hover { border-color: var(--ds-accent); }
+
+body.ds .view-head h1 { letter-spacing: -.03em; }
+body.ds .view-head .description { color: var(--ds-ink-2); max-width: 68ch; }
+body.ds .view-actions { display: flex; gap: var(--ds-space-2); flex-wrap: wrap; }
+
+body.ds .login-card {
+  border-radius: var(--ds-radius-lg);
+  border: 1px solid var(--ds-line);
+  background: var(--ds-surface);
+  box-shadow: var(--ds-ring), var(--ds-elev-3);
+}
+body.ds .form-error:not(:empty) {
+  padding: var(--ds-space-2) var(--ds-space-3);
+  border-radius: var(--ds-radius);
+  background: var(--ds-danger-soft);
+  color: var(--ds-danger);
+}
+
+body.ds .view-content > * {
+  animation: ds-rise var(--ds-dur-3) var(--ds-ease) both;
+}
+body.ds .view-content > *:nth-child(2) { animation-delay: var(--ds-stagger-1); }
+body.ds .view-content > *:nth-child(3) { animation-delay: var(--ds-stagger-2); }
+body.ds .view-content > *:nth-child(4) { animation-delay: var(--ds-stagger-3); }
+body.ds .view-content > *:nth-child(5) { animation-delay: var(--ds-stagger-4); }
+body.ds .view-content > *:nth-child(n+6) { animation-delay: var(--ds-stagger-5); }
+
+@media (prefers-reduced-motion: reduce) {
+  body.ds .view-content > * { animation: none; }
+  body.ds .btn--primary::after { display: none; }
+}

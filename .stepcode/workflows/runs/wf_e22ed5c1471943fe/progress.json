@@ -1,0 +1,22 @@
+{
+  "schemaVersion": 1,
+  "runId": "wf_e22ed5c1471943fe",
+  "name": "inline",
+  "status": "failed",
+  "concurrency": {
+    "requested": 10,
+    "ceiling": 14,
+    "limit": 10,
+    "cap": 10,
+    "sharedActive": 0
+  },
+  "startedAt": 1796483790596,
+  "updatedAt": 1796483790668,
+  "agents": [],
+  "completedAgents": 0,
+  "totalAgents": 0,
+  "spentTokens": 0,
+  "message": "null is not an object (evaluating 'item.trim')",
+  "currentPhase": "完整性与覆盖边界批判",
+  "phaseIndex": 2
+}

@@ -7,19 +7,39 @@
      工具调用与输出由 ToolInvocationCard 统一美化（按 JSON / 代码 / diff / 链接 / 文本换渲染）。
      没有这张卡时，用户只能看到一个 taskId，执行过程对用户是黑盒。 -->
 <script setup lang="ts">
-import { computed, ref, watch } from 'vue'
+import { computed, ref, useId, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import Icon from '@/components/Icon.vue'
 import ToolInvocationCard from './ToolInvocationCard.vue'
+import MemberLivenessPanel from './MemberLivenessPanel.vue'
+import DisclosureCapsule from '@/components/chat/DisclosureCapsule.vue'
 import { useChatTextRendering } from '@/composables/chat/useChatTextRendering'
 import type { OrchestrationMember, OrchestrationRun } from '@/composables/chat/useOrchestrationRuns'
+import {
+  BACKEND_MEMBER_ARTIFACTS,
+  BACKEND_MEMBER_SUMMARY_CHARS,
+  BACKEND_MEMBER_THINKING_CHARS,
+  MAX_THINKING_ROUNDS,
+  MAX_TOOLS_PER_MEMBER,
+} from '@/composables/chat/useOrchestrationRuns'
 import { noticeText as renderNotice } from '@/utils/modeNotice'
 import { BLOCKED_DISPLAY_KEY, fillParams, resolveBlockedOn } from '@/utils/orchestrationBlocked'
+import type { OrchestrationLivenessCard } from '@/composables/chat/useOrchestrationLiveness'
 
 const props = defineProps<{
   run: OrchestrationRun
   /** 用于「运行中 12s」的实时秒数（父级每秒更新）。 */
   now: number
+  /**
+   * 成员活性卡片（按 member id 归组，来自 `run.liveness.list`）。
+   * 缺省 = 没有卡：成员行不显示心跳，也不因为「没卡」编一行「—」。
+   */
+  memberCards?: Record<string, OrchestrationLivenessCard>
+  /**
+   * 本轮正文里已经有这份答复（设计稿 §4.6「答复不重复」）。
+   * 为真时块内不再重复渲染 `run.reply` —— 同一段话在对话里出现两次会被当成两件事。
+   */
+  replyAlreadyInChat?: boolean
 }>()
 
 const { t, te } = useI18n()
@@ -28,6 +48,13 @@ const open = ref(props.run.status === 'running')
 const openReply = ref(false)
 /** 非空 = 已点进某个代理的详情（分工网格暂时让位）。 */
 const selectedMemberId = ref<string | null>(null)
+/** 活性卡片按需拉取（run.liveness.get），点开成员详情时不自动打 RPC。 */
+const showLiveness = ref(false)
+
+/** 成员详情四页签（设计稿 §4.6）：思考 / 工具 / 结论 / 产物。 */
+type DetailTabId = 'thinking' | 'tools' | 'outcome' | 'products'
+const detailTab = ref<DetailTabId>('tools')
+const detailTabsId = useId()
 
 // 本次会话内「刚跑完」时自动展开结论：后台任务的结果不会作为流式消息回到
 // 对话流（它写的是会话历史），如果卡片也收起，用户会误以为任务没有产出。
@@ -36,7 +63,7 @@ watch(
   (next, prev) => {
     if (prev === 'running' && next === 'completed') {
       open.value = true
-      if (props.run.reply) openReply.value = true
+      if (props.run.reply && !props.replyAlreadyInChat) openReply.value = true
     }
     if (prev === 'running' && next === 'failed') open.value = true
   },
@@ -47,6 +74,7 @@ watch(
   () => props.run.runId,
   () => {
     selectedMemberId.value = null
+    showLiveness.value = false
   },
 )
 
@@ -133,7 +161,18 @@ const FILE_WRITE_TOOLS = new Set([
 interface ProducedFile {
   path: string
   member: string
+  /**
+   * 验收态（后端 `member_completed.productDigest` / `productChanged`）：
+   *   · `accepted` —— 验收时登记了真实指纹；
+   *   · `changed`  —— 验收后被改动 / 新增 / 删除，验收记录**已作废**；
+   *   · `none`     —— 后端没给这个文件的指纹（不等于「没验收」，所以不显示角标）。
+   */
+  acceptance: 'accepted' | 'changed' | 'none'
+  sha256?: string
 }
+
+/** 后端「验收时文件不存在 / 不可读」的哨兵；它不算已验收。 */
+const DIGEST_ABSENT = '<absent>'
 
 function pathFromToolArgs(preview: string): string {
   const raw = (preview || '').trim()
@@ -151,29 +190,63 @@ function pathFromToolArgs(preview: string): string {
   return match ? match[1].trim() : ''
 }
 
+function acceptanceOf(
+  member: OrchestrationMember,
+  path: string,
+): Pick<ProducedFile, 'acceptance' | 'sha256'> {
+  if (member.productChanged?.includes(path)) return { acceptance: 'changed' }
+  const entry = member.productDigest?.files?.find(file => file.path === path)
+  const sha256 = typeof entry?.sha256 === 'string' ? entry.sha256 : ''
+  if (sha256 && sha256 !== DIGEST_ABSENT) return { acceptance: 'accepted', sha256 }
+  return { acceptance: 'none' }
+}
+
+interface MemberFile {
+  path: string
+  acceptance: ProducedFile['acceptance']
+  sha256?: string
+}
+
+/**
+ * 单个成员的产物清单。
+ *
+ * 权威来源：后端 `member_completed.artifacts`（解析**完整**工具参数 JSON、只在工具
+ * 成功时登记、按成员去重）∪ 验收账本 ∪ 验收后变化。验收账本里的路径同样是产物：
+ * 验收后被删除 / 被改动的文件可能不在 artifacts 里，但它们恰恰是用户最需要看见的
+ * 那几条。旧帧没有这些字段时才回退到 argsPreview 正则。两条路径都不做推测。
+ */
+function filesOfMember(member: OrchestrationMember): MemberFile[] {
+  const declared = new Set<string>(member.artifacts ?? [])
+  for (const file of member.productDigest?.files ?? []) {
+    if (typeof file.path === 'string' && file.path) declared.add(file.path)
+  }
+  for (const path of member.productChanged ?? []) {
+    if (path) declared.add(path)
+  }
+  if (declared.size) {
+    return [...declared].map(path => ({ path, ...acceptanceOf(member, path) }))
+  }
+  // 回退：旧帧 / 旧 localStorage 快照没有 `artifacts`。此时沿用正则从 `argsPreview`
+  // （500 字符截断）里猜路径 —— 会漏（path 在截断之后）也会误（正则撞上非路径键），
+  // 所以只作为没有权威数据时的兜底，不再作为主路径。
+  const fallback: MemberFile[] = []
+  for (const tool of member.tools) {
+    if (tool.status !== 'ok' || !FILE_WRITE_TOOLS.has(tool.tool.toLowerCase())) continue
+    const path = pathFromToolArgs(tool.argsPreview)
+    if (!path) continue
+    if (fallback.some(file => file.path === path)) continue
+    fallback.push({ path, acceptance: 'none' })
+  }
+  return fallback
+}
+
 const producedFiles = computed<ProducedFile[]>(() => {
   const byPath = new Map<string, ProducedFile>()
   for (const member of props.run.members) {
     const label = member.roleLabel || member.role || member.id
-    // 权威来源：后端 `member_completed.artifacts`。它解析的是**完整**工具参数 JSON，
-    // 且只在工具成功时登记、按成员去重 —— 比下面的正则回退准确两个量级。
-    const authoritative = member.artifacts ?? []
-    if (authoritative.length) {
-      for (const path of authoritative) {
-        if (!byPath.has(path)) byPath.set(path, { path, member: label })
-      }
-      continue
-    }
-    // 回退：旧帧 / 旧 localStorage 快照没有 `artifacts`。此时沿用正则从 `argsPreview`
-    // （500 字符截断）里猜路径 —— 会漏（path 在截断之后）也会误（正则撞上非路径键），
-    // 所以只作为没有权威数据时的兜底，不再作为主路径。
-    for (const tool of member.tools) {
-      if (tool.status !== 'ok' || !FILE_WRITE_TOOLS.has(tool.tool.toLowerCase())) continue
-      const path = pathFromToolArgs(tool.argsPreview)
-      if (!path) continue
-      if (!byPath.has(path)) {
-        byPath.set(path, { path, member: label })
-      }
+    for (const file of filesOfMember(member)) {
+      if (byPath.has(file.path)) continue
+      byPath.set(file.path, { ...file, member: label })
     }
   }
   return [...byPath.values()]
@@ -248,6 +321,48 @@ const replyHtml = computed(() => (props.run.reply ? renderMarkdown(props.run.rep
 
 /** 当前成员的真实思考轮次（旧快照没有该字段 → 空数组，不显示空块）。 */
 const selectedMemberThinking = computed(() => selectedMember.value?.thinkingRounds ?? [])
+
+/** 当前成员的产物清单（路径 + 验收指纹），与运行级清单同一套判定。 */
+const selectedMemberFiles = computed<MemberFile[]>(() =>
+  selectedMember.value ? filesOfMember(selectedMember.value) : [],
+)
+
+/** 思考轮触到后端 6000 字上限：帧上不带截断标记，只能按长度判定，所以写「已达上限」。 */
+const thinkingAtCap = computed(() =>
+  selectedMemberThinking.value.some(round => round.text.length >= BACKEND_MEMBER_THINKING_CHARS),
+)
+
+/**
+ * 进详情时的默认页签：已收口且有结论 → 结论；还在跑 → 工具（有思考没工具就看思考）；
+ * 都没有就看产物。页签顺序固定为 思考 / 工具 / 结论 / 产物。
+ */
+function defaultDetailTab(member: OrchestrationMember): DetailTabId {
+  if (member.status !== 'running' && member.summary) return 'outcome'
+  if (member.tools.length) return 'tools'
+  if (member.thinkingRounds?.length) return 'thinking'
+  if (filesOfMember(member).length) return 'products'
+  return 'outcome'
+}
+
+watch(selectedMemberId, (id) => {
+  const member = id ? props.run.members.find(m => m.id === id) : null
+  detailTab.value = member ? defaultDetailTab(member) : 'tools'
+})
+
+const detailTabs = computed<Array<{ id: DetailTabId; label: string; count: number | null }>>(() => [
+  {
+    id: 'thinking',
+    label: 'chat.orchestration.runMemberThinking',
+    count: selectedMemberThinking.value.length,
+  },
+  {
+    id: 'tools',
+    label: 'chat.orchestration.runMemberActions',
+    count: selectedMember.value?.tools.length ?? 0,
+  },
+  { id: 'outcome', label: 'chat.orchestration.runMemberOutcome', count: null },
+  { id: 'products', label: 'chat.orchestration.runMemberProducts', count: selectedMemberFiles.value.length },
+])
 
 /**
  * 成员耗时三支语义（2026-11-10 定死，别再合并成一句）：
@@ -351,12 +466,54 @@ function blockedText(m: OrchestrationMember): string | null {
 }
 
 function rowHeight(m: OrchestrationMember): number {
-  return blockedText(m) === null ? DENSITY.rowH : DENSITY.rowHBlocked
+  // 多出一条事实行（阻塞原因 / 活性事实）就升到 72px 档；两者都没有才是 48px。
+  return blockedText(m) === null && liveCard(m) === null ? DENSITY.rowH : DENSITY.rowHBlocked
 }
 
 function memberTokens(m: OrchestrationMember): string {
   const value = extrasOf(m).tokens
   return typeof value === 'number' && Number.isFinite(value) ? String(value) : '—'
+}
+
+/* ── 成员行活性事实（REQ-RUN-03）──────────────────────────────────────
+ * 开始时间 / 最后心跳 / 判定依据来自活性卡片（`run.liveness.list`，按 member id
+ * 归组）。没有卡就不显示这一行 —— 「列表没给」不等于「没心跳」，写「—」也是编造。
+ */
+function liveCard(m: OrchestrationMember): OrchestrationLivenessCard | null {
+  return props.memberCards?.[m.id] ?? null
+}
+
+/** 当前步骤 = 最近一次工具调用（仍在跑的那条优先）；没有工具行就留空，不写「无」。 */
+function memberStepText(m: OrchestrationMember): string {
+  const tools = m.tools
+  if (!tools.length) return ''
+  const running = [...tools].reverse().find(row => row.status === 'running')
+  return (running ?? tools[tools.length - 1]).tool
+}
+
+function memberStartedText(m: OrchestrationMember): string {
+  const card = liveCard(m)
+  const ms = typeof card?.startedAtMs === 'number' && Number.isFinite(card.startedAtMs)
+    ? card.startedAtMs
+    : m.startedAtMs
+  if (typeof ms !== 'number' || !Number.isFinite(ms)) return '—'
+  return new Date(ms).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' })
+}
+
+function memberHeartbeatText(m: OrchestrationMember): string {
+  const age = liveCard(m)?.heartbeatAgeSeconds
+  return typeof age === 'number' && Number.isFinite(age) ? `${Math.round(age)}s` : '—'
+}
+
+/** 判定依据：无心跳时长 + 阈值 + 期间无进展的证据（后端 `stallReason` + `evidenceSummary`）。 */
+function memberStallText(m: OrchestrationMember): string {
+  const card = liveCard(m)
+  if (!card || !card.stallCode) return ''
+  const reason = card.stallReason || card.stallCode
+  const evidence = Array.isArray(card.evidenceSummary) && card.evidenceSummary.length
+    ? ` · ${card.evidenceSummary.join(' · ')}`
+    : ''
+  return `${reason}${evidence}`
 }
 </script>
 
@@ -377,15 +534,15 @@ function memberTokens(m: OrchestrationMember): string {
           <span>{{ statusText }}</span>
         </span>
         <span v-if="elapsedText" class="orch-run__elapsed">{{ elapsedText }}</span>
-        <button
-          type="button"
-          class="orch-run__toggle"
-          :aria-expanded="open"
+        <DisclosureCapsule
+          head-class="orch-run__toggle"
+          :expanded="open"
           :title="open ? t('chat.orchestration.runCollapse') : t('chat.orchestration.runExpand')"
           @click="open = !open"
+          @escape="open = false"
         >
           <Icon name="chevronRight" :size="13" :class="['orch-run__chev', { 'is-open': open }]" />
-        </button>
+        </DisclosureCapsule>
       </div>
 
       <p class="orch-run__goal" :title="run.goal">{{ run.goal || '—' }}</p>
@@ -461,16 +618,53 @@ function memberTokens(m: OrchestrationMember): string {
           <p class="orch-detail__task">{{ blockedText(selectedMember) ?? '—' }}</p>
         </section>
 
-        <!-- 成员思考：后端逐轮 `member_thinking` 帧，真实内容直出（不做摘要/改写）。
-             用户反馈「子代理思考不显示」，此前成员详情只有任务与工具行。 -->
-        <section v-if="selectedMemberThinking.length" class="orch-detail__block">
-          <p class="orch-detail__label">
-            {{ t('chat.orchestration.runMemberThinking') }}
-            <span class="orch-detail__count">
-              {{ t('chat.orchestration.runThinkingRounds', { n: selectedMemberThinking.length }) }}
-            </span>
-          </p>
-          <ol class="orch-thinking">
+        <!-- 活性与恢复（REQ-RUN-03 / REQ-RUN-04）：开始时间 / 最后心跳 / 判定依据 /
+             终止动作。按需拉取，避免每次点成员都打一次 RPC。 -->
+        <section class="orch-detail__block">
+          <button
+            v-if="!showLiveness"
+            type="button"
+            class="orch-detail__liveness-toggle"
+            @click="showLiveness = true"
+          >
+            {{ t('chat.orchestration.liveness.load') }}
+          </button>
+          <MemberLivenessPanel v-else :run-id="selectedMember.id" />
+        </section>
+
+        <!-- 四页签（设计稿 §4.6）：思考 / 工具 / 结论 / 产物。面板用 v-show 常驻 DOM ——
+             切页签不丢已展开的工具卡与滚动位置，也不重复渲染 markdown。 -->
+        <div
+          class="orch-detail__tabs"
+          role="tablist"
+          :aria-label="t('chat.orchestration.detailTabsLabel')"
+        >
+          <button
+            v-for="tab in detailTabs"
+            :key="tab.id"
+            type="button"
+            role="tab"
+            class="orch-detail__tab"
+            :class="{ 'is-active': detailTab === tab.id }"
+            :aria-selected="detailTab === tab.id"
+            :aria-controls="`${detailTabsId}-${tab.id}`"
+            :data-testid="`member-tab-${tab.id}`"
+            @click="detailTab = tab.id"
+          >
+            <span>{{ t(tab.label) }}</span>
+            <span v-if="tab.count !== null" class="orch-detail__tab-count">{{ tab.count }}</span>
+          </button>
+        </div>
+
+        <!-- 思考：后端逐轮 `member_thinking` 帧，真实内容直出（不做摘要/改写）。 -->
+        <section
+          v-show="detailTab === 'thinking'"
+          :id="`${detailTabsId}-thinking`"
+          class="orch-detail__panel"
+          role="tabpanel"
+          data-testid="member-panel-thinking"
+        >
+          <ol v-if="selectedMemberThinking.length" class="orch-thinking">
             <li
               v-for="item in selectedMemberThinking"
               :key="item.round"
@@ -482,15 +676,24 @@ function memberTokens(m: OrchestrationMember): string {
               <pre class="orch-thinking__text">{{ item.text }}</pre>
             </li>
           </ol>
+          <p v-else class="orch-detail__empty">
+            {{ t('chat.orchestration.runMemberNoThinking') }}
+          </p>
+          <p v-if="thinkingAtCap" class="orch-detail__note">
+            {{ t('chat.orchestration.runMemberThinkingCapped', { n: BACKEND_MEMBER_THINKING_CHARS }) }}
+          </p>
+          <p v-if="selectedMemberThinking.length >= MAX_THINKING_ROUNDS" class="orch-detail__note">
+            {{ t('chat.orchestration.runMemberRoundsCapped', { n: MAX_THINKING_ROUNDS }) }}
+          </p>
         </section>
 
-        <section class="orch-detail__block">
-          <p class="orch-detail__label">
-            {{ t('chat.orchestration.runMemberActions') }}
-            <span class="orch-detail__count">
-              {{ t('chat.orchestration.runToolCount', { n: selectedMember.tools.length }) }}
-            </span>
-          </p>
+        <section
+          v-show="detailTab === 'tools'"
+          :id="`${detailTabsId}-tools`"
+          class="orch-detail__panel"
+          role="tabpanel"
+          data-testid="member-panel-tools"
+        >
           <div v-if="selectedMember.tools.length" class="orch-detail__tools">
             <ToolInvocationCard
               v-for="tool in selectedMember.tools"
@@ -506,12 +709,69 @@ function memberTokens(m: OrchestrationMember): string {
           <p v-else class="orch-detail__empty">
             {{ t('chat.orchestration.runMemberNoTools') }}
           </p>
+          <p v-if="selectedMember.tools.length >= MAX_TOOLS_PER_MEMBER" class="orch-detail__note">
+            {{ t('chat.orchestration.runMemberToolsCapped', { n: MAX_TOOLS_PER_MEMBER }) }}
+          </p>
         </section>
 
-        <section v-if="selectedMember.summary" class="orch-detail__block">
-          <p class="orch-detail__label">{{ t('chat.orchestration.runMemberOutcome') }}</p>
+        <section
+          v-show="detailTab === 'outcome'"
+          :id="`${detailTabsId}-outcome`"
+          class="orch-detail__panel"
+          role="tabpanel"
+          data-testid="member-panel-outcome"
+        >
           <!-- eslint-disable-next-line vue/no-v-html — renderMarkdown 输出经 DOMPurify 消毒 -->
-          <div class="orch-detail__out msg-ai-text" v-html="outcomeHtml" />
+          <div v-if="selectedMember.summary" class="orch-detail__out msg-ai-text" v-html="outcomeHtml" />
+          <p v-else class="orch-detail__empty">
+            {{ t('chat.orchestration.runMemberNoOutcome') }}
+          </p>
+          <p v-if="selectedMember.summary.length >= BACKEND_MEMBER_SUMMARY_CHARS" class="orch-detail__note">
+            {{ t('chat.orchestration.runMemberSummaryCapped', { n: BACKEND_MEMBER_SUMMARY_CHARS }) }}
+          </p>
+        </section>
+
+        <!-- 产物：路径 + 验收指纹（设计稿 §4.6）。指纹是后端登记的那一份，前端不重算。 -->
+        <section
+          v-show="detailTab === 'products'"
+          :id="`${detailTabsId}-products`"
+          class="orch-detail__panel"
+          role="tabpanel"
+          data-testid="member-panel-products"
+        >
+          <ul v-if="selectedMemberFiles.length" class="orch-products">
+            <li
+              v-for="file in selectedMemberFiles"
+              :key="file.path"
+              class="orch-products__item"
+            >
+              <Icon name="fileText" :size="11" aria-hidden="true" />
+              <span class="orch-products__path" :title="file.path">{{ file.path }}</span>
+              <span
+                v-if="file.acceptance !== 'none'"
+                class="orch-run__file-acceptance"
+                data-testid="member-file-acceptance"
+                :data-state="file.acceptance"
+                :title="file.sha256 || ''"
+              >
+                <Icon
+                  :name="file.acceptance === 'accepted' ? 'check' : 'alertTriangle'"
+                  :size="11"
+                  aria-hidden="true"
+                />
+                {{ file.acceptance === 'accepted'
+                  ? t('chat.orchestration.runFileAccepted')
+                  : t('chat.orchestration.runFileChangedAfterAccept') }}
+              </span>
+              <code v-if="file.sha256" class="orch-products__sha" :title="file.sha256">{{ file.sha256.slice(0, 12) }}</code>
+            </li>
+          </ul>
+          <p v-else class="orch-detail__empty">
+            {{ t('chat.orchestration.runMemberNoProducts') }}
+          </p>
+          <p v-if="selectedMember.artifactsTruncated" class="orch-detail__note">
+            {{ t('chat.orchestration.runMemberProductsTruncated', { n: BACKEND_MEMBER_ARTIFACTS }) }}
+          </p>
         </section>
       </section>
 
@@ -556,6 +816,13 @@ function memberTokens(m: OrchestrationMember): string {
                 <span class="orch-agent__dot" aria-hidden="true" />
                 <strong class="orch-agent__role">{{ m.roleLabel }}</strong>
                 <span class="orch-agent__task" :title="m.task">{{ shortTask(m.task) || '—' }}</span>
+                <!-- 当前步骤（REQ-RUN-03）：最近一次工具调用；没有就整格不出现。 -->
+                <span
+                  v-if="memberStepText(m)"
+                  class="orch-agent__step"
+                  data-testid="agent-step"
+                  :title="memberStepText(m)"
+                >{{ memberStepText(m) }}</span>
                 <span class="orch-agent__state">{{ memberStateText(m.status) }}</span>
                 <Icon name="chevronRight" :size="11" class="orch-agent__go" aria-hidden="true" />
               </span>
@@ -597,6 +864,31 @@ function memberTokens(m: OrchestrationMember): string {
                 <Icon name="pause" :size="11" aria-hidden="true" />
                 <span>{{ t('chat.orchestration.runMemberBlocked') }}: {{ blockedText(m) }}</span>
               </span>
+              <!-- 活性事实行（REQ-RUN-03）：开始时间 + 最后心跳；没有活性卡片就整行不出现。 -->
+              <span
+                v-if="liveCard(m)"
+                class="orch-agent__live"
+                data-testid="agent-liveness"
+              >
+                <span class="orch-agent__live-fact">
+                  {{ t('chat.orchestration.liveness.startedAt') }}
+                  <b>{{ memberStartedText(m) }}</b>
+                </span>
+                <span class="orch-agent__live-fact">
+                  {{ t('chat.orchestration.liveness.lastHeartbeat') }}
+                  <b>{{ memberHeartbeatText(m) }}</b>
+                </span>
+              </span>
+              <!-- 判定依据：疑似卡住时把「无心跳时长 + 阈值 + 期间无进展的证据」写在行上。 -->
+              <span
+                v-if="memberStallText(m)"
+                class="orch-agent__stall"
+                data-testid="agent-stall"
+                :title="liveCard(m)?.stallCode || ''"
+              >
+                <Icon name="alertTriangle" :size="11" aria-hidden="true" />
+                <span>{{ memberStallText(m) }}</span>
+              </span>
             </button>
           </div>
         </template>
@@ -621,7 +913,9 @@ function memberTokens(m: OrchestrationMember): string {
 
     <p v-if="run.error" class="orch-run__error">{{ run.error }}</p>
 
-    <div v-if="run.reply" class="orch-run__reply">
+    <!-- 答复：正文里已经有了就不重复（设计稿 §4.6）；只有后台运行（答复不回对话流）
+         才在块内显示。 -->
+    <div v-if="run.reply && !replyAlreadyInChat" class="orch-run__reply">
       <button type="button" class="orch-run__reply-toggle" :aria-expanded="openReply" @click="openReply = !openReply">
         <Icon name="chevronRight" :size="12" :class="['orch-run__chev', { 'is-open': openReply }]" />
         {{ t('chat.orchestration.runReply') }}
@@ -645,6 +939,24 @@ function memberTokens(m: OrchestrationMember): string {
         >
           <Icon name="fileText" :size="11" aria-hidden="true" />
           <span class="orch-run__file-path">{{ file.path }}</span>
+          <!-- 验收角标（设计稿 §4.4）：图标 + 文字，不靠颜色单独承担语义；
+               后端没给这个文件的指纹时不显示角标（缺省 ≠ 未验收）。 -->
+          <span
+            v-if="file.acceptance !== 'none'"
+            class="orch-run__file-acceptance"
+            data-testid="agent-file-acceptance"
+            :data-state="file.acceptance"
+            :title="file.sha256 || ''"
+          >
+            <Icon
+              :name="file.acceptance === 'accepted' ? 'check' : 'alertTriangle'"
+              :size="11"
+              aria-hidden="true"
+            />
+            {{ file.acceptance === 'accepted'
+              ? t('chat.orchestration.runFileAccepted')
+              : t('chat.orchestration.runFileChangedAfterAccept') }}
+          </span>
           <span class="orch-run__file-member">{{ file.member }}</span>
         </li>
       </ul>
@@ -698,8 +1010,8 @@ function memberTokens(m: OrchestrationMember): string {
 
 /* 卡头三行结构：身份/状态 → 目标 → 进度+计数。
    目标独占一行（长 goal 不再把状态挤成省略号），进度条让「跑到哪」一眼可见。 */
-.orch-run__head { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
-.orch-run__headline { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.orch-run__head { display: flex; flex-direction: column; gap: var(--sp-2); min-width: 0; }
+.orch-run__headline { display: flex; align-items: center; gap: var(--sp-2); min-width: 0; }
 .orch-run__badge {
   flex-shrink: 0;
   padding: 1px 8px;
@@ -736,7 +1048,7 @@ function memberTokens(m: OrchestrationMember): string {
   flex-shrink: 0;
   display: inline-flex;
   align-items: center;
-  gap: 4px;
+  gap: var(--sp-1);
   padding: 1px 8px;
   border-radius: var(--radius-pill);
   background: color-mix(in srgb, var(--accent) 12%, transparent);
@@ -775,7 +1087,7 @@ function memberTokens(m: OrchestrationMember): string {
 .orch-run__chev { transition: transform var(--dur-fast) var(--ease-standard); }
 .orch-run__chev.is-open { transform: rotate(90deg); }
 
-.orch-run__meter { display: flex; align-items: center; gap: 8px; }
+.orch-run__meter { display: flex; align-items: center; gap: var(--sp-2); }
 .orch-run__track {
   flex: 1;
   height: 4px;
@@ -831,20 +1143,20 @@ function memberTokens(m: OrchestrationMember): string {
   margin: 0;
   display: flex;
   flex-wrap: wrap;
-  gap: 4px;
+  gap: var(--sp-1);
   color: var(--text-muted);
   font-size: var(--fs-2xs);
 }
 .orch-run__meta-fail { color: var(--warn); }
 
-.orch-run__body { margin-top: 10px; display: flex; flex-direction: column; gap: 10px; }
+.orch-run__body { margin-top: var(--sp-3); display: flex; flex-direction: column; gap: var(--sp-3); }
 
 /* ── 分工网格 ── */
 /* ── 分工列表（D9：成员行 48px / 阻塞行 72px）────────────────────────
    原来是 auto-fit 网格小卡（每张约 62px、三行文字）：成员一多就把对话流顶下去，
    而且每张卡宽度随成员数变化，角色名/任务/耗时三行的对齐全乱。现在统一成行：
    一行文字 + 一行指标，指标列对齐，超过 5 行滚动。 */
-.orch-roster__head { display: flex; align-items: center; gap: var(--sp-2); margin-bottom: 6px; }
+.orch-roster__head { display: flex; align-items: center; gap: var(--sp-2); margin-bottom: var(--sp-2); }
 .orch-roster__title {
   margin: 0;
   margin-right: auto;
@@ -877,7 +1189,7 @@ function memberTokens(m: OrchestrationMember): string {
   grid-template-columns: repeat(2, minmax(0, max-content));
   gap: var(--sp-1) var(--sp-3);
   margin: var(--sp-1) 0 0;
-  padding: var(--sp-2) 10px;
+  padding: var(--sp-2) var(--sp-3);
   border: 1px solid var(--border);
   border-radius: var(--radius-sm);
   background: var(--bg-elevated, var(--bg-surface));
@@ -925,7 +1237,7 @@ function memberTokens(m: OrchestrationMember): string {
   gap: 1px;
   min-height: var(--orch-row-h, 48px);
   min-width: 0;
-  padding: 5px 10px 5px 12px;
+  padding: var(--sp-1) var(--sp-3) var(--sp-1) var(--sp-3);
   border: 1px solid var(--hairline);
   border-radius: var(--radius-sm);
   background: color-mix(in srgb, var(--bg-surface-2) 55%, transparent);
@@ -961,7 +1273,7 @@ function memberTokens(m: OrchestrationMember): string {
   outline: 2px solid color-mix(in srgb, var(--accent) 60%, transparent);
   outline-offset: 1px;
 }
-.orch-agent__line { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.orch-agent__line { display: flex; align-items: center; gap: var(--sp-2); min-width: 0; }
 .orch-agent__dot {
   flex-shrink: 0;
   width: 6px;
@@ -996,7 +1308,7 @@ function memberTokens(m: OrchestrationMember): string {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: var(--orch-metric-gap, 12px);
-  padding-left: 12px;
+  padding-left: var(--sp-3);
   color: var(--text-muted);
   font-size: var(--fs-2xs);
   font-variant-numeric: tabular-nums;
@@ -1007,15 +1319,52 @@ function memberTokens(m: OrchestrationMember): string {
   white-space: nowrap;
 }
 .orch-agent__delivered { color: var(--ok, var(--accent)); }
+/* 当前步骤：等宽单行省略；它回答「这一棒现在在干什么」，比工具计数更直接。 */
+.orch-agent__step {
+  flex: 0 1 auto;
+  min-width: 0;
+  max-width: 34%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-family: var(--font-mono, ui-monospace, SFMono-Regular, Menlo, Consolas, monospace);
+  color: var(--text-dim);
+  font-size: var(--fs-2xs);
+}
 .orch-agent__blocked {
   display: flex;
   align-items: center;
-  gap: 5px;
-  padding-left: 12px;
+  gap: var(--sp-1);
+  padding-left: var(--sp-3);
   overflow: hidden;
   color: var(--warn);
   font-size: var(--fs-2xs);
   white-space: nowrap;
+  text-overflow: ellipsis;
+}
+/* 活性事实行：开始时间 + 最后心跳；数字用 tabular-nums，避免心跳刷新时行宽抖动。 */
+.orch-agent__live {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-2);
+  padding-left: var(--sp-3);
+  color: var(--text-dim);
+  font-size: var(--fs-2xs);
+  font-variant-numeric: tabular-nums;
+}
+.orch-agent__live-fact b {
+  font-weight: 600;
+  color: var(--text-muted);
+}
+.orch-agent__stall {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-1);
+  padding-left: var(--sp-3);
+  color: var(--warn);
+  font-size: var(--fs-2xs);
+  white-space: nowrap;
+  overflow: hidden;
   text-overflow: ellipsis;
 }
 .orch-agent__state { margin-left: auto; flex-shrink: 0; }
@@ -1031,7 +1380,7 @@ function memberTokens(m: OrchestrationMember): string {
   grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
   gap: var(--orch-row-gap, 8px);
 }
-.orch-roster__empty { display: flex; flex-direction: column; gap: 8px; }
+.orch-roster__empty { display: flex; flex-direction: column; gap: var(--sp-2); }
 .orch-skeleton {
   display: block;
   height: var(--orch-row-h, 48px);
@@ -1046,8 +1395,8 @@ function memberTokens(m: OrchestrationMember): string {
 .orch-detail {
   display: flex;
   flex-direction: column;
-  gap: 10px;
-  padding: 10px 12px;
+  gap: var(--sp-3);
+  padding: var(--sp-3) var(--sp-3);
   border: 1px solid var(--hairline);
   border-radius: var(--radius-sm);
   background: color-mix(in srgb, var(--bg-surface-2) 45%, transparent);
@@ -1055,9 +1404,9 @@ function memberTokens(m: OrchestrationMember): string {
 .orch-detail__head {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: var(--sp-2);
   min-width: 0;
-  padding-bottom: 8px;
+  padding-bottom: var(--sp-2);
   border-bottom: 1px solid var(--hairline);
 }
 .orch-detail__back {
@@ -1093,12 +1442,12 @@ function memberTokens(m: OrchestrationMember): string {
   color: var(--text-muted);
   font-variant-numeric: tabular-nums;
 }
-.orch-detail__block { display: flex; flex-direction: column; gap: 5px; }
+.orch-detail__block { display: flex; flex-direction: column; gap: var(--sp-1); }
 .orch-detail__label {
   margin: 0;
   display: flex;
   align-items: baseline;
-  gap: 6px;
+  gap: var(--sp-2);
   color: var(--text-muted);
   font-size: var(--fs-2xs);
   letter-spacing: .06em;
@@ -1112,7 +1461,7 @@ function memberTokens(m: OrchestrationMember): string {
 }
 .orch-detail__task {
   margin: 0;
-  padding: 8px 10px;
+  padding: var(--sp-2) var(--sp-3);
   border: 1px solid var(--hairline);
   border-radius: var(--radius-sm);
   background: color-mix(in srgb, var(--bg) 50%, transparent);
@@ -1125,18 +1474,62 @@ function memberTokens(m: OrchestrationMember): string {
 .orch-detail__tools {
   display: flex;
   flex-direction: column;
-  gap: 6px;
-  padding: 6px;
+  gap: var(--sp-2);
+  padding: var(--sp-2);
   border: 1px solid var(--hairline);
   border-radius: var(--radius-sm);
   background: color-mix(in srgb, var(--bg) 40%, transparent);
 }
 .orch-detail__empty { margin: 0; color: var(--text-muted); font-size: var(--fs-2xs); }
+/* 四页签：当前页签靠下边线 + 字重区分（不只靠颜色）。 */
+.orch-detail__tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-1);
+  border-bottom: 1px solid var(--hairline);
+}
+.orch-detail__tab {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-1);
+  padding: 2px 8px;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  background: transparent;
+  color: var(--text-muted);
+  font: inherit;
+  font-size: var(--fs-2xs);
+  cursor: pointer;
+}
+.orch-detail__tab:hover { color: var(--text); }
+.orch-detail__tab.is-active {
+  border-bottom-color: var(--accent);
+  color: var(--text);
+  font-weight: 600;
+}
+.orch-detail__tab:focus-visible { outline: none; box-shadow: var(--focus-ring); }
+.orch-detail__tab-count { color: var(--text-dim); font-variant-numeric: tabular-nums; }
+.orch-detail__panel { display: flex; flex-direction: column; gap: var(--sp-1); min-width: 0; }
+/* 触顶提示：把「只留了最近 N 条 / 已达后端上限」写在面板里，不让清单假装完整。 */
+.orch-detail__note { margin: 0; color: var(--text-dim); font-size: var(--fs-2xs); }
+.orch-products { display: flex; flex-direction: column; gap: 2px; margin: 0; padding: 0; list-style: none; }
+.orch-products__item { display: flex; align-items: center; gap: var(--sp-2); min-width: 0; }
+.orch-products__path {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--text);
+  font-family: var(--font-mono, ui-monospace, SFMono-Regular, Menlo, Consolas, monospace);
+  font-size: var(--fs-2xs);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.orch-products__sha { flex: 0 0 auto; color: var(--text-dim); font-size: var(--fs-2xs); }
 .orch-detail__out {
   margin: 0;
   max-height: 260px;
   overflow: auto;
-  padding: 8px 10px 8px 12px;
+  padding: var(--sp-2) var(--sp-3) var(--sp-2) var(--sp-3);
   border-left: 2px solid color-mix(in srgb, var(--accent) 55%, transparent);
   border-radius: var(--radius-sm);
   background: color-mix(in srgb, var(--bg) 45%, transparent);
@@ -1159,15 +1552,15 @@ function memberTokens(m: OrchestrationMember): string {
   margin: 0;
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: var(--sp-2);
   color: var(--text-muted);
 }
 .orch-run__stage {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: var(--sp-2);
   margin: 0;
-  padding: 6px 10px;
+  padding: var(--sp-2) var(--sp-3);
   border-radius: var(--radius-sm);
   background: color-mix(in srgb, var(--accent) 8%, transparent);
   color: var(--accent);
@@ -1183,8 +1576,8 @@ function memberTokens(m: OrchestrationMember): string {
 }
 @keyframes orch-pulse { 0%, 100% { opacity: .25; } 50% { opacity: 1; } }
 .orch-run__error {
-  margin: 10px 0 0;
-  padding: 8px 10px;
+  margin: var(--sp-3) 0 0;
+  padding: var(--sp-2) var(--sp-3);
   border-radius: var(--radius-sm);
   background: color-mix(in srgb, var(--danger) 10%, transparent);
   color: var(--danger);
@@ -1192,19 +1585,19 @@ function memberTokens(m: OrchestrationMember): string {
   font-size: var(--fs-2xs);
   line-height: 1.55;
 }
-.orch-run__reply { margin-top: 10px; padding-top: 8px; border-top: 1px solid var(--hairline); }
+.orch-run__reply { margin-top: var(--sp-3); padding-top: var(--sp-2); border-top: 1px solid var(--hairline); }
 
 /* 成员思考：按轮次分块，正文可滚动（单轮可能上千字），等宽字体便于看结构化推理。 */
 .orch-thinking {
   display: flex;
   flex-direction: column;
-  gap: 6px;
-  margin: 4px 0 0;
+  gap: var(--sp-2);
+  margin: var(--sp-1) 0 0;
   padding: 0;
   list-style: none;
 }
 .orch-thinking__round {
-  padding: 6px 8px;
+  padding: var(--sp-2) var(--sp-2);
   border: 1px solid var(--border);
   border-left: 2px solid color-mix(in srgb, var(--accent) 45%, var(--border));
   border-radius: var(--radius-sm);
@@ -1229,7 +1622,7 @@ function memberTokens(m: OrchestrationMember): string {
 }
 
 /* 产出文件：与最终答复同属「总结区」，用同一条分隔线归拢。 */
-.orch-run__files { margin-top: 10px; padding-top: 8px; border-top: 1px solid var(--hairline); }
+.orch-run__files { margin-top: var(--sp-3); padding-top: var(--sp-2); border-top: 1px solid var(--hairline); }
 .orch-run__files-title {
   color: var(--text-dim);
   font-size: var(--fs-2xs, 11px);
@@ -1239,14 +1632,14 @@ function memberTokens(m: OrchestrationMember): string {
   display: flex;
   flex-direction: column;
   gap: 2px;
-  margin: 4px 0 0;
+  margin: var(--sp-1) 0 0;
   padding: 0;
   list-style: none;
 }
 .orch-run__file {
   display: flex;
   align-items: center;
-  gap: 5px;
+  gap: var(--sp-1);
   color: var(--text-muted);
   font-size: var(--fs-2xs, 11px);
   line-height: 1.5;
@@ -1257,20 +1650,30 @@ function memberTokens(m: OrchestrationMember): string {
   white-space: nowrap;
   font-family: var(--font-mono);
 }
+/* 验收角标：图标 + 文字双编码（DFX-A01），颜色只是辅助。 */
+.orch-run__file-acceptance {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: var(--sp-1);
+  font-size: var(--fs-2xs);
+}
+.orch-run__file-acceptance[data-state='accepted'] { color: var(--ok); }
+.orch-run__file-acceptance[data-state='changed'] { color: var(--warn); }
 .orch-run__file-member {
   flex: 0 0 auto;
   margin-left: auto;
   color: var(--text-dim);
 }
 .orch-run__files-more {
-  margin: 4px 0 0;
+  margin: var(--sp-1) 0 0;
   color: var(--text-dim);
   font-size: var(--fs-2xs, 11px);
 }
 .orch-run__reply-toggle {
   display: inline-flex;
   align-items: center;
-  gap: 4px;
+  gap: var(--sp-1);
   padding: 2px 9px;
   border: 1px solid color-mix(in srgb, var(--accent) 30%, var(--hairline));
   border-radius: var(--radius-pill);
@@ -1281,8 +1684,8 @@ function memberTokens(m: OrchestrationMember): string {
 }
 .orch-run__reply-toggle:hover { background: color-mix(in srgb, var(--accent) 12%, transparent); }
 .orch-run__reply-body {
-  margin: 8px 0 0;
-  padding: 10px 12px;
+  margin: var(--sp-2) 0 0;
+  padding: var(--sp-3) var(--sp-3);
   border-radius: var(--radius-sm);
   background: color-mix(in srgb, var(--bg) 50%, transparent);
   color: var(--text-muted);
@@ -1299,6 +1702,19 @@ function memberTokens(m: OrchestrationMember): string {
 .orch-run__reply-body :deep(ul:last-child),
 .orch-run__reply-body :deep(ol:last-child),
 .orch-run__reply-body :deep(table:last-child) { margin-bottom: 0; }
+
+/* 活性与恢复入口：与详情里其它块同一套按钮语汇（描边 + 面，不加投影）。 */
+.orch-detail__liveness-toggle {
+  height: 28px;
+  padding: 0 var(--sp-3);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--bg-surface);
+  color: var(--text-muted);
+  font-size: var(--fs-xs);
+  cursor: pointer;
+}
+.orch-detail__liveness-toggle:hover { color: var(--text); }
 
 /* 窄屏（手机 / 侧栏收起）：分工列表改单列，避免 2 列时每个代理卡只剩两三个字。 */
 @media (max-width: 640px) {

@@ -1,158 +1,17 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="zh-CN">
 <head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Demo 广场内容审核 — Marguerite 运营后台</title>
-<meta name="description" content="Demo 广场内容审核队列：与 Skill 审核共用状态机，对象与风险不同，分开两个队列。">
-<link rel="canonical" href="review-demos.html">
-<meta property="og:type" content="website">
-<meta property="og:site_name" content="Marguerite">
-<meta property="og:locale" content="zh_CN">
-<meta property="og:title" content="Demo 广场内容审核 — Marguerite 运营后台">
-<meta name="twitter:card" content="summary">
-<link rel="icon" href="../assets/brand/favicon.ico" sizes="any">
-<link rel="icon" type="image/svg+xml" href="../assets/brand/favicon.svg">
-<link rel="apple-touch-icon" href="../assets/brand/apple-touch-icon-180.png">
-<link rel="manifest" href="../site.webmanifest">
-<meta name="theme-color" content="#0B0E14">
-<link rel="stylesheet" href="../styles.css">
-<script>document.documentElement.classList.add('js');</script>
-<link rel="stylesheet" href="../assets/nav/nav.css">
-<link rel="stylesheet" href="../assets/atlas/atlas.css">
-<link rel="stylesheet" href="admin.css">
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex,nofollow">
+  <title>正在前往运营控制台 — Marguerite</title>
+  <script>window.location.replace('/admin/?view=assets');</script>
 </head>
 <body>
-
-<a class="skip" href="#main">跳到正文</a>
-<header class="nav">
-  <div class="nav__inner">
-    <a class="brand" href="../index.html" aria-label="Marguerite 首页"><img class="brand__lockup" src="../assets/brand/svg/marguerite-logo-horizontal-dark.svg" alt="Marguerite" width="240" height="56" loading="eager" decoding="async"></a>
-    <nav class="nav__links" aria-label="主导航"><a href="../index.html">首页</a><a href="../ecosystem.html" title="生态市场：技能 / 游戏 / 作品">生态市场</a>
-      <a href="../pro.html">产品</a><a href="../license.html">服务档位</a><a href="../market.html">商品市场</a><a href="../assets.html">资产库</a><a href="../docs.html">文档</a><a href="../download.html">下载</a></nav>
-    <div class="nav__auth" id="siteAuth" data-auth="guest" aria-label="账户"></div>
-    <button class="nav__toggle" id="navToggle" aria-label="打开菜单" aria-expanded="false" aria-controls="navMenu"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true" focusable="false"><path d="M4 6h16M4 12h16M4 18h16"/></svg></button>
-  </div>
-  <nav class="nav__mobile" id="navMenu" aria-label="移动端导航" hidden><a href="../index.html">首页</a><a href="../ecosystem.html" title="生态市场：技能 / 游戏 / 作品">生态市场</a>
-      <a href="../pro.html">产品</a><a href="../license.html">服务档位</a><a href="../market.html">商品市场</a><a href="../assets.html">资产库</a><a href="../docs.html">文档</a><a href="../download.html">下载</a><div class="nav__auth-mobile" id="siteAuthMobile" aria-label="账户"></div></nav>
-</header>
-<main id="main">
-  <div class="wrap admin">
-
-<aside class="admin-nav" aria-label="后台导航">
-  <p class="admin-nav__kicker">运营后台</p>
-  <label class="admin-search" for="adminSearch">全局搜索
-    <input type="search" id="adminSearch" data-admin-search placeholder="搜页面名直达，例如“审核”" autocomplete="off">
-  </label>
-  <p class="admin-search__note">第一版只支持搜页面名与分区名直达；搜用户 / 订单 / Skill 对象需后端接口，对象搜索未接通。</p>
-  <div data-admin-search-results aria-live="polite"></div>
-  <nav aria-label="后台分区">
-    <ul class="admin-nav__list">
-<li><a href="index.html">总览</a></li>
-<li><a href="users.html">用户</a></li>
-<li class="admin-nav__group" aria-label="审核"><span>审核</span><ul>
-<li><a href="review-skills.html">Skill 上架审核</a></li>
-<li><a href="review-demos.html" aria-current="page" class="is-current">Demo 广场内容审核</a></li>
-<li><a href="review-appeals.html">申诉复核</a></li>
-</ul></li>
-<li class="admin-nav__group" aria-label="订单与财务"><span>订单与财务</span><ul>
-<li><a href="orders.html">订单</a></li>
-<li><a href="finance.html">财务总览</a></li>
-</ul></li>
-<li><a href="analytics.html">数据看板</a></li>
-<li><a href="audit.html">审计日志</a></li>
-<li class="admin-nav__group" aria-label="开关与公告"><span>开关与公告</span><ul>
-<li><a href="flags.html">功能开关</a></li>
-<li><a href="announcements.html">公告发布</a></li>
-</ul></li>
-<li><a href="settings.html">后台设置</a></li>
-    </ul>
-  </nav>
-  <div class="admin-nav__steward" aria-label="超级智能监管守护大管家">
-    <a class="admin-nav__steward-link" href="guardian.html">超级智能监管守护大管家</a>
-    <p>大管家指挥台：晨报、审批队列、九个子智能体名册、审计日志、模型配置、抖音分区。它的每一次自动操作都要像人一样进审计日志，不得有无日志的自动操作。</p>
-  </div>
-  <p class="admin-nav__rbac">无权限的分区在导航里不显示；直接访问无权限的分区显示“无权限”，不返回空列表冒充“暂无数据”。当前管理员身份未验证，无法按角色过滤导航；权限 enforcement 需后端，静态页面的隐藏导航不是安全边界。</p>
-</aside>
-    <div class="admin-main">
-      <p class="admin-auth" data-admin-auth role="status">正在确认登录态与角色…</p>
-      <p data-login-host-note role="status" hidden></p>
-      <div data-admin-login hidden>
-        <h2>未登录（HTTP 401）：请先登录后再查看。</h2>
-        <p>后台与个人中心是同一套登录，登录后按角色决定能看到哪些分区。<a href="../login.html">先去登录</a>。未登录时本页不渲染数据表格、不显示“暂无数据”。</p>
-      </div>
-      <div data-admin-data>
-
-<header class="sec-head">
-  <h1 class="sec-title">Demo 广场内容审核</h1>
-  <p class="sec-take">Demo 广场是作品的公开面，与 Skill 审核共用状态机、但对象与风险不同（作品不跑代码，审得比 Skill 松），必须分开两个队列，否则两类内容会在一个队列里互相淹没。</p>
-</header>
-<p class="admin-src">数据来源：<code>/api/v1/admin/review/demos（列表 / 详情 / 流转）</code>。接口已在服务端实现并挂载进 main.py（P5 管控闭环规则引擎）；服务器未部署前本页仍显示“未接通”，不编造待审条目。L1 自动扫描已落地：服务端 <code>l1scan.py</code>，<code>POST /api/v1/admin/review/demos/{id}/l1/scan</code> 触发，<code>GET /api/v1/admin/review/demos/{id}/l1</code> 查逐项报告；作品不跑代码，manifest / 权限 / 测试三项记“不适用”，只实扫正文里的密钥，命中直接拒，不进人工队列。</p><p class="admin-src">可见角色：同 Skill 上架审核：所有者、管理员、审核角色、只读角色；财务角色不可见本页。</p>
-<h2>审核状态机</h2>
-<p class="admin-note">每次流转写一条事件（谁、原因码、是否自动），进审计日志。L1 自动扫描失败直接拒，不进人工队列。</p>
-<div class="admin-table-wrap"><table class="admin-table">
-<thead><tr><th scope="col">状态</th><th scope="col">含义</th><th scope="col">下一步</th></tr></thead>
-<tbody>
-<tr><td>草稿</td><td>作者未提交，仅作者可见</td><td>提交审核</td></tr>
-<tr><td>已提交</td><td>进入 L1 自动扫描</td><td>L1 扫描</td></tr>
-<tr><td>已扫描（L1）</td><td>manifest 校验、测试必过、权限清单、密钥扫描已跑完</td><td>自动通过 / 待人工 / 自动拒绝</td></tr>
-<tr><td>待人工（L2）</td><td>L1 全通过，进人工队列；人工 Verified 承诺 3–5 工作日</td><td>通过（进 L2 Verified）/ 拒绝</td></tr>
-<tr><td>已发布 / 已拒绝</td><td>上架或拒绝；拒绝必须写清违反哪条、怎么改、改完找谁</td><td>被举报时进入复核</td></tr>
-<tr><td>被举报</td><td>举报 1 个工作日内响应；先冻结再复核再公示</td><td>恢复 / 移除</td></tr>
-<tr><td>恢复 / 移除</td><td>恢复上架并恢复排名，或下架（只动分发，不动已安装用户本地）</td><td>申诉</td></tr>
-<tr><td>申诉</td><td>由未参与首次处置的人复核，14 天内出结果；成功则记录清零</td><td>复核结论公示</td></tr>
-</tbody>
-</table></div>
-<p class="admin-note">处置梯度：降权（搜不到但可访问）→ 冻结（复核期间冻结评分与排名，不下架、不动已安装用户本地）→ 下架，不要一上来就下架。更新复扫 + 默认 12 小时延迟后再推送。信任分 0–100 用于搜索排序，不对外公示精确算法，但公示计分维度。</p>
-<p class="admin-note">审核对象：作品与模板：作品封面、作者、来源与许可声明、复用链、作者可联系方式。</p>
-<h2>审核四项</h2>
-<ul>
-  <li><strong>安全</strong>：无恶意链接 / 引流。</li>
-  <li><strong>质量</strong>：作品可打开、可复用。</li>
-  <li><strong>来源</strong>：来源与许可声明完整，改编注明原作者与原许可。</li>
-  <li><strong>维护</strong>：作者可联系。</li>
-</ul>
-<h2>三态发布</h2>
-<p>草稿（仅作者可见）→ 链接可见（可分享、不可搜索）→ 公开进广场（审核通过）。审核只卡第三步，作者不用等审核就能传播。</p>
-<h2>精选位</h2>
-<p>“本月精选”进官网首页轮换是稀缺资源，标准公开（质量、真实使用、评价、新颖度），<strong>不卖位置、不接受付费置顶</strong>。</p>
-<h2>队列筛选</h2>
-<p><label>状态 <select disabled data-gov-filter-state><option value="">全部</option><option value="pending_human">待人工</option><option value="published">已发布</option><option value="rejected">已拒绝</option><option value="reported">被举报</option><option value="appeal">申诉中</option></select></label>
-<label>L1 扫描结果 <select disabled data-gov-filter-l1><option value="">全部</option><option value="pass">通过</option><option value="fail">失败</option><option value="unscanned">未跑 L1</option></select></label></p>
-<h2>审核队列</h2>
-<div class="admin-table-wrap"><table class="admin-table">
-<thead><tr><th scope="col">作品名</th><th scope="col">作者</th><th scope="col">提交时间</th><th scope="col">审核四项</th><th scope="col">状态</th><th scope="col">处理人</th><th scope="col">处理时间</th><th scope="col">申诉状态</th></tr></thead>
-<tbody data-gov-queue-body data-gov-kind="demo"><tr><td colspan="8">未接通：接口未部署，无法读取数据。本格不是空态——接口返回空数组时才显示“暂无记录”。需要的接口：<code>/api/v1/admin/review/demos</code></td></tr></tbody>
-</table></div>
-<p class="admin-note" data-gov-queue-note>队列未接通：接口未返回任何条目，无法判断是否有待审内容；本页不编造待审条目。</p>
-<h2>审核操作</h2>
-<p class="admin-note">处置按钮平时禁用；队列接口返回 200 且选中一行后，通过 / 拒绝 / 冻结 / 恢复 / 移除五个按钮才可用，点的每一次操作都调真实后端接口并记审计日志。不得做成本地假审核。申诉复核不在本页做：选中一行后“申诉复核”链接带审核对象 id 去申诉队列页（review-appeals.html），在那里按申诉 id 调复核接口 <code>POST /api/v1/admin/review/appeals/{id}/decide</code>。</p>
-<p><label>处置原因（必填，写入审计日志） <input type="text" data-gov-reason maxlength="500" placeholder="例如：安全 / 质量 / 来源 / 维护四项通过" size="48"></label></p>
-<p class="admin-note" data-gov-result role="status"></p>
-<p><button class="btn btn--sm" type="button" disabled data-gov-action="approve">通过</button> <span class="admin-note">未接通：需要 <code>/api/v1/admin/review/demos/{id}/approve</code></span> <button class="btn btn--sm" type="button" disabled data-gov-action="reject">拒绝</button> <span class="admin-note">未接通：需要 <code>/api/v1/admin/review/demos/{id}/reject</code></span> <button class="btn btn--sm" type="button" disabled data-gov-action="freeze">冻结</button> <span class="admin-note">未接通：需要 <code>/api/v1/admin/review/demos/{id}/freeze</code></span> <button class="btn btn--sm" type="button" disabled data-gov-action="restore">恢复</button> <span class="admin-note">未接通：需要 <code>/api/v1/admin/review/demos/{id}/restore</code></span> <button class="btn btn--sm" type="button" disabled data-gov-action="remove">移除</button> <span class="admin-note">未接通：需要 <code>/api/v1/admin/review/demos/{id}/remove</code></span> <a class="btn btn--sm" href="review-appeals.html" data-gov-appeals-link>申诉复核</a> <span class="admin-note">去申诉队列页按申诉 id 复核；复核接口已实现 <code>POST /api/v1/admin/review/appeals/{id}/decide</code></span></p>
-<h2>L1 自动扫描</h2>
-<p class="admin-note">服务端扫描器（<code>l1scan.py</code>）真实执行。作品不跑代码：manifest 可不填，manifest / 权限清单 / 测试三项记“不适用”；只实扫下面正文里的密钥，命中直接拒，不进人工队列。先在队列里选一行（须是“已提交”态），再填正文、点“跑 L1 自动扫描”。</p>
-<p><label>正文（作品介绍 / 说明文本）<br><textarea data-gov-scan-content rows="4" cols="72" placeholder="粘贴作品介绍文本，只用于密钥扫描"></textarea></label></p>
-<p class="admin-note" hidden><label>manifest（JSON，作品可不填）<br><textarea data-gov-scan-manifest rows="8" cols="72"></textarea></label></p>
-<p class="admin-note" hidden><label>测试报告（作品不适用）<br><textarea data-gov-scan-report rows="3" cols="72"></textarea></label></p>
-<p><button class="btn btn--sm" type="button" disabled data-gov-scan-run>跑 L1 自动扫描</button> <button class="btn btn--sm" type="button" disabled data-gov-scan-report-btn>查看 L1 扫描报告</button></p>
-<div class="admin-note" data-gov-scan-result role="status"></div>
-
-      </div>
-      <noscript><p class="admin-note">这个页面需要启用 JavaScript。启用后按接口返回展示；接口不可用时只显示失败原因；后台接口未接通时所有数据卡片只显示“未接通”。</p></noscript>
-    </div>
-  </div>
-</main>
-
-<footer class="foot"><div class="wrap"><p class="foot__tag"><a href="../index.html">返回首页</a> · <a href="../account.html">我的订单、许可与设备</a> · <a href="index.html">运营后台总览</a> · <a href="../license.html">服务档位</a> · <a href="../download.html">下载</a></p></div><!-- 页脚小屋剪影：品牌片“山顶加冕”段黑石小屋的原创描摹；装饰性，雏菊动画不受影响 -->
-<img class="foot__cabin" src="../assets/brand/svg/cabin-silhouette.svg" alt="" aria-hidden="true" loading="lazy" decoding="async">
-</footer>
-<script src="../login-host-guard.js" defer></script>
-<script src="admin.js" defer></script>
-<script src="governance.js" defer></script>
-<script src="../site-auth.js" defer></script>
-<script src="../assets/brand-bloom.js" defer></script>
-<script src="../assets/nav/nav.js" defer></script>
-
+  <main>
+    <h1>正在前往运营控制台</h1>
+    <p>该分区已并入 <a href="/admin/?view=assets">运营控制台</a>；旧静态页不再单独维护。</p>
+    <noscript><p>请启用 JavaScript 后继续，或直接打开 <a href="/admin/">运营控制台</a>。</p></noscript>
+  </main>
 </body>
 </html>

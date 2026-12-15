@@ -431,7 +431,7 @@ watch(() => props.open, open => {
   color: var(--accent-deep);
   display: inline-flex;
   flex: 0 0 auto;
-  gap: 4px;
+  gap: var(--sp-1);
   position: absolute;
   right: var(--sp-3);
   text-decoration: none;

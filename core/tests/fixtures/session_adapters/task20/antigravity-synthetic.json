@@ -1,0 +1,25 @@
+{
+  "synthetic": true,
+  "sessionId": "synthetic-antigravity-task20",
+  "title": "Synthetic Antigravity transcript",
+  "messages": [
+    {
+      "role": "user",
+      "timestamp": "2026-12-05T02:00:00Z",
+      "content": "SYNTHETIC_ANTIGRAVITY_USER: inspect a fictitious file"
+    },
+    {
+      "role": "assistant",
+      "timestamp": "2026-12-05T02:01:00Z",
+      "content": [
+        {"type": "text", "text": "SYNTHETIC_ANTIGRAVITY_ASSISTANT: checking"},
+        {"type": "tool_call", "name": "synthetic_agy_read", "arguments": {"path": "synthetic-only.txt"}}
+      ]
+    },
+    {
+      "type": "synthetic_progress",
+      "timestamp": "2026-12-05T02:02:00Z",
+      "payload": {"marker": "SYNTHETIC_ANTIGRAVITY_RAW", "opaque": {"step": 42}}
+    }
+  ]
+}

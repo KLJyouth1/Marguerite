@@ -132,6 +132,12 @@ bash smoke.sh
 
 ## 6. 绑定域名与静态站点
 
+> **一键路径（推荐）**：在绑定域名的机器上直接执行 `bash install.sh 你的域名`。
+> 脚本会幂等地把 `MARGUERITE_ENV=production`、`SITE_BASE_URL=https://你的域名`、
+> `COOKIE_SECURE=true` 写入 `.env`，其余键原样保留；重复执行不会叠加。
+> 之后再按本节 2–4 步生成 nginx 配置并在宝塔绑定站点与 SSL。
+> 不带域名执行 `bash install.sh` 则保持开发默认（沙箱支付可用），适合内网试点。
+
 1. **改域名只改 `.env` 的 `SITE_BASE_URL` 这一处**，不要全局搜索替换，也不要直接编辑 nginx 模板。默认为空，空值按请求的 `Host` 与 `X-Forwarded-Proto` 推导；支持 IP、端口与路径前缀。空、非法或填错均不阻止启动，只在后台提示。改 `PORT` 同理：`render_nginx.py` 会把 `.env` 的端口写进反代上游。
 2. 执行 `.venv/bin/python scripts/render_nginx.py`（`install.sh` 与 `start.sh` 也会自动执行），从 `SITE_BASE_URL` 与 `PORT` 生成 `nginx-site.conf`；模板里的 `__MARGUERITE_SERVER_NAME__` 与 `__MARGUERITE_UPSTREAM_PORT__` 是仅有的两个替换点。
 3. 在宝塔「网站」添加站点，绑定同一个 `SITE_BASE_URL` 中的域名；网站根目录设置为 `/www/wwwroot/marguerite-site/website`。
@@ -145,9 +151,12 @@ bash smoke.sh
 2. 只修改 `.env` 中的这一项，并重新生成 nginx 配置：
 
 ```dotenv
+MARGUERITE_ENV=production
 SITE_BASE_URL=https://新域名
 COOKIE_SECURE=true
 ```
+
+`MARGUERITE_ENV=production` 是生产支付安全开关，不要删除或改成 staging/development；否则可能放行仅限演示的 sandbox 支付。
 
 ```bash
 .venv/bin/python scripts/render_nginx.py
@@ -171,9 +180,9 @@ COOKIE_SECURE=true
 bash /www/wwwroot/marguerite-site/backup.sh
 ```
 
-脚本通过 SQLite backup API 生成一致性快照，打包 DB、上传目录、JSON 副本**与 `.env`**，最多保留 7 份。
+脚本按 `.env` 的 `DATABASE_URL` 选方言生成一致性快照：SQLite 走官方 backup API（产物 `site.db`），MySQL 走 `mysqldump --single-transaction`（产物 `site.sql`，需要本机有 `mysql-client`）。随后打包 DB、上传目录、JSON 副本**与 `.env`**，最多保留 7 份。任一步失败都会清掉半成品快照目录并以非零码退出——不会留下一个看起来正常、其实没有库的包。
 
-成功时你会看到：`backup_created=/www/wwwroot/marguerite-site/backups/marguerite-site-....tar.gz retained_max=7 includes=site.db,uploads,data-json,.env`，并且同目录旧备份不超过 7 份。
+成功时你会看到：`backup_created=/www/wwwroot/marguerite-site/backups/marguerite-site-....tar.gz retained_max=7 includes=site.db,uploads,data-json,.env`（MySQL 部署时 `includes=site.sql,...`），并且同目录旧备份不超过 7 份。
 
 **`.env` 里有 `ADMIN_TOKEN`、`PRIVACY_SALT` 与 Ed25519 私钥，备份包等同于站点控制权**：只放在与站点同等级权限的位置，不要放进 `website/`、不要上传网盘/仓库、不要贴进日志或工单。
 
@@ -183,6 +192,7 @@ bash /www/wwwroot/marguerite-site/backup.sh
 2. 解包到临时目录：`mkdir -p /tmp/mg-restore && tar -xzf backups/marguerite-site-<时间>.tar.gz -C /tmp/mg-restore`。
 3. 先留后路：`cp -a .env .env.before-restore`、`cp -a data/site.db data/site.db.before-restore`。
 4. 覆盖数据（顺序无关，但必须整组一起）：`cp -a /tmp/mg-restore/site.db data/site.db`、`cp -a /tmp/mg-restore/uploads/. uploads/`、`cp -a /tmp/mg-restore/data-json/. data/`。
+   MySQL 部署改用 SQL 文本：`mysql --defaults-extra-file=/etc/marguerite-mysql.cnf marguerite < /tmp/mg-restore/site.sql`（先确认目标库已建好且为空）。
 5. 还原密钥与环境：`cp /tmp/mg-restore/.env .env && chmod 600 .env`。
 6. 对齐库结构：`.venv/bin/python scripts/migrate.py --export`。
 7. 启动并验收：`bash start.sh && bash smoke.sh`（应 7/7）。
@@ -203,10 +213,14 @@ bash /www/wwwroot/marguerite-site/backup.sh
 - [ ] `bash stop.sh` 输出 `released=true`，之后 `ss -ltnp | grep 18800` 无输出。
 - [ ] 备份包含 `.env`：`tar -tzf backups/marguerite-site-*.tar.gz | grep '^.env$'`。
 
-## 11. MySQL 切换路径（未验证）
+## 11. MySQL 切换路径
 
-当前代码与迁移器只接受 `sqlite:///...`。直接改写成 `mysql://...` 会明确失败，不会静默退回 SQLite。后续切 MySQL 需要：引入 MySQL 驱动与 SQLAlchemy/等价数据层、把 `AUTOINCREMENT`/JSON/布尔/事务语句改为 MySQL 方言、提供迁移、重新执行全部 API 与并发审核测试。**这条路径未实现、未验证，不属于本发布包能力。**
+应用层已支持 MySQL：`app/db.py` 的 `connect()` 按 `DATABASE_URL` 在 SQLite 与 MySQL 之间切换（MySQL 走 `app/multitenant/db.py` 的连接包装 + `app/sqlcompat.py` 的方言翻译），发布包内带 `scripts/migrate_mysql.py` 与 PyMySQL wheel，生产环境即运行在 MySQL 8.0.46 上。
+
+切换时需要：把 `.env` 的 `DATABASE_URL` 改成 `mysql://user:pass@host:port/dbname`，用 `scripts/migrate_mysql.py` 建库建表，再把既有数据迁过去。**默认安装（`install.sh`）仍然初始化 SQLite**，`backup.sh` 会按 `.env` 自动切到 `mysqldump` 快照。
+
+未覆盖：宝塔面板内的 MySQL 安装与参数调优、MySQL 主从/备份策略、SQLite → MySQL 的在线迁移脚本。
 
 ## 12. 明确不在能力范围内
 
-无真实支付交易、无客户端内置付费锁、无 CDN、无多租户、无真实商户号、无默认管理员弱口令；服务端授权激活与签名已提供，客户端验签集成不在本部署包内；SMTP 真实投递需你的邮件服务商参数并另行实测；宝塔 UI、Linux、nginx、域名、SSL、MySQL 均未在本机验证。
+无真实支付交易、无客户端内置付费锁、无 CDN、无多租户、无真实商户号、无默认管理员弱口令；服务端授权激活与签名已提供，客户端验签集成不在本部署包内；SMTP 真实投递需你的邮件服务商参数并另行实测；宝塔 UI、Linux、nginx、域名、SSL 均未在本机验证（MySQL 见 §11：应用层已支持并在生产运行，但本发布包未提供 SQLite → MySQL 的迁移脚本）。

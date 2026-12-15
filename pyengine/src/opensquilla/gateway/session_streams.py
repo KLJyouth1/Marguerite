@@ -12,6 +12,15 @@ def _epoch_time_ms() -> int:
     return time.time_ns() // 1_000_000
 
 
+def _monotonic_time() -> float:
+    return time.monotonic()
+
+
+DEFAULT_IDLE_TTL_SECONDS = 24 * 60 * 60
+DEFAULT_MAX_TRACKED_SESSIONS = 256
+_IDLE_PRUNE_INTERVAL_SECONDS = 60.0
+
+
 @dataclass(frozen=True)
 class BufferedSessionEvent:
     event_name: str
@@ -41,12 +50,26 @@ class SessionStreamRegistry:
     session and survives reconnects long enough to replay recent run events.
     """
 
-    def __init__(self, *, max_events_per_session: int = 500) -> None:
+    def __init__(
+        self,
+        *,
+        max_events_per_session: int = 500,
+        idle_ttl_seconds: float | None = DEFAULT_IDLE_TTL_SECONDS,
+        max_tracked_sessions: int | None = DEFAULT_MAX_TRACKED_SESSIONS,
+    ) -> None:
         self._max_events_per_session = max_events_per_session
+        self._idle_ttl_seconds = (
+            max(0.0, float(idle_ttl_seconds)) if idle_ttl_seconds is not None else None
+        )
+        self._max_tracked_sessions = (
+            max(1, int(max_tracked_sessions)) if max_tracked_sessions is not None else None
+        )
         self._seq_by_session: dict[str, int] = {}
         self._events_by_session: dict[str, deque[BufferedSessionEvent]] = {}
         self._live_events_by_session: dict[str, list[BufferedSessionEvent]] = {}
         self._live_task_by_session: dict[str, str | None] = {}
+        self._last_activity_by_session: dict[str, float] = {}
+        self._last_idle_prune = 0.0
 
     @staticmethod
     def _is_replay_lossy(
@@ -77,14 +100,87 @@ class SessionStreamRegistry:
     def current_seq(self, session_key: str) -> int:
         return self._seq_by_session.get(session_key, 0)
 
+    def remove_session(self, session_key: str) -> bool:
+        """Drop all replay, live-turn, sequence and activity state for a session.
+
+        Returns whether any registry state existed. Callers should invoke this
+        only after writers for the deleted session have been quiesced; a later
+        ``record`` deliberately starts a new stream at sequence 1.
+        """
+
+        existed = any(
+            session_key in mapping
+            for mapping in (
+                self._seq_by_session,
+                self._events_by_session,
+                self._live_events_by_session,
+                self._live_task_by_session,
+                self._last_activity_by_session,
+            )
+        )
+        self._seq_by_session.pop(session_key, None)
+        self._events_by_session.pop(session_key, None)
+        self._live_events_by_session.pop(session_key, None)
+        self._live_task_by_session.pop(session_key, None)
+        self._last_activity_by_session.pop(session_key, None)
+        return existed
+
+    def prune_idle_sessions(self, *, now: float | None = None) -> int:
+        """Remove sessions idle past TTL and return the number removed.
+
+        Reads and replay calls do not refresh activity: they must not make an
+        abandoned session immortal merely because a client polls its cursor.
+        """
+
+        if self._idle_ttl_seconds is None:
+            return 0
+        current = _monotonic_time() if now is None else float(now)
+        expired = [
+            session_key
+            for session_key, last_activity in self._last_activity_by_session.items()
+            if current - last_activity >= self._idle_ttl_seconds
+        ]
+        for session_key in expired:
+            self.remove_session(session_key)
+        return len(expired)
+
+    def _enforce_session_capacity(self) -> None:
+        if self._max_tracked_sessions is None:
+            return
+        while len(self._seq_by_session) > self._max_tracked_sessions:
+            oldest = min(
+                self._seq_by_session,
+                key=lambda session_key: self._last_activity_by_session.get(
+                    session_key,
+                    float("-inf"),
+                ),
+            )
+            self.remove_session(oldest)
+
+    def _prepare_session_for_record(self, session_key: str, now: float) -> None:
+        # Throttle full O(session_count) TTL scans on the write path. Capacity
+        # enforcement still runs for every newly observed identity.
+        if (
+            self._idle_ttl_seconds is not None
+            and now - self._last_idle_prune >= _IDLE_PRUNE_INTERVAL_SECONDS
+        ):
+            self._last_idle_prune = now
+            self.prune_idle_sessions(now=now)
+        self._last_activity_by_session[session_key] = now
+
     def record(
         self,
         session_key: str,
         event_name: str,
         payload: dict[str, Any] | None,
     ) -> dict[str, Any]:
+        now = _monotonic_time()
+        self._prepare_session_for_record(session_key, now)
         stream_seq = self.current_seq(session_key) + 1
         self._seq_by_session[session_key] = stream_seq
+        # Enforce after inserting the new identity so an existing-session write
+        # cannot evict itself before its sequence is persisted.
+        self._enforce_session_capacity()
 
         enriched = dict(payload or {})
         enriched["session_key"] = session_key
@@ -239,6 +335,9 @@ class SessionStreamRegistry:
 
         events = list(self._events_by_session.get(session_key, ()))
         if current == 0:
+            # No sequence state can mean either "never seen" or "evicted". A
+            # cursor at zero is aligned; a nonzero cursor must resync from a
+            # snapshot instead of incorrectly declaring the replay complete.
             return ReplayResult(
                 current_stream_seq=0,
                 replay_complete=since_stream_seq == 0,

@@ -172,11 +172,7 @@ fn configured_log_path() -> Option<PathBuf> {
     }
     #[cfg(test)]
     {
-        LOG_PATH
-            .read()
-            .ok()
-            .and_then(|g| g.clone())
-            .flatten()
+        LOG_PATH.read().ok().and_then(|g| g.clone()).flatten()
     }
 }
 
@@ -234,7 +230,11 @@ pub fn emit(kind: &str, session: &str, fields: Value) {
         }
     }
     if let Some(bus) = crate::events::global_bus() {
-        bus.publish(Envelope::new(envelope_type(kind), /* status-kind: none */ payload.clone(), session));
+        bus.publish(Envelope::new(
+            envelope_type(kind),
+            /* status-kind: none */ payload.clone(),
+            session,
+        ));
     }
     observe_audit_result(append_audit(kind, session, &payload));
 }
@@ -391,10 +391,7 @@ mod tests {
     /// 断言只受本用例自己写入的行影响，不需要假设「没有别人在写」。
     fn rows_with_marker(marker: &str) -> Vec<(String, String)> {
         let store = store().expect("打开隔离审计库");
-        let conn = store
-            .conn()
-            .lock()
-            .unwrap_or_else(|e| e.into_inner());
+        let conn = store.conn().lock().unwrap_or_else(|e| e.into_inner());
         let mut stmt = conn
             .prepare(
                 "SELECT method, target FROM audit_log \
@@ -450,7 +447,11 @@ mod tests {
         let methods: Vec<&str> = rows.iter().map(|(m, _)| m.as_str()).collect();
         assert_eq!(
             methods,
-            vec!["event.budget.warning", "event.task.completed", "event.task.initiated"],
+            vec![
+                "event.budget.warning",
+                "event.task.completed",
+                "event.task.initiated"
+            ],
             "本用例三条应按倒序出现: {rows:?}"
         );
 
@@ -483,7 +484,11 @@ mod tests {
         // 非产品事件（other.method）不得挤掉产品事件；按标记只取本用例两行，
         // 产品事件仍是最新一行。
         let rows = rows_with_marker(&marker);
-        assert_eq!(rows.len(), 1, "非产品事件不应出现在产品事件查询里: {rows:?}");
+        assert_eq!(
+            rows.len(),
+            1,
+            "非产品事件不应出现在产品事件查询里: {rows:?}"
+        );
         assert_eq!(rows[0].0, "event.task.completed");
         reset_store();
         let _ = std::fs::remove_file(&db);
@@ -500,7 +505,11 @@ mod tests {
         let before = recent(5)["persistence"]["failure_count"]
             .as_u64()
             .unwrap_or(0);
-        emit(TASK_FAILED, "ws.audit-write-failure", json!({ "reason": "probe" }));
+        emit(
+            TASK_FAILED,
+            "ws.audit-write-failure",
+            json!({ "reason": "probe" }),
+        );
         let health = recent(5)["persistence"].clone();
         let after = health["failure_count"].as_u64().unwrap_or(0);
         assert!(

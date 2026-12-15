@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>设备授权 — Marguerite</title>
+<meta name="description" content="使用 Marguerite 官网账户确认桌面端或移动端显示的设备码，并在此查看或撤销已授权的设备会话。">
+<meta name="robots" content="noindex,nofollow">
+<meta name="theme-color" content="#0B0E14">
+<link rel="icon" href="/assets/brand/favicon.svg" type="image/svg+xml">
+<style>
+:root{--bg:#0b0e14;--surface:#121925;--text:#f2f5fb;--muted:#a7b3c5;--line:rgba(255,255,255,.1);--accent:#f56600;--blue:#7bb4ff;--danger:#ff9b9b;--ok:#63d4a2;--warn:#ffc29a;--sans:ui-sans-serif,system-ui,-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;--mono:ui-monospace,SFMono-Regular,Consolas,monospace}
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(800px 420px at 85% -10%,rgba(245,102,0,.13),transparent 60%),var(--bg);color:var(--text);font-family:var(--sans);line-height:1.7}a{color:var(--blue);text-decoration:none}a:hover{text-decoration:underline}:focus-visible{outline:2px solid var(--blue);outline-offset:3px}.wrap{width:min(1080px,calc(100% - 36px));margin:0 auto}.top{display:flex;align-items:center;gap:16px;padding:22px 0}.brand{font-weight:800;letter-spacing:.06em;color:var(--text)}.brand i{display:inline-block;width:10px;height:10px;border-radius:50%;background:var(--accent);margin-right:9px}.top a:last-child{margin-left:auto;font-size:14px}.layout{display:grid;grid-template-columns:.85fr 1.15fr;gap:48px;padding:44px 0 70px;align-items:start}.kicker{font:12px/1.5 var(--mono);letter-spacing:.15em;color:var(--accent)}h1{font-size:clamp(32px,4.5vw,48px);line-height:1.12;letter-spacing:-.035em;margin:12px 0 18px}.lede{color:var(--muted)}.steps{margin-top:28px;display:grid;gap:14px}.step{display:flex;gap:12px;color:var(--muted);font-size:14px}.step b{flex:none;display:grid;place-items:center;width:26px;height:26px;border:1px solid var(--line);border-radius:50%;font:12px/1 var(--mono);color:var(--blue)}.card{background:var(--surface);border:1px solid var(--line);border-radius:20px;padding:clamp(20px,3vw,32px)}.card h2{margin:0 0 16px;font-size:22px}.card h3{margin:28px 0 12px;font-size:17px}.status{border:1px solid var(--line);border-radius:13px;padding:12px 15px;color:var(--muted);font-size:14px;margin-bottom:20px}.status[data-state="error"]{border-color:rgba(255,155,155,.45);color:var(--danger)}.status[data-state="ok"]{border-color:rgba(99,212,162,.4);color:var(--ok)}.status[data-state="warn"]{border-color:rgba(245,102,0,.45);color:var(--warn)}.field{margin-bottom:17px}.field label{display:block;font-size:14px;font-weight:650;margin-bottom:7px}.field input{width:100%;min-height:48px;border:1px solid rgba(255,255,255,.15);border-radius:12px;background:#0d131d;color:var(--text);padding:11px 13px;font:inherit;letter-spacing:.06em;text-transform:uppercase}.hint{font-size:12.5px;color:var(--muted);margin:6px 0 0}.btn{display:inline-flex;align-items:center;justify-content:center;min-height:48px;border:0;border-radius:999px;padding:11px 22px;background:var(--accent);color:#fff;font:inherit;font-weight:750;cursor:pointer}.btn:disabled{opacity:.55;cursor:wait}.btn--ghost{background:transparent;border:1px solid var(--line);color:var(--text)}.btn--small{min-height:36px;padding:6px 14px;font-size:13px}.actions{display:flex;gap:10px;flex-wrap:wrap;margin-top:20px}.hidden{display:none!important}.grants{width:100%;border-collapse:collapse;font-size:13.5px}.grants th,.grants td{text-align:left;padding:10px 8px;border-bottom:1px solid var(--line);vertical-align:middle}.grants th{color:var(--muted);font-weight:600;font-size:12.5px}.grants td{color:var(--text)}.grants code{font-family:var(--mono);letter-spacing:.04em}.grants .empty{color:var(--muted)}.grants .revoke{background:transparent;border:1px solid rgba(255,155,155,.4);color:var(--danger);border-radius:999px;padding:5px 12px;font:inherit;font-size:12.5px;cursor:pointer}.grants .revoke:disabled{opacity:.5;cursor:wait}.risk{margin-top:22px;padding-top:20px;border-top:1px solid var(--line);font-size:12.5px;color:var(--muted)}.foot{border-top:1px solid var(--line);padding:24px 0 40px;color:#7f8ca1;font-size:12.5px}@media(max-width:820px){.layout{grid-template-columns:1fr;gap:26px;padding-top:24px}.intro .steps{display:none}}@media(max-width:520px){.wrap{width:min(100% - 26px,1080px)}.card{padding:19px}.actions .btn{width:100%}.grants thead{display:none}.grants tr{display:grid;gap:4px;padding:12px 0;border-bottom:1px solid var(--line)}.grants th,.grants td{border:0;padding:2px 0}.grants td[data-label]::before{content:attr(data-label) "：";color:var(--muted)}}@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+<link rel="stylesheet" href="site-ds.css">
+<link rel="stylesheet" href="assets/css/site-v2.css">
+</head>
+<body class="site v2">
+<div class="wrap">
+<header class="top"><a class="brand" href="index.html"><i></i>Marguerite</a><a href="account.html">账户中心</a></header>
+<main class="layout">
+  <section class="intro">
+    <p class="kicker">Device authorization</p>
+    <h1>授权一台<br>新设备。</h1>
+    <p class="lede">桌面端或移动端申请登录时会显示一个设备码。用你的 Marguerite 官网账户确认后，该设备才会拿到登录会话；账户、积分与规则始终由官网统一管控。</p>
+    <div class="steps">
+      <div class="step"><b>1</b><span>在待登录设备上打开登录入口，读取显示的设备码。</span></div>
+      <div class="step"><b>2</b><span>在本页填写设备码，或直接点击设备给出的授权链接。</span></div>
+      <div class="step"><b>3</b><span>确认授权或拒绝；设备码有效期内只能兑换一次。</span></div>
+      <div class="step"><b>4</b><span>之后可随时在本页撤销已授权的设备，对应会话立即失效。</span></div>
+    </div>
+  </section>
+
+  <section class="card" aria-labelledby="deviceTitle">
+    <h2 id="deviceTitle">确认设备码</h2>
+    <div id="status" class="status" role="status" aria-live="polite">正在检查登录状态…</div>
+
+    <form id="deviceForm" class="hidden" novalidate>
+      <div class="field">
+        <label for="userCode">设备码</label>
+        <input id="userCode" name="userCode" autocomplete="off" spellcheck="false" maxlength="16" placeholder="例如 ABCD-2345" aria-describedby="userCodeHint">
+        <p class="hint" id="userCodeHint">设备码不区分大小写，形如 XXXX-XXXX。批准后请回到待登录设备继续操作。</p>
+      </div>
+      <div class="actions">
+        <button class="btn" id="approveBtn" type="submit">授权此设备</button>
+        <button class="btn btn--ghost" id="denyBtn" type="button">拒绝此设备</button>
+      </div>
+    </form>
+
+    <h3>已授权的设备</h3>
+    <p id="grantsStatus" class="hint" role="status" aria-live="polite">正在读取设备授权记录…</p>
+    <div id="grantsHost" aria-live="polite"></div>
+
+    <p class="risk">授权只建立登录会话，不会在设备上保存你的密码。撤销已兑换的设备会立即吊销对应会话；已拒绝或已过期的设备码不会签发令牌。若发现陌生设备，请先撤销再修改密码。</p>
+  </section>
+</main>
+<footer class="foot">Marguerite · 设备授权</footer>
+</div>
+<script src="device.js" defer></script>
+</body>
+</html>

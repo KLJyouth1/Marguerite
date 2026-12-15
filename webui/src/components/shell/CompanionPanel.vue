@@ -96,11 +96,14 @@ const quick = [
 <style scoped>
 .companion-panel {
   position: fixed;
-  top: 0;
+  /* CH-1（2026-12-03）：让出顶栏高度，否则面板自己的 tab 头/关闭钮被
+     顶栏（--layer-aux）盖住，用户无法在面板内切 tab / 关闭。 */
+  top: var(--shell-topbar-h, 52px);
   right: 0;
   bottom: 0;
   width: min(460px, 92vw);
-  z-index: 60;
+  /* CH-1：侧抽屉语义引用抽屉层 token，不写裸数字（原先 60 低于顶栏 100）。 */
+  z-index: var(--layer-drawer);
   display: flex;
   flex-direction: column;
   background: var(--bg-surface);
@@ -110,17 +113,17 @@ const quick = [
 .companion-panel__head {
   display: flex;
   align-items: center;
-  gap: 8px;
-  padding: 10px 12px;
+  gap: var(--sp-2);
+  padding: var(--sp-3) var(--sp-3);
   border-bottom: 1px solid var(--border);
 }
 .companion-panel__tabs {
   display: flex;
-  gap: 4px;
+  gap: var(--sp-1);
   flex: 1;
   background: var(--bg-surface-2);
   border-radius: var(--radius-pill);
-  padding: 4px;
+  padding: var(--sp-1);
 }
 .companion-panel__tab {
   flex: 1;
@@ -128,7 +131,7 @@ const quick = [
   background: transparent;
   color: var(--text-muted);
   border-radius: var(--radius-pill);
-  padding: 6px 8px;
+  padding: var(--sp-2) var(--sp-2);
   font-size: var(--fs-xs);
   cursor: pointer;
 }
@@ -143,22 +146,22 @@ const quick = [
   color: var(--text-muted);
   cursor: pointer;
   font-size: 14px;
-  padding: 6px;
+  padding: var(--sp-2);
 }
 .companion-panel__body {
   flex: 1;
   overflow: auto;
-  padding: 14px;
+  padding: var(--sp-4);
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: var(--sp-3);
 }
 .companion-panel__chips {
   display: flex;
-  gap: 8px;
+  gap: var(--sp-2);
 }
 .companion-panel__chip {
-  padding: 4px 10px;
+  padding: var(--sp-1) var(--sp-3);
   border-radius: var(--radius-pill);
   background: var(--bg-surface-2);
   border: 1px solid var(--border);
@@ -178,7 +181,7 @@ const quick = [
   border: 1px solid var(--border);
   border-radius: var(--radius-md);
   background: var(--bg-surface-2);
-  padding: 10px 12px;
+  padding: var(--sp-3) var(--sp-3);
   cursor: pointer;
   color: var(--text);
 }
@@ -190,10 +193,10 @@ const quick = [
 .companion-panel__mallow {
   display: flex;
   flex-direction: column;
-  gap: 4px;
+  gap: var(--sp-1);
   border: 1px solid var(--border);
   border-radius: var(--radius-md);
-  padding: 12px;
+  padding: var(--sp-3);
   color: var(--text);
 }
 .companion-panel__growth span,

@@ -3,7 +3,7 @@
 //! # 为什么走系统 API，而不是外挂 tesseract / 云 OCR
 //!
 //! 盘点「依赖本机已装」的能力时，图片文字识别是唯一**能内置却零实现**的缺口：
-//! 附件里拖进一张截图，模型此前只拿到路径和一句「该类型未提供内容抽取」，
+//! 附件里拖进一张截图时，模型必须拿到 OCR 文本，而不是只有路径和一句「该类型未提供内容抽取」，
 //! 于是要么不读、要么凭文件名编内容。而 Windows 10/11 自带 OCR 引擎：
 //!
 //! - **零安装**：`Windows.Media.Ocr` 是系统组件，不需要用户再装 tesseract；
@@ -16,8 +16,9 @@
 //! # 调用姿势
 //!
 //! - [`recognize_file`]：同步调用，内部初始化 COM 公寓（MTA），适合测试与非异步上下文；
-//! - [`recognize_file_with_timeout`]：起独立线程并限时等待，供附件渲染这类**不能卡住网关**
-//!   的路径使用；超时返回 [`OcrError::Timeout`]，调用方必须把原因写进模型输入。
+//! - [`recognize_file_with_timeout`]：交给常驻工作线程并限时等待，供附件渲染这类**不能卡住网关**
+//!   的路径使用；超时返回 [`OcrError::Timeout`]，队列满返回 [`OcrError::WorkerBusy`]，
+//!   调用方必须把原因写进模型输入。
 //!
 //! 关闭开关：环境变量 `MARGUERITE_OCR=0|off|false|no`（默认开启）。
 
@@ -75,6 +76,8 @@ pub enum OcrError {
     RecognizeFailed(String),
     /// 超过调用方给定的时限（秒）。
     Timeout(u64),
+    /// 等待队列已满，或工作线程不可用；本次任务未执行。
+    WorkerBusy { capacity: usize },
 }
 
 impl OcrError {
@@ -89,6 +92,7 @@ impl OcrError {
             Self::DecodeFailed(_) => "OCR_DECODE_FAILED",
             Self::RecognizeFailed(_) => "OCR_RECOGNIZE_FAILED",
             Self::Timeout(_) => "OCR_TIMEOUT",
+            Self::WorkerBusy { .. } => "OCR_WORKER_BUSY",
         }
     }
 
@@ -123,8 +127,12 @@ impl OcrError {
             }
             Self::RecognizeFailed(reason) => format!("系统 OCR 识别失败：{reason}"),
             Self::Timeout(secs) => format!(
-                "OCR 超过 {secs}s 未返回，已放弃本次识别（图片过大或系统组件繁忙）。\
-                 可先缩小图片，或调大调用方超时后重试。"
+                "OCR 超过 {secs}s 未返回，已停止等待本次识别（图片过大或系统组件繁忙）。\
+                 尚未开始的排队任务会被取消；正在执行的系统调用无法中断。可稍后重试或缩小图片。"
+            ),
+            Self::WorkerBusy { capacity } => format!(
+                "OCR 等待队列已满（上限 {capacity} 个任务），本次任务未开始。\
+                 通常是前序识别仍在执行；请稍后重试，不要同时提交大量图片。"
             ),
         }
     }
@@ -176,12 +184,10 @@ pub fn recognize_file(path: &Path) -> Result<OcrOutput, OcrError> {
 /// 缓存指针会悬空 —— 实测表现为 `STATUS_ACCESS_VIOLATION`（0xc0000005）。
 /// 常驻线程只初始化一次 MTA，所有识别对象都在同一公寓里创建与释放。
 ///
-/// 诚实边界：超时后任务仍会在工作线程上跑完（WinRT 异步操作没有取消入口），
-/// 调用方拿到的是明确的 `OCR_TIMEOUT`，不会被伪装成成功。
-pub fn recognize_file_with_timeout(
-    path: &Path,
-    timeout: Duration,
-) -> Result<OcrOutput, OcrError> {
+/// 超时只代表调用方不再等待：尚未开始的排队任务会被取消；已经进入平台调用的
+/// 任务仍会跑完（WinRT 异步操作没有取消入口）。若活动调用永久卡死，单工作线程
+/// 仍无法自行恢复，需要未来把平台调用移入可终止的隔离进程。
+pub fn recognize_file_with_timeout(path: &Path, timeout: Duration) -> Result<OcrOutput, OcrError> {
     if !enabled() {
         return Err(OcrError::Disabled);
     }
@@ -194,23 +200,37 @@ const DIAGNOSTIC_TIMEOUT: Duration = Duration::from_secs(10);
 /// 同步 API 的兜底上限：正常识别远小于此值，仅用于防止系统组件永久卡死。
 const SYNC_TIMEOUT: Duration = Duration::from_secs(120);
 
-type Job = Box<dyn FnOnce() + Send + 'static>;
+/// 等待执行的 OCR 任务上限（不含正在执行的 1 个任务）。
+///
+/// 附件单轮最多 5 张；8 给并发工具/诊断留出余量。使用有界同步 channel 是为了
+/// 在系统组件卡死时，排队闭包、路径和应答 sender 不会随调用次数无限增长。
+const OCR_QUEUE_CAPACITY: usize = 8;
+
+const JOB_QUEUED: u8 = 0;
+const JOB_RUNNING: u8 = 1;
+const JOB_CANCELLED: u8 = 2;
+
+struct Job {
+    /// 排队状态：queued → running/cancelled；CAS 防止 worker 检查后、执行前
+    /// 调用方恰好超时，导致已无接收者的排队任务仍被执行。
+    state: std::sync::Arc<std::sync::atomic::AtomicU8>,
+    run: Box<dyn FnOnce() + Send + 'static>,
+}
 
 /// 常驻工作线程的句柄；`None` 表示线程没起来（此时退化为调用线程直接执行）。
-static WORKER: std::sync::OnceLock<Option<std::sync::mpsc::Sender<Job>>> = std::sync::OnceLock::new();
+static WORKER: std::sync::OnceLock<Option<std::sync::mpsc::SyncSender<Job>>> =
+    std::sync::OnceLock::new();
 
-fn worker_sender() -> Option<&'static std::sync::mpsc::Sender<Job>> {
+fn worker_sender() -> Option<&'static std::sync::mpsc::SyncSender<Job>> {
     WORKER
         .get_or_init(|| {
-            let (tx, rx) = std::sync::mpsc::channel::<Job>();
+            let (tx, rx) = std::sync::mpsc::sync_channel::<Job>(OCR_QUEUE_CAPACITY);
             let spawned = std::thread::Builder::new()
                 .name("marguerite-ocr".to_string())
                 .spawn(move || {
                     // 公寓只在这里初始化一次；线程存活到进程结束。
                     platform::prepare_thread();
-                    while let Ok(job) = rx.recv() {
-                        job();
-                    }
+                    run_job_loop(rx);
                 });
             match spawned {
                 Ok(_) => Some(tx),
@@ -223,6 +243,77 @@ fn worker_sender() -> Option<&'static std::sync::mpsc::Sender<Job>> {
         .as_ref()
 }
 
+fn run_job_loop(rx: std::sync::mpsc::Receiver<Job>) {
+    while let Ok(job) = rx.recv() {
+        if job
+            .state
+            .compare_exchange(
+                JOB_QUEUED,
+                JOB_RUNNING,
+                std::sync::atomic::Ordering::AcqRel,
+                std::sync::atomic::Ordering::Acquire,
+            )
+            .is_err()
+        {
+            continue;
+        }
+        (job.run)();
+    }
+}
+
+/// 提交到指定队列并限时等待。独立出来供离线夹具验证队列语义，不触碰真实 OCR。
+fn submit_worker_job<T, F>(
+    sender: &std::sync::mpsc::SyncSender<Job>,
+    f: F,
+    timeout: Duration,
+) -> Result<T, OcrError>
+where
+    T: Send + 'static,
+    F: FnOnce() -> T + Send + 'static,
+{
+    let (tx, rx) = std::sync::mpsc::channel();
+    let state = std::sync::Arc::new(std::sync::atomic::AtomicU8::new(JOB_QUEUED));
+    let worker_state = state.clone();
+    sender
+        .try_send(Job {
+            state: worker_state,
+            run: Box::new(move || {
+                // 结果无人接收说明调用方已放弃等待；丢弃即可，不伪造成功。
+                drop(tx.send(f()));
+            }),
+        })
+        .map_err(|err| match err {
+            std::sync::mpsc::TrySendError::Full(_) => OcrError::WorkerBusy {
+                capacity: OCR_QUEUE_CAPACITY,
+            },
+            std::sync::mpsc::TrySendError::Disconnected(_) => {
+                OcrError::RecognizeFailed("OCR 工作线程已退出，任务未执行".to_string())
+            }
+        })?;
+    match rx.recv_timeout(timeout) {
+        Ok(value) => Ok(value),
+        Err(std::sync::mpsc::RecvTimeoutError::Timeout) => {
+            // queued → cancelled 成功时，worker 会跳过该任务；若状态已经是 running，
+            // 说明平台调用已经开始、无法中断，只能如实报告调用方停止等待。
+            if state
+                .compare_exchange(
+                    JOB_QUEUED,
+                    JOB_CANCELLED,
+                    std::sync::atomic::Ordering::AcqRel,
+                    std::sync::atomic::Ordering::Acquire,
+                )
+                .is_err()
+            {
+                tracing::debug!("OCR 任务已进入 running，取消无法中断平台调用，按超时如实上报");
+            }
+            Err(OcrError::Timeout(timeout.as_secs().max(1)))
+        }
+        Err(std::sync::mpsc::RecvTimeoutError::Disconnected) => Err(OcrError::RecognizeFailed(
+            "OCR 工作线程异常退出，未返回任何结果".to_string(),
+        )),
+    }
+}
+
 /// 在 OCR 工作线程上执行 `f` 并限时等待结果。
 fn run_on_worker<T, F>(f: F, timeout: Duration) -> Result<T, OcrError>
 where
@@ -233,21 +324,7 @@ where
         // 线程起不来时仍要给结果：直接在当前线程执行（每次会重建公寓，仅此降级路径）。
         return Ok(f());
     };
-    let (tx, rx) = std::sync::mpsc::channel();
-    sender
-        .send(Box::new(move || {
-            let _ = tx.send(f());
-        }))
-        .map_err(|e| OcrError::RecognizeFailed(format!("OCR 工作线程已退出：{e}")))?;
-    match rx.recv_timeout(timeout) {
-        Ok(value) => Ok(value),
-        Err(std::sync::mpsc::RecvTimeoutError::Timeout) => {
-            Err(OcrError::Timeout(timeout.as_secs().max(1)))
-        }
-        Err(std::sync::mpsc::RecvTimeoutError::Disconnected) => Err(OcrError::RecognizeFailed(
-            "OCR 工作线程异常退出，未返回任何结果".to_string(),
-        )),
-    }
+    submit_worker_job(sender, f, timeout)
 }
 
 // ---------------------------------------------------------------------------
@@ -303,7 +380,10 @@ mod platform {
         let bytes = std::fs::read(path)
             .map_err(|e| OcrError::ReadFailed(format!("{}：{e}", path.display())))?;
         if bytes.is_empty() {
-            return Err(OcrError::ReadFailed(format!("{}：文件为空", path.display())));
+            return Err(OcrError::ReadFailed(format!(
+                "{}：文件为空",
+                path.display()
+            )));
         }
         init_apartment();
         let engine = create_engine()?;
@@ -340,16 +420,15 @@ mod platform {
         let height = decoder.PixelHeight().unwrap_or(0);
         let max = OcrEngine::MaxImageDimension().unwrap_or(0);
         if max > 0 && (width > max || height > max) {
-            return Err(OcrError::ImageTooLarge {
-                width,
-                height,
-                max,
-            });
+            return Err(OcrError::ImageTooLarge { width, height, max });
         }
 
         // OCR 要求 Bgra8；显式转换，避免 PNG（Rgba8 等）在 RecognizeAsync 处被拒。
         let bitmap = decoder
-            .GetSoftwareBitmapConvertedAsync(BitmapPixelFormat::Bgra8, BitmapAlphaMode::Premultiplied)
+            .GetSoftwareBitmapConvertedAsync(
+                BitmapPixelFormat::Bgra8,
+                BitmapAlphaMode::Premultiplied,
+            )
             .and_then(|op| op.join())
             .map_err(|e| OcrError::DecodeFailed(format!("软件位图转换失败：{e}")))?;
 
@@ -369,10 +448,7 @@ mod platform {
                 let Ok(line) = list.GetAt(index) else {
                     continue;
                 };
-                let line_text = line
-                    .Text()
-                    .map(|h| h.to_string())
-                    .unwrap_or_default();
+                let line_text = line.Text().map(|h| h.to_string()).unwrap_or_default();
                 let bbox = line_bbox(&line);
                 if !line_text.is_empty() || bbox.is_some() {
                     lines.push(OcrLine {
@@ -452,7 +528,9 @@ mod platform {
     /// 初始化 WinRT 公寓。重复初始化返回失败码是正常的（已初始化），忽略即可。
     fn init_apartment() {
         // SAFETY: RoInitialize 只影响当前线程的公寓状态，无指针参数。
-        let _ = unsafe { RoInitialize(RO_INIT_MULTITHREADED) };
+        if unsafe { RoInitialize(RO_INIT_MULTITHREADED) }.is_err() {
+            tracing::debug!("COM 公寓已初始化或不可用；OCR 继续走当前线程");
+        }
     }
 }
 
@@ -480,7 +558,6 @@ mod platform {
         Err(OcrError::UnsupportedPlatform)
     }
 }
-
 
 // MAGIC-NUMBERS: 以下常量替代原先散落在调用点的裸数字。
 /// 诊断结果缺失时的占位：没有可用识别结果。
@@ -518,10 +595,7 @@ mod tests {
                 },
                 "OCR_IMAGE_TOO_LARGE",
             ),
-            (
-                OcrError::ReadFailed("io".to_string()),
-                "OCR_READ_FAILED",
-            ),
+            (OcrError::ReadFailed("io".to_string()), "OCR_READ_FAILED"),
             (
                 OcrError::DecodeFailed("bad".to_string()),
                 "OCR_DECODE_FAILED",
@@ -531,6 +605,7 @@ mod tests {
                 "OCR_RECOGNIZE_FAILED",
             ),
             (OcrError::Timeout(15), "OCR_TIMEOUT"),
+            (OcrError::WorkerBusy { capacity: 8 }, "OCR_WORKER_BUSY"),
         ];
         for (err, code) in cases {
             assert_eq!(err.code(), code);
@@ -552,6 +627,79 @@ mod tests {
     }
 
     #[test]
+    fn timed_out_queued_job_is_skipped_and_worker_continues() {
+        let (tx, rx) = std::sync::mpsc::sync_channel::<Job>(OCR_QUEUE_CAPACITY);
+        let worker = std::thread::Builder::new()
+            .name("test-ocr-queue".to_string())
+            .spawn(move || run_job_loop(rx))
+            .expect("启动测试 worker");
+
+        let (release_tx, release_rx) = std::sync::mpsc::channel::<()>();
+        let (started_tx, started_rx) = std::sync::mpsc::channel::<()>();
+        let active_tx = tx.clone();
+        let first = std::thread::spawn(move || {
+            submit_worker_job(
+                &active_tx,
+                move || {
+                    let _ = started_tx.send(());
+                    let _ = release_rx.recv();
+                    "active"
+                },
+                Duration::from_secs(5),
+            )
+        });
+        started_rx
+            .recv_timeout(Duration::from_secs(2))
+            .expect("首个任务应在释放前进入执行体");
+
+        // 首个任务已阻塞在执行体，后续任务必然仍在队列中。
+        let ran = std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false));
+        let queued_ran = ran.clone();
+        let timeout = submit_worker_job(
+            &tx,
+            move || {
+                queued_ran.store(true, std::sync::atomic::Ordering::SeqCst);
+                "queued"
+            },
+            Duration::from_millis(20),
+        )
+        .expect_err("首个任务阻塞时，排队任务应超时");
+        assert_eq!(timeout.code(), "OCR_TIMEOUT");
+        release_tx.send(()).expect("释放活动任务");
+        assert_eq!(first.join().expect("首个调用返回"), Ok("active"));
+
+        assert_eq!(
+            submit_worker_job(&tx, || "after", Duration::from_secs(2)),
+            Ok("after")
+        );
+        drop(tx);
+        worker.join().expect("测试 worker 正常退出");
+        assert!(
+            !ran.load(std::sync::atomic::Ordering::SeqCst),
+            "调用方已超时的排队任务不得再执行"
+        );
+    }
+
+    #[test]
+    fn full_queue_returns_explicit_busy_without_running_job() {
+        // 不启动 worker：填满等待队列后，下一次 try_send 必须立即报忙。
+        let (tx, _rx) = std::sync::mpsc::sync_channel::<Job>(OCR_QUEUE_CAPACITY);
+        for index in 0..OCR_QUEUE_CAPACITY {
+            let result = submit_worker_job(&tx, move || index, Duration::from_millis(1));
+            assert!(matches!(result, Err(OcrError::Timeout(_))));
+        }
+        let err = submit_worker_job(&tx, || "overflow", Duration::from_secs(1))
+            .expect_err("队列满时必须拒绝新任务");
+        assert_eq!(
+            err,
+            OcrError::WorkerBusy {
+                capacity: OCR_QUEUE_CAPACITY
+            },
+            "应明确报告队列容量，而不是假装超时或静默排队"
+        );
+    }
+
+    #[test]
     fn missing_file_is_read_failure_not_silence() {
         let path = std::env::temp_dir().join("marguerite-ocr-definitely-missing.png");
         let _ = std::fs::remove_file(&path);
@@ -561,10 +709,8 @@ mod tests {
 
     #[test]
     fn empty_file_is_read_failure() {
-        let path = std::env::temp_dir().join(format!(
-            "marguerite-ocr-empty-{}.png",
-            std::process::id()
-        ));
+        let path =
+            std::env::temp_dir().join(format!("marguerite-ocr-empty-{}.png", std::process::id()));
         std::fs::write(&path, b"").expect("写空文件");
         let err = recognize_file(&path).expect_err("空文件必须失败");
         let _ = std::fs::remove_file(&path);

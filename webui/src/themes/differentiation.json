@@ -12,8 +12,8 @@
         "measure": "e2e/theme-message-cards.spec.ts 在 /fixture.html?theme=<id> 上读 border-top-left-radius",
         "rule": "默认规则：card=0 → 0；card≤14 → 沿用 card；card≥16 → card−2 且封顶 18。三条硬约束：≤ card、≥ control、≤18（超过 18 会让 20px 高的消息 chip 变胶囊）。arctic 是显式例外：它的结构卡 10px 在纸感主题里承担面板语义，内容件取 control(6) 与 card(10) 的中点 8，才能读出层级。",
         "per-theme": {
-          "light": 12,
-          "dark": 14,
+          "light": 18,
+          "dark": 18,
           "arctic": 8,
           "ink": 4,
           "terminal": 0,
@@ -68,16 +68,16 @@
   },
   "themes": {
     "light": {
-      "radius": [8, 12, 16, 20],
-      "radiusMsg": 12,
+      "radius": [8, 20, 24, 24],
+      "radiusMsg": 18,
       "density": "-1 tight",
       "edge": "line",
       "motion": "crisp",
       "accent-area-max": 4
     },
     "dark": {
-      "radius": [10, 14, 18, 24],
-      "radiusMsg": 14,
+      "radius": [10, 20, 24, 28],
+      "radiusMsg": 18,
       "density": "0 standard",
       "edge": "line",
       "motion": "steady",

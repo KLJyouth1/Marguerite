@@ -1,0 +1,5 @@
+{"schemaVersion":1,"event":"workflow_started","runId":"wf_e22ed5c1471943fe","createdAt":1796483790599,"properties":{"phase_count":0}}
+{"schemaVersion":1,"event":"workflow_phase","runId":"wf_e22ed5c1471943fe","createdAt":1796483790633,"properties":{"title_length":15,"phase_index":0}}
+{"schemaVersion":1,"event":"workflow_phase","runId":"wf_e22ed5c1471943fe","createdAt":1796483790649,"properties":{"title_length":9,"phase_index":1}}
+{"schemaVersion":1,"event":"workflow_phase","runId":"wf_e22ed5c1471943fe","createdAt":1796483790651,"properties":{"title_length":10,"phase_index":2}}
+{"schemaVersion":1,"event":"workflow_finished","runId":"wf_e22ed5c1471943fe","createdAt":1796483790671,"properties":{"status":"failed","agent_count":0,"cache_hits":0,"spent_tokens":0}}

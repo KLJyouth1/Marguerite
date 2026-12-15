@@ -294,7 +294,11 @@ mod tests {
         p.grant("lamp", PermissionTier::Auto);
         let p = p;
         assert!(matches!(
-            p.authorize("lamp", "on", crate::devices::registry::HazardLevel::SafeAuto),
+            p.authorize(
+                "lamp",
+                "on",
+                crate::devices::registry::HazardLevel::SafeAuto
+            ),
             AuthDecision::Allow
         ));
         assert!(matches!(
@@ -313,14 +317,20 @@ mod tests {
                 "actuate",
                 crate::devices::registry::HazardLevel::PhysicalActuation
             ),
-            AuthDecision::RequireApproval { human_in_loop: true }
+            AuthDecision::RequireApproval {
+                human_in_loop: true
+            }
         ));
     }
 
     #[test]
     fn l2_writes_require_approval() {
         let p = sample_policy();
-        let d = p.authorize("climate.bedroom", "set_temperature", HazardLevel::RequiresApproval);
+        let d = p.authorize(
+            "climate.bedroom",
+            "set_temperature",
+            HazardLevel::RequiresApproval,
+        );
         assert_eq!(
             d,
             AuthDecision::RequireApproval {

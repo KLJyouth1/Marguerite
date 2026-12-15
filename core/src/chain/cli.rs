@@ -198,7 +198,9 @@ mod tests {
 
     impl Drop for ElevatedSessionGuard {
         fn drop(&mut self) {
-            if let Err(error) = crate::guard::elevated::global().set(self.session, self.previous.as_deref()) {
+            if let Err(error) =
+                crate::guard::elevated::global().set(self.session, self.previous.as_deref())
+            {
                 tracing::warn!(session = self.session, %error, "恢复提权档位失败");
             }
         }

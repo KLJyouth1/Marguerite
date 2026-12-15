@@ -142,6 +142,10 @@ EXCLUDED_SUBDIRS = {
     "product",
     "qa",
     "design",
+    # `docs/ops/` holds operator runbooks (e.g. glm-advisor-registration.md:
+    # REST calls + systemd steps for registering a model). Point-in-time
+    # procedures, not the CLI contract's home.
+    "ops",
     # `docs/audit/` holds dated audit records + machine-readable findings
     # (e.g. 2026-11-02-deep-audit.md, audit-findings.json). Point-in-time
     # evidence, not the CLI contract's home.

@@ -333,7 +333,7 @@ watch(() => route.fullPath, () => window.setTimeout(refresh, 260))
   gap: var(--sp-2);
 }
 .ac-pill {
-  padding: 4px 10px;
+  padding: var(--sp-1) var(--sp-3);
   border: 1px solid var(--hairline);
   border-radius: var(--radius-pill, 999px);
   font-size: var(--fs-xs);
@@ -352,7 +352,7 @@ watch(() => route.fullPath, () => window.setTimeout(refresh, 260))
   background: var(--card);
   border: 1px solid var(--hairline);
   border-radius: var(--radius-md);
-  padding: 16px;
+  padding: var(--sp-4);
   min-width: 0;
 }
 .ac-panel__head {
@@ -360,7 +360,7 @@ watch(() => route.fullPath, () => window.setTimeout(refresh, 260))
   align-items: center;
   justify-content: space-between;
   gap: var(--sp-2);
-  margin-bottom: 10px;
+  margin-bottom: var(--sp-3);
 }
 .ac-panel__title {
   margin: 0;
@@ -375,7 +375,7 @@ watch(() => route.fullPath, () => window.setTimeout(refresh, 260))
   flex: 1;
   min-width: 0;
   padding: 7px 10px;
-  border: 1px solid var(--hairline);
+  border: 1px solid var(--border-strong);
   border-radius: var(--radius-sm);
   background: var(--bg);
   color: var(--text);
@@ -395,8 +395,8 @@ watch(() => route.fullPath, () => window.setTimeout(refresh, 260))
   overflow: visible;
 }
 .ac-failures {
-  margin: 0 0 10px;
-  padding: 10px 12px;
+  margin: 0 0 var(--sp-3);
+  padding: var(--sp-3) var(--sp-3);
   border: 1px solid var(--danger);
   border-radius: var(--radius-sm);
   background: color-mix(in srgb, var(--danger) 8%, transparent);
@@ -405,11 +405,11 @@ watch(() => route.fullPath, () => window.setTimeout(refresh, 260))
   font-size: var(--fs-xs);
   font-weight: 600;
   color: var(--danger);
-  margin-bottom: 6px;
+  margin-bottom: var(--sp-2);
 }
 .ac-failures__row {
   display: flex;
-  gap: 10px;
+  gap: var(--sp-3);
   font-size: var(--fs-xs);
   padding: 2px 0;
 }
@@ -429,11 +429,11 @@ watch(() => route.fullPath, () => window.setTimeout(refresh, 260))
   color: var(--text-dim);
   font-weight: 600;
   text-align: left;
-  padding: 6px 8px;
+  padding: var(--sp-2) var(--sp-2);
   border-bottom: 1px solid var(--hairline);
 }
 .ac-table td {
-  padding: 5px 8px;
+  padding: var(--sp-1) var(--sp-2);
   border-bottom: 1px solid var(--hairline);
   vertical-align: top;
 }
@@ -448,7 +448,7 @@ watch(() => route.fullPath, () => window.setTimeout(refresh, 260))
 }
 .ac-row-actions {
   display: flex;
-  gap: 6px;
+  gap: var(--sp-2);
   white-space: nowrap;
 }
 .ac-badge {
@@ -473,7 +473,7 @@ watch(() => route.fullPath, () => window.setTimeout(refresh, 260))
 }
 .ac-detail__row {
   display: flex;
-  gap: 10px;
+  gap: var(--sp-3);
   padding: 3px 0;
   font-size: var(--fs-xs);
 }
@@ -484,18 +484,18 @@ watch(() => route.fullPath, () => window.setTimeout(refresh, 260))
 }
 .ac-detail__actions {
   display: flex;
-  gap: 6px;
-  margin: 10px 0;
+  gap: var(--sp-2);
+  margin: var(--sp-3) 0;
 }
 .ac-fill {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: var(--sp-2);
 }
 .ac-check {
   display: inline-flex;
   align-items: center;
-  gap: 4px;
+  gap: var(--sp-1);
   font-size: var(--fs-2xs);
   color: var(--text-dim);
 }
@@ -505,12 +505,12 @@ watch(() => route.fullPath, () => window.setTimeout(refresh, 260))
   white-space: nowrap;
 }
 .ac-empty {
-  margin: 8px 0;
+  margin: var(--sp-2) 0;
   font-size: var(--fs-xs);
   color: var(--text-dim);
 }
 .ac-hint {
-  margin: 0 0 10px;
+  margin: 0 0 var(--sp-3);
   font-size: var(--fs-2xs);
   line-height: 1.6;
   color: var(--text-dim);
@@ -523,7 +523,7 @@ watch(() => route.fullPath, () => window.setTimeout(refresh, 260))
 .ac-scan__summary {
   display: flex;
   gap: var(--sp-2);
-  margin-bottom: 10px;
+  margin-bottom: var(--sp-3);
 }
 .ac-issue {
   display: block;
@@ -534,7 +534,7 @@ watch(() => route.fullPath, () => window.setTimeout(refresh, 260))
   margin: 0;
   max-height: 200px;
   overflow: auto;
-  padding: 10px;
+  padding: var(--sp-3);
   background: var(--bg);
   border-radius: var(--radius-sm);
   font-family: var(--font-mono, monospace);

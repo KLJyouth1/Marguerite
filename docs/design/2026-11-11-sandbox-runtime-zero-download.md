@@ -207,7 +207,7 @@ if exist "%SANDBOX_SRC%\runtime-manifest.json" (
 }
 ```
 
-校验口径（与 [runtime.rs:684-725](file:///d:/Downloads/Marguerite/core/src/sandbox/runtime.rs#L684-L725) 逐字段对齐）：
+校验口径（与 [runtime.rs:684-725](../../core/src/sandbox/runtime.rs#L684-L725) 逐字段对齐）：
 
 | 字段 | 必填 | 现在是否强制 |
 |---|---|---|
@@ -314,22 +314,22 @@ Test-Path "$env:LOCALAPPDATA\Marguerite\pyengine-home\default\sandbox\setup_mark
 
 | 类别 | 具体对象 | 产生位置 | 回滚动作 |
 |---|---|---|---|
-| 本地账户 | `OpenSquillaSandbox`（SAM 条目；随机密码以 DPAPI 形式写进 marker） | [windows_default_setup.py:24](file:///d:/Downloads/Marguerite/pyengine/src/opensquilla/sandbox/backend/windows_default_setup.py#L24)、`:915-962` | `Remove-LocalUser` |
-| 防火墙 | 9 条 `opensquilla_sandbox_offline_*`（非回环 / ICMP v4/v6 / DNS 53·853 / 回环 ICMP·UDP / 回环 TCP 除代理端口），作用域=离线账户 SID | [windows_default_firewall.py:40-120](file:///d:/Downloads/Marguerite/pyengine/src/opensquilla/sandbox/backend/windows_default_firewall.py#L40-L128) | `Remove-NetFirewallRule` ×9 |
-| WFP | provider `8ec0b46b-…a901`、sublayer `b7c0560c-…b401`、16 条 persistent filter `7f67c090-…9001..9016` | [windows_default_wfp.py:61-62](file:///d:/Downloads/Marguerite/pyengine/src/opensquilla/sandbox/backend/windows_default_wfp.py#L61-L62)、`:87-160` | `FwpmFilterDeleteByKey0` ×16 → `FwpmSubLayerDeleteByKey0` → `FwpmProviderDeleteByKey0`（`netsh wfp` 无删除子命令，已实测） |
-| 文件 ACL | `<state-root>/sandbox`、`sandbox-secrets`、`sandbox-bin`：`/inheritance:r`，显式授予 当前用户 + SYSTEM + Administrators，移除离线 SID，子项 `/reset` | [windows_default_setup.py:965-1023](file:///d:/Downloads/Marguerite/pyengine/src/opensquilla/sandbox/backend/windows_default_setup.py#L965-L1023) | `icacls <dir> /reset /t` + `/inheritance:e` |
-| 文件 | `<state-root>/sandbox/setup_marker.json`、`setup_helper_report.json` | [windows_default_setup.py:57-70](file:///d:/Downloads/Marguerite/pyengine/src/opensquilla/sandbox/backend/windows_default_setup.py#L57-L70)、`:213-233` | 删除两个文件 |
-| 注册表 | **产品不写注册表**；只读 `HKLM\SOFTWARE\Microsoft\Windows NT\CurrentVersion\ProfileList\<sid>\ProfileImagePath` | [windows_default_setup.py:459](file:///d:/Downloads/Marguerite/pyengine/src/opensquilla/sandbox/backend/windows_default_setup.py#L459) | 无需回滚（未写入） |
-| 瞬时对象 | 命名互斥体 `Local\OpenSquillaSandboxSetup-<hash>`；`ShellExecuteExW(verb="runas")` 拉起的高权限 helper 进程 | [windows_default_setup.py:486-514](file:///d:/Downloads/Marguerite/pyengine/src/opensquilla/sandbox/backend/windows_default_setup.py#L486-L514)、`:831-890` | 进程退出即释放；无需持久回滚 |
+| 本地账户 | `OpenSquillaSandbox`（SAM 条目；随机密码以 DPAPI 形式写进 marker） | [windows_default_setup.py:24](../../pyengine/src/opensquilla/sandbox/backend/windows_default_setup.py#L24)、`:915-962` | `Remove-LocalUser` |
+| 防火墙 | 9 条 `opensquilla_sandbox_offline_*`（非回环 / ICMP v4/v6 / DNS 53·853 / 回环 ICMP·UDP / 回环 TCP 除代理端口），作用域=离线账户 SID | [windows_default_firewall.py:40-120](../../pyengine/src/opensquilla/sandbox/backend/windows_default_firewall.py#L40-L128) | `Remove-NetFirewallRule` ×9 |
+| WFP | provider `8ec0b46b-…a901`、sublayer `b7c0560c-…b401`、16 条 persistent filter `7f67c090-…9001..9016` | [windows_default_wfp.py:61-62](../../pyengine/src/opensquilla/sandbox/backend/windows_default_wfp.py#L61-L62)、`:87-160` | `FwpmFilterDeleteByKey0` ×16 → `FwpmSubLayerDeleteByKey0` → `FwpmProviderDeleteByKey0`（`netsh wfp` 无删除子命令，已实测） |
+| 文件 ACL | `<state-root>/sandbox`、`sandbox-secrets`、`sandbox-bin`：`/inheritance:r`，显式授予 当前用户 + SYSTEM + Administrators，移除离线 SID，子项 `/reset` | [windows_default_setup.py:965-1023](../../pyengine/src/opensquilla/sandbox/backend/windows_default_setup.py#L965-L1023) | `icacls <dir> /reset /t` + `/inheritance:e` |
+| 文件 | `<state-root>/sandbox/setup_marker.json`、`setup_helper_report.json` | [windows_default_setup.py:57-70](../../pyengine/src/opensquilla/sandbox/backend/windows_default_setup.py#L57-L70)、`:213-233` | 删除两个文件 |
+| 注册表 | **产品不写注册表**；只读 `HKLM\SOFTWARE\Microsoft\Windows NT\CurrentVersion\ProfileList\<sid>\ProfileImagePath` | [windows_default_setup.py:459](../../pyengine/src/opensquilla/sandbox/backend/windows_default_setup.py#L459) | 无需回滚（未写入） |
+| 瞬时对象 | 命名互斥体 `Local\OpenSquillaSandboxSetup-<hash>`；`ShellExecuteExW(verb="runas")` 拉起的高权限 helper 进程 | [windows_default_setup.py:486-514](../../pyengine/src/opensquilla/sandbox/backend/windows_default_setup.py#L486-L514)、`:831-890` | 进程退出即释放；无需持久回滚 |
 | 审计日志 | Windows 安全日志的账户创建事件（4720 等），防火墙/WFP 变更也可能留痕 | OS 行为 | **不可回滚**（如实告知） |
 
 已核实本机执行条件：当前 shell `Mandatory Label\High Mandatory Level`（已提权），因此
 `_windows_process_is_admin()` 为真，`_ensure_windows_setup_sync` 走**同进程直接安装**
-（[setup_state.py:169-197](file:///d:/Downloads/Marguerite/pyengine/src/opensquilla/sandbox/setup_state.py#L169-L197)），不会弹 UAC。
+（[setup_state.py:169-197](../../pyengine/src/opensquilla/sandbox/setup_state.py#L169-L197)），不会弹 UAC。
 
 ### 7.2 回滚脚本
 
-[scripts/sandbox/rollback-windows-sandbox.ps1](file:///d:/Downloads/Marguerite/scripts/sandbox/rollback-windows-sandbox.ps1)
+[scripts/sandbox/rollback-windows-sandbox.ps1](../../scripts/sandbox/rollback-windows-sandbox.ps1)
 
 - 默认 `StateRoot=%LOCALAPPDATA%\Marguerite\pyengine-home\default`，可用参数覆盖；
 - 逐项撤销上表 1–5，**不删除** `sandbox` / `sandbox-secrets` / `sandbox-bin` 里的业务数据（只放开 ACL）；
@@ -402,15 +402,15 @@ PROBE_EXIT=0  ELAPSED_MS=291
 1. **pyengine 半装**：已提权直接分支只调 `_establish_windows_network_setup`（账户+防火墙+WFP），
    跳过 `_secure_setup_directory_lease` 与 `lock_persistent_sandbox_dirs`，于是 `sandbox-secrets` /
    `sandbox-bin` 不存在、`storage_ready=False`，刷新后端时抛错并包装成误导性 detail。
-   修复：[windows_default_setup.py](file:///d:/Downloads/Marguerite/pyengine/src/opensquilla/sandbox/backend/windows_default_setup.py)
+   修复：[windows_default_setup.py](../../pyengine/src/opensquilla/sandbox/backend/windows_default_setup.py)
    新增 `establish_windows_setup_in_process`（数据库顺序：先写 marker 再收紧 ACL），
-   [setup_state.py:309](file:///d:/Downloads/Marguerite/pyengine/src/opensquilla/sandbox/setup_state.py#L309) 改调它。
+   [setup_state.py:309](../../pyengine/src/opensquilla/sandbox/setup_state.py#L309) 改调它。
 2. **Rust 探测假阳性**：只看 marker 就报 `ready`。实测「marker 在、目录不在」时 pyengine 判 failed
-   而 Rust 判 ready。修复：[runtime.rs](file:///d:/Downloads/Marguerite/core/src/sandbox/runtime.rs)
+   而 Rust 判 ready。修复：[runtime.rs](../../core/src/sandbox/runtime.rs)
    增加 `storage_dirs_present` + `offline_account_present`（`net user`，3s 超时，只读），
    任一缺失 → `broken`（可重试）。负向对照：临时移走 `sandbox-bin` → status 立刻变 `broken`，移回即 `ready`。
 3. **ensure 的传输层错误没落到 `sidecar_offline`**：侧车断开时返回 `INTERNAL_ERROR`。修复：
-   [methods.rs](file:///d:/Downloads/Marguerite/core/src/gateway/methods.rs) 把 `Ok(Err(_))` 映射为
+   [methods.rs](../../core/src/gateway/methods.rs) 把 `Ok(Err(_))` 映射为
    `sidecar_offline`（并 `tracing::warn` 原始 message），不再等满 900s。
 
 ### 8.5 仍未验证 / 未做（不粉饰）

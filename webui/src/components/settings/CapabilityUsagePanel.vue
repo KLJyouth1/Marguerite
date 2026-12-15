@@ -235,7 +235,7 @@ onMounted(load)
 .cap-usage__stat-label { font-size: var(--fs-2xs); color: var(--text-muted); }
 .cap-usage__table { width: 100%; border-collapse: collapse; font-size: var(--fs-xs); }
 .cap-usage__table th,
-.cap-usage__table td { padding: 4px 6px; text-align: start; border-bottom: 1px solid var(--border); }
+.cap-usage__table td { padding: var(--sp-1) var(--sp-2); text-align: start; border-bottom: 1px solid var(--border); }
 .cap-usage__table th { color: var(--text-muted); font-weight: 500; }
 .cap-usage__table td:not(.cap-usage__name) { font-variant-numeric: tabular-nums; }
 .cap-usage__table tr[data-idle='true'] .cap-usage__name { color: var(--warning, var(--text-muted)); }

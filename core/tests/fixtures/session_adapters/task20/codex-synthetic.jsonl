@@ -1,0 +1,4 @@
+{"synthetic":true,"type":"session_meta","sessionId":"synthetic-codex-task20","timestamp":"2026-12-05T03:00:00Z"}
+{"synthetic":true,"type":"response_item","timestamp":"2026-12-05T03:01:00Z","payload":{"type":"message","role":"user","content":[{"type":"input_text","text":"SYNTHETIC_CODEX_USER: read the synthetic input"}]}}
+{"synthetic":true,"type":"response_item","timestamp":"2026-12-05T03:02:00Z","payload":{"type":"message","role":"assistant","content":[{"type":"output_text","text":"SYNTHETIC_CODEX_ASSISTANT: checking"},{"type":"function_call","name":"synthetic_codex_read","arguments":"{\"marker\":\"SYNTHETIC_CODEX_TOOL\",\"path\":\"synthetic-only.txt\"}","call_id":"synthetic-call-1"}]}}
+{"synthetic":true,"type":"event","timestamp":"2026-12-05T03:03:00Z","payload":{"type":"synthetic_opaque","marker":"SYNTHETIC_CODEX_RAW","value":7}}

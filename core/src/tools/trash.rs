@@ -86,7 +86,10 @@ impl TrashStore {
         // 必须是同一形态，否则 Windows 8.3 短名/符号链接差异会让合法条目被误拒。
         let ws = std::fs::canonicalize(workspace).unwrap_or_else(|_| workspace.to_path_buf());
         let root = trash_dir(&ws);
-        Self { workspace: ws, root }
+        Self {
+            workspace: ws,
+            root,
+        }
     }
 
     /// 当前条目清单（按 ID 升序）。
@@ -115,7 +118,10 @@ impl TrashStore {
         // 避免 8.3 短名 / 符号链接让前缀校验失效。
         let target_can = canonicalize_existing_ancestor(target);
         if is_inside_or_equal(&target_can, &self.root) {
-            bail!("refuse to delete the recycle bin itself: {}", target.display());
+            bail!(
+                "refuse to delete the recycle bin itself: {}",
+                target.display()
+            );
         }
         if is_inside_or_equal(&self.workspace, &target_can) {
             bail!(
@@ -192,8 +198,8 @@ impl TrashStore {
     ///   original_path 归一化后必须以工作区根为前缀）——路径穿越拒绝。
     /// - 目标已存在 → 安全命名，绝不覆盖。
     pub fn restore(&self, id_or_path: &str, workspace_root: &Path) -> Result<RestoreOutcome> {
-        let ws_can = std::fs::canonicalize(workspace_root)
-            .unwrap_or_else(|_| workspace_root.to_path_buf());
+        let ws_can =
+            std::fs::canonicalize(workspace_root).unwrap_or_else(|_| workspace_root.to_path_buf());
         let _guard = trash_lock(&self.root);
         let mut index = self.load_index()?;
         let entry = if let Ok(id) = id_or_path.trim().parse::<u64>() {
@@ -206,9 +212,7 @@ impl TrashStore {
             index
                 .entries
                 .iter()
-                .filter(|e| {
-                    canonicalize_existing_ancestor(Path::new(&e.original_path)) == q
-                })
+                .filter(|e| canonicalize_existing_ancestor(Path::new(&e.original_path)) == q)
                 .max_by_key(|e| e.id)
                 .cloned()
         }
@@ -264,9 +268,8 @@ impl TrashStore {
                      moving restored payload back to trash also failed: {rollback:#}"
                 ));
             }
-            return Err(error.context(
-                "restore index commit failed; payload was returned to the trash entry",
-            ));
+            return Err(error
+                .context("restore index commit failed; payload was returned to the trash entry"));
         }
         let _ = std::fs::remove_dir(self.root.join(entry.id.to_string()));
         Ok(RestoreOutcome {
@@ -320,8 +323,9 @@ impl TrashStore {
                 serde_json::from_str(&raw).with_context(|| format!("parse {}", path.display()))
             }
             Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(TrashIndex::default()),
-            Err(e) => Err(anyhow::Error::from(e))
-                .with_context(|| format!("read {}", path.display())),
+            Err(e) => {
+                Err(anyhow::Error::from(e)).with_context(|| format!("read {}", path.display()))
+            }
         }
     }
 
@@ -427,9 +431,7 @@ pub fn clear_readonly_for_delete_pub(p: &Path) -> Result<()> {
 
 fn copy_dir_all(src: &Path, dst: &Path) -> Result<()> {
     std::fs::create_dir_all(dst)?;
-    for entry in
-        std::fs::read_dir(src).with_context(|| format!("read dir {}", src.display()))?
-    {
+    for entry in std::fs::read_dir(src).with_context(|| format!("read dir {}", src.display()))? {
         let entry = entry?;
         let ty = entry.file_type()?;
         let from = entry.path();
@@ -584,10 +586,7 @@ mod tests {
         assert_eq!(entry.kind, "file");
         assert_eq!(entry.source_tool, "delete_file");
         assert_eq!(entry.size_bytes, 5);
-        assert_eq!(
-            entry.original_path,
-            ws.join("a.txt").display().to_string()
-        );
+        assert_eq!(entry.original_path, ws.join("a.txt").display().to_string());
         // payload 本体在回收站里，内容不丢
         let payload = trash_dir(&ws).join("1").join("payload");
         assert!(payload.exists());
@@ -603,7 +602,9 @@ mod tests {
         let store = TrashStore::new(&ws);
         for i in 0..3 {
             std::fs::write(ws.join(format!("f{i}.txt")), "x").unwrap();
-            let e = store.delete(&ws.join(format!("f{i}.txt")), "delete_file").unwrap();
+            let e = store
+                .delete(&ws.join(format!("f{i}.txt")), "delete_file")
+                .unwrap();
             assert_eq!(e.id, i + 1);
         }
         assert_eq!(store.list().unwrap().len(), 3);
@@ -741,7 +742,10 @@ mod tests {
             })
             .unwrap();
         let err = store.restore("1", &ws_a).unwrap_err().to_string();
-        assert!(err.contains("belongs to workspace"), "跨工作区恢复必须拒绝: {err}");
+        assert!(
+            err.contains("belongs to workspace"),
+            "跨工作区恢复必须拒绝: {err}"
+        );
         let _ = std::fs::remove_dir_all(&ws_a);
         let _ = std::fs::remove_dir_all(&ws_b);
     }
@@ -760,7 +764,10 @@ mod tests {
 
         let out = store.restore(&e.id.to_string(), &ws).unwrap();
         assert_eq!(out.restored_to, ws.join("d"));
-        assert_eq!(std::fs::read_to_string(ws.join("d/sub/two.txt")).unwrap(), "22");
+        assert_eq!(
+            std::fs::read_to_string(ws.join("d/sub/two.txt")).unwrap(),
+            "22"
+        );
         let _ = std::fs::remove_dir_all(&ws);
     }
 

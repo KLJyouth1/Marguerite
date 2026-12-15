@@ -1,13 +1,13 @@
 from __future__ import annotations
 
-from contextlib import closing
+from contextlib import closing, contextmanager
 from datetime import datetime, timedelta, timezone
 import hashlib
 import re
 import sqlite3
 import uuid
 
-from fastapi import APIRouter, Depends, Request
+from fastapi import APIRouter, Depends, Query, Request, Response
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from pydantic import BaseModel, Field, field_validator, model_validator
 
@@ -21,12 +21,15 @@ from .desktop_license import (
     start as start_device,
     sync_bridge_license,
 )
+from .config import email_verification_required
 from .errors import ApiError
 from .license_service import issue_response, models_catalog as build_models_catalog, new_access_token
 from .billing import accounts, tier_gate
 from .multitenant.base_url import public_base_url
+from .multitenant.api import auth_service
 from .multitenant.db import Database
 from .multitenant.payments import PaymentService
+from .multitenant.resources import require_membership
 from .tier_public import public_tiers
 
 router = APIRouter()
@@ -165,6 +168,18 @@ class LicenseTierInput(BaseModel):
     tier_id: str = Field(min_length=1, max_length=128)
 
 
+class MobileLicenseLinkInput(BaseModel):
+    org_id: str | None = Field(default=None, min_length=1, max_length=100)
+    license_password: str | None = Field(default=None, min_length=1, max_length=300, repr=False)
+    activation_token: str | None = Field(default=None, min_length=20, max_length=500, repr=False)
+
+    @model_validator(mode="after")
+    def exactly_one_proof(self):
+        if self.license_password is not None and self.activation_token is not None:
+            raise ValueError("license_password 与 activation_token 只能提供一项")
+        return self
+
+
 class DeviceStartInput(BaseModel):
     client_name: str = Field(default="Marguerite Desktop", min_length=1, max_length=200)
 
@@ -221,6 +236,207 @@ def _desktop_identity(connection: sqlite3.Connection, supplied: str) -> sqlite3.
         raise ApiError(409, "LICENSE_REVOKED", "授权已吊销")
     if not row["mt_user_id"] or not row["mt_org_id"]:
         raise ApiError(409, "ACCOUNT_NOT_LINKED", "该设备授权尚未绑定站点账号，请在账户中心完成桌面开通")
+    return row
+
+
+@contextmanager
+def _mobile_license_transaction(connection):
+    """移动绑定/同步在 SQLite 与 MySQL 上都显式界定事务。
+
+    ``app.db.connect`` 的 MySQL 连接是 autocommit；不能依赖 closing 自动回滚。
+    与激活流程一致使用 BEGIN IMMEDIATE（MySQL 翻译为 START TRANSACTION）。
+    """
+    connection.execute("BEGIN IMMEDIATE")
+    try:
+        yield connection
+        connection.commit()
+    except Exception:
+        connection.rollback()
+        raise
+
+
+def _mobile_identity(request: Request, supplied: str) -> dict:
+    if not supplied:
+        raise ApiError(401, "UNAUTHORIZED", "需要移动端 Bearer access token")
+    return auth_service(request).authenticate(
+        supplied, request.client.host if request.client else "",
+    )
+
+
+def _active_mobile_org_ids(connection: sqlite3.Connection, user_id: str) -> list[str]:
+    rows = connection.execute(
+        """SELECT o.id FROM mt_memberships m JOIN mt_orgs o ON o.id=m.org_id
+        WHERE m.user_id=? AND o.status='active' ORDER BY o.id""", (user_id,),
+    ).fetchall()
+    return [str(row["id"]) for row in rows]
+
+
+def _bridge_org_id(connection: sqlite3.Connection, identity: dict, org_id: str | None) -> str:
+    user_id = identity["user"]["id"]
+    if org_id:
+        require_membership(connection, user_id, org_id)
+        return org_id
+    active = _active_mobile_org_ids(connection, user_id)
+    identity_row = buyer_identity.find_by_mt_user(connection, user_id)
+    primary = str(identity_row["mt_org_id"]) if identity_row is not None and identity_row["mt_org_id"] else ""
+    if primary in active:
+        return primary
+    if len(active) == 1:
+        return active[0]
+    if not active:
+        memberships = connection.execute(
+            "SELECT COUNT(*) AS n FROM mt_memberships WHERE user_id=?", (user_id,),
+        ).fetchone()
+        if int(memberships["n"] if memberships is not None else 0):
+            raise ApiError(403, "ORG_SUSPENDED", "所属组织均已停用，无法同步移动权益")
+        raise ApiError(409, "ACCOUNT_LINK_REQUIRED", "站点账号尚未加入组织，无法建立权益绑定")
+    raise ApiError(
+        409, "ACCOUNT_LINK_REQUIRED",
+        "账号有多个可用组织，请通过 org_id 指定本次同步的组织",
+    )
+
+
+def _bind_mobile_license(
+    connection: sqlite3.Connection, identity: dict, *,
+    org_id: str | None = None, credential_license_user: sqlite3.Row | None = None,
+) -> str:
+    """把当前 mt 会话安全映射到唯一 license 用户，绝不覆盖他人绑定。
+
+    已有显式绑定可直接幂等回读；仅凭同邮箱自动接续要求 mt 邮箱已验证。
+    未验证的历史账号必须另行提交 license 密码或 activation token。
+    完全没有 license 用户时，只通过 ``ensure_bridge_license`` 创建与当前
+    mt 用户/组织相连的 account 授权，不创建孤立账号。
+    """
+    from .desktop_license import ensure_bridge_license
+
+    user_id = str(identity["user"]["id"])
+    email = buyer_identity.normalize_email(identity["user"]["email"])
+    if org_id:
+        require_membership(connection, user_id, org_id)
+
+    explicit_rows = connection.execute(
+        "SELECT * FROM license_users WHERE mt_user_id=?", (user_id,),
+    ).fetchall()
+    if len(explicit_rows) > 1:
+        raise ApiError(409, "ACCOUNT_LINK_REQUIRED", "站点账号存在多个授权绑定，请联系管理员核对")
+    explicit = explicit_rows[0] if explicit_rows else None
+    # find_by_mt_user 在身份行已指向其他用户时会返回 None，因此还必须按邮箱
+    # 读取同一行，不能把“查不到当前用户”误当成“没有身份冲突”。
+    identity_row = buyer_identity.find_by_mt_user(connection, user_id)
+    email_identity = buyer_identity.resolve(connection, email)
+    if (
+        email_identity is not None and email_identity["mt_user_id"]
+        and email_identity["mt_user_id"] != user_id
+    ):
+        raise ApiError(403, "LICENSE_IDENTITY_CONFLICT", "该邮箱身份已绑定其他站点账号，禁止跨用户合并")
+    if identity_row is None:
+        identity_row = email_identity
+    identity_license_id = (
+        str(identity_row["license_user_id"])
+        if identity_row is not None and identity_row["license_user_id"] else None
+    )
+    if explicit is not None and identity_license_id and identity_license_id != explicit["id"]:
+        raise ApiError(409, "LICENSE_IDENTITY_CONFLICT", "身份映射与授权绑定不一致，请联系管理员核对")
+    if credential_license_user is not None:
+        if explicit is not None and explicit["id"] != credential_license_user["id"]:
+            raise ApiError(403, "LICENSE_IDENTITY_CONFLICT", "该授权不属于当前站点账号")
+        if identity_license_id and identity_license_id != credential_license_user["id"]:
+            raise ApiError(403, "LICENSE_IDENTITY_CONFLICT", "当前站点账号已绑定另一个授权账号")
+
+    candidate = explicit or credential_license_user
+    if candidate is None and identity_license_id:
+        candidate = connection.execute(
+            "SELECT * FROM license_users WHERE id=?", (identity_license_id,),
+        ).fetchone()
+        if candidate is None:
+            raise ApiError(409, "ACCOUNT_LINK_REQUIRED", "身份映射指向的授权账号不存在，请联系管理员核对")
+    if candidate is None:
+        same_email = connection.execute(
+            "SELECT * FROM license_users WHERE email=? COLLATE NOCASE", (email,),
+        ).fetchall()
+        if len(same_email) > 1:
+            raise ApiError(409, "ACCOUNT_LINK_REQUIRED", "同邮箱存在多个历史授权账号，请联系管理员核对")
+        if same_email:
+            candidate = same_email[0]
+
+    if candidate is not None:
+        # 无论候选来自同邮箱查询还是历史 identity 行，只要 license_users 本身
+        # 尚未绑定 mt 用户，未验证邮箱都不能仅凭邮箱字符串直接领取授权。
+        if (
+            not candidate["mt_user_id"] and credential_license_user is None
+            and email_verification_required()
+            and identity["user"].get("email_verified_at_ms") is None
+        ):
+            raise ApiError(
+                409, "ACCOUNT_LINK_REQUIRED",
+                "历史授权尚未完成邮箱验证；请先验证邮箱，或使用 license 密码/activation token 显式绑定",
+            )
+        if buyer_identity.normalize_email(candidate["email"]) != email:
+            raise ApiError(403, "IDENTITY_EMAIL_MISMATCH", "授权邮箱与当前站点账号不一致，禁止合并")
+        if candidate["mt_user_id"] and candidate["mt_user_id"] != user_id:
+            raise ApiError(403, "LICENSE_IDENTITY_CONFLICT", "该授权已绑定其他站点账号，禁止跨用户合并")
+        if candidate["disabled_at"]:
+            raise ApiError(403, "LICENSE_USER_DISABLED", "授权账号已停用")
+        # 复用激活流程同一套跨邮箱/跨用户防护，并幂等补齐 buyer_identity。
+        _check_identity_binding(connection, email, candidate["id"])
+        was_unbound = not candidate["mt_user_id"]
+        needs_org_backfill = not candidate["mt_org_id"]
+        bound_org = str(candidate["mt_org_id"]) if candidate["mt_org_id"] else None
+        if org_id and bound_org and org_id != bound_org:
+            raise ApiError(
+                409, "ORG_LICENSE_MISMATCH",
+                "该授权已绑定另一组织；org_id 只能在首次绑定/补全组织时选择，不能转移既有授权",
+            )
+        selected_org = org_id or bound_org
+        if bound_org and not org_id:
+            require_membership(connection, user_id, bound_org)
+        if not selected_org:
+            selected_org = _bridge_org_id(connection, identity, org_id)
+        if selected_org and (was_unbound or needs_org_backfill):
+            if was_unbound:
+                cursor = connection.execute(
+                    "UPDATE license_users SET mt_user_id=?,mt_org_id=? "
+                    "WHERE id=? AND mt_user_id IS NULL",
+                    (user_id, selected_org, candidate["id"]),
+                )
+            else:
+                cursor = connection.execute(
+                    "UPDATE license_users SET mt_org_id=? "
+                    "WHERE id=? AND mt_user_id=? AND mt_org_id IS NULL",
+                    (selected_org, candidate["id"], user_id),
+                )
+            if cursor.rowcount != 1:
+                raise ApiError(409, "LICENSE_IDENTITY_CONFLICT", "授权绑定已被其他请求变更，请重试")
+        _link_license_identity(connection, email, candidate["id"])
+        return str(candidate["id"])
+
+    selected_org = _bridge_org_id(connection, identity, org_id)
+    return ensure_bridge_license(connection, user_id=user_id, org_id=selected_org)
+
+
+def _credential_license_user(
+    connection: sqlite3.Connection, identity: dict, *,
+    license_password: str | None, activation_token: str | None,
+) -> sqlite3.Row:
+    email = buyer_identity.normalize_email(identity["user"]["email"])
+    if license_password is not None:
+        row = connection.execute(
+            "SELECT * FROM license_users WHERE email=? COLLATE NOCASE", (email,),
+        ).fetchone()
+        if row is None or row["disabled_at"] or not row["password_hash"] or not verify_password(
+            license_password, row["password_hash"],
+        ):
+            raise ApiError(401, "UNAUTHORIZED", "license 密码无效或授权账号不可用")
+        return row
+    token_id = hashlib.sha256((activation_token or "").encode("utf-8")).hexdigest()
+    row = connection.execute(
+        """SELECT u.* FROM activation_tokens t JOIN license_users u ON u.id=t.user_id
+        WHERE t.id=? AND t.revoked_at IS NULL""", (token_id,),
+    ).fetchone()
+    if row is None or row["disabled_at"]:
+        raise ApiError(401, "UNAUTHORIZED", "activation token 无效、已吊销或授权账号不可用")
+    if buyer_identity.normalize_email(row["email"]) != email:
+        raise ApiError(403, "IDENTITY_EMAIL_MISMATCH", "activation token 不属于当前站点账号邮箱")
     return row
 
 
@@ -484,6 +700,87 @@ def desktop_order(
             "plan_code": current.get("plan", {}).get("code"),
         },
     }
+
+
+def _mobile_bearer(credentials: HTTPAuthorizationCredentials | None) -> str:
+    return credentials.credentials if credentials and credentials.scheme.lower() == "bearer" else ""
+
+
+@router.post("/api/license/mobile/link")
+def mobile_license_link(
+    payload: MobileLicenseLinkInput,
+    request: Request,
+    response: Response,
+    credentials: HTTPAuthorizationCredentials | None = Depends(bearer),
+):
+    """显式证明并绑定历史 license；无历史账号时只建当前 mt 用户的 account 授权。"""
+    identity = _mobile_identity(request, _mobile_bearer(credentials))
+    with closing(connect(request.app.state.settings.database_url)) as connection:
+        with _mobile_license_transaction(connection):
+            credential_user = None
+            if payload.license_password is not None or payload.activation_token is not None:
+                credential_user = _credential_license_user(
+                    connection, identity,
+                    license_password=payload.license_password,
+                    activation_token=payload.activation_token,
+                )
+            license_user_id = _bind_mobile_license(
+                connection, identity, org_id=payload.org_id,
+                credential_license_user=credential_user,
+            )
+            row = connection.execute(
+                "SELECT mt_user_id,mt_org_id FROM license_users WHERE id=?", (license_user_id,),
+            ).fetchone()
+    response.headers["Cache-Control"] = "no-store"
+    return {
+        "linked": True,
+        "license_user_id": license_user_id,
+        "mt_user_id": row["mt_user_id"],
+        "org_id": row["mt_org_id"],
+    }
+
+
+@router.get("/api/license/mobile/entitlement")
+def mobile_entitlement(
+    request: Request,
+    response: Response,
+    org_id: str | None = Query(default=None, max_length=100),
+    credentials: HTTPAuthorizationCredentials | None = Depends(bearer),
+):
+    identity = _mobile_identity(request, _mobile_bearer(credentials))
+    with closing(connect(request.app.state.settings.database_url)) as connection:
+        with _mobile_license_transaction(connection):
+            license_user_id = _bind_mobile_license(connection, identity, org_id=org_id)
+            sync_bridge_license(connection, license_user_id)
+            response.headers["Cache-Control"] = "no-store"
+            # issue_response 读取同一连接中的最新档位与会员组织快照。
+            return issue_response(request.app.state.settings, connection, license_user_id)
+
+
+@router.get("/api/license/mobile/models/catalog")
+def mobile_models_catalog(
+    request: Request,
+    response: Response,
+    org_id: str | None = Query(default=None, max_length=100),
+    credentials: HTTPAuthorizationCredentials | None = Depends(bearer),
+):
+    identity = _mobile_identity(request, _mobile_bearer(credentials))
+    with closing(connect(request.app.state.settings.database_url)) as connection:
+        with _mobile_license_transaction(connection):
+            license_user_id = _bind_mobile_license(connection, identity, org_id=org_id)
+            sync_bridge_license(connection, license_user_id)
+            license_row = connection.execute(
+                "SELECT tier_id,status FROM licenses WHERE user_id=?", (license_user_id,),
+            ).fetchone()
+            if license_row is None or license_row["status"] != "active":
+                raise ApiError(409, "LICENSE_REVOKED", "授权已吊销")
+            catalog = build_models_catalog(connection, license_row["tier_id"])
+            response.headers["Cache-Control"] = "no-store"
+            return {
+                "tier_id": license_row["tier_id"],
+                "models_catalog": catalog,
+                "synced_at_ms": int(datetime.now(TZ_UTC_8).timestamp() * 1000),
+            }
 
 
 @router.get("/api/license/models/catalog")

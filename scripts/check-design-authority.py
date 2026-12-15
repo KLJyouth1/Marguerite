@@ -102,6 +102,31 @@ CHECKS = [
      "unit": "blocks", "desc": "pyengine 生产路径静默 except 块数"},
     {"id": "gateway_hardcoded_timeout_consts", "direction": "lower", "cap": None,
      "unit": "consts", "desc": "gateway/team 内硬编码 TIMEOUT 常量数"},
+    # ── 裸值棘轮（Task 0.3 · 视觉基线与品牌令牌对齐）──────────────────────
+    # webui 的裸 hex 与裸圆角已由 check-webui-colors / check-webui-radius 硬判 0；
+    # 裸字号、裸阴影此前没有任何判据，官网（website/）四类全无判据。这七条把它们
+    # 做成只许变好的棘轮：新增为 0 = 计数不得超过基线。边界见 analyze_raw_values。
+    {"id": "webui_raw_font_size_declarations", "direction": "lower", "cap": 0,
+     "unit": "decls", "desc": "webui/src 里 font-size 用裸 px/rem/em（未走 var(--*) 令牌）的声明数"},
+    {"id": "webui_raw_radius_declarations", "direction": "lower", "cap": 0,
+     "unit": "decls", "desc": "webui/src 里 border*-radius 用裸长度的声明数（0/999px/9999px、calc(var()) 与 /* radius-allow */ 除外）"},
+    {"id": "webui_raw_shadow_declarations", "direction": "lower", "cap": 0,
+     "unit": "decls", "desc": "webui/src 里 box-shadow 用裸长度且不含 var(--*) 的声明数"},
+    {"id": "website_raw_hex_declarations", "direction": "lower", "cap": 0,
+     "unit": "literals", "desc": "website/**/*.css 里不在自定义属性声明内的 hex 字面量数"},
+    {"id": "website_raw_font_size_declarations", "direction": "lower", "cap": 0,
+     "unit": "decls", "desc": "website/**/*.css 里 font-size 用裸 px/rem/em 的声明数"},
+    {"id": "website_raw_radius_declarations", "direction": "lower", "cap": 0,
+     "unit": "decls", "desc": "website/**/*.css 里 border*-radius 用裸长度的声明数"},
+    {"id": "website_raw_shadow_declarations", "direction": "lower", "cap": 0,
+     "unit": "decls", "desc": "website/**/*.css 里 box-shadow 用裸长度且不含 var(--*) 的声明数"},
+    # ── 动效裸值棘轮（Task 1.4 · 动效体系）──────────────────────────────────
+    # 时长与缓动由 webui/scripts/check-webui-motion.mjs 硬判 0（不是棘轮）；位移幅度、
+    # 缩放幅度与 delay 此前没有任何判据。存量不清零（会改像素），只许变好：新增为 0。
+    {"id": "webui_raw_motion_displacement_declarations", "direction": "lower", "cap": 0,
+     "unit": "decls", "desc": "webui/src 里 transform 的 translate*/scale* 用裸长度/裸倍数（未走 var(--motion-*) 令牌）的声明数"},
+    {"id": "webui_raw_motion_delay_declarations", "direction": "lower", "cap": 0,
+     "unit": "decls", "desc": "webui/src 里 transition-delay/animation-delay 用裸时间（0 除外）的声明数"},
 ]
 CHECK_BY_ID = {c["id"]: c for c in CHECKS}
 # 字阶契约对齐 Nov-10 设计规范（2026-11-13 复核）：§2.2 L0=32px(仅 KPI)、§4.1 表体=13px，
@@ -488,6 +513,171 @@ def analyze_text(root: Path) -> tuple[dict[str, float], dict[str, list]]:
     return values, details
 
 
+# ── 裸值棘轮（Task 0.3）──────────────────────────────────────────────────
+# 边界（写清楚，因为它决定这条判据能证明什么）：
+#   · 只扫 webui/src 的 .css + .vue <style>（复用 iter_masked_style_sources）与
+#     website/**/*.css。website 的 .html 内联 style=、SVG 属性与 platform/web 镜像
+#     **不在**扫描面内 —— 这是一个已知缺口，不是「已全覆盖」。
+#   · 「裸」= 声明值里没有 var(--* 却带绝对长度（font-size / box-shadow），或
+#     border*-radius 里出现非 0/999px/9999px 的绝对长度（calc(var()) 内的字面量
+#     先剥掉）。自定义属性定义行（--x: …）不算消费点，不计。
+#   · 计数型棘轮：能拦住净增长，拦不住「删一处加一处」的等量替换。
+CSS_DECL_SPAN_RE = re.compile(r"(--[\w-]+)\s*:\s*([^;{}]*)")
+HEX_LITERAL_RE = re.compile(r"(?<![&\w])#(?:[0-9a-fA-F]{8}|[0-9a-fA-F]{6}|[0-9a-fA-F]{3})\b")
+URL_REF_RE = re.compile(r"url\(\s*#[\w-]+\s*\)")
+ABS_LENGTH_RE = re.compile(r"(?<![A-Za-z0-9])-?\d*\.?\d+(?:px|rem|em)\b")
+ALLOWED_RADIUS_LITERALS = {"0px", "999px", "9999px"}
+
+# ── 动效裸值（Task 1.4）──────────────────────────────────────────────────
+# 位移幅度与缩放幅度的令牌是 --motion-shift-* / --motion-scale-*（登记在
+# brand/spec/motion-tokens.json）。「裸」= translate*()/scale*() 的实参里出现
+# 绝对长度或非 0/1 的倍数，且该声明没有 `/* motion-allow: why */` 同行豁免。
+# 边界：百分比（translate(-50%,-50%) 这类居中）不是幅度，不计；scale(0)/scale(1)
+# 是结构态不是幅度，不计；delay 的 0 不计（0 是「不等」而不是时长）。
+DELAY_PROPS = {"transition-delay", "animation-delay"}
+TRANSFORM_PROPS = {"transform", "translate", "scale"}
+TIME_LITERAL_RE = re.compile(r"(?<![A-Za-z0-9])(\d*\.?\d+)(ms|s)\b")
+MOTION_FN_RE = re.compile(
+    r"\b(translate3d|translate|translateX|translateY|translateZ|scale3d|scale|scaleX|scaleY)"
+    r"\s*\(([^()]*)\)",
+    re.I,
+)
+NEUTRAL_SHIFT_LITERALS = {"0px", "0rem", "0em"}
+NEUTRAL_SCALE_NUMBERS = {0.0, 1.0}
+
+
+def _is_raw_motion_delay(value: str) -> bool:
+    v = re.sub(r"var\([^()]*\)", " ", value)
+    for num, unit in TIME_LITERAL_RE.findall(v):
+        if float(num) * (1000 if unit == "s" else 1) != 0:
+            return True
+    return False
+
+
+def _is_raw_displacement(value: str) -> bool:
+    v = re.sub(r"var\([^()]*\)", " ", value)
+    for fn, args in MOTION_FN_RE.findall(v):
+        if fn.lower().startswith("translate"):
+            if any(lit not in NEUTRAL_SHIFT_LITERALS for lit in ABS_LENGTH_RE.findall(args)):
+                return True
+        else:
+            for num in re.findall(r"(?<![A-Za-z0-9.])-?\d*\.?\d+(?![A-Za-z0-9.%])", args):
+                if float(num) not in NEUTRAL_SCALE_NUMBERS:
+                    return True
+    return False
+
+
+def _is_raw_font_size(value: str) -> bool:
+    v = value.strip()
+    if "var(--" in v:
+        return False
+    return bool(ABS_LENGTH_RE.search(v))
+
+
+def _is_raw_radius(value: str) -> bool:
+    v = re.sub(r"calc\([^()]*\)", "", value)
+    return any(m.group(0) not in ALLOWED_RADIUS_LITERALS for m in ABS_LENGTH_RE.finditer(v))
+
+
+def _is_raw_shadow(value: str) -> bool:
+    v = value.strip()
+    if "var(--" in v:
+        return False
+    return bool(ABS_LENGTH_RE.search(v))
+
+
+def _raw_hex_outside_declarations(text: str) -> list[tuple[int, str]]:
+    out: list[tuple[int, str]] = []
+    for lineno, line in enumerate(text.split("\n"), 1):
+        blanked = URL_REF_RE.sub(lambda m: " " * len(m.group(0)), line)
+        spans = [(m.start(), m.end()) for m in CSS_DECL_SPAN_RE.finditer(blanked)]
+        for m in HEX_LITERAL_RE.finditer(blanked):
+            if any(start <= m.start() < end for start, end in spans):
+                continue
+            out.append((lineno, m.group(0)))
+    return out
+
+
+def _collect_raw_declarations(text: str, rel: str, hits: dict[str, list],
+                              radius_allow_lines: set[int] | None = None,
+                              motion_allow_lines: set[int] | None = None,
+                              collect_motion: bool = False) -> None:
+    for m in DECL_RE.finditer(text):
+        name, value = m.group(1), m.group(2)
+        line = line_at(text, m.start())
+        shown = re.sub(r"\s+", " ", value.strip())
+        if name == "font-size":
+            if _is_raw_font_size(value):
+                hits["font"].append(f"{rel}:{line} {shown}")
+        elif name.startswith("border") and name.endswith("radius"):
+            # `/* radius-allow: why */` is the reviewed opt-out of
+            # webui/scripts/check-webui-radius.mjs; honouring it keeps this
+            # ratchet from contradicting that hard guard. website has no such
+            # convention, so the marker is NOT honoured there (no loophole).
+            allowed = radius_allow_lines is not None and line in radius_allow_lines
+            if not allowed and _is_raw_radius(value):
+                hits["radius"].append(f"{rel}:{line} {shown}")
+        elif name == "box-shadow":
+            if _is_raw_shadow(value):
+                hits["shadow"].append(f"{rel}:{line} {shown}")
+        elif collect_motion and name in DELAY_PROPS:
+            # `/* motion-allow: why */` is the reviewed opt-out of
+            # webui/scripts/check-webui-motion.mjs — same convention, so the
+            # ratchet never contradicts the hard guard.
+            allowed = motion_allow_lines is not None and line in motion_allow_lines
+            if not allowed and _is_raw_motion_delay(value):
+                hits["motion_delay"].append(f"{rel}:{line} {shown}")
+        elif collect_motion and name in TRANSFORM_PROPS:
+            allowed = motion_allow_lines is not None and line in motion_allow_lines
+            if not allowed and _is_raw_displacement(value):
+                hits["motion_shift"].append(f"{rel}:{line} {shown}")
+
+
+def analyze_raw_values(root: Path) -> tuple[dict[str, float], dict[str, list]]:
+    webui_hits: dict[str, list] = {"font": [], "radius": [], "shadow": [],
+                                  "motion_shift": [], "motion_delay": []}
+    for p, text in iter_masked_style_sources(root):
+        raw_lines = p.read_text(encoding="utf-8", errors="replace").split("\n")
+        allow = {i + 1 for i, ln in enumerate(raw_lines) if "radius-allow" in ln}
+        motion_allow = {i + 1 for i, ln in enumerate(raw_lines) if "motion-allow" in ln}
+        _collect_raw_declarations(text, p.relative_to(root).as_posix(), webui_hits,
+                                  allow, motion_allow, collect_motion=True)
+
+    site_hits: dict[str, list] = {"hex": [], "font": [], "radius": [], "shadow": []}
+    website = root / "website"
+    if website.is_dir():
+        for p in sorted(website.rglob("*.css")):
+            text = mask_comments(p.read_text(encoding="utf-8", errors="replace"))
+            rel = p.relative_to(root).as_posix()
+            for lineno, literal in _raw_hex_outside_declarations(text):
+                site_hits["hex"].append(f"{rel}:{lineno} {literal}")
+            _collect_raw_declarations(text, rel, site_hits, None)
+
+    values = {
+        "webui_raw_font_size_declarations": len(webui_hits["font"]),
+        "webui_raw_radius_declarations": len(webui_hits["radius"]),
+        "webui_raw_shadow_declarations": len(webui_hits["shadow"]),
+        "webui_raw_motion_displacement_declarations": len(webui_hits["motion_shift"]),
+        "webui_raw_motion_delay_declarations": len(webui_hits["motion_delay"]),
+        "website_raw_hex_declarations": len(site_hits["hex"]),
+        "website_raw_font_size_declarations": len(site_hits["font"]),
+        "website_raw_radius_declarations": len(site_hits["radius"]),
+        "website_raw_shadow_declarations": len(site_hits["shadow"]),
+    }
+    details = {
+        "webui_raw_font_size": webui_hits["font"][:20],
+        "webui_raw_radius": webui_hits["radius"][:20],
+        "webui_raw_shadow": webui_hits["shadow"][:20],
+        "webui_raw_motion_displacement": webui_hits["motion_shift"][:20],
+        "webui_raw_motion_delay": webui_hits["motion_delay"][:20],
+        "website_raw_hex": site_hits["hex"][:20],
+        "website_raw_font_size": site_hits["font"][:20],
+        "website_raw_radius": site_hits["radius"][:20],
+        "website_raw_shadow": site_hits["shadow"][:20],
+    }
+    return values, details
+
+
 def better(direction: str, current: float, reference: float) -> bool:
     return current >= reference if direction == "higher" else current <= reference
 
@@ -655,7 +845,7 @@ def glass_self_check() -> bool:
 
 
 def self_check() -> int:
-    """用真实扫描器跑四条反例；报告数值差，不用 simulated_exit 代替证据。"""
+    """用真实扫描器跑五条反例；报告数值差，不用 simulated_exit 代替证据。"""
     outcomes = []
 
     base_css = (
@@ -725,6 +915,52 @@ def self_check() -> int:
         f"hard_hits {hit_counts[0]} → {hit_counts[1]} → {hit_counts[2]}; level={injected_level}"
     )
 
+    # 裸值棘轮（Task 0.3）：同一份夹具里注入裸 font-size / 裸圆角 / 裸阴影 / 裸 hex，
+    # 七个计数必须各上升 1（webui 三个 + website 四个），移除后必须回落到 0。
+    raw_base = (
+        ":root{--fs-xs:0.75rem;--radius-sm:8px;--shadow-sm:0 1px 2px rgba(0,0,0,.1);}\n"
+        ".a{font-size:var(--fs-xs);border-radius:var(--radius-sm);box-shadow:var(--shadow-sm);}\n"
+    )
+    raw_probe = raw_base + (
+        ".b{font-size:13px;border-radius:6px;box-shadow:0 1px 2px rgba(0,0,0,.4);}\n"
+        ".c{color:#5C3A1A;}\n"
+        ".d{transform:translateY(6px);animation-delay:40ms;}\n"
+    )
+    raw_keys = (
+        "webui_raw_font_size_declarations",
+        "webui_raw_radius_declarations",
+        "webui_raw_shadow_declarations",
+        "webui_raw_motion_displacement_declarations",
+        "webui_raw_motion_delay_declarations",
+        "website_raw_hex_declarations",
+        "website_raw_font_size_declarations",
+        "website_raw_radius_declarations",
+        "website_raw_shadow_declarations",
+    )
+    with tempfile.TemporaryDirectory(prefix="marguerite-design-raw-self-check-") as tmp:
+        raw_root = Path(tmp)
+        (raw_root / "webui" / "src" / "styles").mkdir(parents=True)
+        (raw_root / "website").mkdir(parents=True)
+        raw_webui = raw_root / "webui" / "src" / "styles" / "fixture.css"
+        raw_site = raw_root / "website" / "fixture.css"
+        raw_webui.write_text(raw_base, encoding="utf-8")
+        raw_site.write_text(raw_base, encoding="utf-8")
+        raw_before, _ = analyze_raw_values(raw_root)
+        raw_webui.write_text(raw_probe, encoding="utf-8")
+        raw_site.write_text(raw_probe, encoding="utf-8")
+        raw_injected, _ = analyze_raw_values(raw_root)
+        raw_webui.write_text(raw_base, encoding="utf-8")
+        raw_site.write_text(raw_base, encoding="utf-8")
+        raw_after, _ = analyze_raw_values(raw_root)
+    raw_deltas = {k: (raw_before[k], raw_injected[k], raw_after[k]) for k in raw_keys}
+    raw_ok = all(b == 0 and i == 1 and a == 0 for b, i, a in raw_deltas.values())
+    outcomes.append(raw_ok)
+    print(
+        f"[SELF-CHECK] {'PASS' if raw_ok else 'FAIL'} raw_value_ratchet: "
+        + " ".join(f"{k}={raw_deltas[k][0]}→{raw_deltas[k][1]}→{raw_deltas[k][2]}"
+                   for k in raw_keys)
+    )
+
     outcomes.append(glass_self_check())
 
     passed = sum(outcomes)
@@ -746,7 +982,8 @@ def main() -> int:
 
     style_values, style_details = analyze_styles(ROOT)
     text_values, text_details = analyze_text(ROOT)
-    values = {**style_values, **text_values}
+    raw_values, raw_details = analyze_raw_values(ROOT)
+    values = {**style_values, **text_values, **raw_values}
 
     scope = {
         "css_files": len(list((ROOT / "webui" / "src").rglob("*.css"))),
@@ -754,6 +991,8 @@ def main() -> int:
                                 if "<style" in p.read_text(encoding="utf-8", errors="replace")]),
         "rust_files": len(list((ROOT / "core" / "src").rglob("*.rs"))),
         "pyengine_py_files": len(list((ROOT / "pyengine" / "src").rglob("*.py"))),
+        "website_css_files": len(list((ROOT / "website").rglob("*.css")))
+        if (ROOT / "website").is_dir() else 0,
     }
 
     scanned = sum(1 for _ in iter_masked_style_sources(ROOT)) + sum(
@@ -822,9 +1061,18 @@ def main() -> int:
             ("let _ = hotspots", "let_discard_files"),
             ("unwrap hotspots", "unwrap_files"),
             ("silent catch hotspots", "silent_catch_files"),
+            ("webui raw font-size", "webui_raw_font_size"),
+            ("webui raw radius", "webui_raw_radius"),
+            ("webui raw shadow", "webui_raw_shadow"),
+            ("webui raw displacement", "webui_raw_motion_displacement"),
+            ("webui raw delay", "webui_raw_motion_delay"),
+            ("website raw hex", "website_raw_hex"),
+            ("website raw font-size", "website_raw_font_size"),
+            ("website raw radius", "website_raw_radius"),
+            ("website raw shadow", "website_raw_shadow"),
         ):
             print(f"\n-- {title} --")
-            items = style_details.get(key) or text_details.get(key) or []
+            items = style_details.get(key) or text_details.get(key) or raw_details.get(key) or []
             if not items:
                 print("  (none)")
                 continue

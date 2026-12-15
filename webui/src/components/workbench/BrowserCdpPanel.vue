@@ -377,15 +377,15 @@ onBeforeUnmount(() => {
   display: flex;
   flex: 0 0 auto;
   align-items: center;
-  gap: 6px;
-  padding: 6px 10px;
+  gap: var(--sp-2);
+  padding: var(--sp-2) var(--sp-3);
   border-bottom: 1px solid var(--border);
 }
 
 .pd-browser__addr {
   flex: 1 1 auto;
   min-width: 0;
-  padding: 4px 8px;
+  padding: var(--sp-1) var(--sp-2);
   border: 1px solid var(--border);
   border-radius: var(--radius-sm);
   background: var(--bg-input, var(--bg-surface));
@@ -397,7 +397,7 @@ onBeforeUnmount(() => {
 .pd-browser__btn {
   display: inline-flex;
   align-items: center;
-  gap: 4px;
+  gap: var(--sp-1);
   padding: 3px 8px;
   border: 1px solid var(--border);
   border-radius: var(--radius-sm);
@@ -418,8 +418,8 @@ onBeforeUnmount(() => {
   flex: 0 0 auto;
   flex-wrap: wrap;
   align-items: center;
-  gap: 6px;
-  padding: 5px 10px;
+  gap: var(--sp-2);
+  padding: var(--sp-1) var(--sp-3);
   border-bottom: 1px solid var(--border);
 }
 
@@ -434,8 +434,8 @@ onBeforeUnmount(() => {
 .pd-browser__pill--live { background: color-mix(in srgb, var(--warn) 16%, transparent); color: var(--warn); }
 .pd-browser__meta { color: var(--text-dim); font-size: var(--fs-2xs); }
 
-.pd-browser__error { margin: 8px 12px; color: var(--danger); font-size: var(--fs-xs); line-height: 1.6; white-space: pre-wrap; }
-.pd-browser__note { margin: 8px 12px; color: var(--text-muted); font-size: var(--fs-xs); line-height: 1.6; }
+.pd-browser__error { margin: var(--sp-2) var(--sp-3); color: var(--danger); font-size: var(--fs-xs); line-height: 1.6; white-space: pre-wrap; }
+.pd-browser__note { margin: var(--sp-2) var(--sp-3); color: var(--text-muted); font-size: var(--fs-xs); line-height: 1.6; }
 .pd-browser__link {
   padding: 0 2px;
   border: 0;
@@ -456,7 +456,7 @@ onBeforeUnmount(() => {
 
 .pd-browser__view.is-locked .pd-browser__shot { cursor: not-allowed; }
 .pd-browser__shot { display: block; width: 100%; height: auto; cursor: crosshair; }
-.pd-browser__empty { display: grid; height: 100%; place-items: center; padding: 24px; color: var(--text-dim); font-size: var(--fs-xs); }
+.pd-browser__empty { display: grid; height: 100%; place-items: center; padding: var(--sp-5); color: var(--text-dim); font-size: var(--fs-xs); }
 
 .pd-browser__overlay {
   position: sticky;
@@ -475,9 +475,9 @@ onBeforeUnmount(() => {
   font-size: var(--fs-2xs);
 }
 
-.pd-browser__log header { padding: 4px 10px; color: var(--text-dim); }
-.pd-browser__log ul { margin: 0; padding: 0 10px 6px; list-style: none; }
-.pd-browser__log li { display: flex; gap: 8px; padding: 1px 0; }
+.pd-browser__log header { padding: var(--sp-1) var(--sp-3); color: var(--text-dim); }
+.pd-browser__log ul { margin: 0; padding: 0 var(--sp-3) var(--sp-2); list-style: none; }
+.pd-browser__log li { display: flex; gap: var(--sp-2); padding: 1px 0; }
 .pd-browser__log-time { color: var(--text-dim); font-variant-numeric: tabular-nums; }
 .pd-browser__log-kind { color: var(--accent); min-width: 52px; }
 .pd-browser__log-text { color: var(--text-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

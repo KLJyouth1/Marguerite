@@ -18,8 +18,16 @@ import { installDesktopLicenseSync } from './composables/desktopLicenseSync'
 import 'katex/dist/katex.min.css'
 // 应用级层级 token（z-index 唯一真源）：必须先于各样式表定义。
 import './styles/layers.css'
+// 视觉基线令牌层（Task 0.3 定义 / Task 1.1 引入）：definition-only，只含 :root 的
+// --vb-* 自定义属性，没有任何选择器规则，因此与下面的主题层不抢优先级。
+// 消费面是**文档级表面**（BCA / 表格 / 封面）；控制台界面继续用既有 --fs-* / --sp-*，
+// 所以把它放在 token 层（layers 之后、base.css 之前）而不是任何组件样式之后。
+import './styles/visual-baseline.css'
 import './assets/base.css'
 import './assets/boot.css' // boot splash: first-paint → mount handoff
+// 工作台模式识别层（Video / Coding / Office / Home）：只提供 --mode-accent，
+// 不接管主题令牌；全局钩子由 App.vue 写入 html[data-ws-mode]。
+import './styles/mode-shell.css'
 import './themes/tokens' // eagerly bundles every value theme's token block
 import './styles/control-visual-system.css'
 import './styles/route-fx.css'
@@ -31,8 +39,10 @@ import './styles/chat-surface-v2.css'
 import './styles/apple-modern.css'
 // 外壳可读性下限：字号 / 点击热区 / 背景 scrim（不接管业务组件排版）。
 import './styles/shell-a11y.css'
-// 注意力系统：货架的布局 + 因果动效语态（tokens 全走 foundation.css）。
+// 注意力系统：货架的布局 + 因果动效语态 （tokens 全走 foundation.css）。
 import './styles/attention-system.css'
+// 控制台刷新层：页头/章节/卡片/表格/空状态/焦点环的统一版式原语（只加法，不改结构）。
+import './styles/console-refresh.css'
 
 // 桌面桥已在首个 import（desktopBridgeBoot）中安装完毕，此处不再重复。
 

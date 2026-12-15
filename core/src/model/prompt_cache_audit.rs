@@ -95,9 +95,8 @@ pub const fn is_cache_stable(kind: PromptSegmentKind) -> bool {
 /// 比较两次装配。
 pub fn audit(previous: &[SegmentSnapshot<'_>], next: &[SegmentSnapshot<'_>]) -> CacheAudit {
     let compared = previous.len().min(next.len());
-    let first_changed = (0..compared).find(|&i| {
-        previous[i].kind != next[i].kind || previous[i].content != next[i].content
-    });
+    let first_changed = (0..compared)
+        .find(|&i| previous[i].kind != next[i].kind || previous[i].content != next[i].content);
 
     let appended_only = first_changed.is_none() && next.len() > previous.len();
     let identical = first_changed.is_none() && next.len() == previous.len();
@@ -203,12 +202,23 @@ mod tests {
 
     #[test]
     fn conversation_change_keeps_stable_prefix() {
-        let previous = [stable_system("sys"), tool_schema("tools"), conversation("q1")];
-        let next = [stable_system("sys"), tool_schema("tools"), conversation("q2")];
+        let previous = [
+            stable_system("sys"),
+            tool_schema("tools"),
+            conversation("q1"),
+        ];
+        let next = [
+            stable_system("sys"),
+            tool_schema("tools"),
+            conversation("q2"),
+        ];
         let result = audit(&previous, &next);
         assert_eq!(result.verdict, CacheVerdict::StablePrefixReusable);
         assert!(result.prefix_reusable);
-        assert_eq!(result.first_divergence, Some(PromptSegmentKind::Conversation));
+        assert_eq!(
+            result.first_divergence,
+            Some(PromptSegmentKind::Conversation)
+        );
     }
 
     #[test]
@@ -227,13 +237,24 @@ mod tests {
         let result = audit(&previous, &next);
         assert!(!result.prefix_reusable);
         assert_eq!(result.verdict, CacheVerdict::CacheInvalidated);
-        assert_eq!(result.first_divergence, Some(PromptSegmentKind::StableSystem));
+        assert_eq!(
+            result.first_divergence,
+            Some(PromptSegmentKind::StableSystem)
+        );
     }
 
     #[test]
     fn tool_schema_change_invalidates_from_that_segment() {
-        let previous = [stable_system("sys"), tool_schema("tools-v1"), conversation("q")];
-        let next = [stable_system("sys"), tool_schema("tools-v2"), conversation("q")];
+        let previous = [
+            stable_system("sys"),
+            tool_schema("tools-v1"),
+            conversation("q"),
+        ];
+        let next = [
+            stable_system("sys"),
+            tool_schema("tools-v2"),
+            conversation("q"),
+        ];
         let result = audit(&previous, &next);
         assert_eq!(result.first_divergence, Some(PromptSegmentKind::ToolSchema));
         assert!(!result.prefix_reusable);
@@ -242,11 +263,7 @@ mod tests {
     #[test]
     fn appending_a_segment_is_not_invalidation() {
         let previous = [stable_system("sys"), conversation("q")];
-        let next = [
-            stable_system("sys"),
-            conversation("q"),
-            volatile("fresh"),
-        ];
+        let next = [stable_system("sys"), conversation("q"), volatile("fresh")];
         let result = audit(&previous, &next);
         assert_eq!(result.verdict, CacheVerdict::AppendOnly);
         assert!(result.prefix_reusable);

@@ -25,9 +25,9 @@
   --bg-hover: #E7E0D0;
   --text: #1A1712;
   --text-muted: #4B453A;
-  --text-dim: #6B6454;
+  --text-dim: #676051; /* 2026-12-14: #6B6454 在 bg-surface-2 只有 4.26:1 → 4.53:1（AA 正文 4.5，四底面全过） */
   --border: #CFC6B3;
-  --border-strong: #B0A588;
+  --border-strong: #897b5a; /* 2026-12-14: #B0A588 压 --bg 只有 1.97:1 → 3.00:1；再压深到压 --bg-surface-2（表单控件底）3.02:1 / 压 --bg 3.35:1（WCAG 1.4.11 控件描边） */
   --border-focus: #8A7F64;
   --card: #F4EFE4;
   --hairline: #DDD3BF;
