@@ -1,0 +1,88 @@
+# 移动端伴侣 PWA — 交付清单（mobile-pwa）
+
+- 基线：`e1da356`（官网超脑页）
+- 提交：`b397e3d`（父提交 `41b4266`，仅含上一轮 `website-brain.patch` 交付物，未触碰 `webui/`）
+- 分支：`trae/agent-3870ef1d219d51dd`（未 push、未建远端分支）
+- 补丁：`/workspace/Marguerite-sljsgaiv/mobile-pwa.patch`
+  - 大小 66,369 B，sha256 `447d812f1ab64f9888b592b99d368fde567ac622bd89b44ee0f667080c77dcc4`
+  - 生成方式 `git diff --binary e1da356 HEAD -- webui/`，22 文件 / +973 行 / 0 删除
+  - 干净树复验：在 `/tmp` 由本仓库 clone → `git checkout e1da356` → `git apply --check --binary` 与 `git apply --binary` 均成功（22 文件全部落地）
+- 范围：只动 `webui/`；未改 Rust、未改 `design/tokens.json`、未引入任何外部依赖、未新增路由或页面
+
+## 1. 文件清单
+
+### 新增（public，随 dist 发布）
+
+| 文件 | 作用 |
+|---|---|
+| `webui/public/manifest.webmanifest` | Web App Manifest：`start_url`/`scope` 均为相对 `"./"`（由网关注入的 base 解析到 `/control/`），`display: standalone`，192/512/maskable 三档 PNG + 既有 `marguerite-mark.svg` |
+| `webui/public/icons/icon-192.png` | 由 `marguerite-mark.svg` 同构栅格化（纯 stdlib 脚本，无第三方依赖），2,421 B |
+| `webui/public/icons/icon-512.png` | 同上，11,959 B |
+| `webui/public/icons/icon-maskable-512.png` | 全出血底色 + 标记缩至 74%（平台圆形裁切安全区），7,083 B |
+| `webui/public/sw.js` | app shell service worker（见 §2 纪律） |
+| `webui/public/offline.html` | 自包含离线壳：无外部请求、无脚本依赖，一次性说清「离线 / 数据没丢 / 怎么重试」 |
+
+### 新增（src）
+
+| 文件 | 作用 |
+|---|---|
+| `webui/src/components/PwaCompanion.vue` | 贴顶（桌面右下）浮层：断网离线条 + 可关闭安装提示；≤560px 时 CTA 整宽 |
+| `webui/src/pwa/registerServiceWorker.ts` | `serviceWorkerUrl(baseURI)` 相对解析、生产注册、dev 注销 |
+| `webui/src/pwa/installPrompt.ts` | 安装提示关闭记忆（`marguerite.pwa.install-dismissed`，仅 1 位布尔）+ `InstallPromptEvent` 契约 |
+| `webui/src/pwa/pwa.test.ts` | 4 项单测：SW 地址在深链 base 下不漂移、关闭状态默认 false / 关闭后持久、storage 抛错不崩 |
+
+### 修改
+
+| 文件 | 改动 |
+|---|---|
+| `webui/index.html` | 加 `rel="manifest"`、`theme-color`、`apple-touch-icon`、iOS standalone 三个 meta。注释里**刻意不写** data-div id 与 base 标签字面量（`maybe_inject_index()` 见到即整体跳过 → 深链白屏） |
+| `webui/src/main.ts` | import + `unregisterServiceWorkersInDev()` + `registerServiceWorker()`（在 `startBootWatchdog()` 之后，不抢冷启动） |
+| `webui/src/App.vue` | import 并挂载 `<PwaCompanion />`（紧跟 `<ToastHost />`） |
+| `webui/src/styles/chat-view.css` | 末尾新增 `@media (max-width: 560px)`：`--chat-gutter` 收 16px、thread padding 收紧、composer 与落地页整宽 |
+| `webui/src/views/OverviewView.vue` | 新增 `@media (max-width: 560px)`：状态行动作换行、KPI 竖排单栏、环境读数逐行、路径允许折行；保留既有 480 断点 |
+| `webui/src/views/BrainView.vue` | 新增 `@media (max-width: 560px)`：单栏网格、Φ 环 10rem 居中、八维逐条、动作按钮整宽 |
+| `webui/src/locales/{en,zh-Hans,ja,fr,de,es}.json` | 各加 `pwa.*` 6 个键（installTitle / installHint / installAction / dismiss / offlineTitle / offlineHint），六语全量对齐 |
+
+## 2. SW 纪律（与「不缓存 RPC / 敏感数据」对应）
+
+- 拦截白名单：只有 `script` / `style` / `image` / `font` / `manifest` 五种 destination，且必须是同源、GET、在 scope 内、响应 `200 + type=basic`、`cache-control` 不含 `no-store`/`private`。
+- `navigate` 走 **network-first**；成功时只把 `index.html` / `/` 更新进缓存（逐路由 HTML 不入缓存）；失败回落 cached shell → `offline.html` → 兜底 503 HTML（三档，绝不白屏）。
+- `/api`、`/ws`、`/health*`、`/ready*` 在 `fetch` 入口直接 `return`（浏览器原生处理），RPC/WS 响应一个字节都不落盘。
+- **token 剥离**：网关把 `data-ws-token="…"` 注入首屏 HTML；`sanitizeShell()` 在 `cache.put` 前删除该属性。实测缓存中的 `index.html` 不再含 `data-ws-token`（在线导航仍是 network-first，拿到的实时文档照旧带 token）。
+- 版本：`CACHE_VERSION = 'mq-shell-v1'`，`activate` 只清理同前缀旧缓存。
+
+## 3. 校验结果（本轮新鲜证据）
+
+| 校验 | 命令 | 结果 |
+|---|---|---|
+| 13 项守卫 | `npm run check:architecture` | 全部 PASS：architecture / chat-security / colors(12 主题对比度) / motion / radius / theme-contract(12 主题 29 角色) / theme-scope / cross-surface / i18n(6 语 key parity + 380 行 CJK 基线未增长 + 5139 处字面 key 全部有定义) / channel-catalog-i18n / rpc-contract(479 条声明全有实现) / index-injection-contract / splash-media |
+| 类型 | `npx vue-tsc --noEmit` | exit 0，无输出 |
+| 单测 | `npx vitest run` | **525 文件 / 5139 用例全部通过**（exit 0，147s），含新增 `src/pwa/pwa.test.ts` 4 项 |
+| 构建 | `npm run build` | exit 0；`Theme bundle guard` / `Runtime bundle guard` PASS；`Web UI artifact verified: 298 files` |
+| 补丁可应用 | `git apply --check --binary` on `e1da356` | 通过，22 文件 |
+
+### 真浏览器验证（Chromium 157 via CDP，`webui/dist` + 模拟网关 MIME/注入的静态服务）
+
+| 场景 | 观测 |
+|---|---|
+| Manifest | `/manifest.webmanifest` 200；`Page.getAppManifest` **errors=[]**；`Page.getInstallabilityErrors` **[]**；`beforeinstallprompt` 已触发（安装卡出现） |
+| SW | scope `http://127.0.0.1:8972/`，`active=true`，`controller=true`，缓存 `mq-shell-v1` 共 59 条（index.html、/、离线壳、图标、字体、入口 chunk…） |
+| 敏感数据 | 缓存内 `index.html` 中 `data-ws-token` 命中 = **false** |
+| 375px 会话 | composer 370 / chat 371（整宽单栏），tabbar `display: grid`，`scrollWidth == 375`（无横向溢出），安装 CTA 325（整宽） |
+| 375px 概览 | `.ov-kpis` = `333px`（单栏），无横向溢出 |
+| 375/560px 超脑 | 合成同 scoped 属性的 `.brain-mini` / `.brain-dims` 实测 `grid-template-columns` 均为单列（294px）；`.brain-dim` 三列 `76px 166px 36px` |
+| 560px | 概览 `518px` 单栏；会话 composer 555 / chat 556；无溢出 |
+| 1440px 回归 | 概览 KPI 三栏 `342px ×3`，tabbar `display: none`；安装卡在右下角 |
+| 离线（CDP `setOffline`） | `navigator.onLine=false`；`/overview` 导航成功、`#app .main` 已挂载、标题「状态 — Marguerite」，顶部离线条文案「离线 · 当前无网络：只显示已缓存的界面，恢复网关连接后才能操作。」；从未访问过的 `/sessions` 也由 app shell 兜住（不白屏） |
+| 离线壳 | `/offline.html` 独立渲染：标题、三段说明、中英双语、重试按钮、页脚「Marguerite 移动端伴侣 · 只读」 |
+
+截图（工作区外，供复核）：`/tmp/mq-preview/31-chat-375.png`、`32-overview-375.png`、`33-brain-375.png`、`34-overview-1440.png`、`35-offline-375.png`、`41-offline-banner.png`、`51-offline-shell.png`
+
+## 4. 未完成项 / 已知限制
+
+1. **网关 MIME 未映射 `.webmanifest`**：`core/src/gateway/server.rs::content_type()` 无该扩展名 → 以 `application/octet-stream` 下发。本轮**禁改 Rust**，改用真实 Chromium 157 验证（`getAppManifest errors=[]`、`installabilityErrors=[]`，安装提示正常触发）。更老的 Chromium 可能因 MIME 拒收清单；根治需在 Rust 加一行 `"webmanifest" => "application/manifest+json"`，建议下一轮随 Rust 变更一起做。
+2. **iOS Safari 无 `beforeinstallprompt`** → 不显示安装入口，需用户手动「添加到主屏幕」；本轮未做 iOS 专用引导（避免新增平台分支）。
+3. **离线深链的懒加载 chunk**：只缓存 app shell 引用的入口资源；从未访问过的路由 chunk 离线时缺失，会停在 app shell（有离线条，不白屏），不会完整渲染该页。
+4. **未跑 `scripts/verify.sh --all`**：本轮改动纯前端且未触 Rust，未跑 Rust 侧门禁与 `cargo build`；已用 13 守卫 + vue-tsc + vitest + build + 真浏览器替代。若需发版级证据，应在有 Rust 1.95 工具链的环境补 `bash scripts/verify.sh --clean --all`。
+5. **安装提示会短暂覆盖首屏顶部**（移动端贴顶、桌面右下），可一键关闭且关闭后永久记住；移动端未做「滚动后隐入胶囊」的进一步收敛。
+6. `webui/dist` 为构建产物（`.gitignore`），未纳入补丁；发布前需在目标环境重新 `npm ci && npm run build`。

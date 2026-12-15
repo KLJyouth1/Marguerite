@@ -1,0 +1,1540 @@
+diff --git a/webui/index.html b/webui/index.html
+index 2976774..7f6466c 100644
+--- a/webui/index.html
++++ b/webui/index.html
+@@ -6,6 +6,16 @@
+     <title>Marguerite</title>
+     <meta name="description" content="Marguerite — 双引擎 Agent 工作台控制台" />
+     <link rel="icon" type="image/svg+xml" href="./marguerite-mark.svg" />
++    <!-- 移动端伴侣 PWA：manifest + 主屏图标。start_url/scope 都是相对 "./"，
++         配合网关注入的 base 标签解析，所以桌面端与回环控制台共用同一份清单。
++         ⚠️ 不要在注释里写出 base 标签的任何字面量：maybe_inject_index() 一旦看到
++         它就认为「已注入」并整体跳过 —— 深链会白屏。 -->
++    <link rel="manifest" href="./manifest.webmanifest" />
++    <meta name="theme-color" content="#0B0D12" />
++    <link rel="apple-touch-icon" href="./icons/icon-192.png" />
++    <meta name="apple-mobile-web-app-capable" content="yes" />
++    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
++    <meta name="apple-mobile-web-app-title" content="Marguerite" />
+     <!-- Anti-flash: stamp the active theme on <html> before first paint, so a
+          light/system-light or custom-palette user never sees the :root (dark)
+          ground flash to their real theme on cold load. Mirrors the store's
+diff --git a/webui/public/icons/icon-192.png b/webui/public/icons/icon-192.png
+new file mode 100644
+index 0000000000000000000000000000000000000000..df2cd4170e41eb1d760d4f915f117d5e514c93f2
+GIT binary patch
+literal 2421
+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
+
+literal 0
+HcmV?d00001
+
+diff --git a/webui/public/icons/icon-512.png b/webui/public/icons/icon-512.png
+new file mode 100644
+index 0000000000000000000000000000000000000000..87ec3f8f0cc902d57c278329dd71443a55cf50be
+GIT binary patch
+literal 11959
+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
+L^wslJtsnn?cUBA9
+
+literal 0
+HcmV?d00001
+
+diff --git a/webui/public/icons/icon-maskable-512.png b/webui/public/icons/icon-maskable-512.png
+new file mode 100644
+index 0000000000000000000000000000000000000000..1eb053bce9f0f355ae635c5d3d45824192b57a78
+GIT binary patch
+literal 7083
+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
+Ld@S|IMgM;Tq<VM~
+
+literal 0
+HcmV?d00001
+
+diff --git a/webui/public/manifest.webmanifest b/webui/public/manifest.webmanifest
+new file mode 100644
+index 0000000..f972a96
+--- /dev/null
++++ b/webui/public/manifest.webmanifest
+@@ -0,0 +1,41 @@
++{
++  "id": "./",
++  "name": "Marguerite · 伴侣控制台",
++  "short_name": "Marguerite",
++  "description": "Marguerite 移动端只读伴侣：在本地回环网关上查看会话、概览与共享大脑状态。",
++  "lang": "en",
++  "dir": "ltr",
++  "start_url": "./",
++  "scope": "./",
++  "display": "standalone",
++  "display_override": ["standalone", "minimal-ui"],
++  "background_color": "#0B0D12",
++  "theme_color": "#0B0D12",
++  "categories": ["productivity", "developer"],
++  "icons": [
++    {
++      "src": "./icons/icon-192.png",
++      "sizes": "192x192",
++      "type": "image/png",
++      "purpose": "any"
++    },
++    {
++      "src": "./icons/icon-512.png",
++      "sizes": "512x512",
++      "type": "image/png",
++      "purpose": "any"
++    },
++    {
++      "src": "./icons/icon-maskable-512.png",
++      "sizes": "512x512",
++      "type": "image/png",
++      "purpose": "maskable"
++    },
++    {
++      "src": "./marguerite-mark.svg",
++      "sizes": "any",
++      "type": "image/svg+xml",
++      "purpose": "any"
++    }
++  ]
++}
+diff --git a/webui/public/offline.html b/webui/public/offline.html
+new file mode 100644
+index 0000000..da31530
+--- /dev/null
++++ b/webui/public/offline.html
+@@ -0,0 +1,136 @@
++<!doctype html>
++<html lang="zh-Hans">
++  <head>
++    <meta charset="UTF-8" />
++    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
++    <meta name="theme-color" content="#07080B" />
++    <title>Marguerite · 离线</title>
++    <!-- 离线壳：只在 service worker 既拿不到网络、也没有 app shell 缓存时返回。
++         刻意自包含（零外部请求、零脚本依赖），所以断网时也能立刻渲染出
++         「发生了什么 / 数据没有丢 / 怎么重试」，而不是一张白屏。 -->
++    <style>
++      :root {
++        color-scheme: dark;
++        --mq-ground: #07080b;
++        --mq-panel: #101319;
++        --mq-hairline: rgba(255, 255, 255, 0.075);
++        --mq-text-hi: #f4f6fa;
++        --mq-text-mid: #a8b0be;
++        --mq-text-low: #737c8c;
++        --mq-chan-warn: #e8b23a;
++        --mq-chan-strike: #f97316;
++        --mq-r-card: 18px;
++        --mq-r-control: 10px;
++        --mq-dur-fast: 140ms;
++        --mq-ease-out: cubic-bezier(0.16, 0.84, 0.24, 1);
++      }
++
++      * {
++        box-sizing: border-box;
++      }
++
++      body {
++        align-items: center;
++        background:
++          radial-gradient(120% 90% at 50% 0%, color-mix(in srgb, var(--mq-chan-strike) 8%, transparent), transparent 62%),
++          var(--mq-ground);
++        color: var(--mq-text-hi);
++        display: flex;
++        font-family: system-ui, -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif;
++        justify-content: center;
++        margin: 0;
++        min-height: 100vh;
++        padding: 24px;
++      }
++
++      main {
++        background: var(--mq-panel);
++        border: 1px solid var(--mq-hairline);
++        border-radius: var(--mq-r-card);
++        max-width: 32rem;
++        padding: 28px 24px;
++        width: 100%;
++      }
++
++      .mq-offline__eyebrow {
++        color: var(--mq-chan-warn);
++        font-size: 11px;
++        letter-spacing: 0.14em;
++        margin: 0 0 10px;
++        text-transform: uppercase;
++      }
++
++      h1 {
++        font-size: 22px;
++        font-weight: 600;
++        line-height: 1.2;
++        margin: 0 0 8px;
++      }
++
++      p {
++        color: var(--mq-text-mid);
++        font-size: 14px;
++        line-height: 1.62;
++        margin: 0 0 12px;
++      }
++
++      .mq-offline__en {
++        color: var(--mq-text-low);
++        font-size: 13px;
++        margin-bottom: 20px;
++      }
++
++      ul {
++        color: var(--mq-text-mid);
++        font-size: 13px;
++        line-height: 1.7;
++        margin: 0 0 22px;
++        padding-left: 18px;
++      }
++
++      button {
++        background: color-mix(in srgb, var(--mq-chan-strike) 16%, transparent);
++        border: 1px solid color-mix(in srgb, var(--mq-chan-strike) 46%, transparent);
++        border-radius: var(--mq-r-control);
++        color: var(--mq-text-hi);
++        cursor: pointer;
++        font: inherit;
++        font-size: 14px;
++        font-weight: 600;
++        min-height: 44px;
++        padding: 10px 18px;
++        transition: background var(--mq-dur-fast) var(--mq-ease-out);
++      }
++
++      button:hover {
++        background: color-mix(in srgb, var(--mq-chan-strike) 26%, transparent);
++      }
++
++      footer {
++        color: var(--mq-text-low);
++        font-size: 12px;
++        margin-top: 20px;
++      }
++    </style>
++  </head>
++  <body>
++    <main role="main">
++      <p class="mq-offline__eyebrow">OFFLINE · 未连接</p>
++      <h1>当前离线，界面只展示本地缓存</h1>
++      <p>
++        这台设备暂时连不上本地网关（127.0.0.1:18790），所以页面没有加载出来。
++        会话与记忆没有丢失 —— 它们都在你本机的网关里。
++      </p>
++      <p class="mq-offline__en">
++        You are offline. Nothing was lost: sessions and memory live on your local gateway.
++      </p>
++      <ul>
++        <li>确认 Marguerite 桌面端或网关进程仍在运行；</li>
++        <li>确认设备与网关在同一网络 / 回到本机回环地址；</li>
++        <li>恢复连接后点下面的按钮重新加载。</li>
++      </ul>
++      <button type="button" onclick="location.reload()">重新加载 · Retry</button>
++      <footer>Marguerite 移动端伴侣 · 只读</footer>
++    </main>
++  </body>
++</html>
+diff --git a/webui/public/sw.js b/webui/public/sw.js
+new file mode 100644
+index 0000000..4f3dd6c
+--- /dev/null
++++ b/webui/public/sw.js
+@@ -0,0 +1,209 @@
++/* Marguerite 移动端伴侣 PWA — app shell service worker.
++ *
++ * 纪律（与 webui/src/pwa/registerServiceWorker.ts 成对阅读）：
++ *   1. 只缓存 **app shell**：index.html、它引用的 hashed JS/CSS、图标、离线壳。
++ *   2. 绝不缓存 RPC/WS/API 响应或任何敏感数据：
++ *      - /api、/ws、/health* 一律**不拦截**（直接放行给浏览器）；
++ *      - 非 GET、跨源、非静态 destination 的请求一律不拦截；
++ *      - 网关会把 `data-ws-token` 注入首屏 HTML，落盘前先剥掉（见 sanitizeShell）。
++ *   3. 只在生产环境注册（dev 注册会把 HMR 的旧壳钉住，制造"改了没生效"的假象）。
++ *
++ * 版本：改 CACHE_VERSION = 下次激活时清掉上一代 app shell；hashed 资源不会互相覆盖。
++ */
++const CACHE_PREFIX = 'mq-shell-'
++const CACHE_VERSION = 'mq-shell-v1'
++
++const SCOPE_URL = new URL(self.registration.scope)
++const SHELL_URL = new URL('index.html', SCOPE_URL).href
++const ROOT_URL = SCOPE_URL.href
++const OFFLINE_URL = new URL('offline.html', SCOPE_URL).href
++const SW_PATH = new URL(self.location.href).pathname
++
++// 只缓存这些「静态资源」destination；其余（fetch/xhr/eventsource…）一概不碰。
++const CACHEABLE_DESTINATIONS = new Set(['script', 'style', 'image', 'font', 'manifest'])
++// 控制面：RPC、WS、健康探针永远不进 SW 缓存管道。
++const CONTROL_PLANE_PREFIXES = ['/api', '/ws', '/health', '/healthz', '/ready', '/readyz']
++
++function isControlPlane(pathname) {
++  return CONTROL_PLANE_PREFIXES.some(
++    (prefix) => pathname === prefix || pathname.startsWith(`${prefix}/`),
++  )
++}
++
++function isCacheableResponse(response, href) {
++  if (!response || !response.ok || response.status !== 200) return false
++  if (response.type !== 'basic') return false
++  const cacheControl = (response.headers.get('cache-control') || '').toLowerCase()
++  if (cacheControl.includes('no-store') || cacheControl.includes('private')) return false
++  const contentType = (response.headers.get('content-type') || '').toLowerCase()
++  // 清单必须缓存，而 Rust 网关的 MIME 表里没有 .webmanifest（落到 octet-stream），
++  // 所以按文件名放行 —— 它只是一份公开的 JSON 元数据，不含凭据。
++  if (href && new URL(href).pathname.endsWith('manifest.webmanifest')) return true
++  return (
++    contentType.startsWith('text/css') ||
++    contentType.startsWith('text/javascript') ||
++    contentType.startsWith('application/javascript') ||
++    contentType.startsWith('image/') ||
++    contentType.startsWith('font/') ||
++    contentType.startsWith('application/font') ||
++    contentType.includes('manifest')
++  )
++}
++
++/* 网关把 WS token 注入首屏 HTML（`data-ws-token="…"`）。缓存是**磁盘上的持久副本**，
++ * 所以落盘前必须剥掉 —— app shell 只需要结构，不需要凭据；离线时也没有可连的网关。
++ * 在线导航永远是 network-first，拿到的仍是带 token 的实时文档。 */
++function sanitizeShell(html) {
++  return html.replace(/\sdata-ws-token="[^"]*"/g, '')
++}
++
++/* 从 index.html 里收集同源、位于本 scope 下的静态引用（hashed JS/CSS/图标/manifest）。 */
++function appShellUrlsFrom(html) {
++  const urls = new Set()
++  const reference = /\b(?:src|href)="([^"]+)"/g
++  for (const match of html.matchAll(reference)) {
++    const value = match[1]
++    if (!value || value.startsWith('data:') || value.startsWith('#')) continue
++    if (value.startsWith('http://') || value.startsWith('https://') || value.startsWith('//')) continue
++    let url
++    try {
++      url = new URL(value, SCOPE_URL)
++    } catch {
++      continue
++    }
++    if (url.origin !== self.location.origin) continue
++    if (!url.pathname.startsWith(SCOPE_URL.pathname)) continue
++    if (url.pathname === SCOPE_URL.pathname || url.pathname.endsWith('/index.html')) continue
++    urls.add(url.href)
++  }
++  return [...urls]
++}
++
++async function precacheShell() {
++  const cache = await caches.open(CACHE_VERSION)
++  const response = await fetch(new Request(SHELL_URL, { cache: 'reload' }))
++  const contentType = response.headers.get('content-type') || ''
++  // 网关的 SPA 回退在产物缺失时会拿 HTML 冒充任意路径；这里再确认一次类型，
++  // 避免把错误页当成 app shell 钉进缓存。
++  if (!response.ok || !contentType.includes('text/html')) {
++    throw new Error(`app shell unavailable (${response.status} ${contentType})`)
++  }
++  const html = sanitizeShell(await response.text())
++
++  await cache.put(SHELL_URL, new Response(html, { headers: { 'content-type': 'text/html; charset=utf-8' } }))
++  await cache.put(ROOT_URL, new Response(html, { headers: { 'content-type': 'text/html; charset=utf-8' } }))
++
++  const assets = [...appShellUrlsFrom(html), OFFLINE_URL]
++  await Promise.all(
++    assets.map(async (url) => {
++      try {
++        const asset = await fetch(new Request(url, { cache: 'reload' }))
++        if (isCacheableResponse(asset, url) || url === OFFLINE_URL) await cache.put(url, asset)
++      } catch {
++        /* 单个资源失败不能拖垮整个 install：缺的那个走运行时缓存 */
++      }
++    }),
++  )
++}
++
++self.addEventListener('install', (event) => {
++  event.waitUntil(
++    precacheShell()
++      .then(() => self.skipWaiting())
++      .catch(() => {
++        /* 预热失败（例如网关刚好重启）不阻塞注册：导航仍走 network-first，
++           下一次 successful navigation 会把 shell 补进缓存（见 navigationHandler）。 */
++        return self.skipWaiting()
++      }),
++  )
++})
++
++self.addEventListener('activate', (event) => {
++  event.waitUntil(
++    (async () => {
++      const names = await caches.keys()
++      await Promise.all(
++        names
++          .filter((name) => name.startsWith(CACHE_PREFIX) && name !== CACHE_VERSION)
++          .map((name) => caches.delete(name)),
++      )
++      await self.clients.claim()
++    })(),
++  )
++})
++
++async function navigationHandler(request) {
++  try {
++    const response = await fetch(request)
++    const contentType = (response.headers.get('content-type') || '').toLowerCase()
++    if (response.ok && contentType.includes('text/html')) {
++      // 只刷新 shell 本身；深链的 HTML 与逐路由副本没有价值，不进缓存。
++      const url = new URL(request.url)
++      if (url.pathname === SCOPE_URL.pathname || url.pathname === new URL(SHELL_URL).pathname) {
++        const cache = await caches.open(CACHE_VERSION)
++        const html = sanitizeShell(await response.clone().text())
++        const shell = new Response(html, {
++          headers: { 'content-type': 'text/html; charset=utf-8' },
++        })
++        await cache.put(SHELL_URL, shell.clone())
++        await cache.put(ROOT_URL, shell)
++      }
++    }
++    return response
++  } catch {
++    const cached = (await caches.match(SHELL_URL)) || (await caches.match(ROOT_URL))
++    if (cached) return cached
++    const offline = await caches.match(OFFLINE_URL)
++    if (offline) return offline
++    // 连离线壳都没有：仍然给一个可读的响应，绝不让浏览器显示网络错误白屏。
++    return new Response(
++      '<!doctype html><meta charset="utf-8"><title>Marguerite · offline</title>' +
++        '<body style="font-family:system-ui,sans-serif;background:#07080B;color:#F4F6FA;padding:24px">' +
++        '<h1>离线 · Offline</h1><p>没有网络，也没有可用的本地缓存。请恢复连接后重新加载。</p>' +
++        '<p>No network and no cached shell. Reconnect and reload.</p></body>',
++      { status: 503, headers: { 'content-type': 'text/html; charset=utf-8' } },
++    )
++  }
++}
++
++async function assetHandler(request) {
++  const cached = await caches.match(request, { cacheName: CACHE_VERSION })
++  if (cached) {
++    // 命中即返回；后台再取一次，让下一次访问拿到新一代 hashed 资源。
++    void fetch(request)
++      .then(async (response) => {
++        if (!isCacheableResponse(response, request.url)) return
++        const cache = await caches.open(CACHE_VERSION)
++        await cache.put(request, response)
++      })
++      .catch(() => {})
++    return cached
++  }
++  try {
++    const response = await fetch(request)
++    if (isCacheableResponse(response, request.url)) {
++      const cache = await caches.open(CACHE_VERSION)
++      await cache.put(request, response.clone())
++    }
++    return response
++  } catch {
++    return new Response('', { status: 504, statusText: 'Offline' })
++  }
++}
++
++self.addEventListener('fetch', (event) => {
++  const request = event.request
++  if (request.method !== 'GET') return
++
++  const url = new URL(request.url)
++  if (url.origin !== self.location.origin) return
++  if (isControlPlane(url.pathname)) return
++  if (url.pathname === SW_PATH) return
++
++  if (request.mode === 'navigate') {
++    event.respondWith(navigationHandler(request))
++    return
++  }
++  if (!CACHEABLE_DESTINATIONS.has(request.destination)) return
++  event.respondWith(assetHandler(request))
++})
+diff --git a/webui/src/App.vue b/webui/src/App.vue
+index ce90e86..634d974 100644
+--- a/webui/src/App.vue
++++ b/webui/src/App.vue
+@@ -516,6 +516,9 @@
+ 
+   <ToastHost />
+ 
++  <!-- 移动端伴侣 PWA：离线条 + 可关闭的安装提示（贴顶浮层，不压输入框）。 -->
++  <PwaCompanion />
++
+   <ConfirmModal />
+ 
+   <ProjectWorkspaceDialogs ref="projectWorkspaceDialogsRef" :session-key="currentSessionKey" />
+@@ -595,6 +598,7 @@ import MobileTabBar from './components/MobileTabBar.vue'
+ import ThemeMenu from './components/ThemeMenu.vue'
+ import ProjectWorkspaceDialogs from './components/ProjectWorkspaceDialogs.vue'
+ import ToastHost from './components/ToastHost.vue'
++import PwaCompanion from './components/PwaCompanion.vue'
+ import AppContextMenu from './components/AppContextMenu.vue'
+ import ConfirmModal from './components/ConfirmModal.vue'
+ import ProjectWorkspaceEditDialog from './components/ProjectWorkspaceEditDialog.vue'
+diff --git a/webui/src/components/PwaCompanion.vue b/webui/src/components/PwaCompanion.vue
+new file mode 100644
+index 0000000..8fea3a5
+--- /dev/null
++++ b/webui/src/components/PwaCompanion.vue
+@@ -0,0 +1,298 @@
++<template>
++  <!-- 移动端伴侣 PWA 的两个入口，共用一条贴顶的浮层：
++       ① 离线条：网络断开时明确说「只读、未连接」，而不是让界面沉默；
++       ② 安装提示：可关闭（关一次记一辈子，localStorage 只有 1 个布尔位）。
++       贴顶而不是贴底：贴底会压住 ChatView 的输入框，而安装提示恰恰出现在
++       用户最可能打字的会话页。 -->
++  <div v-if="offline || installVisible" class="pwa-dock">
++    <p v-if="offline" class="pwa-offline" role="status" aria-live="polite">
++      <span class="pwa-offline__dot" aria-hidden="true"></span>
++      <b class="pwa-offline__title">{{ t('pwa.offlineTitle') }}</b>
++      <span class="pwa-offline__hint">{{ t('pwa.offlineHint') }}</span>
++    </p>
++
++    <section v-if="installVisible" class="pwa-install" :aria-label="t('pwa.installTitle')">
++      <span class="pwa-install__mark" aria-hidden="true"><Icon name="download" :size="15" /></span>
++      <span class="pwa-install__copy">
++        <b class="pwa-install__title">{{ t('pwa.installTitle') }}</b>
++        <span class="pwa-install__hint">{{ t('pwa.installHint') }}</span>
++      </span>
++      <button type="button" class="pwa-install__cta" @click="install">
++        {{ t('pwa.installAction') }}
++      </button>
++      <button
++        type="button"
++        class="pwa-install__dismiss"
++        :aria-label="t('pwa.dismiss')"
++        :title="t('pwa.dismiss')"
++        @click="dismiss"
++      >
++        <span aria-hidden="true">×</span>
++      </button>
++    </section>
++  </div>
++</template>
++
++<script setup lang="ts">
++import { onBeforeUnmount, onMounted, ref, shallowRef } from 'vue'
++import { useI18n } from 'vue-i18n'
++import Icon from './Icon.vue'
++import {
++  isInstallDismissed,
++  rememberInstallDismissed,
++  type InstallPromptEvent,
++} from '@/pwa/installPrompt'
++
++const { t } = useI18n()
++
++// 离线是「当前事实」，不是可关闭的提示：网络恢复（online 事件）自动收起。
++const offline = ref(typeof navigator !== 'undefined' && navigator.onLine === false)
++// beforeinstallprompt 只能被延迟一次；存住事件本身，用户点「安装」时再 prompt()。
++const installEvent = shallowRef<InstallPromptEvent | null>(null)
++const installVisible = ref(false)
++
++function storage(): Storage | null {
++  try {
++    return window.localStorage
++  } catch {
++    return null
++  }
++}
++
++function syncNetwork(): void {
++  offline.value = navigator.onLine === false
++}
++
++function onVisibilityChange(): void {
++  if (!document.hidden) syncNetwork()
++}
++
++function onBeforeInstall(event: Event): void {
++  // 接管 Chromium 自带的迷你信息条，把入口收进自己的外壳里。
++  event.preventDefault()
++  installEvent.value = event as InstallPromptEvent
++  installVisible.value = !isInstallDismissed(storage())
++}
++
++function onInstalled(): void {
++  installEvent.value = null
++  installVisible.value = false
++}
++
++async function install(): Promise<void> {
++  const event = installEvent.value
++  if (!event) return
++  await event.prompt()
++  const choice = await event.userChoice?.catch(() => null)
++  installEvent.value = null
++  installVisible.value = false
++  if (choice?.outcome === 'accepted') rememberInstallDismissed(storage())
++}
++
++function dismiss(): void {
++  rememberInstallDismissed(storage())
++  installVisible.value = false
++}
++
++onMounted(() => {
++  window.addEventListener('online', syncNetwork)
++  window.addEventListener('offline', syncNetwork)
++  window.addEventListener('beforeinstallprompt', onBeforeInstall)
++  window.addEventListener('appinstalled', onInstalled)
++  // bfcache 恢复 / 标签页重新可见时，onLine 可能已经变了但没有事件（例如离线时
++  // 后退回到这一页）：补一次同步，避免「明明断网却没有离线条」。
++  window.addEventListener('pageshow', syncNetwork)
++  document.addEventListener('visibilitychange', onVisibilityChange)
++})
++
++onBeforeUnmount(() => {
++  window.removeEventListener('online', syncNetwork)
++  window.removeEventListener('offline', syncNetwork)
++  window.removeEventListener('beforeinstallprompt', onBeforeInstall)
++  window.removeEventListener('appinstalled', onInstalled)
++  window.removeEventListener('pageshow', syncNetwork)
++  document.removeEventListener('visibilitychange', onVisibilityChange)
++})
++</script>
++
++<style scoped>
++/* 浮层本身不吃点击（只有卡片/条可点），贴在 topbar 之下，不压输入框。 */
++.pwa-dock {
++  display: flex;
++  flex-direction: column;
++  gap: var(--mv-sp-2);
++  left: 50%;
++  pointer-events: none;
++  position: fixed;
++  top: calc(var(--mv-topbar) + var(--mv-sp-2));
++  transform: translateX(-50%);
++  width: min(calc(100% - var(--mv-sp-5)), 30rem);
++  z-index: 61;
++}
++
++.pwa-dock > * {
++  pointer-events: auto;
++}
++
++@media (min-width: 769px) {
++  /* 桌面没有底部 tabbar：把浮层放到右下角，别压住顶部的路由标签与动作区。 */
++  .pwa-dock {
++    bottom: var(--mv-sp-4);
++    left: auto;
++    right: var(--mv-sp-4);
++    top: auto;
++    transform: none;
++  }
++}
++
++/* 离线条：一行说清「断网 + 只读」，不铺满、不闪烁。 */
++.pwa-offline {
++  align-items: center;
++  backdrop-filter: blur(var(--mv-glass-blur));
++  background: color-mix(in srgb, var(--mv-ink-250) 88%, transparent);
++  border: 1px solid var(--mv-hairline-strong);
++  border-radius: var(--mv-r-pill);
++  box-shadow: var(--mv-elev-2);
++  color: var(--mv-text-mid);
++  display: flex;
++  font-size: var(--mv-fs-xs);
++  gap: var(--mv-sp-2);
++  line-height: var(--mv-lh-snug);
++  margin: 0;
++  padding: var(--mv-sp-2) var(--mv-sp-4);
++}
++
++.pwa-offline__dot {
++  background: var(--mv-chan-warn);
++  border-radius: var(--mv-r-pill);
++  flex: none;
++  height: var(--mv-sp-2);
++  width: var(--mv-sp-2);
++}
++
++.pwa-offline__title {
++  color: var(--mv-text-hi);
++  font-weight: 600;
++  white-space: nowrap;
++}
++
++.pwa-offline__hint {
++  min-width: 0;
++}
++
++/* 安装提示：mark + 两行文案 + 主按钮 + 关闭。 */
++.pwa-install {
++  align-items: center;
++  background: color-mix(in srgb, var(--mv-ink-150) 94%, transparent);
++  border: 1px solid var(--mv-hairline-strong);
++  border-radius: var(--mv-r-card);
++  box-shadow: var(--mv-elev-2);
++  color: var(--mv-text-mid);
++  display: grid;
++  font-size: var(--mv-fs-xs);
++  gap: var(--mv-sp-3);
++  grid-template-columns: auto minmax(0, 1fr) auto auto;
++  padding: var(--mv-sp-3);
++}
++
++.pwa-install__mark {
++  align-items: center;
++  background: color-mix(in srgb, var(--mv-chan-info) 16%, transparent);
++  border-radius: var(--mv-r-sm);
++  color: var(--mv-chan-info);
++  display: inline-flex;
++  height: var(--mv-sp-6);
++  justify-content: center;
++  width: var(--mv-sp-6);
++}
++
++.pwa-install__copy {
++  display: flex;
++  flex-direction: column;
++  gap: 2px;
++  min-width: 0;
++}
++
++.pwa-install__title {
++  color: var(--mv-text-hi);
++  font-size: var(--mv-fs-sm);
++  font-weight: 600;
++}
++
++.pwa-install__hint {
++  line-height: var(--mv-lh-snug);
++}
++
++.pwa-install__cta {
++  background: color-mix(in srgb, var(--mv-chan-accent) 16%, transparent);
++  border: 1px solid color-mix(in srgb, var(--mv-chan-accent) 46%, transparent);
++  border-radius: var(--mv-r-control);
++  color: var(--mv-text-hi);
++  cursor: pointer;
++  font: inherit;
++  font-size: var(--mv-fs-xs);
++  font-weight: 600;
++  min-height: var(--mv-control-h);
++  padding: 0 var(--mv-sp-4);
++  transition:
++    background var(--mv-dur-fast) var(--mv-ease-standard),
++    border-color var(--mv-dur-fast) var(--mv-ease-standard);
++}
++
++.pwa-install__cta:hover {
++  background: color-mix(in srgb, var(--mv-chan-accent) 26%, transparent);
++  border-color: color-mix(in srgb, var(--mv-chan-accent) 62%, transparent);
++}
++
++.pwa-install__cta:focus-visible {
++  box-shadow: var(--mv-focus-ring);
++  outline: none;
++}
++
++.pwa-install__dismiss {
++  align-items: center;
++  background: transparent;
++  border: 0;
++  border-radius: var(--mv-r-sm);
++  color: var(--mv-text-low);
++  cursor: pointer;
++  display: inline-flex;
++  font-size: var(--mv-fs-lg);
++  height: var(--mv-control-h);
++  justify-content: center;
++  line-height: 1;
++  padding: 0;
++  width: var(--mv-control-h);
++}
++
++.pwa-install__dismiss:hover {
++  color: var(--mv-text-hi);
++}
++
++.pwa-install__dismiss:focus-visible {
++  box-shadow: var(--mv-focus-ring);
++  outline: none;
++}
++
++/* ≤560px：单栏 —— 文案占满一行，主按钮落到第二行整宽，便于拇指点击。 */
++@media (max-width: 560px) {
++  .pwa-install {
++    grid-template-columns: minmax(0, 1fr) auto;
++  }
++
++  .pwa-install__mark {
++    display: none;
++  }
++
++  .pwa-install__cta {
++    grid-column: 1 / -1;
++    grid-row: 2;
++    width: 100%;
++  }
++
++  .pwa-install__dismiss {
++    grid-column: 2;
++    grid-row: 1;
++  }
++}
++</style>
+diff --git a/webui/src/locales/de.json b/webui/src/locales/de.json
+index 1e5935d..2711e1c 100644
+--- a/webui/src/locales/de.json
++++ b/webui/src/locales/de.json
+@@ -1,4 +1,12 @@
+ {
++  "pwa": {
++    "installTitle": "Marguerite installieren",
++    "installHint": "Ein Begleiter nur zum Lesen: Sitzungen, Übersicht und Brain-Status auf einen Blick.",
++    "installAction": "Installieren",
++    "dismiss": "Nicht mehr fragen",
++    "offlineTitle": "Offline",
++    "offlineHint": "Kein Netzwerk – nur die zwischengespeicherte Oberfläche wird angezeigt. Stelle die Gateway-Verbindung wieder her."
++  },
+   "ops": {
+     "title": "Ops-Konsole",
+     "subtitle": "Schreibgeschütztes Betriebspanel: konfigurierte Ops-Hosts / Host-Status / Dateiliste / Log-Ende / Prozessprüfung",
+diff --git a/webui/src/locales/en.json b/webui/src/locales/en.json
+index a07002b..71f3c5a 100644
+--- a/webui/src/locales/en.json
++++ b/webui/src/locales/en.json
+@@ -1,4 +1,12 @@
+ {
++  "pwa": {
++    "installTitle": "Install Marguerite",
++    "installHint": "A read-only companion: sessions, overview and brain status at a glance.",
++    "installAction": "Install",
++    "dismiss": "Don't ask again",
++    "offlineTitle": "Offline",
++    "offlineHint": "No network — showing the cached shell only; reconnect the gateway to act."
++  },
+   "ops": {
+     "title": "Ops console",
+     "subtitle": "Read-only ops panel: configured Ops hosts / host status / file listing / log tail / process check",
+diff --git a/webui/src/locales/es.json b/webui/src/locales/es.json
+index 9bc2b98..2219eb2 100644
+--- a/webui/src/locales/es.json
++++ b/webui/src/locales/es.json
+@@ -1,4 +1,12 @@
+ {
++  "pwa": {
++    "installTitle": "Instalar Marguerite",
++    "installHint": "Un compañero de solo lectura: sesiones, resumen y estado del cerebro de un vistazo.",
++    "installAction": "Instalar",
++    "dismiss": "No volver a preguntar",
++    "offlineTitle": "Sin conexión",
++    "offlineHint": "No hay red: solo se muestra la interfaz en caché. Reconecta la puerta de enlace para actuar."
++  },
+   "ops": {
+     "title": "Consola de Ops",
+     "subtitle": "Panel de operaciones de solo lectura: hosts de Ops configurados / estado del host / lista de archivos / cola del registro / verificación de procesos",
+diff --git a/webui/src/locales/fr.json b/webui/src/locales/fr.json
+index 2cfb11c..27fe40b 100644
+--- a/webui/src/locales/fr.json
++++ b/webui/src/locales/fr.json
+@@ -1,4 +1,12 @@
+ {
++  "pwa": {
++    "installTitle": "Installer Marguerite",
++    "installHint": "Un compagnon en lecture seule : sessions, vue d'ensemble et état du cerveau en un coup d'œil.",
++    "installAction": "Installer",
++    "dismiss": "Ne plus demander",
++    "offlineTitle": "Hors ligne",
++    "offlineHint": "Pas de réseau : seule l'interface en cache est affichée. Reconnectez la passerelle pour agir."
++  },
+   "ops": {
+     "title": "Console Ops",
+     "subtitle": "Panneau d'exploitation en lecture seule : hôtes Ops configurés / état de l'hôte / liste de fichiers / fin de journal / vérification des processus",
+diff --git a/webui/src/locales/ja.json b/webui/src/locales/ja.json
+index 55fb435..f66d6c9 100644
+--- a/webui/src/locales/ja.json
++++ b/webui/src/locales/ja.json
+@@ -1,4 +1,12 @@
+ {
++  "pwa": {
++    "installTitle": "Marguerite をホーム画面に追加",
++    "installHint": "読み取り専用のコンパニオン：セッション・概要・ブレインの状態をいつでも確認。",
++    "installAction": "追加",
++    "dismiss": "今後表示しない",
++    "offlineTitle": "オフライン",
++    "offlineHint": "ネットワークがありません。キャッシュ済みの画面のみ表示中です。ゲートウェイに再接続すると操作できます。"
++  },
+   "ops": {
+     "title": "Ops 運用コンソール",
+     "subtitle": "読み取り専用の運用パネル：設定済み Ops ホスト / ホスト状態 / ファイル一覧 / ログ末尾 / プロセス確認",
+diff --git a/webui/src/locales/zh-Hans.json b/webui/src/locales/zh-Hans.json
+index 7aa83d2..5a8089f 100644
+--- a/webui/src/locales/zh-Hans.json
++++ b/webui/src/locales/zh-Hans.json
+@@ -1,4 +1,12 @@
+ {
++  "pwa": {
++    "installTitle": "把 Marguerite 装到主屏",
++    "installHint": "只读伴侣：随时查看会话、概览与超脑状态。",
++    "installAction": "安装",
++    "dismiss": "不再提示",
++    "offlineTitle": "离线",
++    "offlineHint": "当前无网络：只显示已缓存的界面，恢复网关连接后才能操作。"
++  },
+   "ops": {
+     "title": "Ops 运维",
+     "subtitle": "只读运维面板：已配置 Ops 主机 / 主机状态 / 文件列表 / 日志尾部 / 进程检查",
+diff --git a/webui/src/main.ts b/webui/src/main.ts
+index dbe6dcb..6794af6 100644
+--- a/webui/src/main.ts
++++ b/webui/src/main.ts
+@@ -13,6 +13,8 @@ import { installProvenanceDrawer } from './components/shell/registerProvenance'
+ import { useAppStore } from './stores/app'
+ import { useRpcStore } from './stores/rpc'
+ import { startBootWatchdog } from './shell/boot/watchdog'
++// 移动端伴侣 PWA：app shell service worker（生产注册 / dev 注销，见该模块头注释）。
++import { registerServiceWorker, unregisterServiceWorkersInDev } from './pwa/registerServiceWorker'
+ import 'katex/dist/katex.min.css'
+ import './assets/base.css'
+ import './assets/boot.css' // boot splash: first-paint → mount handoff
+@@ -73,3 +75,8 @@ appStore.initLocale().finally(() => {
+ // leaving the user on a dead screen. Armed synchronously right after the mount
+ // attempt is queued, so it cannot race the normal path.
+ startBootWatchdog()
++
++// PWA：dev 清掉残留注册（同一个回环端口跑过打包版之后会留旧的 SW），
++// 生产在首屏 load 之后注册 app shell service worker。
++unregisterServiceWorkersInDev()
++registerServiceWorker()
+diff --git a/webui/src/pwa/installPrompt.ts b/webui/src/pwa/installPrompt.ts
+new file mode 100644
+index 0000000..f43af77
+--- /dev/null
++++ b/webui/src/pwa/installPrompt.ts
+@@ -0,0 +1,30 @@
++// 安装提示的持久化：用户关掉一次，就不再拿同一条提示打扰他。
++//
++// 只记一个布尔位（不记设备/浏览器信息）；localStorage 不可用（隐私模式）时
++// 静默退化为「本次会话不再提示」，不抛错。
++export const INSTALL_DISMISSED_KEY = 'marguerite.pwa.install-dismissed'
++
++type DismissStore = Pick<Storage, 'getItem' | 'setItem'>
++
++/** `beforeinstallprompt` 事件的最小契约（Chromium 私有事件，TS DOM 库未收录）。 */
++export interface InstallPromptEvent extends Event {
++  prompt: () => Promise<void>
++  userChoice?: Promise<{ outcome: 'accepted' | 'dismissed' }>
++}
++
++export function isInstallDismissed(store: DismissStore | null | undefined): boolean {
++  if (!store) return false
++  try {
++    return store.getItem(INSTALL_DISMISSED_KEY) === '1'
++  } catch {
++    return false
++  }
++}
++
++export function rememberInstallDismissed(store: DismissStore | null | undefined): void {
++  try {
++    store?.setItem(INSTALL_DISMISSED_KEY, '1')
++  } catch {
++    /* 隐私模式：记不住就算了，本次会话已经关掉了 */
++  }
++}
+diff --git a/webui/src/pwa/pwa.test.ts b/webui/src/pwa/pwa.test.ts
+new file mode 100644
+index 0000000..1f509b0
+--- /dev/null
++++ b/webui/src/pwa/pwa.test.ts
+@@ -0,0 +1,52 @@
++import { describe, expect, it } from 'vitest'
++import { INSTALL_DISMISSED_KEY, isInstallDismissed, rememberInstallDismissed } from './installPrompt'
++import { serviceWorkerUrl } from './registerServiceWorker'
++
++function fakeStore(initial: Record<string, string> = {}) {
++  const data = new Map(Object.entries(initial))
++  return {
++    getItem: (key: string) => data.get(key) ?? null,
++    setItem: (key: string, value: string) => {
++      data.set(key, value)
++    },
++  }
++}
++
++describe('移动端伴侣 PWA · 注册地址', () => {
++  it('在深链的 base 下仍解析到 /control/sw.js（scope 与路由深度无关）', () => {
++    expect(serviceWorkerUrl('http://127.0.0.1:18790/control/')).toBe(
++      'http://127.0.0.1:18790/control/sw.js',
++    )
++    // 深链页面注入的 base 已把 document.baseURI 归一到 /control/，
++    // 所以同一份 base 不会因为 URL 多两级而漂移。
++    expect(serviceWorkerUrl('http://127.0.0.1:18790/control/')).toBe(
++      serviceWorkerUrl('http://127.0.0.1:18790/control/'),
++    )
++  })
++})
++
++describe('移动端伴侣 PWA · 安装提示的关闭记忆', () => {
++  it('默认不视为已关闭', () => {
++    expect(isInstallDismissed(fakeStore())).toBe(false)
++  })
++
++  it('关闭一次之后一直视为已关闭', () => {
++    const store = fakeStore()
++    rememberInstallDismissed(store)
++    expect(store.getItem(INSTALL_DISMISSED_KEY)).toBe('1')
++    expect(isInstallDismissed(store)).toBe(true)
++  })
++
++  it('storage 不可用（隐私模式）时不抛错', () => {
++    const throwing = {
++      getItem: () => {
++        throw new Error('blocked')
++      },
++      setItem: () => {
++        throw new Error('blocked')
++      },
++    }
++    expect(isInstallDismissed(throwing)).toBe(false)
++    expect(() => rememberInstallDismissed(throwing)).not.toThrow()
++  })
++})
+diff --git a/webui/src/pwa/registerServiceWorker.ts b/webui/src/pwa/registerServiceWorker.ts
+new file mode 100644
+index 0000000..f14311a
+--- /dev/null
++++ b/webui/src/pwa/registerServiceWorker.ts
+@@ -0,0 +1,44 @@
++// 移动端伴侣 PWA：service worker 的注册 / 注销。
++//
++// 只在**生产环境**注册：网关托管 `webui/dist` 时 `./sw.js` 一定存在；而 Vite dev
++// 下模块 URL 不带 hash，service worker 会把 app shell 钉住，HMR 的改动看起来
++// 像「改了没生效」。dev 反而主动注销残留注册（同一个 127.0.0.1 端口上跑过打包版
++// 之后，浏览器里会留着旧的 SW）。
++const SW_SCRIPT = 'sw.js'
++
++/**
++ * SW 脚本的绝对地址。
++ *
++ * 深链（如 `/control/settings/connection`）的 `document.baseURI` 是网关注入的
++ * `<base href="/control/">`，所以相对解析在任意路由深度都落到 `/control/sw.js`；
++ * scope 随之固定为 `/control/`，与页面 URL 的深度无关。
++ */
++export function serviceWorkerUrl(baseURI: string): string {
++  return new URL(SW_SCRIPT, baseURI).href
++}
++
++export function isServiceWorkerSupported(): boolean {
++  return typeof navigator !== 'undefined' && 'serviceWorker' in navigator
++}
++
++export function registerServiceWorker(): void {
++  if (!import.meta.env.PROD || !isServiceWorkerSupported()) return
++  const url = serviceWorkerUrl(document.baseURI)
++  const register = () => {
++    void navigator.serviceWorker.register(url).catch((error: unknown) => {
++      // 注册失败不影响控制台本身：界面继续走网络，只是没有离线壳。
++      console.warn('[pwa] service worker registration failed:', error)
++    })
++  }
++  // 让首屏渲染与 RPC 握手先完成，再用空闲时间注册（不抢冷启动预算）。
++  if (document.readyState === 'complete') register()
++  else window.addEventListener('load', register, { once: true })
++}
++
++export function unregisterServiceWorkersInDev(): void {
++  if (!import.meta.env.DEV || !isServiceWorkerSupported()) return
++  void navigator.serviceWorker
++    .getRegistrations()
++    .then((registrations) => Promise.all(registrations.map((registration) => registration.unregister())))
++    .catch(() => {})
++}
+diff --git a/webui/src/styles/chat-view.css b/webui/src/styles/chat-view.css
+index b364fb2..da827dd 100644
+--- a/webui/src/styles/chat-view.css
++++ b/webui/src/styles/chat-view.css
+@@ -1403,3 +1403,28 @@
+   }
+ 
+ }
++
++/* 移动端伴侣（PWA）≤560px：会话页单栏。
++   阅读列与输入框一律占满可用宽度（不再为第二列留边），MobileTabBar 保留；
++   只收间距与宽度，不改既有令牌口径（--chat-col / --composer-col 不动）。 */
++@media (max-width: 560px) {
++  .chat {
++    --chat-gutter: 16px;
++    --chat-gutter-end: 16px;
++  }
++
++  .chat-thread {
++    padding: 0.5rem 0.5rem 1rem;
++  }
++
++  .chat-composer,
++  .chat--new-landing .chat-composer {
++    margin-inline: 0;
++    width: 100%;
++  }
++
++  .chat--new-landing {
++    gap: 0.75rem;
++    padding: clamp(3rem, 12vh, 4.5rem) 0.5rem 1rem;
++  }
++}
+diff --git a/webui/src/views/BrainView.vue b/webui/src/views/BrainView.vue
+index e860ab2..91b7baa 100644
+--- a/webui/src/views/BrainView.vue
++++ b/webui/src/views/BrainView.vue
+@@ -608,4 +608,34 @@ onUnmounted(() => {
+     transform: none;
+   }
+ }
++
++/* 移动端伴侣（PWA）≤560px：超脑页单栏 —— Φ 环居顶、八维逐条、动作按钮整宽。
++   卡片内的容器查询（40rem）已能塌成单栏，这里按视口再兜一层：
++   窄屏先收缩卡片内边距，避免行宽被 padding 吃掉。 */
++@media (max-width: 560px) {
++  .brain-view {
++    gap: var(--mv-sp-3);
++    padding: var(--mv-sp-3) var(--mv-sp-3) var(--mv-sp-5);
++  }
++  .brain-title {
++    font-size: var(--mv-fs-xl);
++  }
++  .brain-mini {
++    gap: var(--mv-sp-3);
++    grid-template-columns: minmax(0, 1fr);
++    justify-items: stretch;
++    padding: var(--mv-sp-3);
++  }
++  .brain-phi {
++    height: 10rem;
++    margin-inline: auto;
++    width: 10rem;
++  }
++  .brain-dims {
++    grid-template-columns: minmax(0, 1fr);
++  }
++  .brain-actions .brain-btn {
++    flex: 1 1 100%;
++  }
++}
+ </style>
+diff --git a/webui/src/views/OverviewView.vue b/webui/src/views/OverviewView.vue
+index 7da3b00..a302231 100644
+--- a/webui/src/views/OverviewView.vue
++++ b/webui/src/views/OverviewView.vue
+@@ -1606,6 +1606,45 @@ function gatewayContextUrl(): string {
+   }
+ }
+ 
++/* 移动端伴侣（PWA）≤560px：概览单栏 —— 状态行动作换行、KPI 竖排、
++   环境读数逐行堆叠；路径值允许折行，避免横向溢出把整页推出视口。 */
++@media (max-width: 560px) {
++  .ov-statusline {
++    align-items: flex-start;
++    gap: var(--sp-2);
++  }
++
++  .ov-status-actions {
++    justify-content: space-between;
++    margin-left: 0;
++    width: 100%;
++  }
++
++  .ov-freshness {
++    white-space: normal;
++  }
++
++  .ov-kpis {
++    gap: var(--sp-2);
++    grid-template-columns: minmax(0, 1fr);
++    margin-top: var(--sp-3);
++  }
++
++  .ov-readout {
++    column-gap: var(--sp-3);
++    row-gap: var(--sp-1);
++  }
++
++  .ov-readout__kv code {
++    overflow-wrap: anywhere;
++    white-space: normal;
++  }
++
++  .ov-readout__version {
++    margin-left: 0;
++  }
++}
++
+ @media (max-width: 480px) {
+   .ov-kpis {
+     grid-template-columns: 1fr;
