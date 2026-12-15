@@ -160,15 +160,10 @@
       </button>
       <div v-show="!collapsedGroups.has(section.id)" class="sidebar-group__items">
         <template v-for="item in section.items" :key="item.path">
-          <!-- 鲸鱼娘（/pet）保留原导航语义，只是把入口行换成紧凑桌宠卡片；
-               卡片本身不含 3D 舞台，全局 DesktopPet 仍是唯一的 WebGL 宿主。 -->
-          <SidebarPetModule
-            v-if="item.path === '/pet'"
-            :active="isPrimaryNavActive(item.path)"
-            @navigate="handleNavClick"
-          />
+          <!-- 瓣光 P0：侧栏的「宠物位」已撤掉（旧桌宠卡片视觉不再留在外壳），
+               /pet 回到普通导航行 —— 入口能力保留，页面内的 3D 舞台仍归 PetView。
+               外壳的「智能体此刻在做什么」由侧栏底部的状态视频回答。 -->
           <router-link
-            v-else
             :to="item.path"
             class="sidebar-fn-item sidebar-fn-item--nested"
             :class="{ 'is-active': isPrimaryNavActive(item.path) }"
@@ -430,6 +425,14 @@
           :aria-label="t('chrome.connectionTitle', { state: connectionStateLabel })"
         >{{ connectionStateLabel }}</span>
         <DesktopUpdateIndicator />
+        <!-- 瓣光 P0：顶栏常驻状态位（xs，still）。侧栏那一个是唯一视频解码宿主，
+             这里只出静帧 + 状态环，避免同一状态被解码两遍（§8 预算 ≤ 2）。 -->
+        <AgentAvatar
+          class="topbar-agent-avatar"
+          :state="agentAvatarState"
+          size="xs"
+          motion="still"
+        />
         <!-- Opt-in (Settings → Appearance or the command palette); off by
              default so the topbar stays music-free until asked for. -->
         <BgmControl v-if="bgmEnabled" />
@@ -476,10 +479,10 @@
       />
       <ArtifactImageLightbox />
       <PaperGrain v-if="appStore.theme === 'ink'" />
-      <!-- 鲸鱼娘桌面桌宠（可拖拽；设置 → 宠物 开关）。
-           悬浮窗路由自身不挂页内桌宠：那里已有独立的 3D 舞台，
-           再挂一个（被 CSS 藏成 0×0）会白开第二个 WebGL 上下文与动画循环。 -->
-      <DesktopPet v-if="!isPetOverlayRoute" />
+      <!-- 瓣光 P0：外壳不再挂「鲸鱼娘」桌宠（DesktopPet 是 Teleport 到 body 的
+           常驻 WebGL/SVG 动画层，与状态视频抢渲染预算，也会在暗色界面上抢注意力）。
+           组件与 /pet 页面、悬浮窗能力全部保留，只是不再作为外壳视觉。
+           外壳唯一常驻的「生命体」= 侧栏底部的状态视频（AgentAvatar）。 -->
     </div>
     <AppStatusBar
       v-if="!isPetOverlayRoute"
@@ -620,8 +623,8 @@ import { useSessionTaskAttention } from './composables/useSessionTaskAttention'
 import { useToasts } from './composables/useToasts'
 import { readStoredSessionKeys } from './utils/sidebarStorage'
 import PaperGrain from '@/components/ink/PaperGrain.vue'
-import DesktopPet from '@/components/pet/DesktopPet.vue'
-import SidebarPetModule from '@/components/pet/SidebarPetModule.vue'
+// 瓣光 P0：DesktopPet / SidebarPetModule 已从外壳撤下（组件与 /pet 页面保留，
+// 见 template 里的说明）；外壳只留 AgentAvatar 这一处状态视频。
 import { useConfirm } from './composables/useConfirm'
 import { useProjectWorkspaces } from './composables/useProjectWorkspaces'
 import { useFreshTaskDraft } from './composables/useFreshTaskDraft'

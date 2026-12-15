@@ -18,6 +18,9 @@ const tokensCss = read('./tokens-petal.css')
 const shellCss = read('./petal-shell.css')
 const mainTs = read('../main.ts')
 const appVue = read('../App.vue')
+const chatView = read('../views/ChatView.vue')
+const assistantMessage = read('../components/chat/AssistantMessage.vue')
+const agentRunStore = read('../stores/agentRun.ts')
 const colorGuard = read('../../scripts/check-webui-colors.mjs')
 
 describe('petal token layer is additive', () => {
@@ -78,5 +81,36 @@ describe('petal shell wiring', () => {
     expect(appVue).toContain('<ModeSigil class="topbar-sigil" />')
     expect(appVue).toContain('<AgentAvatar :state="agentAvatarState" size="xs" />')
     expect(shellCss).toContain('.sidebar-agent-status {')
+  })
+
+  it('keeps the pet off the shell: only AgentAvatar carries the agent identity', () => {
+    // 旧桌宠（Teleport 到 body 的常驻动画层）与侧栏宠物卡片不再挂在外壳上；
+    // 组件、/pet 页面与悬浮窗能力保留，只是不再出现在外壳视觉里。
+    expect(appVue).not.toContain('<DesktopPet')
+    expect(appVue).not.toContain('<SidebarPetModule')
+    expect(appVue).not.toContain("from '@/components/pet/")
+  })
+
+  it('replaces the topbar and message avatar slots with still-mode avatars', () => {
+    // 顶栏常驻位
+    expect(appVue).toContain('class="topbar-agent-avatar"')
+    // 消息信息位：已落定回合 + 实时流式气泡
+    expect(assistantMessage).toContain('class="msg-ai-avatar"')
+    expect(chatView).toContain('class="msg-ai-avatar"')
+    // 副位一律 still：一个实例的双缓冲就占 2 个 video，同屏只允许一个解码宿主。
+    const still = appVue.match(/motion="still"/g) ?? []
+    expect(still).toHaveLength(1)
+    expect(assistantMessage).toContain('motion="still"')
+    expect(chatView).toContain('motion="still"')
+  })
+
+  it('lifts the run lifecycle into a shared store without leaking the live-turn fence', () => {
+    expect(agentRunStore).toContain("defineStore('agentRun'")
+    // ChatView 是合法写入方（它本来就有权访问 live-turn）。
+    expect(chatView).toContain('agentRunStore.applyRunStatus(')
+    expect(chatView).toContain('onUnmounted(() => agentRunStore.reset())')
+    // store 本身不得 import live-turn 的内部模块（check-architecture 的 import fence）。
+    expect(agentRunStore).not.toMatch(/from '@\/composables\/chat\//)
+    expect(agentRunStore).not.toMatch(/from '@\/utils\/chat\//)
   })
 })

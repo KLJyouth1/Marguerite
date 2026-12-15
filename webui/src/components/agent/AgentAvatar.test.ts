@@ -48,7 +48,11 @@ function stubCores(cores: number | undefined) {
   })
 }
 
-function mountAvatar(props: { state?: AgentAvatarState; size?: 'xs' | 'sm' | 'md' | 'hero' }) {
+function mountAvatar(props: {
+  state?: AgentAvatarState
+  size?: 'xs' | 'sm' | 'md' | 'hero'
+  motion?: 'auto' | 'still'
+}) {
   host = document.createElement('div')
   document.body.appendChild(host)
   app = createApp({ render: () => h(AgentAvatar, props) })
@@ -164,6 +168,25 @@ describe('AgentAvatar is a read-only instrument', () => {
 })
 
 describe('AgentAvatar degradation tiers', () => {
+  it('mounts no <video> at all in still mode (the shell keeps one decode host)', async () => {
+    const root = mountAvatar({ state: 'working', motion: 'still' })
+    await nextTick()
+
+    expect(root.querySelectorAll('video')).toHaveLength(0)
+    const avatar = root.querySelector('.av')!
+    expect(avatar.getAttribute('data-avatar-motion')).toBe('still')
+    const poster = root.querySelector('.av__poster') as HTMLImageElement
+    expect(poster.getAttribute('src')).toContain('media/avatar/working.poster.jpg')
+    expect(poster.classList.contains('is-hidden')).toBe(false)
+    // 状态环仍然按状态着色：静帧不等于「没有状态」。
+    expect(avatar.getAttribute('aria-label')).toBe('Agent status: Working')
+  })
+
+  it('mounts the double buffer only in auto mode', async () => {
+    const root = mountAvatar({ state: 'working' })
+    await nextTick()
+    expect(root.querySelectorAll('video')).toHaveLength(2)
+  })
   it('falls back to a still frame + status ring after two load failures', async () => {
     const root = mountAvatar({ state: 'working' })
     await nextTick()

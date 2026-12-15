@@ -2,11 +2,19 @@
 import { describe, expect, it } from 'vitest'
 
 import { deriveAgentAvatarState, type AgentAvatarStateSource } from './useAgentAvatarState'
+import type { AgentRunPhase } from '@/stores/agentRun'
 
-function source(partial: Partial<{ approvals: number; connection: 'disconnected' | 'connecting' | 'connected' }>): AgentAvatarStateSource {
+function source(
+  partial: Partial<{
+    approvals: number
+    connection: 'disconnected' | 'connecting' | 'connected'
+    runPhase: AgentRunPhase
+  }>,
+): AgentAvatarStateSource {
   return {
     approvalCount: () => partial.approvals ?? 0,
     connection: () => partial.connection ?? 'connected',
+    runPhase: () => partial.runPhase ?? 'idle',
   }
 }
 
@@ -15,6 +23,18 @@ describe('deriveAgentAvatarState', () => {
     expect(deriveAgentAvatarState(source({ approvals: 2, connection: 'connected' }))).toBe('waiting')
     // 断线时仍要先喊「等你确认」：挂起审批比连接状态更需要人。
     expect(deriveAgentAvatarState(source({ approvals: 1, connection: 'disconnected' }))).toBe('waiting')
+  })
+
+  it('surfaces the shared run phase so the shell can show working / done', () => {
+    expect(deriveAgentAvatarState(source({ runPhase: 'thinking' }))).toBe('thinking')
+    expect(deriveAgentAvatarState(source({ runPhase: 'working' }))).toBe('working')
+    expect(deriveAgentAvatarState(source({ runPhase: 'waiting' }))).toBe('waiting')
+    expect(deriveAgentAvatarState(source({ runPhase: 'done' }))).toBe('done')
+    expect(deriveAgentAvatarState(source({ runPhase: 'error' }))).toBe('error')
+  })
+
+  it('lets a dropped connection outrank a finished run', () => {
+    expect(deriveAgentAvatarState(source({ runPhase: 'done', connection: 'disconnected' }))).toBe('error')
   })
 
   it('shows thinking while the transport is still connecting', () => {

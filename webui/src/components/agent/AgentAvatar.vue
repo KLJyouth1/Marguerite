@@ -4,12 +4,15 @@
   它替代「桌宠」，但不是新的角色，而是**仪表**：一个 96px 以内的圆，只回答一件事
   —— 智能体此刻在做什么。因此：
 
-    · 对外只有 state / size 两个 prop，**零个事件、零个可聚焦元素**；
+    · 对外只有 state / size / motion 三个 prop，**零个事件、零个可聚焦元素**；
       没有播放/暂停键、没有切换键、没有进度条（状态只表达质，量交给旁边的文字）。
     · 真实 `<video>` 双缓冲：新视频先 play() 成功、首帧就绪后才淡入，
       旧视频在 600ms 内退到 0 再 pause()，永不出现黑帧。
     · 三档降级（失败 / 低性能 / reduced-motion）统一在 canPlay 判定里收口，
       渲染层不各自判断；静帧 + 状态环是共同退路。
+    · **单解码宿主**：`motion="still"` 只出静帧 + 状态环、连 `<video>` 都不挂。
+      外壳同屏有侧栏 / 顶栏 / 消息行三处头像位，而一个实例的双缓冲就要占 2 个
+      video 元素 —— 所以只有侧栏那一处用 auto，其余一律 still（§8 解码预算 ≤ 2）。
 
   触发源是真实事件（run 生命周期 / PlanGate 挂起 / 连接断开），由调用方传入。
 -->
@@ -22,6 +25,7 @@
     role="img"
     :aria-label="ariaLabel"
     :data-avatar-state="state"
+    :data-avatar-motion="motion"
   >
     <div class="av__frame">
       <!-- 静帧永远先到位：所有降级的共同退路（不出现破图、不出现黑底）。 -->
@@ -33,21 +37,23 @@
         aria-hidden="true"
         draggable="false"
       />
-      <!-- 双缓冲：两个常驻槽位轮换，解码并发 ≤ 2。 -->
-      <video
-        v-for="(slot, index) in slots"
-        :key="slot.id"
-        :ref="(el) => setVideoRef(el, index)"
-        class="av__vid"
-        :class="{ 'is-live': slot.live, 'is-out': slot.out }"
-        muted
-        playsinline
-        loop
-        :preload="preloadMode"
-        aria-hidden="true"
-        tabindex="-1"
-        @error="onVideoError(index)"
-      ></video>
+      <!-- 双缓冲：两个常驻槽位轮换，解码并发 ≤ 2。still 模式不挂 video。 -->
+      <template v-if="motion === 'auto'">
+        <video
+          v-for="(slot, index) in slots"
+          :key="slot.id"
+          :ref="(el) => setVideoRef(el, index)"
+          class="av__vid"
+          :class="{ 'is-live': slot.live, 'is-out': slot.out }"
+          muted
+          playsinline
+          loop
+          :preload="preloadMode"
+          aria-hidden="true"
+          tabindex="-1"
+          @error="onVideoError(index)"
+        ></video>
+      </template>
     </div>
     <!-- 执行环：只有 working 才出现，1800ms 线性旋转（节拍 = 有进度可等）。 -->
     <span class="av__hair" aria-hidden="true"></span>
@@ -71,8 +77,13 @@ const props = withDefaults(
   defineProps<{
     state?: AgentAvatarState
     size?: AgentAvatarSize
+    /**
+     * `auto` = 本实例是唯一视频解码宿主（侧栏主位）；
+     * `still` = 只出静帧 + 状态环，不挂 `<video>`（顶栏 / 消息行等副位）。
+     */
+    motion?: 'auto' | 'still'
   }>(),
-  { state: 'idle', size: 'xs' },
+  { state: 'idle', size: 'xs', motion: 'auto' },
 )
 
 const { t } = useI18n()
@@ -127,8 +138,9 @@ function detectLowPerformance(): boolean {
 }
 
 const motionOff = computed(() => reduceMotion.value || lowPerf.value || unavailable.value)
+// still 实例永远不进入播放分支：静帧 + 状态环，零解码。
 const canPlay = computed(
-  () => !motionOff.value && onscreen.value && docVisible.value,
+  () => props.motion === 'auto' && !motionOff.value && onscreen.value && docVisible.value,
 )
 
 const stateClass = computed(() => ({
@@ -301,8 +313,15 @@ function markUnavailableFromStorage() {
 
 onMounted(() => {
   docVisible.value = document.visibilityState !== 'hidden'
-  lowPerf.value = detectLowPerformance()
   markUnavailableFromStorage()
+
+  if (props.motion === 'still') {
+    // 副位实例：不探测性能、不挂 observer、不建 video —— 只出静帧 + 状态环。
+    paint()
+    return
+  }
+
+  lowPerf.value = detectLowPerformance()
 
   if (typeof window.matchMedia === 'function') {
     mediaQuery = window.matchMedia('(prefers-reduced-motion: reduce)')

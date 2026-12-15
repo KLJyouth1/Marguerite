@@ -19,6 +19,19 @@
   margin-right: var(--mv-sp-1);
 }
 
+/* 顶栏常驻状态位（AgentAvatar，still）：只出静帧 + 状态环，不参与视频解码。 */
+.topbar-agent-avatar {
+  margin-inline: var(--mv-sp-1);
+}
+
+/* 窄屏顶栏本来就紧：副位头像让位给面包屑 / 连接态 / 语言切换。
+   三级类名是为了压过 AgentAvatar 的 scoped `.av[data-v-…]`（同为 2 级）。 */
+@media (max-width: 899px) {
+  .topbar .topbar-right .topbar-agent-avatar {
+    display: none;
+  }
+}
+
 /* ── ② 当前导航行：模式色竖条 + 一线光 ───────────────────────────────
    base.css 用品牌橙表达「我在哪」；瓣光把这条 2px 竖条换成**模式色**，
    于是「模式」在顶栏（签名）与侧栏（竖条）是同一个色相位置。 */
