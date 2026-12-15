@@ -497,6 +497,20 @@
   padding-top: 0.0625rem;
 }
 
+/* 瓣光 P0：消息头像位（实时流式气泡 + 已落定消息共用一条规则）。
+   只出静帧 + 状态环（AgentAvatar motion="still"），不占视频解码预算；
+   窄屏让位正文：阅读列本来就被 --chat-gutter 收边，再挤一列会压行宽。 */
+.msg-ai-avatar {
+  flex: none;
+  margin-top: 2px;
+}
+
+@media (max-width: 899px) {
+  .msg-ai-avatar {
+    display: none;
+  }
+}
+
 /* The thinking indicator reuses the run-state dot. */
 .stream-activity-dot {
   width: 0.375rem;

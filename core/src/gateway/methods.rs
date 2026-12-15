@@ -24,6 +24,7 @@ use crate::gateway::cache;
 use crate::gateway::chat;
 use crate::gateway::collab;
 use crate::gateway::config as gateway_config;
+use crate::gateway::codewiki as codewiki_rpc;
 use crate::gateway::desktop;
 use crate::gateway::escalation_rpc;
 use crate::gateway::fleet;
@@ -355,6 +356,12 @@ static RUST_FIRST_METHODS: &[&str] = &[
     "rules.delete",
     // 引用候选依赖会话绑定的项目根与本地 sessions.db，侧车无此语义。
     "context.references",
+    // Code Wiki 生成：纯 Rust 本地静态扫描（不触网、不调模型），必须 Rust-first，
+    // 否则未来若出现同名 Python 前缀会被代理到侧车而拿到 NOT_IMPLEMENTED。
+    "codewiki.generate",
+    "codewiki.status",
+    "codewiki.pages",
+    "codewiki.page",
     // 计划执行配置（写 `~/.marguerite/config.yaml`）：必须 Rust-first —— 否则侧车在线时
     // 设置页的「计划审批」开关会写进 Python 的 config.toml，而 Rust 计划执行器读的是
     // config.yaml，用户看到「已开启」但执行时根本没有闸门（静默失效）。
@@ -2573,6 +2580,11 @@ fn dispatch_rust(ctx: &GatewayContext, method: &str, params: &Value) -> Value {
         "codeintel.index" => crate::codeintel::gateway::index(params),
         "codeintel.search" => crate::codeintel::gateway::search(params),
         "codeintel.symbols" => crate::codeintel::gateway::symbols(params),
+        // ── Code Wiki（静态生成：结构 / 模块 / 网关 RPC / 依赖 / 业务卡）──
+        "codewiki.generate" => codewiki_rpc::generate(params),
+        "codewiki.status" => codewiki_rpc::status(params),
+        "codewiki.pages" => codewiki_rpc::pages(params),
+        "codewiki.page" => codewiki_rpc::page(params),
         // ── 引导目录 / 状态（Rust 离线回退）──
         "onboarding.catalog" => onboarding::onboarding_catalog(),
         "onboarding.status" => onboarding::onboarding_status(ctx),
@@ -3321,5 +3333,47 @@ mod line_rpc_contract_tests {
             ],
             "产线方法面必须与设计文档 §4 逐字对齐"
         );
+    }
+}
+
+/// Code Wiki RPC 的分派契约守卫（与 R5 三同步同口径）。
+///
+/// ① `SUPPORTED_METHODS`（前端 `supportsMethod` 可见）② `RUST_FIRST_METHODS`
+/// （不被代理到 Python 侧车）③ `dispatch_rust` 的同步匹配臂（真正可达）。
+/// 只查声明不查实现，就会出现「宣称支持但调用返回 NOT_IMPLEMENTED」的假交付。
+#[cfg(test)]
+mod codewiki_rpc_contract_tests {
+    use super::*;
+    use crate::gateway::protocol::SUPPORTED_METHODS;
+
+    const CODEWIKI_METHODS: &[&str] = &[
+        "codewiki.generate",
+        "codewiki.status",
+        "codewiki.pages",
+        "codewiki.page",
+    ];
+
+    #[test]
+    fn codewiki_methods_are_declared_rust_first_and_reachable() {
+        let src = include_str!("methods.rs");
+        for method in CODEWIKI_METHODS {
+            assert!(
+                SUPPORTED_METHODS.contains(method),
+                "{method} 未在 SUPPORTED_METHODS 声明（前端 supportsMethod 会判 false）"
+            );
+            assert!(
+                RUST_FIRST_METHODS.contains(method),
+                "{method} 未列入 RUST_FIRST_METHODS（会被代理到 Python 侧车）"
+            );
+            assert!(
+                !ASYNC_ONLY_METHODS.contains(method),
+                "{method} 是只读静态扫描，不该被赶进 async-only"
+            );
+            let arm = format!("\"{method}\" => codewiki_rpc::");
+            assert!(
+                src.contains(&arm),
+                "{method} 在 dispatch_rust 缺少同步臂（宣称≠可达）"
+            );
+        }
     }
 }

@@ -1,0 +1,141 @@
+/* ============================================================================
+   瓣光系统 · 外壳接入层（P0）
+   ----------------------------------------------------------------------------
+   只做三件事，且全部是**增量**：既有 `base.css` 的布局与令牌一个都不覆盖
+   （`.sidebar` / `.topbar` / `.main` 的几何仍由 base.css 决定）：
+
+     ① 五模式签名（ModeSigil）在顶栏的落位；
+     ② 当前导航行的模式色竖条 + 「一线光」（唯一装饰动效，只出现在「当前」）；
+     ③ 侧栏底部的状态视频（AgentAvatar）状态块 + 其响应式折叠。
+
+   配色纪律：新增表面一律复用既有语义令牌（--bg* / --text* / --border /
+   --radius-*）；`--mv-*` 只用于瓣光**新增**的签名元素（模式色、视频画布、
+   动效曲线）。原因：`--mv-ink-*` 是暗色系统的原语，直接拿去铺浅色主题的
+   表面会把浅色主题压成深色 —— 派生映射属于后续单独评审的步骤。
+   ========================================================================== */
+
+/* ── ① 顶栏模式签名 ─────────────────────────────────────────────────── */
+.topbar-sigil {
+  margin-right: var(--mv-sp-1);
+}
+
+/* 顶栏常驻状态位（AgentAvatar，still）：只出静帧 + 状态环，不参与视频解码。 */
+.topbar-agent-avatar {
+  margin-inline: var(--mv-sp-1);
+}
+
+/* 窄屏顶栏本来就紧：副位头像让位给面包屑 / 连接态 / 语言切换。
+   三级类名是为了压过 AgentAvatar 的 scoped `.av[data-v-…]`（同为 2 级）。 */
+@media (max-width: 899px) {
+  .topbar .topbar-right .topbar-agent-avatar {
+    display: none;
+  }
+}
+
+/* ── ② 当前导航行：模式色竖条 + 一线光 ───────────────────────────────
+   base.css 用品牌橙表达「我在哪」；瓣光把这条 2px 竖条换成**模式色**，
+   于是「模式」在顶栏（签名）与侧栏（竖条）是同一个色相位置。 */
+.sidebar-core .sidebar-fn-item.is-active {
+  box-shadow: inset 2px 0 0 var(--mv-mode-tone, var(--mv-chan-accent));
+}
+
+.sidebar .sidebar-fn-item.is-active {
+  position: relative;
+}
+
+.sidebar .sidebar-fn-item.is-active::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 1px;
+  background-image: var(--mv-light-line);
+  background-size: 200% 100%;
+  opacity: .55;
+  pointer-events: none;
+  animation: mv-light-travel 3.6s var(--mv-ease-standard) infinite;
+}
+
+@keyframes mv-light-travel {
+  from { background-position: 120% 0; }
+  to { background-position: -120% 0; }
+}
+
+/* ── ③ 侧栏底部：智能体状态（只读仪表，零控件） ───────────────────── */
+.sidebar-agent-status {
+  display: flex;
+  align-items: center;
+  gap: var(--mv-sp-2);
+  margin: 0 var(--mv-sp-2) var(--mv-sp-2);
+  padding: var(--mv-agent-status-pad) var(--mv-sp-2);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--bg-elevated);
+  min-width: 0;
+}
+
+.sidebar-agent-status__meta {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+  flex: 1;
+}
+
+.sidebar-agent-status__state {
+  font-size: var(--mv-fs-sm);
+  line-height: var(--mv-lh-snug);
+  color: var(--text);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.sidebar-agent-status__sub {
+  font-family: var(--mv-font-mono);
+  font-size: var(--mv-fs-micro);
+  line-height: var(--mv-lh-tight);
+  color: var(--text-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* 图标轨（侧栏收起后的 64px 轨道）只留视频，文字全部收起。 */
+.sidebar--icons .sidebar-agent-status {
+  justify-content: center;
+  padding-inline: 0;
+  margin-inline: var(--mv-sp-2);
+}
+
+.sidebar--icons .sidebar-agent-status__meta {
+  display: none;
+}
+
+/* ── ④ 响应式断点（与 tokens-petal.css §9 同一张表） ─────────────────
+   只影响本轮新增的外壳元素，不改动既有视图的几何：
+     xs  < 640      状态块只留视频；签名保留（18px 不值得再省）
+     sm  640–899    状态块收成「视频 + 一行状态」，副标题隐藏
+     md  900–1199   完整状态块
+     lg  ≥ 1200     完整状态块（三栏的宽度余量在这里出现）
+*/
+@media (max-width: 639px) {
+  .sidebar-agent-status__sub {
+    display: none;
+  }
+}
+
+@media (min-width: 640px) and (max-width: 899px) {
+  .sidebar-agent-status__sub {
+    display: none;
+  }
+}
+
+/* ── ⑤ reduced-motion：一线光停走，但「当前」仍然靠 2px 竖条表达 ───── */
+@media (prefers-reduced-motion: reduce) {
+  .sidebar .sidebar-fn-item.is-active::after {
+    animation: none;
+    background-position: 50% 0;
+  }
+}

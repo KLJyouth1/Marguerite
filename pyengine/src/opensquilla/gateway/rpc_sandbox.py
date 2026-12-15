@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import asyncio
 import copy
+import errno
 import json
 import plistlib
 import stat
@@ -95,22 +96,42 @@ _WINDOWS_CREATE_NO_WINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0)
 _WINDOWS_ERROR_CANT_RESOLVE_FILENAME = 1921
 
 
+def _is_symlink_loop_oserror(exc: OSError) -> bool:
+    """Whether ``exc`` is an OS-level "symlink loop" failure.
+
+    Two spellings exist for the same condition: NTFS reports ``winerror 1921``
+    (``ERROR_CANT_RESOLVE_FILENAME``) and POSIX reports ``ELOOP``. Python
+    <= 3.12 hid the POSIX one behind a ready-made ``RuntimeError``, but the
+    3.13 ``pathlib`` rewrite resolves through ``os.path.realpath`` and lets the
+    raw ``OSError(ELOOP)`` escape, so both must be recognised here.
+    """
+
+    if getattr(exc, "winerror", None) == _WINDOWS_ERROR_CANT_RESOLVE_FILENAME:
+        return True
+    return exc.errno == errno.ELOOP
+
+
 def _resolve_strict(path: Path) -> Path:
     """``Path.resolve(strict=True)`` with a portable symlink-loop failure.
 
-    POSIX ``pathlib`` reports a symlink loop as ``RuntimeError("Symlink loop
-    from ...")``, while Windows routes it through ``ntpath.realpath``, which
-    reports the loop as ``OSError`` 1921. Callers get an uncatchable-by-design
-    difference otherwise: ``_path_list_start`` treats this failure as "the
-    workspace is unusable" (fall back to home) or as "the explicitly requested
-    path is invalid" (stay strict), and neither decision can be made if the two
-    platforms raise unrelated types.
+    POSIX ``pathlib`` (<= 3.12) reports a symlink loop as ``RuntimeError
+    ("Symlink loop from ...")``, while Windows routes it through
+    ``ntpath.realpath``, which reports the loop as ``OSError`` 1921; Python 3.13
+    on POSIX reports the same loop as ``OSError(ELOOP)``. Callers get an
+    uncatchable-by-design difference otherwise: ``_path_list_start`` treats this
+    failure as "the workspace is unusable" (fall back to home) or as "the
+    explicitly requested path is invalid" (stay strict), and neither decision
+    can be made if the platforms raise unrelated types.
+
+    Every loop therefore leaves this function as ``RuntimeError("Symlink loop
+    from ...")`` with the original ``OSError`` as ``__cause__`` -- the shape
+    ``tools/builtin/filesystem._is_pathlib_symlink_loop_error`` relies on.
     """
 
     try:
         return path.resolve(strict=True)
     except OSError as exc:
-        if getattr(exc, "winerror", None) != _WINDOWS_ERROR_CANT_RESOLVE_FILENAME:
+        if not _is_symlink_loop_oserror(exc):
             raise
         raise RuntimeError(f"Symlink loop from {str(path)!r}") from exc
 

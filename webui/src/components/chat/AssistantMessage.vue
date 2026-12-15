@@ -23,6 +23,13 @@
     >
       <Icon v-if="shareSelected" name="check" :size="13" />
     </button>
+    <AgentAvatar
+      v-if="showAvatar"
+      class="msg-ai-avatar"
+      :state="avatarState"
+      size="xs"
+      motion="still"
+    />
     <div class="msg-ai-main">
       <TurnOutcomeStatus
         v-if="
@@ -391,6 +398,8 @@ import ReasoningPart from '@/components/chat/parts/ReasoningPart.vue'
 import StatusHistoryPart from '@/components/chat/parts/StatusHistoryPart.vue'
 import TextPart from '@/components/chat/parts/TextPart.vue'
 import TurnOutcomeStatus from '@/components/chat/TurnOutcomeStatus.vue'
+import AgentAvatar from '@/components/agent/AgentAvatar.vue'
+import type { AgentAvatarState } from '@/components/agent/avatarStates'
 import { useChatRouteFeedback } from '@/composables/chat/useChatRouteFeedback'
 import { useCopyFeedback } from '@/composables/chat/useCopyFeedback'
 import { useRelativeNow } from '@/composables/useRelativeNow'
@@ -477,6 +486,15 @@ const emit = defineEmits<{
 // clock, so a tick re-evaluates one cheap computed per visible bubble.
 const { t } = useI18n()
 
+/* ── 瓣光 P0：消息头像位（状态视频的静帧形态） ──────────────────────────
+   外壳的「智能体状态」现在有一个视频宿主（侧栏）和两个静帧位（顶栏 / 消息行）。
+   消息行按 settled turn 的真实结果着色，不猜：
+     completed             → done
+     failed / timeout      → error
+     stopped / interrupted → idle（用户主动停，不是故障）
+   role=router 的模型路由条不是「一轮回答」，不挂头像。 */
+const showAvatar = computed(() => props.message.displayRole === 'assistant')
+
 // Routing feedback: buttons only exist when the turn carries a V017 decision
 // id (router actually decided this turn). The copy differs by execution kind —
 // a single-model rating judges the tier choice, an ensemble rating judges the
@@ -541,6 +559,13 @@ const hasPlan = computed(() => planParts.value.length > 0)
 // for OFF-mode turns and reloaded threads, which carry no snapshot.
 const statusHistory = computed(() => props.message.statusHistory ?? [])
 const outcomePresentation = computed(() => turnOutcomePresentation(props.message.turnOutcome))
+// 消息头像的状态：直接复用上方 outcome 的归一化结果，避免两套判定漂移。
+const avatarState = computed<AgentAvatarState>(() => {
+  const presentation = outcomePresentation.value
+  if (presentation === 'failed' || presentation === 'timeout') return 'error'
+  if (presentation === 'stopped' || presentation === 'interrupted') return 'idle'
+  return 'done'
+})
 
 function epochMilliseconds(value: string | number | null | undefined): number {
   if (value == null) return 0
@@ -1074,8 +1099,7 @@ function ensembleRole(role: string, label: string): string {
 }
 
 .msg-ai--share-mode {
-  cursor: pointer;
-  /* 勾选态沿用同一条阅读列的左起点，所以横向留边也必须按 --chat-gutter 收，
+  cursor: pointer;  /* 勾选态沿用同一条阅读列的左起点，所以横向留边也必须按 --chat-gutter 收，
      否则「24px 左边距 + width: calc(100% - 16px)」会把整行推出容器右侧。 */
   width: min(calc(100% - var(--chat-gutter, 24px) * 2), 1012px);
   max-width: calc(100% - var(--chat-gutter, 24px) * 2);

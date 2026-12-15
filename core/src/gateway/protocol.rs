@@ -315,6 +315,11 @@ pub const SUPPORTED_METHODS: &[&str] = &[
     "codeintel.index",
     "codeintel.search",
     "codeintel.symbols",
+    // Code Wiki（静态生成：结构 / 模块 / 网关 RPC / 依赖 / 业务卡）
+    "codewiki.generate",
+    "codewiki.status",
+    "codewiki.pages",
+    "codewiki.page",
     // 内置浏览器 RPC 直通（browser.*：真实 Chromium/CDP 桥暴露给前端）
     "browser.status",
     "browser.open",

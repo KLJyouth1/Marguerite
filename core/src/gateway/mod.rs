@@ -22,6 +22,8 @@ pub mod chat;
 pub mod clarify;
 pub mod collab;
 pub mod config;
+/// Code Wiki 生成 RPC（扫描 / 生成 / 读取；默认只做行扫描，codeintel 符号为可选增强）。
+pub mod codewiki;
 pub mod content_moderation;
 pub mod context_refs;
 pub mod desktop;

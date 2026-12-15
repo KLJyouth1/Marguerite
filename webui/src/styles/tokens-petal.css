@@ -1,0 +1,210 @@
+/* ============================================================================
+   Marguerite · 瓣光系统 (Petal & Scale) — L0/L1 叠加式 token 层
+   ----------------------------------------------------------------------------
+   定位：**与 `src/assets/foundation.css` 叠加，不替换、不改名、不覆盖**。
+   命名空间统一 `--mv-`：本文件只新增 `--mv-*`，既有 `--bg-*` / `--text-*` /
+   `--accent` / `--dur-*` / `--radius-*` 一个都不动，所以可以逐层灰度接入
+   （先由外壳 + AgentAvatar 消费，页面再逐步迁移）。
+
+   三层结构：
+     L0 原语 (primitive)   —— 色阶、字号、间距、圆角、时长（§1–§5）
+     L1 语义 (semantic)    —— 地/台/层/浮、文字层级、状态通道（§6）
+     L2 组件 (component)   —— 外壳尺寸、胶囊、瓣角方向、状态视频（§7–§9）
+
+   铁律：颜色字面量只允许出现在 §1「原语」区的自定义属性里；其余一律 var() /
+   color-mix()，这样 M3 主题派生（暗/亮/墨/玻璃）时只需换 §1。
+
+   ⚠️ 该文件被 `scripts/check-webui-colors.mjs` 登记为 **token 源**（与
+   foundation.css / themes/<id>/tokens.css 同级）：只有 `--x: …` 定义行可以出现
+   颜色字面量，普通选择器块一律仍然受颜色纪律约束。
+   ⚠️ 本方案不新增品牌色，也不登记 `design/tokens.json` —— 那份四端同步 SSOT
+   不在本轮改动范围内，`scripts/check-tokens-sync.mjs` 保持原样。
+   ========================================================================== */
+
+:root {
+  /* ── §1 色阶原语：一条「墨轴」+ 光谱通道（复用既有主题值，不新造色相） ──
+     墨轴带 4% 蓝的冷墨，而不是纯灰：纯灰在大面积玻璃下会读成「没上色」，
+     冷墨让六个状态色都落在同一色温里。 */
+  --mv-ink-000: #07080B;   /* 地心：整页最暗，视频/玻璃的落点 */
+  --mv-ink-050: #0B0D12;   /* 地：应用画布 */
+  --mv-ink-100: #101319;   /* 台：主内容面板 */
+  --mv-ink-150: #151922;   /* 层：卡片 */
+  --mv-ink-200: #1B2029;   /* 层升：hover / 次级卡 */
+  --mv-ink-250: #232935;   /* 浮：弹层、命令面板 */
+  --mv-ink-300: #2C333F;   /* 描边强 */
+  --mv-ink-400: #3A4250;
+
+  --mv-text-hi: #F4F6FA;
+  --mv-text-mid: #A8B0BE;
+  --mv-text-low: #737C8C;
+  --mv-text-ghost: #4C5563;
+
+  --mv-hairline: rgba(255, 255, 255, .055);
+  --mv-hairline-strong: rgba(255, 255, 255, .12);
+
+  /* 光谱六通道 —— 与 core/theme 及 webui dark 主题同值，模式签名由此派生。 */
+  --mv-chan-ok: #39D7A2;
+  --mv-chan-warn: #E8B23A;
+  --mv-chan-danger: #FF6B6B;
+  --mv-chan-info: #56C2E6;
+  --mv-chan-queued: #8C7DF2;
+  --mv-chan-accent: #60A5FA;
+  --mv-chan-strike: #F97316;   /* 品牌橙：唯一强调，预算 ≤1 / 屏 */
+  --mv-chan-deep: #2563EB;
+
+  /* 玻璃配方（唯一来源） */
+  --mv-glass-fill: color-mix(in srgb, var(--mv-ink-150) 68%, transparent);
+  --mv-glass-fill-hi: color-mix(in srgb, var(--mv-ink-200) 74%, transparent);
+  --mv-glass-blur: 20px;
+  --mv-glass-sat: 118%;
+  --mv-glass-sheen: linear-gradient(180deg, rgba(255, 255, 255, .055), rgba(255, 255, 255, 0) 42%);
+
+  /* ── §2 字体阶梯：8 级、4px 网格对齐的视觉字号（非 line-box） ───────── */
+  --mv-font-display: "Space Grotesk", "PingFang SC", "HarmonyOS Sans SC", "Microsoft YaHei", system-ui, sans-serif;
+  --mv-font-sans: "IBM Plex Sans", "PingFang SC", "HarmonyOS Sans SC", "Microsoft YaHei", system-ui, sans-serif;
+  --mv-font-mono: "IBM Plex Mono", "SFMono-Regular", ui-monospace, "PingFang SC", monospace;
+
+  --mv-fs-micro: 11px;
+  --mv-fs-xs: 12px;
+  --mv-fs-sm: 13px;
+  --mv-fs-base: 15px;
+  --mv-fs-lg: 17px;
+  --mv-fs-xl: 21px;
+  --mv-fs-2xl: 28px;
+  --mv-fs-3xl: 40px;
+
+  --mv-lh-tight: 1.12;
+  --mv-lh-snug: 1.35;
+  --mv-lh-body: 1.62;
+
+  --mv-track-eyebrow: .14em;
+  --mv-track-display: -.014em;
+  --mv-track-num: .01em;
+
+  /* ── §3 间距与外壳尺寸：4px 基网格 + 呼吸档 ─────────────────────────── */
+  --mv-sp-1: 4px;
+  --mv-sp-2: 8px;
+  --mv-sp-3: 12px;
+  --mv-sp-4: 16px;
+  --mv-sp-5: 24px;
+  --mv-sp-6: 32px;
+  --mv-sp-7: 48px;
+  --mv-sp-8: 72px;
+  --mv-gutter: 20px;
+  --mv-rail: 64px;
+  --mv-side: 264px;
+  --mv-inspector: 336px;
+  --mv-topbar: 52px;
+  --mv-statusbar: 28px;
+
+  /* ── §4 圆角：对称阶梯 + 非对称「瓣角」 ─────────────────────────────
+     瓣角是本体系的识别符：容器缺掉的那个角，指向信息的来处。
+     实现成本 = 一条 border-radius 简写，无需图片、无需 clip-path。 */
+  --mv-r-xs: 6px;
+  --mv-r-sm: 10px;
+  --mv-r-md: 14px;
+  --mv-r-lg: 18px;
+  --mv-r-xl: 24px;
+  --mv-r-2xl: 32px;
+  --mv-r-pill: 999px;
+  --mv-r-control: var(--mv-r-sm);
+  --mv-r-card: var(--mv-r-lg);
+  --mv-r-panel: var(--mv-r-xl);
+  --mv-r-modal: var(--mv-r-2xl);
+
+  /* 瓣角四向：只收一个角，其余保持 card 级 */
+  --mv-petal: var(--mv-r-lg) var(--mv-r-lg) var(--mv-r-lg) 6px;
+  --mv-petal-tr: var(--mv-r-lg) 6px var(--mv-r-lg) var(--mv-r-lg);
+  --mv-petal-bl: var(--mv-r-lg) var(--mv-r-lg) 6px var(--mv-r-lg);
+  --mv-petal-br: var(--mv-r-lg) var(--mv-r-lg) 6px var(--mv-r-lg);
+  --mv-petal-sm: var(--mv-r-md) var(--mv-r-md) var(--mv-r-md) 5px;
+
+  /* ── §5 动效：双心律 ────────────────────────────────────────────────
+     心跳 beat = 执行中（有进度可等）；呼吸 breath = 待机（环境活着）。
+     两个周期刻意不成整数比（1800 : 4600），叠加时不产生「节拍器」感。 */
+  --mv-dur-instant: 80ms;
+  --mv-dur-fast: 140ms;
+  --mv-dur-base: 220ms;
+  --mv-dur-enter: 320ms;
+  --mv-dur-exit: 180ms;
+  --mv-dur-beat: 1800ms;
+  --mv-dur-breath: 4600ms;
+  --mv-dur-fade: 720ms;       /* 状态视频交叉淡入 */
+  --mv-dur-fade-out: 600ms;   /* 旧视频退场：刻意短于淡入，避免「双亮」 */
+  --mv-dur-flash: 420ms;      /* 一次性亮环（done / error） */
+
+  --mv-ease-standard: cubic-bezier(.2, 0, 0, 1);
+  --mv-ease-out: cubic-bezier(.16, .84, .24, 1);
+  --mv-ease-in: cubic-bezier(.5, 0, .9, .4);
+  --mv-ease-spring: cubic-bezier(.34, 1.42, .64, 1);
+  --mv-ease-fade: cubic-bezier(.4, 0, .2, 1);
+}
+
+/* ── §6 语义层：地/台/层/浮（Z 轴四级，阴影方向永远来自左上 12°） ────
+   ⚠️ 这四个 token 有意**不**映射到既有 `--bg` / `--bg-surface`：P0 只做并存，
+   让新外壳按需消费；把旧层语义改指向新墨轴属于派生步骤，须单独评审。 */
+:root {
+  --mv-ground: var(--mv-ink-050);
+  --mv-desk: var(--mv-ink-100);
+  --mv-lamina: var(--mv-ink-150);
+  --mv-float: var(--mv-ink-250);
+
+  --mv-inner-light: inset 0 1px 0 rgba(255, 255, 255, .06);
+  --mv-elev-1: 0 1px 2px rgba(0, 0, 0, .42), 0 6px 16px -8px rgba(0, 0, 0, .55), var(--mv-inner-light);
+  --mv-elev-2: 0 2px 6px rgba(0, 0, 0, .46), 0 18px 36px -16px rgba(0, 0, 0, .62), var(--mv-inner-light);
+  --mv-elev-3: 0 8px 18px rgba(0, 0, 0, .48), 0 40px 80px -32px rgba(0, 0, 0, .72), var(--mv-inner-light);
+
+  /* 「一线光」—— 全体系唯一允许的装饰性动效，只出现在「正在发生」的地方。 */
+  --mv-light-line: linear-gradient(90deg,
+      transparent 0%,
+      color-mix(in srgb, var(--mv-chan-strike) 70%, transparent) 42%,
+      color-mix(in srgb, var(--mv-chan-accent) 70%, transparent) 58%,
+      transparent 100%);
+  --mv-grain-opacity: .045;
+
+  /* ── §7 组件层：焦点环 / 胶囊 / 刻度 ─────────────────────────────── */
+  --mv-focus-ring: 0 0 0 3px color-mix(in srgb, var(--mv-chan-accent) 42%, transparent);
+  --mv-pill-h: 30px;
+  --mv-pill-h-lg: 38px;
+  --mv-control-h: 34px;
+  --mv-tick: linear-gradient(90deg, var(--mv-hairline-strong) 0 1px, transparent 1px 8px);
+  --mv-sigil-size: 18px;   /* 五模式签名的画幅（与 18×18 viewBox 同源） */
+  --mv-agent-status-pad: 9px;
+
+  /* ── §8 状态视频（AgentAvatar）───────────────────────────────────── */
+  --mv-avatar-size-xs: 36px;
+  --mv-avatar-size-sm: 56px;
+  --mv-avatar-size-md: 96px;
+  --mv-avatar-size-hero: 160px;
+  --mv-avatar-ring-w: 1.5px;
+  --mv-avatar-glow: 0 0 0 1px var(--mv-hairline),
+                    0 8px 28px -10px color-mix(in srgb, var(--mv-av-tone, var(--mv-chan-accent)) 55%, transparent);
+}
+
+/* ── §9 响应式断点（唯一真源，注释即文档） ────────────────────────────
+   xs   < 640   单栏；侧栏变抽屉；右检视栏消失
+   sm   640–899 单栏；顶栏收成 44；密度自动降一档
+   md   900–1199 双栏（对话 + 计划板）；检视栏可折叠浮层
+   lg   1200–1439 三栏（侧栏 + 工作区 + 检视栏）
+   xl   ≥ 1440  三栏 + 常显状态条；正文最大 1180px
+   容器查询优先：面板用 @container (min-width: 520px) 决定内部分栏，
+   而不是全局媒体查询 —— 同一个视图在抽屉宽度下也要正确折叠。 */
+
+/* ── §10 模式签名：颜色不新造，只做「光谱里的位置」 ─────────────────── */
+[data-mv-mode="plan"]     { --mv-mode-tone: var(--mv-chan-info);   --mv-mode-petals: 1; }
+[data-mv-mode="agent"]    { --mv-mode-tone: var(--mv-chan-accent); --mv-mode-petals: 2; }
+[data-mv-mode="ensemble"] { --mv-mode-tone: var(--mv-chan-ok);     --mv-mode-petals: 3; }
+[data-mv-mode="bloom"]    { --mv-mode-tone: var(--mv-chan-strike); --mv-mode-petals: 5; }
+[data-mv-mode="omni"]     { --mv-mode-tone: var(--mv-chan-queued); --mv-mode-petals: 8; }
+
+/* 强度 = 密度，不是颜色：只用留白与层级深度差表达 */
+[data-mv-intensity="minimal"]  { --mv-density: 0; --mv-gutter: 24px; }
+[data-mv-intensity="standard"] { --mv-density: 1; --mv-gutter: 20px; }
+[data-mv-intensity="extreme"]  { --mv-density: 2; --mv-gutter: 16px; }
+
+/* 未 hydrate（网关还没回 mode.get）时的兜底色：与 agent 一致，避免首帧无环。 */
+:root {
+  --mv-mode-tone: var(--mv-chan-accent);
+  --mv-mode-petals: 2;
+  --mv-density: 1;
+}

@@ -18,6 +18,8 @@
     :aria-hidden="appStore.sidebarOpen ? undefined : 'true'"
     :aria-label="t('chrome.primaryNav')"
     id="sidebar-nav"
+    :data-mv-mode="mvMode"
+    :data-mv-intensity="mvIntensity"
   >
     <!-- Brand -->
     <div class="sidebar-brand">
@@ -158,15 +160,10 @@
       </button>
       <div v-show="!collapsedGroups.has(section.id)" class="sidebar-group__items">
         <template v-for="item in section.items" :key="item.path">
-          <!-- 鲸鱼娘（/pet）保留原导航语义，只是把入口行换成紧凑桌宠卡片；
-               卡片本身不含 3D 舞台，全局 DesktopPet 仍是唯一的 WebGL 宿主。 -->
-          <SidebarPetModule
-            v-if="item.path === '/pet'"
-            :active="isPrimaryNavActive(item.path)"
-            @navigate="handleNavClick"
-          />
+          <!-- 瓣光 P0：侧栏的「宠物位」已撤掉（旧桌宠卡片视觉不再留在外壳），
+               /pet 回到普通导航行 —— 入口能力保留，页面内的 3D 舞台仍归 PetView。
+               外壳的「智能体此刻在做什么」由侧栏底部的状态视频回答。 -->
           <router-link
-            v-else
             :to="item.path"
             class="sidebar-fn-item sidebar-fn-item--nested"
             :class="{ 'is-active': isPrimaryNavActive(item.path) }"
@@ -219,6 +216,15 @@
 
     <!-- Fixed footer: icon-rail toggle + settings + connection state -->
     <div class="sidebar-foot">
+      <!-- 状态视频：只读仪表（零控件、零可聚焦元素）。真实信号见
+           composables/useAgentAvatarState.ts；图标轨模式下只剩视频。 -->
+      <div class="sidebar-agent-status">
+        <AgentAvatar :state="agentAvatarState" size="xs" />
+        <div class="sidebar-agent-status__meta">
+          <span class="sidebar-agent-status__state">{{ agentAvatarLabel }}</span>
+          <span class="sidebar-agent-status__sub">{{ mvMode }}</span>
+        </div>
+      </div>
       <button
         type="button"
         class="sidebar-fn-item"
@@ -304,6 +310,8 @@
       'main--chat-sidebar-collapsed': isChatRoute && !appStore.sidebarOpen,
       'main--tabbar-hidden': mobileKeyboardOpen,
     }"
+    :data-mv-mode="mvMode"
+    :data-mv-intensity="mvIntensity"
   >
     <header
       class="topbar"
@@ -313,6 +321,9 @@
       }"
     >
       <div class="topbar-left">
+        <!-- 五模式签名：瓣数 = 模式（plan 1 / agent 2 / ensemble 3 / bloom 5 / omni 8），
+             只做形状语言，不响应点击、不进 Tab 序列。 -->
+        <ModeSigil class="topbar-sigil" />
         <!-- Sidebar toggle — visible when sidebar is collapsed -->
         <button
           v-show="!appStore.sidebarOpen"
@@ -414,6 +425,17 @@
           :aria-label="t('chrome.connectionTitle', { state: connectionStateLabel })"
         >{{ connectionStateLabel }}</span>
         <DesktopUpdateIndicator />
+        <!-- 瓣光 P0：顶栏常驻状态位（xs，still）。侧栏那一个是唯一视频解码宿主，
+             这里只出静帧 + 状态环，避免同一状态被解码两遍（§8 预算 ≤ 2）。
+             可见性由「设置 → 宠物 → 顶栏状态头像」控制（旧 pet.desktopEnabled 键续用）；
+             侧栏主状态视频不受该开关影响。 -->
+        <AgentAvatar
+          v-if="topbarAvatarVisible"
+          class="topbar-agent-avatar"
+          :state="agentAvatarState"
+          size="xs"
+          motion="still"
+        />
         <!-- Opt-in (Settings → Appearance or the command palette); off by
              default so the topbar stays music-free until asked for. -->
         <BgmControl v-if="bgmEnabled" />
@@ -460,10 +482,10 @@
       />
       <ArtifactImageLightbox />
       <PaperGrain v-if="appStore.theme === 'ink'" />
-      <!-- 鲸鱼娘桌面桌宠（可拖拽；设置 → 宠物 开关）。
-           悬浮窗路由自身不挂页内桌宠：那里已有独立的 3D 舞台，
-           再挂一个（被 CSS 藏成 0×0）会白开第二个 WebGL 上下文与动画循环。 -->
-      <DesktopPet v-if="!isPetOverlayRoute" />
+      <!-- 瓣光 P0：外壳不再挂「鲸鱼娘」桌宠（DesktopPet 是 Teleport 到 body 的
+           常驻 WebGL/SVG 动画层，与状态视频抢渲染预算，也会在暗色界面上抢注意力）。
+           组件与 /pet 页面、悬浮窗能力全部保留，只是不再作为外壳视觉。
+           外壳唯一常驻的「生命体」= 侧栏底部的状态视频（AgentAvatar）。 -->
     </div>
     <AppStatusBar
       v-if="!isPetOverlayRoute"
@@ -535,7 +557,7 @@
 
 <script setup lang="ts">
 import { computed, defineAsyncComponent, nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
-import { initActiveMode, disposeActiveMode } from '@/composables/useActiveMode'
+import { initActiveMode, disposeActiveMode, activeMode, activeUserMode } from '@/composables/useActiveMode'
 import { useRoute, useRouter } from 'vue-router'
 import { useI18n } from 'vue-i18n'
 import { routeTitle } from './router'
@@ -604,14 +626,20 @@ import { useSessionTaskAttention } from './composables/useSessionTaskAttention'
 import { useToasts } from './composables/useToasts'
 import { readStoredSessionKeys } from './utils/sidebarStorage'
 import PaperGrain from '@/components/ink/PaperGrain.vue'
-import DesktopPet from '@/components/pet/DesktopPet.vue'
-import SidebarPetModule from '@/components/pet/SidebarPetModule.vue'
+// 瓣光 P0：DesktopPet / SidebarPetModule 已从外壳撤下（组件与 /pet 页面保留，
+// 见 template 里的说明）；外壳只留 AgentAvatar 这一处状态视频。
 import { useConfirm } from './composables/useConfirm'
 import { useProjectWorkspaces } from './composables/useProjectWorkspaces'
 import { useFreshTaskDraft } from './composables/useFreshTaskDraft'
 import { useNavigation } from './app/useNavigation'
 import { installInternalLinkGuard } from './app/useInternalLinkGuard'
 import ModeBadge from '@/components/ModeBadge.vue'
+// 瓣光系统 P0：五模式签名 + 状态视频（均为只读仪表，不含业务写入）。
+import ModeSigil from '@/components/shell/ModeSigil.vue'
+import { modeSigilKeyFor } from '@/components/shell/modeSigil'
+import AgentAvatar from '@/components/agent/AgentAvatar.vue'
+import { useAgentAvatarState } from '@/composables/useAgentAvatarState'
+import { useTopbarAvatarPref } from '@/composables/useTopbarAvatarPref'
 import { useSurfaceSkin } from './themes/useSurfaceSkin'
 import { normalizeAgentId } from './utils/chat/sessionKeys'
 import { installSessionNavigationDiagConsole, recordSessionNavigationDiag } from './utils/chat/sessionNavigationDiag'
@@ -1321,6 +1349,19 @@ function handleNavClick() {
 const iconRailActive = computed(
   () => appStore.sidebarIconRail && appStore.sidebarOpen && !isSidebarDrawer.value,
 )
+
+// ── 瓣光系统（Petal & Scale）外壳信号 ─────────────────────────────────────
+// 五模式签名与「强度 = 密度」都只是把网关已广播的真实档位映射成 data 属性，
+// 由 tokens-petal.css 的 [data-mv-mode] / [data-mv-intensity] 派生出
+// --mv-mode-tone / --mv-mode-petals / --mv-gutter。这里不新增任何状态。
+const mvMode = computed(() => modeSigilKeyFor(activeMode.value?.kind ?? ''))
+const mvIntensity = computed(() => activeUserMode.value?.intensity ?? 'standard')
+
+// 侧栏底部的状态视频（仪表）：只读，由真实连接/审批信号驱动。
+const { state: agentAvatarState } = useAgentAvatarState()
+const agentAvatarLabel = computed(() => t(`avatar.state.${agentAvatarState.value}`))
+// 顶栏 still 头像的可见性（设置 → 宠物 → 顶栏状态头像）。侧栏主状态视频不经过这个开关。
+const { visible: topbarAvatarVisible } = useTopbarAvatarPref()
 
 /** Group anchors in icon-rail mode: one flyout open at a time. */
 const openIconGroupId = ref<string | null>(null)

@@ -1030,6 +1030,17 @@
     "iframeEmpty": "Saisissez une URL à charger. Les sites cross-origin qui refusent l’intégration (X-Frame-Options / CSP) laissent l’iframe vide — utilisez plutôt le cockpit CDP ci-dessus (Chromium réel).",
     "iframeNote": "L’aperçu iframe ne transporte aucun identifiant de session ; utilisez une session CDP pour les sites à connexion. Un refus d’intégration relève de la politique de sécurité du site, pas d’un défaut de cet outil."
   },
+  "avatar": {
+    "statusLabel": "État de l'agent : {state}",
+    "state": {
+      "idle": "Inactif",
+      "thinking": "Réflexion",
+      "working": "En cours",
+      "waiting": "En attente d'approbation",
+      "done": "Terminé",
+      "error": "Échec"
+    }
+  },
   "chrome": {
     "settings": "Paramètres",
     "theme": "Thème",
@@ -1716,9 +1727,9 @@
       },
       "pet": {
         "title": "Pet",
-        "desc": "Whale pet: a movable desktop pet with a settings toggle.",
-        "hint": "The pet floats over the page and can be dragged anywhere; its position is remembered.",
-        "toggleLabel": "Enable desktop pet",
+        "desc": "La baleine vit sur la page mascotte ; l'avatar d'état de la coque a son propre interrupteur.",
+        "hint": "Cet interrupteur n'agit que sur l'avatar d'état fixe à droite de la barre supérieure (il suit l'état réel d'exécution). La vidéo d'état de la barre latérale et la scène 3D de la page mascotte restent toujours visibles.",
+        "toggleLabel": "Avatar d'état dans la barre supérieure",
         "overlayLabel": "Superposition bureau (toujours au premier plan)",
         "overlayHint": "Crée une fenêtre de compagnon toujours au premier plan en bas à droite du bureau. Déplaçable ; double-clic pour caresser.",
         "overlayUnavailable": "La superposition bureau nécessite l’application de bureau.",

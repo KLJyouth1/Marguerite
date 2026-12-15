@@ -153,6 +153,38 @@ def _undo_leaked_cli_structlog_default():
             structlog.reset_defaults()
 
 
+@pytest.fixture(scope="session", autouse=True)
+def _fail_on_leaked_aiosqlite_workers() -> Iterator[None]:
+    """Refuse a session that leaves non-daemon ``aiosqlite`` workers behind.
+
+    ``aiosqlite.Connection`` *is* a ``threading.Thread`` created with the
+    default ``daemon=None`` (i.e. non-daemon), so a connection a test opens and
+    never closes keeps the interpreter alive inside ``threading._shutdown``: the
+    suite prints ``2952 passed`` and then never exits. That failure mode is
+    invisible to every in-test assertion -- there is no failing test, no
+    traceback, and a shell that pipes pytest's output looks green -- so the only
+    place it can be caught is session teardown.
+    """
+    import threading
+
+    import aiosqlite
+
+    def live_workers() -> list[aiosqlite.Connection]:
+        return [
+            thread
+            for thread in threading.enumerate()
+            if isinstance(thread, aiosqlite.Connection) and thread.is_alive()
+        ]
+
+    baseline = live_workers()
+    yield
+    leftover = [thread for thread in live_workers() if thread not in baseline]
+    assert not leftover, (
+        "aiosqlite worker threads outlived the test session, so the process "
+        f"would hang in threading._shutdown instead of exiting: {leftover}"
+    )
+
+
 @pytest.fixture(scope="session")
 def _migrated_db_template(
     tmp_path_factory: pytest.TempPathFactory,

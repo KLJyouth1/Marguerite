@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import asyncio
+import errno
 import os
 import plistlib
 import subprocess
@@ -2331,6 +2332,59 @@ async def test_path_list_explicit_symlink_loop_remains_strict(tmp_path: Path) ->
             },
             _ctx(manager),
         )
+
+
+@pytest.mark.skipif(os.name == "nt", reason="POSIX symlink loops surface as OSError(ELOOP)")
+def test_resolve_strict_maps_posix_eloop_to_symlink_loop_error(tmp_path: Path) -> None:
+    """Python 3.13 ``Path.resolve`` raises ``OSError(ELOOP)`` for a POSIX loop.
+
+    Regression for the strict half of ``_path_list_start``: on 3.13 the raw
+    ``OSError`` escaped ``_resolve_strict`` (only ``winerror 1921`` was mapped),
+    so an explicitly requested looping path raised the wrong type -- and the
+    same failure made ``..._falls_back_to_home_...`` above go red.
+    """
+    from opensquilla.gateway.rpc_sandbox import _resolve_strict
+
+    looping_path = tmp_path / "looping-eloop"
+    try:
+        looping_path.symlink_to(looping_path, target_is_directory=True)
+    except OSError as exc:
+        if getattr(exc, "winerror", None) == 1314:
+            pytest.skip("Windows developer mode or symlink privilege is required")
+        raise
+
+    try:
+        looping_path.resolve(strict=True)
+    except OSError as exc:
+        # The 3.13 pathlib rewrite resolves through ``os.path.realpath`` and
+        # lets the POSIX errno through as-is.
+        assert exc.errno == errno.ELOOP
+    except RuntimeError:
+        pytest.skip("platform libc hides the loop from os.path.realpath")
+    else:  # pragma: no cover - would mean the symlink never looped
+        pytest.fail("Path.resolve(strict=True) did not report a symlink loop")
+
+    with pytest.raises(RuntimeError, match="Symlink loop from "):
+        _resolve_strict(looping_path)
+
+
+def test_resolve_strict_maps_synthetic_eloop_oserror(
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+) -> None:
+    """The ELOOP branch is covered on every host/Python, not just 3.13 POSIX."""
+    from opensquilla.gateway import rpc_sandbox
+
+    def _raise_eloop(self: Path, strict: bool = False) -> Path:
+        raise OSError(errno.ELOOP, os.strerror(errno.ELOOP), str(self))
+
+    monkeypatch.setattr(rpc_sandbox.Path, "resolve", _raise_eloop)
+
+    with pytest.raises(RuntimeError, match="Symlink loop from ") as caught:
+        rpc_sandbox._resolve_strict(tmp_path / "synthetic-loop")
+
+    assert isinstance(caught.value.__cause__, OSError)
+    assert caught.value.__cause__.errno == errno.ELOOP
 
 
 @pytest.mark.asyncio

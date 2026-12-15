@@ -343,6 +343,15 @@
              is the single live announcement point, so streaming DOM churn (tool
              rows, answer tokens) is not read out mutation-by-mutation. -->
         <div v-if="isStreaming && streamBubble && answerRevealOpen" class="msg-ai" data-history-role="assistant">
+          <!-- 瓣光 P0：实时回合也有消息头像位。状态直接取 agentRun store 的 phase
+               （working / thinking / waiting），与外壳头像同源，不再另算一套。
+               motion="still"：视频解码只留给侧栏那一处宿主。 -->
+          <AgentAvatar
+            class="msg-ai-avatar"
+            :state="liveAvatarState"
+            size="xs"
+            motion="still"
+          />
           <div class="msg-ai-main">
             <ActivityDisclosure
               default-open
@@ -893,6 +902,9 @@ import { useRpcCall } from '@/composables/useRpc'
 import { useAgentOptions } from '@/composables/useAgentOptions'
 import { useChatFontScale } from '@/composables/useChatFontScale'
 import { useAppStore } from '@/stores/app'
+import { useAgentRunStore } from '@/stores/agentRun'
+import AgentAvatar from '@/components/agent/AgentAvatar.vue'
+import type { AgentAvatarState } from '@/components/agent/avatarStates'
 import { useSandboxSetupStore } from '@/stores/sandboxSetup'
 import { useWorkbenchStore } from '@/workbench/store'
 import { usePlatform } from '@/platform'
@@ -3567,6 +3579,24 @@ watch(isStreaming, (streaming, wasStreaming) => {
     void refreshEffortWire()
   }
 })
+
+// 瓣光 P0：把「这一轮 run 走到哪」镜像到共享 store，供外壳状态视频读取。
+// 写出去的只有一个归一化状态字符串（queued/running/…），live-turn 的 reducer
+// （useChatTurnLog / turnParity / foldTurn）仍然只留在这个视图里 ——
+// `scripts/check-architecture.mjs` 的 import fence 规定的正是这条边界。
+// 卸载时清零：外壳不保留上一次会话的结论（否则「已完成」会挂在别的会话上）。
+const agentRunStore = useAgentRunStore()
+// 实时回合的消息头像：直接取共享 phase（与外壳同一份状态），仅补给「还在流」的兜底。
+const liveAvatarState = computed<AgentAvatarState>(() => {
+  const phase = agentRunStore.phase
+  return phase === 'thinking' || phase === 'waiting' || phase === 'working' ? phase : 'working'
+})
+watch(
+  () => runStatus.value?.status ?? 'idle',
+  (status) => agentRunStore.applyRunStatus(status),
+  { immediate: true },
+)
+onUnmounted(() => agentRunStore.reset())
 
 // Soft content-silence watchdog: after the high negotiated threshold, surface
 // a neutral long-running notice. Backend-deadline-owned Ensemble phases remain

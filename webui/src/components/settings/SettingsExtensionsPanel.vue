@@ -126,16 +126,16 @@ import {
   petOverlayPreferred,
   setPetOverlayEnabled,
 } from '@/composables/usePetOverlay'
+import { TOPBAR_AVATAR_PREF_KEY, readTopbarAvatarPref } from '@/composables/useTopbarAvatarPref'
 
 const props = defineProps<{ sectionId: string }>()
 const { t } = useI18n()
 const rpc = useRpcStore()
 
-const PET_ENABLED_KEY = 'pet.desktopEnabled'
-
-// 与 DesktopPet 同一判据：缺省开启，只有显式关过（'false'）才算关。
-// 两处若判据不一致，开关会显示「开」而桌宠不出现（或反之）——用户看到的就是坏掉。
-const petEnabled = ref(localStorage.getItem(PET_ENABLED_KEY) !== 'false')
+// 与 useTopbarAvatarPref 同一判据（同一键）：缺省开启，只有显式关过（'false'）才算关。
+// 瓣光 P0 起这个开关控制的是外壳顶栏的 still 状态头像（DesktopPet 已撤出外壳），
+// 两处若判据不一致，开关会显示「开」而头像不出现（或反之）——用户看到的就是坏掉。
+const petEnabled = ref(readTopbarAvatarPref())
 const petSkins = PET_SKINS
 const currentPetSkin = ref(getCurrentSkin().id)
 // 桌面悬浮窗：能力与状态都取真实值（Web 端置灰，不假装可用）
@@ -151,8 +151,8 @@ async function persistPetOverlay() {
   }
 }
 function persistPetEnabled() {
-  localStorage.setItem(PET_ENABLED_KEY, String(petEnabled.value))
-  window.dispatchEvent(new StorageEvent('storage', { key: PET_ENABLED_KEY }))
+  localStorage.setItem(TOPBAR_AVATAR_PREF_KEY, String(petEnabled.value))
+  window.dispatchEvent(new StorageEvent('storage', { key: TOPBAR_AVATAR_PREF_KEY }))
 }
 function selectPetSkin(id: string) {
   setCurrentSkin(id)

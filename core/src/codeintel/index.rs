@@ -392,6 +392,23 @@ impl ProjectIndex {
         Ok(rows.flatten().collect())
     }
 
+    /// 全量符号（按路径 + 行号 + 名称排序，供 Code Wiki 等只读导出使用）
+    pub fn all_symbols(&self, limit: usize) -> anyhow::Result<Vec<Symbol>> {
+        let db = self.db.lock().unwrap_or_else(|e| e.into_inner());
+        let mut stmt = db.prepare(
+            "SELECT name, kind, path, line FROM symbols ORDER BY path, line, name LIMIT ?1",
+        )?;
+        let rows = stmt.query_map(params![limit as i64], |r| {
+            Ok(Symbol {
+                name: r.get(0)?,
+                kind: r.get(1)?,
+                path: r.get(2)?,
+                line: r.get::<_, i64>(3)? as usize,
+            })
+        })?;
+        Ok(rows.flatten().collect())
+    }
+
     /// 全部分块（供检索层 BM25 打分）
     pub fn all_chunks(&self) -> anyhow::Result<Vec<(String, String)>> {
         let db = self.db.lock().unwrap_or_else(|e| e.into_inner());
@@ -470,6 +487,32 @@ mod tests {
                 "missing {want} in {names:?}"
             );
         }
+        let _ = std::fs::remove_dir_all(&ws);
+        let _ = std::fs::remove_dir_all(&dbd);
+    }
+
+    #[test]
+    fn all_symbols_lists_definitions_sorted_by_path_and_line() {
+        let ws = tmp_dir("allsym");
+        let dbd = tmp_dir("allsym_db");
+        write(&ws, "b.rs", "pub struct Later;\n");
+        write(&ws, "a.rs", "pub fn first() {}\npub fn second() {}\n");
+        let idx = ProjectIndex::open(&ws, &dbd).unwrap();
+        idx.refresh().unwrap();
+
+        let symbols = idx.all_symbols(100).unwrap();
+        let keys: Vec<(String, usize)> = symbols
+            .iter()
+            .map(|s| (s.path.clone(), s.line))
+            .collect();
+        let mut sorted = keys.clone();
+        sorted.sort();
+        assert_eq!(keys, sorted, "必须按 path+line 排序，Code Wiki 才能稳定渲染");
+        assert_eq!(symbols.len(), 3);
+        assert_eq!(symbols.iter().filter(|s| s.path == "a.rs").count(), 2);
+        // limit 生效
+        assert_eq!(idx.all_symbols(1).unwrap().len(), 1);
+
         let _ = std::fs::remove_dir_all(&ws);
         let _ = std::fs::remove_dir_all(&dbd);
     }

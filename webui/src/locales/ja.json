@@ -1030,6 +1030,17 @@
     "iframeEmpty": "URL を入力して読み込みます。埋め込みを拒否するクロスオリジンサイト（X-Frame-Options / CSP）では iframe が空白になります —— その場合は上の CDP コックピット（実際の Chromium）を使用してください。",
     "iframeNote": "iframe プレビューはセッション資格情報を送りません。ログインが必要なサイトは CDP セッションをご利用ください。埋め込み拒否はサイト自身のセキュリティポリシーであり、本ツールの欠陥ではありません。"
   },
+  "avatar": {
+    "statusLabel": "エージェントの状態：{state}",
+    "state": {
+      "idle": "待機中",
+      "thinking": "思考中",
+      "working": "実行中",
+      "waiting": "承認待ち",
+      "done": "完了",
+      "error": "失敗"
+    }
+  },
   "chrome": {
     "settings": "設定",
     "theme": "テーマ",
@@ -1716,9 +1727,9 @@
       },
       "pet": {
         "title": "Pet",
-        "desc": "Whale pet: a movable desktop pet with a settings toggle.",
-        "hint": "The pet floats over the page and can be dragged anywhere; its position is remembered.",
-        "toggleLabel": "Enable desktop pet",
+        "desc": "クジラ娘はペットページに住んでいます。シェルのステータスアバターは個別に切り替えられます。",
+        "hint": "このスイッチが影響するのはトップバー右側の静止ステータスアバターのみです（実際の実行状態に追従して色が変わります）。サイドバーのステータス動画とペットページの 3D ステージは常に表示されます。",
+        "toggleLabel": "トップバーのステータスアバター",
         "overlayLabel": "デスクトップオーバーレイ（常に最前面）",
         "overlayHint": "デスクトップ右下に独立した最前面ペットウィンドウを作成します。ドラッグ可、ダブルクリックでなでる。",
         "overlayUnavailable": "デスクトップオーバーレイはデスクトップ版が必要です。",
