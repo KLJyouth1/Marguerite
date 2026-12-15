@@ -1,0 +1,605 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Marguerite · 视觉与动效重构方案 · 瓣光系统</title>
+<link rel="stylesheet" href="tokens/petal.css">
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:var(--mv-ink-000);color:var(--mv-text-hi);font-family:var(--mv-font-sans);
+  font-size:var(--mv-fs-sm);line-height:var(--mv-lh-body);-webkit-font-smoothing:antialiased;scroll-behavior:smooth}
+a{color:inherit;text-decoration:none}
+.mono{font-family:var(--mv-font-mono);font-variant-numeric:tabular-nums}
+.disp{font-family:var(--mv-font-display)}
+.eyebrow{font-size:10px;letter-spacing:var(--mv-track-eyebrow);color:var(--mv-text-ghost);text-transform:uppercase;font-weight:500}
+h1{font-family:var(--mv-font-display);font-size:clamp(30px,3.6vw,44px);font-weight:500;line-height:1.06;letter-spacing:-.026em}
+h2{font-family:var(--mv-font-display);font-size:var(--mv-fs-2xl);font-weight:500;line-height:1.16;letter-spacing:-.018em;margin:0 0 14px}
+h3{font-size:var(--mv-fs-lg);font-weight:500;margin:0 0 10px;font-family:var(--mv-font-display)}
+h4{font-size:var(--mv-fs-base);font-weight:600;margin:0 0 8px}
+p{color:var(--mv-text-mid);max-width:74ch}
+p+p{margin-top:10px}
+b{color:var(--mv-text-hi);font-weight:500}
+code{font-family:var(--mv-font-mono);font-size:.92em;background:var(--mv-ink-200);border-radius:5px;padding:1px 5px;color:var(--mv-chan-accent)}
+ul{margin:0;padding-left:16px;color:var(--mv-text-mid);max-width:74ch}
+li{margin:5px 0}
+
+.aura{position:fixed;inset:0;z-index:0;pointer-events:none;
+  background:radial-gradient(50% 40% at 8% 0%,color-mix(in srgb,var(--mv-chan-accent) 12%,transparent),transparent 70%),
+             radial-gradient(38% 34% at 100% 100%,color-mix(in srgb,var(--mv-chan-strike) 6%,transparent),transparent 72%)}
+.grain{position:fixed;inset:0;z-index:1;pointer-events:none;opacity:.04;
+  background-image:radial-gradient(rgba(255,255,255,.6) .5px,transparent .5px);background-size:3px 3px}
+
+.layout{position:relative;z-index:2;display:grid;grid-template-columns:236px minmax(0,1fr);gap:0;max-width:1360px;margin:0 auto}
+
+/* 左目录：常驻，滚到哪里点亮哪里 */
+.toc{position:sticky;top:0;height:100vh;padding:36px 20px 36px 26px;border-right:1px solid var(--mv-hairline);
+  display:flex;flex-direction:column;gap:2px;overflow:auto}
+.toc__brand{display:flex;align-items:center;gap:9px;margin-bottom:24px}
+.toc__brand span{font-family:var(--mv-font-display);font-size:11px;letter-spacing:.2em}
+.toc a{font-size:var(--mv-fs-xs);color:var(--mv-text-low);padding:5px 9px;border-radius:var(--mv-r-xs);
+  display:flex;gap:8px;align-items:baseline;transition:color var(--mv-dur-fast),background var(--mv-dur-fast)}
+.toc a i{font-family:var(--mv-font-mono);font-size:9px;color:var(--mv-text-ghost);font-style:normal;width:14px}
+.toc a:hover{color:var(--mv-text-hi);background:var(--mv-ink-150)}
+.toc a.on{color:var(--mv-text-hi);background:var(--mv-ink-200)}
+.toc__foot{margin-top:auto;font-family:var(--mv-font-mono);font-size:9.5px;color:var(--mv-text-ghost);line-height:1.7}
+
+.doc{padding:52px 46px 120px;min-width:0}
+section{padding:38px 0;border-top:1px solid var(--mv-hairline)}
+section:first-of-type{border-top:0;padding-top:0}
+.lede{font-size:var(--mv-fs-base);color:var(--mv-text-mid);max-width:68ch}
+
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+.grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}
+.card{background:var(--mv-ink-150);border:1px solid var(--mv-hairline);border-radius:var(--mv-r-card);padding:18px;box-shadow:var(--mv-elev-1)}
+.card--petal{border-radius:var(--mv-petal)}
+.card--flat{background:var(--mv-ink-100);box-shadow:none}
+
+table{width:100%;border-collapse:collapse;font-size:var(--mv-fs-xs);margin-top:6px}
+th,td{text-align:left;padding:8px 10px;border-bottom:1px solid var(--mv-hairline);vertical-align:top}
+th{font-size:10px;letter-spacing:var(--mv-track-eyebrow);color:var(--mv-text-ghost);text-transform:uppercase;font-weight:500}
+td:first-child{white-space:nowrap}
+.swatch{display:inline-block;width:11px;height:11px;border-radius:3px;vertical-align:-1px;margin-right:6px;
+  box-shadow:inset 0 0 0 1px rgba(255,255,255,.14)}
+
+.proto{display:grid;grid-template-columns:repeat(2,1fr);gap:12px;margin-top:14px}
+.plink{display:flex;align-items:center;gap:14px;padding:16px;border-radius:var(--mv-petal);
+  background:var(--mv-ink-150);border:1px solid var(--mv-hairline);transition:border-color var(--mv-dur-fast),transform var(--mv-dur-base) var(--mv-ease-out)}
+.plink:hover{border-color:color-mix(in srgb,var(--mv-chan-accent) 48%,transparent);transform:translateY(-2px)}
+.plink__k{font-family:var(--mv-font-mono);font-size:10px;color:var(--mv-text-ghost)}
+.plink b{display:block;font-size:var(--mv-fs-base);font-weight:500;margin:3px 0 2px}
+.plink span{font-size:11px;color:var(--mv-text-low)}
+.plink__arrow{margin-left:auto;color:var(--mv-text-ghost)}
+
+/* 三层空间示意 */
+.stack{position:relative;height:190px;margin-top:8px}
+.layer{position:absolute;border-radius:var(--mv-r-md);border:1px solid var(--mv-hairline-strong);
+  display:flex;align-items:center;padding:0 12px;font-family:var(--mv-font-mono);font-size:10px;color:var(--mv-text-mid)}
+/* 瓣角示意 */
+.petal-demo{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-top:10px}
+.petal-demo div{height:74px;display:grid;place-items:center;font-family:var(--mv-font-mono);font-size:9px;color:var(--mv-text-ghost);
+  background:var(--mv-ink-150);border:1px solid var(--mv-hairline)}
+
+.badge{display:inline-flex;align-items:center;gap:6px;height:22px;padding:0 9px;border-radius:999px;
+  font-size:10px;font-family:var(--mv-font-mono);border:1px solid var(--mv-hairline);color:var(--mv-text-mid);background:var(--mv-ink-150)}
+.badge i{width:4px;height:4px;border-radius:50%;background:var(--mv-mode-tone,var(--mv-chan-accent))}
+.note{font-size:11.5px;color:var(--mv-text-low);border-left:2px solid var(--mv-hairline-strong);padding-left:12px;margin-top:12px;max-width:74ch}
+.kbd{font-family:var(--mv-font-mono);font-size:10px;border:1px solid var(--mv-hairline-strong);border-radius:4px;padding:1px 5px;color:var(--mv-text-mid)}
+@media (max-width:1000px){
+  .layout{grid-template-columns:1fr}
+  .toc{display:none}
+  .doc{padding:32px 22px 80px}
+  .grid2,.grid3,.proto{grid-template-columns:1fr}
+}
+</style>
+</head>
+<body>
+<div class="aura"></div><div class="grain"></div>
+
+<div class="layout">
+  <!-- TOC -->
+  <nav class="toc">
+    <div class="toc__brand">
+      <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><g fill="none" stroke="var(--mv-chan-accent)" stroke-width="1.5" stroke-linecap="round"><path d="M12 12c0-4 1.6-7 4.4-8.6C18 6.8 16.5 10 12 12Z"/><path d="M12 12c0-4-1.6-7-4.4-8.6C6 6.8 7.5 10 12 12Z"/><path d="M12 12c3.8 1.2 6 4 6.6 7.2-3.4.3-6-1.9-6.6-7.2Z"/><path d="M12 12c-3.8 1.2-6 4-6.6 7.2 3.4.3 6-1.9 6.6-7.2Z"/></g><circle cx="12" cy="12" r="1.6" fill="var(--mv-chan-strike)"/></svg>
+      <span>PETAL &amp; SCALE</span>
+    </div>
+    <a href="#diagnose"><i>00</i>现状诊断</a>
+    <a href="#concept"><i>01</i>视觉语言</a>
+    <a href="#tokens"><i>02</i>设计 token</a>
+    <a href="#modes"><i>03</i>模式签名</a>
+    <a href="#desktop"><i>04</i>桌面端布局</a>
+    <a href="#avatar"><i>05</i>状态视频</a>
+    <a href="#site"><i>06</i>官网与超脑</a>
+    <a href="#ship"><i>07</i>落地清单</a>
+    <div class="toc__foot">v2.0-draft · 2026-12<br>只做设计与原型<br>未改业务代码</div>
+  </nav>
+
+  <main class="doc">
+    <!-- 头 -->
+    <header style="padding-bottom:34px">
+      <div class="eyebrow">VISUAL &amp; MOTION REDESIGN · 方案稿</div>
+      <h1 style="margin:12px 0 16px">瓣光系统<br>Petal &amp; Scale</h1>
+      <p class="lede">一套让「终端优先的智能体工作台」在视觉上自证的体系：<b>三层空间</b>建立纵深，<b>唯一光源</b>建立一致，
+      <b>瓣角</b>给容器一个方向，<b>刻度</b>给数据一个质感，<b>双心律</b>给动效一个纪律。
+      五个模式不靠换色区分，而靠同一套光谱里的位置与瓣数。</p>
+      <div style="display:flex;gap:8px;margin-top:20px;flex-wrap:wrap">
+        <span class="badge"><i></i>零新增色相，全部复用现有六通道</span>
+        <span class="badge"><i></i>可增量接入，不破坏现有主题</span>
+        <span class="badge"><i></i>全部参数可测量、可回归</span>
+      </div>
+    </header>
+
+    <!-- 00 诊断 -->
+    <section id="diagnose">
+      <h2>00 · 现状诊断</h2>
+      <p class="lede">先说明读到了什么。以下判断都来自仓库里的真实文件与数值，不是印象。</p>
+      <div class="grid2" style="margin-top:18px">
+        <div class="card card--petal">
+          <h4>① 三套色语并存</h4>
+          <p style="font-size:var(--mv-fs-xs)">品牌 SSOT 是蓝 <code>#1A56DB</code> + 橙 <code>#F97316</code>
+          （<code>design/tokens.json</code>）；WebUI dark 主题用浅蓝 <code>#60A5FA</code>；
+          官网 <code>website/styles.css</code> 却是青 <code>#2DD4BF</code>。同一产品三个入口三种主色，
+          用户从官网点进桌面端会觉得「换了家公司」。</p>
+        </div>
+        <div class="card card--petal">
+          <h4>② 圆角同质，容器没有语义</h4>
+          <p style="font-size:var(--mv-fs-xs)">现有一套 7 级圆角阶梯（0/4/8/10/14/18/24），
+          但卡片、面板、消息、弹层大量共用 <code>14px</code>。圆角只表达「圆」，不表达「这是什么、从哪来」，
+          于是层级全靠阴影和边框，深色底上容易糊成一片。</p>
+        </div>
+        <div class="card card--petal">
+          <h4>③ 动效散落，没有节奏</h4>
+          <p style="font-size:var(--mv-fs-xs)">已有 <code>--dur-fast/base/enter/slow/pulse</code> 五档，
+          但同时存在 <code>1200ms</code> 慢呼吸与 <code>1800ms</code> 脉冲，两者非整数比会造成「两套节拍打架」；
+          且没有「退出必须快于进入」的强制规则，弹层关闭常和打开一样慢。</p>
+        </div>
+        <div class="card card--petal">
+          <h4>④ 桌宠是「角色」，不是「仪表」</h4>
+          <p style="font-size:var(--mv-fs-xs)"><code>petContract.ts</code> 现在要维护 9 种脑内心情 → 6 种表情骨骼的映射，
+          还得区分 SVG / WebGL / 三档质量。<b>它承担的是情感陪伴，而用户真正需要的是「它现在在干什么」</b>。
+          这是替换成状态视频的根本理由 —— 不是审美，是职责收窄。</p>
+        </div>
+      </div>
+      <p class="note">另外两处一致性缺口：<code>apple-modern.css</code> 与 <code>control-visual-system.css</code>
+      各自定义了一套间距与标题规范，页面之间出现两种「同级别」的标题；移动端 <code>MobileTabBar</code> 与桌面侧栏
+      的选中态用了不同强度的强调色，跨端看起来不像同一个产品。</p>
+    </section>
+
+    <!-- 01 视觉语言 -->
+    <section id="concept">
+      <h2>01 · 视觉语言：三层空间、一束光、一个瓣角</h2>
+
+      <h3 style="margin-top:22px">1.1 三层空间（Z 轴只允许四级）</h3>
+      <p>界面不是「一堆卡片」，是一个有地面的房间。每往上一层，亮度、模糊、阴影各升一档，
+      且<b>阴影方向永远是左上 12° 打过来</b>。这条规则让所有 elevation 看起来是同一盏灯照出来的。</p>
+      <div class="grid2" style="margin-top:14px;align-items:start">
+        <div class="card card--flat">
+          <table>
+            <thead><tr><th>层</th><th>令牌</th><th>值</th><th>用途</th></tr></thead>
+            <tbody>
+              <tr><td>L0 地</td><td><code>--mv-ink-000</code></td><td class="mono">#07080B</td><td>整页底、视频落点</td></tr>
+              <tr><td>L1 台</td><td><code>--mv-desk</code></td><td class="mono">#101319</td><td>主内容面板</td></tr>
+              <tr><td>L2 层</td><td><code>--mv-lamina</code></td><td class="mono">#151922</td><td>卡片、行、侧栏项</td></tr>
+              <tr><td>L3 浮</td><td><code>--mv-float</code></td><td class="mono">#232935</td><td>弹层、命令面板、菜单</td></tr>
+            </tbody>
+          </table>
+          <p class="note" style="margin-top:14px">墨轴是<b>冷墨</b>（含约 4% 蓝），不是纯灰。纯灰会让六个状态色显得脏，
+          冷墨把它们收进同一色温里 —— 这是「一眼同源」的技术原因。</p>
+        </div>
+        <div class="card">
+          <div class="stack">
+            <div class="layer" style="left:6%;top:0;width:60%;height:64px;background:var(--mv-ink-250);box-shadow:var(--mv-elev-3)">L3 · 浮</div>
+            <div class="layer" style="left:18%;top:44px;width:66%;height:70px;background:var(--mv-ink-150);box-shadow:var(--mv-elev-2)">L2 · 层</div>
+            <div class="layer" style="left:4%;top:96px;width:88%;height:84px;background:var(--mv-ink-100);box-shadow:var(--mv-elev-1)">L1 · 台</div>
+            <div class="layer" style="inset:auto 0 0 0;height:14px;background:var(--mv-ink-000);border-color:var(--mv-hairline)">L0 · 地</div>
+          </div>
+          <p class="note">阴影配方统一含一条 <code>inset 0 1px 0 rgba(255,255,255,.06)</code> 的顶缘高光 —— 它比加深阴影更有效：
+          深色界面里「被照亮的上边缘」比「更黑的投影」更能读出层次。</p>
+        </div>
+      </div>
+
+      <h3 style="margin-top:32px">1.2 瓣角：容器缺的那一角，指向信息的来处</h3>
+      <p>这是整套体系唯一的「形状签名」。容器只收一个角到 <code>6px</code>，其余保持 <code>18px</code>。
+      用户提问的气泡右上收口、智能体的回答左下收口、来自上游系统的通知则指向它来的方向。
+      <b>成本是一条 <code>border-radius</code> 简写</b>，没有图片、没有 <code>clip-path</code>、不掉帧。</p>
+      <div class="petal-demo">
+        <div style="border-radius:var(--mv-petal)">默认 · 左下</div>
+        <div style="border-radius:var(--mv-r-lg) var(--mv-r-lg) 6px var(--mv-r-lg)">用户 · 右下</div>
+        <div style="border-radius:6px var(--mv-r-lg) var(--mv-r-lg) var(--mv-r-lg)">上游 · 左上</div>
+        <div style="border-radius:var(--mv-r-lg) 6px var(--mv-r-lg) var(--mv-r-lg)">外发 · 右上</div>
+      </div>
+      <p class="note">对外观的影响：以前所有卡片「长得一样」，现在扫一眼就能看出信息流向。对工程的影响：
+      新增 4 个工具类，没有新增组件。</p>
+
+      <h3 style="margin-top:32px">1.3 刻度：给读数一个质感</h3>
+      <p>仪表感来自三件事，且都很便宜：等宽数字（<code>tabular-nums</code>）、
+      <code>8px</code> 间隔的细刻度线（每 5 格加长）、以及小号大写眉毛标签。
+      刻度只用在「有时间/有量」的地方：进度、频率条、相位带、日志时间轴 —— <b>它编码数量，不做装饰</b>。</p>
+
+      <h3 style="margin-top:32px">1.4 双心律：两个周期，刻意不成整数比</h3>
+      <div class="grid3" style="margin-top:12px">
+        <div class="card">
+          <div class="mono" style="font-size:var(--mv-fs-xl);color:var(--mv-chan-accent)">1800 ms</div>
+          <h4 style="margin-top:8px">心跳 · beat</h4>
+          <p style="font-size:var(--mv-fs-xs)">有进度、可等待的状态：执行中旋转环、流式输出光标、步骤推进。
+          用户在这时是有耐心的，节拍可以明显。</p>
+        </div>
+        <div class="card">
+          <div class="mono" style="font-size:var(--mv-fs-xl);color:var(--mv-chan-queued)">4600 ms</div>
+          <h4 style="margin-top:8px">呼吸 · breath</h4>
+          <p style="font-size:var(--mv-fs-xs)">无进度的环境态：待机头像的光晕、背景极光。
+          慢到几乎察觉不到在变，只觉得「它活着」。</p>
+        </div>
+        <div class="card">
+          <div class="mono" style="font-size:var(--mv-fs-xl);color:var(--mv-text-mid)">140 / 220 / 320</div>
+          <h4 style="margin-top:8px">交互三档</h4>
+          <p style="font-size:var(--mv-fs-xs)">fast / base / enter，<b>退出统一 180ms</b>（永远快于进入）。
+          按压用 <code>scale(.975)</code>，位移上限 8px，超出就不再用 spring。</p>
+        </div>
+      </div>
+      <p class="note">为什么不能用 1200 与 1800 两个既有周期：2:3 是整数比，两个循环叠在一起每 3.6s 会对齐一次，
+      形成可感知的「打点」。1800 : 4600 相差 2.56 倍，对齐周期约 41s，人眼不会捕捉到。</p>
+    </section>
+
+    <!-- 02 tokens -->
+    <section id="tokens">
+      <h2>02 · 设计 token</h2>
+      <p class="lede">全部落在 <a href="tokens/petal.css" style="color:var(--mv-chan-accent)"><code>design-lab/tokens/petal.css</code></a>（本页与所有原型都直接引用它）。
+      命名空间 <code>--mv-</code>，与现有 <code>--bg/--accent/--dur-*</code> <b>并存不改名</b>，因此可以按页面灰度接入。</p>
+
+      <h3 style="margin-top:24px">2.1 色彩：六通道 + 一个暖击</h3>
+      <table>
+        <thead><tr><th>角色</th><th>令牌</th><th>值</th><th>约束</th></tr></thead>
+        <tbody>
+          <tr><td>主强调</td><td><code>--mv-chan-accent</code></td><td><span class="swatch" style="background:#60A5FA"></span>#60A5FA</td><td>每屏 ≤2 处；用于主操作与焦点</td></tr>
+          <tr><td>暖击</td><td><code>--mv-chan-strike</code></td><td><span class="swatch" style="background:#F97316"></span>#F97316</td><td>每屏 ≤1 处；只给「正在发生」与品牌锚点</td></tr>
+          <tr><td>成功 / 运行</td><td><code>--mv-chan-ok</code></td><td><span class="swatch" style="background:#39D7A2"></span>#39D7A2</td><td>仅状态，不做装饰</td></tr>
+          <tr><td>警示</td><td><code>--mv-chan-warn</code></td><td><span class="swatch" style="background:#E8B23A"></span>#E8B23A</td><td>待确认/降级</td></tr>
+          <tr><td>失败</td><td><code>--mv-chan-danger</code></td><td><span class="swatch" style="background:#FF6B6B"></span>#FF6B6B</td><td>仅失败态</td></tr>
+          <tr><td>信息</td><td><code>--mv-chan-info</code></td><td><span class="swatch" style="background:#56C2E6"></span>#56C2E6</td><td>链接、辅助读数</td></tr>
+          <tr><td>排队 / 认知</td><td><code>--mv-chan-queued</code></td><td><span class="swatch" style="background:#8C7DF2"></span>#8C7DF2</td><td>思考中、超脑、omni 模式</td></tr>
+        </tbody>
+      </table>
+      <p class="note"><b>零新增色相</b>是硬约束：七行全部来自 <code>core/src/theme.rs</code> 与 WebUI dark 主题既有值。
+      这不是保守，是为了主题化可维护 —— 换主题只需替换 §1 原语，六个状态语义自动跟着走。</p>
+
+      <h3 style="margin-top:28px">2.2 字体：三族、八级、行高三分</h3>
+      <div class="grid2">
+        <div>
+          <table>
+            <thead><tr><th>档</th><th>字号 / 行高</th><th>用途</th></tr></thead>
+            <tbody>
+              <tr><td>3xl</td><td class="mono">40 / 1.04</td><td>官网大标题</td></tr>
+              <tr><td>2xl</td><td class="mono">28 / 1.16</td><td>页面标题</td></tr>
+              <tr><td>xl</td><td class="mono">21 / 1.2</td><td>段落标题、关键数字</td></tr>
+              <tr><td>lg</td><td class="mono">17 / 1.35</td><td>卡片标题</td></tr>
+              <tr><td>base</td><td class="mono">15 / 1.62</td><td>正文（比现状 14 上调 1px）</td></tr>
+              <tr><td>sm</td><td class="mono">13 / 1.6</td><td>表格、行内元信息</td></tr>
+              <tr><td>xs</td><td class="mono">12 / 1.5</td><td>眉毛标签、按钮</td></tr>
+              <tr><td>micro</td><td class="mono">11 / 1.4</td><td>刻度、角标、日志</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="card">
+          <h4>规则</h4>
+          <ul style="font-size:var(--mv-fs-xs)">
+            <li><b>Space Grotesk</b> 只给 display 与数字（<code>--mv-font-display</code>），中文自动落 PingFang SC。</li>
+            <li><b>IBM Plex Sans</b> 承担一切正文与控件。</li>
+            <li><b>IBM Plex Mono</b> 只给 ID、命令、读数、日志 —— 与正文的区分度靠「等宽 + 小一号」而非变色。</li>
+            <li>中文不用全大写眉毛（做不到），改用 <code>letter-spacing: .14em</code> + 12px + ghost 色达到同样「静音」效果。</li>
+            <li>数字永远 <code>font-variant-numeric: tabular-nums</code>，否则刷新时整行会左右抖。</li>
+          </ul>
+        </div>
+      </div>
+
+      <h3 style="margin-top:28px">2.3 间距、圆角、动效</h3>
+      <table>
+        <thead><tr><th>组</th><th>令牌</th><th>值</th><th>说明</th></tr></thead>
+        <tbody>
+          <tr><td>间距</td><td><code>--mv-sp-1..8</code></td><td class="mono">4 / 8 / 12 / 16 / 24 / 32 / 48 / 72</td><td>4px 基网格；<code>sp-7/8</code> 只用于官网段落呼吸</td></tr>
+          <tr><td>外壳</td><td><code>--mv-side / rail / inspector / topbar / statusbar</code></td><td class="mono">264 / 64 / 336 / 52 / 28</td><td>与现有 260 侧栏基本一致，避免布局回归</td></tr>
+          <tr><td>圆角</td><td><code>--mv-r-*</code></td><td class="mono">6 / 10 / 14 / 18 / 24 / 32 / pill</td><td>控件 10、卡片 18、面板 24、弹层 32</td></tr>
+          <tr><td>瓣角</td><td><code>--mv-petal*</code></td><td class="mono">18/18/18/6</td><td>四向 + 小号变体</td></tr>
+          <tr><td>动效</td><td><code>--mv-dur-*</code></td><td class="mono">80 / 140 / 220 / 320 / 180 / 1800 / 4600 / 720</td><td>最后一个是状态视频交叉淡入</td></tr>
+          <tr><td>缓动</td><td><code>--mv-ease-*</code></td><td class="mono">standard / out / in / spring / fade</td><td>spring 仅位移 ≤8px 的落位</td></tr>
+          <tr><td>玻璃</td><td><code>--mv-glass-*</code></td><td class="mono">blur 20 / sat 118% / 68% 填充</td><td>只允许外壳级容器使用，见 §4.3</td></tr>
+        </tbody>
+      </table>
+      <p class="note">玻璃的性能纪律沿用 <code>themes/liquid-glass/world.css</code> 里已经写下的那条：
+      <b>backdrop-filter 只出现在外壳级容器</b>（内容区 / 侧栏 / 对话顶栏 / 弹层），行内与列表项一律实底。
+      这条比「好看」重要 —— 一屏 30 个模糊层会直接把 60fps 打到 30。</p>
+    </section>
+
+    <!-- 03 模式 -->
+    <section id="modes">
+      <h2>03 · 模式签名：不换色，换位置与瓣数</h2>
+      <p class="lede">运行时有 5 种模式（<code>plan / agent / ensemble / bloom / omni-transcend</code>）×
+      3 档强度（<code>minimal / standard / extreme</code>）× 3 种工作态（<code>ask / plan / doit</code>）。
+      如果每个组合都给一套配色，会立刻变成调色盘。<b>规则是：模式决定色相位置与瓣数，强度只决定密度，工作态只决定布局。</b></p>
+
+      <table style="margin-top:18px">
+        <thead><tr><th>模式</th><th>色（取自六通道）</th><th>瓣数</th><th>气质</th><th>典型中枢</th></tr></thead>
+        <tbody>
+          <tr><td><b>plan</b></td><td><span class="swatch" style="background:#56C2E6"></span>info 青蓝</td><td class="mono">1</td><td>冷静、克制，像一张图纸</td><td>计划板（三列）</td></tr>
+          <tr><td><b>agent</b></td><td><span class="swatch" style="background:#60A5FA"></span>accent 蓝</td><td class="mono">2</td><td>默认态，最中性</td><td>对话 + 检视栏</td></tr>
+          <tr><td><b>ensemble</b></td><td><span class="swatch" style="background:#39D7A2"></span>ok 青绿</td><td class="mono">3</td><td>协作、并行，多路收敛</td><td>对话 + 成员轨道</td></tr>
+          <tr><td><b>bloom</b></td><td><span class="swatch" style="background:#F97316"></span>strike 橙</td><td class="mono">5</td><td>扩张、生成，唯一允许暖色主导</td><td>执行台 + 产物墙</td></tr>
+          <tr><td><b>omni-transcend</b></td><td><span class="swatch" style="background:#8C7DF2"></span>queued 紫</td><td class="mono">8</td><td>认知、超越，最克制的高阶态</td><td>全栏 + 刻度带</td></tr>
+        </tbody>
+      </table>
+      <p class="note">瓣数就是模式徽标（<code>sigil</code>）：一个 18px 的正多边形，1/2/3/5/8 个尖。
+      它同时出现在顶栏、官网、超脑页的花心与状态视频的花瓣数上 —— <b>一个几何常量，贯穿产品、官网与生命体</b>，
+      这是本方案里最便宜也最强的识别符。</p>
+
+      <div class="grid3" style="margin-top:18px">
+        <div class="card"><h4>强度 = 密度</h4><p style="font-size:var(--mv-fs-xs)">极简隐藏检视栏与状态条、内边距放大；
+        标准三栏；极致全栏 + 刻度带 + 更紧的 14px 内边距。<b>只改密度，不改颜色</b>，避免「换了强度像换了产品」。</p></div>
+        <div class="card"><h4>工作态 = 布局</h4><p style="font-size:var(--mv-fs-xs)">咨询 → 单列对话；方案 → 对话 + 计划板双栏；
+        执行 → 任务列 + 实时日志 + 产物区。<b>布局随职责变，而不是随审美变。</b></p></div>
+        <div class="card"><h4>色预算</h4><p style="font-size:var(--mv-fs-xs)">一屏最多 2 个强调色 + 1 个状态色。
+        模式色只出现在：徽标、选中项左缘 2px、进度条、头像环。<b>它不进大面积背景</b>，否则五个模式就成了五套主题。</p></div>
+      </div>
+    </section>
+
+    <!-- 04 桌面端 -->
+    <section id="desktop">
+      <h2>04 · 桌面端布局</h2>
+      <p class="lede">外壳沿用现在的骨架（侧栏 + 顶栏 + 内容 + 状态条），只把每一层的间距、圆角、层级与玻璃规则按 token 重排；
+      新增可折叠右检视栏（336px），因为「运行读数」现在挤在对话里，是当前最明显的空间浪费。</p>
+
+      <div class="grid2" style="margin-top:16px;align-items:start">
+        <div class="card card--petal">
+          <h4>外壳尺寸（与现状对齐，避免布局回归）</h4>
+          <table>
+            <tbody>
+              <tr><td>侧栏</td><td class="mono">264px（图标轨 64px）</td></tr>
+              <tr><td>顶栏</td><td class="mono">52px（现 36/49 两套 → 统一 52）</td></tr>
+              <tr><td>右检视栏</td><td class="mono">336px，≤1199 折叠为浮层</td></tr>
+              <tr><td>状态条</td><td class="mono">28px，极简强度下隐藏</td></tr>
+              <tr><td>面板圆角</td><td class="mono">24px，内外间距 10px</td></tr>
+              <tr><td>内容内边距</td><td class="mono">20px（极致 14 / 极简 26）</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="card">
+          <h4>断点（唯一真源，写在 token 注释里）</h4>
+          <table>
+            <thead><tr><th>档</th><th>宽度</th><th>布局</th></tr></thead>
+            <tbody>
+              <tr><td>xs</td><td class="mono">&lt; 640</td><td>单栏，侧栏变抽屉</td></tr>
+              <tr><td>sm</td><td class="mono">640–899</td><td>单栏，顶栏 44，密度降一档</td></tr>
+              <tr><td>md</td><td class="mono">900–1199</td><td>双栏，检视栏浮层</td></tr>
+              <tr><td>lg</td><td class="mono">1200–1439</td><td>三栏</td></tr>
+              <tr><td>xl</td><td class="mono">≥ 1440</td><td>三栏 + 常显状态条</td></tr>
+            </tbody>
+          </table>
+          <p class="note" style="margin-top:12px">面板内部一律用 <b>容器查询</b>（<code>@container (min-width: 520px)</code>），
+          不用全局媒体查询 —— 同一个视图在抽屉宽度下也必须正确折叠。</p>
+        </div>
+      </div>
+
+      <h3 style="margin-top:26px">4.1 五个屏幕</h3>
+      <div class="grid3">
+        <div class="card card--flat"><h4>对话</h4><p style="font-size:var(--mv-fs-xs)">单列 760px 阅读宽度；消息用瓣角区分方向；
+        等待态用「三点 + 一句真话」，<b>不用假进度条</b>。</p></div>
+        <div class="card card--flat"><h4>计划板</h4><p style="font-size:var(--mv-fs-xs)">待确认 / 执行中 / 已完成三列；任务卡用瓣角小号；
+        执行中的卡有模式色左缘。</p></div>
+        <div class="card card--flat"><h4>执行台</h4><p style="font-size:var(--mv-fs-xs)">左日志（等宽 + 刻度时间轴）右产物；
+        超预算步骤标 <code>slow</code> 而不是红色错误。</p></div>
+        <div class="card card--flat"><h4>APP</h4><p style="font-size:var(--mv-fs-xs)">应用网格，卡片 212px 起、自动填充；
+        每卡一个 tone 图标 + 一行「它是干什么的」。</p></div>
+        <div class="card card--flat"><h4>超脑速览</h4><p style="font-size:var(--mv-fs-xs)">Φ 环 + 八维 + 相位带；
+        桌面端只给速览，完整页在官网 <code>/brain</code>。</p></div>
+        <div class="card card--flat"><h4>设置</h4><p style="font-size:var(--mv-fs-xs)">沿用现有表单规范，只换成新间距与新标签样式；
+        不改信息架构。</p></div>
+      </div>
+
+      <h3 style="margin-top:26px">4.2 交互细节（都已在原型里可点）</h3>
+      <ul>
+        <li><b>选中项</b>：左缘 2px 模式色 + 底部 1px「一线光」缓慢扫过。<b>这是全产品唯一允许的装饰动效</b>，
+        只出现在「当前所在」的位置，其余一律静止。</li>
+        <li><b>悬停</b>：背景升一档 L2→L2+，不加边框、不加位移（位移留给卡片）。</li>
+        <li><b>按压</b>：<code>scale(.975)</code> + 140ms，松开即时回落。</li>
+        <li><b>焦点</b>：<code>0 0 0 3px accent/42%</code>，永远可见，不被 <code>overflow:hidden</code> 裁掉
+        （裁切容器改用 inset 版本）。</li>
+        <li><b>侧栏收起</b>：宽度 264→64，320ms；图标轨悬停出浮层，浮层用 L3 层 + 玻璃。</li>
+      </ul>
+
+      <h3 style="margin-top:26px">4.3 玻璃的使用边界</h3>
+      <div class="card card--petal">
+        <p style="font-size:var(--mv-fs-xs)">只有四类容器可以 <code>backdrop-filter</code>：侧栏、对话顶栏、输入胶囊、弹层/抽屉。
+        列表行、卡片、徽标一律实底。<b>理由</b>：模糊是「外壳与背景之间有东西」的语义，
+        一旦卡片也模糊，层级反而消失，同时把合成层数量从 4 个推到几十个。
+        不支持 <code>backdrop-filter</code> 时（已有 <code>@supports not</code> 分支）退回 92% 实底，视觉不塌。</p>
+      </div>
+
+      <div class="proto">
+        <a class="plink" href="proto/desktop.html">
+          <span class="plink__k">PROTO 01</span>
+          <div><b>桌面端外壳 · 五屏五模式</b><span>可切换 对话/计划板/执行台/APP/超脑 · 模式 · 强度 · 侧栏收起</span></div>
+          <span class="plink__arrow">→</span>
+        </a>
+        <a class="plink" href="proto/avatar.html">
+          <span class="plink__k">PROTO 02</span>
+          <div><b>状态视频 · 组件规范</b><span>真实双缓冲交叉淡入 · 三档降级可现场勾选</span></div>
+          <span class="plink__arrow">→</span>
+        </a>
+        <a class="plink" href="proto/site.html">
+          <span class="plink__k">PROTO 03</span>
+          <div><b>官网首页</b><span>首屏 / 三瓣 / 四入口 / 证据行 / 下载</span></div>
+          <span class="plink__arrow">→</span>
+        </a>
+        <a class="plink" href="proto/brain.html">
+          <span class="plink__k">PROTO 04</span>
+          <div><b>超脑页</b><span>八瓣花 = 八维情感 + Φ 环，进场生长动画</span></div>
+          <span class="plink__arrow">→</span>
+        </a>
+      </div>
+    </section>
+
+    <!-- 05 avatar -->
+    <section id="avatar">
+      <h2>05 · 状态视频替换桌宠</h2>
+      <p class="lede">用一段按状态切换的无声循环视频，替代现在的桌宠形象。它是<b>仪表</b>而不是角色：
+      无播放键、无暂停键、无切换键、无进度条。状态只表达「质」（在思考 / 在执行 / 等你确认），
+      数量交给旁边的文字读数 —— 这是它和进度条的分工。</p>
+
+      <div class="grid2" style="margin-top:16px;align-items:start">
+        <div class="card card--petal">
+          <h4>六态映射（对应真实事件）</h4>
+          <table>
+            <thead><tr><th>态</th><th>触发</th><th>动</th></tr></thead>
+            <tbody>
+              <tr><td>idle</td><td>无进行中 run</td><td>呼吸 4600ms</td></tr>
+              <tr><td>thinking</td><td>已发请求、未收首 token</td><td>呼吸 4600ms</td></tr>
+              <tr><td>working</td><td><code>step.started → finished</code></td><td>环旋转 1800ms</td></tr>
+              <tr><td>waiting</td><td>PlanGate / 审批挂起</td><td>环脉冲，不旋转</td></tr>
+              <tr><td>done</td><td><code>finished{ok:true}</code> 后 4s</td><td>一次性亮环 320ms</td></tr>
+              <tr><td>error</td><td><code>finished{ok:false}</code></td><td>静止</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="card">
+          <h4>切态时序（总 1.2s，永不黑帧）</h4>
+          <ol style="padding-left:16px;color:var(--mv-text-mid);font-size:var(--mv-fs-xs);line-height:1.9">
+            <li>在<b>非活跃槽</b>预载新视频（<code>preload=metadata</code>）</li>
+            <li>等到 <code>canplay</code> 且 <code>play()</code> 成功才算就绪</li>
+            <li>环与 tone 先变（260ms 内），给「状态已切」的即时反馈</li>
+            <li>新视频 <code>opacity 0→1</code> / 720ms；旧视频 <code>1→0</code> / 600ms</li>
+            <li>旧视频淡完再 <code>pause()</code>，5s 后清 <code>src</code> 释放解码器</li>
+          </ol>
+          <p class="note" style="margin-top:10px">顺序不可交换：先淡出再准备，中间必然有一帧黑底，
+          在深色界面上读起来就是「闪了一下」。</p>
+        </div>
+      </div>
+
+      <h3 style="margin-top:26px">5.1 三档降级（缺一不可）</h3>
+      <table>
+        <thead><tr><th>场景</th><th>表现</th><th>判据</th></tr></thead>
+        <tbody>
+          <tr><td>加载失败</td><td>静帧 + 状态色环，不弹 toast、不出破图；连续 2 次失败本会话不再拉流</td><td><code>onerror</code> / <code>play()</code> reject</td></tr>
+          <tr><td>低性能</td><td>停播，静帧 + 呼吸光；环动画改用 <code>opacity</code> 不用 <code>transform</code></td><td>90 帧均值 &gt; 24ms，或 ≤4 核，或 <code>deviceMemory ≤ 2</code></td></tr>
+          <tr><td>reduced-motion</td><td>永不播放，静帧间 200ms 交叉；无旋转、无呼吸</td><td><code>prefers-reduced-motion: reduce</code></td></tr>
+          <tr><td>窗口不可见 / 离开首屏</td><td>全部 <code>pause()</code>，可见时按当前状态续播</td><td><code>visibilitychange</code> / IntersectionObserver</td></tr>
+        </tbody>
+      </table>
+      <p class="note">同屏限制：<b>只允许一个 md(96) 或 hero(160) 档</b>，其余一律 xs(36) 且关闭呼吸。
+      多个头像同时呼吸会让整屏像心跳过速 —— 这是「不抢注意力」的量化版本。</p>
+    </section>
+
+    <!-- 06 site -->
+    <section id="site">
+      <h2>06 · 官网与超脑页</h2>
+      <div class="grid2" style="align-items:start">
+        <div class="card card--petal">
+          <h4>首页：从「能做什么」改成「它凭什么可靠」</h4>
+          <ul style="font-size:var(--mv-fs-xs)">
+            <li><b>首屏</b>：一句主张 + 一段机制说明 + 一个 160px 状态视频（唯一 hero 档），三圈呼吸环。</li>
+            <li><b>三瓣</b>：PlanGate / CompletionGate / 记忆 —— 三张瓣角卡，正好对应产品三个差异点。</li>
+            <li><b>四入口</b>：点选即换代码块，证明「同一份能力」而不是喊口号。</li>
+            <li><b>证据行</b>：每条宣称配一条可复跑命令与一个结果徽标。<b>这是全站最贵的一屏，也是最难抄的一屏。</b></li>
+            <li><b>左缘刻度尺</b>：替代滚动进度条，段落进入视口时点亮。</li>
+          </ul>
+        </div>
+        <div class="card">
+          <h4>超脑页：一张图讲完「它在想什么」</h4>
+          <ul style="font-size:var(--mv-fs-xs)">
+            <li><b>八瓣花</b>：8 片花瓣 = 八维情感，花瓣长度即数值；外环 = Φ 存在感（弧长即比例）。</li>
+            <li>花瓣数 8 与 omni 模式签名、品牌雏菊一致 —— <b>几何常量贯穿到底</b>。</li>
+            <li>进场是「生长 + 读数上数」，一次即止；常驻只有 96s 一圈的极慢自转（察觉不到在转，只觉得活的）。</li>
+            <li>右侧读数用刻度条与等宽数字；相位带 24 格，夜间窗口有底色区分。</li>
+            <li>诚实条款写在同一屏：引擎没装就<b>留白并说明原因</b>，绝不显示 0.000 或 50% 默认值。</li>
+          </ul>
+        </div>
+      </div>
+    </section>
+
+    <!-- 07 ship -->
+    <section id="ship">
+      <h2>07 · 落地清单与实现参数</h2>
+      <p class="lede">目标是<b>增量接入</b>：每一步都能单独合并、单独回滚，且不要求一次性改完所有页面。</p>
+
+      <h3 style="margin-top:22px">7.1 建议改动文件</h3>
+      <table>
+        <thead><tr><th>阶段</th><th>文件</th><th>动作</th></tr></thead>
+        <tbody>
+          <tr><td>P0 · token</td><td><code>webui/src/styles/tokens-petal.css</code>（新增）</td><td>搬入 <code>design-lab/tokens/petal.css</code>，<code>main.ts</code> 里排在 foundation 之后</td></tr>
+          <tr><td>P0 · 派生</td><td><code>webui/src/assets/foundation.css</code></td><td>只把「墨轴 / 圆角阶梯 / 时长」三处值指向新 token；<b>不改名</b></td></tr>
+          <tr><td>P1 · 外壳</td><td><code>webui/src/App.vue</code> + <code>base.css</code> 的 <code>.sidebar/.topbar/.content</code></td><td>264/52/28 尺寸、玻璃规则、瓣角选中态</td></tr>
+          <tr><td>P1 · 头像</td><td><code>webui/src/components/agent/AgentAvatar.vue</code>（新增）</td><td>双缓冲 + 三档降级；替换 <code>SidebarPetModule</code> 与消息头像位</td></tr>
+          <tr><td>P2 · 视图</td><td><code>views/ChatView.vue</code> / <code>BrainView.vue</code> / <code>OverviewView.vue</code></td><td>按 §4 重排间距与层级；不改数据流</td></tr>
+          <tr><td>P2 · 官网</td><td><code>website/index.html</code> + <code>styles.css</code></td><td>换 token 前缀为 <code>--mv-*</code>，保留现有 A/B 结构与全部 <code>data-*</code> 挂钩</td></tr>
+          <tr><td>P3 · 超脑</td><td><code>website/brain.html</code>（新增）</td><td>独立页，复用 <code>proto/brain.html</code> 的 SVG 生成逻辑</td></tr>
+          <tr><td>素材</td><td><code>webui/public/media/avatar/{state}.{mp4,webm,jpg}</code></td><td>6 态 × 3 文件，按 §5 规格重出</td></tr>
+        </tbody>
+      </table>
+      <p class="note">注意：<code>design/tokens.json</code> 是四端同步的 SSOT，受 <code>scripts/check-tokens-sync.mjs</code> 门禁约束。
+      本方案不新增品牌色，所以<b>该文件无需改动</b>；若要登记 <code>--mv-ink-*</code> 墨轴，需三端（WebUI / TUI / GUI）同时更新，
+      建议放到 P0 之后单独一个 PR。</p>
+
+      <h3 style="margin-top:26px">7.2 关键参数速查</h3>
+      <div class="grid2">
+        <div class="card card--flat">
+          <h4>动效</h4>
+          <table>
+            <tbody>
+              <tr><td>hover / 按压</td><td class="mono">140ms · ease-out</td></tr>
+              <tr><td>面板 / 抽屉进入</td><td class="mono">320ms · ease-out</td></tr>
+              <tr><td>退出统一</td><td class="mono">180ms · ease-in</td></tr>
+              <tr><td>路由切换</td><td class="mono">220ms 交叉淡入</td></tr>
+              <tr><td>模式切换着色</td><td class="mono">260ms · ease-standard</td></tr>
+              <tr><td>执行环</td><td class="mono">1800ms 线性旋转</td></tr>
+              <tr><td>待机呼吸</td><td class="mono">4600ms · ease-standard</td></tr>
+              <tr><td>状态视频淡入 / 淡出</td><td class="mono">720 / 600ms · cubic-bezier(.4,0,.2,1)</td></tr>
+              <tr><td>一线光扫过</td><td class="mono">3.6s（选中）/ 5.2s（官网标题）</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="card card--flat">
+          <h4>层级与预算</h4>
+          <table>
+            <tbody>
+              <tr><td>同屏强调色</td><td class="mono">≤ 2</td></tr>
+              <tr><td>同屏暖击（橙）</td><td class="mono">≤ 1</td></tr>
+              <tr><td>同屏模糊层</td><td class="mono">≤ 4（外壳级）</td></tr>
+              <tr><td>同屏 md/hero 头像</td><td class="mono">≤ 1</td></tr>
+              <tr><td>同时解码视频</td><td class="mono">≤ 2</td></tr>
+              <tr><td>单条视频体积</td><td class="mono">≤ 240 KB</td></tr>
+              <tr><td>动画属性白名单</td><td class="mono">opacity / transform</td></tr>
+              <tr><td>spring 位移上限</td><td class="mono">8px</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <h3 style="margin-top:26px">7.3 验收方式</h3>
+      <ul>
+        <li><b>对比截图</b>：同一路由在 1440 / 1180 / 900 / 375 四档各出一张，覆盖五模式 × 三强度中的 6 个代表组合。</li>
+        <li><b>动效回归</b>：用 <code>prefers-reduced-motion</code> 与「低性能」开关各跑一遍，
+        确认没有任何信息只靠动画传达（状态同时有文字与颜色环）。</li>
+        <li><b>性能预算</b>：外壳滚动保持 60fps；玻璃层 ≤4；动画不触发布局（DevTools 里 Layout 计数应不增长）。</li>
+        <li><b>降级验证</b>：断网 / 删掉视频文件 / 4 核以下机型，三种情况都要能截到「静帧 + 环」而非空白。</li>
+        <li><b>一致性验证</b>：官网、桌面端、超脑页三处的强调色与编号体系必须一致；<code>check-tokens-sync</code> 保持绿。</li>
+      </ul>
+
+      <p class="note" style="margin-top:18px">本方案只产出设计规范与可运行原型，<b>未修改任何业务代码</b>，
+      也不触碰 <code>third_party/</code>、<code>target/</code>、<code>webui/dist</code>、<code>docs/legacy/</code>、<code>artifacts/</code>。</p>
+    </section>
+  </main>
+</div>
+
+<script>
+/* 目录高亮：只做一件事 —— 让读者知道自己在哪 */
+const links = [...document.querySelectorAll('.toc a')];
+const secs = links.map(a=>document.querySelector(a.getAttribute('href'))).filter(Boolean);
+const io = new IntersectionObserver((es)=>{
+  es.forEach(e=>{
+    if (!e.isIntersecting) return;
+    const i = secs.indexOf(e.target);
+    links.forEach((a,k)=>a.classList.toggle('on', k===i));
+  });
+},{rootMargin:'-20% 0px -70% 0px'});
+secs.forEach(s=>io.observe(s));
+</script>
+</body>
+</html>

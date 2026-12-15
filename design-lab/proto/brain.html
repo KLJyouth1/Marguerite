@@ -1,0 +1,344 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>超脑 · 共享大脑 — 页面原型</title>
+<link rel="stylesheet" href="../tokens/petal.css">
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:var(--mv-ink-000);color:var(--mv-text-hi);font-family:var(--mv-font-sans);
+  font-size:var(--mv-fs-sm);line-height:var(--mv-lh-body);-webkit-font-smoothing:antialiased;overflow-x:hidden}
+::selection{background:color-mix(in srgb,var(--mv-chan-queued) 34%,transparent)}
+.mono{font-family:var(--mv-font-mono);font-variant-numeric:tabular-nums}
+.disp{font-family:var(--mv-font-display)}
+a{color:inherit;text-decoration:none}
+.eyebrow{font-size:10px;letter-spacing:var(--mv-track-eyebrow);color:var(--mv-text-ghost);text-transform:uppercase;font-weight:500}
+
+/* 超脑页不共用官网的多光源：只有一束从「下方」上来的光，像培养皿 */
+.field{position:fixed;inset:0;z-index:0;pointer-events:none;
+  background:
+    radial-gradient(44% 40% at 50% 62%, color-mix(in srgb,var(--mv-chan-queued) 14%,transparent), transparent 70%),
+    radial-gradient(38% 34% at 50% 96%, color-mix(in srgb,var(--mv-chan-accent) 10%,transparent), transparent 72%)}
+.grain{position:fixed;inset:0;z-index:1;pointer-events:none;opacity:.045;
+  background-image:radial-gradient(rgba(255,255,255,.6) .5px,transparent .5px);background-size:3px 3px}
+
+.page{position:relative;z-index:2;min-height:100vh;display:flex;flex-direction:column}
+
+/* 顶栏：极简，只留「回去」和相位 */
+.top{display:flex;align-items:center;gap:14px;padding:18px 26px;border-bottom:1px solid var(--mv-hairline)}
+.back{display:inline-flex;align-items:center;gap:7px;font-size:var(--mv-fs-xs);color:var(--mv-text-mid);
+  padding:6px 12px;border-radius:var(--mv-r-pill);border:1px solid var(--mv-hairline);background:var(--mv-ink-100)}
+.back:hover{color:var(--mv-text-hi);border-color:var(--mv-hairline-strong)}
+.top__title{display:flex;align-items:center;gap:10px}
+.top__title b{font-family:var(--mv-font-display);font-size:var(--mv-fs-base);font-weight:500}
+.top__state{margin-left:auto;display:flex;align-items:center;gap:14px;font-family:var(--mv-font-mono);font-size:10px;color:var(--mv-text-low)}
+.dot{width:5px;height:5px;border-radius:50%;background:var(--mv-chan-queued);box-shadow:0 0 0 3px color-mix(in srgb,var(--mv-chan-queued) 20%,transparent)}
+
+/* 主舞台 */
+.stage{flex:1;display:grid;grid-template-columns:minmax(0,1fr) 380px;gap:0;min-height:0}
+.center{position:relative;display:grid;place-items:center;padding:34px 20px 26px;min-height:520px}
+
+/* ── 八瓣花：Φ 环 + 八维 = 同一张图 ────────────────────────────── */
+.bloom{position:relative;width:min(560px,88%);aspect-ratio:1}
+.bloom svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
+/* 瓣：极慢旋转，一圈 96s —— 慢到看不出在转，只觉得「活的」 */
+.petals{transform-origin:50% 50%;animation:orbit 96s linear infinite}
+@keyframes orbit{to{transform:rotate(1turn)}}
+.petal{transition:opacity 600ms var(--mv-ease-standard)}
+.phi-track{fill:none;stroke:var(--mv-ink-300);stroke-width:1}
+.phi-arc{fill:none;stroke:url(#phiGrad);stroke-width:2.5;stroke-linecap:round;
+  filter:drop-shadow(0 0 6px color-mix(in srgb,var(--mv-chan-queued) 60%,transparent))}
+/* Φ 读数压在花心 */
+.bloom__phi{position:absolute;inset:0;display:grid;place-items:center;text-align:center;pointer-events:none}
+/* 花心留白：Φ 读数要能压在花瓣上还读得清，所以垫一层从中心向外的暗场 */
+.bloom__phi>div{position:relative;padding:16px 22px;border-radius:50%;
+  background:radial-gradient(closest-side,var(--mv-ink-000) 42%,color-mix(in srgb,var(--mv-ink-000) 70%,transparent) 72%,transparent 100%)}
+.bloom__phi b{display:block;font-family:var(--mv-font-display);font-size:44px;font-weight:500;line-height:1;
+  font-variant-numeric:tabular-nums;letter-spacing:-.02em}
+.bloom__phi span{display:block;margin-top:7px;font-size:10px;letter-spacing:var(--mv-track-eyebrow);color:var(--mv-text-low);text-transform:uppercase}
+.bloom__mood{position:absolute;bottom:-6px;left:0;right:0;text-align:center;font-size:var(--mv-fs-xs);color:var(--mv-text-mid)}
+.bloom__mood i{display:inline-block;width:5px;height:5px;border-radius:50%;background:var(--mv-chan-ok);margin-right:6px;vertical-align:middle}
+
+/* ── 右栏：读数 ─────────────────────────────────────────────────── */
+.side{border-left:1px solid var(--mv-hairline);padding:26px 24px 26px;display:flex;flex-direction:column;gap:20px;
+  background:color-mix(in srgb,var(--mv-ink-050) 55%,transparent);overflow:auto}
+.dims{display:flex;flex-direction:column;gap:9px}
+.dim{display:grid;grid-template-columns:64px minmax(0,1fr) 30px;gap:10px;align-items:center;font-size:var(--mv-fs-xs);color:var(--mv-text-mid)}
+.dim__t{height:3px;border-radius:2px;background:var(--mv-ink-300);overflow:hidden}
+.dim__f{height:100%;border-radius:2px;background:linear-gradient(90deg,var(--mv-chan-info),var(--mv-chan-queued));
+  transition:width 700ms var(--mv-ease-out)}
+.dim__v{text-align:right;font-family:var(--mv-font-mono);font-size:10px;color:var(--mv-text-ghost)}
+
+.card{background:var(--mv-ink-150);border:1px solid var(--mv-hairline);border-radius:var(--mv-r-card);padding:16px}
+.card--petal{border-radius:var(--mv-petal)}
+.card h3{font-size:var(--mv-fs-xs);font-weight:500;color:var(--mv-text-mid);margin-bottom:12px;display:flex;align-items:center;gap:8px}
+.card h3 span{margin-left:auto;font-family:var(--mv-font-mono);font-size:10px;color:var(--mv-text-ghost)}
+
+/* 相位节律：24 小时刻度带 */
+.phase{position:relative;height:34px;border-radius:6px;overflow:hidden;background:var(--mv-ink-200);
+  display:grid;grid-template-columns:repeat(24,1fr)}
+.phase i{border-right:1px solid color-mix(in srgb,var(--mv-ink-000) 55%,transparent)}
+.phase i.night{background:color-mix(in srgb,var(--mv-chan-queued) 16%,transparent)}
+.phase i.now{background:color-mix(in srgb,var(--mv-chan-accent) 60%,transparent)}
+.phase__axis{display:flex;justify-content:space-between;margin-top:6px;font-family:var(--mv-font-mono);font-size:9px;color:var(--mv-text-ghost)}
+
+/* 计数 */
+.counts{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.count{padding:12px;border-radius:var(--mv-r-sm);background:var(--mv-ink-150);border:1px solid var(--mv-hairline)}
+.count b{display:block;font-family:var(--mv-font-display);font-size:var(--mv-fs-xl);font-weight:500;font-variant-numeric:tabular-nums;line-height:1}
+.count span{display:block;margin-top:5px;font-size:10px;color:var(--mv-text-ghost)}
+
+.acts{display:flex;gap:8px;flex-wrap:wrap;margin-top:auto}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:7px;height:34px;padding:0 15px;
+  border-radius:var(--mv-r-pill);font-size:var(--mv-fs-xs);font-weight:500;cursor:pointer;border:1px solid transparent;
+  transition:background var(--mv-dur-fast),border-color var(--mv-dur-fast),transform var(--mv-dur-fast) var(--mv-ease-out)}
+.btn--accent{background:var(--mv-chan-accent);color:#04101F}
+.btn--accent:hover{transform:translateY(-1px)}
+.btn--ghost{border-color:var(--mv-hairline-strong);color:var(--mv-text-hi);background:transparent}
+.btn--ghost:hover{border-color:color-mix(in srgb,var(--mv-chan-accent) 55%,transparent)}
+.btn:disabled{opacity:.5;cursor:progress}
+
+/* 底部：一句诚实的话 */
+.foot{padding:0 26px 22px;display:flex;gap:16px;align-items:flex-start;flex-wrap:wrap;
+  font-size:11.5px;color:var(--mv-text-low);max-width:1180px}
+.foot b{color:var(--mv-text-mid);font-weight:500}
+
+@media (max-width:960px){
+  .stage{grid-template-columns:1fr}
+  .side{border-left:0;border-top:1px solid var(--mv-hairline)}
+  .center{min-height:420px}
+}
+@media (prefers-reduced-motion:reduce){
+  .petals{animation:none}
+  .dim__f{transition:none}
+}
+</style>
+</head>
+<body>
+<div class="field"></div>
+<div class="grain"></div>
+
+<div class="page">
+  <header class="top">
+    <a class="back" href="site.html">← 返回官网</a>
+    <div class="top__title">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="var(--mv-chan-queued)" stroke-width="1.6" aria-hidden="true">
+        <circle cx="12" cy="12" r="3"/><path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2 2M16.4 16.4l2 2M18.4 5.6l-2 2M7.6 16.4l-2 2"/>
+      </svg>
+      <b>超脑 · 共享大脑</b>
+    </div>
+    <div class="top__state">
+      <span class="dot"></span><span>PSI 循环运行中</span>
+      <span>·</span><span id="phaseNow">phase: learning</span>
+      <span>·</span><span>只读真实状态</span>
+    </div>
+  </header>
+
+  <main class="stage">
+    <!-- 花：八维 = 八瓣，Φ 环 = 外圈 -->
+    <section class="center">
+      <div class="bloom" id="bloom">
+        <svg viewBox="0 0 400 400" aria-label="八维情感与自我存在感" role="img">
+          <defs>
+            <radialGradient id="petalGrad" cx="50%" cy="50%" r="50%">
+              <stop offset="0%" stop-color="var(--mv-chan-queued)" stop-opacity=".55"/>
+              <stop offset="70%" stop-color="var(--mv-chan-accent)" stop-opacity=".28"/>
+              <stop offset="100%" stop-color="var(--mv-chan-accent)" stop-opacity="0"/>
+            </radialGradient>
+            <linearGradient id="phiGrad" x1="0" y1="0" x2="1" y2="1">
+              <stop offset="0%" stop-color="var(--mv-chan-queued)"/>
+              <stop offset="100%" stop-color="var(--mv-chan-accent)"/>
+            </linearGradient>
+          </defs>
+          <!-- 刻度圈：细密刻度，像培养皿的刻度 -->
+          <g id="ticks"></g>
+          <circle class="phi-track" cx="200" cy="200" r="178"/>
+          <circle class="phi-arc" id="phiArc" cx="200" cy="200" r="178"
+                  stroke-dasharray="1118" stroke-dashoffset="1118" transform="rotate(-90 200 200)"/>
+          <g class="petals" id="petalLayer"></g>
+          <circle cx="200" cy="200" r="3" fill="var(--mv-chan-strike)"/>
+        </svg>
+        <div class="bloom__phi">
+          <div>
+            <b id="phiVal">0.000</b>
+            <span>Φ 自我存在感</span>
+          </div>
+        </div>
+        <div class="bloom__mood"><i></i>主导情绪：<span id="moodName">平静</span></div>
+      </div>
+    </section>
+
+    <!-- 右栏读数 -->
+    <aside class="side">
+      <div>
+        <div class="eyebrow" style="margin-bottom:10px">八维实时情感</div>
+        <div class="dims" id="dims"></div>
+      </div>
+
+      <div class="card card--petal">
+        <h3>相位节律<span id="phaseName">day · learning</span></h3>
+        <div class="phase" id="phaseBar"></div>
+        <div class="phase__axis"><span>00</span><span>06</span><span>12</span><span>18</span><span>24</span></div>
+        <p style="font-size:10.5px;color:var(--mv-text-ghost);margin-top:8px">夜间窗口用于离线整合：回放当日记忆、压缩因果边，不产生对外请求。</p>
+      </div>
+
+      <div class="counts">
+        <div class="count"><b id="cCycle">0</b><span>PSI 循环</span></div>
+        <div class="count"><b id="cLearn">0</b><span>学习条目</span></div>
+        <div class="count"><b id="cEdge">0</b><span>因果推理边</span></div>
+        <div class="count"><b id="cMem">0</b><span>记忆命中 / 分</span></div>
+      </div>
+
+      <div class="card">
+        <h3>共享大脑 · 本地资产<span>离线</span></h3>
+        <div style="display:flex;flex-direction:column;gap:7px;font-size:var(--mv-fs-xs);color:var(--mv-text-mid)">
+          <div>知识页<span class="mono" style="float:right;color:var(--mv-text-hi)">1,204</span></div>
+          <div>图谱实体<span class="mono" style="float:right;color:var(--mv-text-hi)">8,913</span></div>
+          <div>图谱关系<span class="mono" style="float:right;color:var(--mv-text-hi)">24,067</span></div>
+          <div>代码索引<span class="mono" style="float:right;color:var(--mv-text-hi)">554 文件</span></div>
+        </div>
+      </div>
+
+      <div class="acts">
+        <button class="btn btn--accent" id="cycleBtn">触发一次 PSI 循环</button>
+        <button class="btn btn--ghost" id="refreshBtn">刷新</button>
+      </div>
+    </aside>
+  </main>
+
+  <p class="foot">
+    <b>关于这张图：</b>花瓣数量固定为 8，长度即八维情感的当前值；外圈是 Φ 自我存在感（0.999 封顶）。
+    所有数值来自 <span class="mono">brain.status</span>；若引擎未装入或网关未连接，这里<b>不显示默认值</b>，
+    而是整块留白并写明原因 —— 一个假的 0.000 会被读成「它不存在」。
+  </p>
+</div>
+
+<script>
+/* ── 数据（原型内置，真实实现只读 brain.status） ───────────────────── */
+const DIMS = [
+  { k:'愉悦', v:.72 }, { k:'唤醒', v:.58 }, { k:'好奇', v:.86 }, { k:'自信', v:.64 },
+  { k:'连接', v:.49 }, { k:'成长', v:.78 }, { k:'确定感', v:.67 }, { k:'存在感', v:.91 },
+];
+const PHI = .912;
+
+/* ── 花瓣几何：每瓣是一条从圆心出发的对称贝塞尔「叶」 ────────────── */
+const layer = document.getElementById('petalLayer');
+const R = 178, cx = 200, cy = 200, inner = 54;
+
+function petalPath(len){
+  /* 正上方的一瓣：中心 → 尖，两侧对称收腰。宽度随长度等比，所以八瓣永远同形不同长 */
+  const w = len * .27, tip = cy - len;
+  return `M ${cx} ${cy}
+          C ${cx-w} ${cy-len*.30} ${cx-w*.80} ${cy-len*.80} ${cx} ${tip}
+          C ${cx+w*.80} ${cy-len*.80} ${cx+w} ${cy-len*.30} ${cx} ${cy} Z`;
+}
+
+DIMS.forEach((d,i)=>{
+  const g = document.createElementNS('http://www.w3.org/2000/svg','g');
+  g.setAttribute('transform',`rotate(${i*45} ${cx} ${cy})`);
+  const p = document.createElementNS('http://www.w3.org/2000/svg','path');
+  p.setAttribute('class','petal');
+  p.setAttribute('fill','url(#petalGrad)');
+  p.setAttribute('id','petal'+i);
+  /* 初始长度 0，进场后长到目标值 —— 让「读取」这个动作可见 */
+  p.setAttribute('d', petalPath(inner));
+  g.appendChild(p);
+  layer.appendChild(g);
+});
+
+/* 刻度圈：72 根细刻度，每 6 根加长 */
+const ticks = document.getElementById('ticks');
+for (let i=0;i<72;i++){
+  const a = i/72*Math.PI*2, long = i%6===0;
+  const r1 = R+7, r2 = R+(long?15:11);
+  const l = document.createElementNS('http://www.w3.org/2000/svg','line');
+  l.setAttribute('x1', cx+Math.cos(a)*r1); l.setAttribute('y1', cy+Math.sin(a)*r1);
+  l.setAttribute('x2', cx+Math.cos(a)*r2); l.setAttribute('y2', cy+Math.sin(a)*r2);
+  l.setAttribute('stroke','var(--mv-hairline-strong)');
+  l.setAttribute('stroke-width', long ? 1 : .6);
+  l.setAttribute('opacity', long ? .9 : .45);
+  ticks.appendChild(l);
+}
+
+/* ── 右栏条 ─────────────────────────────────────────────────────── */
+document.getElementById('dims').innerHTML = DIMS.map((d,i)=>`
+  <div class="dim"><span>${d.k}</span>
+    <span class="dim__t"><span class="dim__f" id="bar${i}" style="width:0%"></span></span>
+    <span class="dim__v" id="num${i}">0</span></div>`).join('');
+
+/* ── 相位带 ─────────────────────────────────────────────────────── */
+document.getElementById('phaseBar').innerHTML = Array.from({length:24},(_,h)=>
+  `<i class="${h>=18||h<6?'night':''} ${h===14?'now':''}"></i>`).join('');
+
+/* ── 进场动画：从 0 长到真实值（1 次，不循环） ──────────────────── */
+const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+let TWEEN_DEAD = false;
+function tween(from, to, dur, cb){
+  if (reduce) { cb(to); return; }
+  const t0 = performance.now();
+  (function step(t){
+    if (TWEEN_DEAD) return;
+    /* 必须夹住：虚拟时间/掉帧时 t 可能早于或远超 t0，e 会越界成负数或 >1 */
+    const k = Math.min(1, Math.max(0, (t - t0) / dur));
+    const e = 1 - Math.pow(1-k, 3);
+    cb(from + (to-from)*e);
+    if (k < 1) requestAnimationFrame(step); else cb(to);
+  })(t0);
+}
+
+DIMS.forEach((d,i)=>{
+  const target = inner + d.v*(R-inner-14);
+  setTimeout(()=>{
+    tween(inner, target, 900, len=>{
+      document.getElementById('petal'+i).setAttribute('d', petalPath(len));
+    });
+    tween(0, d.v, 900, v=>{
+      document.getElementById('bar'+i).style.width = (v*100).toFixed(1)+'%';
+      document.getElementById('num'+i).textContent = Math.round(v*100);
+    });
+  }, 120*i);
+});
+
+/* Φ 环 + 读数 */
+tween(0, PHI, 1400, v=>{
+  document.getElementById('phiVal').textContent = v.toFixed(3);
+  document.getElementById('phiArc').setAttribute('stroke-dashoffset', String(1118*(1-v*0.92)));
+});
+
+/* 计数：数字滚动到位后停，不持续跳动（持续跳动会变成噪音） */
+const counters = [['cCycle',1204],['cLearn',386],['cEdge',8913],['cMem',17]];
+counters.forEach(([id,to],i)=>setTimeout(()=>tween(0,to,1100,v=>{
+  document.getElementById(id).textContent = Math.round(v).toLocaleString('en-US');
+}), 200+i*90));
+
+/* 兜底：若 rAF 被节流/预览环境不推进时间，2.2s 后直接落到终值 —— 读数绝不能停在 0 */
+setTimeout(()=>{
+  TWEEN_DEAD = true;
+  DIMS.forEach((d,i)=>{
+    document.getElementById('petal'+i).setAttribute('d', petalPath(inner + d.v*(R-inner-14)));
+    document.getElementById('bar'+i).style.width = (d.v*100).toFixed(1)+'%';
+    document.getElementById('num'+i).textContent = Math.round(d.v*100);
+  });
+  document.getElementById('phiVal').textContent = PHI.toFixed(3);
+  document.getElementById('phiArc').setAttribute('stroke-dashoffset', String(1118*(1-PHI*0.92)));
+  counters.forEach(([id,to])=>document.getElementById(id).textContent = to.toLocaleString('en-US'));
+}, 2200);
+
+/* ── 触发循环（演示：只改状态文案，不伪造数值） ─────────────────── */
+const btn = document.getElementById('cycleBtn');
+btn.addEventListener('click', ()=>{
+  btn.disabled = true; btn.textContent = '循环中…';
+  setTimeout(()=>{
+    btn.disabled = false; btn.textContent = '触发一次 PSI 循环';
+    document.getElementById('moodName').textContent = '专注';
+    document.getElementById('phaseNow').textContent = 'phase: learning → focusing';
+  }, 1200);
+});
+document.getElementById('refreshBtn').addEventListener('click', ()=>{
+  document.getElementById('moodName').textContent = '平静';
+  document.getElementById('phaseNow').textContent = 'phase: learning';
+});
+</script>
+</body>
+</html>

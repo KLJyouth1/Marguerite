@@ -1,0 +1,484 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AgentAvatar · 状态视频规范（替换桌宠）</title>
+<link rel="stylesheet" href="../tokens/petal.css">
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:var(--mv-ink-050);color:var(--mv-text-hi);font-family:var(--mv-font-sans);
+  font-size:var(--mv-fs-sm);line-height:var(--mv-lh-body);-webkit-font-smoothing:antialiased}
+.wrap{max-width:1120px;margin:0 auto;padding:40px 28px 96px}
+.eyebrow{font-size:10px;letter-spacing:var(--mv-track-eyebrow);color:var(--mv-text-ghost);text-transform:uppercase;font-weight:500}
+h1{font-family:var(--mv-font-display);font-size:var(--mv-fs-2xl);font-weight:500;line-height:1.1;letter-spacing:var(--mv-track-display);margin:6px 0 10px}
+h2{font-family:var(--mv-font-display);font-size:var(--mv-fs-lg);font-weight:500;margin:0 0 12px}
+h3{font-size:var(--mv-fs-sm);font-weight:600;margin:0 0 8px}
+.lede{color:var(--mv-text-mid);max-width:64ch}
+.rule{height:1px;background:var(--mv-hairline);margin:36px 0}
+.mono{font-family:var(--mv-font-mono);font-variant-numeric:tabular-nums}
+section{margin-top:36px}
+.grid{display:grid;gap:14px}
+.card{background:var(--mv-ink-150);border:1px solid var(--mv-hairline);border-radius:var(--mv-r-card);padding:18px;box-shadow:var(--mv-elev-1)}
+.card--petal{border-radius:var(--mv-petal)}
+table{width:100%;border-collapse:collapse;font-size:var(--mv-fs-xs)}
+th,td{text-align:left;padding:9px 10px;border-bottom:1px solid var(--mv-hairline);vertical-align:top}
+th{font-weight:500;color:var(--mv-text-ghost);font-size:10px;letter-spacing:var(--mv-track-eyebrow);text-transform:uppercase}
+td b{font-weight:500;color:var(--mv-text-hi)}
+code{font-family:var(--mv-font-mono);font-size:.92em;background:var(--mv-ink-200);border-radius:5px;padding:1px 5px;color:var(--mv-chan-accent)}
+
+/* ── 演示舞台 ─────────────────────────────────────────────────────── */
+.stage{display:grid;grid-template-columns:220px minmax(0,1fr);gap:26px;align-items:start;
+  background:radial-gradient(60% 70% at 22% 30%, color-mix(in srgb,var(--mv-ink-250) 80%,transparent), var(--mv-ink-000) 78%);
+  border:1px solid var(--mv-hairline);border-radius:var(--mv-r-panel);padding:28px}
+.hero-av{justify-self:center}
+
+/* 组件本体：以下全部为可落地实现 */
+.av{position:relative;display:grid;place-items:center;border-radius:var(--mv-r-pill);isolation:isolate}
+.av__frame{position:relative;width:100%;height:100%;border-radius:inherit;overflow:hidden;
+  background:var(--mv-ink-000);box-shadow:0 0 0 1.5px color-mix(in srgb,var(--av-tone) 46%,transparent),
+             0 14px 44px -18px color-mix(in srgb,var(--av-tone) 64%,transparent);
+  transition:box-shadow var(--mv-dur-base) var(--mv-ease-standard)}
+.av__vid,.av__poster{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;border-radius:inherit}
+.av__vid{opacity:0;transition:opacity 720ms var(--mv-ease-fade)}
+.av__vid.is-live{opacity:1}
+.av__vid.is-out{opacity:0;transition-duration:600ms}
+.av__poster{opacity:1;transition:opacity 500ms var(--mv-ease-fade)}
+.av__poster.is-hidden{opacity:0}
+.av__hair{position:absolute;inset:-3px;border-radius:inherit;pointer-events:none;
+  background:conic-gradient(from 180deg, transparent 0 62%, color-mix(in srgb,var(--av-tone) 55%,transparent) 78%, transparent 92%);
+  mask:radial-gradient(farthest-side, transparent calc(100% - 3px), #000 calc(100% - 2px));
+  -webkit-mask:radial-gradient(farthest-side, transparent calc(100% - 3px), #000 calc(100% - 2px));
+  opacity:0;transition:opacity var(--mv-dur-base)}
+.av.is-running .av__hair{opacity:1;animation:spin var(--mv-dur-beat) linear infinite}
+@keyframes spin{to{transform:rotate(1turn)}}
+.av.is-breathing .av__frame{animation:breath 4600ms var(--mv-ease-standard) infinite}
+@keyframes breath{
+  0%,100%{box-shadow:0 0 0 1.5px color-mix(in srgb,var(--av-tone) 32%,transparent),0 10px 30px -18px color-mix(in srgb,var(--av-tone) 40%,transparent)}
+  50%{box-shadow:0 0 0 1.5px color-mix(in srgb,var(--av-tone) 62%,transparent),0 16px 54px -16px color-mix(in srgb,var(--av-tone) 72%,transparent)}}
+.av--160{width:160px;height:160px}.av--96{width:96px;height:96px}
+.av--56{width:56px;height:56px}.av--36{width:36px;height:36px}
+/* 失败：不出现破图，退回静帧 + 状态色环 */
+.av.is-failed .av__frame{box-shadow:0 0 0 1.5px color-mix(in srgb,var(--av-tone) 30%,transparent),inset 0 0 22px -8px color-mix(in srgb,var(--av-tone) 40%,transparent)}
+.av.is-failed .av__vid{display:none}
+
+.stage__meta{display:flex;flex-direction:column;gap:14px}
+.state-row{display:flex;align-items:center;gap:10px}
+.state-name{font-family:var(--mv-font-display);font-size:var(--mv-fs-xl);font-weight:500;line-height:1}
+.badge{display:inline-flex;align-items:center;gap:6px;height:24px;padding:0 9px;border-radius:var(--mv-r-pill);
+  font-size:10px;font-family:var(--mv-font-mono);border:1px solid var(--mv-hairline);color:var(--mv-text-mid);background:var(--mv-ink-200)}
+.badge i{width:5px;height:5px;border-radius:50%;background:currentColor}
+.kv{display:grid;grid-template-columns:96px 1fr;gap:6px 10px;font-size:var(--mv-fs-xs)}
+.kv dt{color:var(--mv-text-ghost)}
+.kv dd{color:var(--mv-text-mid);font-family:var(--mv-font-mono);font-size:11px}
+.state-picker{display:flex;flex-wrap:wrap;gap:6px}
+.state-picker button{font:inherit;font-size:var(--mv-fs-xs);color:var(--mv-text-mid);background:var(--mv-ink-200);
+  border:1px solid var(--mv-hairline);border-radius:var(--mv-r-pill);padding:6px 12px;cursor:pointer;
+  transition:color var(--mv-dur-fast),border-color var(--mv-dur-fast),background var(--mv-dur-fast)}
+.state-picker button:hover{color:var(--mv-text-hi);border-color:var(--mv-hairline-strong)}
+.state-picker button[aria-pressed="true"]{background:color-mix(in srgb,var(--tone,var(--mv-chan-accent)) 20%,var(--mv-ink-200));
+  border-color:color-mix(in srgb,var(--tone,var(--mv-chan-accent)) 46%,transparent);color:var(--mv-text-hi)}
+
+/* 降级开关 */
+.toggles{display:grid;grid-template-columns:repeat(auto-fit,minmax(228px,1fr));gap:10px}
+.toggle{display:flex;align-items:flex-start;gap:10px;padding:12px;border-radius:var(--mv-r-sm);
+  background:var(--mv-ink-150);border:1px solid var(--mv-hairline);cursor:pointer}
+.toggle:hover{border-color:var(--mv-hairline-strong)}
+.toggle input{appearance:none;width:32px;height:18px;border-radius:999px;background:var(--mv-ink-300);
+  position:relative;flex:none;cursor:pointer;transition:background var(--mv-dur-base)}
+.toggle input::after{content:"";position:absolute;top:2px;left:2px;width:14px;height:14px;border-radius:50%;
+  background:var(--mv-text-mid);transition:transform var(--mv-dur-base) var(--mv-ease-spring),background var(--mv-dur-base)}
+.toggle input:checked{background:color-mix(in srgb,var(--mv-chan-accent) 60%,var(--mv-ink-300))}
+.toggle input:checked::after{transform:translateX(14px);background:#fff}
+.toggle b{font-weight:500;font-size:var(--mv-fs-xs);display:block}
+.toggle span{font-size:11px;color:var(--mv-text-low);line-height:1.5}
+
+/* 时序图 */
+.timeline{display:flex;flex-direction:column;gap:8px;margin-top:6px}
+.tl-row{display:grid;grid-template-columns:120px minmax(0,1fr);align-items:center;gap:12px;font-size:11px}
+.tl-track{position:relative;height:22px;border-radius:5px;background:var(--mv-ink-200);overflow:hidden}
+.tl-bar{position:absolute;top:0;bottom:0;border-radius:4px;display:flex;align-items:center;padding:0 7px;
+  font-family:var(--mv-font-mono);font-size:10px;color:#08111F;white-space:nowrap}
+.tl-grid{position:absolute;inset:0;background-image:repeating-linear-gradient(90deg,var(--mv-hairline) 0 1px,transparent 1px 10%)}
+.legend{display:flex;gap:14px;flex-wrap:wrap;font-size:11px;color:var(--mv-text-low);margin-top:8px}
+.legend i{display:inline-block;width:8px;height:8px;border-radius:2px;margin-right:5px}
+
+/* 尺寸示例行 */
+.sizes{display:flex;align-items:flex-end;gap:22px;flex-wrap:wrap}
+.size-item{display:flex;flex-direction:column;align-items:center;gap:8px}
+.size-item span{font-family:var(--mv-font-mono);font-size:10px;color:var(--mv-text-ghost)}
+
+pre{background:var(--mv-ink-000);border:1px solid var(--mv-hairline);border-radius:var(--mv-r-sm);
+  padding:14px 16px;overflow:auto;font-family:var(--mv-font-mono);font-size:11.5px;line-height:1.75;color:var(--mv-text-mid)}
+pre b{color:var(--mv-chan-accent);font-weight:400}
+pre i{color:var(--mv-text-ghost);font-style:normal}
+.note{font-size:11.5px;color:var(--mv-text-low);border-left:2px solid var(--mv-hairline-strong);padding-left:12px;margin-top:10px}
+.tag{display:inline-block;font-family:var(--mv-font-mono);font-size:10px;padding:2px 7px;border-radius:999px;
+  background:var(--mv-ink-200);border:1px solid var(--mv-hairline);color:var(--mv-text-low);margin-right:5px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="eyebrow">COMPONENT SPEC · AgentAvatar</div>
+  <h1>状态视频，替代桌宠</h1>
+  <p class="lede">桌宠是一个「角色」，会抢注意力、需要养成、要渐变出表情骨骼。换成状态视频后，它是<b>仪表</b>：
+  一个 96px 以内的圆，只回答一件事 —— 智能体此刻在做什么。没有播放键、没有暂停键、没有切换键，
+  也永远不会有进度条：状态视频只表达质，不表达量；量交给旁边的文字读数。</p>
+
+  <div class="rule"></div>
+
+  <!-- ══ 现场演示 ══ -->
+  <section>
+    <div style="display:flex;align-items:baseline;gap:12px;margin-bottom:12px">
+      <h2 style="margin:0">现场演示</h2>
+      <span class="eyebrow">真实 &lt;video&gt; 双缓冲交叉淡入 · 下面的按钮是演示台，不是组件的一部分</span>
+    </div>
+
+    <div class="stage">
+      <div class="hero-av av av--160" id="heroAv"></div>
+      <div class="stage__meta">
+        <div class="state-row">
+          <span class="state-name" id="stateName">待机</span>
+          <span class="badge" id="stateSrc"><i></i>preload: auto</span>
+          <span class="badge" id="stateMode"><i></i>loop · muted · playsinline</span>
+        </div>
+        <dl class="kv">
+          <dt>视频源</dt><dd id="kvSrc">…</dd>
+          <dt>解码器</dt><dd id="kvDec">1 / 2 上限</dd>
+          <dt>组件控件</dt><dd>无（0 个可聚焦元素）</dd>
+          <dt>当前降级</dt><dd id="kvDeg">无</dd>
+        </dl>
+        <div class="state-picker" id="picker"></div>
+        <p class="note">切换状态时不会出现黑帧：新视频先 <span class="mono">play()</span> 成功、首帧就绪后才开始淡入，
+        旧视频在 600ms 内退到 0 再 <span class="mono">pause()</span>。两条淡入曲线刻意不等长，避免中间「双亮」显得脏。</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- ══ 状态映射 ══ -->
+  <section>
+    <h2>一、状态映射</h2>
+    <div class="card">
+      <table>
+        <thead><tr><th style="width:104px">状态</th><th style="width:76px">视频 tone</th><th>触发（真实事件源）</th><th style="width:130px">环 / 呼吸</th><th style="width:120px">主理人</th></tr></thead>
+        <tbody>
+          <tr><td><b>idle</b> 待机</td><td><span class="tag">#60A5FA</span></td><td>会话已连接、无进行中 run</td><td>呼吸 4600ms</td><td>侧栏底 / 顶栏</td></tr>
+          <tr><td><b>thinking</b> 思考</td><td><span class="tag">#8C7DF2</span></td><td>已发出请求，尚未收到首个 token（首包等待）</td><td>呼吸 4600ms</td><td>对话流气泡位</td></tr>
+          <tr><td><b>working</b> 执行</td><td><span class="tag">#60A5FA</span></td><td><span class="mono">run.step.started</span> → <span class="mono">run.finished</span></td><td>环旋转 1800ms</td><td>执行台 / 顶栏</td></tr>
+          <tr><td><b>waiting</b> 待确认</td><td><span class="tag">#E8B23A</span></td><td>PlanGate / 审批卡挂起</td><td>环脉冲 1800ms（不旋转）</td><td>对话流 / 通知</td></tr>
+          <tr><td><b>done</b> 完成</td><td><span class="tag">#39D7A2</span></td><td><span class="mono">run.finished{ok:true}</span> 后 4s 内</td><td>无（一次性 320ms 亮环）</td><td>消息头像</td></tr>
+          <tr><td><b>error</b> 失败</td><td><span class="tag">#FF6B6B</span></td><td><span class="mono">run.finished{ok:false}</span> / 连接断开</td><td>无</td><td>消息头像 / 顶栏</td></tr>
+        </tbody>
+      </table>
+      <p class="note">六个 tone 全部取自既有光谱六通道（<span class="mono">--mv-chan-*</span>），不新增色值 —— 这是「同源」的硬约束：
+      模式签名、状态通道、图表共用同一套色，主题切换时视频周边与文字一起变，不会出现「视频是蓝的、界面是橙的」。</p>
+    </div>
+  </section>
+
+  <!-- ══ 尺寸 ══ -->
+  <section>
+    <h2>二、四档尺寸与出现位置</h2>
+    <div class="card">
+      <div class="sizes" id="sizes"></div>
+      <table style="margin-top:16px">
+        <thead><tr><th style="width:80px">档位</th><th style="width:60px">直径</th><th>用法</th><th style="width:150px">同时可见上限</th></tr></thead>
+        <tbody>
+          <tr><td>xs</td><td class="mono">36</td><td>侧栏底、顶栏常驻、消息行首</td><td>3（超出只留顶栏那一个）</td></tr>
+          <tr><td>sm</td><td class="mono">56</td><td>检视栏、通知卡、任务行</td><td>2</td></tr>
+          <tr><td>md</td><td class="mono">96</td><td>空态、执行台主位、超脑速览</td><td>1</td></tr>
+          <tr><td>hero</td><td class="mono">160</td><td>官网首屏、超脑页、初次引导</td><td>1</td></tr>
+        </tbody>
+      </table>
+      <p class="note">同屏 >2 个会开始「抢注意力」：多个头像同时呼吸会让画面像心跳过速。规则是<b>只允许一个 hero/md 档</b>，
+      其余一律 xs 且关闭呼吸动画，只保留静态环。</p>
+    </div>
+  </section>
+
+  <!-- ══ 时序 ══ -->
+  <section>
+    <h2>三、切态时序（总预算 1.2s，永不黑帧）</h2>
+    <div class="card">
+      <div class="timeline" id="tl"></div>
+      <div class="legend"><span><i style="background:color-mix(in srgb,var(--mv-chan-accent) 70%,transparent)"></i>新视频</span>
+        <span><i style="background:color-mix(in srgb,var(--mv-text-mid) 55%,transparent)"></i>旧视频</span>
+        <span><i style="background:var(--mv-chan-warn)"></i>环 / 色温</span></div>
+      <p class="note">顺序不可交换：<b>准备 → 着色 → 淡入 → 淡出 → 回收</b>。若先淡出旧视频再准备新视频，
+      中间必然出现一帧黑底，在暗色界面上读起来像「闪了一下」。</p>
+    </div>
+  </section>
+
+  <!-- ══ 降级 ══ -->
+  <section>
+    <h2>四、三档降级（勾选即刻在演示区生效）</h2>
+    <div class="toggles">
+      <label class="toggle"><input type="checkbox" id="degFail">
+        <span><b>模拟加载失败</b><span>视频 404 / 解码错误。不弹 toast、不出破图：保留静帧 + 状态色环，连续 2 次失败后本会话不再重试。</span></span></label>
+      <label class="toggle"><input type="checkbox" id="degPerf">
+        <span><b>模拟低性能设备</b><span>掉帧判定触发（近 90 帧平均 &gt; 24ms）或 <span class="mono">hardwareConcurrency ≤ 4</span>：停播视频，改用静帧 + 呼吸光。</span></span></label>
+      <label class="toggle"><input type="checkbox" id="degMotion">
+        <span><b>模拟 reduced-motion</b><span>系统开启「减少动态效果」：只做 200ms 静帧淡入，不循环播放，不呼吸，不掉电。</span></span></label>
+    </div>
+    <div class="card" style="margin-top:12px">
+      <table>
+        <thead><tr><th style="width:150px">场景</th><th>表现</th><th style="width:170px">判据</th></tr></thead>
+        <tbody>
+          <tr><td><b>正常</b></td><td>双缓冲交叉淡入，状态间 720ms 过渡，静音无缝循环</td><td><span class="mono">prefers-reduced-motion: no-preference</span></td></tr>
+          <tr><td><b>加载失败</b></td><td>静帧 + 环；<span class="mono">poster</span> 必需；2 次失败落 <span class="mono">localStorage</span> 标记，本会话不再拉流</td><td><span class="mono">onerror</span> / <span class="mono">play()</span> reject</td></tr>
+          <tr><td><b>低性能</b></td><td>停播，静帧 + 呼吸光；环动画降为 <span class="mono">opacity</span> 而非 <span class="mono">transform</span>（不触发合成层重排）</td><td>90 帧滑动平均 &gt; 24ms 或 ≤4 核或 <span class="mono">deviceMemory ≤ 2</span></td></tr>
+          <tr><td><b>reduced-motion</b></td><td>永不播放；静帧间 200ms 交叉；无旋转、无呼吸</td><td><span class="mono">matchMedia('(prefers-reduced-motion: reduce)')</span></td></tr>
+          <tr><td><b>窗口不可见</b></td><td>全部 <span class="mono">pause()</span>，恢复可见时按当前状态续播</td><td><span class="mono">visibilitychange</span></td></tr>
+          <tr><td><b>离开首屏</b></td><td><span class="mono">IntersectionObserver</span> 判定不可见即停，避免 10 个历史消息同时解码</td><td>scroll 内消息行</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <!-- ══ 素材规格 ══ -->
+  <section>
+    <h2>五、素材规格（供动画/视频同学照做）</h2>
+    <div class="grid" style="grid-template-columns:1fr 1fr">
+      <div class="card card--petal">
+        <h3>文件</h3>
+        <table>
+          <tbody>
+            <tr><td>画幅</td><td class="mono">512 × 512（1:1），圆裁切，安全区 92%</td></tr>
+            <tr><td>时长</td><td class="mono">2.4 – 4.0 s，必须无缝循环</td></tr>
+            <tr><td>帧率</td><td class="mono">24 fps（状态视频不求顺滑，求「像呼吸」）</td></tr>
+            <tr><td>编码</td><td class="mono">H.264 baseline + WebM VP9 双份</td></tr>
+            <tr><td>体积</td><td class="mono">单条 ≤ 240 KB（96px 档 ≈ 40 KB 等效像素密度）</td></tr>
+            <tr><td>首尾</td><td class="mono">首帧 = 末帧（相位取整周）</td></tr>
+            <tr><td>亮度</td><td class="mono">峰值 ≤ 62% 白，避免在暗色界面里「跳出来」</td></tr>
+            <tr><td>音轨</td><td class="mono">无（<span class="mono">-an</span>），组件也永不 <span class="mono">unmute</span></td></tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="card card--petal">
+        <h3>构图</h3>
+        <ul style="list-style:none;display:flex;flex-direction:column;gap:8px;font-size:var(--mv-fs-xs);color:var(--mv-text-mid)">
+          <li><b style="color:var(--mv-text-hi)">中心发光体 + 定数花瓣</b>：瓣数跟模式签名一致（plan 1 / agent 2 / ensemble 3 / bloom 5 / omni 8），让「模式」和「生命体」共用一套几何语言。</li>
+          <li><b style="color:var(--mv-text-hi)">无镜头运动</b>：不做推拉摇移，只有相位旋转（每循环 1 周），这样循环看不出接缝。</li>
+          <li><b style="color:var(--mv-text-hi)">边缘压暗到 6% 以内</b>：圆裁切后不留亮边，避免和 1px 状态环打架。</li>
+          <li><b style="color:var(--mv-text-hi)">不用人脸、不用吉祥物</b>：一旦拟人，用户就会期待它有表情、有性格，回到桌宠的老问题。</li>
+        </ul>
+      </div>
+    </div>
+  </section>
+
+  <!-- ══ 实现 ══ -->
+  <section>
+    <h2>六、落地骨架</h2>
+    <div class="grid" style="grid-template-columns:1.15fr .85fr">
+      <div>
+        <pre><i>&lt;!-- webui/src/components/agent/AgentAvatar.vue --&gt;</i>
+&lt;div class="av" :class="[`av--${size}`, stateClass]" :style="{ '--av-tone': tone }"
+     role="img" :aria-label="`智能体状态：${label}`"&gt;
+  &lt;div class="av__frame"&gt;
+    &lt;img  class="av__poster" :src="posterOf(state)" :class="{ 'is-hidden': playing }" alt="" /&gt;
+    &lt;video v-for="slot in slots" :key="slot.id" ref="vids"
+           class="av__vid" :class="{ 'is-live': slot.live }"
+           :src="slot.src" muted playsinline loop preload="metadata"
+           @canplay="onCanPlay(slot)" @error="onError" /&gt;
+  &lt;/div&gt;
+  &lt;span class="av__hair" aria-hidden="true" /&gt;   <i>&lt;!-- 执行中才出现 --&gt;</i>
+&lt;/div&gt;</pre>
+        <p class="note">组件对外只有 <span class="mono">state / size</span> 两个 prop 和零个事件 —— 它是只读仪表。
+        任何「点头像切换形态」的需求都应被拒绝：那是控件的语义，会诱导误触。</p>
+      </div>
+      <div class="card">
+        <h3>资源与预算</h3>
+        <table>
+          <tbody>
+            <tr><td>解码并发</td><td class="mono">≤ 2 个 video 元素常驻</td></tr>
+            <tr><td>预取</td><td class="mono">idle 立即；其余在进入该状态前 1.5s 或首屏可见时 <span class="mono">preload=metadata</span></td></tr>
+            <tr><td>回收</td><td class="mono">淡出后 5s 清 <span class="mono">src</span>（<span class="mono">removeAttribute('src'); load()</span>）</td></tr>
+            <tr><td>内存上限</td><td class="mono">同时活跃解码 ≈ 2 × 512² → &lt; 6 MB</td></tr>
+            <tr><td>GPU</td><td class="mono">仅 <span class="mono">opacity</span> 动画；环用 <span class="mono">conic-gradient + mask</span>，不引 SVG 滤镜</td></tr>
+            <tr><td>无障碍</td><td class="mono">role="img" + aria-label；状态变化走既有 <span class="mono">StatusLiveRegion</span></td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <p class="note" style="margin-top:36px">本页六个循环是 ffmpeg 合成的<b>占位素材</b>（256²/3s/12KB），
+  用来验证「双缓冲交叉淡入 + 无缝循环 + 降级」三件事；正式素材按上面第五节规格重出。</p>
+</div>
+
+<script>
+/* ══ 状态视频控制器（生产逻辑的 1:1 精简实现） ═══════════════════════ */
+const STATES = {
+  idle:     { label:'待机',   tone:'var(--mv-chan-accent)', breath:true,  running:false, src:'idle' },
+  thinking: { label:'思考中', tone:'var(--mv-chan-queued)', breath:true,  running:false, src:'thinking' },
+  working:  { label:'执行中', tone:'var(--mv-chan-accent)', breath:false, running:true,  src:'working' },
+  waiting:  { label:'等待确认', tone:'var(--mv-chan-warn)',  breath:false, running:false, src:'waiting' },
+  done:     { label:'已完成', tone:'var(--mv-chan-ok)',     breath:false, running:false, src:'done' },
+  error:    { label:'失败',   tone:'var(--mv-chan-danger)', breath:false, running:false, src:'error' },
+};
+const MEDIA = '../assets/media/avatar/';
+const deg = { fail:false, perf:false, motion:matchMedia('(prefers-reduced-motion: reduce)').matches };
+
+class AgentAvatar {
+  constructor(root, size){
+    this.root = root; this.size = size; this.state = 'idle';
+    this.decoders = 0; this.failCount = 0;
+    this.root.innerHTML = `
+      <div class="av__frame">
+        <img class="av__poster" alt="" />
+        <video class="av__vid" muted playsinline loop preload="metadata" webkit-playsinline></video>
+        <video class="av__vid" muted playsinline loop preload="metadata" webkit-playsinline></video>
+      </div>
+      <span class="av__hair" aria-hidden="true"></span>`;
+    this.poster = root.querySelector('.av__poster');
+    this.vids = [...root.querySelectorAll('.av__vid')];
+    this.active = 0;
+    this.paint(true);
+  }
+  /* 是否应该「动」—— 三档降级统一在这里判定，渲染层不各自判断 */
+  get motionOff(){ return deg.motion || deg.perf; }
+
+  paint(immediate){
+    const cfg = STATES[this.state];
+    this.root.style.setProperty('--av-tone', cfg.tone);
+    this.root.classList.toggle('is-breathing', cfg.breath && !this.motionOff);
+    this.root.classList.toggle('is-running', cfg.running && !this.motionOff);
+    this.root.setAttribute('aria-label', `智能体状态：${cfg.label}`);
+
+    /* ① 静帧永远先到位 —— 这是所有降级的共同退路 */
+    const posterUrl = `${MEDIA}${cfg.src}.poster.jpg`;
+    if (this.poster.getAttribute('src') !== posterUrl){
+      this.poster.src = posterUrl;
+      this.poster.classList.remove('is-hidden');
+    }
+
+    if (this.motionOff || deg.fail){ this.stopAll(); return; }
+
+    /* ② 双缓冲：在「非活跃」槽里预载新视频 */
+    const cur = this.vids[this.active];
+    const next = this.vids[1 - this.active];
+    this.active = 1 - this.active;
+
+    const url = `${MEDIA}${cfg.src}.mp4`;
+    if (next.getAttribute('src') !== url){
+      next.setAttribute('src', url);
+      next.load();
+    }
+    const go = () => {
+      const p = next.play();
+      if (!p) return this.commit(next, cur, immediate);
+      p.then(()=> this.commit(next, cur, immediate))
+       .catch(()=> this.fail(next));
+    };
+    if (next.readyState >= 2) go(); else next.addEventListener('canplay', go, { once:true });
+  }
+  commit(next, cur, immediate){
+    if (immediate){ next.style.transition='none'; next.classList.add('is-live'); }
+    else next.classList.add('is-live');
+    this.poster.classList.add('is-hidden');
+    next.classList.remove('is-out');
+    cur.classList.remove('is-live'); cur.classList.add('is-out');
+    setTimeout(()=>{ cur.pause(); }, 620);       /* 等淡出走完再停，避免视觉上「被掐断」 */
+    setTimeout(()=>{ if (immediate) next.style.transition=''; }, 60);
+  }
+  fail(vid){
+    this.failCount++;
+    this.root.classList.add('is-failed');
+    this.poster.classList.remove('is-hidden');
+    vid.classList.remove('is-live');
+    if (this.failCount >= 2) deg.fail = true;
+  }
+  stopAll(){
+    this.vids.forEach(v=>{ v.classList.remove('is-live'); v.pause(); });
+    this.poster.classList.remove('is-hidden');
+    if (deg.fail) this.root.classList.add('is-failed');
+    else this.root.classList.remove('is-failed');
+  }
+  set(next){ if (STATES[next]) { this.state = next; this.paint(false); } }
+}
+
+/* ══ 装配演示 ══════════════════════════════════════════════════════ */
+const hero = new AgentAvatar(document.getElementById('heroAv'), 160);
+
+const picker = document.getElementById('picker');
+Object.entries(STATES).forEach(([k,v])=>{
+  const b = document.createElement('button');
+  b.type='button'; b.textContent = v.label; b.dataset.state = k;
+  b.style.setProperty('--tone', v.tone);
+  b.setAttribute('aria-pressed', String(k==='idle'));
+  b.addEventListener('click', ()=>{
+    hero.set(k);
+    picker.querySelectorAll('button').forEach(x=>x.setAttribute('aria-pressed', String(x===b)));
+    syncMeta(k);
+  });
+  picker.appendChild(b);
+});
+
+function syncMeta(k){
+  const cfg = STATES[k];
+  document.getElementById('stateName').textContent = cfg.label;
+  document.getElementById('kvSrc').textContent = `${cfg.src}.{mp4,poster.jpg}`;
+  document.getElementById('stateSrc').innerHTML = `<i></i>preload: ${k==='idle'?'auto':'metadata'}`;
+  document.getElementById('kvDec').textContent = hero.motionOff || deg.fail ? '0 / 2 上限（已停播）' : '1 / 2 上限';
+  const d = [deg.fail&&'加载失败', deg.perf&&'低性能', deg.motion&&'reduced-motion'].filter(Boolean);
+  document.getElementById('kvDeg').textContent = d.length ? d.join(' · ') : '无';
+  hero.forceMeta = true;
+}
+
+/* 尺寸示例 */
+const sizesBox = document.getElementById('sizes');
+[['xs',36],['sm',56],['md',96],['hero',160]].forEach(([k,px])=>{
+  const d = document.createElement('div'); d.className='size-item';
+  const av = document.createElement('div'); av.className = `av av--${px}`;
+  d.appendChild(av); d.insertAdjacentHTML('beforeend', `<span>${k} · ${px}px</span>`);
+  sizesBox.appendChild(d);
+  const inst = new AgentAvatar(av, px);
+  setTimeout(()=>inst.set(px>=96?'working':'idle'), 120);
+});
+
+/* 时序图：把四条轨道画出来（1px = 1ms 视觉上不便读，故按 0–1200ms 定比例） */
+const TL = [
+  ['新视频准备', 0, 260, 'color-mix(in srgb,var(--mv-chan-accent) 70%,transparent)', 'load + canplay'],
+  ['着色（环 / tone）', 0, 260, 'var(--mv-chan-warn)', '0 → 100%'],
+  ['新视频淡入', 260, 720, 'color-mix(in srgb,var(--mv-chan-accent) 70%,transparent)', 'opacity 0→1 · 720ms'],
+  ['旧视频淡出', 380, 600, 'color-mix(in srgb,var(--mv-text-mid) 55%,transparent)', 'opacity 1→0 · 600ms'],
+  ['旧视频回收', 980, 220, 'var(--mv-ink-300)', 'pause() → 5s 后清 src'],
+];
+document.getElementById('tl').innerHTML = TL.map(([name,start,dur,color,label])=>`
+  <div class="tl-row"><span style="color:var(--mv-text-low)">${name}</span>
+    <div class="tl-track"><div class="tl-grid"></div>
+      <div class="tl-bar" style="left:${(start/1200*100).toFixed(2)}%;width:${(dur/1200*100).toFixed(2)}%;background:${color};color:#08111F">${label}</div>
+    </div></div>`).join('') +
+  `<div class="tl-row"><span></span><div class="tl-track" style="background:transparent;height:16px">
+     <div class="tl-grid"></div>
+     ${[0,200,400,600,800,1000,1200].map(t=>`<span style="position:absolute;left:${(t/1200*100).toFixed(2)}%;transform:translateX(${t===0?'0':t===1200?'-100%':'-50%'});font-family:var(--mv-font-mono);font-size:9px;color:var(--mv-text-ghost);top:2px">${t}ms</span>`).join('')}
+   </div></div>`;
+
+/* 降级开关 */
+['fail','perf','motion'].forEach(k=>{
+  const el = document.getElementById('deg'+k[0].toUpperCase()+k.slice(1));
+  el.addEventListener('change', ()=>{
+    deg[k] = el.checked;
+    if (k!=='fail') hero.failCount = 0;
+    hero.paint(false);
+    syncMeta(hero.state);
+  });
+});
+matchMedia('(prefers-reduced-motion: reduce)').addEventListener('change', e=>{
+  deg.motion = e.matches; hero.paint(false); syncMeta(hero.state);
+});
+
+syncMeta('idle');
+
+/* 演出一小段：让观众看到交叉淡入真实发生 */
+let step = 0;
+const DEMO = ['idle','thinking','working','waiting','done'];
+setInterval(()=>{
+  if (document.hidden) return;
+  step = (step+1) % (DEMO.length*2);
+  const k = DEMO[Math.floor(step/2)];
+  hero.set(k); syncMeta(k);
+  picker.querySelectorAll('button').forEach(x=>x.setAttribute('aria-pressed', String(x.dataset.state===k)));
+  setInterval(()=>{}, 1); /* noop */
+}, 3000);
+</script>
+</body>
+</html>

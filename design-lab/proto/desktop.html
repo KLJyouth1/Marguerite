@@ -1,0 +1,728 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Marguerite · 桌面端外壳与各模式布局 · 高保真原型</title>
+<link rel="stylesheet" href="../tokens/petal.css">
+<style>
+/* ══════════════════════════════════════════════════════════════════════
+   原型专用：只负责「把 token 摆成一个可点的外壳」。
+   任何这里出现的颜色都必须来自 var(--mv-*)。
+   ══════════════════════════════════════════════════════════════════════ */
+*{box-sizing:border-box;margin:0;padding:0}
+[hidden]{display:none!important}
+html,body{height:100%}
+body{
+  background:var(--mv-ink-000);color:var(--mv-text-hi);
+  font-family:var(--mv-font-sans);font-size:var(--mv-fs-sm);line-height:var(--mv-lh-body);
+  -webkit-font-smoothing:antialiased;overflow:hidden;
+}
+::selection{background:color-mix(in srgb,var(--mv-chan-accent) 34%,transparent)}
+.mono{font-family:var(--mv-font-mono);font-variant-numeric:tabular-nums}
+.disp{font-family:var(--mv-font-display)}
+
+/* ── 顶部「设计台」条：原型专用，不属于产品 ───────────────────────── */
+.bench{
+  position:fixed;left:0;right:0;top:0;height:44px;z-index:100;
+  display:flex;align-items:center;gap:var(--mv-sp-4);padding:0 var(--mv-sp-4);
+  background:var(--mv-ink-000);border-bottom:1px solid var(--mv-hairline);
+}
+.bench__tag{font-family:var(--mv-font-mono);font-size:var(--mv-fs-micro);letter-spacing:.1em;color:var(--mv-text-low);white-space:nowrap}
+.bench__group{display:flex;align-items:center;gap:2px;padding:2px;border-radius:var(--mv-r-pill);background:var(--mv-ink-150);border:1px solid var(--mv-hairline)}
+.bench button{
+  font:inherit;font-size:var(--mv-fs-micro);color:var(--mv-text-low);background:none;border:0;
+  padding:5px 11px;border-radius:var(--mv-r-pill);cursor:pointer;white-space:nowrap;
+  transition:color var(--mv-dur-fast) var(--mv-ease-standard),background var(--mv-dur-fast) var(--mv-ease-standard);
+}
+.bench button:hover{color:var(--mv-text-hi)}
+.bench button[aria-pressed="true"]{background:var(--mv-ink-300);color:var(--mv-text-hi)}
+.bench__hint{margin-left:auto;font-size:var(--mv-fs-micro);color:var(--mv-text-ghost)}
+
+/* ── 外壳 ─────────────────────────────────────────────────────────── */
+.shell{
+  position:fixed;inset:44px 0 0 0;display:grid;
+  grid-template-columns:var(--mv-side) minmax(0,1fr);
+  gap:0;padding:10px;background:var(--mv-ground);
+  transition:grid-template-columns var(--mv-dur-enter) var(--mv-ease-out);
+}
+.shell[data-rail="1"]{grid-template-columns:var(--mv-rail) minmax(0,1fr)}
+
+/* 环境光：唯一光源在左上 12°，整屏只此一处 */
+.aura{position:fixed;inset:44px 0 0 0;pointer-events:none;z-index:0;
+  background:
+    radial-gradient(36% 42% at 18% 6%, color-mix(in srgb,var(--mv-mode-tone,var(--mv-chan-accent)) 13%,transparent), transparent 72%),
+    radial-gradient(30% 36% at 96% 96%, color-mix(in srgb,var(--mv-chan-strike) 6%,transparent), transparent 74%);
+  transition:background var(--mv-dur-slow,600ms) var(--mv-ease-fade);
+}
+/* 颗粒：0.045，只压「地」，不压「层」 */
+.grain{position:fixed;inset:0;pointer-events:none;z-index:1;opacity:var(--mv-grain-opacity);
+  background-image:radial-gradient(rgba(255,255,255,.6) .5px,transparent .5px);background-size:3px 3px}
+
+/* ── 侧栏 ─────────────────────────────────────────────────────────── */
+.side{
+  position:relative;z-index:3;display:flex;flex-direction:column;gap:2px;
+  padding:10px 8px;border-radius:var(--mv-r-panel);
+  background:var(--mv-glass-fill);border:1px solid var(--mv-hairline);
+  box-shadow:var(--mv-elev-1);overflow:hidden;
+}
+.brand{display:flex;align-items:center;gap:9px;padding:6px 6px 14px}
+.brand__mark{width:22px;height:22px;flex:none}
+.brand__name{font-family:var(--mv-font-display);font-size:var(--mv-fs-xs);font-weight:500;letter-spacing:.2em}
+.brand__ver{margin-left:auto;font-family:var(--mv-font-mono);font-size:var(--mv-fs-micro);color:var(--mv-text-ghost)}
+.shell[data-rail="1"] .brand__name,
+.shell[data-rail="1"] .brand__ver,
+.shell[data-rail="1"] .nav__label,
+.shell[data-rail="1"] .nav__kbd,
+.shell[data-rail="1"] .navgroup__title,
+.shell[data-rail="1"] .side__foot-label,
+.shell[data-rail="1"] .avatar-meta{display:none}
+.shell[data-rail="1"] .nav,
+.shell[data-rail="1"] .brand{justify-content:center;padding-inline:0}
+
+.nav{display:flex;align-items:center;gap:9px;height:32px;padding:0 8px;border-radius:var(--mv-r-sm);
+  color:var(--mv-text-mid);cursor:pointer;position:relative;flex:none;
+  transition:background var(--mv-dur-fast) var(--mv-ease-standard),color var(--mv-dur-fast) var(--mv-ease-standard)}
+.nav:hover{background:var(--mv-ink-200);color:var(--mv-text-hi)}
+.nav[aria-current="page"]{background:var(--mv-ink-200);color:var(--mv-text-hi)}
+/* 选中：左侧 2px 模式色 + 一线光（唯一装饰动效，且只在「当前」出现） */
+.nav[aria-current="page"]::before{
+  content:"";position:absolute;left:0;top:7px;bottom:7px;width:2px;border-radius:2px;
+  background:var(--mv-mode-tone,var(--mv-chan-accent));
+}
+.nav[aria-current="page"]::after{
+  content:"";position:absolute;left:0;right:0;bottom:0;height:1px;background:var(--mv-light-line);
+  background-size:200% 100%;opacity:.55;animation:travel 3.6s var(--mv-ease-standard) infinite;
+}
+@keyframes travel{0%{background-position:120% 0}100%{background-position:-120% 0}}
+.nav svg{width:16px;height:16px;flex:none;stroke:currentColor;fill:none;stroke-width:1.6;opacity:.9}
+.nav__label{font-size:var(--mv-fs-sm);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.nav__kbd{margin-left:auto;font-family:var(--mv-font-mono);font-size:10px;color:var(--mv-text-ghost)}
+.navgroup{margin-top:14px;padding:0 8px 5px;display:flex;align-items:center;gap:6px}
+.navgroup__title{font-size:10px;letter-spacing:var(--mv-track-eyebrow);color:var(--mv-text-ghost);text-transform:uppercase}
+.navgroup__count{margin-left:auto;font-family:var(--mv-font-mono);font-size:10px;color:var(--mv-text-ghost)}
+.side__spacer{flex:1;min-height:12px}
+
+/* 侧栏底部：状态视频头像（小档，唯一常驻的「生命体」位） */
+.side__foot{display:flex;align-items:center;gap:10px;padding:9px 8px;border-radius:var(--mv-r-md);
+  background:var(--mv-ink-150);border:1px solid var(--mv-hairline);cursor:pointer}
+.side__foot:hover{background:var(--mv-ink-200)}
+.avatar-meta{min-width:0;flex:1}
+.avatar-meta__state{font-size:var(--mv-fs-sm);color:var(--mv-text-hi);white-space:nowrap}
+.avatar-meta__sub{font-family:var(--mv-font-mono);font-size:10px;color:var(--mv-text-low);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+
+/* ── 状态视频（AgentAvatar）：无任何控件 ─────────────────────────── */
+.av{position:relative;flex:none;display:grid;place-items:center;border-radius:var(--mv-r-pill);
+  isolation:isolate;--mv-av-tone:var(--mv-mode-tone,var(--mv-chan-accent))}
+.av__frame{position:relative;width:100%;height:100%;border-radius:inherit;overflow:hidden;
+  background:var(--mv-ink-000);box-shadow:0 0 0 var(--mv-avatar-ring-w) color-mix(in srgb,var(--mv-av-tone) 45%,transparent),
+             0 8px 26px -12px color-mix(in srgb,var(--mv-av-tone) 60%,transparent)}
+.av__video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;
+  opacity:0;transition:opacity var(--mv-dur-fade) var(--mv-ease-fade)}
+.av__video.is-live{opacity:1}
+.av__poster{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;opacity:1;
+  transition:opacity var(--mv-dur-fade) var(--mv-ease-fade)}
+.av__poster.is-hidden{opacity:0}
+/* 呼吸：只在 idle / thinking 这类「无进度」状态，周期 4600ms */
+.av.is-breathing .av__frame{animation:breath var(--mv-dur-breath) var(--mv-ease-standard) infinite}
+@keyframes breath{0%,100%{box-shadow:0 0 0 var(--mv-avatar-ring-w) color-mix(in srgb,var(--mv-av-tone) 34%,transparent),0 8px 22px -14px color-mix(in srgb,var(--mv-av-tone) 40%,transparent)}
+50%{box-shadow:0 0 0 var(--mv-avatar-ring-w) color-mix(in srgb,var(--mv-av-tone) 66%,transparent),0 10px 34px -12px color-mix(in srgb,var(--mv-av-tone) 66%,transparent)}}
+.av--36{width:36px;height:36px}
+.av--56{width:56px;height:56px}
+.av--96{width:96px;height:96px}
+
+/* ── 主区 ─────────────────────────────────────────────────────────── */
+.main{position:relative;z-index:2;display:grid;grid-template-rows:var(--mv-topbar) minmax(0,1fr) var(--mv-statusbar);
+  min-width:0;margin-left:10px;border-radius:var(--mv-r-panel);overflow:hidden;
+  background:var(--mv-desk);border:1px solid var(--mv-hairline);box-shadow:var(--mv-elev-1)}
+
+/* 顶栏：52px，左侧面包屑 + 中间模式胶囊 + 右侧读数 */
+.topbar{display:flex;align-items:center;gap:var(--mv-sp-3);padding:0 14px;
+  border-bottom:1px solid var(--mv-hairline);background:color-mix(in srgb,var(--mv-ink-100) 86%,transparent)}
+.crumbs{display:flex;align-items:center;gap:7px;font-size:var(--mv-fs-sm);color:var(--mv-text-low);min-width:0}
+.crumbs b{color:var(--mv-text-hi);font-weight:500}
+.crumbs i{color:var(--mv-text-ghost);font-style:normal}
+.pill{display:inline-flex;align-items:center;gap:6px;height:var(--mv-pill-h);padding:0 11px;
+  border-radius:var(--mv-r-pill);background:var(--mv-ink-200);border:1px solid var(--mv-hairline);
+  font-size:var(--mv-fs-xs);color:var(--mv-text-mid);white-space:nowrap;cursor:pointer;
+  transition:background var(--mv-dur-fast),color var(--mv-dur-fast),border-color var(--mv-dur-fast)}
+.pill:hover{color:var(--mv-text-hi);border-color:var(--mv-hairline-strong)}
+.pill--mode{background:color-mix(in srgb,var(--mv-mode-tone) 14%,var(--mv-ink-200));
+  border-color:color-mix(in srgb,var(--mv-mode-tone) 34%,transparent);color:var(--mv-text-hi)}
+.pill__dot{width:6px;height:6px;border-radius:50%;background:var(--mv-mode-tone);flex:none}
+.topbar__right{margin-left:auto;display:flex;align-items:center;gap:8px}
+.readout{display:flex;align-items:baseline;gap:5px;font-family:var(--mv-font-mono);font-size:var(--mv-fs-micro);color:var(--mv-text-low)}
+.readout b{color:var(--mv-text-hi);font-weight:500}
+
+/* 模式签名（瓣数）：一个 18px 的 SVG，模式切换时瓣数变化 —— 低成本识别符 */
+.sigil{width:18px;height:18px;flex:none}
+
+/* ── 工作区三栏 ───────────────────────────────────────────────────── */
+.workspace{display:grid;grid-template-columns:minmax(0,1fr) var(--mv-inspector);min-height:0;overflow:hidden}
+.workspace[data-cols="1"]{grid-template-columns:minmax(0,1fr)}
+.workspace[data-cols="2"]{grid-template-columns:minmax(0,1fr) 300px}
+.pane{min-width:0;min-height:0;overflow:auto;padding:var(--mv-gutter);scrollbar-width:thin}
+.pane--chat{display:flex;flex-direction:column;gap:14px;overflow:hidden}
+.pane__scroll{flex:1;min-height:0;overflow:auto;scrollbar-width:thin}
+.pane--split{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,.85fr);gap:var(--mv-gutter);overflow:hidden;padding:0}
+.pane--split>*{min-height:0;overflow:auto;padding:var(--mv-gutter)}
+.inspector{border-left:1px solid var(--mv-hairline);background:color-mix(in srgb,var(--mv-ink-050) 55%,transparent);
+  padding:var(--mv-gutter);display:flex;flex-direction:column;gap:14px;overflow:auto;min-height:0}
+
+/* 段落眉 */
+.eyebrow{font-size:10px;letter-spacing:var(--mv-track-eyebrow);color:var(--mv-text-ghost);text-transform:uppercase;font-weight:500}
+.h-page{font-family:var(--mv-font-display);font-size:var(--mv-fs-2xl);font-weight:500;line-height:var(--mv-lh-tight);letter-spacing:var(--mv-track-display)}
+
+/* 消息 / 卡片：瓣角指向「来处」（用户 = 右下收口；代理 = 左下收口） */
+.msg{max-width:62ch;padding:12px 14px;border-radius:var(--mv-petal);background:var(--mv-ink-150);
+  border:1px solid var(--mv-hairline);font-size:var(--mv-fs-base);line-height:var(--mv-lh-body);color:var(--mv-text-hi)}
+.msg--user{margin-left:auto;border-radius:var(--mv-r-lg) var(--mv-r-lg) 6px var(--mv-r-lg);
+  background:color-mix(in srgb,var(--mv-chan-accent) 12%,var(--mv-ink-150));
+  border-color:color-mix(in srgb,var(--mv-chan-accent) 22%,transparent)}
+/* 等待态不用骨架条铺满，而是三点 + 一句真话：进度不可知时不要假装有进度条 */
+.msg--ghost{display:flex;align-items:center;gap:10px;background:transparent;border-style:dashed;
+  border-color:var(--mv-hairline-strong);font-size:var(--mv-fs-sm)}
+.dots{display:inline-flex;gap:3px}
+.dots i{width:4px;height:4px;border-radius:50%;background:var(--mv-mode-tone);opacity:.35;
+  animation:dot 1.4s var(--mv-ease-standard) infinite}
+.dots i:nth-child(2){animation-delay:.16s}.dots i:nth-child(3){animation-delay:.32s}
+@keyframes dot{0%,100%{opacity:.28;transform:translateY(0)}50%{opacity:1;transform:translateY(-2px)}}
+.thread{display:flex;flex-direction:column;gap:14px;max-width:760px;margin:0 auto}
+.thread__head{display:flex;align-items:center;gap:9px;margin-bottom:2px}
+.thread__who{font-size:var(--mv-fs-xs);color:var(--mv-text-low)}
+.thread__time{font-family:var(--mv-font-mono);font-size:10px;color:var(--mv-text-ghost)}
+
+/* 执行中的「一线光」读数条 */
+.livebar{display:flex;align-items:center;gap:10px;padding:8px 12px;border-radius:var(--mv-r-sm);
+  background:color-mix(in srgb,var(--mv-mode-tone) 8%,var(--mv-ink-150));border:1px solid var(--mv-hairline);
+  font-family:var(--mv-font-mono);font-size:var(--mv-fs-micro);color:var(--mv-text-mid)}
+.livebar__line{flex:1;height:1px;background:var(--mv-light-line);background-size:200% 100%;
+  animation:travel 2.4s linear infinite}
+.livebar b{color:var(--mv-mode-tone);font-weight:500}
+
+/* 卡片 */
+.card{background:var(--mv-ink-150);border:1px solid var(--mv-hairline);border-radius:var(--mv-r-card);
+  padding:14px;box-shadow:var(--mv-elev-1)}
+.card--petal{border-radius:var(--mv-petal)}
+.card__hd{display:flex;align-items:center;gap:8px;margin-bottom:10px}
+.card__title{font-size:var(--mv-fs-base);font-weight:500}
+.card__meta{margin-left:auto;font-family:var(--mv-font-mono);font-size:10px;color:var(--mv-text-ghost)}
+.metric{display:flex;flex-direction:column;gap:2px}
+.metric__v{font-family:var(--mv-font-display);font-size:var(--mv-fs-xl);font-weight:500;font-variant-numeric:tabular-nums;line-height:1}
+.metric__k{font-size:10px;color:var(--mv-text-low)}
+
+/* 计划板（plan 模式） */
+.board{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;height:100%}
+.col{display:flex;flex-direction:column;gap:8px;min-height:0}
+.col__hd{display:flex;align-items:center;gap:6px;font-size:10px;letter-spacing:var(--mv-track-eyebrow);
+  color:var(--mv-text-ghost);text-transform:uppercase;padding-bottom:6px;border-bottom:1px solid var(--mv-hairline)}
+.col__hd b{margin-left:auto;font-family:var(--mv-font-mono);color:var(--mv-text-low);font-weight:400}
+.task{padding:10px 11px;border-radius:var(--mv-petal-sm);background:var(--mv-ink-150);
+  border:1px solid var(--mv-hairline);font-size:var(--mv-fs-sm);color:var(--mv-text-hi);cursor:grab}
+.task:hover{border-color:var(--mv-hairline-strong);background:var(--mv-ink-200)}
+.task__meta{display:flex;align-items:center;gap:6px;margin-top:7px;font-family:var(--mv-font-mono);font-size:10px;color:var(--mv-text-ghost)}
+.task--run{border-color:color-mix(in srgb,var(--mv-mode-tone) 40%,transparent);
+  background:color-mix(in srgb,var(--mv-mode-tone) 8%,var(--mv-ink-150))}
+
+/* 执行日志（doit 模式） */
+.log{font-family:var(--mv-font-mono);font-size:var(--mv-fs-xs);line-height:1.75;color:var(--mv-text-mid)}
+.log__row{display:grid;grid-template-columns:52px 58px minmax(0,1fr);gap:10px;padding:2px 0}
+.log__t{color:var(--mv-text-ghost)}
+.log__tag{font-size:10px;letter-spacing:.04em;text-transform:uppercase}
+.log__tag--ok{color:var(--mv-chan-ok)} .log__tag--run{color:var(--mv-chan-accent)}
+.log__tag--warn{color:var(--mv-chan-warn)} .log__tag--dim{color:var(--mv-text-ghost)}
+
+/* 刻度（Scale）：时间轴 / 进度 / 频谱共用一种纹理 */
+.scale{display:grid;grid-auto-flow:column;gap:0;height:26px;align-items:end;
+  border-bottom:1px solid var(--mv-hairline);position:relative}
+.scale i{display:block;width:1px;background:var(--mv-hairline-strong);height:5px}
+.scale i:nth-child(5n+1){height:11px}
+.bars{display:flex;align-items:flex-end;gap:2px;height:34px}
+.bars i{flex:1;background:color-mix(in srgb,var(--mv-mode-tone) 42%,transparent);border-radius:1px;min-height:3px}
+
+/* 输入胶囊（composer） */
+.composer{margin:0 auto;max-width:760px;width:100%;border-radius:var(--mv-r-modal);
+  background:var(--mv-glass-fill-hi);backdrop-filter:blur(var(--mv-glass-blur)) saturate(var(--mv-glass-sat));
+  -webkit-backdrop-filter:blur(var(--mv-glass-blur)) saturate(var(--mv-glass-sat));
+  border:1px solid var(--mv-hairline-strong);box-shadow:var(--mv-elev-2);padding:10px 12px 10px 14px}
+.composer__row{display:flex;align-items:center;gap:10px}
+.composer__input{flex:1;font-size:var(--mv-fs-base);color:var(--mv-text-low);padding:6px 0}
+.composer__tools{display:flex;align-items:center;gap:6px;margin-top:8px;padding-top:9px;border-top:1px solid var(--mv-hairline);
+  flex-wrap:wrap;overflow:hidden}
+.chip{display:inline-flex;align-items:center;gap:5px;height:26px;padding:0 9px;border-radius:var(--mv-r-pill);
+  background:var(--mv-ink-200);border:1px solid var(--mv-hairline);font-size:var(--mv-fs-micro);color:var(--mv-text-mid);
+  white-space:nowrap;flex:none}
+.chip--send{margin-left:auto;width:28px;height:28px;padding:0;justify-content:center;border-radius:50%;
+  background:var(--mv-chan-accent);color:#08111F;border:0}
+.chip--send svg{width:14px;height:14px;stroke:currentColor;fill:none;stroke-width:2}
+
+/* 状态条 */
+.statusbar{display:flex;align-items:center;gap:14px;padding:0 14px;border-top:1px solid var(--mv-hairline);
+  font-family:var(--mv-font-mono);font-size:10px;color:var(--mv-text-ghost);background:color-mix(in srgb,var(--mv-ink-050) 60%,transparent)}
+.statusbar b{color:var(--mv-text-low);font-weight:400}
+.statusbar__dot{width:5px;height:5px;border-radius:50%;background:var(--mv-chan-ok)}
+.statusbar__right{margin-left:auto;display:flex;gap:14px}
+
+/* ── APP 网格（应用启动器） ───────────────────────────────────────── */
+.apps{display:grid;grid-template-columns:repeat(auto-fill,minmax(212px,1fr));gap:12px}
+.app{position:relative;display:flex;flex-direction:column;gap:10px;padding:15px;min-height:132px;
+  border-radius:var(--mv-petal);background:var(--mv-ink-150);border:1px solid var(--mv-hairline);
+  cursor:pointer;overflow:hidden;transition:transform var(--mv-dur-base) var(--mv-ease-out),border-color var(--mv-dur-base),background var(--mv-dur-base)}
+.app:hover{transform:translateY(-3px);border-color:var(--mv-hairline-strong);background:var(--mv-ink-200)}
+.app__glyph{width:30px;height:30px;border-radius:9px;display:grid;place-items:center;
+  background:color-mix(in srgb,var(--tone) 18%,var(--mv-ink-200));
+  box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--tone) 34%,transparent)}
+.app__glyph svg{width:16px;height:16px;stroke:var(--tone);fill:none;stroke-width:1.7}
+.app__name{font-size:var(--mv-fs-base);font-weight:500}
+.app__desc{font-size:var(--mv-fs-xs);color:var(--mv-text-low);line-height:1.55}
+.app__foot{margin-top:auto;display:flex;align-items:center;gap:6px;font-family:var(--mv-font-mono);font-size:10px;color:var(--mv-text-ghost)}
+.app__foot i{width:4px;height:4px;border-radius:50%;background:var(--tone);font-style:normal}
+
+/* ── 超脑速览（observe） ─────────────────────────────────────────── */
+.brain-mini{display:grid;grid-template-columns:200px minmax(0,1fr);gap:18px;align-items:center}
+.phi{position:relative;width:200px;height:200px;display:grid;place-items:center}
+.phi svg{position:absolute;inset:0;width:100%;height:100%;transform:rotate(-90deg)}
+.phi__val{font-family:var(--mv-font-display);font-size:38px;font-weight:500;font-variant-numeric:tabular-nums;line-height:1}
+.phi__k{font-size:10px;letter-spacing:var(--mv-track-eyebrow);color:var(--mv-text-ghost);text-align:center;margin-top:6px}
+.dims{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px 18px}
+.dim{display:grid;grid-template-columns:56px minmax(0,1fr) 32px;align-items:center;gap:8px;font-size:var(--mv-fs-xs);color:var(--mv-text-mid)}
+.dim__track{height:3px;border-radius:2px;background:var(--mv-ink-300);overflow:hidden}
+.dim__fill{height:100%;border-radius:2px;background:linear-gradient(90deg,var(--mv-chan-info),var(--mv-mode-tone))}
+.dim__v{font-family:var(--mv-font-mono);font-size:10px;color:var(--mv-text-ghost);text-align:right}
+
+.hint{position:fixed;right:16px;bottom:14px;z-index:100;font-family:var(--mv-font-mono);font-size:10px;
+  color:var(--mv-text-ghost);background:var(--mv-ink-000);border:1px solid var(--mv-hairline);
+  padding:6px 10px;border-radius:var(--mv-r-pill)}
+
+@media (max-width:1100px){
+  .workspace, .workspace[data-cols="2"]{grid-template-columns:minmax(0,1fr)}
+  .inspector{display:none}
+  .bench__tag{display:none}
+}
+@media (max-width:820px){
+  .shell{grid-template-columns:var(--mv-rail) minmax(0,1fr)}
+  .shell .side .nav__label,.shell .side .brand__name,.shell .side .brand__ver{display:none}
+}
+</style>
+</head>
+<body>
+
+<!-- ══════════ 设计台控制条（原型专用） ══════════ -->
+<div class="bench">
+  <span class="bench__tag">MARQUERITE · PETAL &amp; SCALE · 桌面端</span>
+  <div class="bench__group" id="benchScreen">
+    <button data-screen="chat" aria-pressed="true">对话</button>
+    <button data-screen="plan" aria-pressed="false">计划板</button>
+    <button data-screen="doit" aria-pressed="false">执行台</button>
+    <button data-screen="apps" aria-pressed="false">APP</button>
+    <button data-screen="brain" aria-pressed="false">超脑</button>
+  </div>
+  <div class="bench__group" id="benchMode">
+    <button data-mode="plan" aria-pressed="false">plan</button>
+    <button data-mode="agent" aria-pressed="true">agent</button>
+    <button data-mode="ensemble" aria-pressed="false">ensemble</button>
+    <button data-mode="bloom" aria-pressed="false">bloom</button>
+    <button data-mode="omni" aria-pressed="false">omni</button>
+  </div>
+  <div class="bench__group" id="benchIntensity">
+    <button data-density="minimal" aria-pressed="false">极简</button>
+    <button data-density="standard" aria-pressed="true">标准</button>
+    <button data-density="extreme" aria-pressed="false">极致</button>
+  </div>
+  <button class="bench__hint" id="railBtn">收起侧栏</button>
+</div>
+
+<div class="aura"></div>
+<div class="grain"></div>
+
+<div class="shell" id="shell" data-rail="0">
+  <!-- ══════════ 侧栏 ══════════ -->
+  <aside class="side">
+    <div class="brand">
+      <svg class="brand__mark" viewBox="0 0 24 24" aria-hidden="true"><g fill="none" stroke="var(--mv-mode-tone)" stroke-width="1.5" stroke-linecap="round"><path d="M12 12c0-4 1.6-7 4.4-8.6C18 6.8 16.5 10 12 12Z"/><path d="M12 12c0-4-1.6-7-4.4-8.6C6 6.8 7.5 10 12 12Z"/><path d="M12 12c3.8 1.2 6 4 6.6 7.2-3.4.3-6-1.9-6.6-7.2Z"/><path d="M12 12c-3.8 1.2-6 4-6.6 7.2 3.4.3 6-1.9 6.6-7.2Z"/></g><circle cx="12" cy="12" r="1.6" fill="var(--mv-chan-strike)"/></svg>
+      <span class="brand__name">MARGUERITE</span>
+      <span class="brand__ver">0.3.0</span>
+    </div>
+
+    <div class="nav" aria-current="page">
+      <svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>
+      <span class="nav__label">新建任务</span><span class="nav__kbd">⌘N</span>
+    </div>
+    <div class="nav"><svg viewBox="0 0 24 24"><rect x="4" y="4" width="7" height="7" rx="1.5"/><rect x="13" y="4" width="7" height="7" rx="1.5"/><rect x="4" y="13" width="7" height="7" rx="1.5"/><rect x="13" y="13" width="7" height="7" rx="1.5"/></svg><span class="nav__label">工作台</span></div>
+    <div class="nav"><svg viewBox="0 0 24 24"><path d="M4 7h16M4 12h10M4 17h13"/></svg><span class="nav__label">我的文件</span></div>
+    <div class="nav"><svg viewBox="0 0 24 24"><path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M18.4 5.6l-2.1 2.1M7.7 16.3l-2.1 2.1"/><circle cx="12" cy="12" r="3"/></svg><span class="nav__label">技能 · 频道</span></div>
+    <div class="nav"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><path d="M12 8v4l3 2"/></svg><span class="nav__label">定时任务</span></div>
+
+    <div class="navgroup"><span class="navgroup__title">Operate</span><span class="navgroup__count">06</span></div>
+    <div class="nav"><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="12" rx="2"/><path d="M8 21h8"/></svg><span class="nav__label">电脑操控</span></div>
+    <div class="nav"><svg viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h9"/><circle cx="18" cy="18" r="2.4"/></svg><span class="nav__label">编辑器</span></div>
+    <div class="nav"><svg viewBox="0 0 24 24"><path d="M4 18V9l8-5 8 5v9"/><path d="M9 18v-5h6v5"/></svg><span class="nav__label">岛屿工作台</span></div>
+    <div class="nav"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><path d="M4 12h16M12 4c2.5 2.4 2.5 13.6 0 16"/></svg><span class="nav__label">浏览器驾驶舱</span></div>
+    <div class="nav"><svg viewBox="0 0 24 24"><path d="M7 8h10M7 12h6M7 16h8"/><rect x="3" y="4" width="18" height="16" rx="2.5"/></svg><span class="nav__label">终端</span></div>
+
+    <div class="navgroup"><span class="navgroup__title">Observe</span><span class="navgroup__count">05</span></div>
+    <div class="nav"><svg viewBox="0 0 24 24"><path d="M4 17l5-6 3.5 3L20 6"/><path d="M4 20h16"/></svg><span class="nav__label">战术推演</span></div>
+    <div class="nav"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><path d="M12 4v16M4 12h16" opacity=".4"/><circle cx="12" cy="12" r="2.6"/></svg><span class="nav__label">超脑</span></div>
+    <div class="nav"><svg viewBox="0 0 24 24"><path d="M12 3l2.3 4.9 5.4.7-3.9 3.7 1 5.3L12 15l-4.8 2.6 1-5.3L4.3 8.6l5.4-.7L12 3Z"/></svg><span class="nav__label">进化</span></div>
+    <div class="nav"><svg viewBox="0 0 24 24"><path d="M4 12s3-5 8-5 8 5 8 5-3 5-8 5-8-5-8-5Z"/><circle cx="12" cy="12" r="1.8"/></svg><span class="nav__label">运行观测</span></div>
+
+    <div class="side__spacer"></div>
+
+    <div class="navgroup"><span class="navgroup__title">Recents</span></div>
+    <div class="nav"><span class="nav__label">系统性排查这个项目，说…</span></div>
+    <div class="nav"><span class="nav__label">把周报整理成一页纸</span></div>
+
+    <div class="side__foot" id="sideAvatar">
+      <div class="av av--36 is-breathing" data-state="idle" data-src="../assets/media/avatar/idle">
+        <div class="av__frame"><img class="av__poster" src="../assets/media/avatar/idle.poster.jpg" alt=""><video class="av__video" muted playsinline loop preload="metadata"></video></div>
+      </div>
+      <div class="avatar-meta">
+        <div class="avatar-meta__state">待机</div>
+        <div class="avatar-meta__sub">Φ 0.912 · 呼吸</div>
+      </div>
+    </div>
+    <div class="nav" style="margin-top:6px"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 3v3M12 18v3M3 12h3M18 12h3"/></svg><span class="nav__label">设置</span></div>
+  </aside>
+
+  <!-- ══════════ 主区 ══════════ -->
+  <main class="main">
+    <div class="topbar">
+      <div class="crumbs">
+        <span class="sigil" id="sigil" aria-hidden="true"></span>
+        <i>工作</i><span>/</span><b id="crumbTitle">对话</b>
+      </div>
+      <div class="pill pill--mode" id="modePill" style="margin-left:14px">
+        <span class="pill__dot"></span><span id="modePillText">agent · 标准·方案</span>
+      </div>
+      <div class="topbar__right">
+        <span class="readout"><b id="tokOut">—</b> tok/s</span>
+        <span class="readout">ctx <b id="ctxOut">38%</b></span>
+        <div class="pill"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 13l4 4L19 7"/></svg>已连接</div>
+        <div class="av av--36 is-breathing" data-state="working" data-src="../assets/media/avatar/working" title="智能体状态">
+          <div class="av__frame"><img class="av__poster" src="../assets/media/avatar/working.poster.jpg" alt=""><video class="av__video" muted playsinline loop preload="auto"></video></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="workspace" id="workspace" data-cols="2">
+      <!-- ① 对话 -->
+      <section class="pane pane--chat" id="pane-chat">
+        <div class="pane__scroll">
+        <div class="thread">
+          <div class="thread__head">
+            <div class="av av--36" data-state="done" data-src="../assets/media/avatar/done">
+              <div class="av__frame"><img class="av__poster" src="../assets/media/avatar/done.poster.jpg" alt=""><video class="av__video" muted playsinline loop preload="metadata"></video></div>
+            </div>
+            <span class="thread__who">Marguerite</span>
+            <span class="thread__time">14:32:08</span>
+          </div>
+          <div class="msg">本次排查落成三项可交付结论：① 网关回环绑定正确，未暴露公网；② 会话未绑定项目目录，因此子专家只能看到默认工作区；③ 计划门禁在 <span class="mono">plan → doit</span> 转换处会拦下未确认的写操作。</div>
+          <div class="livebar">
+            <span>正在执行</span><span class="livebar__line"></span>
+            <b id="liveStep">run 03/07</b>
+            <span>· 校验阶段</span>
+          </div>
+          <div class="msg msg--user">把结论整理成一页纸，附上证据路径。</div>
+          <div class="thread__head">
+            <div class="av av--36" data-state="thinking" data-src="../assets/media/avatar/thinking">
+              <div class="av__frame"><img class="av__poster" src="../assets/media/avatar/thinking.poster.jpg" alt=""><video class="av__video" muted playsinline loop preload="metadata"></video></div>
+            </div>
+            <span class="thread__who">Marguerite</span>
+            <span class="thread__time">14:32:41</span>
+            <span class="thread__time" style="color:var(--mv-chan-accent)">思考中…</span>
+          </div>
+          <div class="msg msg--ghost" aria-live="polite">
+            <span class="dots"><i></i><i></i><i></i></span>
+            <span style="color:var(--mv-text-low)">正在收敛结论并校验证据…</span>
+          </div>
+        </div>
+        </div>
+        <div class="composer">
+          <div class="composer__row">
+            <div class="av av--36 is-breathing" data-state="idle" data-src="../assets/media/avatar/idle">
+              <div class="av__frame"><img class="av__poster" src="../assets/media/avatar/idle.poster.jpg" alt=""><video class="av__video" muted playsinline loop preload="metadata"></video></div>
+            </div>
+            <div class="composer__input">追问这一轮，或让它继续…</div>
+            <div class="chip chip--send"><svg viewBox="0 0 24 24"><path d="M12 19V5M5 12l7-7 7 7"/></svg></div>
+          </div>
+          <div class="composer__tools">
+            <span class="chip"><span class="pill__dot" style="background:var(--mv-mode-tone)"></span>标准 · 方案</span>
+            <span class="chip">deepseek-v4-flash</span>
+            <span class="chip">8 工具</span>
+            <span class="chip">/ 命令</span>
+            <span class="chip" style="margin-left:auto;background:transparent;border-color:transparent;color:var(--mv-text-ghost)">⏎ 发送 · ⇧⏎ 换行</span>
+          </div>
+        </div>
+      </section>
+
+      <!-- ② 计划板 -->
+      <section class="pane" id="pane-plan" hidden>
+        <div class="board">
+          <div class="col">
+            <div class="col__hd">待确认<b>2</b></div>
+            <div class="task">核对 <span class="mono">verify.sh --clean</span> 的 27 项覆盖<div class="task__meta"><span>plan</span><span>·</span><span>3 步</span></div></div>
+            <div class="task">确认页面与超脑页的导航层数<div class="task__meta"><span>plan</span><span>·</span><span>2 步</span></div></div>
+          </div>
+          <div class="col">
+            <div class="col__hd">执行中<b>1</b></div>
+            <div class="task task--run">生成瓣角卡片组件规范<div class="task__meta"><span style="color:var(--mv-mode-tone)">run</span><span>·</span><span>04/06</span></div></div>
+          </div>
+          <div class="col">
+            <div class="col__hd">已完成<b>3</b></div>
+            <div class="task" style="opacity:.62">抽取色彩原语<div class="task__meta"><span style="color:var(--mv-chan-ok)">ok</span></div></div>
+            <div class="task" style="opacity:.62">定义双心律<div class="task__meta"><span style="color:var(--mv-chan-ok)">ok</span></div></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ③ 执行台 -->
+      <section class="pane pane--split" id="pane-doit" hidden style="grid-template-columns:minmax(0,1.5fr) minmax(0,.8fr)">
+        <div>
+          <div class="eyebrow" style="margin-bottom:10px">Run · 2026-12-16 14:32</div>
+          <div class="log">
+            <div class="log__row"><span class="log__t">14:31:02</span><span class="log__tag log__tag--dim">plan</span><span>解析意图 → 7 个步骤</span></div>
+            <div class="log__row"><span class="log__t">14:31:04</span><span class="log__tag log__tag--ok">gate</span><span>PlanGate 通过（写操作 2 项已确认）</span></div>
+            <div class="log__row"><span class="log__t">14:31:09</span><span class="log__tag log__tag--run">run</span><span>exec:「读取 config.yaml 与 Cargo.toml」</span></div>
+            <div class="log__row"><span class="log__t">14:31:12</span><span class="log__tag log__tag--ok">ok</span><span>12 ms · 2 files</span></div>
+            <div class="log__row"><span class="log__t">14:31:18</span><span class="log__tag log__tag--run">run</span><span>exec:「校验 gateway 绑定与回环」</span></div>
+            <div class="log__row"><span class="log__t">14:31:31</span><span class="log__tag log__tag--warn">slow</span><span>单步 3.2s 超预算 · 已记录</span></div>
+            <div class="log__row"><span class="log__t">14:31:44</span><span class="log__tag log__tag--ok">ok</span><span>CompletionGate：证据已落盘</span></div>
+            <div class="log__row"><span class="log__t">14:32:08</span><span class="log__tag log__tag--run">run</span><span>exec:「生成一页纸」…</span></div>
+          </div>
+        </div>
+        <div>
+          <div class="eyebrow" style="margin-bottom:10px">产物</div>
+          <div class="card card--petal" style="margin-bottom:10px">
+            <div class="card__hd"><span class="card__title">排查一页纸.pdf</span><span class="card__meta">182 KB</span></div>
+            <div class="bars"><i style="height:34%"></i><i style="height:62%"></i><i style="height:48%"></i><i style="height:80%"></i><i style="height:56%"></i><i style="height:92%"></i><i style="height:44%"></i><i style="height:70%"></i><i style="height:38%"></i><i style="height:58%"></i></div>
+          </div>
+          <div class="card"><div class="card__hd"><span class="card__title">审计日志</span><span class="card__meta">.jsonl</span></div><div class="eyebrow">41 行 · 已签名</div></div>
+        </div>
+      </section>
+
+      <!-- ④ APP 网格 -->
+      <section class="pane" id="pane-apps" hidden>
+        <div style="display:flex;align-items:flex-end;gap:12px;margin-bottom:18px">
+          <div><div class="eyebrow">APPS · 14</div><h1 class="h-page" style="margin-top:4px">应用</h1></div>
+          <div class="pill" style="margin-left:auto">全部</div>
+          <div class="pill">工作</div><div class="pill">观测</div><div class="pill">扩展</div>
+        </div>
+        <div class="apps" id="appsGrid"></div>
+      </section>
+
+      <!-- ⑤ 超脑速览 -->
+      <section class="pane" id="pane-brain" hidden>
+        <div class="eyebrow">SHARED BRAIN</div>
+        <h1 class="h-page" style="margin:4px 0 18px">共享大脑 · 此刻</h1>
+        <div class="brain-mini">
+          <div>
+            <div class="phi">
+              <svg viewBox="0 0 200 200"><circle cx="100" cy="100" r="88" fill="none" stroke="var(--mv-ink-300)" stroke-width="1.5"/><circle cx="100" cy="100" r="88" fill="none" stroke="var(--mv-mode-tone)" stroke-width="2.5" stroke-linecap="round" stroke-dasharray="552" stroke-dashoffset="49" style="filter:drop-shadow(0 0 6px color-mix(in srgb,var(--mv-mode-tone) 60%,transparent))"/></svg>
+              <div style="text-align:center"><div class="phi__val">0.912</div><div class="phi__k">Φ 自我存在感</div></div>
+            </div>
+          </div>
+          <div>
+            <div class="dims" id="dimsBox"></div>
+            <div class="card card--petal" style="margin-top:16px">
+              <div class="card__hd"><span class="card__title">相位节律</span><span class="card__meta">day · learning</span></div>
+              <div class="scale" id="scaleBox"></div>
+              <div class="eyebrow" style="margin-top:8px">18:00 → 06:00 为离线整合窗口</div>
+            </div>
+          </div>
+        </div>
+        <div class="card" style="margin-top:18px;display:flex;align-items:center;gap:14px">
+          <div class="av av--56 is-breathing" data-state="thinking" data-src="../assets/media/avatar/thinking">
+            <div class="av__frame"><img class="av__poster" src="../assets/media/avatar/thinking.poster.jpg" alt=""><video class="av__video" muted playsinline loop preload="metadata"></video></div>
+          </div>
+          <div style="flex:1"><div style="font-size:var(--mv-fs-base)">正在整合今日的 41 条记忆</div><div class="eyebrow" style="margin-top:3px">循环 1,204 次 · 因果边 8,913</div></div>
+          <div class="pill">查看超脑页 →</div>
+        </div>
+      </section>
+
+      <!-- 右检视栏 -->
+      <aside class="inspector" id="inspector">
+        <div class="eyebrow">本次运行</div>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px">
+          <div class="metric"><div class="metric__v">07</div><div class="metric__k">步骤</div></div>
+          <div class="metric"><div class="metric__v">03</div><div class="metric__k">已完成</div></div>
+          <div class="metric"><div class="metric__v">42<span style="font-size:13px;color:var(--mv-text-low)">s</span></div><div class="metric__k">耗时</div></div>
+          <div class="metric"><div class="metric__v">2.1<span style="font-size:13px;color:var(--mv-text-low)">k</span></div><div class="metric__k">token</div></div>
+        </div>
+        <div class="eyebrow" style="margin-top:6px">门禁</div>
+        <div class="card" style="padding:11px">
+          <div style="display:flex;align-items:center;gap:8px;margin-bottom:10px"><i style="width:5px;height:5px;border-radius:50%;background:var(--mv-chan-ok)"></i><span style="font-size:var(--mv-fs-xs)">PlanGate 已通过</span></div>
+          <div style="display:flex;align-items:center;gap:8px"><i style="width:5px;height:5px;border-radius:50%;background:var(--mv-chan-warn)"></i><span style="font-size:var(--mv-fs-xs);color:var(--mv-text-mid)">CompletionGate 待证据</span></div>
+        </div>
+        <div class="eyebrow" style="margin-top:6px">记忆命中</div>
+        <div class="card" style="padding:11px;display:flex;flex-direction:column;gap:8px">
+          <div style="font-size:var(--mv-fs-xs);color:var(--mv-text-mid)">短时 · 3 条<span class="mono" style="float:right;color:var(--mv-text-ghost)">0.82</span></div>
+          <div style="font-size:var(--mv-fs-xs);color:var(--mv-text-mid)">长时 · 1 条<span class="mono" style="float:right;color:var(--mv-text-ghost)">0.71</span></div>
+          <div style="font-size:var(--mv-fs-xs);color:var(--mv-text-mid)">知识库 · 4 页<span class="mono" style="float:right;color:var(--mv-text-ghost)">0.66</span></div>
+        </div>
+        <div style="margin-top:auto;display:flex;align-items:center;gap:10px;padding-top:12px;border-top:1px solid var(--mv-hairline)">
+          <div class="av av--36 is-breathing" data-state="working" data-src="../assets/media/avatar/working">
+            <div class="av__frame"><img class="av__poster" src="../assets/media/avatar/working.poster.jpg" alt=""><video class="av__video" muted playsinline loop preload="metadata"></video></div>
+          </div>
+          <div><div style="font-size:var(--mv-fs-xs)">智能体在线</div><div class="eyebrow">state: working</div></div>
+        </div>
+      </aside>
+    </div>
+
+    <div class="statusbar">
+      <span class="statusbar__dot"></span><b>agent</b><span>·</span><span>标准·方案</span><span>·</span><span>127.0.0.1:18790</span>
+      <div class="statusbar__right"><span>Φ 0.912</span><span>mem 3/1/4</span><span>p95 620ms</span><span id="clock">14:32:44</span></div>
+    </div>
+  </main>
+</div>
+
+<div class="hint">状态视频：无播放/暂停控件 · 交叉淡入 720ms · 尾帧呼吸</div>
+
+<script>
+/* ── 状态视频控制器（与 proto/avatar.html 同一套逻辑的精简版） ───────── */
+const AV_STATES = {
+  idle:     { label: '待机',   tone: 'var(--mv-chan-accent)', breath: true  },
+  thinking: { label: '思考中', tone: 'var(--mv-chan-queued)', breath: true  },
+  working:  { label: '执行中', tone: 'var(--mv-chan-accent)', breath: false },
+  waiting:  { label: '等待确认', tone: 'var(--mv-chan-warn)',  breath: false },
+  done:     { label: '已完成', tone: 'var(--mv-chan-ok)',     breath: false },
+  error:    { label: '失败',   tone: 'var(--mv-chan-danger)', breath: false },
+};
+const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+function mountAvatar(el){
+  const poster = el.querySelector('.av__poster');
+  const video  = el.querySelector('.av__video');
+  const src    = el.dataset.src;
+  let state    = el.dataset.state || 'idle';
+
+  function paint(){
+    const cfg = AV_STATES[state];
+    el.style.setProperty('--mv-av-tone', cfg.tone);
+    el.classList.toggle('is-breathing', !!cfg.breath && !reduceMotion);
+    poster.src = `${src}.poster.jpg`;
+    // reduced-motion：只换静帧，不播放
+    if (reduceMotion) { video.classList.remove('is-live'); poster.classList.remove('is-hidden'); return; }
+    video.src = `${src}.mp4`;
+    video.play().then(()=>{ video.classList.add('is-live'); poster.classList.add('is-hidden'); }).catch(()=>{});
+  }
+  paint();
+  el.setAvatarState = (next) => { state = next; paint(); };
+  return el;
+}
+
+const avatars = [...document.querySelectorAll('.av')].map(mountAvatar);
+
+/* 演示：把状态视频按真实运行节奏推进（true = 跟随，false = 停在 working） */
+let tick = 0;
+const SEQ = ['idle','thinking','working','waiting','done'];
+setInterval(()=>{
+  tick++;
+  const s = SEQ[Math.floor(tick/2) % SEQ.length];
+  avatars.filter(a=>a.dataset.state !== 'working').forEach(a=>{
+    // 只驱动「非顶栏」的示例头像，避免整屏一起抽搐
+    if (a.closest('.topbar')) return;
+    a.setAvatarState(s);
+  });
+}, 3200);
+
+/* ── 模式签名（瓣数 → SVG）────────────────────────────────────────── */
+const MODES = {
+  plan:     { label:'plan · 标准·咨询',    tone:'var(--mv-chan-info)',   petals:1 },
+  agent:    { label:'agent · 标准·方案',   tone:'var(--mv-chan-accent)', petals:2 },
+  ensemble: { label:'ensemble · 标准·方案',tone:'var(--mv-chan-ok)',     petals:3 },
+  bloom:    { label:'bloom · 标准·执行',   tone:'var(--mv-chan-strike)', petals:5 },
+  omni:     { label:'omni · 极致·执行',    tone:'var(--mv-chan-queued)', petals:8 },
+};
+function drawSigil(n){
+  const cx=9, cy=9, r=6.4, pts=[];
+  for(let i=0;i<n*2;i++){
+    const a = (Math.PI*2*i)/(n*2) - Math.PI/2, rr = i%2===0 ? r : r*0.42;
+    pts.push(`${(cx+Math.cos(a)*rr).toFixed(2)},${(cy+Math.sin(a)*rr).toFixed(2)}`);
+  }
+  return `<svg viewBox="0 0 18 18" class="sigil" aria-hidden="true"><polygon points="${pts.join(' ')}" fill="none" stroke="var(--mv-mode-tone)" stroke-width="1.2" stroke-linejoin="round"/><circle cx="9" cy="9" r="1.3" fill="var(--mv-mode-tone)"/></svg>`;
+}
+function setMode(k){
+  const m = MODES[k];
+  document.documentElement.style.setProperty('--mv-mode-tone', m.tone);
+  document.querySelectorAll('[data-mode]').forEach(b=>b.setAttribute('aria-pressed', String(b.dataset.mode===k)));
+  document.getElementById('sigil').outerHTML = drawSigil(m.petals).replace('class="sigil"','class="sigil" id="sigil"');
+  document.getElementById('modePillText').textContent = m.label;
+  document.querySelector('.brand__mark').style.setProperty('stroke','none');
+}
+document.querySelectorAll('[data-mode]').forEach(b=>b.addEventListener('click',()=>setMode(b.dataset.mode)));
+
+/* ── 屏幕切换 ─────────────────────────────────────────────────────── */
+const SCREENS = { chat:['对话',2], plan:['计划板',2], doit:['执行台',2], apps:['应用',1], brain:['超脑',2] };
+function setScreen(s){
+  document.querySelectorAll('[data-screen]').forEach(b=>b.setAttribute('aria-pressed', String(b.dataset.screen===s)));
+  ['chat','plan','doit','apps','brain'].forEach(k=>{
+    document.getElementById('pane-'+k).hidden = (k!==s);
+  });
+  const [title, cols] = SCREENS[s];
+  document.getElementById('crumbTitle').textContent = title;
+  document.getElementById('workspace').dataset.cols = cols;
+  document.getElementById('inspector').style.display = cols===2 ? '' : 'none';
+}
+document.querySelectorAll('[data-screen]').forEach(b=>b.addEventListener('click',()=>setScreen(b.dataset.screen)));
+
+/* ── 强度 = 密度 ──────────────────────────────────────────────────── */
+document.querySelectorAll('[data-density]').forEach(b=>b.addEventListener('click',()=>{
+  document.querySelectorAll('[data-density]').forEach(x=>x.setAttribute('aria-pressed', String(x===b)));
+  const d = b.dataset.density;
+  document.documentElement.dataset.mvIntensity = d;
+  const ws = document.getElementById('workspace');
+  ws.style.setProperty('--mv-gutter', d==='minimal'?'26px':d==='extreme'?'14px':'20px');
+  document.querySelector('.statusbar').style.display = d==='minimal' ? 'none' : '';
+  if(d==='minimal'){ ws.dataset.cols='1'; document.getElementById('inspector').style.display='none'; }
+  else { const s=[...document.querySelectorAll('[data-screen]')].find(x=>x.getAttribute('aria-pressed')==='true').dataset.screen; setScreen(s); }
+}));
+
+/* ── 侧栏收起 ─────────────────────────────────────────────────────── */
+const shell = document.getElementById('shell');
+document.getElementById('railBtn').addEventListener('click', e=>{
+  const rail = shell.dataset.rail==='1';
+  shell.dataset.rail = rail ? '0' : '1';
+  e.target.textContent = rail ? '收起侧栏' : '展开侧栏';
+});
+
+/* ── APP 网格数据 ─────────────────────────────────────────────────── */
+const APPS = [
+  ['对话','多轮任务、审批与产物','var(--mv-chan-accent)','M4 7h16M4 12h10M4 17h13'],
+  ['计划板','先出计划，再执行','var(--mv-chan-info)','M4 6h16M4 12h16M4 18h9'],
+  ['执行台','实时日志、步进、回滚','var(--mv-chan-ok)','M5 12l4 4 10-10'],
+  ['我的文件','产物与版本','var(--mv-chan-accent)','M4 6h6l2 2h8v10H4z'],
+  ['超脑','Φ、八维、相位节律','var(--mv-chan-queued)','M12 4v16M4 12h16'],
+  ['岛屿工作台','空间化工作区','var(--mv-chan-ok)','M4 18V9l8-5 8 5v9'],
+  ['战术推演','开火前先失败一次','var(--mv-chan-warn)','M4 17l5-6 3.5 3L20 6'],
+  ['浏览器驾驶舱','真实浏览器操作','var(--mv-chan-info)','M4 5h16v14H4zM4 9h16'],
+  ['终端','本地 shell','var(--mv-text-mid)','M4 7l4 5-4 5M12 17h8'],
+  ['技能 · 频道','外部消息面','var(--mv-chan-strike)','M12 3l2.3 4.9 5.4.7-3.9 3.7 1 5.3L12 15l-4.8 2.6 1-5.3L4.3 8.6l5.4-.7L12 3Z'],
+  ['记忆','感官 / 短时 / 长时','var(--mv-chan-queued)','M12 4a8 8 0 100 16 8 8 0 000-16M4 12h16'],
+  ['设置','主题、快捷键、宠物','var(--mv-text-mid)','M12 9a3 3 0 100 6 3 3 0 000-6'],
+];
+document.getElementById('appsGrid').innerHTML = APPS.map(([n,d,t,p],i)=>`
+  <div class="app" style="--tone:${t}">
+    <div class="app__glyph"><svg viewBox="0 0 24 24"><path d="${p}"/></svg></div>
+    <div><div class="app__name">${n}</div><div class="app__desc">${d}</div></div>
+    <div class="app__foot"><i></i><span>${String(i+1).padStart(2,'0')}</span></div>
+  </div>`).join('');
+
+/* ── 超脑维度 ─────────────────────────────────────────────────────── */
+const DIMS = [['愉悦',.72],['唤醒',.58],['好奇',.86],['自信',.64],['连接',.49],['成长',.78],['确定感',.67],['存在感',.91]];
+document.getElementById('dimsBox').innerHTML = DIMS.map(([k,v])=>`
+  <div class="dim"><span>${k}</span><span class="dim__track"><span class="dim__fill" style="width:${v*100}%"></span></span><span class="dim__v">${Math.round(v*100)}</span></div>`).join('');
+document.getElementById('scaleBox').innerHTML = Array.from({length:24},()=>'<i></i>').join('');
+
+/* ── 读数滚动（让原型「活着」但不抢注意力） ───────────────────────── */
+let t = 2.1;
+setInterval(()=>{
+  t = Math.max(1.4, Math.min(3.6, t + (Math.random()-.5)*.5));
+  document.getElementById('tokOut').textContent = t.toFixed(2);
+  const now = new Date();
+  document.getElementById('clock').textContent = now.toTimeString().slice(0,8);
+}, 1400);
+setMode('agent');
+setScreen('chat');
+</script>
+</body>
+</html>

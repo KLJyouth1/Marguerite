@@ -1,0 +1,433 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Marguerite — 本地优先的智能体工作台 · 官网首页原型</title>
+<link rel="stylesheet" href="../tokens/petal.css">
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+html{scroll-behavior:smooth}
+body{background:var(--mv-ink-000);color:var(--mv-text-hi);font-family:var(--mv-font-sans);
+  font-size:var(--mv-fs-base);line-height:var(--mv-lh-body);-webkit-font-smoothing:antialiased;overflow-x:hidden}
+::selection{background:color-mix(in srgb,var(--mv-chan-accent) 32%,transparent)}
+a{color:inherit;text-decoration:none}
+.mono{font-family:var(--mv-font-mono);font-variant-numeric:tabular-nums}
+.disp{font-family:var(--mv-font-display)}
+
+/* 环境光 + 颗粒（全站只有一处光源，来自左上 12°） */
+.aura{position:fixed;inset:0;z-index:0;pointer-events:none;
+  background:
+    radial-gradient(52% 44% at 14% 4%, color-mix(in srgb,var(--mv-chan-accent) 15%,transparent), transparent 70%),
+    radial-gradient(40% 36% at 92% 26%, color-mix(in srgb,var(--mv-chan-queued) 8%,transparent), transparent 72%),
+    radial-gradient(44% 40% at 50% 106%, color-mix(in srgb,var(--mv-chan-strike) 7%,transparent), transparent 74%)}
+.grain{position:fixed;inset:0;z-index:1;pointer-events:none;opacity:.05;
+  background-image:radial-gradient(rgba(255,255,255,.6) .5px,transparent .5px);background-size:3px 3px}
+.wrap{position:relative;z-index:2;max-width:1180px;margin:0 auto;padding:0 28px}
+.eyebrow{font-size:10px;letter-spacing:var(--mv-track-eyebrow);color:var(--mv-text-ghost);text-transform:uppercase;font-weight:500}
+
+/* ── 导航：悬浮胶囊 ───────────────────────────────────────────────── */
+.nav{position:fixed;top:14px;left:50%;transform:translateX(-50%);z-index:50;
+  display:flex;align-items:center;gap:6px;padding:7px 8px 7px 16px;border-radius:var(--mv-r-pill);
+  background:color-mix(in srgb,var(--mv-ink-100) 72%,transparent);
+  backdrop-filter:blur(20px) saturate(120%);-webkit-backdrop-filter:blur(20px) saturate(120%);
+  border:1px solid var(--mv-hairline);box-shadow:var(--mv-elev-2);width:min(1080px,calc(100% - 32px))}
+.nav__brand{display:flex;align-items:center;gap:9px;flex:none}
+.nav__mark{width:20px;height:20px}
+.nav__name{font-family:var(--mv-font-display);font-size:11px;font-weight:500;letter-spacing:.22em}
+.nav__ver{font-family:var(--mv-font-mono);font-size:9px;color:var(--mv-text-ghost);border:1px solid var(--mv-hairline);
+  border-radius:999px;padding:1px 6px}
+.nav__links{display:flex;gap:2px;margin-left:auto}
+.nav__links a{font-size:var(--mv-fs-xs);color:var(--mv-text-mid);padding:6px 11px;border-radius:var(--mv-r-pill);
+  transition:color var(--mv-dur-fast),background var(--mv-dur-fast)}
+.nav__links a:hover{color:var(--mv-text-hi);background:var(--mv-ink-200)}
+.btn{display:inline-flex;align-items:center;gap:7px;height:34px;padding:0 16px;border-radius:var(--mv-r-pill);
+  font-size:var(--mv-fs-xs);font-weight:500;white-space:nowrap;border:1px solid transparent;cursor:pointer;
+  transition:transform var(--mv-dur-fast) var(--mv-ease-out),background var(--mv-dur-fast),border-color var(--mv-dur-fast)}
+.btn--accent{background:var(--mv-chan-accent);color:#04101F}
+.btn--accent:hover{background:color-mix(in srgb,var(--mv-chan-accent) 82%,#fff);transform:translateY(-1px)}
+.btn--ghost{border-color:var(--mv-hairline-strong);color:var(--mv-text-hi);background:transparent}
+.btn--ghost:hover{border-color:color-mix(in srgb,var(--mv-chan-accent) 60%,transparent)}
+.nav__cta{margin-left:8px}
+
+/* ── HERO ────────────────────────────────────────────────────────── */
+.hero{position:relative;padding:150px 0 96px;display:grid;grid-template-columns:minmax(0,1.28fr) minmax(0,.72fr);gap:56px;align-items:center}
+.hero__tag{display:inline-flex;align-items:center;gap:8px;height:26px;padding:0 12px;border-radius:var(--mv-r-pill);
+  border:1px solid var(--mv-hairline);background:var(--mv-ink-150);font-size:11px;color:var(--mv-text-mid);margin-bottom:26px}
+.hero__tag i{width:5px;height:5px;border-radius:50%;background:var(--mv-chan-ok);box-shadow:0 0 0 3px color-mix(in srgb,var(--mv-chan-ok) 18%,transparent)}
+h1{font-family:var(--mv-font-display);font-size:clamp(38px,5.2vw,64px);line-height:1.04;letter-spacing:-.028em;font-weight:500}
+/* 「一线光」：品牌唯一的装饰性动效，只在这一行标题下扫过 */
+h1 em{font-style:normal;position:relative;white-space:nowrap}
+h1 em::after{content:"";position:absolute;left:0;right:0;bottom:.06em;height:2px;background:var(--mv-light-line);
+  background-size:220% 100%;animation:sweep 5.2s var(--mv-ease-standard) infinite}
+@keyframes sweep{0%{background-position:130% 0}55%,100%{background-position:-130% 0}}
+.hero__sub{margin-top:26px;max-width:52ch;color:var(--mv-text-mid);font-size:17px;line-height:1.66}
+.hero__sub b{color:var(--mv-text-hi);font-weight:500}
+.hero__cta{display:flex;gap:10px;margin-top:34px;align-items:center}
+.btn--lg{height:44px;padding:0 22px;font-size:var(--mv-fs-base)}
+.hero__meta{margin-top:22px;display:flex;gap:18px;flex-wrap:wrap;font-family:var(--mv-font-mono);font-size:10.5px;color:var(--mv-text-ghost)}
+.hero__meta span::before{content:"·";margin-right:6px;color:var(--mv-text-ghost)}
+
+/* 首屏「生命体」：160px 状态视频，唯一允许 hero 档的地方 */
+.hero__being{justify-self:center;position:relative;display:grid;place-items:center}
+.being{width:220px;height:220px;position:relative;display:grid;place-items:center}
+.being__ring{position:absolute;inset:0;border-radius:50%;
+  border:1px solid color-mix(in srgb,var(--mv-chan-accent) 22%,transparent);
+  animation:breathe 4.6s var(--mv-ease-standard) infinite}
+.being__ring:nth-child(2){inset:-26px;border-color:color-mix(in srgb,var(--mv-chan-accent) 12%,transparent);animation-delay:-1.4s}
+.being__ring:nth-child(3){inset:-52px;border-color:color-mix(in srgb,var(--mv-chan-accent) 7%,transparent);animation-delay:-2.6s}
+@keyframes breathe{0%,100%{transform:scale(.985);opacity:.55}50%{transform:scale(1.02);opacity:1}}
+.being__core{width:160px;height:160px;border-radius:50%;overflow:hidden;position:relative;
+  box-shadow:0 0 0 1px color-mix(in srgb,var(--mv-chan-accent) 40%,transparent),
+             0 30px 90px -30px color-mix(in srgb,var(--mv-chan-accent) 70%,transparent)}
+.being__core video,.being__core img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.being__cap{position:absolute;bottom:-34px;left:50%;transform:translateX(-50%);text-align:center;white-space:nowrap}
+.being__cap b{display:block;font-size:11px;color:var(--mv-text-mid);font-weight:400}
+.being__cap span{font-family:var(--mv-font-mono);font-size:10px;color:var(--mv-text-ghost)}
+
+/* 刻度尺：官网的「节拍器」，贴在左边缘，随滚动点亮 */
+.scale-rail{position:fixed;left:18px;top:50%;transform:translateY(-50%);z-index:40;display:flex;flex-direction:column;gap:9px}
+.scale-rail i{display:block;width:10px;height:1px;background:var(--mv-text-ghost);opacity:.35;
+  transition:width var(--mv-dur-base) var(--mv-ease-out),opacity var(--mv-dur-base),background var(--mv-dur-base)}
+.scale-rail i.on{width:22px;opacity:1;background:var(--mv-chan-accent)}
+@media (max-width:1100px){.scale-rail{display:none}}
+
+/* ── 通用段落 ────────────────────────────────────────────────────── */
+.band{position:relative;padding:88px 0;border-top:1px solid var(--mv-hairline)}
+.band__hd{display:grid;grid-template-columns:minmax(0,.9fr) minmax(0,1.1fr);gap:48px;align-items:end;margin-bottom:44px}
+h2{font-family:var(--mv-font-display);font-size:clamp(26px,3.1vw,38px);line-height:1.14;letter-spacing:-.02em;font-weight:500}
+.band__hd p{color:var(--mv-text-mid);max-width:46ch;font-size:var(--mv-fs-base)}
+
+/* 三瓣卡：瓣角指向上一段，形成阅读方向 */
+.petals{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px}
+.petal{position:relative;padding:24px 22px 26px;border-radius:var(--mv-petal);
+  background:linear-gradient(168deg,var(--mv-ink-150),color-mix(in srgb,var(--mv-ink-100) 92%,transparent));
+  border:1px solid var(--mv-hairline);overflow:hidden;
+  transition:transform var(--mv-dur-base) var(--mv-ease-out),border-color var(--mv-dur-base)}
+.petal:hover{transform:translateY(-4px);border-color:var(--mv-hairline-strong)}
+.petal__n{font-family:var(--mv-font-mono);font-size:10px;color:var(--mv-text-ghost);letter-spacing:.1em}
+.petal h3{margin:14px 0 9px;font-size:var(--mv-fs-lg);font-weight:500;font-family:var(--mv-font-display);letter-spacing:-.01em}
+.petal p{font-size:var(--mv-fs-sm);color:var(--mv-text-mid);line-height:1.62}
+.petal__ico{width:34px;height:34px;border-radius:10px;display:grid;place-items:center;
+  background:color-mix(in srgb,var(--tone) 14%,var(--mv-ink-200));box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--tone) 30%,transparent)}
+.petal__ico svg{width:17px;height:17px;stroke:var(--tone);fill:none;stroke-width:1.6}
+
+/* 四入口：横向四格 + 选中态轨道 */
+.entries{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
+.entry{padding:18px;border-radius:var(--mv-r-card);border:1px solid var(--mv-hairline);background:var(--mv-ink-100);cursor:pointer;
+  transition:background var(--mv-dur-fast),border-color var(--mv-dur-fast)}
+.entry:hover{background:var(--mv-ink-150)}
+.entry[aria-selected="true"]{border-color:color-mix(in srgb,var(--mv-chan-accent) 44%,transparent);
+  background:color-mix(in srgb,var(--mv-chan-accent) 7%,var(--mv-ink-100))}
+.entry__k{font-family:var(--mv-font-mono);font-size:10px;color:var(--mv-text-ghost)}
+.entry__t{margin-top:8px;font-size:var(--mv-fs-base)}
+.entry__d{margin-top:4px;font-size:var(--mv-fs-xs);color:var(--mv-text-low)}
+.entry__panel{margin-top:16px;padding:22px;border-radius:var(--mv-r-panel);border:1px solid var(--mv-hairline);
+  background:var(--mv-ink-000);min-height:190px;display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,.9fr);gap:24px}
+pre{font-family:var(--mv-font-mono);font-size:11.5px;line-height:1.85;color:var(--mv-text-mid);overflow:auto}
+pre b{color:var(--mv-chan-accent);font-weight:400}
+pre i{color:var(--mv-text-ghost);font-style:normal}
+
+/* 证据行：官网的核心修辞 —— 每句宣称都带命令 */
+.proof{display:flex;flex-direction:column;gap:0;border-top:1px solid var(--mv-hairline)}
+.proof__row{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr) 84px;gap:24px;align-items:center;
+  padding:17px 0;border-bottom:1px solid var(--mv-hairline)}
+.proof__row:hover{background:color-mix(in srgb,var(--mv-ink-150) 50%,transparent)}
+.proof__claim{font-size:var(--mv-fs-base)}
+.proof__cmd{font-family:var(--mv-font-mono);font-size:11.5px;color:var(--mv-text-low)}
+.proof__ok{justify-self:end;font-family:var(--mv-font-mono);font-size:10px;color:var(--mv-chan-ok);
+  border:1px solid color-mix(in srgb,var(--mv-chan-ok) 30%,transparent);border-radius:999px;padding:2px 9px}
+
+/* 下载 */
+.dl{display:grid;grid-template-columns:minmax(0,1fr) 320px;gap:28px;align-items:center;
+  padding:34px;border-radius:var(--mv-r-panel);border:1px solid var(--mv-hairline);
+  background:radial-gradient(120% 140% at 0% 0%,color-mix(in srgb,var(--mv-chan-accent) 12%,var(--mv-ink-100)),var(--mv-ink-100) 62%)}
+.dl h2{font-size:clamp(22px,2.4vw,30px)}
+.dl__spec{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}
+.dl__spec span{font-family:var(--mv-font-mono);font-size:10.5px;color:var(--mv-text-mid);
+  border:1px solid var(--mv-hairline);border-radius:999px;padding:3px 10px;background:var(--mv-ink-150)}
+.dl__acts{display:flex;flex-direction:column;gap:8px}
+
+footer{padding:52px 0 64px;border-top:1px solid var(--mv-hairline);display:flex;gap:20px;flex-wrap:wrap;
+  align-items:center;font-size:var(--mv-fs-xs);color:var(--mv-text-ghost)}
+footer a:hover{color:var(--mv-text-mid)}
+footer .sp{margin-left:auto;font-family:var(--mv-font-mono);font-size:10px}
+
+/* 入场：默认可见；只有 JS 明确接管时才隐藏，避免脚本失败导致整页空白 */
+.js .reveal{opacity:0;transform:translateY(14px);transition:opacity 620ms var(--mv-ease-out),transform 620ms var(--mv-ease-out)}
+.js .reveal.in{opacity:1;transform:none}
+
+/* 响应式 */
+@media (max-width:980px){
+  .hero{grid-template-columns:1fr;gap:40px;padding-top:120px}
+  .hero__being{order:-1;justify-self:start}
+  .band__hd,.dl,.entry__panel{grid-template-columns:1fr;gap:20px}
+  .petals{grid-template-columns:1fr}
+  .entries{grid-template-columns:1fr 1fr}
+  .nav__links{display:none}
+}
+@media (prefers-reduced-motion:reduce){
+  .js .reveal{opacity:1;transform:none;transition:none}
+  h1 em::after,.being__ring{animation:none}
+}
+</style>
+</head>
+<body>
+<div class="aura"></div>
+<div class="grain"></div>
+
+<nav class="nav">
+  <div class="nav__brand">
+    <svg class="nav__mark" viewBox="0 0 24 24" aria-hidden="true"><g fill="none" stroke="var(--mv-chan-accent)" stroke-width="1.5" stroke-linecap="round"><path d="M12 12c0-4 1.6-7 4.4-8.6C18 6.8 16.5 10 12 12Z"/><path d="M12 12c0-4-1.6-7-4.4-8.6C6 6.8 7.5 10 12 12Z"/><path d="M12 12c3.8 1.2 6 4 6.6 7.2-3.4.3-6-1.9-6.6-7.2Z"/><path d="M12 12c-3.8 1.2-6 4-6.6 7.2 3.4.3 6-1.9 6.6-7.2Z"/></g><circle cx="12" cy="12" r="1.6" fill="var(--mv-chan-strike)"/></svg>
+    <span class="nav__name">MARGUERITE</span>
+    <span class="nav__ver">0.3.0</span>
+  </div>
+  <div class="nav__links">
+    <a href="#being">能力</a><a href="#entries">四入口</a><a href="#brain">超脑</a><a href="#proof">证据</a><a href="#download">下载</a>
+  </div>
+  <a class="btn btn--accent nav__cta" href="#download">下载桌面端</a>
+</nav>
+
+<div class="scale-rail" aria-hidden="true" id="rail"></div>
+
+<div class="wrap">
+
+  <!-- ══ HERO ══ -->
+  <header class="hero" id="top">
+    <div>
+      <span class="hero__tag"><i></i>本地优先 · 离线可用 · 无需账号</span>
+      <h1>它先想清楚，<br>再替你<em>动手</em>。</h1>
+      <p class="hero__sub">Marguerite 是一个只跑在你机器上的智能体工作台。意图 → 计划 → 执行 → 校验 → 记忆，
+      五步都在同一个 Rust 引擎里完成；<b>写操作先过计划门禁，收尾必须有证据</b>，否则它不会说「完成了」。</p>
+      <div class="hero__cta">
+        <a class="btn btn--accent btn--lg" href="#download">下载桌面端 · 42 MB</a>
+        <a class="btn btn--ghost btn--lg" href="#being">看它怎么干活</a>
+      </div>
+      <div class="hero__meta">
+        <span>Windows / macOS</span><span>127.0.0.1 回环</span><span>零遥测</span><span>CLI · TUI · 桌面 · 网页 四入口同源</span>
+      </div>
+    </div>
+
+    <div class="hero__being">
+      <div class="being">
+        <span class="being__ring"></span><span class="being__ring"></span><span class="being__ring"></span>
+        <div class="being__core" id="beingCore">
+          <video muted playsinline loop autoplay preload="auto" poster="../assets/media/avatar/working.poster.jpg">
+            <source src="../assets/media/avatar/working.mp4" type="video/mp4">
+          </video>
+        </div>
+        <div class="being__cap"><b>执行中 · 第 3 / 7 步</b><span>state: working</span></div>
+      </div>
+    </div>
+  </header>
+
+  <!-- ══ 三瓣：它凭什么不一样 ══ -->
+  <section class="band" id="being">
+    <div class="band__hd reveal">
+      <div>
+        <div class="eyebrow">WHY IT FEELS DIFFERENT</div>
+        <h2 style="margin-top:10px">不是更快的聊天框，<br>是有纪律的执行体。</h2>
+      </div>
+      <p>大多数 Agent 把「说完了」当成「做完了」。Marguerite 把这件事拆成三个可被检查的环节，
+      每一步都留下你能自己复跑的痕迹。</p>
+    </div>
+
+    <div class="petals">
+      <article class="petal reveal" style="--tone:var(--mv-chan-info)">
+        <div class="petal__ico"><svg viewBox="0 0 24 24"><path d="M4 6h16M4 12h10M4 18h13"/></svg></div>
+        <div class="petal__n" style="margin-top:16px">01 / PLAN GATE</div>
+        <h3>先出计划，再动手</h3>
+        <p>任何写操作都要先落到一份可读的计划上；计划没被确认，执行层拿不到写权限。它不会在你没看过的目录里改文件。</p>
+      </article>
+      <article class="petal reveal" style="--tone:var(--mv-chan-accent)">
+        <div class="petal__ico"><svg viewBox="0 0 24 24"><path d="M5 12l4 4 10-10"/></svg></div>
+        <div class="petal__n" style="margin-top:16px">02 / COMPLETION GATE</div>
+        <h3>说完「完成」要交证据</h3>
+        <p>每条完成声明都绑定一次真实运行：命令、退出码、产物路径。跑不过就不许说通过 —— 它是被脚本钉住的，不是靠自觉。</p>
+      </article>
+      <article class="petal reveal" style="--tone:var(--mv-chan-queued)">
+        <div class="petal__ico"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><path d="M12 8v4l3 2"/></svg></div>
+        <div class="petal__n" style="margin-top:16px">03 / MEMORY</div>
+        <h3>记忆是分层的，不是聊天记录</h3>
+        <p>感官 / 短时 / 长时三级，加上本地知识库与关系图谱。换一台机器、换一个入口，它记得的是同一件事。</p>
+      </article>
+    </div>
+  </section>
+
+  <!-- ══ 四入口 ══ -->
+  <section class="band" id="entries">
+    <div class="band__hd reveal">
+      <div>
+        <div class="eyebrow">ONE ENGINE · FOUR ENTRIES</div>
+        <h2 style="margin-top:10px">界面换四套，<br>引擎只有一套。</h2>
+      </div>
+      <p>命令行、终端工作台、桌面端、网页控制台跑的是同一个核心。换入口不换引擎，
+      所以你在 CLI 里写的规则，桌面端也认。</p>
+    </div>
+    <div class="entries" id="entriesBar">
+      <div class="entry" aria-selected="true" data-k="cli"><div class="entry__k">01</div><div class="entry__t">CLI</div><div class="entry__d">20 条子命令，机器可读输出</div></div>
+      <div class="entry" aria-selected="false" data-k="tui"><div class="entry__k">02</div><div class="entry__t">TUI</div><div class="entry__d">终端里的工作台</div></div>
+      <div class="entry" aria-selected="false" data-k="gui"><div class="entry__k">03</div><div class="entry__t">桌面端</div><div class="entry__d">纯壳加载本地网关</div></div>
+      <div class="entry" aria-selected="false" data-k="web"><div class="entry__k">04</div><div class="entry__t">Web 控制台</div><div class="entry__d">只在回环地址托管</div></div>
+    </div>
+    <div class="entry__panel">
+      <pre id="entryCode"></pre>
+      <div style="display:flex;flex-direction:column;gap:10px;justify-content:center">
+        <div class="eyebrow">同一份能力</div>
+        <p id="entryDesc" style="font-size:var(--mv-fs-sm);color:var(--mv-text-mid)"></p>
+        <div class="mono" style="font-size:10px;color:var(--mv-text-ghost)" id="entryMeta"></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ══ 超脑 ══ -->
+  <section class="band" id="brain">
+    <div class="band__hd reveal">
+      <div>
+        <div class="eyebrow">SHARED BRAIN · PSI</div>
+        <h2 style="margin-top:10px">LLM 是语言皮层，<br>大脑循环先行。</h2>
+      </div>
+      <p>Φ 自我存在感、八维情感、昼夜相位节律——这些不是仪表盘装饰，而是同一套 PSI 循环的实时读数。
+      它先想，再由语言皮层把它想清楚的说出来。</p>
+    </div>
+    <a href="brain.html" class="petal reveal" style="display:grid;grid-template-columns:150px minmax(0,1fr);gap:28px;align-items:center;text-decoration:none">
+      <div style="position:relative;width:150px;height:150px;display:grid;place-items:center">
+        <svg viewBox="0 0 150 150" style="position:absolute;inset:0;transform:rotate(-90deg)">
+          <circle cx="75" cy="75" r="66" fill="none" stroke="var(--mv-ink-300)" stroke-width="1.5"/>
+          <circle cx="75" cy="75" r="66" fill="none" stroke="var(--mv-chan-queued)" stroke-width="2.5" stroke-linecap="round" stroke-dasharray="414" stroke-dashoffset="37"/>
+        </svg>
+        <div style="text-align:center"><div class="disp" style="font-size:30px;line-height:1">0.912</div>
+          <div class="eyebrow" style="margin-top:5px">Φ</div></div>
+      </div>
+      <div>
+        <h3 style="font-size:var(--mv-fs-xl);margin-bottom:8px">看一眼它在想什么</h3>
+        <p style="color:var(--mv-text-mid);font-size:var(--mv-fs-sm);max-width:56ch">共享大脑页把 PSI 循环摊开：
+        八维情感在动、相位节律在走、因果边在长。全部只读真实引擎状态，没有一处是模拟值。</p>
+        <span class="btn btn--ghost" style="margin-top:16px">进入超脑页 →</span>
+      </div>
+    </a>
+  </section>
+
+  <!-- ══ 证据 ══ -->
+  <section class="band" id="proof">
+    <div class="band__hd reveal">
+      <div>
+        <div class="eyebrow">EVERY CLAIM HAS A COMMAND</div>
+        <h2 style="margin-top:10px">能自己复跑的，<br>才敢写在页面上。</h2>
+      </div>
+      <p>这一页的每句宣称都对应一条命令与一次实测。下面的行不是装饰，你可以在自己机器上原样敲一遍。</p>
+    </div>
+    <div class="proof reveal">
+      <div class="proof__row"><span class="proof__claim">网关只绑回环地址</span><span class="proof__cmd">marguerite-core doctor</span><span class="proof__ok">OK</span></div>
+      <div class="proof__row"><span class="proof__claim">门禁 27 项全绿</span><span class="proof__cmd">bash scripts/verify.sh --clean --all</span><span class="proof__ok">PASS</span></div>
+      <div class="proof__row"><span class="proof__claim">桌面端不含前端源码，只有壳</span><span class="proof__cmd">npm run verify:no-frontend</span><span class="proof__ok">PASS</span></div>
+      <div class="proof__row"><span class="proof__claim">四端版本一致</span><span class="proof__cmd">node scripts/check-version-sync.mjs</span><span class="proof__ok">SYNC</span></div>
+      <div class="proof__row"><span class="proof__claim">零遥测、零外联</span><span class="proof__cmd">grep -r "telemetry" core/src</span><span class="proof__ok">0 HIT</span></div>
+    </div>
+  </section>
+
+  <!-- ══ 下载 ══ -->
+  <section class="band" id="download">
+    <div class="dl reveal">
+      <div>
+        <div class="eyebrow">DOWNLOAD</div>
+        <h2 style="margin-top:10px">装好就能断网用。</h2>
+        <p style="color:var(--mv-text-mid);margin-top:12px;max-width:52ch;font-size:var(--mv-fs-sm)">
+          安装包内含离线 WebView2 与侧车运行时，断网也能完成安装与首次启动。签名与校验和随版本一起发布。</p>
+        <div class="dl__spec"><span>Windows 10+</span><span>macOS 13+</span><span>42 MB</span><span>SHA-256 随附</span><span>自动更新可关</span></div>
+      </div>
+      <div class="dl__acts">
+        <a class="btn btn--accent btn--lg" href="#download" style="justify-content:center">Windows 安装包</a>
+        <a class="btn btn--ghost btn--lg" href="#download" style="justify-content:center">macOS 安装包</a>
+        <a class="btn btn--ghost" href="#download" style="justify-content:center">查看校验和与更新日志</a>
+      </div>
+    </div>
+  </section>
+
+  <footer>
+    <span class="disp" style="letter-spacing:.2em;font-size:11px">MARGUERITE</span>
+    <a href="#top">回到顶部</a><a href="brain.html">超脑</a><a href="#proof">证据</a><a href="#download">下载</a>
+    <span class="sp">本地优先 · 零遥测 · MIT</span>
+  </footer>
+</div>
+
+<script>
+document.documentElement.classList.add('js');
+/* 左边缘刻度：段落进入视口时点亮，替代「滚动进度条」 */
+const bands = [...document.querySelectorAll('.band, .hero')];
+const rail = document.getElementById('rail');
+rail.innerHTML = bands.map(()=> '<i></i>').join('');
+const ticks = [...rail.children];
+const io = new IntersectionObserver((es)=>{
+  es.forEach(e=>{
+    const i = bands.indexOf(e.target);
+    if (i>=0 && e.isIntersecting) ticks.forEach((t,k)=>t.classList.toggle('on', k===i));
+  });
+},{threshold:.3});
+bands.forEach(b=>io.observe(b));
+
+/* 入场 */
+const rio = new IntersectionObserver((es)=>{
+  es.forEach(e=>{ if(e.isIntersecting){ e.target.classList.add('in'); rio.unobserve(e.target);} });
+},{threshold:.12});
+document.querySelectorAll('.reveal').forEach(el=>rio.observe(el));
+/* 兜底：无论观察器是否可用，1.6s 后一律显示 —— 内容可见性不能依赖观察器 */
+setTimeout(()=>document.querySelectorAll('.reveal').forEach(el=>el.classList.add('in')), 1600);
+
+/* 四入口 */
+const ENTRIES = {
+  cli:{code:`<b>$</b> marguerite-core doctor
+<i>[OK]</i> gateway bind 127.0.0.1:18790
+<i>[OK]</i> 20 subcommands · routes == help text
+
+<b>$</b> marguerite-core capabilities --json
+{"ok":true,"data":{"routes":20,"engines":["rust","py"]}}`,
+    desc:'二十条子命令，全部输出机器可读 JSON。适合放进脚本、CI 与定时任务，不需要任何图形环境。',
+    meta:'stdout · json · exit code 语义化'},
+  tui:{code:`<b>›</b> marguerite-tui
+┌ MARGUERITE ─────────────────────┐
+│ ▸ run 03/07  verify.sh --all    │
+│   [PASS] core  [PASS] webui     │
+│   [PASS] gui   [PASS] pyengine  │
+└─────────────────────────────────┘`,
+    desc:'终端里的完整工作台：同一套会话、同一套记忆、同一套门禁。SSH 进来就能干活。',
+    meta:'ratatui · 无浏览器依赖 · 键盘优先'},
+  gui:{code:`<b>›</b> Marguerite.exe
+<i>// 纯壳：加载 http://127.0.0.1:18790/control/</i>
+window { 1280×820, min 960×640,
+         decorations: false,
+         url: 回环网关 }`,
+    desc:'桌面端只是一个 Tauri 壳，窗口里装的是本机网关的网页。所以它和网页控制台永远同一版本、同一能力。',
+    meta:'Tauri 2 · 离线 WebView2 · 自动更新可关'},
+  web:{code:`<b>›</b> http://127.0.0.1:18790/control/
+<i>// 只监听回环，不开放公网</i>
+GET /control/           200
+GET /control/assets/*   200
+<i>// 同源 RPC：ws + http</i>`,
+    desc:'唯一前端在 webui/，构建产物由网关自己托管。手机在同一局域网也不可达——除非你显式改绑定。',
+    meta:'Vue 3 · Pinia · 6 语言 · 回环托管'},
+};
+const codeEl = document.getElementById('entryCode');
+const descEl = document.getElementById('entryDesc');
+const metaEl = document.getElementById('entryMeta');
+function pickEntry(k){
+  document.querySelectorAll('.entry').forEach(e=>e.setAttribute('aria-selected', String(e.dataset.k===k)));
+  codeEl.innerHTML = ENTRIES[k].code;
+  descEl.textContent = ENTRIES[k].desc;
+  metaEl.textContent = ENTRIES[k].meta;
+}
+document.querySelectorAll('.entry').forEach(e=>{
+  e.addEventListener('click',()=>pickEntry(e.dataset.k));
+  e.addEventListener('mouseenter',()=>pickEntry(e.dataset.k));
+});
+pickEntry('cli');
+
+/* 首屏状态视频：只在可见时播，切换时交叉淡入（简化版，完整规范见 proto/avatar.html） */
+const core = document.getElementById('beingCore');
+const vid = core.querySelector('video');
+new IntersectionObserver((es)=>{
+  es.forEach(e=>{ if(e.isIntersecting){ const p=vid.play(); p&&p.catch(()=>{}); } else vid.pause(); });
+},{threshold:.2}).observe(core);
+</script>
+</body>
+</html>
