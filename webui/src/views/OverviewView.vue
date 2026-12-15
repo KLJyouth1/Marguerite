@@ -1606,6 +1606,45 @@ function gatewayContextUrl(): string {
   }
 }
 
+/* 移动端伴侣（PWA）≤560px：概览单栏 —— 状态行动作换行、KPI 竖排、
+   环境读数逐行堆叠；路径值允许折行，避免横向溢出把整页推出视口。 */
+@media (max-width: 560px) {
+  .ov-statusline {
+    align-items: flex-start;
+    gap: var(--sp-2);
+  }
+
+  .ov-status-actions {
+    justify-content: space-between;
+    margin-left: 0;
+    width: 100%;
+  }
+
+  .ov-freshness {
+    white-space: normal;
+  }
+
+  .ov-kpis {
+    gap: var(--sp-2);
+    grid-template-columns: minmax(0, 1fr);
+    margin-top: var(--sp-3);
+  }
+
+  .ov-readout {
+    column-gap: var(--sp-3);
+    row-gap: var(--sp-1);
+  }
+
+  .ov-readout__kv code {
+    overflow-wrap: anywhere;
+    white-space: normal;
+  }
+
+  .ov-readout__version {
+    margin-left: 0;
+  }
+}
+
 @media (max-width: 480px) {
   .ov-kpis {
     grid-template-columns: 1fr;

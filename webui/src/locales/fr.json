@@ -1,4 +1,12 @@
 {
+  "pwa": {
+    "installTitle": "Installer Marguerite",
+    "installHint": "Un compagnon en lecture seule : sessions, vue d'ensemble et état du cerveau en un coup d'œil.",
+    "installAction": "Installer",
+    "dismiss": "Ne plus demander",
+    "offlineTitle": "Hors ligne",
+    "offlineHint": "Pas de réseau : seule l'interface en cache est affichée. Reconnectez la passerelle pour agir."
+  },
   "ops": {
     "title": "Console Ops",
     "subtitle": "Panneau d'exploitation en lecture seule : hôtes Ops configurés / état de l'hôte / liste de fichiers / fin de journal / vérification des processus",

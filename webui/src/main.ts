@@ -13,6 +13,8 @@ import { installProvenanceDrawer } from './components/shell/registerProvenance'
 import { useAppStore } from './stores/app'
 import { useRpcStore } from './stores/rpc'
 import { startBootWatchdog } from './shell/boot/watchdog'
+// 移动端伴侣 PWA：app shell service worker（生产注册 / dev 注销，见该模块头注释）。
+import { registerServiceWorker, unregisterServiceWorkersInDev } from './pwa/registerServiceWorker'
 import 'katex/dist/katex.min.css'
 import './assets/base.css'
 import './assets/boot.css' // boot splash: first-paint → mount handoff
@@ -73,3 +75,8 @@ appStore.initLocale().finally(() => {
 // leaving the user on a dead screen. Armed synchronously right after the mount
 // attempt is queued, so it cannot race the normal path.
 startBootWatchdog()
+
+// PWA：dev 清掉残留注册（同一个回环端口跑过打包版之后会留旧的 SW），
+// 生产在首屏 load 之后注册 app shell service worker。
+unregisterServiceWorkersInDev()
+registerServiceWorker()

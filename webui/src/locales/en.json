@@ -1,4 +1,12 @@
 {
+  "pwa": {
+    "installTitle": "Install Marguerite",
+    "installHint": "A read-only companion: sessions, overview and brain status at a glance.",
+    "installAction": "Install",
+    "dismiss": "Don't ask again",
+    "offlineTitle": "Offline",
+    "offlineHint": "No network — showing the cached shell only; reconnect the gateway to act."
+  },
   "ops": {
     "title": "Ops console",
     "subtitle": "Read-only ops panel: configured Ops hosts / host status / file listing / log tail / process check",

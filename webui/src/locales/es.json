@@ -1,4 +1,12 @@
 {
+  "pwa": {
+    "installTitle": "Instalar Marguerite",
+    "installHint": "Un compañero de solo lectura: sesiones, resumen y estado del cerebro de un vistazo.",
+    "installAction": "Instalar",
+    "dismiss": "No volver a preguntar",
+    "offlineTitle": "Sin conexión",
+    "offlineHint": "No hay red: solo se muestra la interfaz en caché. Reconecta la puerta de enlace para actuar."
+  },
   "ops": {
     "title": "Consola de Ops",
     "subtitle": "Panel de operaciones de solo lectura: hosts de Ops configurados / estado del host / lista de archivos / cola del registro / verificación de procesos",

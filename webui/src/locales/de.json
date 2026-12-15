@@ -1,4 +1,12 @@
 {
+  "pwa": {
+    "installTitle": "Marguerite installieren",
+    "installHint": "Ein Begleiter nur zum Lesen: Sitzungen, Übersicht und Brain-Status auf einen Blick.",
+    "installAction": "Installieren",
+    "dismiss": "Nicht mehr fragen",
+    "offlineTitle": "Offline",
+    "offlineHint": "Kein Netzwerk – nur die zwischengespeicherte Oberfläche wird angezeigt. Stelle die Gateway-Verbindung wieder her."
+  },
   "ops": {
     "title": "Ops-Konsole",
     "subtitle": "Schreibgeschütztes Betriebspanel: konfigurierte Ops-Hosts / Host-Status / Dateiliste / Log-Ende / Prozessprüfung",

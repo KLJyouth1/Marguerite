@@ -608,4 +608,34 @@ onUnmounted(() => {
     transform: none;
   }
 }
+
+/* 移动端伴侣（PWA）≤560px：超脑页单栏 —— Φ 环居顶、八维逐条、动作按钮整宽。
+   卡片内的容器查询（40rem）已能塌成单栏，这里按视口再兜一层：
+   窄屏先收缩卡片内边距，避免行宽被 padding 吃掉。 */
+@media (max-width: 560px) {
+  .brain-view {
+    gap: var(--mv-sp-3);
+    padding: var(--mv-sp-3) var(--mv-sp-3) var(--mv-sp-5);
+  }
+  .brain-title {
+    font-size: var(--mv-fs-xl);
+  }
+  .brain-mini {
+    gap: var(--mv-sp-3);
+    grid-template-columns: minmax(0, 1fr);
+    justify-items: stretch;
+    padding: var(--mv-sp-3);
+  }
+  .brain-phi {
+    height: 10rem;
+    margin-inline: auto;
+    width: 10rem;
+  }
+  .brain-dims {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .brain-actions .brain-btn {
+    flex: 1 1 100%;
+  }
+}
 </style>

@@ -1403,3 +1403,28 @@
   }
 
 }
+
+/* 移动端伴侣（PWA）≤560px：会话页单栏。
+   阅读列与输入框一律占满可用宽度（不再为第二列留边），MobileTabBar 保留；
+   只收间距与宽度，不改既有令牌口径（--chat-col / --composer-col 不动）。 */
+@media (max-width: 560px) {
+  .chat {
+    --chat-gutter: 16px;
+    --chat-gutter-end: 16px;
+  }
+
+  .chat-thread {
+    padding: 0.5rem 0.5rem 1rem;
+  }
+
+  .chat-composer,
+  .chat--new-landing .chat-composer {
+    margin-inline: 0;
+    width: 100%;
+  }
+
+  .chat--new-landing {
+    gap: 0.75rem;
+    padding: clamp(3rem, 12vh, 4.5rem) 0.5rem 1rem;
+  }
+}

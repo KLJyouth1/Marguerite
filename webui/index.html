@@ -6,6 +6,16 @@
     <title>Marguerite</title>
     <meta name="description" content="Marguerite — 双引擎 Agent 工作台控制台" />
     <link rel="icon" type="image/svg+xml" href="./marguerite-mark.svg" />
+    <!-- 移动端伴侣 PWA：manifest + 主屏图标。start_url/scope 都是相对 "./"，
+         配合网关注入的 base 标签解析，所以桌面端与回环控制台共用同一份清单。
+         ⚠️ 不要在注释里写出 base 标签的任何字面量：maybe_inject_index() 一旦看到
+         它就认为「已注入」并整体跳过 —— 深链会白屏。 -->
+    <link rel="manifest" href="./manifest.webmanifest" />
+    <meta name="theme-color" content="#0B0D12" />
+    <link rel="apple-touch-icon" href="./icons/icon-192.png" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <meta name="apple-mobile-web-app-title" content="Marguerite" />
     <!-- Anti-flash: stamp the active theme on <html> before first paint, so a
          light/system-light or custom-palette user never sees the :root (dark)
          ground flash to their real theme on cold load. Mirrors the store's

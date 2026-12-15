@@ -516,6 +516,9 @@
 
   <ToastHost />
 
+  <!-- 移动端伴侣 PWA：离线条 + 可关闭的安装提示（贴顶浮层，不压输入框）。 -->
+  <PwaCompanion />
+
   <ConfirmModal />
 
   <ProjectWorkspaceDialogs ref="projectWorkspaceDialogsRef" :session-key="currentSessionKey" />
@@ -595,6 +598,7 @@ import MobileTabBar from './components/MobileTabBar.vue'
 import ThemeMenu from './components/ThemeMenu.vue'
 import ProjectWorkspaceDialogs from './components/ProjectWorkspaceDialogs.vue'
 import ToastHost from './components/ToastHost.vue'
+import PwaCompanion from './components/PwaCompanion.vue'
 import AppContextMenu from './components/AppContextMenu.vue'
 import ConfirmModal from './components/ConfirmModal.vue'
 import ProjectWorkspaceEditDialog from './components/ProjectWorkspaceEditDialog.vue'
