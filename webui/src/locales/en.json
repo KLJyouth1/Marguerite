@@ -1030,6 +1030,17 @@
     "iframeEmpty": "Enter a URL to load. Cross-origin sites that refuse embedding (X-Frame-Options / CSP) leave the iframe blank — use the CDP cockpit above (real Chromium) instead.",
     "iframeNote": "The iframe preview carries none of your session credentials; use a CDP session for sign-in sites. If a site refuses embedding, that is its own security policy, not a defect of this tool."
   },
+  "avatar": {
+    "statusLabel": "Agent status: {state}",
+    "state": {
+      "idle": "Idle",
+      "thinking": "Thinking",
+      "working": "Working",
+      "waiting": "Waiting for approval",
+      "done": "Done",
+      "error": "Failed"
+    }
+  },
   "chrome": {
     "settings": "Settings",
     "theme": "Theme",

@@ -1030,6 +1030,17 @@
     "iframeEmpty": "URL zum Laden eingeben. Cross-Origin-Sites, die Einbettung ablehnen (X-Frame-Options / CSP), lassen das iframe leer — bitte stattdessen das CDP-Cockpit oben verwenden (echtes Chromium).",
     "iframeNote": "Die iframe-Vorschau überträgt keine Sitzungsdaten; für Login-Sites bitte eine CDP-Sitzung nutzen. Eine Ablehnung der Einbettung ist die Sicherheitsrichtlinie der Site, kein Defekt dieses Tools."
   },
+  "avatar": {
+    "statusLabel": "Agent-Status: {state}",
+    "state": {
+      "idle": "Bereit",
+      "thinking": "Denkt nach",
+      "working": "Arbeitet",
+      "waiting": "Wartet auf Freigabe",
+      "done": "Fertig",
+      "error": "Fehlgeschlagen"
+    }
+  },
   "chrome": {
     "settings": "Einstellungen",
     "theme": "Design",

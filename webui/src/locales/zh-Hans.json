@@ -1030,6 +1030,17 @@
     "iframeEmpty": "输入 URL 载入。跨域站点若拒绝被嵌套（X-Frame-Options / CSP），iframe 会留白 —— 请改用上方 CDP 驾驶舱（真实 Chromium）。",
     "iframeNote": "iframe 预览不携带你的会话凭据；登录型站点请走 CDP 会话。若站点拒绝嵌套，属于站点自身安全策略，非本工具缺陷。"
   },
+  "avatar": {
+    "statusLabel": "智能体状态：{state}",
+    "state": {
+      "idle": "待机",
+      "thinking": "思考中",
+      "working": "执行中",
+      "waiting": "等待确认",
+      "done": "已完成",
+      "error": "失败"
+    }
+  },
   "chrome": {
     "settings": "设置",
     "theme": "主题",

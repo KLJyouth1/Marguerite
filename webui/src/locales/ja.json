@@ -1030,6 +1030,17 @@
     "iframeEmpty": "URL を入力して読み込みます。埋め込みを拒否するクロスオリジンサイト（X-Frame-Options / CSP）では iframe が空白になります —— その場合は上の CDP コックピット（実際の Chromium）を使用してください。",
     "iframeNote": "iframe プレビューはセッション資格情報を送りません。ログインが必要なサイトは CDP セッションをご利用ください。埋め込み拒否はサイト自身のセキュリティポリシーであり、本ツールの欠陥ではありません。"
   },
+  "avatar": {
+    "statusLabel": "エージェントの状態：{state}",
+    "state": {
+      "idle": "待機中",
+      "thinking": "思考中",
+      "working": "実行中",
+      "waiting": "承認待ち",
+      "done": "完了",
+      "error": "失敗"
+    }
+  },
   "chrome": {
     "settings": "設定",
     "theme": "テーマ",

@@ -1030,6 +1030,17 @@
     "iframeEmpty": "Saisissez une URL à charger. Les sites cross-origin qui refusent l’intégration (X-Frame-Options / CSP) laissent l’iframe vide — utilisez plutôt le cockpit CDP ci-dessus (Chromium réel).",
     "iframeNote": "L’aperçu iframe ne transporte aucun identifiant de session ; utilisez une session CDP pour les sites à connexion. Un refus d’intégration relève de la politique de sécurité du site, pas d’un défaut de cet outil."
   },
+  "avatar": {
+    "statusLabel": "État de l'agent : {state}",
+    "state": {
+      "idle": "Inactif",
+      "thinking": "Réflexion",
+      "working": "En cours",
+      "waiting": "En attente d'approbation",
+      "done": "Terminé",
+      "error": "Échec"
+    }
+  },
   "chrome": {
     "settings": "Paramètres",
     "theme": "Thème",

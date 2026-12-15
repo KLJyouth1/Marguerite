@@ -27,6 +27,10 @@ function isTokenSource(f) {
   return (
     r.endsWith('/src/assets/base.css') ||
     r.endsWith('/src/assets/foundation.css') ||
+    // 瓣光系统（Petal & Scale）叠加层：只以 `--mv-*` 新增原语，不覆盖既有令牌。
+    // 它是 L0 原语的真源，因此与 foundation.css 同级放行 `--x: …` 定义行；
+    // 文件内的普通选择器块（如 `[data-mv-mode=…]`）仍受颜色纪律约束。
+    r.endsWith('/src/styles/tokens-petal.css') ||
     /\/src\/themes\/[^/]+\/tokens\.css$/.test(r) ||
     // a skin's scoped stylesheet defines its own token pack; structural rules in
     // it still may not use raw literals (only custom-prop lines are exempt).

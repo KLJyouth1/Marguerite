@@ -25,6 +25,12 @@ import './styles/chat-shared.css'
 import './styles/apple-modern.css'
 // 注意力系统：货架的布局 + 因果动效语态（tokens 全走 foundation.css）。
 import './styles/attention-system.css'
+// 瓣光系统（Petal & Scale）：只新增 `--mv-*` 原语与外壳接入样式，不覆盖既有令牌。
+// 必须在 base.css（内含 foundation.css）之后，这样 `--mv-*` 的原语在同一层叠加、
+// 不参与既有主题的覆盖链。回退口径：删掉这两行 import（令牌/样式整体失效）
+// + 撤掉 App.vue 里 ModeSigil / AgentAvatar 三处挂载，其余代码零依赖。
+import './styles/tokens-petal.css'
+import './styles/petal-shell.css'
 
 // 桌面桥已在首个 import（desktopBridgeBoot）中安装完毕，此处不再重复。
 

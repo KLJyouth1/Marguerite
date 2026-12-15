@@ -1030,6 +1030,17 @@
     "iframeEmpty": "Introduce una URL para cargar. Los sitios cross-origin que rechazan el embebido (X-Frame-Options / CSP) dejan el iframe en blanco — usa el cockpit CDP de arriba (Chromium real).",
     "iframeNote": "La vista previa iframe no transporta tus credenciales de sesión; usa una sesión CDP para sitios con inicio de sesión. Un rechazo de embebido es política de seguridad del propio sitio, no un defecto de esta herramienta."
   },
+  "avatar": {
+    "statusLabel": "Estado del agente: {state}",
+    "state": {
+      "idle": "En espera",
+      "thinking": "Pensando",
+      "working": "Trabajando",
+      "waiting": "Esperando aprobación",
+      "done": "Completado",
+      "error": "Error"
+    }
+  },
   "chrome": {
     "settings": "Ajustes",
     "theme": "Tema",
