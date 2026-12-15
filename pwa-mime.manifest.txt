@@ -1,0 +1,37 @@
+# PWA 清单 MIME 修复 — 交付清单（pwa-mime）
+
+- 基线：`b397e3d`（移动端伴侣 PWA）
+- 提交：`0d0ade8`（父提交 `ed8748f`，仅含上一轮 `mobile-pwa.patch` / `mobile-pwa.manifest.txt` 交付物，未触碰 `core/`）
+- 分支：`trae/agent-3870ef1d219d51dd`（未 push、未建远端分支）
+- 补丁：`/workspace/Marguerite-sljsgaiv/pwa-mime.patch`
+  - 大小 1,886 B，sha256 `f5ca0709cbf658aae2bc4b73c1f3680741dbcc85a6bc9a8a17c78ec12bbdfecc`
+  - 生成方式 `git diff --binary b397e3d HEAD -- core/`，1 文件 / +20 行 / 0 删除
+  - 干净树复验：`/tmp` clone → `git checkout b397e3d` → `git apply --check` 与 `git apply` 均成功，`core/src/gateway/server.rs` 修改落地
+- 范围：只动 `core/src/gateway/server.rs` 的 `content_type()` 与其单测；未改其它 Rust 逻辑、未改 `webui/`
+
+## 1. 改动文件
+
+| 文件 | 改动 |
+|---|---|
+| `core/src/gateway/server.rs` | ① `content_type()` 增加分支 `"webmanifest" => "application/manifest+json"`（含 4 行注释说明为什么必须是 JSON MIME、以及它托管在 `/control/` 下）；② 新增单测 `webmanifest_maps_to_manifest_json`（`manifest.webmanifest` + 大写 `MANIFEST.WEBMANIFEST`，验证映射与大小写不敏感） |
+
+改动前的行为：`.webmanifest` 落到 `_ => "application/octet-stream"`。上一轮 PWA 验证已实测 Chromium 157 仍接受 octet-stream，但更老的 Chromium 会因非 JSON MIME 丢弃 manifest（安装提示不出现、`display: standalone` 失效），这是移动端伴侣唯一的后端缺口。
+
+## 2. 校验结果（本轮新鲜证据）
+
+| 校验 | 命令 | 结果 |
+|---|---|---|
+| Rust 单测（gateway::server 全模块） | `RUSTUP_TOOLCHAIN=1.95.0-x86_64-unknown-linux-gnu cargo test -p marguerite-core --lib gateway::server::tests --offline` | **exit 0；36 passed / 0 failed / 0 ignored（4565 filtered out）**，含新增 `webmanifest_maps_to_manifest_json` 与既有 `test_content_type_subset`、`video_assets_map_to_video_mime_types`、`test_control_ui_security_headers_*`、`test_index_injection_marker_absent_then_present` |
+| RPC 声明面 | `node webui/scripts/check-rpc-contract.mjs` | OK：`SUPPORTED_METHODS` 479 条全有实现（幽灵 0）、53 个 supportsMethod 门控全在册、双实现在册 10（基线 47）；声明面本轮未变，跑一遍确认未误伤 |
+| 补丁可应用 | `git apply --check` on `b397e3d` | 通过，1 文件 |
+
+工具链说明：仓库 `rust-toolchain.toml` 把 channel 钉成 `1.95.0-x86_64-pc-windows-msvc`（Windows 宿主 + MSVC），在 Linux 上需 `RUSTUP_TOOLCHAIN=1.95.0-x86_64-unknown-linux-gnu` 覆盖；本机该工具链实测 `rustc 1.95.0 / cargo 1.95.0`，依赖来自本机 registry 缓存（`--offline`）。
+
+## 3. 未完成项 / 已知限制
+
+1. **只跑了 `gateway::server` 模块的 36 个单测**（4565 个被过滤）：未跑 `cargo test -p marguerite-core` 全量、未跑 `cargo test --workspace`、未跑 `scripts/verify.sh --all`（后者还要求 `cargo build --workspace` 与 webui/pyengine 栈）。
+2. **未跑 clippy / fmt 门禁**：改动是一个 match 分支 + 一个测试函数，未单独取 `cargo clippy -p marguerite-core --all-targets -- -D warnings` 与 `cargo fmt --check` 证据；发版级 L3 零警告需补跑。
+3. **未在真实 Rust 网关复验 HTTP 头**：上一轮的浏览器验证是「模拟网关 MIME（强制 octet-stream）+ dist」做的；本轮改动生效后，建议在 Windows/CI 宿主起 `marguerite-core` 网关，`curl -I /control/manifest.webmanifest` 确认 `application/manifest+json`，再用 `Page.getAppManifest` 复核一次。
+4. `webui/public/sw.js` 里对 `.webmanifest` 的 octet-stream 兼容放行保留原样（幂等、无副作用），本轮未改 `webui/`；如要收敛，可在后续一轮删除该特例。
+5. `pyengine/` 无对应 MIME 表（全仓 `.py` 源码 `webmanifest` 命中 0 处，只有产物校验测试的 fixture 文件名），因此**没有需要同步的镜像逻辑**。
+6. 未 push、未创建远端分支。

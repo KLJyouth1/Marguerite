@@ -1,0 +1,38 @@
+diff --git a/core/src/gateway/server.rs b/core/src/gateway/server.rs
+index c0e3d20..eadf524 100644
+--- a/core/src/gateway/server.rs
++++ b/core/src/gateway/server.rs
+@@ -1632,6 +1632,11 @@ fn content_type(path: &Path) -> &'static str {
+         "js" | "mjs" => "text/javascript; charset=utf-8",
+         "css" => "text/css; charset=utf-8",
+         "json" | "map" => "application/json; charset=utf-8",
++        // PWA 清单：必须是 JSON MIME。部分 Chromium 版本会拒收非 JSON MIME 的
++        // manifest（缺这条时 `.webmanifest` 落到 octet-stream），安装提示与独立
++        // 窗口随之失效。`webui/public/manifest.webmanifest` 由本网关托管在
++        // `/control/` 下，所以这条映射是移动端伴侣唯一的后端依赖。
++        "webmanifest" => "application/manifest+json",
+         "svg" => "image/svg+xml",
+         "png" => "image/png",
+         "jpg" | "jpeg" => "image/jpeg",
+@@ -1755,6 +1760,21 @@ mod tests {
+         assert_eq!(content_type(Path::new("a.bin")), "application/octet-stream");
+     }
+ 
++    /// PWA 清单的 MIME 是安装能力的硬前提：非 JSON MIME 时部分 Chromium 直接
++    /// 丢弃 manifest（安装提示不出现、独立窗口退化成浏览器标签）。
++    #[test]
++    fn webmanifest_maps_to_manifest_json() {
++        assert_eq!(
++            content_type(Path::new("manifest.webmanifest")),
++            "application/manifest+json"
++        );
++        // 大小写不敏感（Windows 产物可能带大写扩展名）
++        assert_eq!(
++            content_type(Path::new("MANIFEST.WEBMANIFEST")),
++            "application/manifest+json"
++        );
++    }
++
+     /// 视频必须映射到 `video/*`，否则叠加 `X-Content-Type-Options: nosniff` 后
+     /// Chromium 拒绝解码 —— 实测导致启动动画的视频一帧都不播（2026-10-22）。
+     #[test]
