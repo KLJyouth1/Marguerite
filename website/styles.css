@@ -1649,12 +1649,17 @@ body.proof-on .proof-toggle{background:var(--accent);color:var(--on-accent);bord
 .splash.is-star .splash__star{opacity:1;transform:scale(1);}
 .splash.is-done{opacity:0;}
 .splash.is-done .splash__star{opacity:0;transform:scale(2.4);}
+/* P1-9：跳过按钮更易发现——原来 .75rem 细字 + text-2 低对比，缩在右下角
+   不易注意到；现在加到 .85rem、亮字色、更实底色与 44px 高热区，并补
+   focus-visible 描边（键盘用户 Tab 到它时有可见焦点）。开屏视频、收尾
+   动画与其它像素均不动。 */
 .splash__skip{position:absolute;right:clamp(1rem,3vw,2.2rem);bottom:clamp(1rem,3vw,2.2rem);z-index:2;
-  padding:.45rem .9rem;border-radius:999px;cursor:pointer;
-  background:rgba(8,10,14,.62);border:1px solid var(--border-2);color:var(--text-2);
-  font-family:var(--font-mono);font-size:.75rem;letter-spacing:.02em;backdrop-filter:blur(8px);
+  min-height:44px;padding:.55rem 1.15rem;border-radius:999px;cursor:pointer;
+  background:rgba(8,10,14,.82);border:1px solid var(--border-2);color:var(--text);
+  font-family:var(--font-mono);font-size:.85rem;letter-spacing:.02em;backdrop-filter:blur(8px);
   transition:color var(--t) var(--ease),border-color var(--t) var(--ease);}
 .splash__skip:hover{color:var(--text);border-color:var(--accent);}
+.splash__skip:focus-visible{outline:2px solid var(--accent);outline-offset:2px;}
 /* 只改移动端命中行为：视频、版式、关闭动画与桌面像素均不变。 */
 @media (max-width:768px){
   .splash{pointer-events:none;}

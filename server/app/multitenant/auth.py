@@ -317,6 +317,23 @@ def validate_avatar(value: str) -> str:
     raise ApiError(422, "AVATAR_INVALID", "头像只支持 http(s) 链接或 png/jpeg/webp/gif 的 data URL")
 
 
+def _flush_email_log_on_error(method):
+    """方法装饰器：_delivery 的 SMTP 失败会回滚主事务，失败日志须在回滚后补写。
+
+    _delivery 把待写记录挂在 ApiError.extra["email_log"] 上；本装饰器在方法
+    的事务退出（已回滚）后用独立连接写入 email_messages。其它异常（无
+    email_log）直接原样抛出；补写失败只记 warning，绝不掩盖原异常。
+    """
+    @functools.wraps(method)
+    def wrapper(self, *args, **kwargs):
+        try:
+            return method(self, *args, **kwargs)
+        except ApiError as exc:
+            self._flush_email_failure_log(exc)
+            raise
+    return wrapper
+
+
 class AuthService:
     def __init__(self, db, *, privacy_salt: str, mail_mode: str = "sandbox", smtp: dict | None = None) -> None:
         self.db = db
@@ -461,6 +478,8 @@ class AuthService:
         kind = _EMAIL_MESSAGE_KIND.get(purpose, purpose)
         result = "sandbox"
         if self.mail_mode == "smtp":
+            # 链接模板的键是 verify/reset；令牌 purpose 的 recovery 在此映射为 reset，
+            # 否则找回口令在 smtp 模式下会以 ValueError 500（桥头既有问题，见报告 R6）。
             rendered = render_link_email(
                 purpose="reset" if purpose == "recovery" else purpose,
                 recipient=email,

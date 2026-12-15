@@ -42,6 +42,15 @@ from .multitenant.wechat_pay import config_status as wechat_config_status
 from .governance.router import router as governance_router
 from .governance.router import user_router as governance_user_router
 from .guardian.router import router as guardian_router
+from .superbrain.router import router as superbrain_router
+from .superbrain.router import version_router as superbrain_version_router
+from .superbrain.models_api import router as superbrain_models_router
+from .superbrain.alerts_api import router as superbrain_alerts_router
+from .superbrain.defense_api import router as superbrain_defense_router, set_engine as set_superbrain_defense_engine
+from .superbrain.defense import DefenseConfig, DefenseEngine
+from .superbrain.evidence_api import create_evidence_router
+from .superbrain.tracing import RequestTracingMiddleware
+from .guardian.audit import AuditLog
 from .license_api import router as license_router
 from .site_info import router as site_info_router
 from .superbrain.router import router as superbrain_router
@@ -57,6 +66,7 @@ from .guardian.audit import AuditLog
 from .superbrain.watchdog import HealthTimeline, Watchdog, default_probes
 from .superbrain.maintenance import backup_policy_summary
 from .multitenant.db import Database
+from .multitenant.wechat_pay import config_status as wechat_config_status
 from .security import BundleError, MAX_UPLOAD_BYTES, CHUNK_BYTES, scan_bundle, sha256_file, validate_original_filename
 from .site_migrate import REQUIRED_TABLES as SITE_REQUIRED_TABLES, assert_site_schema, migrate_site_schema
 from .sqlcompat import table_names
@@ -420,6 +430,41 @@ def create_app() -> FastAPI:
             "ADMIN_TOKEN 已启用：它只作为服务端/CLI 管理 API 的兼容令牌，"
             "不能打开 /admin、/eco-admin 等控制台页面；生产环境建议留空并只用管理员两因子登录。"
         )
+
+    # 超脑 Phase 1（A1/A2/A3/A7）：运行时状态挂在 app.state.superbrain 上；
+    # 各接口读不到它时如实返回“未接通”，不编造状态。
+    # 配置来自环境变量（只读名、不读值；无密钥值）：
+    #   SUPERBRAIN_BASE_URL（默认 http://127.0.0.1:18800）
+    #   SUPERBRAIN_SMTP_HOST / SUPERBRAIN_SMTP_PORT（空 = SMTP 未配置）
+    #   SUPERBRAIN_CERT_PATH（Let's Encrypt 证书 PEM 路径，空 = 未配置）
+    #   SUPERBRAIN_SYSTEMD_UNIT（默认 marguerite）
+    #   SUPERBRAIN_MANIFEST_PATH（构建清单路径，空 = 完整性检查未接线）
+    #   SUPERBRAIN_TEMP_DIRS（逗号分隔的临时目录白名单，覆盖 maintenance.DEFAULT_TEMP_DIRS）
+    from .superbrain.watchdog import HealthTimeline, Watchdog, default_probes
+    from .superbrain.maintenance import backup_policy_summary
+
+    _superbrain_timeline = HealthTimeline()
+    _superbrain_watchdog = Watchdog(
+        default_probes(
+            base_url=os.environ.get("SUPERBRAIN_BASE_URL", "http://127.0.0.1:18800"),
+            smtp_host=os.environ.get("SUPERBRAIN_SMTP_HOST", ""),
+            smtp_port=int(os.environ.get("SUPERBRAIN_SMTP_PORT", "25") or 25),
+            cert_path=os.environ.get("SUPERBRAIN_CERT_PATH", ""),
+            unit=os.environ.get("SUPERBRAIN_SYSTEMD_UNIT", "marguerite"),
+        ),
+        timeline=_superbrain_timeline,
+    )
+    app.state.superbrain = {
+        "timeline": _superbrain_timeline,
+        "watchdog": _superbrain_watchdog,
+        "maintenance": {"backup_policy": backup_policy_summary()},
+        "manifest_path": os.environ.get("SUPERBRAIN_MANIFEST_PATH", ""),
+        "root": ROOT,  # 仓库根（config.py 的 ROOT），供完整性比对与 /api/version 读 VERSION
+    }
+
+    # 超脑 A5 追踪：请求 ID 贯穿（Nginx $request_id 透传，缺失时生成）；
+    # 错误 ≥400 全采样，成功默认 5% 采样；不记请求头/请求体。
+    app.add_middleware(RequestTracingMiddleware, success_rate=0.05)
 
     @app.exception_handler(ApiError)
     async def api_error_handler(request: Request, exc: ApiError):
@@ -910,6 +955,28 @@ def create_app() -> FastAPI:
     # 只暴露本地已有真实状态（名册定义、注册表快照、审计日志尾部），其余诚实
     # 标“未接通”；无执行能力。路由前缀在 guardian/router.py 里。
     app.include_router(guardian_router)
+    # 超脑 Phase 1 路由：只挂本路（/api/superbrain/* + /api/version），
+    # 不挂其他路的路由（其他路在并行写，各自接线）。
+    app.include_router(superbrain_router)
+    app.include_router(superbrain_version_router)
+    # 超脑 · 自定义模型（多模型保存/切换/预算 + 顾问模式）：/api/superbrain/models。
+    app.include_router(superbrain_models_router)
+    # 超脑 · 告警/扩展 token/kill-switch：/api/superbrain（管理端 owner-only，
+    # 扩展只读端点用短期 token）。
+    app.include_router(superbrain_alerts_router)
+    # 超脑 A6 证据库：/api/superbrain/evidence；审计日志按请求新建 AuditLog
+    #（Guardian AuditLog 的 SQLite 连接是单线程的，不能跨请求共用实例）。
+    # 路径为部署服务器实测路径（证据路挂载说明原样），部署时确认。
+    app.include_router(create_evidence_router(
+        audit_log_factory=lambda: AuditLog("/opt/marguerite-server/audit.db"),
+        export_root="/opt/marguerite-server/evidence-exports",
+    ))
+    # 超脑 A4 防御器：引擎由挂载方创建并注入；allowlist 默认空（Noah 之后自己开开关）。
+    # audit_sink 未接 Guardian 审计链（须 AuditLog.append 签名对齐后接线）；登录接口
+    # 的 record_login_failure 接线亦待后续——此前防御写操作仍记入引擎内存事件。
+    _superbrain_defense_engine = DefenseEngine(DefenseConfig())
+    set_superbrain_defense_engine(_superbrain_defense_engine)
+    app.include_router(superbrain_defense_router)
     from .admin_ops import router as admin_ops_router
     app.include_router(admin_ops_router)
     from .admin_access_api import router as admin_access_router
@@ -1164,6 +1231,21 @@ text-decoration:none;border:1px solid #2b3a55;font-size:14px;margin-right:10px}
         if target.suffix.lower() not in site_extensions or not target.is_file():
             raise HTTPException(status_code=404, detail="Not Found")
         return FileResponse(target)
+    # 每分钟一轮探针；单轮抛错只记日志，不拖垮进程、不阻止启动。
+    import threading
+
+    def _superbrain_watchdog_loop() -> None:
+        import time as _time
+        while True:
+            try:
+                _superbrain_watchdog.run_once()
+            except Exception as _exc:  # noqa: BLE001 - 探针循环绝不能死
+                logging.error("超脑探针轮次失败：%s", _exc)
+            _time.sleep(60)
+
+    threading.Thread(target=_superbrain_watchdog_loop, daemon=True,
+                     name="superbrain-watchdog").start()
+
     return app
 
 

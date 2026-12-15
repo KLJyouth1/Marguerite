@@ -527,6 +527,15 @@ button, input, select, textarea { font-family: inherit; }
   gap: 6px;
   align-items: center;
 }
+/* 封面是渐变占位，不是商品实拍图：目录未提供缩略图字段时如实注明，不冒充实拍。 */
+.eco-cover__note {
+  position: absolute;
+  right: 12px; bottom: 10px;
+  z-index: 2;
+  font-size: 11px;
+  letter-spacing: 0.04em;
+  color: rgba(255, 255, 255, 0.65);
+}
 .eco-badge {
   display: inline-flex;
   align-items: center;
