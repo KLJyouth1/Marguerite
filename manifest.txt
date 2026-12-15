@@ -1,0 +1,174 @@
+Marguerite 三份补丁合并 —— 最终交付清单 (manifest)
+================================================================================
+生成时间(Asia/Shanghai): 2026-12-16
+仓库:            /workspace/Marguerite-sljsgaiv（Marguerite）
+基线提交:        75450aa501912afe302e39f36646a5135ee0c55c
+最终提交:        34bcde5974a49fd172936634d7400eb0bd72ea76
+分支:            trae/agent-3870ef1d219d51dd（本地提交，未 push、未建远端分支、未 force-push）
+diff 统计:       60 files changed, 5924 insertions(+), 104 deletions(-)
+                 其中 35 个新增（含 12 个二进制素材）、25 个修改、0 删除、0 重命名
+
+一、最终补丁
+--------------------------------------------------------------------------------
+文件:      final-integration.patch（仓库根）
+绝对路径:  /workspace/Marguerite-sljsgaiv/final-integration.patch
+大小:      390957 bytes
+sha256:    ed5b4d9716bd80cfe27dd39be771d7a7646304c79e879b9ad1756a308f1b0c08
+生成方式:  git diff --binary 75450aa HEAD（含二进制素材，无需 LFS）
+复验:      在 `git archive 75450aa` 的干净快照上执行 `git apply --check --binary` → PASS，
+           随后真实 apply → OK（0 冲突）。应用方式：git apply --binary final-integration.patch
+
+二、输入补丁（sha256 为实际使用值）
+--------------------------------------------------------------------------------
+1a) codewiki.patch        de6d37649ffa29db2bd75df49f6de0160bbddc2196802df51eaa78968e0c7a0a  131158 B
+1b) version-alignment.patch 197f497cf9510bc97f9c7557b90befd5dbc99e5b17cd4c80e39040261489c017  27188 B
+    ⚠ 交接目录里**不存在** combined.patch；按「补丁 1 = Code Wiki 后端 + 官网版本/RPC 收口」
+      的等价口径，用 codewiki.patch + version-alignment.patch 合并，等价 14 个文件。
+2)  webui-design.patch    4e6efb4cd89fe8b0b6c2cf62dabb9da2f250b0bccf5ec83a6485fbb834ca8f5b  226302 B（git apply --binary）
+3)  pyengine-fixes.patch  c6ec3149ca3322f0434d6095ddcc0fbb7813b46e1969cc53cd091133b932212d  11706 B
+
+三、冲突解决说明
+--------------------------------------------------------------------------------
+唯一重叠文件：website/index.html（codewiki.patch 改 5 处 RPC 计数；version-alignment.patch
+改版本展示、台账数字与 changelog 结构，其中 5 个 hunk 落点相同）。处理方式：
+  * 以 git apply --reject 应用 version-alignment.patch：website/index.en.html 全量成功；
+    website/index.html 有 5 个 hunk 被拒（#6/#7/#8/#12/#14），其余 10 个成功。
+  * 5 个被拒 hunk 手工重放，规则 =「保留版本收口，RPC 取合并后实测值」：
+      - 版本号展示全部回到 0.2.19（notice / hero / act / pitch / 授权 / 页脚 / 移动端 dock /
+        changelog 当前版本 / data-current-version），与 core/Cargo.toml 0.2.19 对齐；
+      - RPC 计数统一 479（= 基线实测 475 + Code Wiki 新增 4 条 codewiki.*），
+        不采用 version-alignment 的 475（那是未含 Code Wiki 的旧测量）；
+      - changelog 结构采用版本收口方案：当前版本 = 0.2.19 条目，0.2.20 移入「更早版本」
+        并标注「开发线，未并入本仓」；
+      - 门禁项数 28 → 27（与 verify.sh --all 实际调度数一致）。
+  * 版本收口测出的台账基准是「未含 Code Wiki」的树，合并后由 check-website-claims.py
+    重新实测并回填：Rust 305,425 行/599 文件、前端 357,446 行/1,292 文件、
+    Python 464,005 行/1,018 文件、内核子系统模块 66（原 65，新增 core/src/codewiki）。
+  * website/index.en.html 的「475 RPC methods」同步为 479，避免中英两版不一致。
+  * 其余路径零重叠（core/website vs webui vs pyengine），无冲突。
+
+四、文件清单（60）
+--------------------------------------------------------------------------------
+[Rust / Code Wiki — 12]
+M  core/src/codeintel/index.rs
+M  core/src/codeintel/mod.rs
+A  core/src/codewiki/facts.rs
+A  core/src/codewiki/mod.rs
+A  core/src/codewiki/model.rs
+A  core/src/codewiki/render.rs
+A  core/src/codewiki/store.rs
+A  core/src/gateway/codewiki.rs
+M  core/src/gateway/methods.rs
+M  core/src/gateway/mod.rs
+M  core/src/gateway/protocol.rs
+M  core/src/lib.rs
+[官网 — 2]
+M  website/index.en.html
+M  website/index.html
+[webui — 42]
+M  webui/scripts/check-webui-colors.mjs
+M  webui/src/App.vue
+A  webui/src/components/agent/AgentAvatar.test.ts
+A  webui/src/components/agent/AgentAvatar.vue
+A  webui/src/components/agent/agentAvatarStates.test.ts
+A  webui/src/components/agent/avatarStates.ts
+A  webui/src/components/chat/AssistantMessage.avatar.test.ts
+M  webui/src/components/chat/AssistantMessage.vue
+M  webui/src/components/settings/SettingsExtensionsPanel.vue
+A  webui/src/components/shell/ModeSigil.vue
+A  webui/src/components/shell/modeSigil.test.ts
+A  webui/src/components/shell/modeSigil.ts
+A  webui/src/composables/useAgentAvatarState.test.ts
+A  webui/src/composables/useAgentAvatarState.ts
+A  webui/src/composables/useTopbarAvatarPref.test.ts
+A  webui/src/composables/useTopbarAvatarPref.ts
+M  webui/src/locales/de.json
+M  webui/src/locales/en.json
+M  webui/src/locales/es.json
+M  webui/src/locales/fr.json
+M  webui/src/locales/ja.json
+M  webui/src/locales/zh-Hans.json
+M  webui/src/main.ts
+A  webui/src/stores/agentRun.test.ts
+A  webui/src/stores/agentRun.ts
+M  webui/src/styles/chat-view.css
+A  webui/src/styles/petal-shell.css
+A  webui/src/styles/petalTokens.contract.test.ts
+A  webui/src/styles/tokens-petal.css
+M  webui/src/views/ChatView.vue
+A  webui/public/media/avatar/done.mp4
+A  webui/public/media/avatar/done.poster.jpg
+A  webui/public/media/avatar/error.mp4
+A  webui/public/media/avatar/error.poster.jpg
+A  webui/public/media/avatar/idle.mp4
+A  webui/public/media/avatar/idle.poster.jpg
+A  webui/public/media/avatar/thinking.mp4
+A  webui/public/media/avatar/thinking.poster.jpg
+A  webui/public/media/avatar/waiting.mp4
+A  webui/public/media/avatar/waiting.poster.jpg
+A  webui/public/media/avatar/working.mp4
+A  webui/public/media/avatar/working.poster.jpg
+[pyengine — 4]
+M  pyengine/src/opensquilla/gateway/rpc_sandbox.py
+M  pyengine/tests/conftest.py
+M  pyengine/tests/test_gateway/test_router_boot.py
+M  pyengine/tests/test_sandbox/test_rpc_sandbox_access.py
+
+五、边界检查
+--------------------------------------------------------------------------------
+git status --porcelain -uall（提交前）= 60 项，逐项核对：
+  * 无 node_modules/、无 webui/dist/、无 target/、无 design-lab/、无 .attachments/、
+    无 artifacts/、无 .env / 密钥文件；npm ci 与 cargo 编译产物全部落在 .gitignore 覆盖区。
+  * 二进制仅 12 个 avatar 媒体素材（mp4/jpg），.gitattributes 已按 binary 处理，
+    final-integration.patch 由 --binary 生成。
+
+六、校验结果（本机本次实测）
+--------------------------------------------------------------------------------
+[PASS] python scripts/check-version-sync.py          15 处版本号与 core/Cargo.toml 一致（0.2.19），rc=0
+[PASS] python scripts/check-website-claims.py        Rust 305,425 行/599 文件 · 前端 357,446 行/1292 文件 ·
+                                                     Python 464,005 行/1018 文件 · 技能 1,631 · 工具模块 32 ·
+                                                     视图 50 · 内核模块 66 · RPC 479 · CLI 路由 20 · 守卫 13 道 ·
+                                                     语言 6 · 版本同步 15 处 · 门禁 27 项 · CJK 棘轮 380 行，rc=0
+[PASS] python scripts/check-readme-claims.py         两份 README 硬事实一致；门禁总数 27/27 与 verify.sh 调度一致，rc=0
+[PASS] python scripts/check-doc-links.py             160 份文档 102 条相对链接全部可达，rc=0
+[PASS] python scripts/audit_rpc_surface2.py          [B] 孤儿声明 0；[C] 前端动态方法名 0；
+                                                     [E] 侧车实现未声明 97（按前缀分组的既有存量，非本次缺陷），rc=0
+[PASS] node webui/scripts/check-rpc-contract.mjs     53 个 supportsMethod 门控方法全部已声明；479 条声明全部有实现
+                                                     （幽灵 0）；双实现守卫 10 在册 / 37 已消除，rc=0
+[PASS] cd webui && npm ci                            142 包，rc=0
+[PASS] npx vue-tsc --noEmit                          rc=0（0 类型错误）
+[PASS] npx vitest run                                524 个测试文件 / 5135 条用例全部通过，rc=0（145.6s）
+[PASS] npm run build                                 构建成功；主题/运行时包守卫通过；dist 292 个文件，rc=0
+[PASS] MARGUERITE_PYTHON=/tmp/pyenv/bin/python bash scripts/verify.sh --pyengine
+       ✓ pyengine 单测 (tests/unit)                827 passed, 3 skipped
+       ✓ pyengine 网关契约 (tests/test_gateway)    2953 passed, 15 skipped（含新增 aiosqlite 线程回收用例）
+       ✓ pyengine 契约族 (test_ci/migrations/sandbox/onboarding/tools/recovery)
+                                                  36/59/2032/958/1227/406 passed，0 failed
+       闸门结果：全绿 (3 项通过)，exit 0
+[PASS] cargo test -p marguerite-core codewiki --lib   27 passed / 0 failed（含 codewiki RPC 契约用例）
+[PASS] PYTHONPYCACHEPREFIX=/tmp/pycache cargo test -p marguerite-core --lib
+                                                     4575 passed / 0 failed / 25 ignored（67.9s）
+[PASS] cargo clippy -p marguerite-core --lib -- -D warnings   0 警告，rc=0（含新增 codewiki 模块）
+[部分] cargo clippy -p marguerite-core --all-targets -- -D warnings
+       在本机 1.95.0 工具链下报 1 条 unnecessary_cast，位置 core/src/tools/computer_use.rs:1533
+       （`ch as u32`，ch 已是 u32）。该文件本次**未改动**，属基线既有测试代码，非本次合并引入；
+       建议另开一处修复（去掉 cast 或加 allow），不在本任务范围内擅自改动。
+
+环境搭建记录（可复现）：
+  * Python 3.13.5 + repo 外 venv /tmp/pyenv，按 pyengine/pyproject.toml 的
+    [project.dependencies] + [dev] 安装，另按 CI 同款补 `numpy>=1.26`（CI 的
+    ci.yml:369 亦显式安装 numpy；pyproject 里它在 recommended extra）。
+    未执行 `pip install -e pyengine`。安装后 test_gateway 得 2953 passed，与交接 manifest 一致。
+  * Rust：rustup 装 1.95.0-x86_64-unknown-linux-gnu（rust-toolchain.toml 锁的是
+    windows-msvc 通道，Linux 上以 RUSTUP_TOOLCHAIN 覆盖），apt 装 build-essential 提供 C 工具链。
+
+七、未完成 / 未验证项（如实标注，不冒充通过）
+--------------------------------------------------------------------------------
+1. `bash scripts/verify.sh --clean --all` 未跑完：该档需要 `cargo build --workspace`
+   （tui + gui/src-tauri），本机无 WebKitGTK/tauri 系统依赖，且 `--gui` 需联网装 tauri CLI；
+   因此全量闸门未取得全绿证据。已按可用程度分层验证：core（Rust 测试 + clippy）、webui、
+   pyengine 三层分别全绿。
+2. workbench（`verify.sh --workbench`，71 用例）与 gui 壳检查未运行——本次三个补丁均未触及
+   workbench/ 与 gui/，故未纳入；如需全量发版口径，应在具备 Rust/WebKit 依赖的机器补跑。
+3. clippy --all-targets 的 1 条基线警告（见上）未在本次修复，按「不做无关重构」保留。
+4. 未 push、未创建远端分支、未 force-push；提交仅在本地分支 trae/agent-3870ef1d219d51dd。
